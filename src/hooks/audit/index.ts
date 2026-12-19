@@ -1,8 +1,8 @@
 /**
  * Audit Timeline Hooks
- * Hooks for event timeline, state diffs, causality chains, and replay.
+ * Hooks for the event timeline, state diffs and causality chains.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 // Timeline Hook
@@ -51,20 +51,3 @@ export {
   type IUseCausalityChainReturn,
   type IUseCausalityChainOptions,
 } from './useCausalityChain';
-
-// Replay Player Hook
-export {
-  useReplayPlayer,
-  PLAYBACK_SPEEDS,
-  getNextSpeed,
-  getPrevSpeed,
-  formatSpeed,
-  formatTime,
-  type PlaybackState,
-  type PlaybackSpeed,
-  type IEventMarker,
-  type IReplayState,
-  type IReplayActions,
-  type UseReplayPlayerReturn,
-  type IUseReplayPlayerOptions,
-} from './useReplayPlayer';

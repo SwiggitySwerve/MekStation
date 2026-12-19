@@ -2,6 +2,8 @@
  * HTTP rewind door, lineage read, and socket inject helpers for the
  * rewind pack. Kept beside gmTwoPlayerMatchFlow so the spec can stay
  * under the pack line cap.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 
 import {
@@ -19,8 +21,10 @@ import {
   e2eRunId,
   launchOneVersusOne,
   openContextPage,
+  pass,
   tapErrorFrames,
 } from './gmTwoPlayerMatchFlow';
+import { holdPosition } from './gmTwoPlayerTurns';
 
 export const REWIND_HOST_PASSWORD = 'RewindPackHost123!';
 export const REWIND_GUEST_PASSWORD = 'RewindPackGuest123!';
@@ -109,6 +113,38 @@ export function rewindCas(
     expectedDigest: '',
     expectedGeneration: 1,
   };
+}
+
+/**
+ * WHAT: record the launch head with the host active in Movement, commit one
+ * real host Hold Position, and return a CAS that targets the recorded head.
+ * WHY: launch's latest receipt spans both the order and Movement phases, so
+ * head−1 slices a batch; the pre-Hold head is a valid command boundary, and
+ * rewinding to it must hand the Movement activation back to the host.
+ */
+export async function holdAfterMovementCheckpoint(
+  hostPage: Page,
+  guestPage: Page,
+  matchId: string,
+): Promise<IRewindCas> {
+  await expect(pass(hostPage)).toBeEnabled({ timeout: 20_000 });
+  await expect(pass(guestPage)).toHaveCount(0);
+  await expect(hostPage.getByTestId('phase-name')).toHaveText('Movement');
+  const checkpoint = storeCensus(matchId).headRevision;
+  const hold = await holdPosition(hostPage);
+  await expect(hold).toBeEnabled({ timeout: 20_000 });
+  // One real Stationary Move: MovementDeclared + MovementLocked in one batch.
+  await hold.click();
+  await expect
+    .poll(() => storeCensus(matchId).headRevision, {
+      timeout: 20_000,
+      message: 'Hold Position appended its batch',
+    })
+    .toBeGreaterThan(checkpoint);
+  // The locked activation passes to the guest; the head is now settled.
+  await expect(pass(guestPage)).toBeEnabled({ timeout: 30_000 });
+  await expect(pass(hostPage)).toHaveCount(0);
+  return { ...rewindCas(matchId), targetRevision: checkpoint };
 }
 
 /** WHAT: host-authenticated rewind POST. WHY: GM rewind is the HTTP door, not the combat socket. */

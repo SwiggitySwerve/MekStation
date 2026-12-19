@@ -269,16 +269,12 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-map-layer-rules-surface',
       'line-of-sight',
     );
-    expect(losToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle line-of-sight overlay; hidden; projection channel line-of-sight; rules surface line-of-sight',
-    );
+    expect(losToggle).toHaveAccessibleName('Line of sight');
+    expect(losToggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByTestId('overlay-toggle-los'));
     expect(losToggle).toHaveAttribute('data-map-layer-visible', 'true');
-    expect(losToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle line-of-sight overlay; visible; projection channel line-of-sight; rules surface line-of-sight',
-    );
+    expect(losToggle).toHaveAccessibleName('Line of sight');
+    expect(losToggle).toHaveAttribute('aria-pressed', 'true');
     fireEvent.mouseEnter(screen.getByTestId('hex-1-0'));
 
     expect(screen.getByTestId('firing-arc-overlay')).toBeInTheDocument();

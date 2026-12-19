@@ -139,11 +139,13 @@ export function connectMultiplayerSession(
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
   });
-  // A replace-stream replay (a committed GM rewind) voids every event the
-  // mirror was built from; the replayed events that follow replace it.
-  const unsubStreamReplaced = client.on('streamReplaced', () => {
-    mirrorReplacement.pending = true;
-  });
+  const unsubStreamReplaced = client.on(
+    'streamReplaced',
+    createStreamReplacedHandler({
+      mirrorReplacement,
+      setIntentError: params.setIntentError,
+    }),
+  );
 
   return () => {
     unsubReady();
@@ -155,6 +157,46 @@ export function connectMultiplayerSession(
     const ownsConnection = params.clientRef.current === client;
     closeClient(params.clientRef, client);
     if (ownsConnection) useGameplayStore.getState().resetLocalMatchStatus();
+  };
+}
+
+/**
+ * Local-only discriminator for the non-fatal intent notice channel. The
+ * server never sends it: a server `Error` frame leaves `kind` unset and
+ * is always a refusal; only the client's own rewind bookkeeping marks an
+ * informational notice.
+ */
+export enum IntentNoticeKind {
+  Rejection = 'rejection',
+  PendingOrdersCleared = 'pending-orders-cleared',
+}
+
+/** Shown when a committed rewind dropped commands still awaiting an answer. */
+export const PENDING_ORDERS_CLEARED_NOTICE =
+  'Match rewound. Pending orders were cleared. Check the current turn before submitting again.';
+
+/**
+ * A replace-stream replay (a committed GM rewind) voids every event the
+ * mirror was built from; the replayed events that follow replace it.
+ * The client also drops unanswered commands issued against the voided
+ * stream, and the player is told only when at least one was dropped.
+ */
+export function createStreamReplacedHandler(context: {
+  readonly mirrorReplacement: { pending: boolean };
+  readonly setIntentError: MultiplayerSetters['setIntentError'];
+}): (payload: unknown) => void {
+  return (payload) => {
+    context.mirrorReplacement.pending = true;
+    const cleared =
+      typeof payload === 'object' && payload !== null
+        ? Reflect.get(payload, 'clearedPendingIntentCount')
+        : undefined;
+    if (typeof cleared === 'number' && cleared > 0) {
+      context.setIntentError({
+        kind: IntentNoticeKind.PendingOrdersCleared,
+        reason: PENDING_ORDERS_CLEARED_NOTICE,
+      });
+    }
   };
 }
 

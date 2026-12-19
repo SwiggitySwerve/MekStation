@@ -69,7 +69,7 @@ function canonical(id: string) {
   ) as IFullUnit;
 }
 
-async function createBattle() {
+async function createBattle(sequencedTurns = false) {
   const customId = 'custom-26f25bc8-3b24-479b-9afe-37ac493c82bb';
   const adapted = await adaptUnit(
     customId,
@@ -94,11 +94,13 @@ async function createBattle() {
     piloting: 5,
   }));
   const battle = new GameEngine({
+    ...(sequencedTurns ? { sequencedTurns: true as const } : {}),
     seed: 2,
     turnLimit: 0,
     mapRadius: 7,
   }).createInteractiveSession([player], opponents, units);
   battle.advancePhase();
+  if (sequencedTurns) battle.advancePhase(GameSide.Opponent);
   expect(battle.getState().phase).toBe(GamePhase.Movement);
   expect(battle.getState().firstMover).toBe(GameSide.Opponent);
   expect(player.walkMP).toBe(4);
@@ -314,4 +316,44 @@ it('retains the legacy hit-chance card using the authoritative target projection
     />,
   );
   expect(screen.getByTestId('hit-chance-panel')).toHaveTextContent('72%');
+});
+
+/** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
+it('hands the active mover the map automatically, previews the chosen gait and retains its locked route', async () => {
+  const battle = await createBattle(true);
+  useGameplayStore.getState().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  await waitFor(() =>
+    expect(useGameplayStore.getState().ui.selectedUnitId).toBe('warhammer'),
+  );
+  expect(screen.getByTestId('movement-bands')).toBeInTheDocument();
+  for (const kind of ['walk', 'run', 'evasion'])
+    expect(screen.getByTestId('movement-band-' + kind)).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('hex--2-4'));
+  const pending = () =>
+    screen
+      .getAllByTestId('movement-arrow')
+      .find((a) => a.getAttribute('data-state') === 'pending');
+  expect(pending()).toHaveAttribute('data-mode', 'undecided');
+  for (const gait of ['walk', 'run']) {
+    const button = screen.getByTestId('budget-option-' + gait);
+    expect(button).toHaveAttribute('data-budget-evasion', '0');
+    fireEvent.click(button);
+    expect(pending()).toHaveAttribute('data-mode', gait);
+  }
+  fireEvent.click(screen.getByTestId('movement-lock-in-btn'));
+  await waitFor(() =>
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled(),
+  );
+  expect(screen.queryByTestId('movement-bands')).toBeNull();
+  expect(
+    screen
+      .getAllByTestId('movement-arrow')
+      .some(
+        (arrow) =>
+          arrow.getAttribute('data-mode') === 'run' &&
+          arrow.getAttribute('data-state') === 'locked' &&
+          arrow.getAttribute('data-from') === '-2,5',
+      ),
+  ).toBe(true);
 });

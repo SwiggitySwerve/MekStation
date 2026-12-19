@@ -34,17 +34,23 @@ import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 import type { MeleeTarget } from './PhysicalAttackPanel.renderers';
 
 import { EMPTY_DAMAGE, intentVariantFor } from './PhysicalAttackPanel.helpers';
+import {
+  NEVER_HIDDEN,
+  type PhysicalTargetHidden,
+} from './PhysicalAttackPanel.visibility';
 
 type PhysicalGrid = IHexGrid;
 
 interface PhysicalAttackProjectionArgs {
   selected: ISelectedUnitProjection | null;
   session: IGameSession | null;
+  isHidden?: PhysicalTargetHidden;
 }
 
 export function buildMeleeTargets({
   selected,
   session,
+  isHidden = NEVER_HIDDEN,
 }: PhysicalAttackProjectionArgs): MeleeTarget[] {
   if (!selected || !session) return [];
 
@@ -54,6 +60,7 @@ export function buildMeleeTargets({
   )) {
     if (unitState.side === selected.unit.side) continue;
     if (unitState.destroyed) continue;
+    if (isHidden(unitId)) continue;
     if (hexDistance(selected.state.position, unitState.position) !== 1) {
       continue;
     }
@@ -124,9 +131,53 @@ export function selectedINarcPodKeyFor(
 export function findPhysicalAttackTargetState(
   session: IGameSession | null,
   targetUnitId: string | null,
+  isHidden: PhysicalTargetHidden = NEVER_HIDDEN,
 ): IUnitGameState | null {
-  if (!session || !targetUnitId) return null;
+  if (!session || !targetUnitId || isHidden(targetUnitId)) return null;
   return session.currentState.units[targetUnitId] ?? null;
+}
+
+/**
+ * Stand-in weight when the engine has no entry, matching the engine's own
+ * attacker default (`buildEnginePhysicalContext`) and the commit store's.
+ */
+export const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
+
+export interface IPhysicalAttackTonnages {
+  readonly attackerTonnage: number;
+  readonly targetTonnage: number;
+}
+
+/**
+ * The panel's one tonnage owner. Weights come from the engine's tonnage map
+ * (`InteractiveSession.getUnitTonnage`, the entries the physical command
+ * resolves with), so row, forecast and commit agree. An explicit attacker
+ * override (panel prop) wins; a missing entry uses the stand-in.
+ * @spec openspec/specs/physical-attack-system/spec.md
+ */
+export function resolvePhysicalAttackTonnages({
+  interactiveSession,
+  attackerId,
+  targetId,
+  attackerTonnageOverride,
+}: {
+  readonly interactiveSession: Pick<
+    ICommitPhysicalAttackArgs['interactiveSession'],
+    'getUnitTonnage'
+  > | null;
+  readonly attackerId: string | undefined;
+  readonly targetId: string | null;
+  readonly attackerTonnageOverride?: number;
+}): IPhysicalAttackTonnages {
+  const engineTonnage = (unitId: string | null | undefined) =>
+    unitId ? interactiveSession?.getUnitTonnage?.(unitId) : undefined;
+  return {
+    attackerTonnage:
+      attackerTonnageOverride ??
+      engineTonnage(attackerId) ??
+      PHYSICAL_ATTACK_STAND_IN_TONNAGE,
+    targetTonnage: engineTonnage(targetId) ?? PHYSICAL_ATTACK_STAND_IN_TONNAGE,
+  };
 }
 
 interface BuildPhysicalAttackOptionsArgs {
@@ -136,6 +187,8 @@ interface BuildPhysicalAttackOptionsArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   selectedTargetIsINarcPod: boolean;
   attackerTonnage: number;
+  /** From `resolvePhysicalAttackTonnages`; omitted only by direct callers. */
+  targetTonnage?: number;
   meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
@@ -148,6 +201,7 @@ export function buildPhysicalAttackOptions({
   physicalAttackPlan,
   selectedTargetIsINarcPod,
   attackerTonnage,
+  targetTonnage,
   meleeWeaponsEquipped,
   physicalGrid,
   attackerWeapons,
@@ -161,24 +215,29 @@ export function buildPhysicalAttackOptions({
     attackerWeapons,
   );
   const envArgs = { selected, targetState, physicalGrid, targetUnit };
-  const projected = getEligiblePhysicalAttacks(selected.state, targetState, {
-    attackerTonnage,
-    attackerPilotingSkill: selected.unit.piloting,
-    targetTonnage: attackerTonnage,
-    attackerUnitType: selected.unit.unitType,
-    attackerMovementMode: selected.unit.movementMode,
-    optionalRules: session?.config.optionalRules,
-    targetUnitType: targetUnit?.unitType,
-    targetIsINarcPod: selectedTargetIsINarcPod,
-    ...attackerWeaponUsage.eligibility,
-    limbsUsedThisTurn: undefined,
-    attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
-    attackerJumpedThisTurn:
-      selected.state.movementThisTurn === MovementType.Jump,
-    meleeWeaponsEquipped,
-    elevationContext: buildOptionalElevationContext(envArgs),
-    terrainContext: buildOptionalTerrainContext(envArgs),
-  });
+  const projected = getEligiblePhysicalAttacks(
+    selected.state,
+    targetState,
+    {
+      attackerTonnage,
+      attackerPilotingSkill: selected.unit.piloting,
+      targetTonnage,
+      attackerUnitType: selected.unit.unitType,
+      attackerMovementMode: selected.unit.movementMode,
+      optionalRules: session?.config.optionalRules,
+      targetUnitType: targetUnit?.unitType,
+      targetIsINarcPod: selectedTargetIsINarcPod,
+      ...attackerWeaponUsage.eligibility,
+      limbsUsedThisTurn: undefined,
+      attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
+      attackerJumpedThisTurn:
+        selected.state.movementThisTurn === MovementType.Jump,
+      meleeWeaponsEquipped,
+      elevationContext: buildOptionalElevationContext(envArgs),
+      terrainContext: buildOptionalTerrainContext(envArgs),
+    },
+    session?.currentState,
+  );
   return selectedTargetIsINarcPod
     ? projected.filter((option) => option.attackType === 'brush-off')
     : projected;
@@ -194,11 +253,14 @@ export function buildPhysicalAttackForecastInput({
   session,
   physicalAttackPlan,
   attackerTonnage,
+  targetTonnage,
   physicalGrid,
   attackerWeapons,
   emptyDamage,
 }: BuildForecastInputArgs): IPhysicalAttackInput | null {
   if (!selected || !physicalAttackPlan.attackType) return null;
+  // A planned target the viewer cannot see gets no forecast.
+  if (physicalAttackPlan.targetUnitId !== null && !targetState) return null;
 
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
   const twoHandedZweihander =
@@ -212,6 +274,7 @@ export function buildPhysicalAttackForecastInput({
   const envArgs = { selected, targetState, physicalGrid, targetUnit };
   return {
     attackerTonnage,
+    targetTonnage,
     pilotingSkill: selected.unit.piloting,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
@@ -337,7 +400,7 @@ export function selectPhysicalAttackINarcPod({
   );
 }
 
-interface DeclarePhysicalAttackOptionArgs {
+interface StagePhysicalAttackOptionArgs {
   option: IPhysicalAttackOption;
   selectedINarcPod: IPhysicalAttackPlan['selectedINarcPod'];
   targetINarcPods: readonly IINarcPodState[];
@@ -349,14 +412,15 @@ interface DeclarePhysicalAttackOptionArgs {
   setPhysicalAttackINarcPod: (pod: IINarcPodState | undefined) => void;
 }
 
-export function declarePhysicalAttackOption({
+/** Puts a row's attack into the draft plan. Sends nothing. */
+export function stagePhysicalAttackOption({
   option,
   selectedINarcPod,
   targetINarcPods,
   setPhysicalAttackType,
   setPhysicalAttackTwoHandedZweihander,
   setPhysicalAttackINarcPod,
-}: DeclarePhysicalAttackOptionArgs): void {
+}: StagePhysicalAttackOptionArgs): void {
   setPhysicalAttackType(option.attackType, option.limb ?? null);
   setPhysicalAttackTwoHandedZweihander(false);
   if (option.attackType === 'brush-off' && selectedINarcPod === undefined) {

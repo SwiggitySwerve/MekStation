@@ -90,15 +90,17 @@ export function buildMovementGrid(
   interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
   selectedUnitState: IGameSession['currentState']['units'][string] | null,
+  viewerSide?: import('@/types/gameplay').GameSide,
 ): IHexGrid | null {
   if (!interactiveSession) return null;
   const baseGrid = interactiveSession.getGrid();
   return session
     ? gridWithUnitOccupants(
         baseGrid,
-        viewerKnownSessionUnits(session, baseGrid),
+        viewerKnownSessionUnits(session, baseGrid, viewerSide),
         selectedUnitState ?? undefined,
         (id) => interactiveSession.getMovementCapability(id),
+        session.currentState,
       )
     : baseGrid;
 }

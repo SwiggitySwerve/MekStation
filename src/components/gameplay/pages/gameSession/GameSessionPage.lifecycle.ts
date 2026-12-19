@@ -26,7 +26,6 @@ interface GameSessionLifecycleParams {
   readonly isCompletedForRedirect: boolean;
   readonly isCampaignBound: boolean;
   readonly loadSession: (id: string) => Promise<void>;
-  readonly createDemoSession: () => void;
 }
 
 export const ACTIVE_INTERACTIVE_BATTLE_UNLOAD_MESSAGE =
@@ -97,20 +96,6 @@ export function useInteractiveBattleBeforeUnloadWarning(
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [shouldWarn]);
-}
-
-function loadRouteSession(
-  routeId: string | null,
-  loadSession: (id: string) => Promise<void>,
-  createDemoSession: () => void,
-): void {
-  if (routeId === 'demo') {
-    createDemoSession();
-    return;
-  }
-  if (typeof routeId === 'string') {
-    void loadSession(routeId);
-  }
 }
 
 function canPersistCompletedSession(
@@ -190,7 +175,6 @@ export function useGameSessionLifecycle({
   isCompletedForRedirect,
   isCampaignBound,
   loadSession,
-  createDemoSession,
 }: GameSessionLifecycleParams): void {
   const matchLogStatuses = useRef(new Map<string, PersistenceStatus>());
   const encounterReplayStatuses = useRef(new Map<string, PersistenceStatus>());
@@ -239,8 +223,8 @@ export function useGameSessionLifecycle({
   );
 
   useEffect(() => {
-    loadRouteSession(routeId, loadSession, createDemoSession);
-  }, [routeId, loadSession, createDemoSession]);
+    if (routeId) void loadSession(routeId);
+  }, [routeId, loadSession]);
 
   useEffect(() => {
     if (

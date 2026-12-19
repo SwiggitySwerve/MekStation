@@ -1,4 +1,5 @@
 import type {
+  IGameState,
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
@@ -8,6 +9,7 @@ import type {
 
 import { coordToKey, hexNeighbors } from '../hexMath';
 import { groundedDropShipFootprint } from '../unitFootprint';
+import { leavesMovementOrigin } from './movementAccess';
 import {
   isGroundedDropShipOccupant,
   isMovementOccupant,
@@ -18,6 +20,133 @@ import {
 type CapabilityLookup =
   | ReadonlyMap<string, IMovementCapability>
   | ((unitId: string) => IMovementCapability | undefined | null);
+
+type UnitCollection =
+  | Readonly<Record<string, IUnitGameState>>
+  | readonly IUnitGameState[];
+
+function entry(
+  unit: IUnitGameState,
+  capabilities?: CapabilityLookup,
+): IMovementStackingUnit {
+  return {
+    unit,
+    capability:
+      typeof capabilities === 'function'
+        ? (capabilities(unit.id) ?? undefined)
+        : capabilities?.get(unit.id),
+  };
+}
+
+/**
+ * A sequenced route out of a prone start is travelled after GET_UP. Check
+ * that clearance before spending dice. Other occupants keep their actual
+ * posture, and standing in place is still handled by the posture command.
+ * MegaMek 48fcb2f64, MoveStep.java:2441-2446,3180-3182.
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
+function travellingActor(
+  mover: IUnitGameState,
+  capabilities?: CapabilityLookup,
+  rules?: Pick<IGameState, 'sequencedTurns'>,
+): IMovementStackingUnit {
+  const standing = rules?.sequencedTurns && mover.prone;
+  return entry(standing ? { ...mover, prone: false } : mover, capabilities);
+}
+
+function footprintAt(
+  unit: IUnitGameState,
+  at: IHexCoordinate,
+): readonly IHexCoordinate[] {
+  return isGroundedDropShipOccupant(unit)
+    ? groundedDropShipFootprint(at)
+    : [at];
+}
+
+/** The board's live footprint index, shared with forced movement and the declaration boundary.
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
+function groundOccupantsByHex(
+  units: UnitCollection,
+  capabilities?: CapabilityLookup,
+  grid?: IHexGrid,
+) {
+  const occupants = new Map<string, IMovementStackingUnit[]>();
+  const place = (coord: IHexCoordinate, item: IMovementStackingUnit) => {
+    const key = coordToKey(coord);
+    if (grid && !grid.hexes.has(key)) return;
+    const current = occupants.get(key);
+    if (current) current.push(item);
+    else occupants.set(key, [item]);
+  };
+  for (const unit of Object.values(units)) {
+    if (!isMovementOccupant(unit)) continue;
+    const item = entry(unit, capabilities);
+    for (const hex of footprintAt(unit, unit.position)) place(hex, item);
+  }
+
+  return occupants;
+}
+
+function occupiedHexes(
+  grid: IHexGrid,
+  occupants: ReadonlyMap<string, readonly IMovementStackingUnit[]>,
+) {
+  const hexes = new Map(grid.hexes);
+  for (const [key, hex] of hexes) {
+    const occupantId = occupants.get(key)?.[0].unit.id ?? null;
+    if (occupantId !== hex.occupantId) hexes.set(key, { ...hex, occupantId });
+  }
+  return hexes;
+}
+
+export function gridForForcedMovement(
+  grid: IHexGrid,
+  units: UnitCollection,
+): IHexGrid & Required<Pick<IHexGrid, 'displacementOccupants'>> {
+  const occupants = groundOccupantsByHex(units, undefined, grid);
+  const displacementOccupants = new Map<string, readonly string[]>();
+  for (const [key, group] of occupants)
+    displacementOccupants.set(
+      key,
+      group.map(({ unit }) => unit.id),
+    );
+  return {
+    ...grid,
+    hexes: occupiedHexes(grid, occupants),
+    movementOccupancy: undefined,
+    displacementOccupants,
+  };
+}
+
+/** Coordinates supplied directly by a caller still need the same landing rule as the map. */
+export function canDeclareGroundRoute(
+  state: IGameState,
+  mover: IUnitGameState,
+  to: IHexCoordinate,
+  jumping: boolean,
+  path?: readonly IHexCoordinate[],
+  capabilities?: CapabilityLookup,
+): boolean {
+  if (!state.sequencedTurns || !leavesMovementOrigin(mover.position, to, path))
+    return true;
+  const occupants = groundOccupantsByHex(state.units, capabilities);
+  const actor = travellingActor(mover, capabilities, state);
+  const at = (hex: IHexCoordinate) =>
+    movementStackingDecision(
+      actor,
+      occupants.get(coordToKey(hex)) ?? [],
+      state,
+    );
+  if (!jumping) {
+    if (!at(mover.position).canLeaveStart) return false;
+    if (path?.slice(1, -1).some((hex) => !at(hex).canPassGround)) return false;
+  }
+  return footprintAt(mover, to).every((hex) => {
+    const decision = at(hex);
+    return jumping ? decision.canEndJump : decision.canEndGround;
+  });
+}
 
 /**
  * Project only the supplied units (the visible subset for a fog preview).
@@ -30,42 +159,16 @@ export function gridWithUnitOccupants(
   units: Readonly<Record<string, IUnitGameState>> | readonly IUnitGameState[],
   mover?: IUnitGameState,
   capabilities?: CapabilityLookup,
+  rules?: Pick<IGameState, 'sequencedTurns'>,
 ): IHexGrid {
-  const entry = (unit: IUnitGameState): IMovementStackingUnit => ({
-    unit,
-    capability:
-      typeof capabilities === 'function'
-        ? (capabilities(unit.id) ?? undefined)
-        : capabilities?.get(unit.id),
-  });
-  const occupants = new Map<string, IMovementStackingUnit[]>();
-  const place = (coord: IHexCoordinate, item: IMovementStackingUnit) => {
-    const key = coordToKey(coord);
-    if (!grid.hexes.has(key)) return;
-    const current = occupants.get(key);
-    if (current) current.push(item);
-    else occupants.set(key, [item]);
-  };
-  for (const unit of Object.values(units)) {
-    if (!isMovementOccupant(unit)) continue;
-    const item = entry(unit);
-    const footprint = isGroundedDropShipOccupant(unit)
-      ? groundedDropShipFootprint(unit.position)
-      : [unit.position];
-    for (const hex of footprint) place(hex, item);
-  }
-
-  const hexes = new Map(grid.hexes);
-  for (const [key, hex] of hexes) {
-    const occupantId = occupants.get(key)?.[0].unit.id ?? null;
-    if (occupantId !== hex.occupantId) hexes.set(key, { ...hex, occupantId });
-  }
+  const occupants = groundOccupantsByHex(units, capabilities, grid);
+  const hexes = occupiedHexes(grid, occupants);
   if (!mover) return { ...grid, hexes, movementOccupancy: undefined };
 
-  const actor = entry(mover);
+  const actor = travellingActor(mover, capabilities, rules);
   const byHex = new Map<string, IMovementStackingDecision>();
   for (const [key, group] of occupants) {
-    byHex.set(key, movementStackingDecision(actor, group));
+    byHex.set(key, movementStackingDecision(actor, group, rules));
   }
   if (isGroundedDropShipOccupant(mover)) {
     // The ship must be able to land in every covered hex. Check the
@@ -76,7 +179,8 @@ export function gridWithUnitOccupants(
       for (const center of hexNeighbors(coord)) {
         const id = coordToKey(center);
         if (!hexes.has(id)) continue;
-        const current = byHex.get(id) ?? movementStackingDecision(actor, []);
+        const current =
+          byHex.get(id) ?? movementStackingDecision(actor, [], rules);
         byHex.set(id, {
           ...current,
           canEndGround: current.canEndGround && decision.canEndGround,
@@ -88,6 +192,11 @@ export function gridWithUnitOccupants(
   return {
     ...grid,
     hexes,
-    movementOccupancy: { unitId: mover.id, origin: mover.position, byHex },
+    movementOccupancy: {
+      unitId: mover.id,
+      origin: mover.position,
+      byHex,
+      ...(rules?.sequencedTurns ? { sequencedTurns: true as const } : {}),
+    },
   };
 }

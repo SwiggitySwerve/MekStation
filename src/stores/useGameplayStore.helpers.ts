@@ -1,6 +1,5 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   IGameSession,
@@ -13,20 +12,24 @@ import {
   type IAttackIntentState,
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
+import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   buildViewerVisibility,
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
 
-import {
-  hasPhaseHoldingAnimation,
-  useAnimationQueue,
-} from './useAnimationQueue';
 // Benign module cycle: `useGameplayStore.attackIntent` imports the
 // InteractivePhase enum from this file; both references resolve at call
 // time (never during module evaluation), so ES live bindings keep this safe.
 import { focusTargetReducer } from './useGameplayStore.attackIntent';
+import {
+  shouldWaitForAnimations,
+  waitForAnimationQueueDrain,
+} from './useGameplayStore.phaseAnimation';
 export {
   handleActionLogic,
   type IGameplayActionPayload,
@@ -72,8 +75,6 @@ type SetFn = {
  */
 type GetFn = () => GameplayHelperState;
 
-let pendingPhaseAdvance = false;
-
 export function runAITurnLogic(
   interactiveSession: InteractiveSession | null,
   set: SetFn,
@@ -84,6 +85,25 @@ export function runAITurnLogic(
   set({ interactivePhase: InteractivePhase.AITurn });
 
   try {
+    if (interactiveSession.getState().sequencedTurns) {
+      const current = interactiveSession.getSession();
+      const winner = pendingInitiativeWinner(current);
+      if (winner === GameSide.Opponent && !unitId)
+        interactiveSession.advancePhase(opposingSide(winner));
+      else if (
+        unitId &&
+        unitId === getActivePhaseUnitId(current) &&
+        current.currentState.units[unitId]?.side === GameSide.Opponent
+      )
+        interactiveSession.runAITurn(GameSide.Opponent, unitId);
+      else if (
+        !unitId &&
+        current.currentState.phase === GamePhase.End &&
+        canAdvancePhase(current)
+      )
+        interactiveSession.advancePhase();
+      return;
+    }
     if (unitId) {
       interactiveSession.runAITurn(GameSide.Opponent, unitId);
       return;
@@ -132,7 +152,11 @@ export function advanceInteractivePhaseLogic(
 ): void {
   const state = get();
   if (!interactiveSession || !state.session) return;
-
+  if (
+    state.session.currentState.sequencedTurns &&
+    !canAdvancePhase(interactiveSession.getSession())
+  )
+    return;
   if (shouldWaitForAnimations()) {
     waitForAnimationQueueDrain(() =>
       advanceInteractivePhaseLogic(interactiveSession, get, set),
@@ -271,6 +295,12 @@ export function handleInteractiveTokenClickLogic(
   const state = interactiveSession.getState();
   const unit = state.units[unitId];
   if (!unit || unit.destroyed) return;
+  if (
+    state.sequencedTurns &&
+    unit.side === GameSide.Player &&
+    unitId !== getActivePhaseUnitId(interactiveSession.getSession())
+  )
+    return;
 
   if (interactivePhase === InteractivePhase.AwaitPhaseStart) {
     set((storeState) => ({
@@ -414,6 +444,11 @@ export function skipPhaseLogic(
   set: SetFn,
 ): void {
   if (!interactiveSession) return;
+  if (
+    get().session?.currentState.sequencedTurns &&
+    !canAdvancePhase(interactiveSession.getSession())
+  )
+    return;
 
   if (shouldWaitForAnimations()) {
     waitForAnimationQueueDrain(() =>
@@ -424,34 +459,4 @@ export function skipPhaseLogic(
 
   interactiveSession.advancePhase();
   resetInteractiveSelection(interactiveSession, get(), set);
-}
-
-function shouldWaitForAnimations(): boolean {
-  const isActive = hasPhaseHoldingAnimation(useAnimationQueue.getState());
-  if (!isActive || getPrefersReducedMotion()) {
-    pendingPhaseAdvance = false;
-    return false;
-  }
-  return true;
-}
-
-function waitForAnimationQueueDrain(callback: () => void): void {
-  if (pendingPhaseAdvance) return;
-  pendingPhaseAdvance = true;
-
-  let unsubscribeComplete: (() => void) | null = null;
-  let unsubscribeReset: (() => void) | null = null;
-  const releaseWait = () => {
-    pendingPhaseAdvance = false;
-    unsubscribeComplete?.();
-    unsubscribeReset?.();
-  };
-
-  unsubscribeReset = useAnimationQueue.getState().onReset(releaseWait);
-  unsubscribeComplete = useAnimationQueue.getState().onComplete(() => {
-    if (hasPhaseHoldingAnimation(useAnimationQueue.getState())) return;
-
-    releaseWait();
-    callback();
-  });
 }

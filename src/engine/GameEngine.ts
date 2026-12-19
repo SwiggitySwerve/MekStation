@@ -60,6 +60,7 @@ import {
   gameUnitsWithAdaptedCombatSeeds,
 } from './InteractiveSession.setup';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
+import { finishSpectatorBattle } from './spectatorTurn';
 
 export { InteractiveSession };
 
@@ -111,7 +112,7 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'houseRules' | 'minefields'
+    'houseRules' | 'minefields' | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -120,6 +121,7 @@ export class GameEngine {
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
     this.opening = {
+      sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
       minefields: config.minefields,
     };
@@ -144,6 +146,22 @@ export class GameEngine {
   ): IGameSession {
     const autoResolveTurnLimit =
       this.turnLimit > 0 ? this.turnLimit : MAX_TURNS;
+    // A recorded auto-resolve follows the same activations and dice as live
+    // play. Its caller owns the completed log and any campaign publication.
+    // The standalone simulator retains its historical loop and random stream.
+    if (this.opening.sequencedTurns) {
+      return finishSpectatorBattle(
+        this.createInteractiveSession(
+          playerUnits,
+          opponentUnits,
+          gameUnits,
+          linkage,
+          {
+            turnLimit: autoResolveTurnLimit,
+          },
+        ),
+      );
+    }
     const grid = copySessionGrid(this.grid);
     const {
       weaponsByUnit,
@@ -288,6 +306,8 @@ export class GameEngine {
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
     linkage?: IBattleLaunchLinkage,
+    /** A recording or demo. Skip interactive recovery writes and outcome publication. */
+    transient?: { readonly id?: string; readonly turnLimit?: number },
   ): InteractiveSession {
     const localRandom = new LocalRandomRecorder(
       this.random,
@@ -295,7 +315,7 @@ export class GameEngine {
     );
     return new InteractiveSession(
       this.mapRadius,
-      this.turnLimit,
+      transient?.turnLimit ?? this.turnLimit,
       this.random,
       copySessionGrid(this.grid),
       playerUnits,
@@ -308,7 +328,13 @@ export class GameEngine {
       this.seed,
       this.environmentalConditions,
       undefined,
-      this.opening,
+      transient
+        ? {
+            ...this.opening,
+            id: transient.id,
+            suppressOutcomePublication: true,
+          }
+        : this.opening,
       localRandom,
     );
   }

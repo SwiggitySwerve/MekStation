@@ -18,6 +18,10 @@ import {
   renderHexCell as renderHexCellElement,
   type RenderHexCellInput,
 } from './HexMapDisplay.renderHexCell';
+import {
+  useTouchTapLosHex,
+  type ITouchTapLosMapRef,
+} from './HexMapDisplay.touchTapLos';
 
 type CellInputs = Omit<
   RenderHexCellInput,
@@ -27,7 +31,14 @@ type CellInputs = Omit<
     HexMapDisplayProps,
     'onHexHover' | 'onHexClick' | 'onTokenClick' | 'onTokenDoubleClick'
   > &
-  Pick<HexMapDisplayState, 'isIsometricView'>;
+  Pick<HexMapDisplayState, 'isIsometricView'> & {
+    /** The LOS layer is visible; only then does a touch tap pin a hex. */
+    readonly showLOSOverlay: boolean;
+    /** The acting (LOS observer) unit; a change drops the pinned hex. */
+    readonly losActorId: string | null;
+    /** This map's board; only a touch press inside it pins a hex. */
+    readonly losMapRef: ITouchTapLosMapRef;
+  };
 type CellInteractions = Pick<
   HexMapDisplayState,
   | 'hoveredHex'
@@ -56,18 +67,28 @@ export function useCellInteractions({
   selectedHex,
   showCoordinates,
   showElevationBadges,
+  showCombatBadges,
+  elevationOrigin,
   tacticalMapProjectionLookup,
   terrainLookup,
   projectionMode,
+  showLOSOverlay,
+  losActorId,
+  losMapRef,
 }: CellInputs): CellInteractions {
-  const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
+  const [pointerHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
+  const tapLos = useTouchTapLosHex(showLOSOverlay, losActorId, losMapRef);
+  // A touch tap has no lasting hover, so the pinned LOS hex stands in for
+  // it and feeds the same projected LOS pipeline a mouse hover does.
+  const hoveredHex = pointerHex ?? tapLos.hex;
   const handleHexClick = useCallback(
     (hex: IHexCoordinate) => {
       setHoveredHex(null);
+      tapLos.onHexClick(hex);
       onHexHover?.(null);
       onHexClick?.(hex);
     },
-    [onHexClick, onHexHover],
+    [onHexClick, onHexHover, tapLos],
   );
   const handleHexHover = useCallback(
     (hex: IHexCoordinate | null) => {
@@ -125,6 +146,8 @@ export function useCellInteractions({
         selectedHex,
         showCoordinates,
         showElevationBadges,
+        showCombatBadges,
+        elevationOrigin,
         tacticalMapProjectionLookup,
         terrainLookup,
       });
@@ -141,6 +164,8 @@ export function useCellInteractions({
       selectedHex,
       showCoordinates,
       showElevationBadges,
+      showCombatBadges,
+      elevationOrigin,
       tacticalMapProjectionLookup,
       terrainLookup,
     ],

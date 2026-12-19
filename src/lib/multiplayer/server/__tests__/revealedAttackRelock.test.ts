@@ -109,6 +109,20 @@ describe.each(['memory', 'sqlite'] as const)(
     });
 
     /**
+     * This host's bootstrap never opts into the alternating order, so every
+     * log it writes is six-phase: a release 2 rewrite of it is a log a
+     * producer 2 host could have written, suffix included.
+     */
+    function expectUnsequencedSource(events: readonly IGameEvent[]): void {
+      expect(events[0]?.type).toBe(GameEventType.GameCreated);
+      expect(events[0].payload).not.toHaveProperty('turnSequence');
+      expect(
+        hydrateGameSessionFromEvents(events[0].gameId, events).currentState
+          .sequencedTurns ?? false,
+      ).toBe(false);
+    }
+
+    /**
      * `producer 2` hosts the same launch from a producer 2 copy of its
      * opening (`historicalBattleEvents`), on the same dice and capture.
      */
@@ -140,6 +154,8 @@ describe.each(['memory', 'sqlite'] as const)(
         .spyOn(bootstrap, 'buildHostSession')
         .mockImplementation((input) => {
           const built = build(input);
+          if (opening === 'producer 2')
+            expectUnsequencedSource(built.session.getSession().events);
           engine =
             opening === 'producer 3'
               ? built.session
@@ -268,6 +284,7 @@ describe.each(['memory', 'sqlite'] as const)(
           '10:attacks_revealed',
           '11:phase_changed',
         ]);
+        if (opening === 'producer 3') expectUnsequencedSource(events);
         const historical =
           opening === 'producer 2'
             ? engine.getSession()

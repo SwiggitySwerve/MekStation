@@ -4,6 +4,7 @@
  * existing error branch, which shows `body.error` verbatim. That branch is
  * unchanged since v2.1.3, so this is also what a v2.1.3 tab shows.
  * @spec openspec/specs/replay-library/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -11,7 +12,10 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import MatchReportPage from '@/pages/gameplay/matches/[id]';
-import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  REPLAY_FIDELITY_READER_MAX_QUERY,
+  REPLAY_FIDELITY_RELOAD_REASON,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -41,7 +45,7 @@ describe('match report replay-fidelity reader gate (row 2.1.7)', () => {
 
     await screen.findByTestId('match-report-error');
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/matches/match-fidelity?replayFidelityReaderMax=3',
+      `/api/matches/match-fidelity?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
   });
 

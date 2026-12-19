@@ -27,10 +27,12 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICampaignHostBatchDoors } from '../campaignHostDoors';
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
@@ -42,6 +44,7 @@ import {
   createCoopMissionMatch,
   createPreparedCoopMissionMatch,
 } from '../coopMissionCreate';
+import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { _setDefaultMatchStoreForTests } from '../getDefaultMatchStore';
 import {
@@ -281,119 +284,190 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     ]);
   });
 
-  it('advances player -> server opponent -> next player in a player-only route-created match', async () => {
-    // Given: no fixture-injected combat roster or engine configuration.
-    const response = await post(fixture.request, fixture.host);
-    assert.equal(response.status, 201, JSON.stringify(response.body));
-    const created = MissionReplySchema.parse(response.body);
-    const combat = getMatchHostRegistry().get(created.matchId);
-    assert.ok(combat);
-    fixture.entry.syncSession.noteGmConnected();
-    const socket = () => ({
-      readyState: 1,
-      send: (_data: string) => undefined,
-      close: () => undefined,
-    });
-    await combat.admitSocket(socket(), fixture.host.playerId);
-    await combat.admitSocket(socket(), fixture.guest.playerId);
-    const command = (
-      playerId: string,
-      intentId: string,
-      intent: Parameters<typeof combat.handleIntent>[0]['intent'],
-    ) =>
-      combat.handleIntent(
-        {
-          kind: 'Intent',
-          matchId: created.matchId,
-          ts: new Date().toISOString(),
-          playerId,
-          intentId,
-          intent,
-        },
-        'route-connection',
-        playerId,
-      );
-    await command(fixture.host.playerId, 'route-start', {
-      kind: 'AdvancePhase',
-    });
-    const before = combat.getSessionForTests().currentState;
-    expect(before.phase).toBe(GamePhase.Movement);
-    const player = before.units['unit-host'];
-    assert.ok(player);
-    // When: the real serialized host owns and awaits its command lifecycle.
-    const frames = await command(fixture.host.playerId, 'route-player-move', {
-      kind: 'Move',
-      unitId: player.id,
-      to: player.position,
-      facing: player.facing,
-      movementType: 'stationary',
-    });
-    // Then: AI command identity and engine activation are durable, not browser grants.
-    expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
-    const receipt = await fixture.store.getLastCommandReceipt(created.matchId);
-    expect(receipt?.actorId).toBe('server:coop-opponent');
-    expect(receipt?.commandId.startsWith('coop-ai:')).toBe(true);
-    const after = combat.getSessionForTests().currentState;
-    expect(after.units['unit-host'].lockState).toBe(LockState.Locked);
-    expect(after.units['unit-guest'].lockState).toBe(LockState.Pending);
-    expect(after.activationIndex).toBe(before.activationIndex + 2);
-    const guest = after.units['unit-guest'];
-    expect(
-      (
-        await command(fixture.guest.playerId, 'route-next-player', {
-          kind: 'Move',
-          unitId: guest.id,
-          to: guest.position,
-          facing: guest.facing,
-          movementType: 'stationary',
-        })
-      ).filter((frame) => frame.kind === 'Error'),
-    ).toEqual([]);
-    const events = await fixture.store.getEvents(created.matchId);
-    expect(
-      digestCommandPostState(foldMatchSession(created.matchId, events)),
-    ).toBe(digestCommandPostState(combat.getSessionForTests()));
-    const metadata = await fixture.store.getMatchMeta(created.matchId);
-    const lastReceipt = await fixture.store.getLastCommandReceipt(
-      created.matchId,
-    );
-    // A crash drops transports without executing graceful durable completion.
-    const durableClose = jest
-      .spyOn(fixture.store, 'closeMatch')
-      .mockResolvedValue(undefined);
-    await combat.closeMatch();
-    durableClose.mockRestore();
-    const selected = jest
-      .spyOn(selector, 'selectOpponentUnits')
-      .mockImplementation(() => {
-        throw new Error('retry reselected opponents');
+  /**
+   * Test-only: name the host's private entropy for one command. The source
+   * stays the real CryptoDiceRoller and the real initiative rules read it;
+   * the spy is restored before any later command or recovered host rolls.
+   */
+  async function withHostDice<T>(
+    faces: readonly number[],
+    run: () => Promise<T>,
+  ): Promise<T> {
+    let next = 0;
+    const dice = jest
+      .spyOn(CryptoDiceRoller.prototype, 'd6')
+      .mockImplementation(() => faces[next++ % faces.length]);
+    try {
+      return await run();
+    } finally {
+      dice.mockRestore();
+    }
+  }
+
+  // Player 2d6 then opponent 2d6; the totals decide the winning side.
+  it.each([
+    { winner: GameSide.Player, faces: [6, 6, 1, 1] },
+    { winner: GameSide.Opponent, faces: [1, 1, 6, 6] },
+  ])(
+    'advances player -> server opponent -> next player in a player-only route-created match when $winner wins initiative',
+    async ({ winner, faces }) => {
+      // Given: no fixture-injected combat roster or engine configuration.
+      const response = await post(fixture.request, fixture.host);
+      assert.equal(response.status, 201, JSON.stringify(response.body));
+      const created = MissionReplySchema.parse(response.body);
+      const combat = getMatchHostRegistry().get(created.matchId);
+      assert.ok(combat);
+      fixture.entry.syncSession.noteGmConnected();
+      const socket = () => ({
+        readyState: 1,
+        send: (_data: string) => undefined,
+        close: () => undefined,
       });
-    const retry = await post(
-      {
-        ...fixture.request,
-        unitBootstrap: [
-          ...fixture.request.unitBootstrap,
-          ...(metadata.unitBootstrap ?? []).filter(
-            (unit) => unit.side === 'opponent',
-          ),
-        ],
-      },
-      fixture.host,
-    );
-    expect(retry.status).toBe(201);
-    const recovered = getMatchHostRegistry().get(created.matchId);
-    assert.ok(recovered);
-    expect(recovered).not.toBe(combat);
-    expect(selected).not.toHaveBeenCalled();
-    expect(await fixture.store.getMatchMeta(created.matchId)).toEqual(metadata);
-    expect(await fixture.store.getEvents(created.matchId)).toEqual(events);
-    expect(await fixture.store.getLastCommandReceipt(created.matchId)).toEqual(
-      lastReceipt,
-    );
-    expect(digestCommandPostState(recovered.getSessionForTests())).toBe(
-      digestCommandPostState(foldMatchSession(created.matchId, events)),
-    );
-  });
+      await combat.admitSocket(socket(), fixture.host.playerId);
+      await combat.admitSocket(socket(), fixture.guest.playerId);
+      const command = (
+        playerId: string,
+        intentId: string,
+        intent: Parameters<typeof combat.handleIntent>[0]['intent'],
+      ) =>
+        combat.handleIntent(
+          {
+            kind: 'Intent',
+            matchId: created.matchId,
+            ts: new Date().toISOString(),
+            playerId,
+            intentId,
+            intent,
+          },
+          'route-connection',
+          playerId,
+        );
+      const rolled = await withHostDice(faces, () =>
+        command(fixture.host.playerId, 'route-start', { kind: 'AdvancePhase' }),
+      );
+      expect(rolled.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      // Release 4 stops after the roll until the initiative winner chooses the
+      // order. A human winner chooses through its own command; an automated
+      // winner is the real server opponent, which has already chosen.
+      const rolledState = combat.getSessionForTests().currentState;
+      expect(rolledState.sequencedTurns).toBe(true);
+      expect(rolledState.initiativeWinner).toBe(winner);
+      expect(pendingInitiativeWinner(combat.getSessionForTests())).toBe(
+        winner === GameSide.Player ? GameSide.Player : null,
+      );
+      if (winner === GameSide.Player) {
+        const chosen = await command(fixture.guest.playerId, 'route-order', {
+          kind: 'AdvancePhase',
+          firstMover: GameSide.Player,
+        });
+        expect(chosen.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      }
+      const choice = await fixture.store.getLastCommandReceipt(created.matchId);
+      assert.ok(choice);
+      if (winner === GameSide.Player) {
+        expect(choice.actorId).toBe(fixture.guest.playerId);
+        expect(choice.commandId).toBe('route-order');
+      } else {
+        expect(choice.actorId).toBe('server:coop-opponent');
+        expect(choice.commandId.startsWith('coop-ai:')).toBe(true);
+      }
+      // The durable event is stamped with the command id for either actor.
+      // A live human command carries this stamp only on the persisted copy.
+      const order = (await fixture.store.getEvents(created.matchId)).filter(
+        (event) => event.type === GameEventType.InitiativeOrderSet,
+      );
+      expect(order.map((event) => event.payload)).toEqual([
+        {
+          intentId: choice.commandId,
+          winner,
+          firstMover: GameSide.Player,
+          secondMover: GameSide.Opponent,
+        },
+      ]);
+      const before = combat.getSessionForTests().currentState;
+      expect(before.phase).toBe(GamePhase.Movement);
+      expect(before.firstMover).toBe(GameSide.Player);
+      const player = before.units['unit-host'];
+      assert.ok(player);
+      // When: the real serialized host owns and awaits its command lifecycle.
+      const frames = await command(fixture.host.playerId, 'route-player-move', {
+        kind: 'Move',
+        unitId: player.id,
+        to: player.position,
+        facing: player.facing,
+        movementType: 'stationary',
+      });
+      // Then: AI command identity and engine activation are durable, not browser grants.
+      expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      const receipt = await fixture.store.getLastCommandReceipt(
+        created.matchId,
+      );
+      expect(receipt?.actorId).toBe('server:coop-opponent');
+      expect(receipt?.commandId.startsWith('coop-ai:')).toBe(true);
+      const after = combat.getSessionForTests().currentState;
+      expect(after.units['unit-host'].lockState).toBe(LockState.Locked);
+      expect(after.units['unit-guest'].lockState).toBe(LockState.Pending);
+      expect(after.activationIndex).toBe(before.activationIndex + 2);
+      const guest = after.units['unit-guest'];
+      expect(
+        (
+          await command(fixture.guest.playerId, 'route-next-player', {
+            kind: 'Move',
+            unitId: guest.id,
+            to: guest.position,
+            facing: guest.facing,
+            movementType: 'stationary',
+          })
+        ).filter((frame) => frame.kind === 'Error'),
+      ).toEqual([]);
+      const events = await fixture.store.getEvents(created.matchId);
+      expect(
+        digestCommandPostState(foldMatchSession(created.matchId, events)),
+      ).toBe(digestCommandPostState(combat.getSessionForTests()));
+      const metadata = await fixture.store.getMatchMeta(created.matchId);
+      const lastReceipt = await fixture.store.getLastCommandReceipt(
+        created.matchId,
+      );
+      // A crash drops transports without executing graceful durable completion.
+      const durableClose = jest
+        .spyOn(fixture.store, 'closeMatch')
+        .mockResolvedValue(undefined);
+      await combat.closeMatch();
+      durableClose.mockRestore();
+      const selected = jest
+        .spyOn(selector, 'selectOpponentUnits')
+        .mockImplementation(() => {
+          throw new Error('retry reselected opponents');
+        });
+      const retry = await post(
+        {
+          ...fixture.request,
+          unitBootstrap: [
+            ...fixture.request.unitBootstrap,
+            ...(metadata.unitBootstrap ?? []).filter(
+              (unit) => unit.side === 'opponent',
+            ),
+          ],
+        },
+        fixture.host,
+      );
+      expect(retry.status).toBe(201);
+      const recovered = getMatchHostRegistry().get(created.matchId);
+      assert.ok(recovered);
+      expect(recovered).not.toBe(combat);
+      expect(selected).not.toHaveBeenCalled();
+      expect(await fixture.store.getMatchMeta(created.matchId)).toEqual(
+        metadata,
+      );
+      expect(await fixture.store.getEvents(created.matchId)).toEqual(events);
+      expect(
+        await fixture.store.getLastCommandReceipt(created.matchId),
+      ).toEqual(lastReceipt);
+      expect(digestCommandPostState(recovered.getSessionForTests())).toBe(
+        digestCommandPostState(foldMatchSession(created.matchId, events)),
+      );
+    },
+  );
 
   it('normalizes exact and omitted assertions without mutating caller parameters', async () => {
     // Given

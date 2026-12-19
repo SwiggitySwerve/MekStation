@@ -91,24 +91,29 @@ export function elevationDifferenceBetweenInteractiveSessionUnits(
 
 export function advanceInteractiveSession(
   context: IInteractiveSessionRuntimeContext,
+  firstMover?: GameSide,
 ): void {
   const sessionBeforePhase = context.getSession();
-  advanceInteractiveSessionPhase({
-    getSession: context.getSession,
-    setSession: context.setSession,
-    d6RollerForResolvers: () => d6RollerForInteractiveSessionResolvers(context),
-    diceRollerForResolvers: () =>
-      diceRollerForInteractiveSessionResolvers(context),
-    physicalContextByUnit: () =>
-      physicalContextByInteractiveSessionUnit(context),
-    grid: () => context.grid,
-    weaponRosters: context.weaponsByUnit,
-    waterDepthAt: (position) =>
-      waterDepthAtInteractiveSession(context, position),
-    environmentHeatEffectAt: (position) =>
-      environmentHeatEffectAtInteractiveSession(context, position),
-    isGameOver: () => isInteractiveSessionGameOver(context),
-  });
+  advanceInteractiveSessionPhase(
+    {
+      getSession: context.getSession,
+      setSession: context.setSession,
+      d6RollerForResolvers: () =>
+        d6RollerForInteractiveSessionResolvers(context),
+      diceRollerForResolvers: () =>
+        diceRollerForInteractiveSessionResolvers(context),
+      physicalContextByUnit: () =>
+        physicalContextByInteractiveSessionUnit(context),
+      grid: () => context.grid,
+      weaponRosters: context.weaponsByUnit,
+      waterDepthAt: (position) =>
+        waterDepthAtInteractiveSession(context, position),
+      environmentHeatEffectAt: (position) =>
+        environmentHeatEffectAtInteractiveSession(context, position),
+      isGameOver: () => isInteractiveSessionGameOver(context),
+    },
+    firstMover,
+  );
   applyBattlefieldWreckTerrainForNewInteractiveSessionEvents(
     context,
     sessionBeforePhase,

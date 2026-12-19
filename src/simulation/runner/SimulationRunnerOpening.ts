@@ -11,7 +11,7 @@ import type {
   IHexTerrain,
 } from '@/types/gameplay';
 
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import type { ISimulationConfig } from '../core/types';
@@ -41,7 +41,7 @@ export function createRunnerOpening({
   const opening = readBattleOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
-    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+    replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
     // Per `add-scenario-objective-engine`: stamp the placed
     // objective markers so the event log fully replays

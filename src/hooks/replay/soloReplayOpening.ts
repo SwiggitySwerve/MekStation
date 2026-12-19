@@ -20,7 +20,10 @@ import type {
 import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { battleRuleEnabled } from '@/utils/gameplay/battleOpening';
-import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import {
+  deployOccupancyFor,
+  deployPlacementsFor,
+} from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 export type SoloReplaySource =
@@ -65,14 +68,17 @@ function placedAsRecorded(
   openingState: IGameState,
 ): boolean {
   let campaignDeployment: boolean;
+  let occupancy: ReturnType<typeof deployOccupancyFor>;
   try {
     campaignDeployment = battleRuleEnabled(payload, 'campaignDeployment');
+    occupancy = deployOccupancyFor(payload);
   } catch {
     return false;
   }
   const placements = deployPlacementsFor(
     payload.units,
     campaignDeployment ? payload.config.mapRadius : undefined,
+    occupancy,
   );
   return payload.units.every(({ id }, index) => {
     const unit = openingState.units[id];

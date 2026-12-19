@@ -187,6 +187,7 @@ function executeProneAIMovement(
       validation.heatGenerated,
       eventPath,
       {
+        movementByUnit: input.movementByUnit,
         standUpAttempt: true,
         standUpSucceeded: true,
         standUpMode: 'normal',
@@ -237,6 +238,7 @@ function executeProneAIMovement(
 }
 
 export interface IExecuteAuthoritativeAIMovementInput extends IAIMovementTurn {
+  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly handleGoProne?: boolean;
   readonly d6Roller?: D6Roller;
 }
@@ -326,6 +328,7 @@ export function executeAuthoritativeAIMovement(
       validation.heatGenerated,
       eventPath,
       {
+        movementByUnit: input.movementByUnit,
         hexesMoved: hexesEnteredAlongPath(eventPath),
         ...(hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
         ...declaredAIMovementReserveOptions(unit),

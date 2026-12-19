@@ -134,7 +134,7 @@ test('E2E-74 a slowed Player 2 pauses and recovers while GM and Player 1 hold th
     // next delivery number it has NOT yet seen. Warm-up frames are
     // excluded by delivery number, which is the exclusion under test - a
     // population that simply never saw them could not demonstrate it.
-    await driveTwoMoreAdvances(gmTap, gmPage);
+    await driveTwoMoreAdvances({ gmPage, p1Page });
     const gmWarm = await readTacticalObserver(gmPage);
     const p1Warm = await readTacticalObserver(p1Page);
     const scoreFrom = {
@@ -149,8 +149,9 @@ test('E2E-74 a slowed Player 2 pauses and recovers while GM and Player 1 hold th
     p2Drop.arm();
     const isolated = await driveUntilPlayer2Capped({
       gmPage,
+      p1Page,
+      matchId: match.matchId,
       p2PlayerId: p2Token.playerId,
-      gmTap,
     });
     const p2IssuedAtCap = isolated.byPlayer[p2Token.playerId]?.issued ?? 0;
     const gmIssuedAtCap = isolated.byPlayer[live.gmToken.playerId]?.issued ?? 0;
@@ -158,7 +159,7 @@ test('E2E-74 a slowed Player 2 pauses and recovers while GM and Player 1 hold th
 
     // Keep committing so the healthy pair accumulates a population while
     // Player 2 is held. Polled, never a fixed wait.
-    await driveTwoMoreAdvances(gmTap, gmPage);
+    await driveTwoMoreAdvances({ gmPage, p1Page });
     await expect
       .poll(
         () => {

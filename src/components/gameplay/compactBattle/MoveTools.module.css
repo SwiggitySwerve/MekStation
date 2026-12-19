@@ -1,0 +1,298 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+/* Keep the real resolver mounted. Only its allowed stops, More, and
+   (before plotting) Hold and Pass take space in the quick drawer. */
+section.strip[data-battle-panel='orders'] {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 2px;
+  right: var(--panel-right);
+  bottom: calc(var(--panel-bottom) - 6px);
+  width: max-content;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  backdrop-filter: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.strip[data-battle-panel] > header,
+.strip[data-battle-panel] > div,
+.strip[data-battle-panel] [data-testid='tactical-action-dock'],
+.strip [data-testid='movement-intent-composer'],
+.strip [data-testid='movement-intent-composer'] > div,
+.strip [data-testid='movement-budget-resolver'] {
+  position: static;
+  overflow: visible;
+  min-height: 0;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.strip[data-battle-panel] > div,
+.strip[data-battle-panel] > div > div:has(> [aria-label='Pass activation']) {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.strip [data-testid='movement-budget-resolver'] > span:first-child,
+.strip [data-testid='movement-lock-in-hint'],
+.strip
+  [data-composer-next-step='plot-or-stay']
+  [data-testid='movement-budget-resolver'] {
+  display: none;
+}
+/* Posture and the ledger have their own outlets. Reserve space for the
+   visible budget only, even at the standalone composer's grid breakpoint. */
+.strip [data-testid='movement-intent-composer'] {
+  display: block;
+  width: max-content;
+}
+.strip [data-effort-stops] {
+  flex-wrap: nowrap;
+  gap: 2px;
+  pointer-events: auto;
+}
+.strip[data-battle-panel] > header button,
+.strip [aria-label='Pass activation'],
+.strip [data-testid='movement-lock-in-btn'] {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+}
+.strip[data-battle-panel] > header button,
+.strip [aria-label='Pass activation'] {
+  border: 2px solid transparent;
+  background: var(--tool-glass) padding-box;
+  color: var(--tactical-text-strong);
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+}
+.strip [aria-label='Pass activation'] {
+  font-size: 0;
+}
+.strip [role='status']:not(:empty),
+.strip [data-testid='movement-budget-resolver-none'] {
+  max-width: min(205px, 100cqw - 84px);
+  background: var(--hud-surface);
+  border-radius: 12px;
+  padding: 5px 8px;
+  color: var(--tactical-warning);
+  white-space: normal;
+}
+.strip [role='status']:not(:empty) {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  width: max-content;
+}
+@container battle (width >= 820px) {
+  section.strip[data-battle-panel='orders']:not(
+      :has(button[data-budget-mode]:nth-of-type(5))
+    ) {
+    right: calc(
+      var(--panel-right) + var(--order-rows) * var(--tool-step) +
+        var(--pass-space, 0px)
+    );
+    bottom: max(var(--edge), env(safe-area-inset-bottom));
+  }
+}
+section[data-battle-panel='checks']:has(.checks) {
+  left: auto;
+  right: calc(var(--panel-right) + 48px);
+  width: min(15rem, 100cqw - 72px);
+  max-height: min(9rem, var(--panel-room));
+}
+.checks {
+  padding: 5px;
+}
+.checks [data-check-reason-code] {
+  font-size: 12px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .strip {
+    --tool-glass: var(--tactical-surface);
+  }
+}
+
+/* More replaces the speeds in place. Only the chosen reference or action
+   group can open, leaving the order, actor and the middle of the map free. */
+section.details[data-battle-panel='orders'] {
+  right: var(--panel-right);
+  bottom: var(--panel-bottom);
+  width: 224px;
+  max-width: calc(100cqw - var(--panel-left) - var(--panel-right) - 48px);
+  max-height: min(170px, var(--panel-room));
+  flex-direction: column-reverse;
+  gap: 3px;
+  pointer-events: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.details[data-battle-panel] > header {
+  justify-content: space-between;
+  gap: 1px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.details[data-battle-panel] > header button {
+  width: 44px;
+  height: 44px;
+  border: 3px solid transparent;
+  background: var(--tool-glass) padding-box;
+  color: var(--tactical-text-strong);
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.details[data-battle-panel] > header [aria-expanded='true']:not(:last-child) {
+  color: var(--tactical-primary);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.details[data-battle-panel] > div {
+  pointer-events: auto;
+  border-radius: 12px;
+}
+.legend [data-testid='mp-legend'] {
+  max-width: 100%;
+  position: static;
+  padding: 0;
+  font-size: 12px;
+  border: none;
+  box-shadow: none;
+  color: var(--tactical-text);
+  background: transparent;
+}
+.orderTools > .ledger:not(:empty) {
+  padding-block: 9px;
+  border-block: 1px solid var(--hud-edge);
+  margin-block: 9px;
+}
+.ledger [data-testid='movement-cost-ledger-rows'] {
+  max-height: none;
+}
+
+.orderTools {
+  padding: 10px;
+}
+.orderTools > div > div {
+  padding: 0;
+}
+.actions:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px;
+  margin-top: 8px;
+  align-items: center;
+  border-top: 1px solid var(--hud-edge);
+}
+.actions [role='dialog'] {
+  position: static;
+  max-width: 100%;
+}
+
+.secondary > div:not([hidden]):not(:empty) {
+  background: var(--hud-surface);
+  padding: 7px;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+}
+.secondary
+  [data-testid='movement-cost-ledger']
+  > div:first-child:not(
+    :has([data-testid='movement-cost-ledger-recompute-flag'])
+  ),
+.secondary [data-testid='movement-posture-palette'] > span:first-child {
+  display: none;
+}
+.secondary [data-testid='movement-posture-palette-list'],
+.secondary [data-testid='tactical-action-dock-orders'] {
+  justify-content: flex-end;
+  max-height: none;
+}
+.secondary [data-command-id] {
+  padding: 0;
+  justify-content: center;
+}
+.details [aria-label='Pass activation'] {
+  background: var(--hud-surface);
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+}
+
+/* Portrait opens upward from the right thumb, in the same column as Facing. */
+@container battle (orientation:portrait) {
+  section.strip[data-battle-panel='orders'],
+  section.details[data-battle-panel='orders'] {
+    right: var(--panel-right);
+    bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + var(--order-rows) *
+        var(--tool-step) + var(--pass-space, 0px)
+    );
+    width: 44px;
+    height: max-content;
+    max-height: none;
+    align-items: center;
+    flex-direction: column;
+    overflow: visible;
+    gap: calc(var(--tool-step) - 44px);
+  }
+  .strip[data-battle-panel] > div,
+  .strip [data-effort-stops] {
+    flex-direction: column-reverse;
+    align-items: center;
+    width: 44px;
+    gap: calc(var(--tool-step) - 44px);
+    cursor: ns-resize;
+  }
+  .strip[data-battle-panel] > div:empty {
+    display: none;
+  }
+  .strip [data-testid='movement-budget-resolver-none'] {
+    position: absolute;
+    bottom: 0;
+    right: 48px;
+    width: max-content;
+  }
+  .details[data-battle-panel] > header {
+    width: 44px;
+    flex-direction: column;
+    gap: calc(var(--tool-step) - 44px);
+    flex: none;
+  }
+  .details[data-battle-panel] > div {
+    position: absolute;
+    right: calc(100% + 4px);
+    bottom: 0;
+    width: min(205px, 100cqw - 114px);
+    max-height: min(32cqh, 190px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  section[data-battle-panel='checks']:has(.checks) {
+    left: calc(var(--panel-left) + 46px);
+    right: auto;
+    bottom: calc(var(--panel-bottom) + 114px);
+    width: min(15rem, 100cqw - 110px);
+  }
+}

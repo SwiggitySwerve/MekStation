@@ -158,6 +158,17 @@ export const P2P_INTENT_TRANSLATION_SUPPORT = {
     'translateIntentToEvents emits MovementDeclared and MovementLocked',
     P2P_DECLARE_MOVEMENT_SOURCE_REFS,
   ),
+  passActivation: integrated(
+    'passActivation',
+    'The host translates an owned active unit pass to a phase lock.',
+    [
+      mekstationDeviationSourceRef(
+        'MekStation validates the active unit and ownership before a pass.',
+        'src/lib/p2p/intentTranslationCommandTranslators.ts',
+        'L25-L49',
+      ),
+    ],
+  ),
   stand: integrated(
     'stand',
     'translateIntentToEvents returns a stand host command and hostIntentRouter routes it to InteractiveSession.attemptStandUp',

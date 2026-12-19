@@ -1,7 +1,7 @@
 /**
  * Per-change smoke test for `add-what-if-to-hit-preview`.
  *
- * Covers the three guarantees the spec calls out as load-bearing:
+ * Covers the two guarantees the spec calls out as load-bearing:
  *
  *   1. UI surface (§ 8): the WeaponSelector renders the toggle when
  *      `onTogglePreview` is wired, and the preview columns show
@@ -15,10 +15,6 @@
  *      `commitAttack`, `togglePlannedWeapon`, etc. — and MUST NOT
  *      touch `session.events`.
  *
- *   3. Modal preview rows (§ 8 + § 10): the ToHitForecastModal renders
- *      the three preview spans when both `previewEnabled === true`
- *      AND the parent passed the `attackerWeapons` array.
- *
  * Pure rendering test — no real store, no real session, just inert
  * spies + the component contracts.
  *
@@ -31,7 +27,6 @@ import '@testing-library/jest-dom';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
-import { ToHitForecastModal } from '@/components/gameplay/ToHitForecastModal';
 import { WeaponSelector } from '@/components/gameplay/WeaponSelector';
 import { MovementType } from '@/types/gameplay';
 import {
@@ -90,7 +85,6 @@ const baseTarget: ITargetState = {
 export {
   MovementType,
   React,
-  ToHitForecastModal,
   WeaponSelector,
   ZERO_PREVIEW,
   baseAttacker,

@@ -104,14 +104,20 @@ export function resolveSelectedMovementCapability({
 export function resolveSelectedStandUpImpossibleReason({
   selectedUnit,
   selectedUnitFromSession,
+  movementCapability,
+  optionalRules,
 }: {
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitFromSession: IGameUnit | null;
+  readonly movementCapability?: IMovementCapability | null;
+  readonly optionalRules?: readonly string[];
 }): string | undefined {
   if (!selectedUnit?.prone) return undefined;
   return projectStandUpPsr({
     unitState: selectedUnit,
-    unitPiloting: selectedUnit.piloting,
+    unitPiloting: selectedUnitFromSession?.piloting ?? selectedUnit.piloting,
+    movementCapability: movementCapability ?? undefined,
+    optionalRules,
     unitType: selectedUnitFromSession?.unitType,
   }).impossibleReason;
 }

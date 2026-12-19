@@ -13,6 +13,10 @@
 import type { IVaultIdentity } from '@/types/vault';
 
 import { generateKeyPair } from '@/services/vault/IdentityService';
+import {
+  RECORDED_BATTLE_RELEASE,
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -216,16 +220,21 @@ function seqOf(events: readonly unknown[]): number[] {
 }
 
 describe('multiplayer client', () => {
-  it.each([
-    ['replay', 4],
-    ['live', 4],
-    ['queued-live', 4],
-    ['replay', 3],
-    ['live', 3],
-    ['queued-live', 3],
-  ] as const)(
+  // Malformed openings at the old (3) and live (reader max) producers stay
+  // INVALID_HISTORY; only a producer above the reader max asks for a reload.
+  const FUTURE_REPLAY_FIDELITY_VERSION = REPLAY_FIDELITY_READER_MAX_VERSION + 1;
+  it.each(
+    (['replay', 'live', 'queued-live'] as const).flatMap((path) =>
+      [
+        RECORDED_BATTLE_RELEASE.writer,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        FUTURE_REPLAY_FIDELITY_VERSION,
+      ].map((version) => [path, version] as const),
+    ),
+  )(
     'refuses an incomplete or unsupported %s producer %i before delivery, receipts or readiness',
     (path, version) => {
+      const future = version > REPLAY_FIDELITY_READER_MAX_VERSION;
       const f = makeMockSocketFactory();
       const client = connect(
         'ws://localhost/x',
@@ -284,9 +293,9 @@ describe('multiplayer client', () => {
       expect(ready).not.toHaveBeenCalled();
       expect(errors).toHaveBeenCalledWith(
         expect.objectContaining({
-          code: version === 4 ? 'PROTOCOL_VIOLATION' : 'INVALID_HISTORY',
+          code: future ? 'PROTOCOL_VIOLATION' : 'INVALID_HISTORY',
           reason: expect.stringContaining(
-            version === 4 ? 'reload-required:' : 'battle opening',
+            future ? 'reload-required:' : 'battle opening',
           ),
         }),
       );
@@ -1600,6 +1609,70 @@ describe('multiplayer client', () => {
     liveDeliveredEvent(f, 2, 2, 'b2');
     expect(order).toEqual([]);
     expect(client.lifecycle().blockedBySequenceCollision).toBe(true);
+  });
+
+  it('a replace-stream replay drops an unanswered pre-rewind intent instead of resending it', () => {
+    // A committed GM rewind voids the stream the command was issued
+    // against; resending it after the replacement replay would submit a
+    // pre-rewind order into the rebuilt timeline.
+    const f = makeMockSocketFactory();
+    const cleared: unknown[] = [];
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    client.on('streamReplaced', (payload) => cleared.push(payload));
+    f.lastSocket().fireOpen();
+    injectReplay(f, ['a0', 'a1', 'a2', 'a3']);
+    client.send({ kind: 'AdvancePhase' } as never);
+    expect(intentIdsOn(f.lastSocket())).toHaveLength(1);
+    f.lastSocket().sentRaw.length = 0;
+
+    injectReplay(f, ['a0', 'a1'], { replacesStream: true });
+
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
+    expect(client.lifecycle().pendingIntentCount).toBe(0);
+    expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 1 }]);
+  });
+
+  it('a ReplayStart without the marker keeps an unanswered intent and retries it with the same id (control for the rewind row)', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    f.lastSocket().fireOpen();
+    injectReplay(f, ['a0', 'a1', 'a2', 'a3']);
+    client.send({ kind: 'AdvancePhase' } as never);
+    const [sentId] = intentIdsOn(f.lastSocket());
+    f.lastSocket().sentRaw.length = 0;
+
+    injectReplay(f, ['a0', 'a1']);
+
+    expect(intentIdsOn(f.lastSocket())).toEqual([sentId]);
+    expect(client.lifecycle().pendingIntentCount).toBe(1);
+  });
+
+  it('a replace-stream replay with nothing pending reports zero cleared intents', () => {
+    const f = makeMockSocketFactory();
+    const cleared: unknown[] = [];
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    client.on('streamReplaced', (payload) => cleared.push(payload));
+    f.lastSocket().fireOpen();
+    injectReplay(f, ['a0', 'a1']);
+
+    injectReplay(f, ['a0'], { replacesStream: true });
+
+    expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 0 }]);
   });
 
   it('applies a sequence-free redelivery once by identity', () => {

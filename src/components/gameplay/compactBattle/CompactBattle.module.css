@@ -1,0 +1,1245 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
+.battle {
+  --edge: 8px;
+  --tactical-warning: var(--warning);
+  --tool-step: 46px;
+  --tool-top: 0px;
+  --tool-rows: 4;
+  --order-rows: 2;
+  /* Each bottom shooting group fits three 44px controls and two gaps. */
+  --shot-group-width: 136px;
+  --zoom-rows: 3;
+  --camera-space: calc(
+    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
+  );
+  --unit-name-width: clamp(132px, 36cqw, 148px);
+  --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
+  --button-rim:
+    inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
+    0 1px 4px #10202944;
+  --hud-surface: color-mix(in srgb, var(--tactical-surface) 94%, transparent);
+  --hud-edge: color-mix(
+    in srgb,
+    var(--tactical-border-strong) 80%,
+    transparent
+  );
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tactical-text);
+  container-name: battle;
+  container-type: size;
+}
+.battle[data-compact-ready] {
+  --order-rows: 3;
+}
+.battle:has(.bottom .passTurn) {
+  --pass-space: var(--tool-step);
+}
+.battle[data-orbit] {
+  --tool-rows: 2;
+  --zoom-rows: 0;
+}
+.battle[data-fullscreen-available] {
+  --fullscreen-space: var(--tool-step);
+}
+@media (max-width: 339px) {
+  .battle {
+    --edge: 4px;
+    --tool-step: 44px;
+  }
+}
+.battle[data-battle-root] .field [data-layer-layout='rail'] {
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
+  );
+}
+.battle [hidden] {
+  display: none !important;
+}
+.serviceNotice {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  width: min(80%, 28rem);
+  max-height: 40%;
+  overflow: auto;
+  pointer-events: auto;
+}
+.field {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.field [data-testid='gameplay-main-content'] {
+  min-height: 0;
+}
+/* Keep the Orbit fallback beside Map, clear of the phase and tool buttons. */
+.field [data-battle-view-3d-status] {
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--tool-step) + 4px
+  );
+  right: calc(
+    max(var(--edge), env(safe-area-inset-right)) + var(--tool-step) + 4px
+  );
+  left: auto;
+  max-width: min(16rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  translate: none;
+  transform: none;
+  z-index: 19;
+  pointer-events: none;
+}
+/* Orbit turns share the bottom-centre position of the tabletop turns. */
+.field [data-testid='battle-view-3d-heading-controls'] {
+  top: auto;
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  right: 50%;
+  transform: translateX(50%);
+  margin-right: 0;
+}
+.field [data-testid='battle-view-3d-heading-controls'] button {
+  border: 1px solid var(--hud-edge);
+  border-radius: 50%;
+  background: var(--tool-glass);
+}
+/* The shared board moves the camera controls to the bottom. Keep the
+   route above them and leave room for the readouts on either side. */
+.field [data-testid='battle-view-3d-route-total'] {
+  top: auto;
+  bottom: 100%;
+  right: 50%;
+  transform: translateX(50%);
+  margin: 0 0 0.375rem;
+  text-align: center;
+}
+@container battle (orientation: portrait) {
+  /* Clear the unit name and wrap between the two columns of controls. */
+  .field [data-testid='battle-view-3d-route-total'] {
+    bottom: calc(100% + var(--tool-step));
+    max-width: min(16rem, 100cqw - 2 * (var(--edge) + var(--tool-step) + 1rem));
+  }
+}
+@container battle (orientation: landscape) and (width < 820px) {
+  /* Use the space opposite the readouts, above the commitment buttons.
+     A second row here would cover the mover on short boards. */
+  .field [data-testid='battle-view-3d-route-total'] {
+    --route-edge: max(var(--edge), env(safe-area-inset-right));
+    right: calc(50% - 50cqw + var(--route-edge));
+    transform: none;
+    max-width: min(16rem, 50cqw - var(--route-edge));
+  }
+}
+.field [data-testid='phase-change-announcer-region'] {
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.controls {
+  position: absolute;
+  z-index: 20;
+  inset: max(var(--edge), env(safe-area-inset-top))
+    max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.16;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.row > [data-map-fit-inset] {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 10px;
+  background: var(--hud-surface);
+  box-shadow:
+    0 2px 6px #0004,
+    0 1px 0 #fff1 inset;
+}
+.row button,
+.header button,
+.choice button,
+.panel button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.row button,
+.header button {
+  padding: 4px 10px;
+  touch-action: manipulation;
+}
+.row button:focus-visible,
+.panel button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -3px;
+}
+.row small {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.025em;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  color: var(--tactical-text-secondary);
+}
+.row strong {
+  display: block;
+  color: var(--tactical-text-strong);
+  font-weight: 680;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row button > span {
+  min-width: 0;
+}
+.row .status,
+.row .unit {
+  text-align: left;
+  max-width: min(54%, 13rem);
+}
+.row .status {
+  border-left: 3px solid var(--tactical-primary);
+}
+.row .unit {
+  border-left: 3px solid var(--tactical-allied);
+  gap: 0;
+  min-width: 0;
+  max-width: min(56%, 14rem);
+}
+.row .unit button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.row .unit .unitFocus {
+  flex: 1;
+  min-width: 48px;
+  text-align: left;
+  padding: 2px 3px;
+}
+.unitFocus[aria-pressed='true'] strong {
+  color: var(--tactical-primary);
+}
+.row .unit:has([aria-pressed='true']) {
+  border-color: var(--tactical-primary);
+}
+.unitSheet,
+.team {
+  flex: none;
+}
+.team {
+  border-left: 1px solid var(--tactical-border);
+}
+.unit small {
+  white-space: nowrap;
+}
+.row .unit .unitSheet {
+  border-right: 1px solid var(--tactical-border);
+  margin-right: 4px;
+}
+.row .tools {
+  gap: 0;
+  flex: none;
+}
+.tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9px;
+}
+.tools button + button {
+  border-left: 1px solid var(--tactical-border);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.row .orders,
+.row .advance {
+  background: var(--tactical-primary);
+  border-color: var(--tactical-primary);
+  color: var(--tactical-surface);
+  justify-content: center;
+  font-weight: 720;
+  flex: none;
+}
+.row .orders[aria-expanded='true'] {
+  color: var(--tactical-text-strong);
+  border-color: var(--hud-edge);
+  background: var(--hud-surface);
+}
+.row .orders small {
+  color: inherit;
+}
+.row .orders {
+  min-width: 128px;
+}
+.row .advance {
+  overflow: hidden;
+}
+.controls .bottom .passTurn {
+  gap: 4px;
+  border-radius: 24px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.controls .bottom .passTurn small {
+  padding-inline: 8px;
+  border-radius: 12px;
+  background: var(--tool-glass);
+}
+.controls .bottom .passTurn button {
+  margin: 0;
+  border: 1px solid var(--hud-edge);
+  border-radius: 24px;
+  color: var(--tactical-text);
+  background: var(--tool-glass);
+}
+.controls .bottom .advance:has([data-confirming]) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  max-width: none;
+}
+.controls .bottom .advance [data-confirming],
+.controls .bottom .advance:has([data-confirming]) [aria-label='Cancel'] {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+.controls .bottom .advance:has([data-confirming]) [aria-label='Cancel'] {
+  color: var(--tactical-text-strong);
+  background: var(--tool-glass);
+  margin-right: 2px;
+}
+.row .advance button {
+  border: 0;
+  max-width: none;
+  text-transform: none;
+  font-size: 13px !important;
+  letter-spacing: 0;
+  justify-content: center;
+  white-space: normal;
+}
+.row .advance:has(button:disabled) {
+  background: var(--tactical-surface);
+  border-color: var(--hud-edge);
+}
+.row .review {
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 6px;
+}
+.choice {
+  position: absolute;
+  z-index: 24;
+  top: 50%;
+  left: 50%;
+  width: min(23rem, 100% - 20px);
+  transform: translate(-50%, -50%);
+  max-height: calc(100% - 118px);
+  overflow: auto;
+  box-shadow: 0 8px 24px #0006;
+  border-radius: 10px;
+}
+.choice button {
+  font-size: 13px;
+  flex-grow: 1;
+}
+/* All local battle tools float over the same field. Anchor each to its
+   opener, leaving the opposite controls available even on short screens. */
+.panel {
+  --panel-top: var(
+    --toolbar-bottom,
+    calc(max(var(--edge), env(safe-area-inset-top)) + 54px)
+  );
+  --panel-bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 54px);
+  --panel-left: max(var(--edge), env(safe-area-inset-left));
+  --panel-right: max(var(--edge), env(safe-area-inset-right));
+  position: absolute;
+  z-index: 25;
+  bottom: var(--panel-bottom);
+  left: var(--panel-left);
+  display: flex;
+  flex-direction: column;
+  width: var(--unit-width, 21rem);
+  max-width: calc(100% - var(--panel-left) - var(--panel-right));
+  --panel-room: calc(100cqh - var(--panel-top) - var(--panel-bottom));
+  max-height: var(--panel-room);
+  overflow: hidden;
+  border: 1px solid var(--hud-edge);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tactical-surface) 86%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow:
+    0 4px 16px #0004,
+    0 1px 0 #fff1 inset;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.panel:is(
+  [data-battle-panel='menu'],
+  [data-battle-panel='map'],
+  [data-battle-panel='roster']
+) {
+  bottom: auto;
+  top: var(--panel-top);
+}
+.panel:is(
+  [data-battle-panel='menu'],
+  [data-battle-panel='map'],
+  [data-battle-panel='log']
+),
+section.panel[data-battle-panel='orders'] {
+  left: auto;
+  right: var(--panel-right);
+}
+.panel[data-battle-panel='map'] {
+  width: 14rem;
+}
+@container battle (width < 480px) and (orientation: portrait) {
+  .panel {
+    max-height: min(50cqh, var(--panel-room));
+  }
+}
+.panel[data-battle-panel='team'] {
+  width: 15.5rem;
+}
+.panel[data-battle-panel='unit'] {
+  width: min(26rem, var(--record-width, 100%));
+}
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--tactical-border);
+  padding-left: 12px;
+}
+.header h2 {
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: 0.01em;
+  color: var(--tactical-text-strong);
+}
+.header span {
+  margin-right: auto;
+  color: var(--tactical-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.header button {
+  display: grid;
+  place-items: center;
+}
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  flex: 0 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scroll-padding: 6px;
+}
+.orderBody [data-testid='tactical-action-dock'] {
+  max-height: none;
+  overflow: visible;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.orderBody [data-testid='attack-intent-composer'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.controls .bottom .facing:empty {
+  display: none;
+}
+.pass {
+  margin: 4px 8px 12px;
+  border-top: 1px solid var(--tactical-border);
+  padding-top: 8px;
+}
+.pass button {
+  width: 100%;
+  margin: 0;
+}
+.commit:not(:empty) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--tactical-border);
+  background: var(--tactical-surface-raised);
+}
+.commit button {
+  flex: 1;
+  margin: 0;
+}
+/* Short displays keep a clear center for board rotation. On a narrow phone
+   the thumb controls step up one row, and long groups get their own row. */
+.controls .row:first-child {
+  justify-content: center;
+}
+.controls .row .status {
+  max-width: min(144px, 100% - 100px);
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--tool-glass);
+  backdrop-filter: blur(5px);
+  box-shadow: var(--button-rim);
+  text-shadow: 0 1px 3px #0008;
+  padding: 2px 13px;
+}
+.controls .status small {
+  color: var(--tactical-text);
+}
+.controls .status strong {
+  font-size: 12px;
+}
+.controls .row.bottom {
+  position: relative;
+  align-items: center;
+  margin-bottom: var(--thumb-lift, 0px);
+  gap: 2px;
+  justify-content: flex-end;
+  height: 44px;
+}
+.crew {
+  position: absolute;
+  inset: auto auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.effectsRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1px;
+}
+.effectsRow:empty {
+  display: none;
+}
+.effectsRow [data-effect] {
+  padding: 0 5px;
+  min-width: 39px;
+}
+.effectsRow [data-effect='route'] {
+  color: var(--tactical-primary);
+}
+.effectsRow [data-effect='fire'] svg {
+  color: var(--tactical-primary);
+}
+.effectsRow [data-effect='evasion'] svg {
+  color: var(--tactical-allied);
+}
+.controls .row .unit {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: min(248px, 50cqw - 10px);
+  min-height: 44px;
+  gap: 0;
+  pointer-events: auto;
+  border: 0;
+}
+.controls .unit button {
+  flex: none;
+  position: relative;
+  color: var(--tactical-text);
+  border: 3px solid transparent;
+  border-radius: 100px;
+  background: var(--tool-glass) padding-box;
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+  text-shadow: 0 1px 2px #0009;
+}
+.controls .unit .unitFocus {
+  touch-action: pan-y;
+  gap: 4px;
+  padding: 0 8px;
+  min-width: 55px;
+  width: var(--unit-name-width);
+  font-size: 13px;
+  line-height: 1;
+}
+.controls .unitFocus::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: translateY(1px) rotate(-45deg);
+}
+.controls .unitFocus[aria-expanded='true']::after {
+  transform: translateY(-1px) rotate(135deg);
+}
+.controls .unitFocus strong {
+  color: var(--tactical-primary);
+}
+.controls .unitFocus svg {
+  color: var(--tactical-allied);
+}
+.controls .unit button:not(.unitFocus) {
+  padding: 0;
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  border: 5px solid transparent;
+}
+.controls .unit button[data-camera-focused='true'],
+.controls .unit button[aria-expanded='true'],
+.controls .unit button[aria-pressed='true'] {
+  color: var(--tactical-primary);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.controls .bottom .facing {
+  flex: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  min-height: 44px;
+}
+.controls .bottom .facing button {
+  border-radius: 50%;
+  background: var(--tool-glass);
+  backdrop-filter: blur(5px);
+}
+.controls .bottom .review {
+  min-height: 44px;
+  border-radius: 22px;
+  background: var(--tool-glass);
+  backdrop-filter: blur(5px);
+}
+@container battle (width < 620px) {
+  .controls .unit .unitFocus {
+    padding-inline: 5px;
+  }
+  .controls .row .unit {
+    max-width: calc(50cqw - 56px);
+  }
+  .controls .row:has(.advance) .review {
+    position: absolute;
+    bottom: 46px;
+    right: 0;
+  }
+}
+@container battle (orientation:portrait) {
+  .controls .row.bottom {
+    flex-direction: column;
+    align-items: flex-end;
+    height: auto;
+    gap: calc(var(--tool-step) - 44px);
+  }
+  .controls .row.bottom .review {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 2px;
+  }
+  .controls .bottom .orders {
+    position: relative;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--tool-glass);
+    color: var(--tactical-text-strong);
+    box-shadow: var(--button-rim);
+  }
+  .controls .bottom .orders[aria-expanded='true'] {
+    color: var(--tactical-primary);
+  }
+  .controls .bottom .orders > span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .controls .bottom .orders > svg {
+    width: 21px;
+    height: 21px;
+  }
+  .controls .bottom .advance {
+    max-width: calc(50cqw - 61px);
+  }
+  .controls .bottom .advance button {
+    padding-inline: 4px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .controls .bottom .facing [data-layout='compact-bubble'],
+  .controls .bottom .facing [data-turning='true'] > div {
+    flex-direction: column;
+    gap: calc(var(--tool-step) - 44px);
+  }
+  .controls .crew,
+  .controls .effectsRow,
+  .controls .effectsRow [data-testid='focused-movement-effects'] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: min(92px, 50cqw - 60px);
+  }
+  .controls .crew {
+    gap: 3px;
+    max-width: calc(50cqw - 8px);
+  }
+  .controls .effectsRow,
+  .controls .effectsRow [data-testid='focused-movement-effects'] {
+    gap: 3px;
+  }
+  .controls .effectsRow [data-effect] {
+    min-width: 44px;
+    min-height: 30px;
+  }
+  /* Leave the arrow centres one touch target apart as the name grows.
+     The empty part of the grid stays available for panning the board. */
+  .controls .row .unit {
+    display: grid;
+    grid-template-columns: 44px calc(var(--unit-name-width) - 44px) auto;
+    grid-template-rows: 44px 44px;
+    grid-template-areas:
+      'name name sheet'
+      'previous next .';
+    max-width: 100%;
+    justify-items: start;
+    pointer-events: none;
+  }
+  .controls .row .unit .unitFocus {
+    grid-area: name;
+    width: 100%;
+    height: 44px;
+    min-width: 0;
+    padding-inline: 10px;
+    border-width: 2px;
+    font-size: 13px;
+    touch-action: none;
+  }
+  .controls .unit .unitSheet {
+    grid-area: sheet;
+  }
+  .controls .unit [data-ally-cycle='previous'] {
+    grid-area: previous;
+  }
+  .controls .unit [data-ally-cycle='next'] {
+    grid-area: next;
+  }
+  .controls .row .unit button {
+    margin: 0;
+    pointer-events: auto;
+  }
+  .controls .unitFocus svg {
+    display: none;
+  }
+  .controls .effectsRow:empty {
+    display: none;
+  }
+  .controls .bottom .advance:has(button) {
+    min-height: 44px;
+  }
+  .battle[data-panel='menu'] .status {
+    visibility: visible;
+  }
+  .panel[data-battle-panel='team'],
+  .panel[data-battle-panel='orders']:not(.roundTools) {
+    --panel-bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + 2 * var(--tool-step) + 4px
+    );
+  }
+  .panel[data-battle-panel='orders']:not(.roundTools) {
+    max-height: min(54cqh, var(--panel-room));
+  }
+}
+@container battle (width < 365px) {
+  .controls .unit .unitFocus svg {
+    display: none;
+  }
+  .controls .unit .unitFocus {
+    font-size: 12px;
+  }
+}
+
+/* Keep the paired map turns between the two thumb groups. */
+@container battle (orientation: landscape) and (width < 606px) {
+  .battle[data-shooting] .controls .unit .unitFocus {
+    width: 132px;
+  }
+}
+
+/* Turn and focus lists expand from their triggers. The phase and unit
+   controls remain available to close them, so neither needs a title bar. */
+section.panel:is([data-battle-panel='roster'], [data-battle-panel='team']) {
+  width: min(128px, 50cqw - 10px);
+  border: 0;
+  background: color-mix(in srgb, var(--tactical-surface) 79%, transparent);
+  box-shadow: 0 2px 6px #0003;
+  border-radius: 12px;
+}
+/* The name pill unfolds into separate allied shortcuts on every width.
+   The surrounding field stays clear, including between the buttons. */
+.battle[data-battle-root] .panel[data-battle-panel='team'] {
+  width: var(--unit-name-width);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.battle[data-battle-root] .panel[data-battle-panel='team'] .body {
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+.battle[data-battle-root] .teamList button,
+.battle[data-battle-root] .record {
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: var(--tool-glass) padding-box;
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+  text-shadow: 0 1px 2px #0009;
+}
+.battle[data-battle-root] .teamList button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.battle[data-panel='team'] .controls .effectsRow {
+  visibility: hidden;
+}
+@container battle (orientation:landscape) {
+  .battle[data-battle-root] .panel[data-battle-panel='team'] {
+    left: calc(var(--panel-left) + 46px);
+  }
+}
+section.panel[data-battle-panel='roster'] {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(11.5rem, 100cqw - 108px);
+  max-height: min(var(--panel-room), 50cqh - var(--panel-top) - 12px);
+}
+/* On a short board four turns and both morale meters would land on the
+   centre hex. Use the space alongside the lens, above the ally controls. */
+@container battle (orientation: landscape) and (height < 540px) {
+  section.panel[data-battle-panel='roster'] {
+    left: calc(var(--panel-left) + var(--tool-step));
+    transform: none;
+    width: var(--unit-name-width);
+    max-height: var(--panel-room);
+  }
+}
+/* The full-width rail switches to a row at lg. In this panel the forces
+   and their morale always stack, with one scroller owned by the panel. */
+.roster [data-testid='tactical-turn-rail'] {
+  flex-direction: column;
+  height: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 0;
+}
+.roster [data-testid='rail-token-strip'],
+.roster [data-testid='rail-token-strip'] section,
+.roster [data-testid^='rail-force-'][role='list'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+  overflow: visible;
+  border: 0;
+}
+.roster [data-testid='rail-token-strip'] {
+  flex: none;
+  height: auto;
+}
+.roster [data-testid='rail-token-strip'] section > div:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.roster [data-force-tone] {
+  height: 44px;
+  padding: 0 10px !important;
+  gap: 6px;
+  border: 0;
+  outline-offset: -2px;
+  box-shadow: none;
+  background: transparent;
+  font-size: 13px !important;
+}
+.roster [data-force-tone]:not(:focus-visible) {
+  outline: none;
+}
+.roster [data-force-tone]::before,
+.roster [data-testid^='morale-row-']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-inline: 5px 2px;
+  border-radius: 50%;
+  background: var(--tactical-allied);
+}
+.roster [data-force-tone='opposing']::before,
+.roster [data-testid^='morale-row-']:last-child::before {
+  background: var(--tactical-opposing);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.roster [data-force-tone='unassigned']::before {
+  background: var(--tactical-text-secondary);
+  border-radius: 0;
+}
+.roster [data-force-tone] > span:not([data-testid]) {
+  order: 1;
+}
+.roster [data-force-tone][aria-current] {
+  background: color-mix(in srgb, var(--tactical-text-strong) 8%, transparent);
+}
+.roster [data-force-tone][aria-pressed='true'] {
+  color: var(--tactical-primary);
+}
+.roster [data-testid='morale-indicator'] {
+  align-self: stretch;
+  width: auto;
+  height: 20px;
+  gap: 0;
+  padding: 0;
+  margin: 0 5px;
+  grid-template-columns: 1fr 1fr;
+}
+.roster [data-testid^='morale-row-'] {
+  gap: 3px;
+}
+.roster [data-testid^='morale-row-'] > :first-child {
+  display: none;
+}
+section.panel .teamList {
+  padding: 0;
+  gap: 0;
+}
+section.panel .teamList button,
+.record {
+  padding: 0 9px;
+  gap: 6px;
+  border: 0;
+}
+section.panel .teamList svg {
+  width: 16px;
+  height: 16px;
+}
+.record {
+  display: flex;
+  width: 100%;
+  border-top: 1px solid var(--hud-edge);
+  align-items: center;
+  font-size: 13px;
+  text-align: left;
+}
+.record small {
+  display: block;
+  font-size: 11px;
+  color: var(--tactical-text-secondary);
+}
+.dismissTeam {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+}
+.teamList {
+  padding: 4px;
+  display: grid;
+  gap: 2px;
+}
+.teamList button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 6px 9px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--tactical-text-strong);
+}
+.teamList button > span:first-of-type {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.teamList button > svg:first-child,
+.teamList button[aria-current='true'] {
+  color: var(--tactical-allied);
+}
+.teamList button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tactical-primary) 10%, transparent);
+  border-color: var(--tactical-primary);
+  color: var(--tactical-primary);
+}
+.teamList button[aria-pressed='true'] > svg:first-child {
+  color: inherit;
+}
+.activeDot {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--tactical-allied);
+  flex: none;
+}
+.roster p {
+  margin: 8px 12px;
+  color: var(--tactical-text-secondary);
+}
+.menu {
+  padding: 8px;
+}
+.tools button[aria-expanded='true'] {
+  color: var(--tactical-primary);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.menu > div {
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+}
+.menu > div > div {
+  flex-wrap: wrap;
+}
+/* Keep the withdrawal confirmation inside the open edge group. */
+.menu [data-testid='withdraw-disclosure'] {
+  position: static;
+  margin-top: 6px;
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+}
+.menu div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
+  width: 100%;
+  min-width: 0;
+}
+.menu [data-testid='withdraw-edge-picker'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.battle [data-testid='hotkey-help-close'] {
+  min-height: 44px;
+  min-width: 44px;
+}
+.field [data-testid='minimap']:not([data-minimap-variant='compact']) {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 52px) !important;
+  right: max(var(--edge), env(safe-area-inset-right)) !important;
+  margin: 0;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  border-block: 1px solid var(--tactical-border);
+  padding-inline: 10px;
+  color: var(--tactical-text-strong);
+}
+@container battle (width < 420px) {
+  .row .orders,
+  .row .status {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .row .unit {
+    min-width: 0;
+    gap: 0;
+    padding: 0;
+  }
+  .row .unit .unitFocus {
+    padding-inline: 7px;
+  }
+  .row .advance button {
+    max-width: 132px;
+  }
+  .row .unit {
+    flex-shrink: 1;
+    min-width: 44px;
+  }
+  .row .orders {
+    min-width: 116px;
+  }
+}
+@container battle (width < 365px) {
+  .row:has(.review) .unitFocus {
+    padding-inline: 3px;
+    min-width: 50px;
+  }
+  .row:has(.review) .review {
+    padding-inline: 4px;
+    min-width: 44px;
+    gap: 2px;
+  }
+  .row .advance button {
+    max-width: 115px;
+  }
+}
+
+/* One thumb target edits the draft. Review and confirmation stay separate. */
+.row .moveButton,
+.row .risk,
+.row .directCommit {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  gap: 0;
+  border-radius: 24px;
+  border: 2px solid transparent;
+  background: var(--tool-glass) padding-box;
+  box-shadow: none;
+  color: var(--tactical-text-strong);
+}
+.row .moveButton,
+.row .risk {
+  pointer-events: auto;
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+}
+.row .risk,
+.row .moveButton[data-move-step='recompose'] {
+  color: var(--tactical-warning);
+}
+.row :is(.moveButton, .risk)[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  color: var(--tactical-primary);
+}
+.row .directCommit {
+  border: none;
+  background: none;
+}
+.directCommit button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+}
+/* Keep a 44px square tappable inside every round control. A tap in a
+   transparent corner must not become a waypoint on the board beneath it. */
+.resultAnchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.controls .advance:has([data-confirming]) button,
+.controls .resultAnchor button,
+:where(.roundTools) button,
+.row :is(.moveButton, .risk, .review),
+.directCommit button {
+  position: relative;
+}
+.controls .advance:has([data-confirming]) button::before,
+.controls .resultAnchor button::before,
+.roundTools button:not([data-budget-mode])::before,
+.controls .unit button::before,
+.controls .facing button::before,
+.row :is(.moveButton, .risk, .review)::before,
+.directCommit button::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, 50% - 22px);
+}
+.moveNotice {
+  display: none;
+}
+.moveNotice:has([role='status']:not(:empty)) {
+  display: block;
+  position: absolute;
+  bottom: calc(55px + var(--thumb-lift, 0px));
+  right: 0;
+  width: min(100%, 22rem);
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--tactical-warning);
+  background: var(--hud-surface);
+}
+/* Wide screens keep the phone's edge layout. The extra room goes only to
+   the phase pill and the full unit name; the centre stays clear. */
+.battle[data-testid='desktop-battle'] {
+  --unit-name-width: clamp(148px, 18cqw, 14rem);
+}
+.battle[data-testid='desktop-battle'] .controls .row .status {
+  max-width: min(15rem, 100% - 120px);
+}
+.battle[data-testid='desktop-battle'] .controls .row .unit {
+  max-width: min(24rem, 50cqw - 10px);
+}
+.battle[data-testid='desktop-battle'] .controls .unit .unitFocus {
+  padding-inline: 10px 22px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .row .moveButton,
+  .row .risk,
+  .controls .unit button,
+  .controls .row .status,
+  section.panel:is([data-battle-panel='roster'], [data-battle-panel='team']),
+  .panel {
+    background: var(--tactical-surface);
+  }
+}

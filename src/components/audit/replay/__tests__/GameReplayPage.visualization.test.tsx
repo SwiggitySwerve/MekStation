@@ -149,9 +149,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     const { rerender } = render(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(0, 0, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
 
@@ -163,9 +162,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     rerender(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(1, 1, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
     expect(
@@ -177,9 +175,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     rerender(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(10, 1, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
     expect(
@@ -191,9 +188,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     rerender(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(25, 2, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
     expect(
@@ -207,9 +203,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     rerender(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(1, 1, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
     expect(
@@ -221,9 +216,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     rerender(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(0, 0, GAPPED_EVENTS.length)}
-        uploadedEvents={GAPPED_EVENTS}
+        events={GAPPED_EVENTS}
       />,
     );
     expect(screen.queryByTestId('attack-effect-event-attack-1')).toBeNull();
@@ -239,9 +233,8 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     render(
       <ReplayVisualization
         hexMapState={HEX_MAP_STATE}
-        isUploadActive={true}
         replay={makeReplayProjection(0, 0, seqZeroEvents.length)}
-        uploadedEvents={seqZeroEvents}
+        events={seqZeroEvents}
       />,
     );
 

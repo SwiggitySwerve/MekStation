@@ -44,6 +44,7 @@ import {
   endGame,
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSession';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
@@ -688,12 +689,28 @@ describe('boot repair of a hosted link whose completion failed', () => {
         random: new SeededRandom(4242),
         randomSeed: 4242,
       });
+      // Release 4: after the roll the initiative winner must choose the
+      // order; it lets the loser move first, the six-phase default.
       for (
         let step = 0;
         step < 6 && session.getState().phase !== GamePhase.Movement;
         step++
-      )
-        session.advancePhase();
+      ) {
+        const winner = pendingInitiativeWinner(session.getSession());
+        session.advancePhase(
+          winner === null
+            ? undefined
+            : winner === GameSide.Player
+              ? GameSide.Opponent
+              : GameSide.Player,
+        );
+      }
+      expect(session.getState().phase).toBe(GamePhase.Movement);
+      expect(
+        session
+          .getSession()
+          .events.some((e) => e.type === GameEventType.InitiativeOrderSet),
+      ).toBe(true);
       const targetRevision = session.getSession().events.length;
       const stored = JSON.parse(
         JSON.stringify(

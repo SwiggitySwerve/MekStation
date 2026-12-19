@@ -1,0 +1,384 @@
+/**
+ * Selected-target firing preview for the compact battle map.
+ *
+ * Mounted by the parent inside `map-projection-layer` after the tokens. It
+ * reads only the matched visible target's combat projection: the exact
+ * projected need (`7+ → 8+` only when the stack proves the open number),
+ * the applied cover penalty beside its true blocker, target woods or smoke
+ * as terrain rather than cover, and a small mark at a known blocker when
+ * line of sight is blocked and no attack exists. Badges stay upright at
+ * their lifted hexes, avoid units and labels, and never take pointer events.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+
+import React from 'react';
+
+import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
+
+import { ICON_SIZES } from '@/components/ui/SvgIcon';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import type { IRankedTarget } from '../AttackIntentComposer/compactShotFlow';
+import type { ShotSymbol } from '../AttackIntentComposer/shotSymbolCatalog';
+
+import { ShotIcon, terrainSymbol } from '../AttackIntentComposer/ShotSymbols';
+import { requiredRoll } from '../rollReadout';
+import {
+  CHIP_GAP,
+  CHIP_HEIGHT,
+  useShotPlacement,
+} from './CoverShotPreview.layout';
+import {
+  buildCoverShotPreviewModel,
+  type ICoverShotCoverBadge,
+  type ICoverShotModel,
+} from './CoverShotPreview.model';
+import {
+  ScreenSizedOverlay,
+  overlayHexCenter,
+  type IOverlayPoint,
+  type ITabletopOverlayProjection,
+} from './Overlays.tabletopAnchor';
+
+const PANEL = 'var(--tactical-surface)';
+const PANEL_OPACITY = 0.91;
+const NEED_INK = '#ffebbe';
+const COVER_INK = '#ffda80';
+const TERRAIN_INK = '#b8eda4';
+const BLOCKED_INK = '#ffb499';
+const BLOCKED_FILL = '#47292b';
+
+const CHIP_FONT = 12;
+const CHIP_CHAR_WIDTH = 7;
+// The symbol already carries its own side bearings. Keep the full inline
+// icon and a 12px penalty legible in the gaps between nearby miniatures.
+const SYMBOL_SPACE = ICON_SIZES.inline + 1;
+const BLOCKED_RADIUS = 9;
+
+export interface CoverShotPreviewProps {
+  /** Projection of the matched visible target hex; nothing renders without it. */
+  readonly combat?: ICombatRangeHex;
+  readonly occupied?: readonly IHexCoordinate[];
+}
+
+interface IChip {
+  readonly testId: string;
+  readonly text: string;
+  readonly ink: string;
+  readonly symbol?: ShotSymbol;
+  readonly attributes?: Readonly<Record<string, string>>;
+}
+
+function chipWidth(text: string, symbol?: ShotSymbol): number {
+  return (
+    Array.from(text).length * CHIP_CHAR_WIDTH + (symbol ? SYMBOL_SPACE + 4 : 10)
+  );
+}
+
+function rowWidth(chips: readonly IChip[]): number {
+  return (
+    chips.reduce((sum, chip) => sum + chipWidth(chip.text, chip.symbol), 0) +
+    CHIP_GAP * Math.max(0, chips.length - 1)
+  );
+}
+
+function ChipRow({
+  chips,
+  origin,
+  offset,
+  leader,
+}: {
+  readonly offset: IOverlayPoint;
+  readonly leader: boolean;
+  readonly chips: readonly IChip[];
+  readonly origin: IOverlayPoint;
+}): React.ReactElement {
+  const cx = origin.x + offset.x;
+  const cy = origin.y + offset.y;
+  const start = leader
+    ? Math.min(0.45, 11 / Math.hypot(offset.x, offset.y))
+    : 0;
+  let left = cx - rowWidth(chips) / 2;
+  return (
+    <>
+      {leader && (
+        <line
+          x1={origin.x + start * offset.x}
+          y1={origin.y + start * offset.y}
+          x2={cx}
+          y2={cy}
+          stroke={chips[0].ink}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+      )}
+      {chips.map((chip) => {
+        const width = chipWidth(chip.text, chip.symbol);
+        const x = left;
+        left += width + CHIP_GAP;
+        return (
+          <g
+            key={chip.testId}
+            data-testid={chip.testId}
+            data-shot-symbol={chip.symbol}
+            {...chip.attributes}
+          >
+            <rect
+              x={x}
+              y={cy - CHIP_HEIGHT / 2}
+              width={width}
+              height={CHIP_HEIGHT}
+              rx={CHIP_HEIGHT / 2}
+              fill={PANEL}
+              fillOpacity={PANEL_OPACITY}
+              stroke={chip.ink}
+              strokeWidth={1}
+            />
+            {chip.symbol && (
+              <g
+                transform={`translate(${x + 1} ${cy - ICON_SIZES.inline / 2})`}
+                color={chip.ink}
+              >
+                <ShotIcon symbol={chip.symbol} />
+              </g>
+            )}
+            <text
+              x={x + (width + (chip.symbol ? SYMBOL_SPACE : 0)) / 2}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={CHIP_FONT}
+              fontWeight={700}
+              fill={chip.ink}
+            >
+              {chip.text}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+function AnchoredRow({
+  projection,
+  hex,
+  chips,
+  offset,
+  cover = false,
+}: {
+  readonly offset?: IOverlayPoint;
+  readonly cover?: boolean;
+  readonly projection: ITabletopOverlayProjection | null;
+  readonly hex: IHexCoordinate;
+  readonly chips: readonly IChip[];
+}): React.ReactElement | null {
+  if (!offset || chips.length === 0) return null;
+  const leader = cover ? !!(offset.x || offset.y) : offset.x !== 0;
+  return (
+    <ScreenSizedOverlay
+      projection={projection}
+      anchor={overlayHexCenter(projection, hex)}
+    >
+      {(origin) => (
+        <ChipRow
+          chips={chips}
+          origin={origin}
+          offset={offset}
+          leader={leader}
+        />
+      )}
+    </ScreenSizedOverlay>
+  );
+}
+
+function targetChips(model: ICoverShotModel): IChip[] {
+  const chips: IChip[] = [];
+  if (model.targetNumber !== undefined) {
+    chips.push({
+      testId: 'cover-shot-preview-need',
+      text: requiredRoll(model.targetNumber, model.openTargetNumber),
+      ink: NEED_INK,
+      attributes: {
+        'data-target-number': String(model.targetNumber),
+        ...(model.openTargetNumber === undefined
+          ? {}
+          : { 'data-open-target-number': String(model.openTargetNumber) }),
+      },
+    });
+  }
+  if (model.cover?.at === 'target') chips.push(coverChip(model.cover));
+  if (model.terrain) {
+    chips.push({
+      testId: 'cover-shot-preview-terrain',
+      text: `+${model.terrain.penalty}`,
+      symbol: terrainSymbol(model.terrain.kind),
+      ink: TERRAIN_INK,
+      attributes: {
+        'data-terrain-penalty': String(model.terrain.penalty),
+        'data-hex': coordToKey(model.terrain.anchor),
+      },
+    });
+  }
+  return chips;
+}
+
+function coverChip(cover: ICoverShotCoverBadge): IChip {
+  return {
+    testId: 'cover-shot-preview-cover',
+    text: `+${cover.penalty}`,
+    symbol: cover.kind === 'hull-down' ? 'hull_down' : 'cover',
+    ink: COVER_INK,
+    attributes: {
+      'data-cover-kind': cover.kind,
+      'data-cover-penalty': String(cover.penalty),
+      'data-anchor': cover.at,
+      'data-hex': coordToKey(cover.anchor),
+    },
+  };
+}
+
+function BlockedMark({
+  projection,
+  hex,
+  reason,
+}: {
+  readonly projection: ITabletopOverlayProjection | null;
+  readonly hex: IHexCoordinate;
+  readonly reason: string;
+}): React.ReactElement {
+  const slash = BLOCKED_RADIUS * 0.55;
+  return (
+    <g
+      data-testid="cover-shot-preview-los-blocked"
+      data-hex={coordToKey(hex)}
+      data-reason={reason}
+    >
+      <ScreenSizedOverlay
+        projection={projection}
+        anchor={overlayHexCenter(projection, hex)}
+      >
+        {({ x, y }) => (
+          <>
+            <circle
+              cx={x}
+              cy={y}
+              r={BLOCKED_RADIUS}
+              fill={BLOCKED_FILL}
+              stroke={BLOCKED_INK}
+              strokeWidth={1.4}
+            />
+            <path
+              d={`M${x - slash} ${y + slash}L${x + slash} ${y - slash}`}
+              stroke={BLOCKED_INK}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </>
+        )}
+      </ScreenSizedOverlay>
+    </g>
+  );
+}
+
+export function CoverShotPreview({
+  combat,
+  occupied,
+}: CoverShotPreviewProps): React.ReactElement | null {
+  const { projection, place } = useShotPlacement(occupied);
+  const model = buildCoverShotPreviewModel(combat);
+  if (!model) return null;
+  const blocker =
+    model.kind === 'shot' && model.cover?.at === 'blocker'
+      ? model.cover
+      : undefined;
+  const cover = blocker ? [coverChip(blocker)] : [];
+  const roll = model.kind === 'shot' ? targetChips(model) : [];
+  // Give the wider roll first choice of a gap. A smaller cover chip has
+  // more ways to fit beside it, with a leader back to the shielding hex.
+  const rollOffset =
+    model.kind === 'shot' && roll.length
+      ? place(model.target, rowWidth(roll), 'roll')
+      : undefined;
+
+  return (
+    <g
+      data-testid="cover-shot-preview"
+      data-preview-kind={model.kind}
+      pointerEvents="none"
+      aria-hidden="true"
+    >
+      {model.kind === 'blocked' ? (
+        <BlockedMark
+          projection={projection}
+          hex={model.anchor}
+          reason={model.reason}
+        />
+      ) : (
+        <>
+          {blocker && (
+            <AnchoredRow
+              projection={projection}
+              hex={blocker.anchor}
+              cover
+              offset={place(blocker.anchor, rowWidth(cover), 'cover')}
+              chips={cover}
+            />
+          )}
+          <AnchoredRow
+            projection={projection}
+            hex={model.target}
+            offset={rollOffset}
+            chips={roll}
+          />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Match the short labels on the ranked edge buttons. At overview zoom,
+ * leave a contact unlabelled if it would obscure another contact or price.
+ * The complete list remains available without zooming the map.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+export function TargetOdds({
+  targets,
+  occupied,
+}: {
+  readonly targets: readonly IRankedTarget[];
+  readonly occupied: readonly IHexCoordinate[];
+}): React.ReactElement | null {
+  const { projection, place } = useShotPlacement(occupied);
+  if (!targets.length) return null;
+  return (
+    <g pointerEvents="none" aria-hidden="true">
+      {targets.map(({ id, hex, number, need, chance }) => {
+        const label =
+          (number == null ? need + '+' : '#' + number) + ' ' + chance + '%';
+        return (
+          <AnchoredRow
+            key={id}
+            hex={hex}
+            projection={projection}
+            offset={place(hex, chipWidth(label), 'odds')}
+            chips={[
+              {
+                testId: 'compact-target-odds-' + id,
+                text: label,
+                ink: NEED_INK,
+                attributes: {
+                  'data-hex': coordToKey(hex),
+                  ...(number == null
+                    ? {}
+                    : { 'data-contact-number': String(number) }),
+                  'data-target-number': String(need),
+                },
+              },
+            ]}
+          />
+        );
+      })}
+    </g>
+  );
+}

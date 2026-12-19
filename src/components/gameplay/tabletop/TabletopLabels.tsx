@@ -5,9 +5,9 @@
  * the side shown by both colour and shape (allied disc, opposing diamond).
  * Plates sit above each unit's measured silhouette, never on its head.
  *
- * Mounted last inside the transformed projection group. Tags are purely
- * visual: every element has pointer-events none and the map keeps its own
- * hit targets. Fog: tokens fail closed through `isTokenVisibleToViewer`
+ * Mounted last inside the transformed projection group. Only the named
+ * allied plate in compact combat is tappable. Leader lines, facing discs and
+ * all ordinary map tags leave the board's hit targets untouched. Fog: tokens fail closed through `isTokenVisibleToViewer`
  * before any name, facing or flag is read, so hidden and last-known contacts
  * produce nothing here.
  *
@@ -32,6 +32,7 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import {
+  TabletopFootprintsContext,
   useTabletopOccupied,
   useTabletopSpacing,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -39,18 +40,19 @@ import { tabletopHeadingDegrees } from '@/components/gameplay/HexMapDisplay/tabl
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
 
+import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { turnSideLabel } from '../turnSequence/turnPresentation';
 import {
   movementChipKeepouts,
   type ILabelMovementSource,
 } from './labelKeepouts';
 import {
   LABEL_NAME_MIN_SCALE,
-  LABEL_TARGET_MARKER,
   LabelDetail,
-  layoutTabletopLabels,
+  layoutTabletopScene,
   type ILabelLayoutItem,
   type ILabelPlacement,
-  type ILabelPlateMetrics,
   type ILabelRect,
 } from './labelLayout';
 import { deriveLabelNames, type ILabelName } from './labelNames';
@@ -59,10 +61,14 @@ import {
   TabletopHeadingTag,
   tabletopSideColor,
 } from './TabletopLabels.headingTag';
+import { SideGlyph, TargetMarker, TARGET_FILL } from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopLabelsProps {
+  readonly children?: React.ReactNode;
+  /** Null for a neutral spectator. Side colours stay fixed across seats. */
+  readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
   readonly projection: ITabletopProjection;
   /** CSS px per world unit at the current zoom. */
@@ -79,18 +85,12 @@ export interface ITabletopLabelsProps {
    * Names keep off reachable chips near labelled units. Null: no keep-outs.
    */
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource> | null;
+  /** HUD and route annotations in the same projected CSS pixels as the plates. */
+  readonly overlayKeepouts?: readonly ILabelRect[];
 }
 
 const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
-const TARGET_FILL = '#ffd23f';
-const TARGET_INK = '#05090c';
-/** Marker geometry has one owner: the layout reserves the same footprint. */
-const TARGET_GAP = LABEL_TARGET_MARKER.gap;
-const TARGET_ARM = LABEL_TARGET_MARKER.arm;
-const TARGET_CAPTION_PX = LABEL_TARGET_MARKER.captionPx;
-const TARGET_CAPTION_HEIGHT = LABEL_TARGET_MARKER.captionHeight;
-const TARGET_CAPTION_WIDTH = LABEL_TARGET_MARKER.captionWidth;
 
 /** Lower places first: selected, active, primary then secondary target. */
 export function tabletopLabelPriority(token: IUnitToken): number {
@@ -129,8 +129,14 @@ export function tabletopLabelAccessibleName(
   token: IUnitToken,
   name: ILabelName,
   chosenTarget = false,
+  viewerSide: GameSide | null = GameSide.Player,
 ): string {
-  const side = token.side === GameSide.Player ? 'allied' : 'opposing';
+  const side =
+    viewerSide === null
+      ? turnSideLabel(token.side)
+      : token.side === viewerSide
+        ? 'allied'
+        : 'opposing';
   const ordinal = name.ordinal === null ? '' : ` ${name.ordinal}`;
   const state = token.isDestroyed
     ? 'destroyed'
@@ -139,100 +145,8 @@ export function tabletopLabelAccessibleName(
   return `${name.accessible}${ordinal}, ${side}, ${state}${target}`;
 }
 
-function SideGlyph({
-  side,
-  plate,
-}: {
-  readonly side: GameSide;
-  readonly plate: ILabelPlateMetrics;
-}): React.ReactElement {
-  const fill = tabletopSideColor(side);
-  const cx = plate.glyphCx;
-  const cy = plate.height / 2;
-  const half = plate.glyphHalf;
-  return side === GameSide.Player ? (
-    <circle
-      data-testid="tabletop-label-side-allied"
-      cx={cx}
-      cy={cy}
-      r={half * 0.85}
-      fill={fill}
-    />
-  ) : (
-    <polygon
-      data-testid="tabletop-label-side-opposing"
-      points={`${cx},${cy - half} ${cx + half},${cy} ${cx},${cy + half} ${cx - half},${cy}`}
-      fill={fill}
-    />
-  );
-}
-
-/** Four corner brackets around the tag rect plus a "Target" tab centred above it. */
-function TargetMarker({
-  width,
-  height,
-}: {
-  readonly width: number;
-  readonly height: number;
-}): React.ReactElement {
-  const left = -TARGET_GAP;
-  const top = -TARGET_GAP;
-  const right = width + TARGET_GAP;
-  const bottom = height + TARGET_GAP;
-  const arm = Math.min(TARGET_ARM, (bottom - top) / 2);
-  const d = [
-    `M${left},${top + arm}V${top}H${left + arm}`,
-    `M${right - arm},${top}H${right}V${top + arm}`,
-    `M${right},${bottom - arm}V${bottom}H${right - arm}`,
-    `M${left + arm},${bottom}H${left}V${bottom - arm}`,
-  ].join('');
-  const tabX = width / 2 - TARGET_CAPTION_WIDTH / 2;
-  const tabY = top - TARGET_CAPTION_HEIGHT - LABEL_TARGET_MARKER.captionGap;
-  return (
-    <g data-testid="tabletop-label-target-marker" pointerEvents="none">
-      <path
-        d={d}
-        fill="none"
-        stroke={TARGET_INK}
-        strokeWidth={4.5}
-        strokeLinecap="square"
-      />
-      <path
-        d={d}
-        fill="none"
-        stroke={TARGET_FILL}
-        strokeWidth={2.5}
-        strokeLinecap="square"
-      />
-      <rect
-        x={tabX}
-        y={tabY}
-        width={TARGET_CAPTION_WIDTH}
-        height={TARGET_CAPTION_HEIGHT}
-        rx={3}
-        fill={TARGET_FILL}
-        stroke={TARGET_INK}
-        strokeWidth={1}
-      />
-      <text
-        data-testid="tabletop-label-target-caption"
-        x={width / 2}
-        y={tabY + TARGET_CAPTION_HEIGHT / 2}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={TARGET_CAPTION_PX}
-        fontWeight={800}
-        letterSpacing={0.6}
-        fill={TARGET_INK}
-        aria-hidden="true"
-      >
-        Target
-      </text>
-    </g>
-  );
-}
-
 interface ITagProps {
+  readonly viewerSide: GameSide | null;
   readonly token: IUnitToken;
   readonly name: ILabelName;
   readonly placement: ILabelPlacement;
@@ -242,6 +156,7 @@ interface ITagProps {
 }
 
 function TabletopTag({
+  viewerSide,
   token,
   name,
   placement,
@@ -258,7 +173,17 @@ function TabletopTag({
       : detail === LabelDetail.Short
         ? name.short
         : null;
-  const label = tabletopLabelAccessibleName(token, name, chosenTarget);
+  const label = tabletopLabelAccessibleName(
+    token,
+    name,
+    chosenTarget,
+    viewerSide,
+  );
+  const surface = useBattleSurface();
+  const focused = surface?.focusedId === token.unitId;
+  const interactive =
+    text !== null && plate !== null && surface?.canFocus(token.unitId);
+  const action = focused ? 'Show battlefield' : 'Focus on';
   const wellCentre =
     plate === null ? wellSize / 2 : plate.wellInset + plate.wellPx / 2;
   return (
@@ -269,11 +194,11 @@ function TabletopTag({
       data-slot={placement.slot}
       data-well-size={wellSize}
       data-chosen-target={chosenTarget ? 'true' : undefined}
-      role="img"
-      aria-label={label}
+      role={interactive ? 'group' : 'img'}
+      aria-label={interactive ? undefined : label}
       pointerEvents="none"
     >
-      <title>{label}</title>
+      <title>{interactive ? action + ' ' + label : label}</title>
       {leader && (
         <line
           data-testid="tabletop-label-leader"
@@ -321,6 +246,35 @@ function TabletopTag({
             destroyed={token.isDestroyed}
           />
         </g>
+        {interactive && (
+          <rect
+            role="button"
+            tabIndex={0}
+            aria-pressed={focused}
+            aria-label={action + ' ' + label}
+            data-testid={'unit-focus-label-' + token.unitId}
+            width={rect.width}
+            height={rect.height}
+            rx={plate?.radius}
+            fill="transparent"
+            stroke={focused ? TARGET_FILL : 'none'}
+            strokeWidth={1.6}
+            pointerEvents="all"
+            style={{ cursor: 'pointer' }}
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              surface?.focusUnit(token.unitId);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (!event.repeat) surface?.focusUnit(token.unitId);
+            }}
+          />
+        )}
         {chosenTarget && (
           <TargetMarker width={rect.width} height={rect.height} />
         )}
@@ -330,20 +284,37 @@ function TabletopTag({
 }
 
 export function TabletopLabels({
+  children,
+  viewerSide = GameSide.Player,
   tokens,
   projection,
   scale,
   visibleRect = null,
   targetUnitId = null,
   movementLookup = null,
+  overlayKeepouts,
 }: ITabletopLabelsProps): React.ReactElement | null {
+  const surface = useBattleSurface();
+  const focus = surface?.focusedId;
+  const shooting = !!surface?.shooting;
+  const canFocus = focus ? surface.canFocus : undefined;
+  // A hosted actor has no separate camera focus. Its name still needs
+  // the same long placement search when move costs fill its nearby slots.
+  const protectTaps =
+    !!focus || !!(movementLookup?.size && overlayKeepouts?.length);
   const spacing = useTabletopSpacing();
+  const miniatures = useBattleMiniatures();
   const occupied = useTabletopOccupied();
   const [group, setGroup] = useState<SVGGElement | null>(null);
   const measureText = useLabelTextMeasure(group);
+  // The compact target uses sights on its miniature and a full name at the
+  // top edge. A second name plate and leader can cover a neighbouring unit.
+  const aimedId = surface?.shooting
+    ? surface.aim?.intent.focusedTargetId
+    : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
-  // Chips near labelled units only (19 cells each), never the whole board;
-  // nothing here reads hover, so a hover cannot move a tag.
+  // A focused tag can move beyond two rings to keep the overview action
+  // available. Hover never moves a tag.
   const keepouts = useMemo(
     () =>
       movementLookup
@@ -352,10 +323,10 @@ export function TabletopLabels({
             movementLookup,
             projection.screen,
             scale,
-            { rotationStep: projection.rotationStep, occupied },
+            { rotationStep: projection.rotationStep, occupied, protectTaps },
           )
         : null,
-    [visible, movementLookup, projection, scale, occupied],
+    [visible, movementLookup, projection, scale, occupied, protectTaps],
   );
   const model = useMemo(() => {
     const names = deriveLabelNames(visible);
@@ -368,7 +339,8 @@ export function TabletopLabels({
         y: screen.y * scale,
       };
       anchors.set(token.unitId, anchor);
-      const priority = tabletopLabelPriority(token);
+      const priority =
+        focus === token.unitId ? -1 : tabletopLabelPriority(token);
       const name = names.get(token.unitId);
       return {
         id: token.unitId,
@@ -377,7 +349,14 @@ export function TabletopLabels({
         fullText: name?.full ?? '',
         shortText: name?.short ?? '',
         namesAllowed: scale >= LABEL_NAME_MIN_SCALE || priority <= 3,
-        model: tabletopLabelModelBounds(token, projection.rotationStep),
+        interactive: canFocus?.(token.unitId),
+        focused: focus === token.unitId,
+        protectCosts: (protectTaps || shooting) && token.isSelected,
+        model: tabletopLabelModelBounds(
+          token,
+          projection.rotationStep,
+          miniatures.get(token.unitId)?.parts,
+        ),
         marked: isChosenTarget(token, targetUnitId),
       };
     });
@@ -388,28 +367,47 @@ export function TabletopLabels({
       width: visibleRect.width * scale,
       height: visibleRect.height * scale,
     };
-    const placements = layoutTabletopLabels(items, {
+    const { placements, modelRects } = layoutTabletopScene(items, {
       scale,
       viewport,
       measureText,
-      keepouts,
+      requireClearNames: shooting,
+      keepouts: overlayKeepouts?.length
+        ? [...overlayKeepouts, ...(keepouts ?? [])]
+        : keepouts,
     });
-    return { byId, names, anchors, placements };
+    return { byId, names, anchors, placements, viewport, modelRects };
   }, [
     visible,
     projection,
     scale,
     visibleRect,
     spacing,
+    miniatures,
     measureText,
     keepouts,
+    overlayKeepouts,
     targetUnitId,
+    protectTaps,
+    shooting,
+    focus,
+    canFocus,
   ]);
 
-  if (model.placements.length === 0 || !(scale > 0)) return null;
+  const footprints = useMemo(() => {
+    if (!shooting) return null;
+    return {
+      viewport: model.viewport,
+      occupied: [
+        ...model.modelRects.values(),
+        ...model.placements.filter((p) => p.id !== aimedId).map((p) => p.rect),
+        ...(overlayKeepouts ?? []),
+      ],
+    };
+  }, [model, aimedId, overlayKeepouts, shooting]);
   const inverse = 1 / scale;
 
-  return (
+  const labels = model.placements.length > 0 && scale > 0 && (
     <g
       ref={setGroup}
       data-testid="tabletop-labels"
@@ -421,7 +419,7 @@ export function TabletopLabels({
         const token = model.byId.get(placement.id);
         const name = model.names.get(placement.id);
         const anchor = model.anchors.get(placement.id);
-        if (!token || !name || !anchor) return null;
+        if (!token || !name || !anchor || token.unitId === aimedId) return null;
         const centre = projection.center(token.position);
         return (
           <g
@@ -436,6 +434,7 @@ export function TabletopLabels({
             >
               <g transform={`scale(${inverse})`}>
                 <TabletopTag
+                  viewerSide={viewerSide}
                   chosenTarget={isChosenTarget(token, targetUnitId)}
                   token={token}
                   name={name}
@@ -452,6 +451,12 @@ export function TabletopLabels({
         );
       })}
     </g>
+  );
+  return (
+    <TabletopFootprintsContext.Provider value={footprints}>
+      {labels}
+      {children}
+    </TabletopFootprintsContext.Provider>
   );
 }
 

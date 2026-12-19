@@ -70,6 +70,7 @@ export interface ICampaignDeployment {
   readonly opponentForceId: string;
 }
 export interface ICampaignBattleInput {
+  readonly sequencedTurns?: boolean;
   readonly matchId: string;
   readonly startedAt: string;
   readonly config: IGameConfig;
@@ -184,6 +185,7 @@ export function createCampaignBattle(
   );
   const initial = createGameSession(input.config, units, {
     id: input.matchId,
+    sequencedTurns: input.sequencedTurns,
     createdAt: input.startedAt,
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
@@ -211,6 +213,15 @@ export function resolveCampaignAction(
   const { session, deployment } = battle;
   const { seed } = campaignOpening(session);
   const action = parseCampaignAction(session, input);
+  if (
+    actor !== undefined &&
+    action.kind === 'AdvancePhase' &&
+    action.firstMover !== undefined &&
+    session.currentState.initiativeWinner !== actor
+  )
+    throw new CampaignActionRefused(
+      'Only the initiative winner can choose the order',
+    );
   if (actor !== undefined && action.kind !== 'AdvancePhase') {
     const side =
       action.kind === 'Concede'
@@ -365,6 +376,7 @@ export function recoverCampaignBattle(
   // engine, without consulting the current campaign, planners or catalog.
   let proof = createCampaignBattle({
     matchId: id,
+    sequencedTurns: session.currentState.sequencedTurns,
     startedAt: session.createdAt,
     config: session.config,
     encounterMeta: opening.encounterMeta,

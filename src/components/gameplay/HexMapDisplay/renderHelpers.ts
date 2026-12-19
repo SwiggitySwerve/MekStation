@@ -19,6 +19,7 @@ import {
   IHexCoordinate,
   Facing,
   IHexTerrain,
+  type MapIsometricRotationStep,
   TerrainType,
 } from '@/types/gameplay';
 import { TERRAIN_PROPERTIES, CoverLevel } from '@/types/gameplay/TerrainTypes';
@@ -54,18 +55,39 @@ export function generateHexesInRadius(radius: number): IHexCoordinate[] {
 // =============================================================================
 
 /**
- * Generate SVG path for a flat-top hexagon.
+ * Serialize one SVG coordinate at a fixed thousandth-of-a-unit precision.
+ *
+ * Server and browser `Math.cos`/`Math.sin` can differ in the last bit,
+ * which made raw path text (e.g. `4.898587196589413e-15`) mismatch during
+ * hydration. Fixed precision gives both runtimes the same text, and
+ * number-to-string never prints `-0` or an exponent at map scale.
  */
-export function hexPath(cx: number, cy: number): string {
+export function formatSvgCoordinate(value: number): string {
+  return `${Math.round(value * 1000) / 1000}`;
+}
+
+/**
+ * Generate the tile perimeter, or its three complete viewer-facing sides.
+ * The parent rotates the ground before projecting it, so start the half
+ * outline at the corner that will be rightmost on screen.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+export function hexPath(
+  cx: number,
+  cy: number,
+  size = HEX_SIZE,
+  frontHalfAt?: MapIsometricRotationStep,
+): string {
+  const full = frontHalfAt === undefined;
   const points: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angleDeg = 60 * i;
+  for (let i = 0; i < (full ? 6 : 4); i++) {
+    const angleDeg = 60 * (full ? i : (i + 6 - frontHalfAt) % 6);
     const angleRad = (Math.PI / 180) * angleDeg;
-    const x = cx + HEX_SIZE * Math.cos(angleRad);
-    const y = cy + HEX_SIZE * Math.sin(angleRad);
-    points.push(`${x},${y}`);
+    const x = cx + size * Math.cos(angleRad);
+    const y = cy + size * Math.sin(angleRad);
+    points.push(`${formatSvgCoordinate(x)},${formatSvgCoordinate(y)}`);
   }
-  return `M${points.join('L')}Z`;
+  return `M${points.join('L')}${full ? 'Z' : ''}`;
 }
 
 /**

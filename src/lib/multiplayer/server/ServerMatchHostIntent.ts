@@ -13,6 +13,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { IAuthorizedViewer } from './authorization/AuthorizedViewer';
@@ -551,6 +552,26 @@ async function refuseForeignUnitCommand(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
 
   const actorUnitId = readActorUnitId(envelope.intent);
+  if (
+    envelope.intent.kind === 'AdvancePhase' &&
+    envelope.intent.firstMover !== undefined
+  ) {
+    const winner = pendingInitiativeWinner(ctx.session.getSession());
+    const meta = await ctx.store.getMatchMeta(ctx.matchId);
+    const caller =
+      meta?.coopCampaign || meta?.coopMission
+        ? 'player'
+        : sideOfPlayer(meta?.sideAssignments, verifiedPrincipalId);
+    if (!winner || caller !== winner)
+      return rejectCommand(
+        ctx,
+        envelope,
+        viewer,
+        'INVALID_INTENT',
+        'initiative-not-owned',
+      );
+    return null;
+  }
   if (actorUnitId === null) return null;
 
   const unitSide =

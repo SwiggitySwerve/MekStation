@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import type { ReplayProjection } from '../GameReplayPage.types';
 
-import { ReplayHeader } from '../GameReplayPage.header';
+import { ReplayBattleRules, ReplayHeader } from '../GameReplayPage.header';
 
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -32,17 +32,19 @@ const replay = {
 } as unknown as ReplayProjection;
 
 function renderHeader(
-  battleRules?: React.ComponentProps<typeof ReplayHeader>['battleRules'],
+  battleRules?: React.ComponentProps<typeof ReplayBattleRules>['battleRules'],
 ) {
   return render(
-    <ReplayHeader
-      gameId="game-1"
-      replaySourceLabel="loaded from match log"
-      replay={replay}
-      showKeyboardHelp={false}
-      onToggleKeyboardHelp={jest.fn()}
-      battleRules={battleRules}
-    />,
+    <>
+      <ReplayHeader
+        gameId="game-1"
+        replaySourceLabel="loaded from match log"
+        replay={replay}
+        showKeyboardHelp={false}
+        onToggleKeyboardHelp={jest.fn()}
+      />
+      {battleRules && <ReplayBattleRules battleRules={battleRules} />}
+    </>,
   );
 }
 

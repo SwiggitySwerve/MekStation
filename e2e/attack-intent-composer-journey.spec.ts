@@ -2,22 +2,32 @@
  * Attack Intent Composer journey E2E (change `attack-phase-intent-composer`,
  * phase 6.3).
  *
- * Proves the full weapon-attack loop through the composer on a real
- * interactive quick skirmish: enemy click focuses the working target →
- * weapon toggle assigns → Volley Resolver shows the primary group → Fire
- * commits atomically (attack_declared + attack_locked appended, composition
- * reset). Also pins Single Attack Authority in the live DOM: the composer
- * band is visible, the legacy fire/clear dock verbs are gone, and the
- * legacy weapon planning panel is not mounted.
+ * Proves the full weapon-attack loop on a real interactive quick skirmish
+ * through the one battle surface every width shares: the weapon wheel stages
+ * a mount, the ranked list and the miniatures on the map choose targets, the
+ * repeat button adds a second target, and only the explicit Fire commits
+ * (attack_declared + attack_locked appended, composition reset). No dialog
+ * opens at any point. Also pins Single Attack Authority in the live DOM: the
+ * composer is on the board, and the legacy fire/clear dock verbs, weapon
+ * planning panel and desktop-only controls are gone.
  *
  * @spec openspec/specs/tactical-attack-intent/spec.md
  * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @command-screen @combat
  */
 
 import { test, expect, type Page } from '@playwright/test';
 
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import {
+  holdAllForShooting,
+  readBattleDraft,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
+import {
+  aimWheelAtFirstTarget,
+  expectBattleRoot,
+} from './helpers/sharedBattle';
 
 interface AttackJourneySetup {
   readonly eventCount: number;
@@ -29,6 +39,12 @@ interface VolleyCommitProof {
   readonly appendedEventTypes: readonly string[];
   readonly declaredTargetIds: readonly (string | undefined)[];
   readonly assignmentsAfter: number;
+  readonly focusedTargetAfter: string | null;
+}
+
+interface NextShooterProof {
+  readonly activeUnitId: string | null;
+  readonly activeSide: string | null;
   readonly selectedUnitId: string | null;
 }
 
@@ -43,146 +59,27 @@ test.beforeEach(async ({ page }) => {
  * original positions and facing, including after the first group's events
  * have been folded back into the session.
  */
-async function normalizeToPlayerWeaponAttackPhase(
+async function preparePlayerWeaponAttack(
   page: Page,
 ): Promise<AttackJourneySetup> {
+  await holdAllForShooting(page);
   return page.evaluate(() => {
-    const stores = window.__ZUSTAND_STORES__;
-    const gameplay = stores?.gameplay as
-      | {
-          getState: () => {
-            interactiveSession?: {
-              advancePhase: () => void;
-              getSession: () => {
-                id: string;
-                events: readonly unknown[];
-                currentState: {
-                  phase: string;
-                  units: Record<
-                    string,
-                    {
-                      id: string;
-                      side: string;
-                      destroyed?: boolean;
-                    }
-                  >;
-                };
-              };
-            } | null;
-            ui?: Record<string, unknown>;
-          };
-          setState: (state: Record<string, unknown>) => void;
-        }
-      | undefined;
-    if (!gameplay) throw new Error('Gameplay store not exposed');
-    const interactiveSession = gameplay.getState().interactiveSession;
-    if (!interactiveSession) throw new Error('Interactive session missing');
-
-    for (let i = 0; i < 8; i += 1) {
-      if (
-        interactiveSession.getSession().currentState.phase === 'weapon_attack'
-      ) {
-        break;
-      }
-      interactiveSession.advancePhase();
-    }
-    const session = interactiveSession.getSession();
-    if (session.currentState.phase !== 'weapon_attack') {
-      throw new Error(
-        `Expected weapon_attack phase, found ${session.currentState.phase}`,
-      );
-    }
-
-    const units = Object.values(session.currentState.units);
-    const attacker = units.find(
-      (unit) => unit.side === 'player' && unit.destroyed !== true,
-    );
-    const enemies = units.filter(
-      (unit) => unit.side === 'opponent' && unit.destroyed !== true,
-    );
-    if (!attacker || enemies.length < 2)
-      throw new Error('Expected one attacker and two opponents');
-
-    const normalizedSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        firstMover: 'player',
-        activationIndex: 0,
-      },
-    };
-    (interactiveSession as { session?: typeof normalizedSession }).session =
-      normalizedSession;
-
-    const previousUi = gameplay.getState().ui ?? {};
-    gameplay.setState({
-      session: normalizedSession,
-      interactivePhase: 'select_unit',
-      validTargetIds: [],
-      hitChance: null,
-      ui: {
-        ...previousUi,
-        selectedUnitId: null,
-        targetUnitId: null,
-        queuedWeaponIds: [],
-      },
-    });
-
-    return {
-      eventCount: normalizedSession.events.length,
-      attackerId: attacker.id,
-      enemyIds: enemies.map((unit) => unit.id),
-    };
+    const host =
+      window.__ZUSTAND_STORES__?.gameplay.getState().interactiveSession;
+    const session = host?.getSession();
+    const attackerId = host?.getActiveUnitId();
+    if (
+      !session ||
+      !attackerId ||
+      session.currentState.units[attackerId].side !== 'player'
+    )
+      throw new Error('Expected player to declare first');
+    const enemyIds = session.units
+      .filter((unit) => unit.side === 'opponent')
+      .map((unit) => unit.id);
+    if (enemyIds.length < 2) throw new Error('Expected two opponents');
+    return { eventCount: session.events.length, attackerId, enemyIds };
   });
-}
-
-async function assignWithPreview(page: Page): Promise<string> {
-  const toggle = page
-    .locator('[data-testid^="weapon-toggle-"][aria-pressed="false"]:enabled')
-    .first();
-  await expect(toggle).toBeVisible({ timeout: 10_000 });
-  const weaponId = (await toggle.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
-  );
-  const stats = page.getByTestId('weapon-stats-' + weaponId);
-  await expect(stats).toBeVisible();
-  await expect(page.getByTestId('weapon-stat-heat-' + weaponId)).toHaveText(
-    /Heat\s+\d+/i,
-  );
-  await expect(page.getByTestId('weapon-stat-damage-' + weaponId)).toHaveText(
-    /Dmg\s+\d+/i,
-  );
-  await expect(page.getByTestId('weapon-stat-range-' + weaponId)).toHaveText(
-    /Rng\s+\d+\/\d+\/\d+\s+hex/i,
-  );
-  expect(
-    await stats.evaluate((line) => {
-      const bounds = line.getBoundingClientRect();
-      return Array.from(line.querySelectorAll('[data-testid^="weapon-stat-"]'))
-        .filter((stat) => {
-          const rect = stat.getBoundingClientRect();
-          return (
-            rect.left < bounds.left - 1 ||
-            rect.right > bounds.right + 1 ||
-            stat.scrollWidth > stat.clientWidth + 1
-          );
-        })
-        .map((stat) => stat.textContent);
-    }),
-    'The listed weapon values should fit on the desktop card',
-  ).toEqual([]);
-  const preview = page.getByTestId('weapon-preview-' + weaponId);
-  await expect(preview).toBeVisible();
-  const reading = (await preview.innerText()).match(
-    /TN\s+-?\d+\s*·\s*\d+%/,
-  )?.[0];
-  if (!reading) throw new Error('Missing preview for the selected target');
-  await toggle.click();
-  await expect(page.getByTestId('weapon-forecast-' + weaponId)).toHaveText(
-    reading,
-  );
-  await expect(preview).toHaveCount(0);
-  return weaponId;
 }
 
 test.describe('attack intent composer journey @game @command-screen @combat', () => {
@@ -190,130 +87,191 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    // The scenario uses Date.now() as its seed. Four units guarantee at
-    // least two opponents. The Marauder has two long-range weapons.
-    await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
+    const nativeDialogs: string[] = [];
+    page.on('dialog', async (dialog) => {
+      nativeDialogs.push(dialog.type());
+      await dialog.dismiss();
+    });
+    // Four units guarantee at least two opponents. The Marauder has two
+    // long-range weapons.
     await startInteractiveQuickSkirmish(page, [
       /Marauder MAD-3R/i,
       /Atlas AS7-D/i,
       /Wolverine WVR-6R/i,
       /Hunchback HBK-4G/i,
     ]);
-    const setup = await normalizeToPlayerWeaponAttackPhase(page);
+    const setup = await preparePlayerWeaponAttack(page);
+    await expectBattleRoot(page);
 
-    // Use the actual miniatures. A hidden or covered token must fail here.
-    const miniature = (id: string) =>
-      page.getByTestId('unit-token-' + id).getByTestId('tabletop-mech-model');
-    await miniature(setup.attackerId).click();
+    // The shooter selects itself for its activation. No click is needed and
+    // a click on its own miniature would only clear the selection.
     await page.waitForFunction(
-      (unitId) => {
-        const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-          | { getState: () => { ui: { selectedUnitId: string | null } } }
-          | undefined;
-        return gameplay?.getState().ui.selectedUnitId === unitId;
-      },
+      (unitId) =>
+        window.__ZUSTAND_STORES__?.gameplay.getState().ui.selectedUnitId ===
+        unitId,
       setup.attackerId,
       { timeout: 10_000 },
     );
 
-    // Single Attack Authority in the live DOM: composer band present, the
-    // legacy fire/clear dock verbs gone, legacy weapon planning panel gone.
-    await expect(page.getByTestId('attack-intent-composer')).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(
-      page.getByTestId('command-btn-weapon.fire-volley'),
-    ).toHaveCount(0);
-    await expect(
-      page.getByTestId('command-btn-weapon.clear-attacks'),
-    ).toHaveCount(0);
-    await expect(page.getByTestId('weapon-selector')).toHaveCount(0);
-    await expect(
-      page.getByTestId('command-btn-facing.torso-twist'),
-    ).toHaveCount(0);
-
-    // Select from this attacker's legal targets. Intervening woods can
-    // block some of the generated opponents despite identical range.
-    const validIds = await page.evaluate(
-      () => window.__ZUSTAND_STORES__?.gameplay.getState().validTargetIds ?? [],
-    );
-    const targets = setup.enemyIds.filter((id) => validIds.includes(id));
-    expect(targets.length).toBeGreaterThanOrEqual(2);
-    const [enemyId, secondEnemyId] = targets;
-    const marker = page.getByTestId('tabletop-label-target-marker');
-    await expect(marker).toHaveCount(0);
-    // Enemy click focuses the working target — no declaration (D6).
-    await miniature(enemyId).click();
-    await page.waitForFunction(
-      (enemyId) => {
-        const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-          | {
-              getState: () => {
-                attackIntent: { focusedTargetId: string | null };
-              };
-            }
-          | undefined;
-        return gameplay?.getState().attackIntent.focusedTargetId === enemyId;
-      },
-      enemyId,
-      { timeout: 10_000 },
-    );
-
-    await expect(marker).toHaveCount(1);
-    const chosen = page.locator(
-      '[data-testid="tabletop-label"][data-chosen-target="true"]',
-    );
-    await expect(chosen).toHaveAttribute('data-unit-id', enemyId);
-    await expect(
-      chosen.getByTestId('tabletop-label-target-caption'),
-    ).toHaveText('Target');
-
-    const weaponId = await assignWithPreview(page);
-    await expect(marker).toHaveCount(1);
-
-    // The volley resolver shows the enemy as the PRIMARY group and Fire arms.
-    await expect(page.getByTestId(`volley-group-${enemyId}`)).toBeVisible();
-    await expect(page.getByTestId(`volley-group-${enemyId}`)).toHaveAttribute(
-      'data-volley-primary',
+    // Single Attack Authority in the live DOM: one composer on the board,
+    // with the legacy dock verbs, weapon planning panel and wide-only weapon
+    // band gone. Shooting needs no Orders panel.
+    const composer = page.getByTestId('attack-intent-composer');
+    const panel = page.getByTestId('compact-panel');
+    await expect(composer).toHaveCount(1);
+    await expect(composer).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('attack-weapon-palette')).toHaveAttribute(
+      'data-desktop',
       'true',
     );
-    // Focus switches directly without clearing the first group or committing.
-    await miniature(secondEnemyId).click();
-    await expect(chosen).toHaveAttribute('data-unit-id', secondEnemyId);
+    for (const legacy of [
+      'command-btn-weapon.fire-volley',
+      'command-btn-weapon.clear-attacks',
+      'command-btn-facing.torso-twist',
+      'weapon-selector',
+      'attack-weapons-section',
+    ])
+      await expect(page.getByTestId(legacy), legacy).toHaveCount(0);
+    await expect(page.getByTestId('compact-orders')).toBeHidden();
+    await expect(panel).toBeHidden();
+
+    const miniature = (id: string) =>
+      page.getByTestId('unit-token-' + id).getByTestId('tabletop-mech-model');
+    const fire = page.getByTestId('volley-fire-button');
+    const focused = page.getByTestId('attack-focused-target');
+    const reticle = page.getByTestId('compact-target-reticle');
+    await expect(fire).toBeDisabled();
+    await expect(page.getByTestId('volley-fire-hint')).toHaveText(
+      'Assign at least one weapon to fire.',
+    );
+    await expect(reticle).toHaveCount(0);
+
+    // Choose from the shooter's real odds. Intervening woods can block some
+    // of the generated opponents despite identical range, and those never
+    // reach the ranked list.
+    const ranked = page.getByTestId('compact-targets').getByRole('button');
+    for (const row of [ranked.nth(0), ranked.nth(1)])
+      await expect(row).toHaveAccessibleName(/\d+\+, \d+%$/);
+    const [enemyId, secondEnemyId] = await ranked.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute('data-target-unit') ?? ''),
+    );
+    expect(setup.enemyIds).toEqual(
+      expect.arrayContaining([enemyId, secondEnemyId]),
+    );
+    const start = await readBattleDraft(page);
+    expect(start.actor).toBe(setup.attackerId);
+    expect(start.attack.assignments).toEqual([]);
+    expect(start.events).toBe(setup.eventCount);
+
+    // The wheel picks the mount and the ranked list its target. The shared
+    // helper proves Fire stays disabled until both exist.
+    const first = await aimWheelAtFirstTarget(page);
+    const weaponId = first.id;
+    expect(first.targetId).toBe(enemyId);
+    await expect(reticle).toHaveCount(1);
     await expect(page.getByTestId('weapon-toggle-' + weaponId)).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    const secondaryId = await assignWithPreview(page);
-    await expect(
-      page.getByTestId('weapon-secondary-penalty-' + secondaryId),
-    ).toBeVisible();
-    await miniature(enemyId).click();
-    await expect(chosen).toHaveAttribute('data-unit-id', enemyId);
+    await expect(page.getByTestId('weapon-forecast-' + weaponId)).toHaveText(
+      /TN \d+\+\s*\d+%/,
+    );
+    await expect(page.getByTestId('weapon-assignment-' + weaponId)).toHaveText(
+      /^#\d+$/,
+    );
+    // The desktop wheel has space to separate the arm, odds and target
+    // number, even on an assigned weapon. Keep them on a single line.
+    const mount = page.getByTestId('weapon-toggle-' + weaponId);
+    const parts = await mount
+      .locator(':scope > [data-testid]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, right, top, height } = node.getBoundingClientRect();
+          return { left, right, center: top + height / 2 };
+        }),
+      );
+    expect(parts).toHaveLength(3);
+    for (const [index, part] of parts.slice(1).entries()) {
+      expect(Math.abs(part.center - parts[index].center)).toBeLessThan(1);
+      expect(part.left - parts[index].right).toBeGreaterThanOrEqual(5);
+    }
     await expect(page.getByTestId('volley-group-' + enemyId)).toHaveAttribute(
       'data-volley-primary',
       'true',
     );
+
+    // A click on another enemy miniature moves the working target without
+    // clearing the first group or committing anything (D6).
+    await miniature(secondEnemyId).click();
+    await expect(focused).toHaveAttribute('data-target-id', secondEnemyId);
+    await expect(reticle).toHaveCount(1);
+    await expect(page.getByTestId('weapon-toggle-' + weaponId)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect((await readBattleDraft(page)).attack.assignments).toMatchObject([
+      { weaponId, targetId: enemyId },
+    ]);
+
+    // The repeat button offers the next mount that can hit this target with
+    // its real odds. Assigning it keeps the same reading on the mount.
+    const add = page.getByTestId('compact-add-shot');
+    await expect(add).toBeVisible();
+    const secondaryId = (await add.getAttribute('data-weapon-id'))!;
+    expect(secondaryId).not.toBe(weaponId);
+    const chance = (await add.locator('strong').innerText()).trim();
+    expect(chance).toMatch(/^\d+%$/);
+    await add.click();
+    await expect(page.getByTestId('weapon-forecast-' + secondaryId)).toHaveText(
+      new RegExp('TN \\d+\\+\\s*' + chance + '$'),
+    );
+    await expect(page.getByTestId('weapon-preview-' + secondaryId)).toHaveCount(
+      0,
+    );
     await expect(
-      page.getByTestId('volley-group-' + secondEnemyId),
-    ).toBeVisible();
-    const draft = await page.evaluate(() => {
-      const state = window.__ZUSTAND_STORES__?.gameplay.getState();
-      return {
-        events: state?.session?.events.length,
-        orders: state?.attackIntent.assignments,
-      };
-    });
+      page.getByTestId('weapon-assignment-' + secondaryId),
+    ).toHaveText(/^#\d+$/);
+    await expect(fire).toHaveText('Fire 2');
+
+    // Back to the first enemy on the map: it stays the primary group.
+    await miniature(enemyId).click();
+    await expect(focused).toHaveAttribute('data-target-id', enemyId);
+    await expect(page.getByTestId('volley-group-' + enemyId)).toHaveAttribute(
+      'data-volley-primary',
+      'true',
+    );
+    const secondGroup = page.getByTestId('volley-group-' + secondEnemyId);
+    await expect(secondGroup).toBeVisible();
+    await expect(secondGroup).not.toHaveAttribute('data-volley-primary');
+    const draft = await readBattleDraft(page);
     expect(draft.events).toBe(setup.eventCount);
-    expect(draft.orders).toMatchObject([
+    expect(draft.attack.assignments).toMatchObject([
       { weaponId, targetId: enemyId },
       { weaponId: secondaryId, targetId: secondEnemyId },
     ]);
-    const fireButton = page.getByTestId('volley-fire-button');
-    await expect(fireButton).toBeEnabled();
+    await expect(fire).toBeEnabled();
+    await expect(fire).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Reading the shooter's sheet covers the composer, so nothing can fire
+    // from behind it. Closing it returns the same draft and commit.
+    const inspect = page.getByTestId('compact-unit');
+    await inspect.click();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    await expect(page.getByTestId('record-sheet-panel')).toBeVisible();
+    await expect(composer).toBeHidden();
+    expect(await readBattleDraft(page)).toEqual(draft);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(inspect).toBeFocused();
+    await expect(page.getByTestId('record-sheet-panel')).toHaveCount(0);
+    await expect(composer).toBeVisible();
+    await expect(fire).toHaveText('Fire 2');
+    await expect(fire).toBeEnabled();
+    expect(await readBattleDraft(page)).toEqual(draft);
 
     // Fire commits the whole volley atomically.
-    await fireButton.click();
+    await fire.click();
     const proof: VolleyCommitProof = await page
       .waitForFunction(
         ({ eventCountBefore, attackerId }) => {
@@ -326,8 +284,10 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
                       payload?: { targetId?: string; attackerId?: string };
                     }[];
                   } | null;
-                  attackIntent: { assignments: readonly unknown[] };
-                  ui: { selectedUnitId: string | null };
+                  attackIntent: {
+                    assignments: readonly unknown[];
+                    focusedTargetId: string | null;
+                  };
                 };
               }
             | undefined;
@@ -350,7 +310,7 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
             appendedEventTypes,
             declaredTargetIds: declared.map((event) => event.payload?.targetId),
             assignmentsAfter: state.attackIntent.assignments.length,
-            selectedUnitId: state.ui.selectedUnitId,
+            focusedTargetAfter: state.attackIntent.focusedTargetId,
           };
         },
         { eventCountBefore: setup.eventCount, attackerId: setup.attackerId },
@@ -365,6 +325,41 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // Composition resets after the atomic commit (zero-commit guarantee held
     // until Fire; nothing lingers after it).
     expect(proof.assignmentsAfter).toBe(0);
-    expect(proof.selectedUnitId).toBeNull();
+    expect(proof.focusedTargetAfter).toBeNull();
+    await expect(reticle).toHaveCount(0);
+
+    // The next allied shooter becomes the selection, matching the live
+    // actor. Opponent activations may resolve in between.
+    const next: NextShooterProof = await page
+      .waitForFunction(
+        (attackerId) => {
+          const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+          const host = state?.interactiveSession;
+          const activeUnitId = host?.getActiveUnitId() ?? null;
+          if (!state || !host || !activeUnitId || activeUnitId === attackerId)
+            return false;
+          const activeSide =
+            host.getSession().currentState.units[activeUnitId]?.side ?? null;
+          if (activeSide !== 'player') return false;
+          const selectedUnitId = state.ui.selectedUnitId;
+          if (selectedUnitId !== activeUnitId) return false;
+          return { activeUnitId, activeSide, selectedUnitId };
+        },
+        setup.attackerId,
+        { timeout: 20_000 },
+      )
+      .then((handle) => handle.jsonValue() as Promise<NextShooterProof>);
+    expect(next.activeSide).toBe('player');
+    expect(next.activeUnitId).not.toBe(setup.attackerId);
+    expect(next.selectedUnitId).toBe(next.activeUnitId);
+
+    // The next shooter starts clean on the same surface, with no sheet left
+    // open from the previous activation and no dialog raised along the way.
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('record-sheet-panel')).toHaveCount(0);
+    await expect(fire).toBeDisabled();
+    await expectBattleRoot(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(nativeDialogs).toEqual([]);
   });
 });

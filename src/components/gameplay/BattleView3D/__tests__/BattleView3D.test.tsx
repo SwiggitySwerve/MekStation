@@ -2,9 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
+import { Facing, MovementType } from '@/types/gameplay';
+import { getFacingName } from '@/utils/gameplay/unitPosition';
 
+import type { IWaypointRouteTotal } from '../../overlays/waypointBadge';
 import type { BattleView3DSceneProps } from '../BattleView3D.types';
 
+import { waypointRouteTotalLabel } from '../../overlays/waypointBadge';
 import { BattleView3D } from '../BattleView3D';
 
 const sceneProps: { current: BattleView3DSceneProps | null } = {
@@ -71,13 +75,51 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.validTargetUnitIds).toBe(validTargetUnitIds);
   });
 
+  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+  it('passes movement routes and bands to the scene unchanged', async () => {
+    const traces = [
+      { id: 'u', friendly: true, path: [], jumping: false, draft: true },
+    ];
+    const movementBands = [
+      { hex: { q: 0, r: 0 }, mode: 'walk' as const, evasion: 0, edges: [] },
+    ];
+    renderView({ traces, movementBands });
+    await screen.findByTestId('scene-stub');
+    expect(sceneProps.current?.traces).toBe(traces);
+    expect(sceneProps.current?.movementBands).toBe(movementBands);
+  });
+
+  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+  it('states the drafted route total and facing in a fixed Orbit status', async () => {
+    const routeTotal: IWaypointRouteTotal = {
+      mode: MovementType.Run,
+      mp: 5,
+      facing: Facing.Southeast,
+    };
+    renderView({ routeTotal });
+    await screen.findByTestId('scene-stub');
+    const status = screen.getByTestId('battle-view-3d-route-total');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent(
+      `${waypointRouteTotalLabel(routeTotal)}, facing ${getFacingName(Facing.Southeast)}`,
+    );
+    expect(status).toHaveTextContent('Run total 5 MP, facing Southeast');
+  });
+
+  it('shows no route status without a drafted route total', async () => {
+    renderView();
+    await screen.findByTestId('scene-stub');
+    expect(screen.queryByTestId('battle-view-3d-route-total')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('is a labelled Orbit inspection region that points screen-reader users back to Tabletop', async () => {
     renderView();
     await screen.findByTestId('scene-stub');
     const region = screen.getByRole('region');
     expect(region).toBe(screen.getByTestId('battle-view-3d'));
     expect(region).toHaveAccessibleName(
-      'Orbit 3D inspection, camera heading 0 degrees. Press Q or E to rotate the camera. Orbit is visual only; choose Back to Tabletop for the accessible play view.',
+      'Orbit 3D inspection, camera heading 0 degrees. Press Q or E to rotate the camera. Choose Back to Tabletop for keyboard hex selection and attack overlays.',
     );
     expect(region).toHaveAttribute(
       'aria-roledescription',
@@ -153,7 +195,8 @@ describe('BattleView3D', () => {
     const classes = screen
       .getByTestId('battle-view-3d-heading-controls')
       .className.split(/\s+/);
-    // The Lenses / Event Log tray owns the map's top-left corner and the
+    // The map tools corner (navigation, battle log and layout) owns the
+    // map's top-left corner and the
     // camera toolbar its bottom right; the unit tray covers the right edge
     // by --tactical-tray-width on wide layouts (0px when narrow).
     expect(classes).toEqual(

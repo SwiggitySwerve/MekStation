@@ -57,6 +57,8 @@ export interface IEncounterMeta {
 export interface IGameCreatedPayload {
   /** Producer-rules version; absent historical values read as 1 without backfill. */
   readonly replayFidelityVersion?: ReplayFidelityVersion;
+  /** Required by producer 4. A version edit alone cannot opt an older save in. */
+  readonly turnSequence?: 'alternating';
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

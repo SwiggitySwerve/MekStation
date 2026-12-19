@@ -11,7 +11,12 @@ import type { ITacticalCommand } from '@/types/gameplay';
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 
-import { resolveAvailability } from './TacticalActionDock.commandButton';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
+import {
+  isDangerCommand,
+  resolveAvailability,
+} from './TacticalActionDock.commandButton';
 import {
   commitTacticalCommand,
   createTacticalCommandDispatcher,
@@ -35,18 +40,23 @@ interface ITacticalCommandDispatchSurface {
 export function useTacticalCommandDispatch(
   inputs: Omit<ITacticalCommandDispatchInputs, 'onConfirmCommand'>,
 ): ITacticalCommandDispatchSurface {
+  const surface = useBattleSurface();
   const [pending, setPending] = useState<IPendingCommand | null>(null);
   // Clear synchronously before committing: a second activation cannot reuse approval.
   const pendingRef = useRef<IPendingCommand | null>(null);
   const currentInputs = useRef(inputs);
   currentInputs.current = inputs;
 
-  const dismiss = useCallback(() => {
-    const trigger = pendingRef.current?.trigger;
+  const disarm = useCallback(() => {
     pendingRef.current = null;
     setPending(null);
-    if (trigger?.isConnected) trigger.focus();
   }, []);
+
+  const dismiss = useCallback(() => {
+    const trigger = pendingRef.current?.trigger;
+    disarm();
+    if (trigger?.isConnected) trigger.focus();
+  }, [disarm]);
 
   const requestConfirmation = useCallback(
     (command: ITacticalCommand, trigger?: HTMLButtonElement) => {
@@ -67,15 +77,19 @@ export function useTacticalCommandDispatch(
     [inputs, requestConfirmation],
   );
 
+  const inBattleMenu = surface && pending && isDangerCommand(pending.command);
   const available =
     pending !== null &&
+    (!inBattleMenu || surface.panel === 'menu') &&
     pending.ctx === inputs.ctx &&
     resolveAvailability(pending.command, inputs.ctx, inputs.commandGate)
       .available;
 
   useEffect(() => {
-    if (pendingRef.current && !available) dismiss();
-  }, [available, dismiss]);
+    if (!pendingRef.current || available) return;
+    if (inBattleMenu && surface.panel !== 'menu') disarm();
+    else dismiss();
+  }, [available, disarm, dismiss, inBattleMenu, surface?.panel]);
 
   const approve = () => {
     const request = pendingRef.current;
@@ -88,28 +102,42 @@ export function useTacticalCommandDispatch(
     commitTacticalCommand(request.command, latest);
   };
 
-  const confirmationDialog = pending ? (
-    <DialogTemplate
-      isOpen
-      onClose={dismiss}
-      title={`${pending.command.label}?`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={dismiss}>
-            Cancel
-          </Button>
-          <Button disabled={!available} onClick={approve}>
-            Confirm {pending.command.label}
-          </Button>
-        </>
-      }
-    >
-      {pending.command.confirmationDetail && (
-        <p>{pending.command.confirmationDetail}</p>
-      )}
-      <p>Confirm {pending.command.label.toLowerCase()}?</p>
-    </DialogTemplate>
-  ) : null;
+  const confirmationDialog =
+    pending && inBattleMenu ? (
+      <BattleOutlet into="menu">
+        <InlineOrderConfirmation
+          title={`${pending.command.label}?`}
+          confirmLabel={`Confirm ${pending.command.label}`}
+          onCancel={dismiss}
+          onDismiss={disarm}
+          disabled={!available}
+          onConfirm={approve}
+        >
+          {pending.command.confirmationDetail}
+        </InlineOrderConfirmation>
+      </BattleOutlet>
+    ) : pending ? (
+      <DialogTemplate
+        isOpen
+        onClose={dismiss}
+        title={`${pending.command.label}?`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={dismiss}>
+              Cancel
+            </Button>
+            <Button disabled={!available} onClick={approve}>
+              Confirm {pending.command.label}
+            </Button>
+          </>
+        }
+      >
+        {pending.command.confirmationDetail && (
+          <p>{pending.command.confirmationDetail}</p>
+        )}
+        <p>Confirm {pending.command.label.toLowerCase()}?</p>
+      </DialogTemplate>
+    ) : null;
 
   return {
     dispatchCommand,

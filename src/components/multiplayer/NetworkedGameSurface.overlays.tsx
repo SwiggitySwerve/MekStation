@@ -8,15 +8,12 @@
  * turn-ownership "waiting for opponent" indicator (D4) and the loading
  * state shown until the join replay drains (task 3.3).
  *
- * These are intentionally small presentational components with no hook
- * usage so the main `NetworkedGameSurface` stays under the file LOC cap
- * and each fragment is independently testable.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type {
   IMatchClosedInfo,
@@ -24,6 +21,7 @@ import type {
 } from '@/hooks/useMultiplayerSession';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 
 // =============================================================================
@@ -89,7 +87,11 @@ export function WaitingForOpponentIndicator(): React.ReactElement {
  * observer always knows they are watching, not playing. Replaces the
  * action bar entirely — a spectator has no intent controls.
  */
-export function SpectatorIndicator(): React.ReactElement {
+export function SpectatorIndicator({
+  compact = false,
+}: {
+  readonly compact?: boolean;
+}): React.ReactElement {
   return (
     <div
       data-testid="spectator-indicator"
@@ -97,7 +99,7 @@ export function SpectatorIndicator(): React.ReactElement {
       className="flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200"
     >
       <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
-      Spectating — you are watching this match
+      {compact ? 'Spectating' : 'Spectating — you are watching this match'}
     </div>
   );
 }
@@ -134,6 +136,7 @@ function useGraceCountdown(info: IMatchPausedInfo): number {
 
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
+  readonly children?: React.ReactNode;
 }
 
 /**
@@ -144,17 +147,25 @@ export interface IMatchPauseOverlayProps {
  */
 export function MatchPauseOverlay({
   info,
+  children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
+  const notice = useRef<HTMLDivElement>(null);
+  // The viewport and all its previous focus targets are inert during a pause.
+  useEffect(() => {
+    notice.current?.focus({ preventScroll: true });
+  }, []);
   const seatsPending = info.pendingSlots.length > 0;
   const slotLabel = seatsPending ? info.pendingSlots.join(', ') : 'an opponent';
   return (
     <div
+      ref={notice}
+      tabIndex={-1}
       data-testid="match-pause-overlay"
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center backdrop-blur-sm"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {info.reason !== 'peer-pending' && (
@@ -183,6 +194,7 @@ export function MatchPauseOverlay({
       <p className="text-text-theme-muted mt-2 text-xs">
         Controls are disabled until the match resumes.
       </p>
+      {children}
     </div>
   );
 }
@@ -231,6 +243,8 @@ export function MatchClosedPanel({
 // =============================================================================
 
 export interface IIntentErrorToastProps {
+  /** Unset or `Rejection` renders a refusal; other kinds are notices. */
+  readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
   readonly onDismiss: () => void;
@@ -240,28 +254,52 @@ export interface IIntentErrorToastProps {
  * Non-fatal notification for a rejected intent (D3). The connection
  * stays open and the mirror is unchanged — this only tells the player
  * the server declined the action (wrong phase, unauthorized unit, ...).
+ * A rewind that cleared pending orders is not a refusal, so it renders
+ * as a polite status notice without the "Action rejected" prefix.
  */
 export function IntentErrorToast({
+  kind,
   code,
   reason,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
+  if (kind === IntentNoticeKind.PendingOrdersCleared) {
+    return (
+      <div
+        data-testid="intent-notice-toast"
+        role="status"
+        className="flex items-center justify-between gap-3 rounded border border-amber-700/60 bg-amber-900/20 px-3 py-1 text-sm text-amber-200"
+      >
+        <span className="py-2">{reason}</span>
+        {/* 44px touch target (WCAG 2.5.5) around the inline glyph. */}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notice"
+          className="-my-1 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-amber-300 hover:bg-amber-900/40 hover:text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none"
+        >
+          <AppIcon name="close" size="inline" />
+        </button>
+      </div>
+    );
+  }
   return (
     <div
       data-testid="intent-error-toast"
       role="alert"
-      className="flex items-start justify-between gap-3 rounded border border-rose-700 bg-rose-900/30 px-3 py-2 text-sm text-rose-200"
+      className="flex items-center justify-between gap-3 rounded border border-rose-700 bg-rose-900/30 px-3 py-1 text-sm text-rose-200"
     >
-      <span>
+      <span className="py-2">
         Action rejected
         {code ? ` (${code})` : ''}
         {reason ? `: ${reason}` : '.'}
       </span>
+      {/* 44px touch target (WCAG 2.5.5) around the inline glyph. */}
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Dismiss"
-        className="shrink-0 rounded px-1 text-rose-300 hover:text-rose-100"
+        aria-label="Dismiss rejected action"
+        className="-my-1 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-rose-300 hover:bg-rose-900/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
       >
         <AppIcon name="close" size="inline" />
       </button>

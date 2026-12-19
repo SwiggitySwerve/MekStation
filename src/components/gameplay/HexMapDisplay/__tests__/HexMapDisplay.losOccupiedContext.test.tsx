@@ -1,6 +1,7 @@
 /**
- * The hover LOS overlay traces the same occupied LOS context as authoritative
- * visibility and combat: grounded DropShips the viewer can currently see block
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * Movement sight and shooting traces use the same occupied grid as combat.
+ * Grounded DropShips the viewer can currently see block
  * as seven-hex footprints, and the observer and target are excluded by id.
  * Hidden and last-known contacts never contribute a blocker.
  *
@@ -54,18 +55,28 @@ function hoverLos(
   combatState: IGameState,
   hovered: { readonly q: number; readonly r: number },
 ): string | null {
-  render(
+  const board = (state: IGameState) => (
     <HexMapDisplay
       mapId="los-context"
       radius={5}
       tokens={tokens}
       selectedHex={null}
-      combatState={combatState}
-    />,
+      combatState={state}
+    />
   );
+  const { rerender } = render(board(combatState));
   fireEvent.click(screen.getByTestId('overlay-toggle-los'));
+  expect(screen.queryByTestId('los-line')).toBeNull();
+  expect(screen.getByTestId('los-area')).toHaveAttribute('data-origin', '0,0');
+  const cell = screen.queryByTestId(`sight-hex-${hovered.q},${hovered.r}`);
+  const preview = cell?.getAttribute('data-sight') ?? 'blocked';
+
+  rerender(board({ ...combatState, phase: GamePhase.WeaponAttack }));
+  expect(screen.queryByTestId('los-area')).toBeNull();
   fireEvent.mouseEnter(screen.getByTestId(`hex-${hovered.q}-${hovered.r}`));
-  return screen.getByTestId('los-line').getAttribute('data-state');
+  const shot = screen.getByTestId('los-line').getAttribute('data-state');
+  expect(preview).toBe(shot);
+  return shot;
 }
 
 const observerToken = makeToken({

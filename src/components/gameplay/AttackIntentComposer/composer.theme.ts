@@ -5,6 +5,8 @@
  * consequence tones reuse its cyan (risk) and soft coral (certain) hues.
  */
 
+import type { AppIconName } from '@/components/ui/AppIcon';
+
 import type { IThresholdChip } from './composer.types';
 
 /** Section heading: small, tracked, muted. */
@@ -20,6 +22,20 @@ export const CONSEQUENCE_TEXT: Record<IThresholdChip['state'], string> = {
   safe: 'text-tactical-text',
   risk: 'text-tactical-allied',
   auto: 'text-tactical-opposing',
+};
+
+/** Non-color-only state glyphs so consequence states survive CVD / grayscale. */
+export const CONSEQUENCE_GLYPH: Record<IThresholdChip['state'], AppIconName> = {
+  safe: 'info',
+  risk: 'warning',
+  auto: 'close',
+};
+
+/** Spoken consequence, for places that show the colour and glyph alone. */
+export const CONSEQUENCE_LABEL: Record<IThresholdChip['state'], string> = {
+  safe: 'below thresholds',
+  risk: 'threshold roll',
+  auto: 'automatic threshold effect',
 };
 
 const CONSEQUENCE_RANK: Record<IThresholdChip['state'], number> = {

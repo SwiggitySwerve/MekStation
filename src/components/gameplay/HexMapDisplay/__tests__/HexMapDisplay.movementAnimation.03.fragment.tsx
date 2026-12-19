@@ -97,18 +97,14 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-map-layer-rules-surface',
       'firing-arc',
     );
-    expect(firingArcToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle firing arc overlay; visible; projection channel firing-arc; rules surface firing-arc',
-    );
+    expect(firingArcToggle).toHaveAccessibleName('Firing arcs');
+    expect(firingArcToggle).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByTestId('overlay-toggle-arcs'));
     expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
     expect(firingArcToggle).toHaveAttribute('data-map-layer-visible', 'false');
-    expect(firingArcToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle firing arc overlay; hidden; projection channel firing-arc; rules surface firing-arc',
-    );
+    expect(firingArcToggle).toHaveAccessibleName('Firing arcs');
+    expect(firingArcToggle).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(screen.getByTestId('overlay-toggle-arcs'));
     expect(screen.getByTestId('firing-arc-overlay')).toBeInTheDocument();
@@ -161,10 +157,8 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-map-layer-rules-surface',
       'movement-cost',
     );
-    expect(movementToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle movement cost overlay; hidden; projection channel movement; rules surface movement-cost',
-    );
+    expect(movementToggle).toHaveAccessibleName('Movement');
+    expect(movementToggle).toHaveAttribute('aria-pressed', 'false');
     expect(coverToggle).toHaveAttribute('data-map-layer-id', 'cover');
     expect(coverToggle).toHaveAttribute('data-map-layer-visible', 'false');
     expect(coverToggle).toHaveAttribute('data-map-layer-locked', 'false');
@@ -181,10 +175,8 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-map-layer-rules-surface',
       'cover-level',
     );
-    expect(coverToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle cover level overlay; hidden; projection channel cover; rules surface cover-level',
-    );
+    expect(coverToggle).toHaveAccessibleName('Cover');
+    expect(coverToggle).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(movementToggle);
     fireEvent.click(coverToggle);
@@ -192,15 +184,11 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(screen.getByTestId('movement-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('cover-overlay')).toBeInTheDocument();
     expect(movementToggle).toHaveAttribute('data-map-layer-visible', 'true');
-    expect(movementToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle movement cost overlay; visible; projection channel movement; rules surface movement-cost',
-    );
+    expect(movementToggle).toHaveAccessibleName('Movement');
+    expect(movementToggle).toHaveAttribute('aria-pressed', 'true');
     expect(coverToggle).toHaveAttribute('data-map-layer-visible', 'true');
-    expect(coverToggle).toHaveAttribute(
-      'aria-label',
-      'Toggle cover level overlay; visible; projection channel cover; rules surface cover-level',
-    );
+    expect(coverToggle).toHaveAccessibleName('Cover');
+    expect(coverToggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('movement-cost-overlay-hex-1-0')).toHaveAttribute(
       'data-terrain-movement-cost',
       '2',
@@ -214,8 +202,8 @@ describe('HexMapDisplay tactical visual layers', () => {
       '#eab308',
     );
     expect(
-      screen.getByTestId('movement-cost-overlay-hex-1-0'),
-    ).toHaveTextContent('T2');
+      screen.getByTestId('movement-cost-overlay-hex-1-0').querySelector('text'),
+    ).toHaveTextContent(/^\+1$/);
     const movementCostOverlay = screen.getByTestId(
       'movement-cost-overlay-hex-1-0',
     );
@@ -225,22 +213,18 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(movementCostOverlay.getAttribute('aria-label')).toContain(
       'Projection: Hex 1,0; intent terrain; status neutral',
     );
-    expect(
-      screen.getByTestId('movement-cost-overlay-hex--1-0'),
-    ).toHaveAttribute('data-terrain-movement-cost', '1');
-    expect(
-      screen.getByTestId('movement-cost-overlay-hex--1-0'),
-    ).toHaveAttribute('data-terrain-movement-cost-band', 'low');
-    expect(
-      screen.getByTestId('movement-cost-overlay-hex--1-0'),
-    ).toHaveAttribute('data-terrain-movement-cost-fill', '#22c55e');
+    expect(screen.queryByTestId('movement-cost-overlay-hex--1-0')).toBeNull();
     expect(screen.getByTestId('cover-overlay-hex-1-0')).toHaveAttribute(
       'data-cover-level',
       'partial',
     );
-    expect(screen.getByTestId('cover-overlay-hex-1-0')).toHaveTextContent(
-      'PART',
+    const partial = screen.getByTestId('cover-overlay-hex-1-0');
+    expect(partial.querySelectorAll('path')).toHaveLength(2);
+    expect(partial.querySelector('path')).toHaveAttribute('fill', 'none');
+    expect(partial.querySelector('path')?.getAttribute('d')).toMatch(
+      /^M[^L]+L[^L]+L[^L]+L[^LZ]+$/,
     );
+    expect(document.getElementById('pattern-partial-cover')).toBeNull();
     const coverOverlay = screen.getByTestId('cover-overlay-hex-1-0');
     expect(coverOverlay.getAttribute('aria-label')).toContain(
       'Partial cover; terrain light woods; elevation 0',
@@ -252,9 +236,11 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-cover-level',
       'full',
     );
-    expect(screen.getByTestId('cover-overlay-hex-0-0')).toHaveTextContent(
-      'FULL',
-    );
+    const full = screen.getByTestId('cover-overlay-hex-0-0');
+    expect(full).toHaveAccessibleName(/Full cover/);
+    expect(full.querySelectorAll('path')).toHaveLength(2);
+    expect(full.querySelector('path')).toHaveAttribute('fill', 'none');
+    expect(full.querySelector('path')?.getAttribute('d')).toMatch(/Z$/);
     expect(screen.queryByTestId('cover-overlay-hex--1-0')).toBeNull();
 
     act(() => {

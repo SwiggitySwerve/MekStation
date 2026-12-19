@@ -47,6 +47,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
@@ -73,6 +74,7 @@ import {
 import { RollCapture, SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import { stepRecoveryTurn } from './interactiveRecoveryTurn.test-helpers';
 
 const AT = '2026-12-12T12:00:00.000Z';
 
@@ -249,33 +251,46 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
       const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
         diceSeed: 777,
       });
+      // A current opening alternates activations; a legacy one is played
+      // six-phase, as a producer 2 host played every hosted match.
       const { session: initial } = buildHostSession({
         ...bootstrap,
         random: new SeededRandom(4242),
         randomSeed: 4242,
+        ...(producer === 'legacy' ? { sequencedTurns: false } : {}),
       });
+      expect(initial.getState().sequencedTurns ?? false).toBe(
+        producer === 'current',
+      );
       for (
         let step = 0;
         step < 6 && initial.getState().phase !== GamePhase.Movement;
         step += 1
       ) {
-        initial.advancePhase();
+        stepRecoveryTurn(initial);
       }
       expect(initial.getState().phase).toBe(GamePhase.Movement);
+      if (producer === 'current') {
+        expect(initial.getState().firstMover).toBe(GameSide.Player);
+      }
       const played = initial.getSession().events.length;
-      initial.advancePhase();
-      // A legacy log keeps every ID and the whole suffix under a producer 2
-      // opening that recorded no seed.
+      stepRecoveryTurn(initial);
+      // A legacy log keeps every ID and the whole six-phase suffix under a
+      // producer 2 opening that recorded no seed.
       const stored =
         producer === 'current'
           ? [...initial.getSession().events]
           : historicalBattleEvents(initial.getSession().events);
       const prefix = stored.slice(0, played);
       const targetRevision = prefix.length;
+      expect(stored.length).toBeGreaterThan(targetRevision);
 
       const createdPayload = prefix.find(
         (event) => event.type === GameEventType.GameCreated,
       )?.payload as IGameCreatedPayload;
+      expect(Object.hasOwn(createdPayload, 'turnSequence')).toBe(
+        producer === 'current',
+      );
       if (producer === 'current') {
         expect(createdPayload.config.seed).toBe(4242);
       } else {
@@ -425,7 +440,7 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     expect(internalHostOf(recoveredSeeded).journalRandomSeed).toBe(9876);
 
     // Only a legacy opening can lack a seed: the same match stored by a
-    // producer 2 host, which never recorded one.
+    // producer 2 host, which played six-phase and never recorded one.
     const unseededId = 'f4-recover-unseeded';
     const metaUnseeded = makeMeta(unseededId);
     await store.createMatch(metaUnseeded);
@@ -435,12 +450,14 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
       })),
       random: new SeededRandom(9876),
       randomSeed: 9876,
+      sequencedTurns: false,
     });
     const legacyState = hydrateGameSessionFromEvents(
       unseededId,
       historicalBattleEvents(unseededBase.getSession().events),
     );
     expect('seed' in legacyState.config).toBe(false);
+    expect(legacyState.currentState.sequencedTurns ?? false).toBe(false);
     const hydratedUnseeded = await recoverServerInteractiveSession(legacyState);
     const recoveredUnseeded = await ServerMatchHost.recover(
       unseededId,

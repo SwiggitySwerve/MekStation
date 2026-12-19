@@ -23,6 +23,10 @@ import { gameSideToObjectiveSide } from '@/utils/gameplay/objectives';
 
 import type { MapInteractionState } from './useMapInteraction';
 
+import {
+  RaisedArtYield,
+  useRaisedArtCoverage,
+} from './HexMapDisplay.raisedArtHitPriority';
 import { MovementCostOverlay, CoverOverlay } from './Overlays';
 import {
   OverlayUpright,
@@ -38,31 +42,48 @@ interface SensorRingsLayerProps {
 }
 
 interface SensorRingProjection {
+  readonly sensorRange: number;
   readonly displayPosition: IHexCoordinate;
   readonly positionSource: 'current' | 'last-known';
   readonly fogStatus: 'visible' | NonNullable<IUnitToken['fogStatus']>;
 }
 
-/** Null when the viewer knows no hex for the unit: no ring is drawn. */
+/**
+ * The single owner of whether a sensor ring is drawn and where. Null when
+ * the unit has no sensor range or the viewer knows no hex for it.
+ */
 function deriveSensorRingProjection(
   token: IUnitToken,
 ): SensorRingProjection | null {
+  const sensorRange = token.sensorRange;
+  if (!(sensorRange != null && sensorRange > 0)) return null;
   const displayPosition = viewerKnownTokenPosition(token);
   if (!displayPosition) return null;
   return isTokenVisibleToViewer(token)
     ? {
+        sensorRange,
         displayPosition,
         positionSource: 'current',
         fogStatus: token.fogStatus ?? 'visible',
       }
-    : { displayPosition, positionSource: 'last-known', fogStatus: 'lastKnown' };
+    : {
+        sensorRange,
+        displayPosition,
+        positionSource: 'last-known',
+        fogStatus: 'lastKnown',
+      };
+}
+
+/** True when the viewer may see this token's sensor ring. */
+export function isSensorRingDisplayable(token: IUnitToken): boolean {
+  return deriveSensorRingProjection(token) !== null;
 }
 
 function describeSensorRing(
   token: IUnitToken,
   projection: SensorRingProjection,
-  sensorRange: number,
 ): string {
+  const { sensorRange } = projection;
   return [
     `${isTokenVisibleToViewer(token) ? token.name : 'Unknown contact'} sensor ring`,
     `range ${plural(sensorRange, 'hex', 'hexes')}`,
@@ -83,51 +104,45 @@ export function SensorRingsLayer({
   const tabletop = useOverlayTabletopProjection();
   return (
     <g data-testid="sensor-rings-layer">
-      {orderedTokens
-        .filter((token) => token.sensorRange != null && token.sensorRange > 0)
-        .map((token) => {
-          const sensorRange = token.sensorRange ?? 0;
-          const projection = deriveSensorRingProjection(token);
-          if (!projection) return null;
-          // A ground ring: the lifted centre translates the ring and the
-          // parent transform foreshortens it with the board.
-          const center = overlayHexCenter(tabletop, projection.displayPosition);
-          const radius = sensorRange * HEX_SIZE * 1.5;
-          const description = describeSensorRing(
-            token,
-            projection,
-            sensorRange,
-          );
-          return (
-            <circle
-              key={`sensor-${token.unitId}`}
-              data-testid={`sensor-ring-${token.unitId}`}
-              role="img"
-              aria-label={description}
-              data-sensor-range-hexes={sensorRange}
-              data-sensor-radius-px={radius}
-              data-sensor-display-position={coordToKey(
-                projection.displayPosition,
-              )}
-              data-sensor-source-position={
-                isTokenVisibleToViewer(token)
-                  ? coordToKey(token.position)
-                  : undefined
-              }
-              data-sensor-position-source={projection.positionSource}
-              data-sensor-fog-status={projection.fogStatus}
-              cx={center.x}
-              cy={center.y}
-              r={radius}
-              fill="none"
-              stroke="#38bdf8"
-              strokeWidth={2}
-              strokeDasharray="8 6"
-              opacity={0.45}
-              pointerEvents="none"
-            />
-          );
-        })}
+      {orderedTokens.map((token) => {
+        const projection = deriveSensorRingProjection(token);
+        if (!projection) return null;
+        const { sensorRange } = projection;
+        // A ground ring: the lifted centre translates the ring and the
+        // parent transform foreshortens it with the board.
+        const center = overlayHexCenter(tabletop, projection.displayPosition);
+        const radius = sensorRange * HEX_SIZE * 1.5;
+        const description = describeSensorRing(token, projection);
+        return (
+          <circle
+            key={`sensor-${token.unitId}`}
+            data-testid={`sensor-ring-${token.unitId}`}
+            role="img"
+            aria-label={description}
+            data-sensor-range-hexes={sensorRange}
+            data-sensor-radius-px={radius}
+            data-sensor-display-position={coordToKey(
+              projection.displayPosition,
+            )}
+            data-sensor-source-position={
+              isTokenVisibleToViewer(token)
+                ? coordToKey(token.position)
+                : undefined
+            }
+            data-sensor-position-source={projection.positionSource}
+            data-sensor-fog-status={projection.fogStatus}
+            cx={center.x}
+            cy={center.y}
+            r={radius}
+            fill="none"
+            stroke="#38bdf8"
+            strokeWidth={2}
+            strokeDasharray="8 6"
+            opacity={0.45}
+            pointerEvents="none"
+          />
+        );
+      })}
     </g>
   );
 }
@@ -284,6 +299,11 @@ interface UnitTokensLayerProps {
     string,
     readonly { readonly reason: string }[]
   >;
+  /** Cell projections: their legal destinations outrank raised artwork. */
+  readonly tacticalMapProjectionLookup?: ReadonlyMap<
+    string,
+    ITacticalMapHexProjection
+  >;
 }
 
 function deriveIsometricVisibilityRule(
@@ -312,7 +332,12 @@ export function UnitTokensLayer({
   combatProjectionValidTargetUnitIds,
   isometricOcclusionInfoByUnit,
   isometricOcclusionInfosByUnit,
+  tacticalMapProjectionLookup,
 }: UnitTokensLayerProps): React.ReactElement {
+  const coverage = useRaisedArtCoverage(
+    tacticalMapProjectionLookup,
+    movementAnimationsByUnit,
+  );
   return (
     <g>
       {orderedTokens.map((token) => {
@@ -329,29 +354,31 @@ export function UnitTokensLayer({
           : undefined;
 
         return (
-          <UnitTokenForType
-            key={token.unitId}
-            token={token}
-            movementAnimation={movementAnimationsByUnit.get(token.unitId)}
-            onClick={onTokenClick}
-            onDoubleClick={onTokenDoubleClick}
-            events={events}
-            allTokens={tokens}
-            combatProjectionValidTarget={combatProjectionValidTargetUnitIds?.has(
-              token.unitId,
-            )}
-            isOcclusionHighlighted={
-              isIsometricView &&
-              (token.isSelected || isometricOcclusionUnitIds.has(token.unitId))
-            }
-            isometricOcclusionReason={terrainOcclusionReason}
-            isometricVisibilityRule={visibilityRule}
-            isometricVisibilityRuleReason={
-              visibilityRule
-                ? describeIsometricVisibilityRule(visibilityRule)
-                : undefined
-            }
-          />
+          <RaisedArtYield key={token.unitId} covered={coverage(token)}>
+            <UnitTokenForType
+              token={token}
+              movementAnimation={movementAnimationsByUnit.get(token.unitId)}
+              onClick={onTokenClick}
+              onDoubleClick={onTokenDoubleClick}
+              events={events}
+              allTokens={tokens}
+              combatProjectionValidTarget={combatProjectionValidTargetUnitIds?.has(
+                token.unitId,
+              )}
+              isOcclusionHighlighted={
+                isIsometricView &&
+                (token.isSelected ||
+                  isometricOcclusionUnitIds.has(token.unitId))
+              }
+              isometricOcclusionReason={terrainOcclusionReason}
+              isometricVisibilityRule={visibilityRule}
+              isometricVisibilityRuleReason={
+                visibilityRule
+                  ? describeIsometricVisibilityRule(visibilityRule)
+                  : undefined
+              }
+            />
+          </RaisedArtYield>
         );
       })}
     </g>
@@ -387,44 +414,41 @@ export function TerrainOverlayLayers({
   terrainLookup,
   tacticalMapProjectionLookup,
 }: TerrainOverlayLayersProps): React.ReactElement {
+  const rotationStep =
+    interaction.projectionMode === 'topDown'
+      ? 0
+      : interaction.isometricRotationStep;
+  const layer = (kind: 'cover' | 'movement') =>
+    hexes.map((hex) => {
+      const key = coordToKey(hex);
+      const projection = tacticalMapProjectionLookup?.get(key);
+      const props = {
+        hex,
+        terrain: terrainLookup.get(key),
+        projectionExplanation: projection?.explanation,
+      };
+      return kind === 'cover' ? (
+        <CoverOverlay
+          key={key}
+          {...props}
+          rotationStep={rotationStep}
+          combatInfo={projection?.combat}
+        />
+      ) : (
+        <MovementCostOverlay
+          key={key}
+          {...props}
+          movementInfo={projection?.movement}
+        />
+      );
+    });
   return (
     <>
-      {interaction.showMovementOverlay && (
-        <g data-testid="movement-overlay">
-          {hexes.map((hex) => {
-            const key = coordToKey(hex);
-            const terrain = terrainLookup.get(key);
-            const projection = tacticalMapProjectionLookup?.get(key);
-            return (
-              <MovementCostOverlay
-                key={`move-${key}`}
-                hex={hex}
-                terrain={terrain}
-                movementInfo={projection?.movement}
-                projectionExplanation={projection?.explanation}
-              />
-            );
-          })}
-        </g>
-      )}
-
       {interaction.showCoverOverlay && (
-        <g data-testid="cover-overlay">
-          {hexes.map((hex) => {
-            const key = coordToKey(hex);
-            const terrain = terrainLookup.get(key);
-            const projection = tacticalMapProjectionLookup?.get(key);
-            return (
-              <CoverOverlay
-                key={`cover-${key}`}
-                hex={hex}
-                terrain={terrain}
-                combatInfo={projection?.combat}
-                projectionExplanation={projection?.explanation}
-              />
-            );
-          })}
-        </g>
+        <g data-testid="cover-overlay">{layer('cover')}</g>
+      )}
+      {interaction.showMovementOverlay && (
+        <g data-testid="movement-overlay">{layer('movement')}</g>
       )}
     </>
   );

@@ -1,0 +1,43 @@
+/**
+ * The movement modes a hosted move order offers, and the mode a draft falls
+ * back to when a known capability refuses it. The single owner for the
+ * order's mode list and the planner's forecast mode, so both agree.
+ *
+ * With no known capability every mode stays offered and the server decides.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+ */
+import { MovementType, type IMovementCapability } from '@/types/gameplay';
+
+const GROUND_MODES: readonly MovementType[] = [
+  MovementType.Walk,
+  MovementType.Run,
+];
+const ALL_MODES: readonly MovementType[] = [...GROUND_MODES, MovementType.Jump];
+
+/** Walk and Run always; Jump unless a known capability has no jump MP. */
+export function offeredMovementModes(
+  capability: IMovementCapability | undefined,
+): readonly MovementType[] {
+  return capability && capability.jumpMP <= 0 ? GROUND_MODES : ALL_MODES;
+}
+
+/** True when a drafted Jump is refused by a known jetless capability. */
+export function isJumpRefused(
+  requested: MovementType,
+  capability: IMovementCapability | undefined,
+): boolean {
+  return (
+    requested === MovementType.Jump &&
+    !offeredMovementModes(capability).includes(MovementType.Jump)
+  );
+}
+
+/** The drafted mode, or Walk when a known capability refuses its Jump. */
+export function offeredMovementType(
+  requested: MovementType,
+  capability: IMovementCapability | undefined,
+): MovementType {
+  return isJumpRefused(requested, capability) ? MovementType.Walk : requested;
+}

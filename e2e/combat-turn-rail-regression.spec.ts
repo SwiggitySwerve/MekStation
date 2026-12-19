@@ -1,24 +1,66 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import {
+  closeBattleRoster,
+  expectReadableRoster,
+  openBattleRoster,
+} from './helpers/battleRail';
+import {
+  battleAdvance,
+  battleMenu,
+  battlePanel,
+  battlePhase,
+  closeBattlePanel,
+  mapTools,
+} from './helpers/sharedBattle';
+
 const MOBILE_VIEWPORT = { width: 390, height: 844 } as const;
 const SHORT_MOBILE_VIEWPORT = { width: 375, height: 667 } as const;
 const ADVERSARIAL_MOBILE_VIEWPORT = { width: 320, height: 844 } as const;
+/** The demo's stock Atlas, the only real allied unit on the board. */
+const DEMO_PLAYER_UNIT = 'unit-player-1';
+/** The demo's stock Hunchback. */
+const DEMO_OPPONENT_UNIT = 'unit-opponent-1';
+/** Edge controls every live battle shows before initiative is rolled. */
+const EDGE_CONTROLS = [
+  'compact-status',
+  'compact-menu',
+  'compact-map',
+  'compact-terrain',
+  'compact-targeting',
+  'compact-focus',
+] as const;
 
+/**
+ * The demo is a live battle at round 1 initiative. One board fills the
+ * window; the turn order and the orders dock wait behind their triggers
+ * instead of taking rows above and below the map.
+ */
 async function waitForGame(page: Page): Promise<void> {
   await page.goto('/gameplay/games/demo', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('game-session')).toBeVisible();
-  await expect(page.getByTestId('tactical-turn-rail')).toBeVisible();
-  await expect(page.getByTestId('tactical-action-dock')).toBeVisible();
+  await expect(page.getByTestId('game-session')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator('[data-battle-root]')).toBeVisible();
+  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
+  await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
 }
 
+/**
+ * Force groups stack top to bottom in the turn order. A long roster is
+ * clipped by the panel's scroller, so pass `clipped` to compare layout boxes
+ * without requiring each group's centre to be on screen.
+ */
 async function expectDistinctStackedRows(
   groups: readonly Locator[],
+  clipped = false,
 ): Promise<void> {
   const boxes = await Promise.all(groups.map((group) => group.boundingBox()));
   for (const box of boxes) {
     expect(box).not.toBeNull();
   }
-  await Promise.all(groups.map(expectCenterUnoccluded));
+  if (!clipped) await Promise.all(groups.map(expectCenterUnoccluded));
   for (let index = 1; index < boxes.length; index += 1) {
     const previous = boxes[index - 1];
     const current = boxes[index];
@@ -26,34 +68,42 @@ async function expectDistinctStackedRows(
       throw new Error('Expected every force group to have a layout box');
     }
     expect(current.y).toBeGreaterThanOrEqual(previous.y + previous.height);
+    expect(Math.abs(current.x - previous.x)).toBeLessThanOrEqual(1);
   }
 }
 
+/**
+ * The board is the whole window. No hint badge, dock or navigation row takes
+ * space from it, the middle of the field is bare map, and nothing scrolls.
+ */
 async function expectReadableMapSurface(page: Page): Promise<void> {
-  const mapContent = page.getByTestId('gameplay-main-content');
-  const mapControls = page.getByTestId('zoom-controls');
-  const hotkeyHint = page.getByTestId('hotkey-hint-badge');
-  const [mapBox, controlsBox, hintBox] = await Promise.all([
-    mapContent.boundingBox(),
-    mapControls.boundingBox(),
-    hotkeyHint.boundingBox(),
-  ]);
-  if (!mapBox || !controlsBox || !hintBox) {
-    throw new Error('Expected map, hint, and control layout boxes');
-  }
-  expect(controlsBox.y).toBeGreaterThanOrEqual(mapBox.y);
-  expect(controlsBox.y + controlsBox.height).toBeLessThanOrEqual(
-    mapBox.y + mapBox.height,
-  );
-  expect(hintBox.y).toBeGreaterThanOrEqual(mapBox.y);
-  expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(controlsBox.y);
-  const unobscuredMapHeight = controlsBox.y - (hintBox.y + hintBox.height);
-  expect(unobscuredMapHeight).toBeGreaterThanOrEqual(64);
-  await expectCenterUnoccluded(hotkeyHint);
+  const map = page.getByTestId('hex-map-container');
+  await expect
+    .poll(async () => {
+      const box = await map.boundingBox();
+      return (
+        box && { width: Math.round(box.width), height: Math.round(box.height) }
+      );
+    })
+    .toEqual(page.viewportSize());
+  await expect(page.getByTestId('hotkey-hint-badge')).toBeHidden();
+  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', { name: 'Mobile navigation' }),
+  ).toBeHidden();
+  await expect(battlePanel(page)).toBeHidden();
+  const centre = await page.evaluate(() => {
+    const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    return {
+      onMap: !!hit?.closest('[data-testid="hex-map-container"]'),
+      onControl: !!hit?.closest('[data-testid="compact-controls"] button'),
+    };
+  });
+  expect(centre).toEqual({ onMap: true, onControl: false });
 }
 
-async function seedBattleMorale(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function seedBattleMorale(page: Page, longest = false): Promise<void> {
+  await page.evaluate((full) => {
     const gameplay = window.__ZUSTAND_STORES__?.gameplay;
     const session = gameplay?.getState().session;
     if (!gameplay || !session) throw new Error('Expected gameplay session');
@@ -62,71 +112,131 @@ async function seedBattleMorale(page: Page): Promise<void> {
         ...session,
         currentState: {
           ...session.currentState,
-          battleMorale: { player: 'STEADY', opponent: 'STEADY' },
+          battleMorale: {
+            player: 'STEADY',
+            opponent: full ? 'OVERWHELMING' : 'STEADY',
+          },
         },
       },
     });
-  });
+  }, longest);
 }
 
+/**
+ * Every floating control is wholly on screen: the edge controls keep a 44px
+ * touch target, take the pointer at their centre and never overlap, and the
+ * camera buttons stay on the map. The page itself never scrolls.
+ */
 async function expectMobileChromeContained(page: Page): Promise<void> {
-  const map = page.getByTestId('hex-map-container');
-  const controls = page.getByTestId('zoom-controls');
-  const overlays = page.getByTestId('overlay-toggles');
-  const morale = page.getByTestId('morale-indicator');
-  const [mapBox, controlsBox, overlaysBox, moraleBox] = await Promise.all([
-    map.boundingBox(),
-    controls.boundingBox(),
-    overlays.boundingBox(),
-    morale.boundingBox(),
-  ]);
-  if (!mapBox || !controlsBox || !overlaysBox || !moraleBox) {
-    throw new Error('Expected map-control and morale layout boxes');
-  }
-  for (const box of [controlsBox, overlaysBox]) {
-    expect(box.x).toBeGreaterThanOrEqual(mapBox.x);
-    expect(box.y).toBeGreaterThanOrEqual(mapBox.y);
-    expect(box.x + box.width).toBeLessThanOrEqual(mapBox.x + mapBox.width);
-    expect(box.y + box.height).toBeLessThanOrEqual(mapBox.y + mapBox.height);
-  }
-  expect(moraleBox.height).toBeLessThanOrEqual(48);
-  expect(mapBox.height).toBeGreaterThanOrEqual(220);
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(1);
-}
-
-async function expectOverlayControlsReachable(page: Page): Promise<void> {
-  for (const testId of [
-    'projection-toggle',
-    'overlay-toggle-movement',
-    'overlay-toggle-elevation',
-    'overlay-toggle-cover',
-    'overlay-toggle-arcs',
-    'overlay-toggle-los',
-  ]) {
-    const control = page.getByTestId(testId);
-    await control.scrollIntoViewIfNeeded();
-    await expect(control).toBeInViewport();
+  const controls = page.getByTestId('compact-controls');
+  await expect(controls).toBeVisible();
+  for (const id of EDGE_CONTROLS) {
+    const control = controls.getByTestId(id);
+    await expect(control, id).toBeInViewport({ ratio: 1 });
+    const box = await control.boundingBox();
+    expect(
+      Math.min(box?.width ?? 0, box?.height ?? 0),
+      id,
+    ).toBeGreaterThanOrEqual(44);
     await expectCenterUnoccluded(control);
   }
+  const overlaps = await page.evaluate((ids) => {
+    const found: string[] = [];
+    const boxes = ids.map((id) => ({
+      id,
+      r: document
+        .querySelector(`[data-testid="${id}"]`)!
+        .getBoundingClientRect(),
+    }));
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1))
+        if (
+          a.r.left < b.r.right - 0.5 &&
+          b.r.left < a.r.right - 0.5 &&
+          a.r.top < b.r.bottom - 0.5 &&
+          b.r.top < a.r.bottom - 0.5
+        )
+          found.push(a.id + ' overlaps ' + b.id);
+    return found;
+  }, EDGE_CONTROLS);
+  expect(overlaps).toEqual([]);
+  const lens = page.getByTestId('compact-lens');
+  for (const id of ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn']) {
+    const button = lens.getByTestId(id);
+    await expect(button, id).toBeInViewport({ ratio: 1 });
+    await expectCenterUnoccluded(button);
+  }
+  const overflow = await page.evaluate(() => ({
+    x: document.documentElement.scrollWidth - window.innerWidth,
+    y: document.documentElement.scrollHeight - window.innerHeight,
+  }));
+  expect(overflow.x).toBeLessThanOrEqual(1);
+  expect(overflow.y).toBeLessThanOrEqual(1);
 }
 
-/** @spec openspec/specs/tactical-map-interface/spec.md */
+/**
+ * The view switch and every overlay layer live in the three map tool groups.
+ * Each group opens beside its trigger with its buttons fully on screen.
+ */
+async function expectOverlayControlsReachable(page: Page): Promise<void> {
+  const groups = [
+    ['View', ['projection-tabletop', 'projection-toggle']],
+    [
+      'Terrain',
+      [
+        'overlay-toggle-movement',
+        'overlay-toggle-elevation',
+        'overlay-toggle-cover',
+      ],
+    ],
+    ['Targeting', ['overlay-toggle-arcs', 'overlay-toggle-los']],
+  ] as const;
+  for (const [section, ids] of groups) {
+    const tools = await mapTools(page, section);
+    for (const testId of ids) {
+      const control = tools.getByTestId(testId);
+      await expect(control, testId).toBeInViewport({ ratio: 1 });
+      await expectCenterUnoccluded(control);
+      await expect(control).toHaveAccessibleName(/.+/);
+    }
+    // A group shows only its own tools.
+    const others = groups.flatMap(([name, list]) =>
+      name === section ? [] : [...list],
+    );
+    for (const testId of others)
+      await expect(tools.getByTestId(testId), testId).toBeHidden();
+  }
+  await closeBattlePanel(page);
+}
+
+/**
+ * The phase pill carries the round and the stage without clipping either.
+ * The camera turns, zoom and reset stay on the map, and the optional
+ * overview stays small and clear of every unit label.
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
 async function expectNarrowRailAndOverview(page: Page): Promise<void> {
-  for (const id of ['turn-number', 'phase-name', 'rail-blocker-badge']) {
-    const label = page.getByTestId(id);
-    await expect(label).toBeInViewport();
+  const pill = battlePhase(page);
+  await expect(pill.getByTestId('turn-number')).toHaveText('Round 1');
+  await expect(pill.getByTestId('phase-name')).toHaveText('Initiative');
+  for (const id of ['turn-number', 'phase-name']) {
+    const label = pill.getByTestId(id);
+    await expect(label).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(label);
     expect(
       await label.evaluate((el) => el.scrollWidth - el.clientWidth),
       id,
     ).toBeLessThanOrEqual(1);
   }
-  const actions = page.getByTestId('rail-header-actions');
-  const status = page.getByTestId('rail-header-status');
-  await expectDistinctStackedRows([status, actions]);
+  expect(
+    await pill.evaluate((el) => el.scrollWidth - el.clientWidth),
+    'phase pill',
+  ).toBeLessThanOrEqual(1);
+  // The pill and the tool column share the top edge without touching.
+  const left = await pill.boundingBox();
+  const right = await battleMenu(page).boundingBox();
+  if (!left || !right) throw new Error('Expected a measured phase pill');
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
   for (const id of [
     'projection-rotate-left',
     'projection-rotate-right',
@@ -138,7 +248,21 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
     await expect(button).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(button);
   }
+
+  // The overview is off until asked for. Turn it on from the View tools.
+  const viewport = page.getByTestId('map-viewport-sizer');
+  const before = await viewport.getAttribute('viewBox');
+  expect(before).toBeTruthy();
   const minimap = page.getByTestId('minimap-svg');
+  await expect(minimap).toBeHidden();
+  const tools = await mapTools(page, 'View');
+  const show = tools.getByRole('button', { name: 'Show minimap', exact: true });
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await show.click();
+  await expect(
+    tools.getByRole('button', { name: 'Hide minimap', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await closeBattlePanel(page);
   await expect(minimap).toBeVisible();
   const map = await page.getByTestId('hex-map-container').boundingBox();
   if (!map) throw new Error('Expected a measured map');
@@ -155,7 +279,12 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
   const overview = await minimap.boundingBox();
   if (!overview) throw new Error('Expected a measured overview');
   const labels = page.getByTestId('tabletop-label');
-  await expect(labels.first()).toBeVisible();
+  await expect(labels).toHaveCount(2);
+  for (const name of ['Hunchback', 'Atlas']) {
+    await expect(
+      labels.locator('text').filter({ hasText: name }),
+    ).toBeInViewport({ ratio: 1 });
+  }
   const covered = await labels.evaluateAll(
     (plates, box) =>
       plates
@@ -169,14 +298,16 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
             label.bottom > box.y
           );
         })
-        .map((p) => p.getAttribute('aria-label')),
+        .map((p) => p.getAttribute('data-unit-id')),
     overview,
   );
   expect(covered).toEqual([]);
+  expect(await viewport.getAttribute('viewBox')).toEqual(before);
+  await page.screenshot({ path: test.info().outputPath('minimap-320.png') });
 }
 
-async function seedOverflowingForceLists(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function seedForceLists(page: Page, extraPerSide = 11): Promise<void> {
+  await page.evaluate((extra) => {
     const gameplay = window.__ZUSTAND_STORES__?.gameplay;
     const session = gameplay?.getState().session;
     if (!gameplay || !session) {
@@ -194,21 +325,85 @@ async function seedOverflowingForceLists(page: Page): Promise<void> {
       throw new Error('Expected player and opponent state templates');
     }
 
-    const extraUnits = Array.from({ length: 10 }, (_, index) => {
+    // Keep the stress roster playable. Each side occupies its own half of
+    // the demo map, leaving the original two units on their starting hexes.
+    const occupied = new Set(
+      Object.values(session.currentState.units).map(
+        ({ position: { q, r } }) => `${q},${r}`,
+      ),
+    );
+    const slots = [
+      [-5, 0],
+      [-5, 3],
+      [-4, 1],
+      [-4, 4],
+      [-3, -1],
+      [-3, 2],
+      [-2, -3],
+      [-2, 3],
+      [-1, -2],
+      [-1, 1],
+      [-1, 4],
+      [-2, 0],
+      [-2, 1],
+    ].filter(
+      ([q, r]) => !occupied.has(`${q},${r}`) && !occupied.has(`${-q},${-r}`),
+    );
+    if (slots.length < extra)
+      throw new Error('Not enough free pairs of starting hexes');
+    const callsigns = [
+      'Wolverine WVR-6R',
+      'Jasper',
+      'Wolverine WVR-6R',
+      'Frost',
+      'Thunderbolt TDR-5S',
+      'Wendigo (Prime)',
+      'Wendigo-VP A',
+      'BattleMaster BLR-1G',
+      'Dawn',
+      'Pine',
+      'Gale',
+      'Flint',
+      'Reed',
+      'Amber',
+      'Brook',
+      'Lark',
+      'Iris',
+      'Grove',
+      'Sage',
+      'Dune',
+      'Aster',
+      'Peak',
+    ];
+    const extraUnits = callsigns.slice(0, extra * 2).map((name, index) => {
       const template = index % 2 === 0 ? playerUnit : opponentUnit;
-      const sideLabel = template.side === 'player' ? 'Allied' : 'Opposing';
       return {
         ...structuredClone(template),
-        id: `overflow-${template.side}-${index}`,
-        name: `${sideLabel} Overflow ${index + 1}`,
+        id: `reserve-${template.side}-${index}`,
+        name,
       };
     });
     const extraStates = Object.fromEntries(
-      extraUnits.map((unit) => {
+      extraUnits.map((unit, index) => {
         const template = unit.side === 'player' ? playerState : opponentState;
-        return [unit.id, { ...structuredClone(template), id: unit.id }];
+        const sign = unit.side === 'player' ? 1 : -1;
+        const [q, r] = slots[Math.floor(index / 2)];
+        return [
+          unit.id,
+          {
+            ...structuredClone(template),
+            id: unit.id,
+            position: { q: q * sign, r: r * sign },
+          },
+        ];
       }),
     );
+    const positions = Object.values({
+      ...session.currentState.units,
+      ...extraStates,
+    }).map(({ position: { q, r } }) => `${q},${r}`);
+    if (new Set(positions).size !== positions.length)
+      throw new Error('Roster has a shared starting hex');
 
     gameplay.setState({
       session: {
@@ -220,84 +415,97 @@ async function seedOverflowingForceLists(page: Page): Promise<void> {
         },
       },
     });
-  });
+  }, extraPerSide);
 }
 
-async function expectIndependentForceListScrolling(page: Page): Promise<void> {
-  const alliedList = page.getByTestId('rail-force-allied-list');
-  const opposingList = page.getByTestId('rail-force-opposing-list');
-  const alliedLabel = page.getByTestId('rail-force-allied-label');
-  const opposingLabel = page.getByTestId('rail-force-opposing-label');
-  const lists = [alliedList, opposingList] as const;
+const railCells = (page: Page, side: string) =>
+  page
+    .getByTestId(`rail-force-${side}-list`)
+    .locator('button[data-testid^="rail-unit-"]');
 
-  for (const list of lists) {
-    const dimensions = await list.evaluate((element) => ({
-      clientWidth: element.clientWidth,
-      scrollWidth: element.scrollWidth,
-    }));
-    expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+/** Selection and activation marks of every cell, in roster order. */
+const railMarks = (page: Page) =>
+  page
+    .getByTestId('tactical-turn-rail')
+    .locator('button[data-testid^="rail-unit-"]')
+    .evaluateAll((buttons) =>
+      buttons.map(
+        (button) =>
+          button.getAttribute('data-testid') +
+          ':' +
+          button.getAttribute('aria-pressed') +
+          ':' +
+          button.getAttribute('aria-current'),
+      ),
+    );
+
+/**
+ * A long roster scrolls as one list inside the turn-order panel. The force
+ * lists no longer scroll sideways, so there is no hidden column, no edge
+ * count and no swipe hint: the last unit is reached by scrolling down.
+ * Expects the turn order to be open.
+ */
+async function expectRosterScrollsAsOne(page: Page): Promise<void> {
+  const panel = battlePanel(page);
+  await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const rail = page.getByTestId('tactical-turn-rail');
+  for (const side of ['allied', 'opposing']) {
+    const list = page.getByTestId(`rail-force-${side}-list`);
+    await expect(list).toHaveAccessibleName(/ Force$/);
+    const sideways = await list.evaluate(
+      (element) => element.scrollWidth - element.clientWidth,
+    );
+    expect(sideways, side).toBeLessThanOrEqual(1);
   }
+  await expect(
+    rail.locator('[data-testid$="-more-after"], [data-testid$="-more-before"]'),
+  ).toHaveCount(0);
+  await expect(rail.locator('[data-under-cue="true"]')).toHaveCount(0);
+  await expect(page.getByText(/Swipe/)).toHaveCount(0);
 
-  const labelBoxesBefore = await Promise.all([
-    alliedLabel.boundingBox(),
-    opposingLabel.boundingBox(),
+  const marks = await railMarks(page);
+  const first = railCells(page, 'allied').first();
+  const last = railCells(page, 'opposing').last();
+  await first.scrollIntoViewIfNeeded();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  // The roster is taller than its panel, so the far end starts out clipped.
+  await expect(last).not.toBeInViewport();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expectCenterUnoccluded(last);
+  await expect(first).not.toBeInViewport();
+  // Scrolling moved only the panel: the page and the board stayed put.
+  expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([
+    0, 0,
   ]);
-  await alliedList.evaluate((element) => {
-    element.scrollLeft = element.scrollWidth;
-  });
-  const alliedScrollLeft = await alliedList.evaluate(
-    (element) => element.scrollLeft,
-  );
-  expect(alliedScrollLeft).toBeGreaterThan(0);
-  expect(await opposingList.evaluate((element) => element.scrollLeft)).toBe(0);
-
-  await opposingList.evaluate((element) => {
-    element.scrollLeft = element.scrollWidth;
-  });
-  expect(
-    await opposingList.evaluate((element) => element.scrollLeft),
-  ).toBeGreaterThan(0);
-  expect(await alliedList.evaluate((element) => element.scrollLeft)).toBe(
-    alliedScrollLeft,
-  );
-
-  const labelBoxesAfter = await Promise.all([
-    alliedLabel.boundingBox(),
-    opposingLabel.boundingBox(),
-  ]);
-  expect(labelBoxesAfter).toEqual(labelBoxesBefore);
-  await expectCenterUnoccluded(alliedLabel);
-  await expectCenterUnoccluded(opposingLabel);
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await first.scrollIntoViewIfNeeded();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expectCenterUnoccluded(first);
+  // Reading the roster selected and activated nothing.
+  expect(await railMarks(page)).toEqual(marks);
 }
 
+/**
+ * With the turn order closed the phase command is on the board, fully in
+ * view and ready for a tap. The battle owns the window, so no navigation
+ * dock sits beneath it and the camera reset stays in reach.
+ */
 async function expectMobileCommandFraming(page: Page): Promise<void> {
-  const actionDock = page.getByTestId('tactical-action-dock');
-  await expect(actionDock).toBeInViewport();
   await expectReadableMapSurface(page);
-  const phaseCommand = page.getByTestId('sp-advance-phase-button');
-  const mobileNavigation = page.getByRole('navigation', {
-    name: 'Mobile navigation',
-  });
-  await phaseCommand.scrollIntoViewIfNeeded();
-  await expect(phaseCommand).toBeInViewport();
+  const phaseCommand = battleAdvance(page);
+  await expect(phaseCommand).toBeInViewport({ ratio: 1 });
+  await expect(phaseCommand).toBeEnabled();
   await expectCenterUnoccluded(phaseCommand);
-  const [commandBox, navigationBox, dockBox] = await Promise.all([
-    phaseCommand.boundingBox(),
-    mobileNavigation.boundingBox(),
-    actionDock.boundingBox(),
-  ]);
-  if (!commandBox || !navigationBox || !dockBox) {
-    throw new Error('Expected dock, command, and navigation layout boxes');
-  }
-  expect(commandBox.y + commandBox.height).toBeLessThanOrEqual(navigationBox.y);
+  await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.getByTestId('reset-view-btn').scrollIntoViewIfNeeded();
-  await expect(page.getByTestId('reset-view-btn')).toBeInViewport();
-  await page.getByTestId('projection-toggle').scrollIntoViewIfNeeded();
-  await expect(page.getByTestId('projection-toggle')).toBeInViewport();
+  const reset = page.getByTestId('reset-view-btn');
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await expectCenterUnoccluded(reset);
 }
 
 async function expectCenterUnoccluded(locator: Locator): Promise<void> {
@@ -342,65 +550,119 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
   test('contains mobile chrome and preserves the battlefield at 320px', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize(ADVERSARIAL_MOBILE_VIEWPORT);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await waitForGame(page);
+    await expect(page.getByTestId('compact-battle')).toBeVisible();
     await seedBattleMorale(page);
 
-    const projectionToggle = page.getByTestId('projection-toggle');
     await expectMobileChromeContained(page);
     await expectReadableMapSurface(page);
-    await expectNarrowRailAndOverview(page);
     await expectOverlayControlsReachable(page);
-    await projectionToggle.scrollIntoViewIfNeeded();
-    await expectCenterUnoccluded(projectionToggle);
-    await expectCenterUnoccluded(page.getByTestId('reset-view-btn'));
 
+    // Morale rides in the turn order as one short line per side.
+    const { panel } = await openBattleRoster(page);
+    const morale = panel.getByTestId('morale-indicator');
+    await expect(morale).toBeInViewport({ ratio: 1 });
+    expect((await morale.boundingBox())?.height).toBeLessThanOrEqual(48);
+    await expect(panel.getByRole('meter')).toHaveCount(2);
+    await closeBattleRoster(page);
+
+    // The view switch steps Tabletop, top-down, isometric from the View tools.
     const layer = page.getByTestId('map-projection-layer');
     await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
+    const tools = await mapTools(page, 'View');
+    const projectionToggle = tools.getByTestId('projection-toggle');
+    await expectCenterUnoccluded(projectionToggle);
     await projectionToggle.click();
     await expect(layer).toHaveAttribute('data-projection-mode', 'topDown');
+    await expect(projectionToggle).toHaveAttribute('aria-pressed', 'false');
     await projectionToggle.click();
     await expect(layer).toHaveAttribute('data-projection-mode', 'isometric2d');
     await expect(projectionToggle).toHaveAttribute('aria-pressed', 'true');
+    await closeBattlePanel(page);
     await expectMobileChromeContained(page);
-    await page.getByTestId('projection-rotate-left').scrollIntoViewIfNeeded();
-    await expectCenterUnoccluded(page.getByTestId('projection-rotate-left'));
-    await page.getByTestId('projection-rotate-right').scrollIntoViewIfNeeded();
-    await expectCenterUnoccluded(page.getByTestId('projection-rotate-right'));
+    for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
+      const turn = page.getByTestId(id);
+      await expect(turn).toBeInViewport({ ratio: 1 });
+      await expectCenterUnoccluded(turn);
+    }
+    // Back on the Tabletop the overview and labels share the board.
+    await (
+      await mapTools(page, 'View')
+    )
+      .getByTestId('projection-tabletop')
+      .click();
+    await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
+    await closeBattlePanel(page);
+    await expectNarrowRailAndOverview(page);
     await expectMobileCommandFraming(page);
   });
 
-  test('keeps two or three force rows framed above a visible command dock', async ({
+  test('stacks two or three force rows in the turn order above a reachable phase command', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await waitForGame(page);
+    await expectMobileCommandFraming(page);
 
+    // The duel lists one unit per side, each force on its own row.
+    await openBattleRoster(page);
     await expectDistinctStackedRows([
       page.getByTestId('rail-force-allied'),
       page.getByTestId('rail-force-opposing'),
     ]);
+    await expect(railCells(page, 'allied')).toHaveCount(1);
+    await expect(railCells(page, 'opposing')).toHaveCount(1);
     await expect(page.getByTestId('rail-force-unassigned')).toHaveCount(0);
     await expect(page.getByText(/Swipe/)).toHaveCount(0);
-    await expectMobileCommandFraming(page);
+    // The phase and round live on the pill, never in a second header row.
+    await expect(
+      battlePanel(page).getByTestId('rail-header-status'),
+    ).toHaveCount(0);
+    await expect(battlePanel(page).getByRole('heading')).toHaveCount(0);
+    await expectReadableRoster(page);
+    await closeBattleRoster(page);
 
-    await seedOverflowingForceLists(page);
-    await expect(page.getByText(/Swipe/)).toHaveCount(2);
-    await expectIndependentForceListScrolling(page);
+    await seedForceLists(page);
+    await openBattleRoster(page);
+    await expect(railCells(page, 'allied')).toHaveCount(12);
+    await expect(railCells(page, 'opposing')).toHaveCount(12);
+    await expectRosterScrollsAsOne(page);
+    await closeBattleRoster(page);
     await expectMobileCommandFraming(page);
 
     await removeOpponentSideMetadata(page);
 
-    await expect(page.getByTestId('rail-force-unassigned')).toBeVisible();
-    await expect(page.getByTestId('rail-blocker-badge')).toBeVisible();
-    await expectCenterUnoccluded(page.getByTestId('rail-blocker-badge'));
-    await expectDistinctStackedRows([
-      page.getByTestId('rail-force-allied'),
-      page.getByTestId('rail-force-opposing'),
-      page.getByTestId('rail-force-unassigned'),
-    ]);
+    await openBattleRoster(page);
+    const unassigned = page.getByTestId('rail-force-unassigned');
+    await expect(unassigned).toHaveCount(1);
+    await expect(
+      page.getByTestId('rail-force-unassigned-list'),
+    ).toHaveAccessibleName(/Unassigned/);
+    const stray = railCells(page, 'unassigned');
+    await expect(stray).toHaveCount(1);
+    await expect(stray).toHaveAttribute(
+      'data-testid',
+      `rail-unit-${DEMO_OPPONENT_UNIT}`,
+    );
+    await expect(stray).toHaveAttribute('data-force-tone', 'unassigned');
+    await expect(railCells(page, 'opposing')).toHaveCount(11);
+    await expectDistinctStackedRows(
+      [
+        page.getByTestId('rail-force-allied'),
+        page.getByTestId('rail-force-opposing'),
+        unassigned,
+      ],
+      true,
+    );
+    await stray.scrollIntoViewIfNeeded();
+    await expect(stray).toBeInViewport({ ratio: 1 });
+    await expectCenterUnoccluded(stray);
+    await closeBattleRoster(page);
     await expectMobileCommandFraming(page);
   });
 
@@ -413,28 +675,338 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
 
     await expect(page.getByTestId('hex-map-container')).toBeVisible();
     await expectReadableMapSurface(page);
+    await expectMobileChromeContained(page);
 
-    // A compact turn rail may fit without scrolling. Check that the controls
-    // are reachable in either layout, including any nested scroll frame.
-    const phaseCommand = page.getByTestId('sp-advance-phase-button');
+    // The phase command needs no scrolling on a short screen, and the turn
+    // order opens and closes without moving it.
+    const phaseCommand = battleAdvance(page);
+    await expect(phaseCommand).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(phaseCommand);
-    await expect(page.getByTestId('tactical-action-dock')).toBeInViewport();
-    const mobileNavigation = page.getByRole('navigation', {
-      name: 'Mobile navigation',
-    });
-    await phaseCommand.scrollIntoViewIfNeeded();
-    await expect(phaseCommand).toBeInViewport();
-    const [commandBox, navigationBox] = await Promise.all([
+    const before = await phaseCommand.boundingBox();
+    const { panel } = await openBattleRoster(page);
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    const [panelBox, commandBox] = await Promise.all([
+      panel.boundingBox(),
       phaseCommand.boundingBox(),
-      mobileNavigation.boundingBox(),
     ]);
-    expect(commandBox).not.toBeNull();
-    expect(navigationBox).not.toBeNull();
-    if (!commandBox || !navigationBox) {
-      throw new Error('Expected phase command and mobile navigation boxes');
+    expect(panelBox).not.toBeNull();
+    expect(commandBox).toEqual(before);
+    if (!panelBox || !commandBox) {
+      throw new Error('Expected turn order and phase command boxes');
     }
-    expect(commandBox.y + commandBox.height).toBeLessThanOrEqual(
-      navigationBox.y,
-    );
+    // The open turn order stops above the phase command.
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(commandBox.y);
+    await closeBattleRoster(page);
+    await expectMobileCommandFraming(page);
   });
 });
+
+/** @spec openspec/specs/app-navigation/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+test('turn order and wordmark stay on screen at every width @game', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await waitForGame(page);
+  await seedBattleMorale(page, true);
+  await seedForceLists(page);
+
+  // A live battle hides site navigation. A wide window can bring it back
+  // from the Battle menu without replacing the board.
+  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
+  await battleMenu(page).click();
+  const navigation = page.getByTestId('battle-layout-toggle');
+  await expect(navigation).toHaveAccessibleName('Show site navigation');
+  await expect(navigation).toHaveAttribute('aria-pressed', 'false');
+  await navigation.click();
+  await expect(navigation).toHaveAttribute('aria-pressed', 'true');
+  await closeBattlePanel(page);
+  const brand = page
+    .getByTestId('app-top-bar')
+    .getByRole('link', { name: 'MekStation', exact: true });
+  await expect(brand).toBeVisible();
+  await expect(brand).toHaveAttribute('href', '/');
+  await expect(brand.locator('img')).toBeVisible();
+  await expect(brand).toBeInViewport({ ratio: 1 });
+  expect((await brand.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  for (const width of [1440, 1280, 1024, 1018, 768, 390, 320]) {
+    const wide = width >= 1024;
+    await page.setViewportSize({ width, height: width > 1100 ? 800 : 844 });
+    await expect(
+      page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
+    ).toBeVisible();
+    // Only a wide window has room for site navigation beside the battle.
+    await expect(page.getByTestId('app-top-bar')).toHaveCount(wide ? 1 : 0);
+    await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
+    await expectCenterUnoccluded(battleAdvance(page));
+
+    const { panel } = await openBattleRoster(page);
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByTestId('morale-level-opponent'),
+    ).toHaveAccessibleName(/Overwhelming/);
+    // Morale closes the list, one scroll below a roster this long.
+    await page.getByTestId('morale-level-opponent').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('morale-level-opponent')).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: info.outputPath('turn-order-' + width + '.png'),
+    });
+    const problems = await page.evaluate(() => {
+      const errors: string[] = [];
+      for (const key of [
+        'app-top-bar',
+        'compact-status',
+        'compact-panel',
+        'tactical-turn-rail',
+        'rail-force-allied',
+        'rail-force-opposing',
+        'morale-row-player',
+        'morale-row-opponent',
+        'rail-token-strip',
+        'phase-name',
+        'turn-number',
+      ]) {
+        const node = document.querySelector<HTMLElement>(
+          '[data-testid="' + key + '"]',
+        );
+        if (!node || node.clientWidth === 0) continue;
+        const rect = node.getBoundingClientRect();
+        if (
+          rect.left < -1 ||
+          rect.right > innerWidth + 1 ||
+          node.scrollWidth > node.clientWidth + 1
+        )
+          errors.push(
+            key +
+              ' ' +
+              node.scrollWidth +
+              ' in ' +
+              node.clientWidth +
+              ' at ' +
+              Math.round(rect.left) +
+              '..' +
+              Math.round(rect.right),
+          );
+      }
+      // The turn order is one column: no force list scrolls sideways.
+      for (const el of document.querySelectorAll<HTMLElement>(
+        '[data-testid^="rail-force-"][role="list"]',
+      )) {
+        if (el.scrollWidth > el.clientWidth + 1)
+          errors.push('list width ' + el.scrollWidth + ' in ' + el.clientWidth);
+      }
+      // Closed absolute dropdown panels can extend the header's scrollHeight.
+      // Inspect the actual controls, leaving room for menus to open below.
+      const top = document.querySelector<HTMLElement>(
+        '[data-testid="app-top-bar"]',
+      );
+      if (!top) return errors;
+      const bounds = top.getBoundingClientRect();
+      for (const el of top.querySelectorAll('a,button')) {
+        const rect = el.getBoundingClientRect();
+        if (
+          !rect.width ||
+          el.closest('[aria-hidden="true"],[inert]') ||
+          getComputedStyle(el).visibility === 'hidden'
+        )
+          continue;
+        const hit = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        if (
+          hit &&
+          el.contains(hit) &&
+          (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1)
+        )
+          errors.push('control outside header ' + el.textContent);
+      }
+      return errors;
+    });
+    expect.soft(problems, 'width ' + width).toEqual([]);
+    await expectReadableRoster(page);
+    if (wide) await expectCenterUnoccluded(brand);
+    await closeBattleRoster(page);
+    await expectCenterUnoccluded(battleAdvance(page));
+  }
+});
+
+test.describe('touch battle header', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 667 } });
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  test('fits three touch cells per side on a landscape tablet @game', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await waitForGame(page);
+    await seedBattleMorale(page, true);
+    await seedForceLists(page, 2);
+    await battlePhase(page).tap();
+    const panel = battlePanel(page);
+    await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('tablet-turn-order.png') });
+    await expectReadableRoster(page);
+    for (const side of ['allied', 'opposing']) {
+      const list = page.getByTestId('rail-force-' + side + '-list');
+      const cells = list.getByRole('button');
+      await expect(cells).toHaveCount(3);
+      expect
+        .soft(await list.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(1);
+      // A small roster needs no scrolling: every cell is a full touch target.
+      for (const cell of await cells.all()) {
+        const box = await cell.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        await expect(cell).toBeInViewport({ ratio: 1, timeout: 1500 });
+        await expectCenterUnoccluded(cell);
+      }
+    }
+    // The phase pill that opened the turn order also closes it.
+    await battlePhase(page).tap();
+    await expect(panel).toBeHidden();
+    await expect(battlePhase(page)).toBeFocused();
+  });
+
+  test('separates duplicate allies by a visible and spoken number on a narrow phone @game', async ({
+    page,
+  }) => {
+    await page.setViewportSize(ADVERSARIAL_MOBILE_VIEWPORT);
+    await waitForGame(page);
+    await seedForceLists(page, 2);
+    await seedBattleMorale(page, true);
+    await battlePhase(page).tap();
+    await expect(battlePanel(page)).toHaveAttribute(
+      'data-battle-panel',
+      'roster',
+    );
+    for (const [index, ordinal] of [
+      [0, '1'],
+      [2, '2'],
+    ] as const) {
+      const id = 'rail-unit-reserve-player-' + index;
+      const unit = page.getByTestId(id);
+      await unit.scrollIntoViewIfNeeded();
+      const suffix = page.getByTestId(id + '-label-suffix');
+      await expect(suffix).toHaveText(ordinal);
+      await expect(suffix).toBeInViewport({ ratio: 1 });
+      const contained = await suffix.evaluate((el) => {
+        const cell = el.closest('button')!.getBoundingClientRect();
+        const mark = el.getBoundingClientRect();
+        return (
+          mark.left >= cell.left && mark.right <= cell.right && mark.width > 0
+        );
+      });
+      expect(contained).toBe(true);
+      await expect(unit).toHaveAccessibleName(
+        new RegExp('Wolve ' + ordinal + '.*Wolverine WVR-6R'),
+      );
+    }
+    await expectReadableRoster(page);
+    await battlePhase(page).tap();
+    await expect(battlePanel(page)).toBeHidden();
+    await expectMobileChromeContained(page);
+  });
+
+  test('keeps touch targets usable in a roster longer than its panel @game', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await waitForGame(page);
+    await seedForceLists(page);
+    await seedBattleMorale(page, true);
+    const root = page.getByTestId('compact-battle');
+    await expect(root).not.toHaveAttribute('data-focus-unit', /.+/);
+    await battlePhase(page).tap();
+    await expectRosterScrollsAsOne(page);
+
+    // The far end of the allied list is still a full, tappable target.
+    const lastAlly = railCells(page, 'allied').last();
+    await lastAlly.scrollIntoViewIfNeeded();
+    await expect(lastAlly).toBeInViewport({ ratio: 1 });
+    const box = await lastAlly.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    await lastAlly.tap({ trial: true });
+    await page.screenshot({ path: info.outputPath('touch-roster.png') });
+    await expectTabRevealsWithoutSelecting(page);
+
+    // Tapping an ally points the camera at it and puts the list away. It is
+    // a view choice: the battle stays at initiative with nothing ordered.
+    const atlas = page.getByTestId(`rail-unit-${DEMO_PLAYER_UNIT}`);
+    await atlas.scrollIntoViewIfNeeded();
+    await atlas.tap();
+    await expect(root).toHaveAttribute('data-focus-unit', DEMO_PLAYER_UNIT);
+    await expect(battlePanel(page)).toBeHidden();
+    await expect(page.getByTestId('compact-focus')).toHaveAttribute(
+      'data-camera-focused',
+      'true',
+    );
+    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expectMobileChromeContained(page);
+  });
+});
+
+/**
+ * Keyboard: Tab walks every allied cell in order. Focus scrolling inside the
+ * panel brings each one fully into view with a visible ring that stays inside
+ * the panel, and moving focus selects nothing. Expects the turn order open.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+async function expectTabRevealsWithoutSelecting(page: Page): Promise<void> {
+  const cells = railCells(page, 'allied');
+  const count = await cells.count();
+  expect(count).toBeGreaterThan(2);
+  const marks = await railMarks(page);
+  // The opener already focused the first row. A touch scroll moves only
+  // the viewport, so start the keyboard pass from the row now in view.
+  await cells.last().focus();
+  await cells.first().focus();
+  await expect(cells.first()).toBeInViewport({ ratio: 1 });
+  await expect(cells.last()).not.toBeInViewport();
+  for (let index = 1; index < count; index += 1) {
+    await page.keyboard.press('Tab');
+    await expect(cells.nth(index)).toBeFocused();
+    await expect(cells.nth(index)).toBeInViewport({ ratio: 1 });
+  }
+  const focusRing = await cells.last().evaluate((cell) => {
+    const style = getComputedStyle(cell);
+    const spread =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const bounds = cell.getBoundingClientRect();
+    const frame = cell
+      .closest('[data-testid="compact-panel"]')!
+      .getBoundingClientRect();
+    return {
+      focused: cell.matches(':focus-visible'),
+      style: style.outlineStyle,
+      width: parseFloat(style.outlineWidth),
+      inside:
+        bounds.left - spread >= frame.left - 1 &&
+        bounds.right + spread <= frame.right + 1 &&
+        bounds.top - spread >= frame.top - 1 &&
+        bounds.bottom + spread <= frame.bottom + 1,
+    };
+  });
+  expect(focusRing).toMatchObject({
+    focused: true,
+    inside: true,
+    style: 'solid',
+  });
+  expect(focusRing.width).toBeGreaterThanOrEqual(2);
+  expect(await railMarks(page)).toEqual(marks);
+  await expect(battlePanel(page)).toHaveAttribute(
+    'data-battle-panel',
+    'roster',
+  );
+}

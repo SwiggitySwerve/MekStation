@@ -4,9 +4,9 @@
  * The weapon composer (`attackPlan` / `attackIntent`) is cleared by the
  * store's phase-change boundary, but the physical-attack plan lives in its
  * own `usePhysicalAttackPlanStore`. Before this fix a phase Skip out of
- * PhysicalAttack kept `targetUnitId` and `forecastRequestId`, so the map
- * kept highlighting the old target and the next PhysicalAttack panel mount
- * re-opened the stale forecast. A rejected skip must keep every draft.
+ * PhysicalAttack kept the staged target and attack, so the map kept
+ * highlighting the old target and the next PhysicalAttack panel mount
+ * showed the stale forecast. A rejected skip must keep every draft.
  *
  * @spec openspec/specs/physical-attack-system/spec.md
  */
@@ -125,7 +125,11 @@ describe('useGameplayStore skipPhase physical-attack plan', () => {
       stageDrafts();
       expect(
         usePhysicalAttackPlanStore.getState().physicalAttackPlan,
-      ).toMatchObject({ targetUnitId: TARGET, forecastRequestId: 1 });
+      ).toMatchObject({
+        targetUnitId: TARGET,
+        attackType: 'punch',
+        limb: 'rightArm',
+      });
 
       useGameplayStore.getState()[action]();
 

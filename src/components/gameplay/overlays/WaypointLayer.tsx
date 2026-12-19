@@ -8,8 +8,14 @@
  *  - a distinct marker at every Waypoint,
  *  - a Pivot Point indicator (with its facing-change MP) wherever travel
  *    direction changes at a waypoint,
- *  - a per-leg cost chip showing each leg's MP along the path (gated below
- *    `medium` zoom per the design open-question resolution).
+ *  - a per-leg cost chip labelled "Leg N MP" so it never reads as a total
+ *    (gated below `medium` zoom per the design open-question resolution),
+ *  - when the parent supplies the selected budget's canonical route total
+ *    (`IBudgetOption.ledgerMp`, which already prices posture and the final
+ *    facing turn), one upright total badge just past the route tip, on the
+ *    side away from the mover. A single leg then drops its chip, which would
+ *    only repeat the total. No selected budget means no total: the layer
+ *    never prices the route itself.
  *
  * Markers, pivot indicators, and cost chips are NON-interactive except the pop
  * affordance on the LAST waypoint — clicking the last waypoint pops the final
@@ -18,184 +24,250 @@
  * pure-SVG layer stays presentational.
  *
  * The component is pure SVG and mounts inside the HexMapDisplay `<svg>` via the
- * `svgOverlayChildren` slot, inheriting the projection transform. In the
+ * foreground, inheriting the projection transform. In the
  * tabletop camera every anchor is the lifted cell centre and labels stay
  * upright.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
 
 import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
-import type { ILocomotionLeg } from '@/types/gameplay';
+import type {
+  Facing,
+  IHexCoordinate,
+  ILocomotionLeg,
+  MovementType,
+} from '@/types/gameplay';
 
 import {
   OverlayUpright,
   overlayHexCenter,
-  overlayMidpoint,
   useOverlayTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
+import { facingToAngle } from '@/utils/gameplay/hexMath';
+import { getFacingName } from '@/utils/gameplay/unitPosition';
 
-/** Below this zoom the per-leg cost chips are hidden (design LOD gate). */
-const COST_CHIP_MIN_ZOOM = 0.75;
+import { hexToPixel } from '../HexMapDisplay/renderHelpers';
+import {
+  TabletopWaypointContext,
+  useTabletopScale,
+  useTabletopVisibleRect,
+} from '../HexMapDisplay/TabletopContext';
+import { tabletopHeadingDegrees } from '../HexMapDisplay/tabletopProjection';
+import { headingArrowPoints } from '../tabletop/TabletopLabels.headingTag';
+import {
+  waypointBadge,
+  waypointRouteDescription,
+  showTipBadge,
+  legPriceChip,
+  pivotPrice,
+  showLegPrices,
+  LAST_WAYPOINT_RADIUS,
+  type IWaypointPath,
+  type IWaypointRouteTotal,
+} from './waypointBadge';
+export {
+  waypointRouteTotalLabel,
+  type IWaypointRouteTotal,
+} from './waypointBadge';
 
-export interface WaypointLayerProps {
-  /** The composed Locomotion Path legs, in composition order. */
-  readonly legs: readonly ILocomotionLeg[];
-  /** Current map zoom — gates the per-leg cost chips below `medium`. */
-  readonly zoom: number;
+export interface WaypointLayerProps extends IWaypointPath {
   /** Pop the final leg (fired when the last waypoint marker is clicked). */
   readonly onPopLastWaypoint?: () => void;
+  /** MovementTraces already draws the accepted per-hex path on the live board. */
+  readonly showConnections?: boolean;
   /** Optional testid passthrough. */
   readonly testId?: string;
 }
 
-/**
- * The mid-path pixel of a leg — used to anchor its cost chip so chips don't
- * stack on the waypoint markers. Falls back to the destination when the leg has
- * a single-hex path.
- */
-function legMidpointPixel(
-  leg: ILocomotionLeg,
-  projection: ITabletopOverlayProjection | null,
-): { x: number; y: number } {
-  return overlayMidpoint(
-    overlayHexCenter(projection, leg.from.hex),
-    overlayHexCenter(projection, leg.to.hex),
+/** The badge and destination share the same camera-relative heading. */
+function RouteHeading({
+  facing,
+  projection,
+  x,
+  y,
+  size,
+}: {
+  readonly facing: Facing;
+  readonly projection: ITabletopOverlayProjection | null;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}): React.ReactElement {
+  const heading = projection
+    ? tabletopHeadingDegrees(facing, projection.rotationStep)
+    : facingToAngle(facing);
+  return (
+    <polygon
+      data-route-facing={facing}
+      points={headingArrowPoints(size)}
+      transform={`translate(${x} ${y}) rotate(${heading})`}
+      fill="var(--tactical-primary, #fbbf24)"
+      pointerEvents="none"
+    />
   );
 }
 
-function WaypointMarker({
-  leg,
+function routeAttributes(total: IWaypointRouteTotal) {
+  return {
+    'data-testid': 'waypoint-route-total',
+    'data-route-total-mode': total.mode,
+    'data-route-total-mp': total.mp,
+    'aria-label': waypointRouteDescription(total),
+  };
+}
+
+/** Local routes may pop their last leg. A solo or hosted preview is passive. */
+export function WaypointMarker({
+  hex,
   isLast,
+  facing,
+  summaryTotal,
   onPopLastWaypoint,
-  projection,
 }: {
-  readonly leg: ILocomotionLeg;
+  readonly summaryTotal?: IWaypointRouteTotal;
+  readonly hex: IHexCoordinate;
   readonly isLast: boolean;
+  readonly facing?: Facing;
   readonly onPopLastWaypoint?: () => void;
-  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
-  const { x, y } = overlayHexCenter(projection, leg.to.hex);
-  const interactive = isLast && Boolean(onPopLastWaypoint);
+  const projection = useOverlayTabletopProjection();
+  const { x, y } = overlayHexCenter(projection, hex);
+  const pop = isLast ? onPopLastWaypoint : undefined;
+  const heading = isLast ? facing : undefined;
+  const action = pop ? `Remove last waypoint at ${hex.q}, ${hex.r}` : undefined;
+  const direction =
+    heading !== undefined ? `Facing ${getFacingName(heading)}` : undefined;
   return (
     <g
-      data-testid={`waypoint-marker-${leg.to.hex.q}-${leg.to.hex.r}`}
+      data-testid={`waypoint-marker-${hex.q}-${hex.r}`}
       data-waypoint-last={isLast ? 'true' : undefined}
-      data-waypoint-interactive={interactive ? 'true' : undefined}
-      className={interactive ? 'cursor-pointer' : undefined}
-      role={interactive ? 'button' : undefined}
-      aria-label={
-        interactive
-          ? `Remove last waypoint at ${leg.to.hex.q}, ${leg.to.hex.r}`
+      data-waypoint-interactive={pop ? 'true' : undefined}
+      pointerEvents={pop ? undefined : 'none'}
+      className={
+        pop
+          ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
           : undefined
       }
-      onClick={interactive ? onPopLastWaypoint : undefined}
+      role={pop ? 'button' : direction ? 'img' : undefined}
+      tabIndex={pop ? 0 : undefined}
+      aria-label={action ?? direction}
+      aria-description={pop ? direction : undefined}
+      onClick={pop}
+      onKeyDown={
+        pop
+          ? (event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.repeat) return;
+              event.currentTarget.ownerSVGElement?.focus({
+                preventScroll: true,
+              });
+              pop();
+            }
+          : undefined
+      }
     >
+      {pop && <title>{direction ? `${direction}. ${action}` : action}</title>}
       <circle
         cx={x}
         cy={y}
-        r={isLast ? 11 : 8}
-        fill={isLast ? '#2563eb' : '#1e293b'}
+        r={isLast ? LAST_WAYPOINT_RADIUS : 8}
+        fill={
+          heading !== undefined ? '#0f172a' : isLast ? '#2563eb' : '#1e293b'
+        }
         stroke="#f8fafc"
         strokeWidth={2}
-        fillOpacity={0.9}
+        fillOpacity={0.95}
       />
       {isLast && (
-        // A small "×" glyph on the last waypoint signals the pop affordance
-        // (non-color encoding for the interactive marker).
         <OverlayUpright projection={projection} anchor={{ x, y }}>
-          {(origin) => (
-            <text
-              x={origin.x}
-              y={origin.y + 4}
-              textAnchor="middle"
-              fontSize={12}
-              fontWeight={700}
-              fill="#f8fafc"
-              pointerEvents="none"
-            >
-              {'×'}
-            </text>
-          )}
+          {(origin) =>
+            heading !== undefined ? (
+              <g {...(summaryTotal && routeAttributes(summaryTotal))}>
+                <RouteHeading
+                  facing={heading}
+                  projection={projection}
+                  {...origin}
+                  size={18}
+                />
+              </g>
+            ) : (
+              <text
+                x={origin.x}
+                y={origin.y + 4}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={700}
+                fill="#f8fafc"
+                pointerEvents="none"
+              >
+                {'×'}
+              </text>
+            )
+          }
         </OverlayUpright>
       )}
     </g>
   );
 }
 
-function PivotIndicator({
-  leg,
-  projection,
-}: {
-  readonly leg: ILocomotionLeg;
-  readonly projection: ITabletopOverlayProjection | null;
-}): React.ReactElement | null {
-  const facingChange = leg.to.facingChange;
-  if (!facingChange || facingChange <= 0) return null;
-  const anchor = overlayHexCenter(projection, leg.to.hex);
-  return (
-    <g
-      data-testid={`pivot-indicator-${leg.to.hex.q}-${leg.to.hex.r}`}
-      data-pivot-facing-change={facingChange}
-      pointerEvents="none"
-    >
-      {/* Rotation glyph + facing-change MP, offset above the waypoint marker. */}
-      <OverlayUpright projection={projection} anchor={anchor}>
-        {({ x, y }) => (
-          <text
-            x={x}
-            y={y - 16}
-            textAnchor="middle"
-            fontSize={11}
-            fontWeight={600}
-            fill="#0f172a"
-            stroke="#f8fafc"
-            strokeWidth={0.6}
-            paintOrder="stroke"
-          >
-            {`↻ ${facingChange} MP`}
-          </text>
-        )}
-      </OverlayUpright>
-    </g>
-  );
+function legAttributes({ q, r }: IHexCoordinate, mp: number) {
+  return {
+    'data-testid': `leg-cost-chip-${q}-${r}`,
+    'data-leg-mp': mp,
+    'aria-label': `Leg cost ${mp} MP`,
+  };
 }
 
-function LegCostChip({
+function WaypointPrice({
   leg,
+  mode,
   projection,
+  pivot = false,
 }: {
   readonly leg: ILocomotionLeg;
+  readonly mode?: MovementType;
   readonly projection: ITabletopOverlayProjection | null;
-}): React.ReactElement {
-  const anchor = legMidpointPixel(leg, projection);
-  const label = `${leg.mpCost} MP`;
-  const width = Math.max(30, label.length * 8);
+  readonly pivot?: boolean;
+}): React.ReactElement | null {
+  const price = pivot
+    ? pivotPrice(leg, mode)
+    : legPriceChip(leg, projection?.center ?? hexToPixel, mode);
+  if (!price) return null;
+  const { hex, facingChange } = leg.to;
+  const { rect, label } = price;
+  const isLeg = 'mp' in price;
+  const anchor = isLeg ? price.anchor : overlayHexCenter(projection, hex);
+  const attributes = isLeg
+    ? legAttributes(hex, price.mp)
+    : {
+        'data-testid': `pivot-indicator-${hex.q}-${hex.r}`,
+        'data-pivot-facing-change': facingChange,
+      };
   return (
-    <g
-      data-testid={`leg-cost-chip-${leg.to.hex.q}-${leg.to.hex.r}`}
-      data-leg-mp={leg.mpCost}
-      pointerEvents="none"
-    >
+    <g {...attributes} pointerEvents="none">
       <OverlayUpright projection={projection} anchor={anchor}>
         {({ x, y }) => (
           <>
             <rect
-              x={x - width / 2}
-              y={y - 10}
-              width={width}
-              height={18}
-              rx={9}
+              x={x + rect.x}
+              y={y + rect.y}
+              width={rect.width}
+              height={rect.height}
+              rx={isLeg ? 9 : 4}
               fill="#0f172a"
-              fillOpacity={0.85}
+              fillOpacity={isLeg ? 0.85 : 0.9}
             />
             <text
               x={x}
-              y={y + 3}
+              y={y + (isLeg ? 3 : price.baseline)}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={isLeg ? 11 : price.fontSize}
               fontWeight={600}
               fill="#f8fafc"
             >
@@ -208,49 +280,145 @@ function LegCostChip({
   );
 }
 
+function TipBadge({
+  leg,
+  total,
+  projection,
+}: {
+  readonly leg: ILocomotionLeg;
+  readonly total?: IWaypointRouteTotal;
+  readonly projection: ITabletopOverlayProjection | null;
+}): React.ReactElement {
+  const scale = useTabletopScale();
+  const viewport = useTabletopVisibleRect();
+  const { label, offset, width, height, font, headingWidth } =
+    React.useContext(TabletopWaypointContext) ??
+    waypointBadge(leg, total, projection, scale, viewport);
+  const facing = total?.facing;
+  const accent = total ? 'var(--tactical-primary, #fbbf24)' : '#f8fafc';
+  const anchor = overlayHexCenter(projection, leg.to.hex);
+  return (
+    <OverlayUpright projection={projection} anchor={anchor}>
+      {(origin) => (
+        // Measure the leader, price and heading together in upright space.
+        // Rotating their world-space bounding box a second time can clip it.
+        <g
+          {...(total
+            ? routeAttributes(total)
+            : legAttributes(leg.to.hex, leg.mpCost))}
+          pointerEvents="none"
+        >
+          {/* The price can move away from its endpoint to clear a cost
+                chip. Join them underneath the badge and the pop marker. */}
+          <line
+            x1={origin.x}
+            y1={origin.y}
+            x2={origin.x + offset.x}
+            y2={origin.y + offset.y}
+            stroke="#f8fafc"
+            strokeWidth={font / 3}
+          />
+          <line
+            x1={origin.x}
+            y1={origin.y}
+            x2={origin.x + offset.x}
+            y2={origin.y + offset.y}
+            stroke="#0f172a"
+            strokeWidth={font / 6}
+          />
+          <rect
+            x={origin.x + offset.x - width / 2}
+            y={origin.y + offset.y - height / 2}
+            width={width}
+            height={height}
+            rx={font / 3}
+            fill="#0f172a"
+            stroke={accent}
+            strokeWidth={font / 12}
+          />
+          {facing !== undefined && (
+            <RouteHeading
+              facing={facing}
+              projection={projection}
+              size={headingWidth}
+              x={origin.x + offset.x - width / 2 + font}
+              y={origin.y + offset.y}
+            />
+          )}
+          <text
+            x={origin.x + offset.x + headingWidth / 2}
+            y={origin.y + offset.y + font / 3}
+            textAnchor="middle"
+            fontSize={font}
+            fontWeight={700}
+            fill="#f8fafc"
+          >
+            {label}
+          </text>
+        </g>
+      )}
+    </OverlayUpright>
+  );
+}
+
 export function WaypointLayer({
   legs,
   zoom,
   onPopLastWaypoint,
+  routeTotal,
+  totalInSummary,
+  showConnections = true,
   testId = 'waypoint-layer',
 }: WaypointLayerProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
   if (legs.length === 0) return null;
-  const showCostChips = zoom >= COST_CHIP_MIN_ZOOM;
+  const showCostChips = showLegPrices({ legs, zoom });
   const lastIndex = legs.length - 1;
+  const showBadge = showTipBadge({ legs, zoom, routeTotal, totalInSummary });
 
   return (
     <g data-testid={testId} data-waypoint-count={legs.length}>
       {/* Anchored leg polylines (composed path spine). */}
-      {legs.map((leg, index) => {
-        const from = overlayHexCenter(projection, leg.from.hex);
-        const to = overlayHexCenter(projection, leg.to.hex);
-        return (
-          <line
-            key={`waypoint-leg-${index}`}
-            x1={from.x}
-            y1={from.y}
-            x2={to.x}
-            y2={to.y}
-            stroke="#2563eb"
-            strokeWidth={3}
-            strokeOpacity={0.7}
-            strokeLinecap="round"
-            pointerEvents="none"
-          />
-        );
-      })}
+      {showConnections &&
+        legs.map((leg, index) => {
+          const from = overlayHexCenter(projection, leg.from.hex);
+          const to = overlayHexCenter(projection, leg.to.hex);
+          return (
+            <line
+              key={`waypoint-leg-${index}`}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke="#2563eb"
+              strokeWidth={3}
+              strokeOpacity={0.7}
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          );
+        })}
+      {showBadge && (
+        <TipBadge
+          leg={legs[lastIndex]}
+          total={routeTotal}
+          projection={projection}
+        />
+      )}
       {showCostChips &&
         legs.map((leg, index) => (
-          <LegCostChip
+          <WaypointPrice
             key={`leg-chip-${index}`}
+            mode={routeTotal?.mode}
             leg={leg}
             projection={projection}
           />
         ))}
       {legs.map((leg, index) => (
-        <PivotIndicator
+        <WaypointPrice
+          pivot
           key={`leg-pivot-${index}`}
+          mode={routeTotal?.mode}
           leg={leg}
           projection={projection}
         />
@@ -258,10 +426,11 @@ export function WaypointLayer({
       {legs.map((leg, index) => (
         <WaypointMarker
           key={`leg-marker-${index}`}
-          leg={leg}
+          hex={leg.to.hex}
           isLast={index === lastIndex}
+          facing={routeTotal?.facing}
+          summaryTotal={showBadge ? undefined : routeTotal}
           onPopLastWaypoint={onPopLastWaypoint}
-          projection={projection}
         />
       ))}
     </g>

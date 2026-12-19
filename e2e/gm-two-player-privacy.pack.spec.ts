@@ -3,10 +3,10 @@
  *
  * Two isolated player browser contexts on the TACTICAL match channel,
  * with a raw-wire tap on each page that records EVERY server -> client
- * frame. Every sealed choice is driven as a real intent through the
- * actor's own socket (see WHY A WIRE-LEVEL INTENT below): a `Move` in
- * E2E-20/21, a `GoProne` in E2E-22/26/27. Every negative assertion is
- * absence-safe.
+ * frame. Matches run turn sequence version 4 (see SEALED UNDER VERSION 4
+ * below): the sealed choice in E2E-20/21/22/26/27 is a real weapon
+ * attack declared through the shooter's own Target control. Every
+ * negative assertion is absence-safe.
  *
  * PROVEN HERE (letters quoted from
  * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md):
@@ -126,50 +126,42 @@
  * `ViewerFrameProjector` strips before serialization, and the
  * no-inferable-gap law that `ViewerDeliveryCursors` enforces.
  *
- * WHY A WIRE-LEVEL INTENT: declaring through the UI needs a unit
- * selection AND a hex selection before `declare-movement-button` leaves
- * its disabled state, and the hex cells that selection depends on carry
- * no stable per-hex click locator (only decorative
- * `hex-*-badge-<q>-<r>` overlays). The declaration is therefore issued
- * as a real `Intent` envelope through the actor page's own socket,
- * exactly as that page's client would send it - the server path under
- * test (ownership check, engine dispatch, audience catalog, delivery
- * numbering) is identical, and the run log shows it as an ordinary
- * `intent dispatched ... intent=Move` (or `intent=GoProne`). Every
- * assertion still reads the OPPONENT's raw wire and rendered DOM.
+ * SEALED UNDER VERSION 4 (`sequencedTurns`): a unit's movement lock
+ * commits its move, so a `MovementDeclared` is PUBLIC to an entitled
+ * viewer from that lock on (`createSealedChoiceReveal` in
+ * `src/lib/gameplay/sealedChoices.ts`). A move is therefore no longer a
+ * secret, and E2E-20 asserts the opposite of the old sealed-Move clause:
+ * the mover's declaration reaches the opponent with its lock and BOTH
+ * boards render the token at the destination. A weapon attack stays
+ * sealed: `AttackDeclared` is delivered to its shooter only, while the
+ * public `AttackLocked` names the unit and nothing else, until the last
+ * active unit's lock appends `AttacksRevealed`; shots resolve when the
+ * phase closes. The rows below let the initiative winner put one seat
+ * first (`advanceToMovement(first, second)`), have that seat declare a
+ * real attack through its own Target control, then prove the opponent
+ * holds neither the declaration, its weapons, its target nor a delivery
+ * gap until that opponent passes its own activation.
  *
- * WHY E2E-20/21 SEAL A `Move` (AND NO LONGER A `GoProne`): a board
- * clause proves withholding only if the sealed secret is a hex the
- * opponent could not already be showing. Since U37 (#1975) every
- * networked token is seeded on `GameCreated` at the engine's deploy hex
- * (`applyGameCreatedEvent` in `src/hooks/replay/useHexMapStateFromEvents.ts`,
- * `deployPlacementsFor` in `src/utils/gameplay/deployPlacement.ts`:
- * player row 5 facing North, opponent row -5 facing South). That hex is
- * computed from the PUBLIC `GameCreated` payload, so the opponent rightly
- * renders every unit at it before anyone moves. A `GoProne` declares
- * `to === from` - exactly that public hex - so the old board clause
- * became false by construction with no leak at all (nightly runs from
- * 39017508685 on: `-2,5` and `-2,-5` on the opponent board).
+ * WHY THE MOVE IS A WIRE-LEVEL INTENT: declaring through the UI needs a
+ * unit selection AND a hex selection, and those hex cells carry no
+ * stable per-hex click locator, so the E2E-20 move is a real `Intent`
+ * envelope through the mover's own socket - the server path under test
+ * (ownership, engine dispatch, audience catalog, delivery numbering) is
+ * identical. The attack needs no such route: the shooter's Target
+ * select and `declare-attack-button` are what a player uses, and the
+ * server expands "all available shots" into concrete weapon ids that
+ * the shooter's own declaration names.
  *
- * E2E-20/21 therefore seal a `Move` whose destination is NOT public. The
- * actor's start hex is read off the opponent's board (cross-checked
- * against the actor's own) and its facing off the actor's token; the
- * destination is the first hex straight ahead along that facing that
- * lies on the map. These two rows open a radius-6 map; every other row
- * keeps radius 4. MEASURED: on radius 4 the deploy rows sit off the
- * grid, and every path from the guest's `-2,-5` to an on-grid hex
- * crosses off-grid hexes, which the engine prices as blocked
- * (`movement_invalid / TerrainBlocked - "Destination is outside map
- * bounds"` for `-2,-5 -> -2,-2`). On radius 6 both moves are one hex
- * straight ahead: `-2,5 -> -2,4` for the host's unit and `-2,-5 -> -2,-4`
- * for the guest's. Before any clause is trusted, each row proves that
- * the engine accepted the `Move` as sent (the declaration's `from` is
- * the public hex and its `to` is the requested one) and that the two
- * differ. The board clause is then a positive equality: after the hold
- * the opponent still renders that unit AT the public start hex, so a
- * token that moved, vanished or rendered the secret cannot pass.
- * `GoProne` stays in E2E-22/26/27, whose clauses compare payloads and
- * never read a board position.
+ * WHY E2E-20 OPENS A RADIUS-6 MAP: on radius 4 the deploy rows sit off
+ * the grid and the engine prices every step off them as blocked
+ * (`movement_invalid / TerrainBlocked`). On radius 6 the host's unit
+ * walks one hex straight ahead (`-2,5 -> -2,4`). The row first proves
+ * the engine accepted the `Move` as sent and that `to` differs from the
+ * public deploy hex, so the board clause cannot pass on an unmoved
+ * token. Every other row keeps radius 4, where the hosted packs already
+ * measure both units in weapon range.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  *
  * @tags @privacy-pack @tactical @E2E-19 @E2E-20 @E2E-21 @E2E-22 @E2E-23
  * @tags @E2E-24 @E2E-25 @E2E-26 @E2E-27 @E2E-28
@@ -180,6 +172,7 @@ import {
   test,
   type APIRequestContext,
   type Browser,
+  type Locator,
   type Page,
   type WebSocketRoute,
 } from '@playwright/test';
@@ -188,13 +181,41 @@ import path from 'node:path';
 import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
+import {
+  advancePhase,
+  advanceToMovement,
+  deleteIdentities,
+  e2eRunId,
+  markReady,
+  openContextPage,
+  pass,
+  passActivation,
+  passActivations,
+  seedIdentity,
+} from './helpers/gmTwoPlayerMatchFlow';
+import {
+  aimWheelAtFirstTarget,
+  battleAdvance,
+  battleMenu,
+  battlePanel,
+  closeBattlePanel,
+  openBattleDetails,
+  reviewShots,
+} from './helpers/sharedBattle';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 const MOVEMENT_DECLARED = 'movement_declared';
 const MOVEMENT_LOCKED = 'movement_locked';
 const PHASE_CHANGED = 'phase_changed';
+const ATTACK_DECLARED = 'attack_declared';
+const ATTACK_LOCKED = 'attack_locked';
+const ATTACK_RESOLVED = 'attack_resolved';
+const ATTACKS_REVEALED = 'attacks_revealed';
+/** The UI selection the host expands into concrete weapon ids. */
+const ALL_AVAILABLE_WEAPONS = 'all-weapons';
+/** How the battle history renders one `AttackDeclared` row. */
+const ATTACK_HISTORY_TEXT = 'Attack declared';
 /** Fields `ViewerFrameProjector` removes before a player frame serializes. */
 const AUTHORITY_ONLY_EVENT_FIELDS = [
   'sequence',
@@ -208,16 +229,17 @@ const WITHHOLD_HOLD_MS = 2_500;
 /** The map radius every row's lobby is created with unless it says otherwise. */
 const DEFAULT_MAP_RADIUS = 4;
 /**
- * The map radius of the sealed-Move rows (E2E-20/21): the smallest that
- * gives BOTH deploy hexes a one-step on-grid destination straight ahead.
+ * The map radius of the public-Move row (E2E-20): the smallest that
+ * gives a deploy hex a one-step on-grid destination straight ahead.
  */
-const SEALED_MOVE_MAP_RADIUS = 6;
+const MOVE_MAP_RADIUS = 6;
 
 type WireFrame = Record<string, unknown>;
-type Identity = { readonly id: string; readonly displayName: string };
 type Token = { readonly token: string; readonly playerId: string };
 type Match = { readonly matchId: string; readonly roomCode: string };
 type Side = 'player' | 'opponent';
+/** Which seat the initiative winner puts first. */
+type Seat = 'host' | 'guest';
 type Hex = { readonly q: number; readonly r: number };
 
 interface IWireTap {
@@ -232,6 +254,22 @@ interface IWireTap {
   send(envelope: Record<string, unknown>): void;
 }
 
+/** One seat's page, wire and own unit. */
+interface ISeatView {
+  readonly page: Page;
+  readonly tap: IWireTap;
+  readonly unitId: string;
+}
+
+/** A committed sealed shot, read off its shooter's own delivery. */
+interface IShot {
+  readonly declaration: WireFrame;
+  readonly id: string;
+  readonly attackerId: string;
+  readonly targetId: string;
+  readonly weapons: readonly string[];
+}
+
 interface IFixture {
   readonly hostPage: Page;
   readonly guestPage: Page;
@@ -239,6 +277,8 @@ interface IFixture {
   readonly guestTap: IWireTap;
   readonly matchId: string;
   readonly mapRadius: number;
+  /** The seat that acts first in movement and shooting. */
+  readonly first: Seat;
   readonly hostToken: Token;
   readonly guestToken: Token;
   readonly cleanup: () => Promise<void>;
@@ -313,6 +353,7 @@ test.describe('tactical pre-serialization privacy', () => {
     );
     try {
       const reason = `Private correction ${crypto.randomUUID()}`;
+      await openBattleDetails(fixture.hostPage, 'Match details');
       await fixture.hostPage
         .getByTestId('networked-gm-private-reason')
         .fill(reason);
@@ -399,96 +440,99 @@ test.describe('tactical pre-serialization privacy', () => {
       browser,
       request,
       'Privacy A',
-      SEALED_MOVE_MAP_RADIUS,
+      MOVE_MAP_RADIUS,
+      'host',
     );
     try {
-      const actorUnitId = await unitIdOnSide(fixture.hostPage, 'player');
-      const publicFactsBefore = frameCountOfType(
-        fixture.guestTap,
-        MOVEMENT_LOCKED,
-      );
+      const { first, second } = await seatsInOrder(fixture);
 
-      // The sealed secret is a Move whose destination the opponent's
-      // board does not already hold: see WHY E2E-20/21 SEAL A `Move`.
-      const plan = await planSealedMove(
-        fixture.hostPage,
-        fixture.guestPage,
-        actorUnitId,
+      // E2E-23, the movement half: under version 4 the mover's lock
+      // commits its move, so the PUBLIC declaration reaches the opponent
+      // with that lock and both boards show the token where it went -
+      // with no approval step, and no GM control on the opponent.
+      const movesLockedBefore = frameCountOfType(second.tap, MOVEMENT_LOCKED);
+      const plan = await planMove(
+        first.page,
+        second.page,
+        first.unitId,
         fixture.mapRadius,
       );
-      declareSealedMove(fixture.hostTap, actorUnitId, plan);
-      const declaration = await awaitDeclarationOf(
-        fixture.hostTap,
-        actorUnitId,
+      declareMove(first.tap, first.unitId, plan);
+      const move = await awaitDeclarationOf(
+        first.tap,
+        MOVEMENT_DECLARED,
+        first.unitId,
       );
-      expectSealedMoveAsPlanned(declaration, actorUnitId, plan);
-      const sealedHex = declaredHex(declaration);
-
-      // E2E-20 (a): the opponent's raw wire never carried the sealed
-      // original - not by event identity, not as a declaration under
-      // any id, and not by its declared hex in any frame at all.
-      await fixture.guestPage.waitForTimeout(WITHHOLD_HOLD_MS);
-      expect(eventIds(fixture.guestTap.frames)).not.toContain(
-        eventId(declaration),
-      );
-      expect(frameCountOfType(fixture.guestTap, MOVEMENT_DECLARED)).toBe(0);
-      expect(JSON.stringify(fixture.guestTap.frames)).not.toContain(
-        hexNeedle(sealedHex),
-      );
-
-      // E2E-20 (b): withholding consumed no delivery number, so the
-      // opponent cannot count the hidden event from a hole.
-      expectGaplessDelivery(fixture.guestTap);
-
-      // E2E-20 (c): the opponent's rendered board does not show the
-      // sealed hex. Asserted on a present element, never as missing
-      // text: after the hold the token is still rendered exactly at its
-      // PUBLIC start hex, and not at the sealed one.
-      await expectBoardHoldsPublicHex(fixture.guestPage, actorUnitId, plan);
-
-      // E2E-23: the PUBLIC facts of the very same command published to
-      // the opponent immediately, with no approval step - the opponent
-      // surface mounts no GM approval control at all, and nothing in
-      // this test clicked one.
+      expectMoveAsPlanned(move, first.unitId, plan);
       await expect
-        .poll(() => frameCountOfType(fixture.guestTap, MOVEMENT_LOCKED), {
+        .poll(() => countEventId(second.tap.frames, eventId(move)), {
           timeout: 15_000,
         })
-        .toBeGreaterThan(publicFactsBefore);
+        .toBe(1);
+      expect(payloadOfEventId(second.tap.frames, eventId(move))).toEqual(
+        payloadOfEvent(move),
+      );
+      expect(frameCountOfType(second.tap, MOVEMENT_LOCKED)).toBeGreaterThan(
+        movesLockedBefore,
+      );
+      for (const page of [first.page, second.page]) {
+        const token = page.getByTestId(`unit-token-${first.unitId}`);
+        await expect(token).toHaveCount(1);
+        await expect(token).toHaveAttribute(
+          'data-token-map-position',
+          hexText(plan.to),
+          { timeout: 15_000 },
+        );
+      }
+      // Open the guest's Match details so the absence below is a real
+      // check of the panel the host's controls live in, not a closed menu.
+      await openBattleDetails(second.page, 'Match details');
       await expect(
-        fixture.guestPage.getByTestId('networked-host-gm-controls'),
+        second.page.getByTestId('networked-surface-side'),
+      ).toBeVisible();
+      await expect(
+        second.page.getByTestId('networked-host-gm-controls'),
       ).toHaveCount(0);
       await expect(
-        fixture.guestPage.getByTestId('networked-gm-approve-btn'),
+        second.page.getByTestId('networked-gm-approve-btn'),
       ).toHaveCount(0);
+      await closeBattlePanel(second.page);
+      await advanceToShooting(fixture);
 
-      // E2E-24: one authoritative event, two valid views. The actor's
-      // stream carries it, the opponent's does not, BOTH streams are
-      // internally gapless and non-empty, the harness digest over each
-      // viewer's ordered delivery record differs, and the actor's own
-      // board does show what the opponent's does not.
-      expectGaplessDelivery(fixture.hostTap);
-      expect(eventIds(fixture.hostTap.frames)).toContain(eventId(declaration));
-      expect(viewerDigest(fixture.hostTap)).not.toEqual(
-        viewerDigest(fixture.guestTap),
-      );
-      await expect(
-        fixture.hostPage.getByTestId(`unit-token-${actorUnitId}`),
-      ).toHaveAttribute('data-token-map-position', hexText(sealedHex), {
-        timeout: 15_000,
-      });
+      const shot = await proveShotSealedUntilPass(
+        first,
+        second,
+        async (sealed) => {
+          // E2E-23, the attack half: the PUBLIC lock of the very same
+          // command reaches the opponent at once, carrying the unit only.
+          const lock = lastEventOfType(second.tap, ATTACK_LOCKED);
+          expect(lock).not.toBeNull();
+          expect(payloadOfEvent(lock as WireFrame)).toEqual({
+            unitId: sealed.attackerId,
+          });
 
-      // E2E-23, the phase half of the letter, asserted last so it
-      // cannot disturb the sealed-window evidence above: a committed
-      // public phase fact renders on the opponent with no approval
-      // interaction anywhere in this test.
-      await advancePhase(fixture.hostPage, fixture.guestPage);
-      await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
-        { timeout: 30_000 },
+          // E2E-24: one authoritative event, two valid views. The
+          // shooter's stream carries it and the opponent's does not, both
+          // streams are gapless and non-empty, the harness digests differ,
+          // and the shooter's own battle history shows the shot the
+          // opponent's history does not.
+          expect(first.tap.frames.length).toBeGreaterThan(0);
+          expect(second.tap.frames.length).toBeGreaterThan(0);
+          expectGaplessDelivery(first.tap);
+          expect(eventIds(first.tap.frames)).toContain(sealed.id);
+          expect(viewerDigest(first.tap)).not.toEqual(viewerDigest(second.tap));
+          await expectHistoryHas(first.page, ATTACK_HISTORY_TEXT);
+        },
       );
-      expect(frameCountOfType(fixture.guestTap, PHASE_CHANGED)).toBeGreaterThan(
-        0,
+
+      // E2E-23, the phase half, asserted last so it cannot disturb the
+      // sealed-window evidence above: a committed public phase fact
+      // renders on the opponent with no approval interaction anywhere,
+      // and the revealed shot resolves on both seats as the phase closes.
+      const phasesBefore = frameCountOfType(second.tap, PHASE_CHANGED);
+      await closeShooting(fixture, [shot]);
+      expect(frameCountOfType(second.tap, PHASE_CHANGED)).toBeGreaterThan(
+        phasesBefore,
       );
     } finally {
       await fixture.cleanup();
@@ -500,64 +544,26 @@ test.describe('tactical pre-serialization privacy', () => {
     request,
   }) => {
     test.setTimeout(240_000);
+    // The initiative winner puts the GUEST first, so Player 2 shoots
+    // while Player 1's own activation is still pending.
     const fixture = await openPrivacyFixture(
       browser,
       request,
       'Privacy B',
-      SEALED_MOVE_MAP_RADIUS,
+      DEFAULT_MAP_RADIUS,
+      'guest',
     );
     try {
-      const hostUnitId = await unitIdOnSide(fixture.hostPage, 'player');
-      const guestUnitId = await unitIdOnSide(fixture.guestPage, 'opponent');
-
-      const hostPlan = await planSealedMove(
-        fixture.hostPage,
-        fixture.guestPage,
-        hostUnitId,
-        fixture.mapRadius,
-      );
-      declareSealedMove(fixture.hostTap, hostUnitId, hostPlan);
-      const hostDeclaration = await awaitDeclarationOf(
-        fixture.hostTap,
-        hostUnitId,
-      );
-      expectSealedMoveAsPlanned(hostDeclaration, hostUnitId, hostPlan);
-      const guestPlan = await planSealedMove(
-        fixture.guestPage,
-        fixture.hostPage,
-        guestUnitId,
-        fixture.mapRadius,
-      );
-      declareSealedMove(fixture.guestTap, guestUnitId, guestPlan);
-      const guestDeclaration = await awaitDeclarationOf(
-        fixture.guestTap,
-        guestUnitId,
-      );
-      expectSealedMoveAsPlanned(guestDeclaration, guestUnitId, guestPlan);
-      expect(eventId(hostDeclaration)).not.toEqual(eventId(guestDeclaration));
-      const guestHex = declaredHex(guestDeclaration);
-
-      // E2E-21: Player 1's artifacts carry neither Player 2's choice
-      // nor an inferable gap while the phase is still sealed.
-      await fixture.hostPage.waitForTimeout(WITHHOLD_HOLD_MS);
-      expect(eventIds(fixture.hostTap.frames)).not.toContain(
-        eventId(guestDeclaration),
-      );
-      // Player 1's wire carries exactly ONE declaration: its own.
-      expect(frameCountOfType(fixture.hostTap, MOVEMENT_DECLARED)).toBe(1);
-      expect(JSON.stringify(fixture.hostTap.frames)).not.toContain(
-        hexNeedle(guestHex),
-      );
-      expectGaplessDelivery(fixture.hostTap);
-      await expectBoardHoldsPublicHex(fixture.hostPage, guestUnitId, guestPlan);
-
-      // Player 2's OWN artifacts do carry it, so the withholding above
-      // is an audience decision and not a lost frame - and Player 2's
-      // own delivery run stays contiguous while it declares.
-      expect(eventIds(fixture.guestTap.frames)).toContain(
-        eventId(guestDeclaration),
-      );
-      expectGaplessDelivery(fixture.guestTap);
+      const { first, second } = await seatsInOrder(fixture);
+      expect(first.page).toBe(fixture.guestPage);
+      await advanceToShooting(fixture);
+      await proveShotSealedUntilPass(first, second, async (shot) => {
+        // Player 2's OWN artifacts do carry it, so the withholding is an
+        // audience decision and not a lost frame.
+        expect(eventIds(first.tap.frames)).toContain(shot.id);
+        expectGaplessDelivery(first.tap);
+        await expectHistoryHas(first.page, ATTACK_HISTORY_TEXT);
+      });
     } finally {
       await fixture.cleanup();
     }
@@ -570,17 +576,23 @@ test.describe('tactical pre-serialization privacy', () => {
     test.setTimeout(240_000);
     const fixture = await openPrivacyFixture(browser, request, 'Privacy D');
     try {
-      const hostUnitId = await unitIdOnSide(fixture.hostPage, 'player');
-      const guestUnitId = await unitIdOnSide(fixture.guestPage, 'opponent');
-      declareSealedChoice(fixture.hostTap, hostUnitId);
-      await awaitEventOfType(fixture.hostTap, MOVEMENT_DECLARED);
-      declareSealedChoice(fixture.guestTap, guestUnitId);
-      await awaitEventOfType(fixture.guestTap, MOVEMENT_DECLARED);
-      await advancePhase(fixture.hostPage, fixture.guestPage);
-      await expect(fixture.hostPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
-        { timeout: 30_000 },
-      );
+      const { first, second } = await seatsInOrder(fixture);
+      await advanceToShooting(fixture);
+      // Both seats fire, so each surface holds a sealed declaration of its
+      // own, the other side's reveal and the phase-close results.
+      const firstShot = await declareShot(first, second);
+      const secondShot = await declareShot(second, first);
+      for (const [viewer, shot] of [
+        [second, firstShot],
+        [first, secondShot],
+      ] as const) {
+        await expect
+          .poll(() => countEventId(viewer.tap.frames, shot.id), {
+            timeout: 30_000,
+          })
+          .toBe(1);
+      }
+      await closeShooting(fixture, [firstShot, secondShot]);
 
       for (const tap of [fixture.hostTap, fixture.guestTap]) {
         expect(tap.frames.length).toBeGreaterThan(0);
@@ -615,58 +627,18 @@ test.describe('tactical pre-serialization privacy', () => {
     test.setTimeout(240_000);
     const fixture = await openPrivacyFixture(browser, request, 'Privacy E');
     try {
-      const actorUnitId = await unitIdOnSide(fixture.hostPage, 'player');
-      const opponentUnitId = await unitIdOnSide(fixture.guestPage, 'opponent');
-      declareSealedChoice(fixture.hostTap, actorUnitId);
-      const declaration = await awaitEventOfType(
-        fixture.hostTap,
-        MOVEMENT_DECLARED,
-      );
-      const declarationId = eventId(declaration);
-      // Both sides declare, so the phase finalizes with a sealed choice
-      // from each and the reveal is not a one-sided special case.
-      declareSealedChoice(fixture.guestTap, opponentUnitId);
-      await awaitEventOfType(fixture.guestTap, MOVEMENT_DECLARED);
+      const { first, second } = await seatsInOrder(fixture);
+      await advanceToShooting(fixture);
+      // Withheld before the reveal, then (a) delivered exactly once,
+      // (b) byte-identical to the shooter's committed copy, and (c) on
+      // the opponent's own gapless delivery stream.
+      const shot = await proveShotSealedUntilPass(first, second);
 
-      // Precondition, held long enough for a leaked frame to arrive:
-      // before finalization the opponent has no copy at all, so what
-      // arrives below is the reveal and not an earlier delivery.
-      await fixture.guestPage.waitForTimeout(WITHHOLD_HOLD_MS);
-      expect(countEventId(fixture.guestTap.frames, declarationId)).toBe(0);
-
-      await advancePhase(fixture.hostPage, fixture.guestPage);
-      await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
-        { timeout: 30_000 },
-      );
-
-      // (a) the authorized reveal reaches the eligible context.
-      await expect
-        .poll(() => countEventId(fixture.guestTap.frames, declarationId), {
-          timeout: 30_000,
-        })
-        .toBe(1);
-      // `expect.poll` stops at its first success, so the exactly-once
-      // half is a real wait followed by a re-read.
-      await fixture.guestPage.waitForTimeout(WITHHOLD_HOLD_MS);
-      expect(countEventId(fixture.guestTap.frames, declarationId)).toBe(1);
-
-      // (b) "from committed viewer delivery streams": what the opponent
-      // is handed is the COMMITTED event - byte-identical to the copy
-      // the authority delivered to the actor at commit time. Before the
-      // reveal read committed rows this differed by exactly the fields
-      // the commit path stamps onto its own copy.
-      const actorCopy = payloadOfEventId(fixture.hostTap.frames, declarationId);
-      expect(actorCopy).toBeDefined();
-      expect(payloadOfEventId(fixture.guestTap.frames, declarationId)).toEqual(
-        actorCopy,
-      );
-
-      // (c) it rode the opponent's OWN delivery stream: their numbers
-      // are still one contiguous run, so the reveal was numbered where
-      // it was delivered and nothing was skipped to make room for it.
-      expect(fixture.guestTap.frames.length).toBeGreaterThan(0);
-      expectGaplessDelivery(fixture.guestTap);
+      // Shots resolve when the phase closes, not at the reveal: neither
+      // seat holds a result yet, and the close resolves the revealed
+      // shot on both.
+      await closeShooting(fixture, [shot]);
+      expectGaplessDelivery(second.tap);
     } finally {
       await fixture.cleanup();
     }
@@ -679,24 +651,29 @@ test.describe('tactical pre-serialization privacy', () => {
     test.setTimeout(240_000);
     const fixture = await openPrivacyFixture(browser, request, 'Privacy F');
     try {
-      const actorUnitId = await unitIdOnSide(fixture.hostPage, 'player');
-      declareSealedChoice(fixture.hostTap, actorUnitId);
-      const declaration = await awaitEventOfType(
-        fixture.hostTap,
-        MOVEMENT_DECLARED,
-      );
-      const declarationId = eventId(declaration);
-      await advancePhase(fixture.hostPage, fixture.guestPage);
+      const { first, second } = await seatsInOrder(fixture);
+      await advanceToShooting(fixture);
+      const shot = await declareShot(first, second);
+      await passActivation(second.page);
       await expect
-        .poll(() => countEventId(fixture.guestTap.frames, declarationId), {
+        .poll(() => countEventId(second.tap.frames, shot.id), {
           timeout: 30_000,
         })
         .toBe(1);
+      await closeShooting(fixture, [shot]);
+
+      const liveReview = await reviewShots(second.page);
+      const liveShot = await liveReview.locator('p').first().innerText();
+      const liveOutcome = await liveReview
+        .getByTestId('shot-outcome')
+        .innerText();
+      expect(liveShot).toMatch(/rolled \d+, needed \d+\+/);
+      expect(liveOutcome.trim()).not.toBe('');
 
       // Everything this viewer HELD from live delivery, captured before
       // the reconnect so the two windows cannot contaminate each other.
-      const livePayloads = payloadsByEventId(fixture.guestTap.frames);
-      const liveFrameCount = fixture.guestTap.frames.length;
+      const livePayloads = payloadsByEventId(second.tap.frames);
+      const liveFrameCount = second.tap.frames.length;
 
       // A hard reload is a real reconnect: the client keeps no lastSeq
       // across it, so the authority answers SessionJoin with a full
@@ -706,29 +683,29 @@ test.describe('tactical pre-serialization privacy', () => {
       // itself rather than driving the unlock form - a re-introduced
       // unlock step would fail this wait loudly instead of being
       // papered over by a conditional.
-      await fixture.guestPage.reload({ waitUntil: 'domcontentloaded' });
+      await second.page.reload({ waitUntil: 'domcontentloaded' });
       await expect(
-        fixture.guestPage.getByTestId('networked-game-surface'),
+        second.page.getByTestId('networked-game-surface'),
       ).toBeVisible({ timeout: 60_000 });
       await expect
         .poll(
-          () =>
-            countEventId(
-              fixture.guestTap.frames.slice(liveFrameCount),
-              declarationId,
-            ),
+          () => countEventId(second.tap.frames.slice(liveFrameCount), shot.id),
           { timeout: 60_000 },
         )
         .toBeGreaterThan(0);
-      await fixture.guestPage.waitForTimeout(WITHHOLD_HOLD_MS);
+      await second.page.waitForTimeout(WITHHOLD_HOLD_MS);
 
       const replayPayloads = payloadsByEventId(
-        fixture.guestTap.frames.slice(liveFrameCount),
+        second.tap.frames.slice(liveFrameCount),
       );
-      // The revealed declaration is in BOTH windows, so the comparison
-      // below is not vacuously true over an empty intersection.
-      expect(Object.keys(livePayloads)).toContain(declarationId);
-      expect(Object.keys(replayPayloads)).toContain(declarationId);
+      // The revealed shot and its resolution are in BOTH windows, so the
+      // comparison below is not vacuously true over an empty intersection.
+      const resolved = resolutionIdsOf(second.tap.frames, shot);
+      expect(resolved.length).toBeGreaterThan(0);
+      for (const id of [shot.id, ...resolved]) {
+        expect(Object.keys(livePayloads)).toContain(id);
+        expect(Object.keys(replayPayloads)).toContain(id);
+      }
 
       // "replay and live payload fields ... SHALL be equivalent": every
       // event this viewer holds twice carries identical payload fields.
@@ -746,6 +723,16 @@ test.describe('tactical pre-serialization privacy', () => {
       expect(payloadDigest(replayPayloads, shared)).toEqual(
         payloadDigest(livePayloads, shared),
       );
+
+      // Reload closes the review. Reopen it and compare the visible roll
+      // and outcome as well as the recorded payloads.
+      const recovered = await reviewShots(second.page);
+      await expect(recovered.locator('p').first()).toHaveText(liveShot);
+      await expect(recovered.getByTestId('shot-outcome')).toHaveText(
+        liveOutcome,
+      );
+      await closeBattlePanel(second.page);
+      await expectHistoryHas(second.page, ATTACK_HISTORY_TEXT);
     } finally {
       await fixture.cleanup();
     }
@@ -839,6 +826,8 @@ test.describe('tactical pre-serialization privacy', () => {
 // ---------------------------------------------------------------------------
 
 async function previewCorrection(fixture: IFixture) {
+  // Host GM controls live in the shared battle's Match details panel.
+  await openBattleDetails(fixture.hostPage, 'Match details');
   const response = fixture.hostPage.waitForResponse(
     (candidate) =>
       candidate
@@ -898,7 +887,7 @@ function privateEvidence<T>(
   params: readonly unknown[],
 ): readonly T[] {
   const reader = openSqliteEvidenceReader(
-    path.resolve('.sisyphus/e2e-runtime', runId(), 'mekstation.db'),
+    path.resolve('.sisyphus/e2e-runtime', e2eRunId(), 'mekstation.db'),
   );
   try {
     return reader.select<T>(sql, params);
@@ -1063,7 +1052,7 @@ function eventId(event: WireFrame): string {
   return id;
 }
 
-/** The hex a sealed declaration commits to - the sealed secret itself. */
+/** The destination hex a movement declaration commits to. */
 function declaredHex(declaration: WireFrame): Hex {
   const payload = objectField(declaration, 'payload');
   const to = payload === null ? null : objectField(payload, 'to');
@@ -1073,11 +1062,6 @@ function declaredHex(declaration: WireFrame): Hex {
     throw new Error('Sealed declaration carried no destination hex');
   }
   return { q, r };
-}
-
-/** The exact JSON spelling a leaked hex would take on the wire. */
-function hexNeedle(hex: Hex): string {
-  return `"q":${hex.q},"r":${hex.r}`;
 }
 
 /** The `data-token-map-position` spelling of a hex. */
@@ -1095,26 +1079,6 @@ function frameCountOfType(tap: IWireTap, type: string): number {
   return count;
 }
 
-/**
- * Waits for the first event of `type` on this tap and returns it. On
- * timeout the poll reports what the wire DID carry, so a refused intent
- * names its own typed refusal instead of a bare boolean.
- */
-async function awaitEventOfType(
-  tap: IWireTap,
-  type: string,
-): Promise<WireFrame> {
-  await expect
-    .poll(
-      () => (firstEventOfType(tap, type) === null ? wireSummary(tap) : type),
-      { timeout: 30_000 },
-    )
-    .toBe(type);
-  const event = firstEventOfType(tap, type);
-  if (event === null) throw new Error(`No ${type} event reached the wire`);
-  return event;
-}
-
 /** Compact description of everything one tap has seen, for failures. */
 function wireSummary(tap: IWireTap): string {
   const types: string[] = [];
@@ -1129,8 +1093,8 @@ function wireSummary(tap: IWireTap): string {
       const eventType = stringField(event, 'type');
       if (eventType === null) continue;
       types.push(
-        eventType === 'movement_invalid'
-          ? `movement_invalid${JSON.stringify(event['payload'])}`
+        eventType === 'movement_invalid' || eventType === 'attack_invalid'
+          ? `${eventType}${JSON.stringify(event['payload'])}`
           : eventType,
       );
     }
@@ -1139,79 +1103,141 @@ function wireSummary(tap: IWireTap): string {
 }
 
 /**
- * Waits for THIS unit's `MovementDeclared` on this tap and returns it.
- * Keyed on the unit, not on arrival order, so a leaked declaration of
- * another unit can never stand in for the one under test.
+ * Waits for THIS unit's declaration of `type` (`MovementDeclared` keyed
+ * on `unitId`, `AttackDeclared` on `attackerId`) and returns it. Keyed on
+ * the unit, not on arrival order, so a leaked declaration of another
+ * unit can never stand in for the one under test. On timeout the poll
+ * reports what the wire DID carry, so a refused intent names its own
+ * typed refusal instead of a bare boolean.
  */
 async function awaitDeclarationOf(
   tap: IWireTap,
+  type: string,
   unitId: string,
 ): Promise<WireFrame> {
   await expect
     .poll(
       () =>
-        firstDeclarationOf(tap, unitId) === null
+        firstDeclarationOf(tap, type, unitId) === null
           ? wireSummary(tap)
-          : MOVEMENT_DECLARED,
+          : type,
       { timeout: 30_000 },
     )
-    .toBe(MOVEMENT_DECLARED);
-  const event = firstDeclarationOf(tap, unitId);
-  if (event === null) throw new Error(`No declaration of ${unitId} arrived`);
+    .toBe(type);
+  const event = firstDeclarationOf(tap, type, unitId);
+  if (event === null) throw new Error(`No ${type} of ${unitId} arrived`);
   return event;
 }
 
-function firstDeclarationOf(tap: IWireTap, unitId: string): WireFrame | null {
+function firstDeclarationOf(
+  tap: IWireTap,
+  type: string,
+  unitId: string,
+): WireFrame | null {
   for (const frame of tap.frames) {
     for (const event of eventsOfFrame(frame)) {
-      if (stringField(event, 'type') !== MOVEMENT_DECLARED) continue;
+      if (stringField(event, 'type') !== type) continue;
       const payload = objectField(event, 'payload');
-      if (payload !== null && stringField(payload, 'unitId') === unitId) {
-        return event;
+      if (payload === null) continue;
+      const actor =
+        stringField(payload, 'unitId') ?? stringField(payload, 'attackerId');
+      if (actor === unitId) return event;
+    }
+  }
+  return null;
+}
+
+function lastEventOfType(tap: IWireTap, type: string): WireFrame | null {
+  let last: WireFrame | null = null;
+  for (const frame of tap.frames) {
+    for (const event of eventsOfFrame(frame)) {
+      if (stringField(event, 'type') === type) last = event;
+    }
+  }
+  return last;
+}
+
+/** Ids of the `AttackResolved` events this wire holds for one shooter. */
+function resolutionIdsOf(
+  frames: readonly WireFrame[],
+  shot: IShot,
+): readonly string[] {
+  const ids: string[] = [];
+  for (const frame of frames) {
+    for (const event of eventsOfFrame(frame)) {
+      if (stringField(event, 'type') !== ATTACK_RESOLVED) continue;
+      const payload = objectField(event, 'payload');
+      const id = stringField(event, 'id');
+      if (
+        payload !== null &&
+        id !== null &&
+        stringField(payload, 'attackerId') === shot.attackerId
+      ) {
+        ids.push(id);
       }
     }
   }
-  return null;
+  return ids;
 }
 
-function firstEventOfType(tap: IWireTap, type: string): WireFrame | null {
-  for (const frame of tap.frames) {
-    for (const event of eventsOfFrame(frame)) {
-      if (stringField(event, 'type') === type) return event;
+/**
+ * Every place a wire names the sealed shot's identity: its shooter as an
+ * `attackerId`, its target as a `targetId`, or its exact weapon list.
+ * Structural, so an unrelated public string cannot match by accident.
+ */
+function shotTraces(frames: readonly WireFrame[], shot: IShot): string[] {
+  const traces: string[] = [];
+  const weapons = JSON.stringify(shot.weapons);
+  const visit = (value: unknown, at: string): void => {
+    if (Array.isArray(value)) {
+      value.forEach((child, index) => visit(child, `${at}[${index}]`));
+      return;
     }
-  }
-  return null;
+    if (!isRecord(value)) return;
+    if (value['attackerId'] === shot.attackerId)
+      traces.push(`${at}.attackerId`);
+    if (value['targetId'] === shot.targetId) traces.push(`${at}.targetId`);
+    if (
+      Array.isArray(value['weapons']) &&
+      JSON.stringify(value['weapons']) === weapons
+    ) {
+      traces.push(`${at}.weapons`);
+    }
+    for (const [key, child] of Object.entries(value))
+      visit(child, `${at}.${key}`);
+  };
+  frames.forEach((frame, index) => visit(frame, `frame[${index}]`));
+  return traces;
 }
 
 // ---------------------------------------------------------------------------
-// Driving the sealed declaration
+// Driving the turn: a public move, a sealed shot and the phase close
 // ---------------------------------------------------------------------------
 
 /**
- * A sealed Move the opponent's board cannot already show: the unit's
- * PUBLIC start hex and facing, and a destination that differs from it.
+ * A move the opponent's board cannot already show: the unit's PUBLIC
+ * start hex and facing, and a destination that differs from it.
  */
-interface ISealedMovePlan {
+interface IMovePlan {
   readonly from: Hex;
   readonly to: Hex;
   readonly facing: number;
 }
 
 /**
- * Plans the sealed Move for `unitId`. The start hex is read off the
- * opponent's board and must match the actor's own; the destination is
- * the first hex straight ahead of the unit along its rendered facing
- * that lies on a `mapRadius` map (walking straight ahead needs no facing
- * change). It never returns
- * a destination equal to the public start hex, so the row cannot fall
- * back to a secret the opponent already holds.
+ * Plans the move for `unitId`. The start hex is read off the opponent's
+ * board and must match the actor's own; the destination is the first hex
+ * straight ahead of the unit along its rendered facing that lies on a
+ * `mapRadius` map (walking straight ahead needs no facing change). It
+ * never returns a destination equal to the public start hex, so the
+ * board clause cannot pass on a token that never moved.
  */
-async function planSealedMove(
+async function planMove(
   actorPage: Page,
   opponentPage: Page,
   unitId: string,
   mapRadius: number,
-): Promise<ISealedMovePlan> {
+): Promise<IMovePlan> {
   const actorToken = actorPage.getByTestId(`unit-token-${unitId}`);
   const opponentToken = opponentPage.getByTestId(`unit-token-${unitId}`);
   await expect(actorToken).toHaveCount(1);
@@ -1240,14 +1266,10 @@ async function planSealedMove(
 /**
  * Issues one real `Move` intent through the actor page's own socket, in
  * the shape pinned by `src/types/multiplayer/__tests__/Protocol.test.ts`.
- * The engine answers it with `MovementDeclared` (sealed to the actor
- * until the phase finalizes) plus `MovementLocked` (public).
+ * The engine answers it with `MovementDeclared` plus `MovementLocked`;
+ * under version 4 that lock commits the move for every entitled viewer.
  */
-function declareSealedMove(
-  tap: IWireTap,
-  unitId: string,
-  plan: ISealedMovePlan,
-): void {
+function declareMove(tap: IWireTap, unitId: string, plan: IMovePlan): void {
   const identity = tap.identity;
   if (identity === null) {
     throw new Error('No envelope identity was observed on this page socket');
@@ -1269,14 +1291,14 @@ function declareSealedMove(
 }
 
 /**
- * The engine accepted the sealed Move AS SENT: the declaration is this
- * unit's, it starts at the public hex, and its destination - the sealed
- * secret - is the requested hex, which is not the public one.
+ * The engine accepted the Move AS SENT: the declaration is this unit's,
+ * it starts at the public hex, and its destination is the requested
+ * hex, which is not the public one.
  */
-function expectSealedMoveAsPlanned(
+function expectMoveAsPlanned(
   declaration: WireFrame,
   unitId: string,
-  plan: ISealedMovePlan,
+  plan: IMovePlan,
 ): void {
   const payload = objectField(declaration, 'payload');
   expect(payload === null ? null : stringField(payload, 'unitId')).toBe(unitId);
@@ -1284,28 +1306,6 @@ function expectSealedMoveAsPlanned(
   expect(from).toMatchObject(plan.from);
   expect(declaredHex(declaration)).toEqual(plan.to);
   expect(hexText(plan.to)).not.toBe(hexText(plan.from));
-}
-
-/**
- * The viewer's board still renders `unitId` exactly at its PUBLIC start
- * hex - present, unmoved, and not at the sealed destination. Called
- * after the withhold hold, so a leaked declaration has had time to land.
- */
-async function expectBoardHoldsPublicHex(
-  viewerPage: Page,
-  unitId: string,
-  plan: ISealedMovePlan,
-): Promise<void> {
-  const token = viewerPage.getByTestId(`unit-token-${unitId}`);
-  await expect(token).toHaveCount(1);
-  await expect(token).toHaveAttribute(
-    'data-token-map-position',
-    hexText(plan.from),
-  );
-  await expect(token).not.toHaveAttribute(
-    'data-token-map-position',
-    hexText(plan.to),
-  );
 }
 
 function parseHex(text: string | null): Hex {
@@ -1320,25 +1320,242 @@ function hexDistance(a: Hex, b: Hex): number {
   return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
 }
 
+/** Both seats with their own units, in the order initiative set. */
+async function seatsInOrder(
+  fixture: IFixture,
+): Promise<{ readonly first: ISeatView; readonly second: ISeatView }> {
+  // Token sides are absolute: the host's unit is `side player` and the
+  // guest's `side opponent` on every page.
+  const host: ISeatView = {
+    page: fixture.hostPage,
+    tap: fixture.hostTap,
+    unitId: await unitIdOnSide(fixture.hostPage, 'player'),
+  };
+  const guest: ISeatView = {
+    page: fixture.guestPage,
+    tap: fixture.guestTap,
+    unitId: await unitIdOnSide(fixture.guestPage, 'opponent'),
+  };
+  return fixture.first === 'host'
+    ? { first: host, second: guest }
+    : { first: guest, second: host };
+}
+
 /**
- * Issues one real `GoProne` intent through the actor page's own socket.
- * The engine answers it with `MovementDeclared` (sealed to the actor
- * until the phase finalizes) plus `MovementLocked` (public). Used by
- * the rows whose clauses never read a board position (E2E-22/26/27).
+ * Pass every remaining movement activation, lock movement, and wait for
+ * Shooting on both seats with the first seat's activation live.
  */
-function declareSealedChoice(tap: IWireTap, unitId: string): void {
-  const identity = tap.identity;
-  if (identity === null) {
-    throw new Error('No envelope identity was observed on this page socket');
+async function advanceToShooting(fixture: IFixture): Promise<void> {
+  await passActivations(fixture.hostPage, fixture.guestPage);
+  await advancePhase(fixture.hostPage, fixture.guestPage);
+  for (const page of [fixture.hostPage, fixture.guestPage]) {
+    await expect(page.getByTestId('phase-name')).toHaveText('Shooting', {
+      timeout: 30_000,
+    });
   }
-  tap.send({
-    kind: 'Intent',
-    matchId: identity.matchId,
-    ts: new Date().toISOString(),
-    playerId: identity.playerId,
-    intentId: `privacy-pack-${crypto.randomUUID()}`,
-    intent: { kind: 'GoProne', unitId },
-  });
+  const firstPage =
+    fixture.first === 'host' ? fixture.hostPage : fixture.guestPage;
+  await expect(pass(firstPage)).toBeEnabled({ timeout: 20_000 });
+}
+
+/**
+ * The shooter aims one ready mount from its weapon wheel at `target`'s
+ * unit (the 1v1's only reachable target) and fires, as a player does.
+ * Returns the committed declaration from the shooter's own delivery after
+ * proving it names this shooter, this target and the chosen mount as
+ * concrete weapon ids, never the "all available shots" token.
+ */
+async function declareShot(
+  shooter: ISeatView,
+  target: ISeatView,
+): Promise<IShot> {
+  await expect(pass(shooter.page)).toBeEnabled({ timeout: 20_000 });
+  const aim = await aimWheelAtFirstTarget(shooter.page);
+  expect(aim.targetId).toBe(target.unitId);
+  await aim.fire.click();
+  const declaration = await awaitDeclarationOf(
+    shooter.tap,
+    ATTACK_DECLARED,
+    shooter.unitId,
+  );
+  const payload = objectField(declaration, 'payload');
+  if (payload === null) throw new Error('Attack declaration had no payload');
+  expect(stringField(payload, 'attackerId')).toBe(shooter.unitId);
+  expect(stringField(payload, 'targetId')).toBe(target.unitId);
+  const weapons = payload['weapons'];
+  if (
+    !Array.isArray(weapons) ||
+    !weapons.every((weapon): weapon is string => typeof weapon === 'string')
+  ) {
+    throw new Error('Attack declaration named no weapon ids');
+  }
+  expect(weapons.length).toBeGreaterThan(0);
+  expect(weapons).toContain(aim.id);
+  expect(weapons).not.toContain(ALL_AVAILABLE_WEAPONS);
+  return {
+    declaration,
+    id: eventId(declaration),
+    attackerId: shooter.unitId,
+    targetId: target.unitId,
+    weapons,
+  };
+}
+
+/**
+ * The first seat fires a real shot at the second seat's unit; the second
+ * seat holds nothing of it while its own activation is pending, then
+ * receives the committed declaration once it passes - the last lock of
+ * the phase, which appends `AttacksRevealed`. `whileSealed` runs inside
+ * the sealed window for row-specific evidence. Returns the shot.
+ */
+async function proveShotSealedUntilPass(
+  shooter: ISeatView,
+  viewer: ISeatView,
+  whileSealed?: (shot: IShot) => Promise<void>,
+): Promise<IShot> {
+  const locksBefore = frameCountOfType(viewer.tap, ATTACK_LOCKED);
+  const shot = await declareShot(shooter, viewer);
+  // The shooter's public lock is what hands the viewer its activation.
+  await expect
+    .poll(() => frameCountOfType(viewer.tap, ATTACK_LOCKED), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(locksBefore);
+  await expectShotWithheld(viewer, shot);
+  if (whileSealed) await whileSealed(shot);
+  // Still sealed after the row's own evidence: only the viewer's pass
+  // closes the volley.
+  expect(countEventId(viewer.tap.frames, shot.id)).toBe(0);
+  expect(shotTraces(viewer.tap.frames, shot)).toEqual([]);
+  await passActivation(viewer.page);
+  await expectShotRevealed(viewer, shot);
+  return shot;
+}
+
+/**
+ * After the hold, the viewer's wire carries neither the declaration (by
+ * id or by type) nor its shooter, target or weapons; its delivery is one
+ * contiguous run; its rendered board shows no shot result and its battle
+ * history no declared attack; and it still holds its own activation.
+ */
+async function expectShotWithheld(
+  viewer: ISeatView,
+  shot: IShot,
+): Promise<void> {
+  await viewer.page.waitForTimeout(WITHHOLD_HOLD_MS);
+  expect(countEventId(viewer.tap.frames, shot.id)).toBe(0);
+  expect(frameCountOfType(viewer.tap, ATTACK_DECLARED)).toBe(0);
+  expect(shotTraces(viewer.tap.frames, shot)).toEqual([]);
+  expectGaplessDelivery(viewer.tap);
+  await expect(
+    viewer.page.getByLabel('Shooting results', { exact: true }),
+  ).toHaveCount(0);
+  await expectHistoryLacks(viewer.page, ATTACK_HISTORY_TEXT);
+  await expect(pass(viewer.page)).toBeEnabled();
+}
+
+/**
+ * The authorized reveal: (a) the viewer receives the declaration exactly
+ * once; (b) it is the COMMITTED event, byte-identical to the shooter's
+ * live copy; (c) it rides the viewer's own gapless delivery stream; and
+ * the viewer's history now shows it, while no shot has resolved yet.
+ */
+async function expectShotRevealed(
+  viewer: ISeatView,
+  shot: IShot,
+): Promise<void> {
+  await expect
+    .poll(() => countEventId(viewer.tap.frames, shot.id), { timeout: 30_000 })
+    .toBe(1);
+  // `expect.poll` stops at its first success, so the exactly-once half
+  // is a real wait followed by a re-read.
+  await viewer.page.waitForTimeout(WITHHOLD_HOLD_MS);
+  expect(countEventId(viewer.tap.frames, shot.id)).toBe(1);
+  expect(payloadOfEventId(viewer.tap.frames, shot.id)).toEqual(
+    payloadOfEvent(shot.declaration),
+  );
+  expect(frameCountOfType(viewer.tap, ATTACKS_REVEALED)).toBeGreaterThan(0);
+  expectGaplessDelivery(viewer.tap);
+  await expectHistoryHas(viewer.page, ATTACK_HISTORY_TEXT);
+  expect(resolutionIdsOf(viewer.tap.frames, shot)).toEqual([]);
+}
+
+/**
+ * Lock shooting. Before the close neither seat holds a result; after it
+ * every given shot has resolved on both wires and both boards show the
+ * shooting results, outside the Shooting phase.
+ */
+async function closeShooting(
+  fixture: IFixture,
+  shots: readonly IShot[],
+): Promise<void> {
+  const seats = [
+    { page: fixture.hostPage, tap: fixture.hostTap },
+    { page: fixture.guestPage, tap: fixture.guestTap },
+  ];
+  for (const { page, tap } of seats) {
+    await expect(battleAdvance(page)).toContainText('Lock shooting');
+    await expect(
+      page.getByLabel('Shooting results', { exact: true }),
+    ).toHaveCount(0);
+    expect(frameCountOfType(tap, ATTACK_RESOLVED)).toBe(0);
+  }
+  await advancePhase(fixture.hostPage, fixture.guestPage);
+  for (const { page, tap } of seats) {
+    await expect(page.getByTestId('phase-name')).not.toHaveText('Shooting', {
+      timeout: 30_000,
+    });
+    await reviewShots(page);
+    for (const shot of shots) {
+      await expect
+        .poll(() => resolutionIdsOf(tap.frames, shot).length, {
+          timeout: 30_000,
+        })
+        .toBeGreaterThan(0);
+    }
+  }
+}
+
+/** The battle history finds at least one row containing `text`. */
+async function expectHistoryHas(page: Page, text: string): Promise<void> {
+  await searchHistory(page, text, (count) =>
+    expect(count).toHaveText(/^(1 Match|\d+ Matches|\d+ of \d+)$/),
+  );
+}
+
+/** The battle history finds no row containing `text` anywhere. */
+async function expectHistoryLacks(page: Page, text: string): Promise<void> {
+  await searchHistory(page, text, (count) =>
+    expect(count).toHaveText('No Matches'),
+  );
+}
+
+/**
+ * Search the whole battle history (the search counts rows the windowed
+ * list has not mounted), check the count, then leave the log as found.
+ * The shared battle keeps the history button in its battle menu, so the
+ * menu opens first when the button is folded away.
+ */
+async function searchHistory(
+  page: Page,
+  text: string,
+  check: (count: Locator) => Promise<void>,
+): Promise<void> {
+  const toggle = page.getByTestId('event-log-toggle');
+  const search = page.getByTestId('event-log-search');
+  const opened = !(await search.isVisible());
+  if (opened) {
+    if (!(await toggle.isVisible())) await battleMenu(page).click();
+    await toggle.click();
+  }
+  await expect(search).toBeVisible();
+  await search.fill(text);
+  await check(page.getByTestId('event-log-search-count'));
+  await search.fill('');
+  if (!opened) return;
+  await search.press('Escape');
+  await expect(search).toBeHidden();
+  if (await battlePanel(page).isVisible()) await closeBattlePanel(page);
 }
 
 /** Reads the id of one rendered token on `side` from this page's board. */
@@ -1360,8 +1577,7 @@ async function unitIdOnSide(page: Page, side: Side): Promise<string> {
 }
 
 // ---------------------------------------------------------------------------
-// Fixture (helpers copied from e2e/gm-two-player-exactly-once.pack.spec.ts;
-// consolidating the tactical packs onto one module is its own seam)
+// Fixture (lobby and turn driving from ./helpers/gmTwoPlayerMatchFlow)
 // ---------------------------------------------------------------------------
 
 async function openPrivacyFixture(
@@ -1369,6 +1585,7 @@ async function openPrivacyFixture(
   request: APIRequestContext,
   label: string,
   mapRadius: number = DEFAULT_MAP_RADIUS,
+  first: Seat = 'host',
 ): Promise<IFixture> {
   const identities: string[] = [];
   let match: Match | null = null;
@@ -1439,17 +1656,10 @@ async function openPrivacyFixture(
     await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
       timeout: 60_000,
     });
-    await advancePhase(hostPage, guestPage);
-    await expect(hostPage.getByTestId('phase-name')).toContainText(
-      /Movement/i,
-      {
-        timeout: 30_000,
-      },
-    );
-    await expect(guestPage.getByTestId('phase-name')).toContainText(
-      /Movement/i,
-      { timeout: 30_000 },
-    );
+    // The initiative winner puts `first` first; the helper's first page
+    // parameter is the seat it puts first.
+    if (first === 'host') await advanceToMovement(hostPage, guestPage);
+    else await advanceToMovement(guestPage, hostPage);
     if (!match || !hostToken) {
       throw new Error('Privacy fixture launched without a seated match token');
     }
@@ -1460,6 +1670,7 @@ async function openPrivacyFixture(
       guestTap,
       matchId: match.matchId,
       mapRadius,
+      first,
       hostToken,
       guestToken,
       cleanup: async () => {
@@ -1526,35 +1737,6 @@ async function tapWire(page: Page): Promise<IWireTap> {
   };
 }
 
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<Identity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as Identity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
-
-async function openContextPage(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
-}
-
 async function connectLobby(page: Page, password: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
     {
@@ -1572,37 +1754,6 @@ async function connectLobby(page: Page, password: string): Promise<void> {
     ),
     page.getByRole('button', { name: 'Connect to lobby' }).click(),
   ]);
-}
-
-async function markReady(page: Page, slotId: string): Promise<void> {
-  const row = page.locator(`[data-slot-id="${slotId}"]`);
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
-}
-
-async function advancePhase(...pages: readonly Page[]): Promise<void> {
-  let activeIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        for (let index = 0; index < pages.length; index += 1) {
-          const page = pages[index];
-          if (!page) continue;
-          const control = page.getByTestId('advance-phase-button');
-          if ((await control.count()) === 1 && (await control.isEnabled())) {
-            activeIndex = index;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true);
-  const activePage = pages[activeIndex];
-  if (!activePage) throw new Error('No player can advance the phase');
-  await activePage.getByTestId('advance-phase-button').click();
 }
 
 async function readToken(
@@ -1658,12 +1809,6 @@ function isRecord(value: unknown): value is WireFrame {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function runId(): string {
-  const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
-  return value;
-}
-
 /** True when the body is the transport {error} shape and nothing else. */
 function errorOnly(value: unknown): boolean {
   if (!isRecord(value)) return false;
@@ -1679,7 +1824,7 @@ function matchDurableCounts(matchId: string): {
   readonly outbox: number;
 } {
   const reader = openSqliteEvidenceReader(
-    path.resolve('.sisyphus/e2e-runtime', runId(), 'multiplayer-matches.db'),
+    path.resolve('.sisyphus/e2e-runtime', e2eRunId(), 'multiplayer-matches.db'),
   );
   try {
     const one = (table: string): number =>

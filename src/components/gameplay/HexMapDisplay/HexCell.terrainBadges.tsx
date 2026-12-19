@@ -19,6 +19,7 @@ import {
 } from '@/utils/gameplay/tacticalMapProjection';
 
 import {
+  formatElevationLabel,
   formatTerrainFeatureReferenceLabel,
   terrainFeatureLevelsAttribute,
 } from './HexCell.labels';
@@ -47,7 +48,7 @@ const ELEVATION_TAB = {
  * top is only 26.3 units deep, so the tab centres over the upper half and
  * the inscription tucks inside the front edge.
  */
-const TABLETOP_ELEVATION_TAB_DY = -20;
+const LOWER_ELEVATION_TAB_DY = -20;
 const TABLETOP_INSCRIPTION_DY = 12;
 /** Terrain inscription: a small legend line above the lower hex edge. */
 const TERRAIN_INSCRIPTION = {
@@ -173,7 +174,9 @@ export function ElevationBadge({
   y,
   hex,
   elevation,
-  label,
+  label: absoluteLabel,
+  origin,
+  belowBlocker,
   projectionMode,
   projectionIntent,
   projectionStatus,
@@ -184,6 +187,8 @@ export function ElevationBadge({
   readonly hex: IHexCoordinate;
   readonly elevation: number;
   readonly label: string;
+  readonly origin?: number;
+  readonly belowBlocker?: boolean;
   readonly projectionMode: MapProjectionMode;
 } & TerrainElevationProjectionMetadata): React.ReactElement {
   const sourceReferencesAttribute =
@@ -195,13 +200,19 @@ export function ElevationBadge({
     projectionStatus,
     sourceReferences,
   });
-  const title = `Elevation ${label} (level ${elevation}); ${projectionContext}`;
+  const delta = elevation - (origin ?? 0);
+  const label = formatElevationLabel(delta);
+  const reference =
+    origin === undefined ? '' : `change ${label} from level ${origin}; `;
+  const title = `Elevation ${absoluteLabel} (level ${elevation}); ${reference}${projectionContext}`;
   const elevationSign =
-    elevation > 0 ? 'positive' : elevation < 0 ? 'negative' : 'zero';
+    delta > 0 ? 'positive' : delta < 0 ? 'negative' : 'zero';
   const tabWidth = ELEVATION_TAB.pad + label.length * ELEVATION_TAB.charWidth;
   const tabletop = projectionMode === 'tabletop';
   const tabX = tabletop ? x - tabWidth / 2 : x + ELEVATION_TAB.dx;
-  const tabY = y + (tabletop ? TABLETOP_ELEVATION_TAB_DY : ELEVATION_TAB.dy);
+  // A line-of-sight blocker occupies the upper edge in either projection.
+  const tabY =
+    y + (tabletop || belowBlocker ? LOWER_ELEVATION_TAB_DY : ELEVATION_TAB.dy);
   return (
     <g
       pointerEvents="none"
@@ -210,6 +221,7 @@ export function ElevationBadge({
       aria-label={title}
       data-elevation-label={label}
       data-elevation-value={elevation}
+      data-elevation-delta={origin === undefined ? undefined : delta}
       data-elevation-sign={elevationSign}
       data-projection-mode={projectionMode}
       data-tactical-projection-source={SHARED_TACTICAL_PROJECTION_SOURCE}
@@ -232,7 +244,7 @@ export function ElevationBadge({
       />
       <path
         d={
-          elevation > 0
+          delta > 0
             ? `M${tabX + 2.5},${tabY + 8.5} L${tabX + 5.25},${tabY + 3.5} L${tabX + 8},${tabY + 8.5} Z`
             : `M${tabX + 2.5},${tabY + 3.5} L${tabX + 5.25},${tabY + 8.5} L${tabX + 8},${tabY + 3.5} Z`
         }

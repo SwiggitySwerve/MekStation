@@ -12,7 +12,7 @@
  *
  *  - The camera action handlers must keep stable identities across
  *    pan/zoom state changes. Identity churn re-fired downstream
- *    effects (lens applicator, hotkey re-attach) and defeated the
+ *    effects (map integration, hotkey re-attach) and defeated the
  *    HexCell memo chain on every camera event.
  */
 

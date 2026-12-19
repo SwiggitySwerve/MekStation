@@ -1,5 +1,10 @@
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 
+import {
+  replayMarkerPosition,
+  type IReplayMarkerScale,
+} from './replayMarkerScale';
+
 export type PhaseMarkerKind = 'turn' | 'phase';
 
 export interface PhaseMarker {
@@ -20,25 +25,15 @@ export const PHASE_LABEL: Readonly<Record<GamePhase, string>> = {
   [GamePhase.End]: 'End',
 };
 
-function resolveMarkerPosition(
-  sequence: number,
-  minSequence: number,
-  denom: number,
-): number {
-  const position = (sequence - minSequence) / denom;
-  return Math.max(0, Math.min(1, position));
-}
-
 function toMarker(
   event: IGameEvent,
   kind: PhaseMarkerKind,
-  minSequence: number,
-  denom: number,
+  scale: IReplayMarkerScale,
 ): PhaseMarker {
   return {
     id: event.id,
     sequence: event.sequence,
-    position: resolveMarkerPosition(event.sequence, minSequence, denom),
+    position: replayMarkerPosition(event.sequence, scale),
     turn: event.turn,
     phase: event.phase,
     kind,
@@ -59,11 +54,11 @@ export function derivePhaseChangeMarkers(
   events: readonly IGameEvent[],
   minSequence: number,
   maxSequence: number,
+  positions?: ReadonlyMap<number, number>,
 ): readonly PhaseMarker[] {
   if (events.length === 0) return [];
 
-  const range = maxSequence - minSequence;
-  const denom = range > 0 ? range : 1;
+  const scale = { minSequence, maxSequence, positions };
 
   const hasExplicitPhaseChanges = events.some(
     (event) => event.type === GameEventType.PhaseChanged,
@@ -72,9 +67,9 @@ export function derivePhaseChangeMarkers(
     const out: PhaseMarker[] = [];
     for (const event of events) {
       if (event.type === GameEventType.TurnStarted) {
-        out.push(toMarker(event, 'turn', minSequence, denom));
+        out.push(toMarker(event, 'turn', scale));
       } else if (event.type === GameEventType.PhaseChanged) {
-        out.push(toMarker(event, 'phase', minSequence, denom));
+        out.push(toMarker(event, 'phase', scale));
       }
     }
     return out;
@@ -89,7 +84,7 @@ export function derivePhaseChangeMarkers(
 
   for (const event of events) {
     if (event.type === GameEventType.TurnStarted) {
-      out.push(toMarker(event, 'turn', minSequence, denom));
+      out.push(toMarker(event, 'turn', scale));
       lastTurn = event.turn;
       lastPhase = event.phase;
       continue;
@@ -100,9 +95,7 @@ export function derivePhaseChangeMarkers(
         event.turn !== lastTurn && (lastTurn > 0 || !hasExplicitTurnStarts);
       const phaseChanged = event.phase !== lastPhase;
       if (turnChanged || phaseChanged) {
-        out.push(
-          toMarker(event, turnChanged ? 'turn' : 'phase', minSequence, denom),
-        );
+        out.push(toMarker(event, turnChanged ? 'turn' : 'phase', scale));
       }
     }
 

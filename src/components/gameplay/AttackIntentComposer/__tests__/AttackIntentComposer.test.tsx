@@ -15,7 +15,6 @@
  * (single lock, primary-first groups) — here `commitComposedVolley` no-ops
  * without an interactive session, which is exactly the zero-commit check.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -27,6 +26,7 @@ import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { deriveTargetArcUnderIntent } from '@/stores/useGameplayStore.attackIntent.derive';
 import {
+  GameEventType,
   Facing,
   FiringArc,
   GameSide,
@@ -42,6 +42,9 @@ import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
 import type { IAttackComposerContext } from '../composer.types';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
+import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
+import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 
 // =============================================================================
@@ -198,6 +201,35 @@ describe('AttackIntentComposer', () => {
   beforeEach(() => {
     useGameplayStore.getState().reset();
     useGameplayStore.getState().clearAttackIntent();
+  });
+
+  it('explains a refused volley until the current shooter edits the draft', () => {
+    const original = context({ session: { ...makeSession(), events: [] } });
+    const { rerender } = render(<AttackIntentComposer context={original} />);
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+    fireEvent.click(screen.getByTestId('volley-fire-button'));
+    const rejected = {
+      ...original,
+      session: {
+        ...original.session!,
+        events: [
+          {
+            id: 'refused',
+            type: GameEventType.AttackInvalid,
+            payload: { attackerId: 'a1', targetId: 't1', reason: 'OutOfRange' },
+          },
+        ],
+      } as unknown as IGameSession,
+    };
+    rerender(<AttackIntentComposer context={rejected} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/out of range/i);
+    expect(screen.getByTestId('weapon-toggle-laser-1')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('renders nothing when inactive', () => {
@@ -387,6 +419,56 @@ describe('AttackIntentComposer', () => {
     expect(
       screen.getByTestId('weapon-blocked-reason-short-reach'),
     ).toHaveTextContent('out of range');
+  });
+
+  // @spec openspec/specs/tactical-attack-intent/spec.md (Target Assignment with Primary/Secondary Surfacing; Weapon Palette Legality at Source)
+  describe('before a target is focused', () => {
+    const weapons = [
+      weapon('operable'),
+      weapon('short-reach', { ranges: { short: 1, medium: 1, long: 1 } }),
+    ];
+
+    it('gives one instruction to pick a target instead of a per-weapon error', () => {
+      render(<AttackIntentComposer context={context({ weapons })} />);
+
+      const hints = screen.getAllByTestId('attack-weapon-palette-target-hint');
+      expect(hints).toHaveLength(1);
+      expect(hints[0]).toHaveTextContent(
+        'Select an enemy on the map to assign weapons.',
+      );
+      for (const id of ['operable', 'short-reach']) {
+        expect(screen.queryByTestId(`weapon-blocked-reason-${id}`)).toBeNull();
+        const row = screen.getByTestId(`weapon-palette-row-${id}`);
+        expect(
+          row.querySelector('[data-weapon-blocked-glyph="true"]'),
+        ).toBeNull();
+        const toggle = screen.getByTestId(`weapon-toggle-${id}`);
+        expect(toggle).toBeDisabled();
+        expect(toggle).not.toHaveAttribute('data-weapon-blocked');
+        expect(toggle.getAttribute('aria-label')).not.toMatch(/blocked/i);
+        expect(toggle).toHaveAccessibleDescription(
+          'Select an enemy on the map to assign weapons.',
+        );
+      }
+      expect(screen.getByTestId('weapon-stats-operable')).toBeInTheDocument();
+    });
+
+    it('drops the instruction and shows genuine reasons once a target is focused', () => {
+      render(<AttackIntentComposer context={context({ weapons })} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+
+      expect(
+        screen.queryByTestId('attack-weapon-palette-target-hint'),
+      ).toBeNull();
+      expect(screen.getByTestId('weapon-toggle-operable')).toBeEnabled();
+      expect(
+        screen.getByTestId('weapon-blocked-reason-short-reach'),
+      ).toHaveTextContent('out of range');
+      expect(screen.getByTestId('weapon-toggle-short-reach')).toHaveAttribute(
+        'data-weapon-blocked',
+        'true',
+      );
+    });
   });
 
   it('TWIST UNLOCKS ARC LIVE: twist re-gates a blocked row, un-twist restores (D7)', () => {
@@ -691,11 +773,11 @@ describe('AttackIntentComposer', () => {
     it('lays out one desktop row with the weapon list as the only scroll region', () => {
       render(<AttackIntentComposer context={context()} />);
       const root = screen.getByTestId('attack-intent-composer');
-      expect(root.className).toMatch(/lg:grid-cols-/);
+      expect(root.className).toMatch(/lg:@min-\[36rem\]:grid-cols-/);
       expect(root.className).not.toMatch(/(^|\s)flex-wrap(\s|$)/);
       const list = screen.getByTestId('attack-weapon-palette-list');
       expect(list.className).toMatch(/overflow-y-auto/);
-      expect(list.className).toMatch(/lg:max-h-/);
+      expect(list.className).toMatch(/lg:@min-\[36rem\]:max-h-/);
       // Twist sits in the weapons header instead of taking its own column.
       expect(
         within(screen.getByTestId('attack-weapons-section')).getByTestId(
@@ -724,6 +806,131 @@ describe('AttackIntentComposer', () => {
       expect(
         fire.compareDocumentPosition(hold) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+    });
+
+    // @spec openspec/specs/tactical-attack-intent/spec.md (Volley Resolver and Explicit Fire)
+    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md (Act from the compact layout; Expand a desktop battle)
+    describe('compact commit footer', () => {
+      function renderInCommitHost(ctx: IAttackComposerContext) {
+        const commit = document.createElement('div');
+        document.body.appendChild(commit);
+        const surface = { commit } as unknown as React.ContextType<
+          typeof BattleSurface
+        >;
+        const result = render(
+          <BattleSurface.Provider value={surface}>
+            <AttackIntentComposer context={ctx} />
+          </BattleSurface.Provider>,
+        );
+        return { commit, ...result };
+      }
+
+      afterEach(() => {
+        document.body.innerHTML = '';
+      });
+
+      it('states the weapons, target and projected heat beside Fire', () => {
+        const { commit } = renderInCommitHost(
+          context({
+            weapons: [weapon('hot-gun', { heat: 25 }), weapon('laser-2')],
+            heatDissipation: 0,
+          }),
+        );
+        act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+        fireEvent.click(screen.getByTestId('weapon-toggle-hot-gun'));
+
+        const summary = within(commit).getByTestId('volley-commit-summary');
+        expect(summary).toHaveTextContent('1 weapon → Enemy One');
+        const heat = within(commit).getByTestId('volley-commit-heat');
+        expect(heat).toHaveTextContent(
+          `Heat ${screen.getByTestId('ledger-projected-heat').lastChild!.textContent}`,
+        );
+        expect(heat).toHaveAttribute('data-heat-state', 'risk');
+        expect(within(commit).getByTestId('volley-fire-button')).toBeEnabled();
+      });
+
+      it('marks the heat threshold with the chip glyph and words, not colour alone', () => {
+        const { commit } = renderInCommitHost(
+          context({
+            weapons: [weapon('hot-gun', { heat: 25 })],
+            heatDissipation: 0,
+          }),
+        );
+        act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+        const heat = within(commit).getByTestId('volley-commit-heat');
+        expect(heat).toHaveAttribute('data-heat-state', 'safe');
+        expect(heat.querySelector('[data-icon-name]')).toBeNull();
+        expect(heat).toHaveTextContent(/^Heat \d+, below thresholds$/);
+
+        fireEvent.click(screen.getByTestId('weapon-toggle-hot-gun'));
+        expect(heat).toHaveAttribute('data-heat-state', 'risk');
+        // The same glyph the ledger's worst chip shows.
+        const chipGlyph = screen
+          .getByTestId('ledger-chip-shutdown')
+          .querySelector('[data-icon-name]')!
+          .getAttribute('data-icon-name');
+        expect(
+          heat
+            .querySelector('[data-icon-name]')
+            ?.getAttribute('data-icon-name'),
+        ).toBe(chipGlyph);
+        expect(heat).toHaveTextContent(/^Heat \d+, threshold roll$/);
+      });
+
+      it('counts every assigned target and names the primary', () => {
+        const { commit } = renderInCommitHost(context());
+        act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+        fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+        act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+        fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+        expect(
+          within(commit).getByTestId('volley-commit-summary'),
+        ).toHaveTextContent('2 weapons → Enemy One +1');
+      });
+
+      it('keeps the blocked reason beside the disabled Fire', () => {
+        const { commit } = renderInCommitHost(context());
+        act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+        expect(
+          within(commit).getByTestId('volley-commit-summary'),
+        ).toHaveTextContent('No weapons → Enemy One');
+        const fire = within(commit).getByTestId('volley-fire-button');
+        expect(fire).toBeDisabled();
+        const hint = within(commit).getByTestId('volley-fire-hint');
+        expect(hint).toHaveTextContent(/assign at least one weapon/i);
+        expect(fire).toHaveAttribute('aria-describedby', hint.id);
+        expect(
+          within(commit).getByTestId('volley-hold-fire-button'),
+        ).toBeEnabled();
+      });
+
+      it('leaves the desktop band without a duplicate summary', () => {
+        render(<AttackIntentComposer context={context()} />);
+        expect(screen.queryByTestId('volley-commit-summary')).toBeNull();
+      });
+    });
+
+    it('sizes its columns to its own panel so a narrow desktop panel never overflows', () => {
+      const { container } = render(
+        <AttackIntentComposer context={context()} />,
+      );
+      const root = screen.getByTestId('attack-intent-composer');
+      expect(container.firstElementChild!.className).toMatch(
+        /(^|\s)@container(\s|$)/,
+      );
+      // Desktop columns still need a desktop viewport and a wide panel.
+      expect(root.className).toMatch(/(^|\s)lg:@min-\[36rem\]:grid-cols-/);
+      expect(root.className).not.toMatch(/(^|\s)lg:grid-cols-/);
+      expect(
+        screen.getByTestId('attack-weapon-palette-list').className,
+      ).toMatch(/minmax\(min\(13\.5rem,100%\),1fr\)/);
+      const twist = screen.getByTestId('attack-twist-control');
+      expect(twist.className).toMatch(/(^|\s)flex-wrap(\s|$)/);
+      expect(twist.className).not.toMatch(/(^|\s)flex-none(\s|$)/);
+      for (const option of within(twist).getAllByRole('radio')) {
+        expect(option.className).not.toMatch(/whitespace-nowrap/);
+        expect(option.className).toMatch(/(^|\s)min-w-0(\s|$)/);
+      }
     });
 
     it('marks projected heat with the worst threshold consequence', () => {
@@ -803,5 +1010,352 @@ describe('AttackIntentComposer', () => {
         screen.getByTestId('weapon-toggle-turret-gun'),
       ).toHaveAccessibleName(/^turret-gun \(Turret\)/);
     });
+  });
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+describe('compact shooting on the board', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+    useGameplayStore.getState().clearAttackIntent();
+  });
+  function setup(overrides: Partial<IAttackComposerContext> = {}) {
+    const original = reportedShotContext();
+    const ctx = { ...original, ...overrides };
+    const tokens = Object.entries(ctx.session!.currentState.units).map(
+      ([id, u]) => ({
+        unitId: id,
+        side: id === 'a1' ? GameSide.Player : GameSide.Opponent,
+        position: u.position,
+        unitType: TokenUnitType.Mech,
+        facing: u.facing,
+        isDestroyed: false,
+        visibility: 'visible',
+        name: id,
+      }),
+    ) as unknown as IUnitToken[];
+    const context = { ...ctx, viewerTokens: ctx.viewerTokens ?? tokens };
+    const node = (step: 0 | 1) => (
+      <TabletopProjectionContext.Provider
+        value={createTabletopProjection([{ q: 0, r: 0 }], new Map(), step)}
+      >
+        <AttackIntentComposer context={context} compact />
+      </TabletopProjectionContext.Provider>
+    );
+    const { rerender } = render(node(0));
+    return () => rerender(node(1));
+  }
+  const store = () => useGameplayStore.getState();
+  const grip = () => screen.getByTestId('weapon-wheel-grip');
+  const palette = () => screen.getByTestId('attack-weapon-palette');
+  const current = () => palette().querySelector('[data-current]')!;
+  const mount = (id: string) => screen.getByTestId('weapon-toggle-' + id);
+  function drag(type: string, y: number, pointerId = 4, x = 275) {
+    fireEvent(
+      grip(),
+      Object.assign(
+        new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+        }),
+        { pointerId, isPrimary: true },
+      ),
+    );
+  }
+  it('keeps just the equipped mount in view and retargets the chosen one only after an explicit aim', () => {
+    setup();
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(palette().querySelectorAll('[data-wheel-offset]')).toHaveLength(1);
+    act(() => store().focusAttackTarget('t1'));
+    fireEvent.click(mount('ppc-left'));
+    const one = [{ weaponId: 'ppc-left', targetId: 't1' }];
+    expect(store().attackIntent.assignments).toEqual(one);
+    fireEvent.click(grip());
+    expect(grip()).toHaveAttribute('aria-expanded', 'true');
+    expect(palette().querySelectorAll('[data-wheel-offset]')).toHaveLength(2);
+    fireEvent.click(mount('ppc-right'));
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(current()).toBe(mount('ppc-right'));
+    expect(store().attackIntent.assignments).toEqual(one);
+    expect(store().attackIntent.focusedTargetId).toBeNull();
+    act(() => store().focusAttackTarget('t2'));
+    const split = [...one, { weaponId: 'ppc-right', targetId: 't2' }];
+    expect(store().attackIntent.assignments).toEqual(split);
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual(split);
+    fireEvent.click(grip());
+    fireEvent.click(mount('ppc-right'));
+    act(() => store().focusAttackTarget('t2'));
+    expect(store().attackIntent.assignments).toEqual(split);
+    fireEvent.click(grip());
+    fireEvent.click(mount('ppc-right'));
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([
+      ...one,
+      { weaponId: 'ppc-right', targetId: 't1' },
+    ]);
+    expect(store().attackPlan.selectedWeapons).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('rolls through large loadouts from the closed grip and cannot double-pick on the compatibility click', () => {
+    setup({
+      weapons: Array.from({ length: 9 }, (_, i) =>
+        weapon('gun-' + i, { ranges: { short: 6, medium: 12, long: 18 } }),
+      ),
+    });
+    const before = store().attackIntent;
+    drag('pointerdown', 280);
+    drag('pointermove', 210);
+    expect(grip()).toHaveAttribute('aria-expanded', 'true');
+    expect(palette().querySelectorAll('[data-wheel-offset]')).toHaveLength(5);
+    expect(current()).toBe(mount('gun-2'));
+    expect(store().attackIntent).toBe(before);
+    drag('pointermove', 248);
+    expect(current()).toBe(mount('gun-1'));
+    drag('pointermove', 215, 9);
+    expect(current()).toBe(mount('gun-1'));
+    drag('pointerup', 248);
+    fireEvent.click(grip(), { detail: 1 });
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(current()).toBe(mount('gun-1'));
+    expect(store().attackIntent.assignments).toEqual([]);
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'gun-1', targetId: 't1' },
+    ]);
+  });
+  it('keeps a pointed weapon under the finger until release and leaves the original draft alone during preview', () => {
+    setup({
+      weapons: Array.from({ length: 7 }, (_, i) =>
+        weapon('gun-' + i, { ranges: { short: 6, medium: 12, long: 18 } }),
+      ),
+    });
+    const before = store().attackIntent;
+    drag('pointerdown', 250);
+    drag('pointermove', 214, 4, 190);
+    expect(current()).toBe(mount('gun-6'));
+    expect(current().parentElement).toHaveAttribute('data-wheel-offset', '-1');
+    drag('pointermove', 286, 4, 190);
+    expect(current()).toBe(mount('gun-1'));
+    expect(current().parentElement).toHaveAttribute('data-wheel-offset', '1');
+    expect(store().attackIntent).toBe(before);
+    drag('pointerup', 286, 4, 190);
+    expect(current()).toBe(mount('gun-1'));
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(store().attackIntent.assignments).toEqual([]);
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'gun-1', targetId: 't1' },
+    ]);
+  });
+  it('discards browsing on an outside action or Escape without consuming the outside tap', () => {
+    setup();
+    const before = store().attackIntent;
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' });
+    expect(current()).toBe(mount('ppc-right'));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(current()).toBe(mount('ppc-left'));
+    fireEvent.click(grip());
+    const left = screen.getByTestId('twist-option-left');
+    expect(fireEvent.pointerDown(left)).toBe(true);
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(store().attackIntent).toBe(before);
+    fireEvent.click(left);
+    expect(store().attackIntent.composedTwist).toBe(Facing.Northwest);
+    expect(store().attackIntent.assignments).toEqual([]);
+  });
+  it('keeps a single mount usable without showing an empty wheel when it is dragged', () => {
+    setup({ weapons: [weapon('only')] });
+    expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
+    const only = mount('only');
+    fireEvent.pointerDown(only, { button: 0, pointerId: 8, clientY: 122 });
+    fireEvent.pointerMove(only, { button: 0, pointerId: 8, clientY: 34 });
+    expect(palette()).toHaveAttribute('data-expanded', 'false');
+    fireEvent.pointerUp(only, { button: 0, pointerId: 8, clientY: 34 });
+    fireEvent.keyDown(only, { key: 'ArrowDown' });
+    expect(palette()).toHaveAttribute('data-expanded', 'false');
+    expect(store().attackIntent.assignments).toEqual([]);
+  });
+  it('cancels a drag on lost capture, Escape or pointer cancellation without changing aim, and ignores tiny motions', () => {
+    setup();
+    act(() => store().focusAttackTarget('t1'));
+    const before = store().attackIntent;
+    for (const end of ['pointercancel', 'lostpointercapture', 'Escape']) {
+      drag('pointerdown', 210);
+      drag('pointermove', 174);
+      expect(current()).toBe(mount('ppc-right'));
+      if (end === 'Escape') fireEvent.keyDown(grip(), { key: end });
+      else drag(end, 174);
+      drag('pointerup', 174);
+      expect(current()).toBe(mount('ppc-left'));
+      expect(grip()).toHaveAttribute('aria-expanded', 'false');
+      expect(store().attackIntent).toBe(before);
+    }
+    drag('pointerdown', 230);
+    drag('pointermove', 232);
+    drag('pointerup', 232);
+    fireEvent.click(grip(), { detail: 1 });
+    expect(grip()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(grip(), { key: 'Escape' });
+    expect(grip()).toHaveFocus();
+    expect(store().attackIntent).toBe(before);
+  });
+  it('browses past unavailable weapons with keys, wraps and changes the pending choice without accumulating shots', () => {
+    setup({
+      weapons: Array.from({ length: 8 }, (_, i) =>
+        weapon('gun-' + i, {
+          destroyed: i === 1,
+          ranges: { short: 6, medium: 12, long: 18 },
+        }),
+      ),
+    });
+    grip().focus();
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' });
+    expect(current()).toBe(mount('gun-2'));
+    expect(mount('gun-1')).toBeDisabled();
+    fireEvent.keyDown(grip(), { key: 'End' });
+    expect(current()).toBe(mount('gun-7'));
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' });
+    expect(current()).toBe(mount('gun-0'));
+    fireEvent.keyDown(grip(), { key: 'ArrowUp' });
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    expect(grip()).toHaveFocus();
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(grip());
+    fireEvent.click(mount('gun-6'));
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'gun-6', targetId: 't1' },
+    ]);
+  });
+  it('can choose a weapon blocked against the old target, never assigning it to an illegal destination', () => {
+    setup({
+      weapons: [
+        weapon('long'),
+        weapon('close', { ranges: { short: 1, medium: 2, long: 3 } }),
+      ],
+    });
+    act(() => store().focusAttackTarget('t1'));
+    fireEvent.click(grip());
+    expect(mount('close')).toBeEnabled();
+    fireEvent.click(mount('close'));
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([]);
+    expect(mount('close')).toBeDisabled();
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+  });
+  it('locks exactly left, straight or right relative to the legs, through aim and board rotation', () => {
+    const rotate = setup();
+    const arc = screen.getByRole('radiogroup', { name: 'Torso twist' });
+    const buttons = within(arc).getAllByRole('radio');
+    expect(buttons).toHaveLength(3);
+    expect(buttons[1]).toHaveAttribute('aria-checked', 'true');
+    expect(
+      buttons.map((b) => b.querySelector('svg')?.getAttribute('data-facing')),
+    ).toEqual(['5', '0', '1']);
+    fireEvent.click(buttons[0]);
+    expect(store().attackIntent.composedTwist).toBe(Facing.Northwest);
+    expect(buttons[0]).toHaveAttribute('aria-checked', 'true');
+    act(() => store().focusAttackTarget('t1'));
+    rotate();
+    expect(buttons[0].querySelector('svg')).toHaveAttribute('data-step', '1');
+    expect(store().attackIntent.composedTwist).toBe(Facing.Northwest);
+    fireEvent.keyDown(buttons[0], { key: 'ArrowRight' });
+    expect(store().attackIntent.composedTwist).toBeNull();
+    expect(buttons[1]).toHaveFocus();
+    fireEvent.click(buttons[2]);
+    expect(store().attackIntent.composedTwist).toBe(Facing.Northeast);
+    expect(store().attackPlan.selectedWeapons).toEqual([]);
+  });
+  it('stages two weapons before choosing an enemy and uses the real forecast without declaring', () => {
+    setup();
+    const first = screen.getByTestId('weapon-toggle-ppc-left');
+    expect(first).toBeEnabled();
+    fireEvent.click(first);
+    fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
+    const second = screen.getByTestId('weapon-toggle-ppc-right');
+    fireEvent.click(second);
+    expect(store().attackIntent.assignments).toHaveLength(0);
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'ppc-left', targetId: 't1' },
+      { weaponId: 'ppc-right', targetId: 't1' },
+    ]);
+    expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
+    expect(screen.getByTestId('weapon-forecast-ppc-right')).toHaveTextContent(
+      /TN \d+/,
+    );
+    expect(screen.getByTestId('compact-shot-stats')).toHaveTextContent('PPC');
+    expect(store().attackPlan.selectedWeapons).toEqual([]);
+    fireEvent.click(screen.getByTestId('weapon-toggle-ppc-right'));
+    expect(store().attackIntent.assignments).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('queues the next ready mount on the same enemy and removes the last shot without changing focus', () => {
+    const c = reportedShotContext();
+    const [first, second] = c.weapons;
+    setup({
+      weapons: [
+        first,
+        weapon('spent', { firedThisTurn: true }),
+        weapon('out', { ranges: { short: 1, medium: 2, long: 3 } }),
+        second,
+      ],
+    });
+    act(() => store().focusAttackTarget('t1'));
+    const add = screen.getByTestId('compact-add-shot');
+    fireEvent.click(add);
+    expect(store().attackIntent.assignments).toEqual([
+      { targetId: 't1', weaponId: first.id },
+    ]);
+    fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
+    expect(screen.getByTestId('weapon-toggle-spent')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
+    expect(add).toHaveAttribute('data-weapon-id', second.id);
+    fireEvent.click(add);
+    expect(store().attackIntent.assignments).toHaveLength(2);
+    expect(screen.queryByTestId('compact-add-shot')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last shot' }));
+    expect(store().attackIntent.focusedTargetId).toBe('t1');
+    expect(store().attackIntent.assignments).toEqual([
+      { targetId: 't1', weaponId: first.id },
+    ]);
+    expect(screen.getByTestId('compact-add-shot')).toHaveAttribute(
+      'data-weapon-id',
+      second.id,
+    );
+    expect(store().attackPlan.selectedWeapons).toEqual([]);
+  });
+  it('leaves a blocked weapon out of the volley and a prone shooter has no torso switch', () => {
+    const c = reportedShotContext();
+    setup({
+      unit: { ...c.unit!, prone: true },
+      weapons: [weapon('out', { ranges: { short: 1, medium: 2, long: 3 } })],
+    });
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Torso twist' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByTestId('weapon-toggle-out'));
+    act(() => store().focusAttackTarget('t1'));
+    expect(store().attackIntent.assignments).toHaveLength(0);
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+  });
+  it('keeps target-first firing, can change mode without a select popup, and explains a blocked trajectory', () => {
+    setup({ weapons: [weapon('lrm-5', { name: 'LRM 5' })] });
+    act(() => store().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-lrm-5'));
+    expect(store().attackIntent.assignments[0]?.targetId).toBe('t1');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    const mode = screen.getByRole('button', { name: /LRM 5 fire mode/i });
+    fireEvent.click(mode);
+    expect(store().attackIntent.assignments[0]?.mode).toBe('Indirect');
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+    expect(screen.getByTestId('weapon-blocked-reason-lrm-5')).toBeVisible();
+    fireEvent.click(mode);
+    expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
   });
 });

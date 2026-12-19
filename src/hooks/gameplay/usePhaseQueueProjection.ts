@@ -17,12 +17,13 @@
  * - Returns a stable empty projection when `session` is null so consumers
  *   don't need null-checks on every render.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/game-session-management/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  *   "Tactical Phase Queue Projection" ADDED requirement
  */
 
 import { useMemo } from 'react';
 
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 import type { UnitId } from '@/types/gameplay/TacticalShellInterfaces';
 
@@ -31,12 +32,13 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GamePhase,
   GameSide,
-  LockState,
+  GameStatus,
 } from '@/types/gameplay/GameSessionCoreTypes';
-import {
-  getActivePhaseUnitId,
-  getPhaseActivationOrder,
-} from '@/utils/gameplay/gameSession';
+import { alternatingOrder } from '@/utils/gameplay/alternatingOrder';
+import { getPhaseActivationOrder } from '@/utils/gameplay/gameSession';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+
+import { hasPhaseQueue, projectActiveUnitId } from './phaseQueueProjection';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -80,30 +82,6 @@ export interface IPhaseQueueProjection {
   readonly blockers: readonly IPhaseBlocker[];
 }
 
-// ---------------------------------------------------------------------------
-// Phase → missing action label
-// ---------------------------------------------------------------------------
-
-/** Human-readable "missing action" label per phase. */
-// ---------------------------------------------------------------------------
-// Phases that require per-unit actions (alternating-activation phases)
-// ---------------------------------------------------------------------------
-
-const ALTERNATING_PHASES = new Set<GamePhase>([
-  GamePhase.Movement,
-  GamePhase.WeaponAttack,
-  GamePhase.PhysicalAttack,
-]);
-
-function isActivationComplete(lockState: LockState): boolean {
-  return (
-    lockState === LockState.Locked ||
-    lockState === LockState.Revealed ||
-    lockState === LockState.Resolved
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Empty fallback (returned when no session is loaded)
 // ---------------------------------------------------------------------------
 
@@ -130,8 +108,10 @@ const EMPTY_PROJECTION: IPhaseQueueProjection = {
  * Wave 8 visibility note: opponent-fog filtering will gate rail projection by
  * viewerPlayerId once multi-viewer visibility lands.
  */
-export function usePhaseQueueProjection(): IPhaseQueueProjection {
-  const session = useGameplayStore((s) => s.session);
+export function usePhaseQueueProjection(
+  source?: IGameSession,
+): IPhaseQueueProjection {
+  const session = useGameplayStore((s) => source ?? s.session);
 
   return useMemo(() => {
     if (!session) return EMPTY_PROJECTION;
@@ -170,14 +150,10 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
     // phases (Initiative, Heat, End) the full list is still meaningful
     // for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
-    if (ALTERNATING_PHASES.has(phase)) {
-      const maxLen = Math.max(firstMoverUnits.length, opposingUnits.length);
-      activationOrder = [];
-      for (let i = 0; i < maxLen; i++) {
-        if (i < firstMoverUnits.length)
-          activationOrder.push(firstMoverUnits[i].id);
-        if (i < opposingUnits.length) activationOrder.push(opposingUnits[i].id);
-      }
+    if (hasPhaseQueue(phase)) {
+      activationOrder = alternatingOrder(firstMoverUnits, opposingUnits).map(
+        (unit) => unit.id,
+      );
     } else {
       // Non-alternating: show all units, first-mover side first.
       activationOrder = [...firstMoverUnits, ...opposingUnits].map((u) => u.id);
@@ -185,14 +161,24 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
     // The engine filters each force BEFORE interleaving. Keep this eligible
     // queue separate from the full display roster so terminal units remain
     // visible without changing which live actor owns the cursor.
-    const actionOrder = ALTERNATING_PHASES.has(phase)
-      ? getPhaseActivationOrder(session)
-      : [];
+    // A concession can leave pending locks in the final snapshot. No unit
+    // owes an order once the battle ends, even in the middle of a phase.
+    const completed =
+      currentState.sequencedTurns &&
+      currentState.status === GameStatus.Completed;
+    const actionOrder =
+      !completed && hasPhaseQueue(phase)
+        ? getPhaseActivationOrder(session)
+        : [];
     // Side-less units remain visible but never acquire action debt or ownership.
-    const initiativeOrder = [
-      ...activationOrder,
-      ...unassignedUnits.map((unit) => unit.id),
-    ];
+    // The two melee windows include different survivors. Showing everyone
+    // would mark units that never had an activation here as already acted.
+    const initiativeOrder =
+      !completed &&
+      currentState.sequencedTurns &&
+      phase === GamePhase.PhysicalAttack
+        ? actionOrder
+        : [...activationOrder, ...unassignedUnits.map((unit) => unit.id)];
 
     // Unresolved units: in play (not destroyed/retreated/withdrawn) AND
     // lockState is not Resolved.
@@ -205,10 +191,7 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
       const state = unitStates[unitId];
       if (!state) continue;
 
-      // Only alternating phases have per-unit lock requirements.
-      if (!ALTERNATING_PHASES.has(phase)) continue;
-
-      if (!isActivationComplete(state.lockState)) {
+      if (!isActivationComplete(state)) {
         const resolvedSide = resolvedSideByUnitId.get(unitId);
         if (!resolvedSide) continue;
 
@@ -223,9 +206,7 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
     }
 
     // Match the engine's actor identity, independent of roster shrinkage.
-    const activeUnitId = ALTERNATING_PHASES.has(phase)
-      ? getActivePhaseUnitId(session)
-      : null;
+    const activeUnitId = projectActiveUnitId(session);
     const activeSide = activeUnitId
       ? (resolvedSideByUnitId.get(activeUnitId) ?? firstMoverSide)
       : firstMoverSide;

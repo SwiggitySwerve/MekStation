@@ -30,6 +30,7 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -160,15 +161,17 @@ export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `Attack`, `Physical`, `AdvancePhase`, `Eject`, `Withdraw`,
+ * `TorsoTwist`, `Attack`, `Physical`, `Pass`, `AdvancePhase`, `Eject`, `Withdraw`,
  * `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
+const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
-  to: z.object({ q: z.number().int(), r: z.number().int() }),
+  to: orderHex,
+  path: z.array(orderHex.strict()).min(1).optional(),
   facing: z.number().int().min(0).max(5),
   movementType: z.string().min(1),
   hullDownEntryAttempt: z.boolean().optional(),
@@ -203,11 +206,20 @@ export const TorsoTwistIntentSchema = z.object({
 });
 export type ITorsoTwistIntent = z.infer<typeof TorsoTwistIntentSchema>;
 
-export const AttackIntentSchema = z.object({
-  kind: z.literal('Attack'),
-  attackerId: z.string().min(1),
+// Each target has its own mounts and modes. The first group retains the
+// original wire fields, so a single legacy attack still has the same shape.
+const attackGroup = z.object({
   targetId: z.string().min(1),
   weaponIds: z.array(z.string().min(1)).min(1),
+  modesByWeaponId: z
+    .record(z.string().min(1), z.enum(['Direct', 'Indirect']))
+    .optional(),
+});
+export const AttackIntentSchema = attackGroup.extend({
+  kind: z.literal('Attack'),
+  attackerId: z.string().min(1),
+  secondaryFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
+  secondaryTargets: z.array(attackGroup.strict()).min(1).optional(),
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
@@ -227,8 +239,15 @@ export const RequestSpotIntentSchema = z.object({
 });
 export type IRequestSpotIntent = z.infer<typeof RequestSpotIntentSchema>;
 
+export const PassIntentSchema = z.object({
+  kind: z.literal('Pass'),
+  unitId: z.string().min(1),
+});
+export type IPassIntent = z.infer<typeof PassIntentSchema>;
+
 export const AdvancePhaseIntentSchema = z.object({
   kind: z.literal('AdvancePhase'),
+  firstMover: z.enum(GameSide).optional(),
 });
 export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 
@@ -366,6 +385,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
+  PassIntentSchema,
   ConcedeIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,

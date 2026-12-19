@@ -1,0 +1,87 @@
+/**
+ * Focused render tests for the Concede control: it reads as a match-level
+ * destructive action distinct from unit withdrawal, and its inline confirmation
+ * never lands keyboard focus on the commit button.
+ *
+ * @spec openspec/changes/archive/2026-04-25-add-victory-and-post-battle-summary/tasks.md § 1.3
+ * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle — irreversible outcomes previewed before commit)
+ */
+
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameSession } from '@/types/gameplay';
+
+import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
+import { GameSide } from '@/types/gameplay';
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+}));
+
+function fakeSession(): { session: InteractiveSession; concede: jest.Mock } {
+  let ended = false;
+  const concede = jest.fn(() => {
+    ended = true;
+  });
+  const session = {
+    concede,
+    isGameOver: () => ended,
+    getSession: () =>
+      ({ id: 'test-session', events: [] }) as unknown as IGameSession,
+  };
+  return { session: session as unknown as InteractiveSession, concede };
+}
+
+function renderConcede(): jest.Mock {
+  const { session, concede } = fakeSession();
+  render(
+    <ConcedeButton
+      interactiveSession={session}
+      sessionId="test-session"
+      playerSide={GameSide.Player}
+      onNavigate={jest.fn()}
+    />,
+  );
+  return concede;
+}
+
+describe('ConcedeButton', () => {
+  it('reads as a filled, match-level destructive action with an icon', () => {
+    renderConcede();
+    const button = screen.getByTestId('concede-button');
+    expect(button.className).toContain('text-tactical-danger');
+    expect(button.className).toContain('bg-tactical-danger/15');
+    expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(button).toHaveAccessibleName('Concede match');
+  });
+
+  it('reviews the loss inline, focuses Cancel and returns to the trigger on Escape', () => {
+    const concede = renderConcede();
+    const trigger = screen.getByTestId('concede-button');
+    fireEvent.click(trigger);
+    const review = screen.getByRole('group', { name: 'Concede match?' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger).toHaveAttribute('aria-controls', review.id);
+    const cancel = within(review).getByRole('button', { name: 'Cancel' });
+    const confirm = within(review).getByTestId('concede-confirm');
+    expect(cancel).toHaveFocus();
+    expect(confirm).toHaveAccessibleName('Concede match');
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    expect(review).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(concede).not.toHaveBeenCalled();
+  });
+
+  it('states the whole-force scope before the commit button', () => {
+    renderConcede();
+    fireEvent.click(screen.getByTestId('concede-button'));
+    const scope = screen.getByTestId('concede-confirm-scope');
+    expect(scope).toHaveTextContent(/every unit on your side/i);
+    expect(scope.className).toContain('text-tactical-danger');
+  });
+});

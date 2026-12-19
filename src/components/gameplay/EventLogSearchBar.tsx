@@ -13,6 +13,8 @@ export interface EventLogSearchBarProps {
   /** Position of the active match in the matches, or -1. */
   readonly activePosition: number;
   readonly onStep: (direction: 1 | -1) => void;
+  /** Reading-drawer size: a taller box and 44px step buttons. */
+  readonly large?: boolean;
 }
 
 /**
@@ -33,7 +35,11 @@ export function searchCountLabel(
   return `${activePosition + 1} of ${matchCount}`;
 }
 
-const STEP_BUTTON_CLASSES = `text-text-theme-muted hover:text-text-theme-primary rounded p-1 disabled:opacity-40 ${FOCUS_RING_INSET_CLASSES}`;
+const STEP_BUTTON_CLASSES = `text-text-theme-muted hover:text-text-theme-primary rounded disabled:opacity-40 ${FOCUS_RING_INSET_CLASSES}`;
+const STEP_BUTTON_SIZE = {
+  compact: 'p-1',
+  large: 'grid size-11 place-items-center',
+};
 
 /**
  * Search box for the event log: finds rows across the whole (filtered) log,
@@ -46,15 +52,21 @@ export function EventLogSearchBar({
   matchCount,
   activePosition,
   onStep,
+  large = false,
 }: EventLogSearchBarProps): React.ReactElement {
   const inputId = useId();
   const countId = useId();
   const count = searchCountLabel(query, matchCount, activePosition);
   const noMatches = matchCount === 0;
+  const stepClasses = `${STEP_BUTTON_CLASSES} ${large ? STEP_BUTTON_SIZE.large : STEP_BUTTON_SIZE.compact}`;
 
   return (
     <div
-      className="border-border-theme-subtle flex items-center gap-1 border-t px-2 py-1"
+      className={
+        large
+          ? 'flex shrink-0 items-center gap-1 px-3 py-2'
+          : 'border-border-theme-subtle flex items-center gap-1 border-t px-2 py-1'
+      }
       data-testid="event-log-search-bar"
     >
       <label htmlFor={inputId} className={SR_ONLY_CLASSES}>
@@ -66,6 +78,10 @@ export function EventLogSearchBar({
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) {
+            e.stopPropagation();
+            return;
+          }
           if (e.key === 'Enter') {
             e.preventDefault();
             onStep(e.shiftKey ? -1 : 1);
@@ -74,9 +90,9 @@ export function EventLogSearchBar({
             onQueryChange('');
           }
         }}
-        placeholder="Search Events"
+        placeholder={large ? 'Search battle history' : 'Search Events'}
         aria-describedby={countId}
-        className={`border-border-theme-subtle bg-surface-raised text-text-theme-primary min-w-0 flex-1 rounded border px-2 py-0.5 text-xs ${FOCUS_RING_INSET_CLASSES}`}
+        className={`border-border-theme-subtle bg-surface-raised text-text-theme-primary min-w-0 flex-1 rounded border ${large ? 'min-h-11 px-3 text-sm' : 'px-2 py-0.5 text-xs'} ${FOCUS_RING_INSET_CLASSES}`}
         data-testid="event-log-search"
       />
       <span
@@ -92,7 +108,7 @@ export function EventLogSearchBar({
         disabled={noMatches}
         aria-label="Previous Match"
         title="Previous Match"
-        className={STEP_BUTTON_CLASSES}
+        className={stepClasses}
         data-testid="event-log-search-prev"
       >
         <AppIcon name="chevron-up" size="inline" aria-hidden="true" />
@@ -103,7 +119,7 @@ export function EventLogSearchBar({
         disabled={noMatches}
         aria-label="Next Match"
         title="Next Match"
-        className={STEP_BUTTON_CLASSES}
+        className={stepClasses}
         data-testid="event-log-search-next"
       >
         <AppIcon name="chevron-down" size="inline" aria-hidden="true" />

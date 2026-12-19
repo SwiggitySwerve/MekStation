@@ -33,9 +33,10 @@ function TargetHeader({
   readonly projection: TargetProjection;
 }): React.ReactElement {
   return (
-    <div className="border-b border-red-200 pb-2">
+    <div className="border-tactical-opposing/40 border-b pb-2">
+      <span className="sr-only">Opposing unit:</span>
       <div
-        className="text-sm font-semibold text-red-900"
+        className="text-tactical-opposing text-sm font-semibold"
         data-testid="inspector-unit-name"
       >
         {projection.name}

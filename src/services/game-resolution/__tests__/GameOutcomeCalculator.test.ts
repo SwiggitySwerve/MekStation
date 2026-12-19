@@ -614,6 +614,39 @@ describe('GameOutcomeCalculator', () => {
       expect(isGameEnded(state, config)).toBe(true);
     });
 
+    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+    it('plays the last alternating round through heat while earlier releases retain their recorded cutoff', () => {
+      const state = createMockState(
+        [{ id: 'p1', destroyed: false }],
+        [{ id: 'o1', destroyed: false }],
+        1,
+      );
+      const config = createMockConfig(1);
+      expect(isGameEnded(state, config)).toBe(true);
+      const live = { ...state, sequencedTurns: true as const };
+      for (const phase of [
+        GamePhase.Initiative,
+        GamePhase.Movement,
+        GamePhase.WeaponAttack,
+        GamePhase.PhysicalAttack,
+        GamePhase.Heat,
+      ]) {
+        const playing = { ...live, phase };
+        expect(isGameEnded(playing, config)).toBe(false);
+        expect(determineWinner(playing, config)).toBeNull();
+      }
+      const end = { ...live, phase: GamePhase.End };
+      expect(isGameEnded(end, config)).toBe(true);
+      expect(determineWinner(end, config)).toBe('draw');
+      expect(calculateGameOutcome(createMockInput(end, config)).reason).toBe(
+        'turn_limit',
+      );
+      expect(isGameEnded(end, createMockConfig(0))).toBe(false);
+      expect(
+        isGameEnded({ ...live, units: { p1: live.units.p1 } }, config),
+      ).toBe(true);
+    });
+
     it('should return true when turn limit exceeded', () => {
       const state = createMockState(
         [{ id: 'p1', destroyed: false }],

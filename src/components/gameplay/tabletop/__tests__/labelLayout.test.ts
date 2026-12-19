@@ -487,6 +487,68 @@ describe('movement cost chip keep-outs (compact view)', () => {
     expect(tag).toEqual(plain);
   });
 
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it('protects a focused movement destination even when every tap-enabled name would cover a chip', () => {
+    const entry = item('ally', 600, 400, { model: SCOUT, interactive: true });
+    const [placement] = layoutTabletopLabels([entry], {
+      scale: 1,
+      keepouts: [{ x: 450, y: 200, width: 300, height: 300 }],
+    });
+    expect(placement.detail).toBe(LabelDetail.Arrow);
+    expect(placement.plate).toBeNull();
+  });
+
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it.each([
+    [720, 320],
+    [320, 720],
+  ])(
+    'keeps the focused name tappable beyond crowded nearby slots at %i by %i',
+    (width, height) => {
+      const entry = item('atlas', width / 2, height / 2, {
+        fullText: 'Atlas',
+        shortText: 'Atlas',
+        model: ASSAULT,
+        interactive: true,
+        focused: true,
+      });
+      const viewport = { x: 0, y: 0, width, height };
+      // The open space is beyond all the normal slots. The name must not
+      // rest on the cells behind the model or the more distant third ring.
+      const keepouts = [
+        { x: width / 2 - 88, y: height / 2 - 143, width: 176, height: 210 },
+        { x: width / 2 + 88, y: height / 2 - 80, width: 46, height: 70 },
+      ];
+      const [tag] = layoutTabletopLabels([entry], {
+        scale: 1,
+        viewport,
+        keepouts,
+      });
+      expect(tag.detail).toBe(LabelDetail.Full);
+      expect(clearOf(tag, keepouts)).toBe(true);
+      expect(tag.rect.x).toBeGreaterThanOrEqual(0);
+      expect(tag.rect.y).toBeGreaterThanOrEqual(0);
+      expect(tag.rect.x + tag.rect.width).toBeLessThanOrEqual(width);
+      expect(tag.rect.y + tag.rect.height).toBeLessThanOrEqual(height);
+      expect(rectsOverlap(tag.rect, modelOf(entry))).toBe(false);
+    },
+  );
+
+  it('uses a passive direction chip when every position on the screen is a movement target', () => {
+    const viewport = { x: 0, y: 0, width: 320, height: 320 };
+    const [placement] = layoutTabletopLabels(
+      [
+        item('ally', 160, 160, {
+          model: SCOUT,
+          interactive: true,
+          focused: true,
+        }),
+      ],
+      { scale: 1, viewport, keepouts: [viewport] },
+    );
+    expect(placement.detail).toBe(LabelDetail.Arrow);
+  });
+
   it('is identical to the plain layout with no keep-outs', () => {
     const items = [
       item('wasp', 0, 0, { model: SCOUT }),

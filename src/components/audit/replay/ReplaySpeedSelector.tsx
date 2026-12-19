@@ -2,7 +2,7 @@
  * ReplaySpeedSelector Component
  * Speed selection control for replay playback.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
@@ -12,7 +12,9 @@ import {
   type PlaybackSpeed,
   PLAYBACK_SPEEDS,
   formatSpeed,
-} from '@/hooks/audit';
+  getNextSpeed,
+  getPrevSpeed,
+} from '@/hooks/replay';
 
 // =============================================================================
 // Types
@@ -25,24 +27,26 @@ export interface ReplaySpeedSelectorProps {
   onSpeedChange: (speed: PlaybackSpeed) => void;
   /** Optional additional class names */
   className?: string;
+  /**
+   * Where the speed menu opens. `up` (default) suits bottom transport bars;
+   * use `down` when the selector sits at the top edge of the page.
+   */
+  menuDirection?: 'up' | 'down';
+  /** Hide the gauge and chevron below the `sm` breakpoint to save width. */
+  compact?: boolean;
 }
 
 // =============================================================================
 // Speed Display Config
 // =============================================================================
 
-type SpeedDisplayConfig = {
-  label: string;
-  color: string;
-};
-
-const SPEED_CONFIG: Record<PlaybackSpeed, SpeedDisplayConfig> = {
-  0.25: { label: '0.25x', color: 'text-cyan-400' },
-  0.5: { label: '0.5x', color: 'text-cyan-400' },
-  1: { label: '1x', color: 'text-text-theme-primary' },
-  2: { label: '2x', color: 'text-amber-400' },
-  4: { label: '4x', color: 'text-orange-400' },
-  8: { label: '8x', color: 'text-rose-400' },
+const SPEED_COLORS: Record<PlaybackSpeed, string> = {
+  0.25: 'text-cyan-400',
+  0.5: 'text-cyan-400',
+  1: 'text-text-theme-primary',
+  2: 'text-amber-400',
+  4: 'text-orange-400',
+  8: 'text-rose-400',
 };
 
 // =============================================================================
@@ -105,12 +109,18 @@ export function ReplaySpeedSelector({
   speed,
   onSpeedChange,
   className = '',
+  menuDirection = 'up',
+  compact = false,
 }: ReplaySpeedSelectorProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const currentConfig = SPEED_CONFIG[speed];
+  const decorationClass = compact ? 'hidden sm:inline-flex' : 'inline-flex';
+  const menuPositionClass =
+    menuDirection === 'down'
+      ? 'slide-in-from-top-2 top-full right-0 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain'
+      : 'slide-in-from-bottom-2 bottom-full left-0 mb-2';
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -142,16 +152,9 @@ export function ReplaySpeedSelector({
         buttonRef.current?.focus();
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
-        const currentIndex = PLAYBACK_SPEEDS.indexOf(speed);
-        let newIndex: number;
-        if (e.key === 'ArrowUp') {
-          newIndex =
-            currentIndex > 0 ? currentIndex - 1 : PLAYBACK_SPEEDS.length - 1;
-        } else {
-          newIndex =
-            currentIndex < PLAYBACK_SPEEDS.length - 1 ? currentIndex + 1 : 0;
-        }
-        onSpeedChange(PLAYBACK_SPEEDS[newIndex]);
+        onSpeedChange(
+          e.key === 'ArrowUp' ? getPrevSpeed(speed) : getNextSpeed(speed),
+        );
       }
     },
     [speed, onSpeedChange],
@@ -179,38 +182,41 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme min-h-touch flex items-center gap-2 rounded-lg border px-3 py-2 transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
+        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center rounded-lg border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback speed: ${formatSpeed(speed)}`}
         title="Playback speed (+/- to adjust)"
       >
-        <GaugeIcon />
-        <span
-          className={`font-mono text-sm font-semibold ${currentConfig.color}`}
-        >
-          {currentConfig.label}
+        <span className={decorationClass} aria-hidden="true">
+          <GaugeIcon />
         </span>
-        <ChevronDownIcon />
+        <span
+          className={`font-mono text-sm font-semibold ${SPEED_COLORS[speed]}`}
+        >
+          {formatSpeed(speed)}
+        </span>
+        <span className={decorationClass} aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
 
       {/* Dropdown Menu */}
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="bg-surface-raised/95 border-border-theme animate-in fade-in slide-in-from-bottom-2 absolute bottom-full left-0 z-50 mb-2 min-w-[120px] rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150"
+          className={`bg-surface-raised/95 border-border-theme animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
           role="listbox"
           aria-label="Select playback speed"
         >
           {PLAYBACK_SPEEDS.map((speedOption) => {
-            const config = SPEED_CONFIG[speedOption];
             const isSelected = speedOption === speed;
 
             return (
               <button
                 key={speedOption}
                 onClick={() => handleSelectSpeed(speedOption)}
-                className={`flex w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
+                className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
                   isSelected
                     ? 'bg-accent/20 text-text-theme-primary'
                     : 'text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary'
@@ -218,7 +224,9 @@ export function ReplaySpeedSelector({
                 role="option"
                 aria-selected={isSelected}
               >
-                <span className={config.color}>{config.label}</span>
+                <span className={SPEED_COLORS[speedOption]}>
+                  {formatSpeed(speedOption)}
+                </span>
                 {isSelected && (
                   <span className="text-accent">
                     <CheckIcon />

@@ -6,29 +6,23 @@
  * in-memory `game.events` log, with playback state owned by
  * `useSharedReplayPlayer`.
  *
- * Per `add-quickgame-replay-panel/proposal.md`. The standalone replay
- * page (`src/pages/gameplay/games/[id]/replay.tsx`) keeps the file-upload
- * affordance for off-disk NDJSON; this panel deliberately does NOT mount
- * `<JsonlFileLoader>` because the encounter is already loaded.
+ * The standalone replay page accepts local event files. This panel
+ * already has the selected recording.
  *
- * @spec openspec/changes/add-quickgame-replay-panel/proposal.md
+ * @spec openspec/specs/quick-session/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import React, { useMemo } from 'react';
 
-import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
+import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Card } from '@/components/ui';
-import {
-  formatSpeed,
-  type IEventMarker as IAuditEventMarker,
-} from '@/hooks/audit';
 import {
   useHexMapStateFromEvents,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
-import { EventCategory } from '@/types/events';
 import { IGameEvent } from '@/types/gameplay';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
@@ -57,9 +51,8 @@ export interface IQuickGameReplayPanelProps {
  * - `useHexMapStateFromEvents(events, currentSequence)` projects the
  *   event log up to the current scrubber position into hex-map tokens +
  *   terrain.
- * - `<HexMapDisplay>` renders the projected state. `<ReplayTimeline>`
- *   exposes scrubber + markers; `<ReplayControls>` exposes
- *   play/pause/stop/step.
+ * - The standalone and results pages share the replay footer, including
+ *   its event markers, controls and current stage.
  *
  * Empty-events guard: when `events.length === 0` (the encounter ended
  * without persisting an event log) the panel renders a friendly
@@ -91,25 +84,6 @@ export function QuickGameReplayPanel({
   useReplayMovementAnimations(events, replay.currentSequence, {
     mapId: 'quickgame-replay',
   });
-
-  // Adapt the shared player's `IEventMarker` (from `@/hooks/replay`)
-  // into the audit `IEventMarker` shape that `<ReplayTimeline>` consumes.
-  // The two shapes only differ by the `category` field, which the
-  // gameplay-event marker doesn't carry — synthesizing
-  // `EventCategory.Game` keeps the marker renderer happy for every
-  // gameplay event. Mirrors the adapter in `src/pages/gameplay/games/[id]/replay.tsx`.
-  const adaptedMarkers = useMemo<readonly IAuditEventMarker[]>(
-    () =>
-      replay.markers.map((m) => ({
-        id: m.id,
-        sequence: m.sequence,
-        position: m.position,
-        type: m.type,
-        category: EventCategory.Game,
-        label: m.label,
-      })),
-    [replay.markers],
-  );
 
   // Empty-events guard. Rendered before the player UI because there's
   // nothing useful to show when the log is empty.
@@ -159,53 +133,7 @@ export function QuickGameReplayPanel({
         )}
       </div>
 
-      {/* Bottom controls — timeline above, transport buttons below. */}
-      <div className="bg-surface-base border-border-theme-subtle flex-shrink-0 border-t p-4">
-        <div className="mb-4">
-          <ReplayTimeline
-            progress={replay.progress}
-            markers={adaptedMarkers}
-            onSeek={replay.seek}
-            currentSequence={replay.currentSequence}
-            // Per `add-replay-timeline-markers`: pass the in-memory
-            // gameplay event log so the timeline composes
-            // <KeyMomentMarkers> + <PhaseChangeMarkers> overlays.
-            keyMoments={events}
-            phaseChanges={events}
-          />
-        </div>
-
-        <div className="flex items-center justify-center">
-          <ReplayControls
-            playbackState={replay.playbackState}
-            canStepBackward={replay.currentIndex > 0}
-            canStepForward={replay.currentIndex < replay.totalEvents - 1}
-            onPlay={replay.play}
-            onPause={replay.pause}
-            onStop={replay.stop}
-            onGoToEnd={() => replay.jumpToIndex(replay.totalEvents - 1)}
-            onStepForward={replay.stepForward}
-            onStepBackward={replay.stepBackward}
-          />
-        </div>
-
-        <div className="text-text-theme-muted mt-3 text-center text-sm">
-          {replay.playbackState === 'playing' && (
-            <span className="text-emerald-400">
-              Playing at {formatSpeed(replay.speed)}
-            </span>
-          )}
-          {replay.playbackState === 'paused' && (
-            <span className="text-amber-400">Paused</span>
-          )}
-          {replay.playbackState === 'stopped' && (
-            <span>
-              Event {replay.currentIndex + 1} of {replay.totalEvents} — Press
-              Play to start
-            </span>
-          )}
-        </div>
-      </div>
+      <ReplayFooter replay={replay} events={events} showEventCount />
     </div>
   );
 }

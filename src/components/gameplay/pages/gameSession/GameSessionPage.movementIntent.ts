@@ -12,7 +12,7 @@
  *    `deriveReachableHexes` path the legacy single-mode envelope used
  *    (threading `environmentalConditions` + `optionalRules`), filtered to
  *    `budgetMp − ledgerMp` (the budget's own ledger total), then merged per hex so a hex reachable under
- *    several modes carries all of them (Walk cyan / Run yellow / Jump red via
+ *    several modes carries all of them (Walk cyan / Run teal / Jump red via
  *    the existing `HexCell` palette). NO UI-local MP math — every cost comes
  *    from `movement-system`.
  *
@@ -37,6 +37,7 @@ import {
   selectRouteCheckedBudgetOptions,
   type IBudgetProjectionContext,
 } from '@/stores/useGameplayStore.movementIntent';
+import { movementLegPath } from '@/stores/useGameplayStore.movementIntent.composition';
 import {
   Facing,
   MovementType,
@@ -135,7 +136,7 @@ function composedPath(
   intent: IMovementIntentState,
   unit: IUnitGameState,
 ): readonly IHexCoordinate[] {
-  return [unit.position, ...composedLegs(intent).flatMap((leg) => leg.path)];
+  return movementLegPath(unit.position, composedLegs(intent));
 }
 
 /**
@@ -423,7 +424,7 @@ export function selectIntentBudgetOptions({
  * Build the merged reachable-hex set for ALL still-affordable Movement Budgets,
  * each filtered to its REMAINING MP after the composed ledger. Hexes reachable
  * under several modes are merged so `HexCell` can render every mode's palette
- * simultaneously (Walk cyan / Run yellow / Jump red). A budget whose remaining
+ * simultaneously (Walk cyan / Run teal / Jump red). A budget whose remaining
  * MP is 0 contributes no hexes — "a budget made entirely unaffordable SHALL
  * have no envelope rendered".
  *

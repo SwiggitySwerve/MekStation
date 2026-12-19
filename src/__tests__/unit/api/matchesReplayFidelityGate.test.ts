@@ -6,6 +6,7 @@
  * `SessionJoin.replayFidelityReaderMaxVersion`.
  *
  * Every other answer must stay byte-identical to the stored report.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
@@ -186,6 +187,20 @@ describe('GET /api/matches/[id] replay-fidelity reader gate (row 2.1.7)', () => 
     });
     expect(result.statusCode).toBe(200);
     expect(JSON.stringify(result.body)).toBe(stored);
+  });
+
+  it('withholds a v4 report from reader 3 and delivers it unchanged to reader 4', async () => {
+    const id = 'fid-v4';
+    const stored = await store(id, {
+      replayFidelityVersion: 4,
+      turnSequence: 'alternating',
+    });
+    const stale = await get({ id, replayFidelityReaderMax: '3' });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.body).toEqual({ error: REPLAY_FIDELITY_RELOAD_REASON });
+    const current = await get({ id, replayFidelityReaderMax: '4' });
+    expect(current.statusCode).toBe(200);
+    expect(JSON.stringify(current.body)).toBe(stored);
   });
 
   it.each(['abc', '0', '-2', '2.5', ''])(

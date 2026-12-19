@@ -18,7 +18,7 @@
  * label, a `disabled` button state, and a tooltip carrying the
  * engine-derived reason.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.1, §2.3
  */
 
@@ -43,6 +43,7 @@ import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from '../AttackIntentComposer';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   MovementIntentComposer,
   type IMovementComposerContext,
@@ -186,6 +187,7 @@ export function TacticalActionDock({
   // Single Attack Authority (D9): when the attack composer is active the
   // registry must know so weapon builders drop fire/clear and route the
   // declare command into composer state.
+  const onBoardShooter = useBattleSurface()?.shooting;
   const attackComposerIsActive = Boolean(attackComposer?.active);
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
@@ -337,7 +339,7 @@ export function TacticalActionDock({
         // keeps facing/phase/utility (and the Evade posture) as orders.
         <MovementIntentComposer context={intentComposer} />
       )}
-      {attackComposer?.active && (
+      {attackComposer?.active && !onBoardShooter && (
         // Single Attack Authority (D9): the composer is the sole weapon-
         // attack declaration surface during the weapon-attack phase.
         <AttackIntentComposer context={attackComposer} />
@@ -369,7 +371,9 @@ export function TacticalActionDock({
         </span>
       )}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
-        <CommandDeck plan={plan} onDispatch={dispatchCommand} />
+        <BattleOutlet into="actions">
+          <CommandDeck plan={plan} onDispatch={dispatchCommand} />
+        </BattleOutlet>
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
           <GmInterventionConfirmationPanel

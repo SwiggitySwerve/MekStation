@@ -5,6 +5,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
@@ -174,7 +175,15 @@ async function broadcastEventInMode(
     [revealEvent],
   );
   prepareEventForSerialization(revealEvent, 'match-broadcast');
-  await publishEvent(ctx, ctx.message, onlyUndelivered);
+  // Only alternating movement releases a declaration at its own unit lock.
+  // The lock is already committed. Check its audience at that boundary, but
+  // number the move before its lock, just as reconnect reads the two rows.
+  // Phase-wide reveals keep their existing publication order.
+  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+  const releaseAtLock =
+    revealEvent.type === GameEventType.MovementLocked &&
+    declarations.length > 0;
+  if (!releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
   for (const declaration of declarations) {
     await publishEvent(
       ctx,
@@ -183,6 +192,7 @@ async function broadcastEventInMode(
       revealEvent.sequence,
     );
   }
+  if (releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
 }
 
 async function publishEvent(
@@ -248,6 +258,7 @@ async function publishEvent(
           state,
           visibleThroughSequence,
           meta?.seats ?? [],
+          meta?.config,
         );
   const fogMeta = meta?.config?.fogOfWar === true ? meta : null;
   const seats = fogMeta?.seats ?? [];

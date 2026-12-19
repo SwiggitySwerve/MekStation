@@ -34,6 +34,7 @@ import {
 } from '@/lib/p2p/matchLogStorage';
 import { useGameSessionCallbacks } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
+import { MECH_LOCATIONS } from '@/services/game-resolution/DamageCalculator';
 import {
   useGameplaySelector,
   useGameplayStore,
@@ -85,6 +86,10 @@ function makeWeapon(id: string): IWeapon {
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
+  // The seeded volley can hit any location. Supply a complete test unit
+  // so the persisted damage event always has both remaining values.
+  const points = (value: number) =>
+    Object.fromEntries(MECH_LOCATIONS.map((location) => [location, value]));
   return {
     id,
     side,
@@ -95,9 +100,9 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     hexesMovedThisTurn: 0,
     heatSinks: 20,
     heatSinkType: 'single',
-    armor: { center_torso: 31 },
-    structure: { center_torso: 21 },
-    startingInternalStructure: { center_torso: 21 },
+    armor: points(31),
+    structure: points(21),
+    startingInternalStructure: points(21),
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
@@ -106,7 +111,10 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     destroyed: false,
     lockState: LockState.Pending,
     tonnage: 65,
-    weapons: [makeWeapon(`${id}-medium-laser`)],
+    weapons: [
+      makeWeapon(`${id}-medium-laser`),
+      makeWeapon(`${id}-medium-laser-2`),
+    ],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
@@ -136,10 +144,11 @@ function makeGameUnits(): readonly IGameUnit[] {
   ];
 }
 
-function makeInteractiveSession(): InteractiveSession {
+function makeInteractiveSession(sequencedTurns = false): InteractiveSession {
   // A recoverable local battle records initiative dice as the player advances.
   return new GameEngine({
     mapRadius: MAP_RADIUS,
+    sequencedTurns,
     turnLimit: 30,
     seed: 42,
   }).createInteractiveSession(
@@ -175,7 +184,6 @@ function StoreBackedGameplayLayout({
   const selectedUnitId = useGameplaySelector(
     (state) => state.ui.selectedUnitId,
   );
-  const selectUnit = useGameplaySelector((state) => state.selectUnit);
   const setSession = useGameplaySelector((state) => state.setSession);
   const interactiveSession = useGameplaySelector(
     (state) => state.interactiveSession,
@@ -195,14 +203,16 @@ function StoreBackedGameplayLayout({
     interactiveSession,
     setSession,
   });
-  const { handleInteractiveAction } = useGameSessionCallbacks({
-    ...useGameplayStore.getState(),
-    routeId: session?.id ?? null,
-    isInteractive: Boolean(interactiveSession),
-    phase: session?.currentState.phase,
-    selectedUnitId,
-    session,
-  });
+  const { handleInteractiveAction, handleTokenClick } = useGameSessionCallbacks(
+    {
+      ...useGameplayStore.getState(),
+      routeId: session?.id ?? null,
+      isInteractive: Boolean(interactiveSession),
+      phase: session?.currentState.phase,
+      selectedUnitId,
+      session,
+    },
+  );
 
   if (!session) return null;
 
@@ -210,7 +220,12 @@ function StoreBackedGameplayLayout({
     <GameplayLayout
       session={session}
       selectedUnitId={selectedUnitId}
-      onUnitSelect={selectUnit}
+      planningPanel={
+        session.currentState.phase === GamePhase.PhysicalAttack ? (
+          <div data-testid="physical-plan">Choose melee</div>
+        ) : undefined
+      }
+      onUnitSelect={handleTokenClick}
       onAction={handleInteractiveAction}
       isPlayerTurn={true}
       unitWeapons={unitWeapons}
@@ -238,6 +253,87 @@ function renderAdoptedSession(
 
 function clickSinglePlayerAdvance(): void {
   fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
+}
+
+const WIDE = 1440;
+const PHONE = 390;
+
+/** Render at a real desktop or phone size and restore the window afterwards. */
+function atWindow(width: number, height: number, run: () => void): void {
+  const prior = { width: window.innerWidth, height: window.innerHeight };
+  const set = (w: number, h: number) => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: w,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: h,
+    });
+  };
+  try {
+    set(width, height);
+    run();
+  } finally {
+    set(prior.width, prior.height);
+  }
+}
+
+/** Wide and small screens share every control id; only the root differs. */
+function expectSharedBattle(width: number): void {
+  const wide = width >= 1024;
+  expect(
+    screen.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
+  ).toBeVisible();
+  expect(
+    screen.queryByTestId(wide ? 'compact-battle' : 'desktop-battle'),
+  ).toBeNull();
+  expect(
+    Array.from(document.querySelectorAll('[data-testid^="desktop-"]')).map(
+      (node) => node.getAttribute('data-testid'),
+    ),
+  ).toEqual(wide ? ['desktop-battle'] : []);
+}
+
+/** The always-reachable Pass beside the order on the board. */
+function boardPass(): HTMLElement {
+  const host = screen.getByTestId('compact-pass');
+  expect(host).toBeVisible();
+  expect(screen.getByTestId('hex-map-container')).toContainElement(host);
+  return within(host).getByRole('button', { name: 'Pass activation' });
+}
+
+/** Keep the shooting fixture two hexes apart to avoid the early melee window. */
+function reachAttackPhase(
+  phase: GamePhase.WeaponAttack | GamePhase.PhysicalAttack,
+  movement: MovementType,
+): InteractiveSession {
+  const host = makeInteractiveSession(true);
+  host.advancePhase();
+  host.advancePhase(GameSide.Player);
+  host.applyMovement(
+    'atlas-as7-d',
+    { q: -2, r: movement === MovementType.Evade ? 0 : 1 },
+    Facing.North,
+    movement,
+  );
+  host.applyMovement(
+    'marauder-mad-3r',
+    { q: -2, r: -1 },
+    Facing.South,
+    MovementType.Walk,
+  );
+  host.advancePhase();
+  if (phase === GamePhase.PhysicalAttack) {
+    host.passActivation('atlas-as7-d');
+    host.passActivation('marauder-mad-3r');
+    host.advancePhase();
+  }
+  expect(host.getState().phase).toBe(phase);
+  expect(host.getActiveUnitId()).toBe('atlas-as7-d');
+  return host;
 }
 
 describe('fix-battle-phase-progression Task Group 2', () => {
@@ -388,6 +484,296 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(battle.getSession()).toBe(before);
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('shows the winning decision, waits for both movements and clears arrows only on confirmed lock', () => {
+    atWindow(WIDE, 900, () => {
+      const host = makeInteractiveSession(true);
+      renderAdoptedSession(host);
+      expectSharedBattle(WIDE);
+      expect(screen.getByTestId('sp-advance-phase-button')).toHaveTextContent(
+        'Roll initiative',
+      );
+      expect(screen.getByTestId('compact-controls')).toContainElement(
+        screen.getByTestId('sp-advance-phase-button'),
+      );
+      // Nobody is acting yet, so there is no order and nothing to pass.
+      expect(screen.queryByTestId('compact-orders')).toBeNull();
+      expect(screen.queryByTestId('compact-pass')).toBeNull();
+      clickSinglePlayerAdvance();
+      expect(
+        screen.getByRole('region', { name: 'Initiative order' }),
+      ).toBeVisible();
+      expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
+      expect(screen.queryByTestId('compact-orders')).toBeNull();
+      expect(screen.queryByTestId('compact-pass')).toBeNull();
+      if (host.getState().initiativeWinner === GameSide.Player)
+        fireEvent.click(screen.getByRole('button', { name: 'Go first' }));
+      else act(() => useGameplayStore.getState().runAITurn());
+      expect(host.getState().firstMover).toBe(GameSide.Player);
+      const status = screen.getByTestId('compact-status');
+      expect(status).toHaveTextContent('Movement');
+      expect(status).toHaveAttribute('aria-describedby');
+      // While the local unit acts, the board holds its order and one Pass in
+      // place of the phase advance.
+      const pass = boardPass();
+      expect(pass).toBeEnabled();
+      expect(pass).toHaveTextContent(/^Pass$/);
+      expect(
+        screen.getAllByRole('button', { name: 'Pass activation' }),
+      ).toEqual([pass]);
+      expect(screen.getByTestId('compact-orders')).toBeVisible();
+      expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
+      expect(screen.queryByText(/Alternate moves/)).toBeNull();
+      act(() => {
+        host.applyMovement(
+          'atlas-as7-d',
+          { q: -2, r: 4 },
+          Facing.North,
+          MovementType.Walk,
+          [
+            { q: -2, r: 5 },
+            { q: -2, r: 4 },
+          ],
+        );
+        useGameplayStore.getState().setSession(host.getSession());
+      });
+      expect(screen.getByTestId('movement-arrow')).toHaveAttribute(
+        'data-from',
+        '-2,5',
+      );
+      // With the opponent still to move, the pill explains the wait and the
+      // local Pass and order give way to the blocked advance.
+      expect(screen.queryByTestId('compact-pass')).toBeNull();
+      expect(screen.queryByTestId('compact-orders')).toBeNull();
+      expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
+      const reason = screen.getByTestId('sp-advance-phase-button-reasons');
+      expect(reason.textContent).toMatch(/\S/);
+      expect(status).toHaveAccessibleDescription(reason.textContent!);
+      // The same pill opens the turn order with both forces.
+      fireEvent.click(status);
+      expect(status).toHaveAttribute('aria-expanded', 'true');
+      const order = screen.getByTestId('compact-panel');
+      expect(order).toHaveAttribute('data-battle-panel', 'roster');
+      for (const id of ['atlas-as7-d', 'marauder-mad-3r']) {
+        expect(within(order).getByTestId('rail-unit-' + id)).toBeVisible();
+      }
+      fireEvent.click(status);
+      expect(order).not.toHaveAttribute('data-battle-panel');
+      act(() => useGameplayStore.getState().runAITurn('marauder-mad-3r'));
+      expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
+      expect(
+        screen.getAllByTestId('movement-arrow').length,
+      ).toBeGreaterThanOrEqual(1);
+      clickSinglePlayerAdvance();
+      expect(host.getState().phase).toBe(GamePhase.Movement);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Confirm Lock movement' }),
+      );
+      expect(host.getState().phase).toBe(GamePhase.WeaponAttack);
+      expect(screen.queryByTestId('movement-arrow')).toBeNull();
+      expect(screen.getByTestId('phase-name').getAttribute('title')).toMatch(
+        /All shots take effect together/,
+      );
+      expectSharedBattle(WIDE);
+      const beforeHold = host.getSession().events.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Hold Fire' }));
+      expect(
+        host
+          .getSession()
+          .events.slice(beforeHold)
+          .map((event) => event.type),
+      ).toEqual([GameEventType.AttackLocked]);
+      expect(host.getState().units['atlas-as7-d'].lockState).toBe(
+        LockState.Locked,
+      );
+    });
+  });
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it.each([
+    [PHONE, GamePhase.WeaponAttack],
+    [WIDE, GamePhase.WeaponAttack],
+    [PHONE, GamePhase.PhysicalAttack],
+    [WIDE, GamePhase.PhysicalAttack],
+  ] as const)(
+    'offers an explained pass after evading at %ipx in %s',
+    (width, phase) => {
+      atWindow(width, width === WIDE ? 900 : 844, () => {
+        const id = 'atlas-as7-d';
+        // End adjacent so the evader has an activation in regular melee, too.
+        const host = reachAttackPhase(phase, MovementType.Evade);
+        expect(host.getState().units[id].isEvading).toBe(true);
+        renderAdoptedSession(host);
+        expectSharedBattle(width);
+        const panel = screen.getByTestId('compact-panel');
+        const explanation = () =>
+          within(panel).getByText(/Evading units cannot attack.*Pass/);
+        const melee = phase === GamePhase.PhysicalAttack;
+        // Shooting has no Orders sheet. Melee keeps one that only passes.
+        if (melee) {
+          const orders = screen.getByTestId('compact-orders');
+          expect(orders).toHaveTextContent(/Pass/);
+          expect(orders).toHaveTextContent(/Evading/);
+        } else expect(screen.queryByTestId('compact-orders')).toBeNull();
+        let pass: HTMLElement;
+        if (width === WIDE) {
+          // A wide board keeps Pass beside the order and explains it from
+          // the centred phase pill.
+          expect(screen.getByTestId('compact-pass')).toHaveTextContent(
+            /Evading/,
+          );
+          pass = boardPass();
+          const status = screen.getByTestId('compact-status');
+          fireEvent.click(status);
+          expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+          expect(explanation()).toBeVisible();
+          fireEvent.click(status);
+          expect(panel).not.toHaveAttribute('data-battle-panel');
+        } else if (melee) {
+          fireEvent.click(screen.getByTestId('compact-orders'));
+          expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+          expect(explanation()).toBeVisible();
+          expect(screen.queryByTestId('compact-pass')).toBeNull();
+          pass = within(panel).getByRole('button', { name: 'Pass activation' });
+        } else {
+          expect(screen.getByTestId('compact-pass')).toHaveTextContent(
+            /Evading/,
+          );
+          pass = boardPass();
+        }
+        expect(
+          screen.getAllByRole('button', { name: 'Pass activation' }),
+        ).toEqual([pass]);
+        expect(pass).toBeEnabled();
+        // No wheel, composer, melee plan or modal is offered to an evader.
+        expect(screen.queryByTestId('attack-intent-composer')).toBeNull();
+        expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
+        expect(screen.queryByTestId('volley-fire-button')).toBeNull();
+        expect(screen.queryByTestId('physical-plan')).toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        fireEvent.click(pass);
+        expect(host.getState().units[id].lockState).toBe(LockState.Locked);
+        expect(screen.queryByText(/Evading units cannot attack/)).toBeNull();
+        expect(screen.queryByTestId('compact-pass')).toBeNull();
+        expect(
+          host
+            .getSession()
+            .events.some((e) => e.type === GameEventType.AttackDeclared),
+        ).toBe(false);
+      });
+    },
+  );
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it.each([WIDE, PHONE])(
+    'fires from the weapon wheel and a chosen target at %ipx, then reviews the shots without a modal',
+    (width) => {
+      atWindow(width, width === WIDE ? 900 : 844, () => {
+        const id = 'atlas-as7-d';
+        const host = reachAttackPhase(
+          GamePhase.WeaponAttack,
+          MovementType.Walk,
+        );
+        renderAdoptedSession(host);
+        expectSharedBattle(width);
+        const controls = screen.getByTestId('compact-controls');
+        const composer = screen.getByTestId('attack-intent-composer');
+        // Shooting lives on the board: no Orders sheet and no dialog.
+        expect(controls).toContainElement(composer);
+        expect(composer).toBeVisible();
+        expect(screen.getByTestId('compact-panel')).not.toContainElement(
+          composer,
+        );
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.queryByTestId('compact-orders')).toBeNull();
+        expect(screen.queryByTestId('movement-lock-in-btn')).toBeNull();
+        const fire = () => screen.getByTestId('volley-fire-button');
+        expect(fire()).toHaveAccessibleName('Fire');
+        expect(fire()).toBeDisabled();
+        // Hold Fire already ends an empty activation. A second Pass here
+        // would let a miss on the torso controls throw the shot away.
+        expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
+        expect(
+          screen.queryByRole('button', { name: 'Pass activation' }),
+        ).toBeNull();
+
+        fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
+        const mount = screen
+          .getAllByTestId(/^weapon-toggle-/)
+          .find((button) => button.hasAttribute('data-current'));
+        if (!mount) throw new Error('expected a current weapon on the wheel');
+        fireEvent.click(mount);
+        expect(fire()).toBeDisabled();
+        expect(
+          host
+            .getSession()
+            .events.some((e) => e.type === GameEventType.AttackDeclared),
+        ).toBe(false);
+        fireEvent.click(
+          within(screen.getByTestId('compact-targets')).getByRole('button', {
+            name: /Target 1,/,
+          }),
+        );
+        expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
+        // Only the chosen mount's preview belongs on the board. The full
+        // loadout's range and damage badges would cover its target number.
+        expect(screen.getByTestId('cover-shot-preview-need')).toBeVisible();
+        expect(
+          screen.queryAllByTestId(/^hex-combat-(badge|impact-badge)-/),
+        ).toHaveLength(0);
+        expect(fire()).toBeEnabled();
+        expect(fire()).toHaveTextContent('Fire 1');
+        expect(
+          screen.getByRole('button', { name: 'Undo last shot' }),
+        ).toBeEnabled();
+        expect(
+          screen.queryByRole('button', {
+            name: /^(Hold Fire|Pass activation)$/,
+          }),
+        ).toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(host.getState().units[id].lockState).not.toBe(LockState.Locked);
+
+        fireEvent.click(fire());
+        expect(host.getState().units[id].lockState).toBe(LockState.Locked);
+        expect(screen.queryByTestId('volley-fire-button')).toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        // Once both sides have shot, the same board offers the review.
+        expect(host.getActiveUnitId()).toBe('marauder-mad-3r');
+        act(() => {
+          host.passActivation('marauder-mad-3r');
+          host.advancePhase();
+          useGameplayStore.getState().setSession(host.getSession());
+        });
+        expect(host.getState().phase).not.toBe(GamePhase.WeaponAttack);
+        const review = screen.getByRole('button', {
+          name: /^Review \d+ shots$/,
+        });
+        expect(controls).toContainElement(review);
+        expect(review).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByTestId('shot-outcome')).toBeNull();
+        fireEvent.click(review);
+        expect(review).toHaveAttribute('aria-expanded', 'true');
+        const results = screen.getByRole('region', {
+          name: 'Shooting results',
+        });
+        expect(controls).toContainElement(results);
+        expect(within(results).getByTestId('shot-outcome')).toBeVisible();
+        expect(
+          within(results).getByTestId('shooting-review-position'),
+        ).toHaveTextContent(/^1 of \d+$/);
+        expect(results).toHaveTextContent(/Atlas/);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        fireEvent.click(review);
+        expect(review).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByTestId('shot-outcome')).toBeNull();
+        expectSharedBattle(width);
+      });
+    },
+  );
 
   it('advances a fresh Initiative session to Movement through the rail control', () => {
     const interactiveSession = makeInteractiveSession();

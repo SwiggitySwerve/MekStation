@@ -17,12 +17,16 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { freshAccess } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
+import { chooseCampaignAction } from '@/lib/campaign/battle/campaignAutomation';
 import {
   commitSoloAction,
   simulateSoloBattle,
+  stepSoloOpponent,
 } from '@/lib/campaign/battle/soloEncounter';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { GameSide } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
   archiveDeployment,
@@ -52,15 +56,17 @@ function rekey(
   return JSON.parse(JSON.stringify(events).split(from).join(to));
 }
 
-/** The pre-recorded-rules opening: version 2, no rules, no conditions. */
+/** Version 2 predates recorded rules, campaign conditions and turn sequencing. */
 function legacyOpening(events: IGameEvent[]): IGameEvent[] {
   const [opening, ...rest] = events;
   const payload = JSON.parse(JSON.stringify(opening.payload)) as {
     replayFidelityVersion?: number;
+    turnSequence?: unknown;
     config: Record<string, unknown>;
     units: Record<string, unknown>[];
   };
   payload.replayFidelityVersion = 2;
+  delete payload.turnSequence;
   delete payload.config.houseRules;
   for (const unit of payload.units) delete unit.campaignCondition;
   return [{ ...opening, payload } as IGameEvent, ...rest];
@@ -103,9 +109,21 @@ export async function buildHistoryStores(
       'bravo',
     ]);
     soloLive = live.battle.session.id;
-    commitSoloAction(access, soloLive, live.battle.session.events.length, {
-      kind: 'AdvancePhase',
-    });
+    const rolled = commitSoloAction(
+      access,
+      soloLive,
+      live.battle.session.events.length,
+      {
+        kind: 'AdvancePhase',
+      },
+    );
+    // Keep a real two-event command for mid-command cut and gap tests.
+    // In version 4 the winner chooses the first mover after the roll.
+    const count = rolled.session.events.length;
+    if (pendingInitiativeWinner(rolled.session) === GameSide.Opponent)
+      stepSoloOpponent(access, soloLive, count);
+    else
+      commitSoloAction(access, soloLive, count, chooseCampaignAction(rolled));
     saves = db
       .prepare('SELECT match_id, save FROM solo_battles')
       .all() as typeof saves;

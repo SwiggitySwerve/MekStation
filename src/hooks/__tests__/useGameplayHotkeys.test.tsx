@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay';
 import { POSTURE_SHORTCUTS } from '@/components/gameplay/help/tacticalShortcuts';
 import { TacticalActionDock } from '@/components/gameplay/TacticalActionDock';
+import { HexContextMenu } from '@/components/gameplay/TacticalActionDock/HexContextMenu';
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { GamePhase } from '@/types/gameplay';
@@ -148,7 +149,7 @@ describe('useGameplayHotkeys', () => {
     expect(callbacks.onToggleHelp).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves Escape/help exceptions and button Space on the actual shortcuts help overlay', async () => {
+  it('keeps ? for the hook while the actual shortcuts help overlay owns Escape and Space', async () => {
     const { camera, callbacks } = renderHotkeys({ modalOpen: true });
     const onClose = jest.fn();
     render(<HotkeyHelpOverlay open onClose={onClose} />);
@@ -157,8 +158,9 @@ describe('useGameplayHotkeys', () => {
     await userEvent.setup().keyboard('?{Escape} ');
 
     expect(callbacks.onToggleHelp).toHaveBeenCalledTimes(1);
-    expect(callbacks.onEscape).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    // The dialog closes itself on Escape; the key never reaches the board.
+    expect(callbacks.onEscape).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(2);
     expect(camera.centerOn).not.toHaveBeenCalled();
   });
   it.each(['Confirm End Phase', 'Cancel'])(
@@ -334,6 +336,113 @@ describe('useGameplayHotkeys', () => {
     expect(camera.panByHex).not.toHaveBeenCalled();
 
     input.remove();
+  });
+
+  it('lets Space activate a focused control outside any dialog without recentering', async () => {
+    const { camera } = renderHotkeys();
+    const commit = jest.fn();
+    render(<Button onClick={commit}>Commit Move</Button>);
+    screen.getByRole('button', { name: 'Commit Move' }).focus();
+
+    await userEvent.setup().keyboard(' ');
+
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(camera.centerOn).not.toHaveBeenCalled();
+  });
+
+  it('leaves Space to a focused native details summary without recentering', () => {
+    const { camera } = renderHotkeys();
+    render(
+      <details>
+        <summary>Unit notes</summary>
+        <p>Armor detail</p>
+      </details>,
+    );
+    const summary = screen.getByText('Unit notes');
+    summary.focus();
+
+    const space = createEvent.keyDown(summary, { key: ' ', cancelable: true });
+    fireEvent(summary, space);
+
+    // The browser toggles the disclosure only when Space is not prevented.
+    expect(space.defaultPrevented).toBe(false);
+    expect(camera.centerOn).not.toHaveBeenCalled();
+  });
+
+  it('leaves Space to a control inside a compact battle panel', () => {
+    const { camera } = renderHotkeys();
+    render(
+      <section data-battle-panel="menu">
+        <span role="menuitem" tabIndex={0}>
+          Forfeit
+        </span>
+      </section>,
+    );
+    const item = screen.getByRole('menuitem', { name: 'Forfeit' });
+    item.focus();
+
+    const space = createEvent.keyDown(item, { key: ' ', cancelable: true });
+    fireEvent(item, space);
+
+    expect(space.defaultPrevented).toBe(false);
+    expect(camera.centerOn).not.toHaveBeenCalled();
+  });
+
+  it('keeps Space recentering while the battlefield map itself has focus', () => {
+    const { camera } = renderHotkeys({ selectedUnitHex: { q: 1, r: 1 } });
+    render(<svg tabIndex={0} aria-label="Tactical map battlefield" />);
+    const map = screen.getByLabelText('Tactical map battlefield');
+    map.focus();
+
+    const space = createEvent.keyDown(map, { key: ' ', cancelable: true });
+    fireEvent(map, space);
+
+    expect(space.defaultPrevented).toBe(true);
+    expect(camera.centerOn).toHaveBeenCalledWith({ q: 1, r: 1 });
+  });
+
+  it('leaves camera, overlay and Escape keys to an open hex context menu', () => {
+    const { camera, callbacks } = renderHotkeys();
+    const onClose = jest.fn();
+    const { unmount } = render(
+      <HexContextMenu
+        hex={{ q: 1, r: 0 }}
+        ctx={{
+          activeUnitId: 'unit-a',
+          selectedUnitId: 'unit-a',
+          targetUnitId: null,
+          hoveredHex: null,
+          phase: GamePhase.Movement,
+          canAct: true,
+        }}
+        shellMode="combat"
+        anchor={{ x: 10, y: 10 }}
+        onClose={onClose}
+        onAction={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('menu')).toBeTruthy();
+
+    for (const key of ['w', 'ArrowLeft', '+', ' ', 'm', 'l']) {
+      const press = createEvent.keyDown(window, { key, cancelable: true });
+      fireEvent(window, press);
+      expect(press.defaultPrevented).toBe(false);
+    }
+    fireEvent.keyDown(window, { key: 'A', shiftKey: true });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(camera.panByHex).not.toHaveBeenCalled();
+    expect(camera.zoomIn).not.toHaveBeenCalled();
+    expect(camera.centerOn).not.toHaveBeenCalled();
+    expect(callbacks.onToggleMinimap).not.toHaveBeenCalled();
+    expect(callbacks.onToggleLOS).not.toHaveBeenCalled();
+    expect(callbacks.onToggleArcs).not.toHaveBeenCalled();
+    expect(callbacks.onEscape).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    unmount();
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(camera.panByHex).toHaveBeenCalledWith('up');
   });
 
   it('recenters on Space only when a selected unit hex exists', () => {

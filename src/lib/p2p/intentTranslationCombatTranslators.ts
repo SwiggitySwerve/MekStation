@@ -16,7 +16,6 @@ import {
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
-  MovementType,
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
@@ -32,7 +31,10 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
-import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
+import {
+  movementAttemptsStandUp,
+  projectRosterStandUpPsr,
+} from '@/utils/gameplay/standUpRules';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   buildSessionVisibilityState,
@@ -117,7 +119,13 @@ function resolveMovementRejectionDetail(
   );
   const visibleValidation = validateMovementOnGrid(
     ctx,
-    gridWithUnitOccupants(grid, visibleUnits, unit, ctx.movementByUnit),
+    gridWithUnitOccupants(
+      grid,
+      visibleUnits,
+      unit,
+      ctx.movementByUnit,
+      session.currentState,
+    ),
   );
   return visibleValidation.valid
     ? 'Movement is not legal'
@@ -171,19 +179,15 @@ export function translateDeclareMovement(
     movementByUnit: authority.movementByUnit,
     hasJustStood: hasPendingStandaloneStandUp(session, payload.unitId),
   };
-  const standUpAttempt =
-    unit.prone === true &&
-    payload.movementType !== MovementType.Jump &&
-    payload.movementType !== MovementType.Stationary;
+  const standUpAttempt = movementAttemptsStandUp(unit, payload.movementType);
   const standUpPsr = standUpAttempt
-    ? projectStandUpPsr({
-        unitState: unit,
-        unitPiloting: sessionUnit.piloting,
-        unitType: sessionUnit.unitType,
-        movementCapability: capability,
-        standUpMode: 'normal',
-        optionalRules: session.config.optionalRules,
-      })
+    ? projectRosterStandUpPsr(
+        unit,
+        sessionUnit,
+        capability,
+        'normal',
+        session.config.optionalRules,
+      )
     : undefined;
   const requiresStandUpDiceRoll =
     standUpPsr !== undefined &&
@@ -198,6 +202,7 @@ export function translateDeclareMovement(
         session.currentState.units,
         unit,
         ctx.movementByUnit,
+        session.currentState,
       ),
     );
     if (!validation.valid) {

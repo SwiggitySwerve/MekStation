@@ -13,7 +13,7 @@
  * `src/components/gameplay/TacticalCommandShell/useShellSlotRegistry.ts`
  * and PR-B wraps `GameplayLayout` with the shell itself.
  *
- * @spec openspec/changes/add-tactical-command-shell/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-command-shell/tasks.md §1.1
  */
 
@@ -38,7 +38,7 @@ export type ShellMode = 'combat' | 'replay' | 'spectator' | 'gm';
 export type SlotId =
   | 'top-band' // PhaseBanner: phase, round, initiative, match status
   | 'morale-band' // MoraleIndicator: per-side morale readouts
-  | 'left-tray' // map lenses, objectives, navigation controls
+  | 'left-tray' // objectives, navigation controls
   | 'map-center' // HexMapDisplay: the canonical battlefield
   | 'right-tray' // selected-unit + target inspectors, record sheet drawers
   | 'bottom-dock' // active-unit actions, end/confirm controls
@@ -159,7 +159,7 @@ export interface ITacticalShellState {
   readonly shellMode: ShellMode;
   /** Active selection / inspection focus. */
   readonly activeContext: IShellActiveContext;
-  /** Left tray collapsed (lenses / objectives / nav). */
+  /** Left tray collapsed (objectives / nav). */
   readonly leftTrayCollapsed: boolean;
   /** Right tray pinned open vs auto-collapse on deselect. */
   readonly rightTrayPinned: boolean;
@@ -201,7 +201,7 @@ export function createDefaultShellState(
   return {
     shellMode: 'combat',
     activeContext: { hoveredHexId: null, pinnedDrawerId: null },
-    // Desktop lens tray starts collapsed so the hex map (FOCUS) reclaims
+    // Desktop left tray starts collapsed so the hex map (FOCUS) reclaims
     // the 112px `w-28` column by default; the player expands it on demand
     // and the choice persists per-match (tactical-map-flex-basis / lens
     // tray de-clutter). Progressive disclosure per the focus doctrine.

@@ -1,6 +1,6 @@
 /**
  * Phase 5 host binding: `ServerMatchHost.create(matchId, …)` is the trusted
- * source of the opening's match id, and a recovered producer-3 session never
+ * source of the opening's match id, and a recovered recorded session never
  * rolls private dice from the public `config.seed`.
  * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md
  * @spec openspec/specs/game-session-management/spec.md
@@ -12,6 +12,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import { SeededD6Roller } from '@/simulation/core';
 import {
   readLogReplayFidelityVersion,
+  LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
@@ -221,7 +222,7 @@ describe('recovery folds never roll from the public seed', () => {
     return { seed, events: await store.getEvents(MATCH_ID, 0) };
   }
 
-  it('a rebuilt producer-3 session refuses to roll instead of using config.seed', async () => {
+  it('a rebuilt hosted session refuses to roll instead of using config.seed', async () => {
     const { seed, events } = await hostedLog();
     const rebuilt = await rebuildSessionFromEvents(MATCH_ID, events);
 
@@ -237,27 +238,30 @@ describe('recovery folds never roll from the public seed', () => {
     expect(() => roller!()).toThrow(/trusted host dice/);
   });
 
-  it('a producer-3 hosted session without bound meta rules refuses as well', async () => {
-    await store.createMatch(hostedMeta());
-    const host = ServerMatchHost.create(
-      MATCH_ID,
-      store,
-      await buildMatchHostBootstrapFromMeta(hostedMeta()),
-    );
-    await host.whenOpeningSaved();
-    const events = await store.getEvents(MATCH_ID, 0);
-    expect(readLogReplayFidelityVersion(events)).toBe(
-      RECORDED_BATTLE_RELEASE.writer,
-    );
-    const rebuilt = await rebuildSessionFromEvents(MATCH_ID, events);
+  it.each([
+    [RECORDED_BATTLE_RELEASE.writer, false],
+    [LIVE_TURN_RELEASE.writer, true],
+  ] as const)(
+    'a producer-%i hosted session without bound meta rules refuses as well',
+    async (writer, sequencedTurns) => {
+      await store.createMatch(hostedMeta());
+      const host = ServerMatchHost.create(MATCH_ID, store, {
+        ...(await buildMatchHostBootstrapFromMeta(hostedMeta())),
+        sequencedTurns,
+      });
+      await host.whenOpeningSaved();
+      const events = await store.getEvents(MATCH_ID, 0);
+      expect(readLogReplayFidelityVersion(events)).toBe(writer);
+      const rebuilt = await rebuildSessionFromEvents(MATCH_ID, events);
 
-    // Producer 3 always records a complete block; here the writer's defaults.
-    expect(rebuilt.getSession().config.houseRules).toBeDefined();
-    expect(rebuilt.getSession().config.houseRules).not.toEqual(RECORDED);
-    expect(typeof rebuilt.getSession().config.seed).toBe('number');
-    expect(() => runtimeOf(rebuilt).d6Roller!()).toThrow(/trusted host dice/);
-    await host.closeMatch();
-  });
+      // Both releases record the writer's defaults when no overrides are bound.
+      expect(rebuilt.getSession().config.houseRules).toBeDefined();
+      expect(rebuilt.getSession().config.houseRules).not.toEqual(RECORDED);
+      expect(typeof rebuilt.getSession().config.seed).toBe('number');
+      expect(() => runtimeOf(rebuilt).d6Roller!()).toThrow(/trusted host dice/);
+      await host.closeMatch();
+    },
+  );
 
   it('the recovered host continues on its trusted roller with the recorded settings', async () => {
     const { seed, events } = await hostedLog();

@@ -7,6 +7,7 @@
  * limb/location detail carried in the payload.
  *
  * @spec openspec/specs/combat-resolution/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -59,26 +60,53 @@ describe('physical attack declined without a roll', () => {
     expect(stored.text).toBe(live.text);
   });
 
-  it('keeps a rolled miss with a finite TN unchanged', () => {
+  it.each([true, undefined])(
+    'shows an automatic hit without inventing a roll (flag %s)',
+    (automaticHit) => {
+      const result = formatEvent(
+        physicalResolved({
+          ...refusal,
+          hit: true,
+          roll: 0,
+          toHitNumber: 0,
+          automaticHit,
+          location: undefined,
+          damage: 5,
+        }),
+      );
+      expect(result.text).toBe('Physical punch HIT (automatic): 5 damage');
+    },
+  );
+
+  it('shows a rolled miss with a finite target', () => {
     const formatted = formatEvent(
       physicalResolved({ ...refusal, roll: 5, toHitNumber: 8 }),
     );
-    expect(formatted.text).toBe('Physical punch MISSED (5 vs 8)');
+    expect(formatted.text).toBe('Physical punch MISSED (rolled 5, needed 8+)');
   });
 
-  it('keeps an ordinary hit unchanged', () => {
-    const formatted = formatEvent(
-      physicalResolved({
-        ...refusal,
-        hit: true,
-        roll: 9,
-        toHitNumber: 7,
-        damage: 5,
-        location: 'left_torso',
-      }),
-    );
-    expect(formatted.text).toBe(
-      'Physical punch HIT (9 vs 7): 5 damage to left_torso',
-    );
-  });
+  it.each([
+    [{ damage: 5, location: 'left_torso' }, ': 5 damage to Left Torso'],
+    [{ location: 'left_torso_rear' }, ': Left Torso (Rear)'],
+    [{ damage: 0 }, ': 0 damage'],
+    [{}, ''],
+  ] as const)(
+    'shows only the delivered melee hit details %j',
+    (details, expected) => {
+      const formatted = formatEvent(
+        physicalResolved({
+          attackerId: 'ai-unit',
+          targetId: 'player-unit',
+          attackType: 'punch',
+          hit: true,
+          roll: 9,
+          toHitNumber: 7,
+          ...details,
+        }),
+      );
+      expect(formatted.text).toBe(
+        'Physical punch HIT (rolled 9, needed 7+)' + expected,
+      );
+    },
+  );
 });

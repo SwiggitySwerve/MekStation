@@ -99,6 +99,11 @@ function normalizeZero(value: number): number {
   return Object.is(value, -0) ? 0 : value;
 }
 
+/** Keep LOS coordinates identical across a JSON round trip, including rounded -0. */
+export function normalizeLosHex({ q, r }: IHexCoordinate): IHexCoordinate {
+  return { q: normalizeZero(q), r: normalizeZero(r) };
+}
+
 function roundCubeToAxial(cube: {
   readonly x: number;
   readonly y: number;
@@ -120,11 +125,7 @@ function roundCubeToAxial(cube: {
     rz = -rx - ry;
   }
 
-  const axial = cubeToAxial({ x: rx, y: ry, z: rz });
-  return {
-    q: normalizeZero(axial.q),
-    r: normalizeZero(axial.r),
-  };
+  return normalizeLosHex(cubeToAxial({ x: rx, y: ry, z: rz }));
 }
 
 export function hexLineWithPerpendicularNudge(

@@ -15,6 +15,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IRect } from './HexMapDisplay.boardSurround';
 
+import { boardSurroundHexPath } from './HexMapDisplay.boardSurround';
 import {
   type IBoardSurroundSceneryRequest,
   type ITabletopApronCell,
@@ -25,7 +26,6 @@ import {
   tabletopFarTile,
   tabletopSurroundShade,
 } from './HexMapDisplay.boardSurroundTabletop';
-import { hexPath } from './renderHelpers';
 
 const SHADE_COLOR = '#151a14';
 const CONTACT = { color: '#141812', width: 9, opacity: 0.16 } as const;
@@ -76,7 +76,11 @@ const TabletopFarDefs = React.memo(function TabletopFarDefs({
       >
         <rect width={tile.width} height={tile.height} fill={tile.backdrop} />
         {tile.cells.map((cell, index) => (
-          <path key={index} d={hexPath(cell.x, cell.y)} fill={cell.fill} />
+          <path
+            key={index}
+            d={boardSurroundHexPath(cell.x, cell.y)}
+            fill={cell.fill}
+          />
         ))}
       </pattern>
       <radialGradient
@@ -155,7 +159,7 @@ export const TabletopSurround = React.memo(function TabletopSurround({
         {cells.map((cell) => (
           <path
             key={`${cell.q},${cell.r}`}
-            d={hexPath(cell.x, cell.y)}
+            d={boardSurroundHexPath(cell.x, cell.y)}
             transform={offsetTransform(cell)}
             fill={cell.fill}
           />

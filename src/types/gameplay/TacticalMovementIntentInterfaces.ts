@@ -15,7 +15,7 @@
  * Costs and rules come from `movement-system` code paths; there is NO
  * UI-local MP math in this module.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import type { Facing, IHexCoordinate, MovementType } from './HexGridInterfaces';
@@ -84,6 +84,22 @@ export type IIntentItem =
     };
 
 /**
+ * One movement check the declared route would queue, projected before lock.
+ * `targetNumber` is present only when the check will be rolled against a
+ * known number.
+ *
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
+export interface IMovementCheckForecast {
+  readonly reason: string;
+  readonly reasonCode?: string;
+  readonly hex: IHexCoordinate;
+  readonly step: number;
+  readonly targetNumber?: number;
+  readonly additionalModifier: number;
+}
+
+/**
  * A candidate Movement Budget presented by Live Intersection / the Budget
  * Resolver. `budgetMp` is the damage/heat-adjusted MP for the mode (from
  * `movement-system` hooks); `affordable` is `ledgerTotal <= budgetMp`;
@@ -108,6 +124,10 @@ export interface IBudgetOption {
   readonly heatGenerated: number;
   /** Attacker to-hit modifier incurred by moving at this mode. */
   readonly attackerToHitModifier: number;
+  /** Target movement modifier for this exact route if committed in this mode. */
+  readonly evasion?: number;
+  /** The piloting checks Lock In will queue, in route order. */
+  readonly checks?: readonly IMovementCheckForecast[];
 }
 
 /**

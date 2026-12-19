@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback } from 'react';
 
-import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameSession,
+  IUnitGameState,
+} from '@/types/gameplay/GameSessionInterfaces';
 
 import { Button } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
@@ -15,6 +18,8 @@ import {
   battleResultForSide,
   BATTLE_RESULT_LABEL,
 } from '@/types/gameplay/BattleResult';
+
+import { CompletedVolley } from '../turnSequence/LocalTurnBar';
 
 export function GameLoading(): React.ReactElement {
   return (
@@ -37,6 +42,7 @@ interface CompletedGameProps {
   campaignId?: string;
   missionId?: string;
   unitStates?: Record<string, IUnitGameState>;
+  session?: IGameSession;
 }
 
 const winnerColors = {
@@ -92,6 +98,7 @@ export function CompletedGame({
   campaignId,
   missionId,
   unitStates,
+  session,
 }: CompletedGameProps): React.ReactElement {
   const router = useRouter();
   const rosterStore = useCampaignRosterStore;
@@ -130,6 +137,11 @@ export function CompletedGame({
           {reason.replace('_', ' ')}
         </p>
 
+        {session?.currentState.sequencedTurns && (
+          <div className="mb-4">
+            <CompletedVolley session={session} />
+          </div>
+        )}
         <div className="flex flex-col items-center gap-4">
           {campaignId && missionId && (
             <Button

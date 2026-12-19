@@ -1,5 +1,6 @@
 import type {
   IAttackIntentState,
+  ICombatRangeHex,
   IGameSession,
   IGameState,
   IUnitGameState,
@@ -9,6 +10,8 @@ import type {
 
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
+  focusTargetReducer,
+  toggleWeaponAssignmentReducer,
   selectPrimaryTargetId,
   selectVolleyGroups,
 } from '@/stores/useGameplayStore.attackIntent';
@@ -125,6 +128,7 @@ export function forecastByWeaponId(
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
 
 interface IComposerProjection {
+  focusedCombat?: ICombatRangeHex;
   readonly forecasts: ForecastRows;
   readonly blockedReasons: ReadonlyMap<string, string>;
   readonly indirect: ReadonlySet<string>;
@@ -155,13 +159,47 @@ export function projectFocusedTargetPreview(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): ForecastRows {
+  return projectCandidates(intent, context).forecasts;
+}
+
+export interface IComposerReadings {
+  readonly intent: IAttackIntentState;
+  readonly context: IAttackComposerContext;
+  readonly projection: IComposerProjection;
+  readonly preview: ForecastRows;
+  readonly combat?: ICombatRangeHex;
+}
+
+/** Keep the exact projection behind the displayed weapon rows for the map. */
+export function composerReadings(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): IComposerReadings {
+  const projection = projectComposerAssignments(intent, context);
+  const candidates = projectCandidates(intent, context);
+  const assigned = intent.assignments.some(
+    (a) => a.targetId === intent.focusedTargetId,
+  );
+  return {
+    intent,
+    context,
+    projection,
+    preview: candidates.forecasts,
+    combat: assigned ? projection.focusedCombat : candidates.focusedCombat,
+  };
+}
+
+function projectCandidates(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): Pick<IComposerProjection, 'forecasts' | 'focusedCombat'> {
   const focusedTargetId = intent.focusedTargetId;
-  if (focusedTargetId === null) return new Map();
+  if (focusedTargetId === null) return { forecasts: new Map() };
   const assigned = new Set(intent.assignments.map((a) => a.weaponId));
   const candidates = context.weapons
     .filter((weapon) => !assigned.has(weapon.id))
     .map((weapon) => weapon.id);
-  if (candidates.length === 0) return new Map();
+  if (candidates.length === 0) return { forecasts: new Map() };
   const focusedGroup = selectVolleyGroups(intent).find(
     (group) => group.targetId === focusedTargetId,
   );
@@ -170,16 +208,44 @@ export function projectFocusedTargetPreview(
     weaponIds: [...(focusedGroup?.weaponIds ?? []), ...candidates],
     modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
   };
-  const { forecasts } = projectVolleyGroups(
+  const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
     selectPrimaryTargetId(intent) ?? focusedTargetId,
     intent,
     context,
   );
   const candidateIds = new Set(candidates);
-  return new Map(
-    [...forecasts].filter(([weaponId]) => candidateIds.has(weaponId)),
-  );
+  return {
+    focusedCombat,
+    forecasts: new Map(
+      [...forecasts].filter(([weaponId]) => candidateIds.has(weaponId)),
+    ),
+  };
+}
+
+/** Price a mount as if the player assigned it here. Moving the first
+ * assignment can change which target is primary. Reuse the intent reducers
+ * and project just the group that would receive the weapon. */
+export function previewWeaponAtTarget(
+  context: IAttackComposerContext,
+  intent: IAttackIntentState,
+  weaponId: string,
+  targetId: string,
+): ICombatRangeHex | undefined {
+  const focus = focusTargetReducer(intent, targetId);
+  const draft = focus.assignments.some(
+    (a) => a.targetId === targetId && a.weaponId === weaponId,
+  )
+    ? focus
+    : toggleWeaponAssignmentReducer(focus, weaponId);
+  const group = selectVolleyGroups(draft).find((g) => g.targetId === targetId);
+  if (!group) return undefined;
+  return projectVolleyGroups(
+    [{ ...group, weaponIds: [weaponId] }],
+    selectPrimaryTargetId(draft) ?? undefined,
+    draft,
+    context,
+  ).focusedCombat;
 }
 
 function projectVolleyGroups(
@@ -191,7 +257,7 @@ function projectVolleyGroups(
   const forecasts: ForecastRows = new Map();
   const blockedReasons = new Map<string, string>();
   const indirect = new Set<string>();
-  const result = { forecasts, blockedReasons, indirect };
+  const result: IComposerProjection = { forecasts, blockedReasons, indirect };
   const { unit, session } = context;
   if (!unit || !session) return result;
   const attackerId = context.attackerId ?? unit.id;
@@ -253,6 +319,14 @@ function projectVolleyGroups(
         tokens,
         weapons,
       })[0];
+      if (
+        targetId === intent.focusedTargetId &&
+        projection?.visibleTargetUnitIds.includes(targetId) &&
+        (!projection.attackable ||
+          projection.validTargetUnitIds.includes(targetId))
+      ) {
+        result.focusedCombat = projection;
+      }
       for (const option of projection?.weaponRangeOptions ?? []) {
         if (
           option.toHitNumber !== undefined &&

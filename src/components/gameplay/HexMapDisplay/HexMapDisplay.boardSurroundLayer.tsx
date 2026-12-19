@@ -21,6 +21,7 @@ import {
   boardBoundaryLoops,
   boardSurroundCells,
   boardSurroundCoverRect,
+  boardSurroundHexPath,
   boardSurroundShade,
   boardSurroundTile,
   boundaryBounds,
@@ -29,7 +30,6 @@ import {
   type IRect,
 } from './HexMapDisplay.boardSurround';
 import { TabletopSurround } from './HexMapDisplay.boardSurroundTabletopLayer';
-import { hexPath } from './renderHelpers';
 
 const ART_SIZE = 80;
 const ART_HALF = ART_SIZE / 2;
@@ -63,7 +63,7 @@ function SurroundArt({
       transform={variantTransform(art)}
       opacity={art.variant >= 2 ? 0.9 : undefined}
     >
-      <path d={hexPath(art.x, art.y)} fill={art.fill} />
+      <path d={boardSurroundHexPath(art.x, art.y)} fill={art.fill} />
       {art.base && (
         <use
           href={`#${symbolIdFor(art.base)}`}

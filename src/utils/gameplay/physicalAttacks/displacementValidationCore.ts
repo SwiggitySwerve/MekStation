@@ -1,13 +1,13 @@
 /**
  * Physical-attack displacement helpers.
  *
- * Per `implement-physical-attack-phase` design.md Resolved Question 1
- * (charge miss) + Resolved Question 3 (push). Mirrors MegaMek's
- * `Compute.getMissedChargeDisplacement` (Compute.java:1116-1158) and the
- * push branch of `TWGameManager.resolvePushAttack`
- * (TWGameManager.java:13452-13510).
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 delegates missed
+ * charges at Compute.java:1127-1128 to TWRulesPhysical.java:311-349.
+ * See TWGameManager.java:14906-14911 for push follow-through and
+ * TWGameManager.java:9785-9801,9949-9971 for domino displacement.
  *
- * @spec openspec/changes/implement-physical-attack-phase/specs/physical-attack-system/spec.md
+ * @spec openspec/specs/physical-attack-system/spec.md
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import {
@@ -208,6 +208,12 @@ function sameBoard(
     b.boardId === undefined ||
     a.boardId === b.boardId
   );
+}
+
+// A domino can only vacate one blocker. A pre-existing shared hex cannot
+// accept another unit until every blocker has left.
+function isStackedHex(grid: IHexGrid, coord: IHexCoordinate): boolean {
+  return (grid.displacementOccupants?.get(coordKey(coord))?.length ?? 0) > 1;
 }
 
 function occupantAt(grid: IHexGrid, coord: IHexCoordinate): string | null {
@@ -411,6 +417,7 @@ function isValidDisplacementInternal(
     if (elevationChange > options.maxElevationChange) return false;
   }
 
+  if (isStackedHex(grid, coord)) return false;
   if (!hex?.occupantId) return true;
   // Same-unit-already-here case: allow.
   const occupiedByDisplacedUnit =

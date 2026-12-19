@@ -41,9 +41,22 @@ export function historicalBattleEvents(
     throw new Error('Missing test opening');
   const payload =
     first.payload as import('@/types/gameplay').IGameCreatedPayload;
-  const { houseRules: _rules, seed: _seed, ...config } = payload.config;
+  // A six-phase reader cannot reproduce a played alternating turn.
+  // Opening-only fixtures share GameStarted and can retain that placement.
+  if (
+    payload.turnSequence &&
+    rest.some((event) => event.type !== GameEventType.GameStarted)
+  ) {
+    throw new Error(
+      'Build a six-phase source for a historical battle with played turns',
+    );
+  }
+  // These synthetic release 2 openings predate both recorded settings and
+  // the opt-in alternating order. Keep the original versioned input intact.
+  const { turnSequence: _turnSequence, ...historical } = payload;
+  const { houseRules: _rules, seed: _seed, ...config } = historical.config;
   return [
-    { ...first, payload: { ...payload, config, replayFidelityVersion: 2 } },
+    { ...first, payload: { ...historical, config, replayFidelityVersion: 2 } },
     ...rest,
   ];
 }

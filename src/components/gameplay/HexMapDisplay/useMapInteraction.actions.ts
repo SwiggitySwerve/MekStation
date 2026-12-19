@@ -71,7 +71,9 @@ export function useMapCameraActions({
   zoomRef,
   layerInteractionRef,
   easeRafRef,
+  zoomLimit = ZOOM_MAX,
 }: {
+  readonly zoomLimit?: number;
   readonly preview: Pick<MapGesturePreview, 'commit' | 'viewportRect'>;
   readonly dragRefs: Pick<MapDragRefs, 'isPanningRef' | 'panStartRef'>;
   readonly viewBoxRef: MutableRefObject<ViewBox>;
@@ -149,7 +151,7 @@ export function useMapCameraActions({
 
   const zoomedCamera = useCallback(
     (nextZoom: number, cursorPoint?: { x: number; y: number }) => {
-      const zoom = clamp(nextZoom, ZOOM_MIN, ZOOM_MAX);
+      const zoom = clamp(nextZoom, ZOOM_MIN, zoomLimit);
       const rect = cursorPoint ? viewportRect() : null;
       if (!cursorPoint || !rect || rect.width === 0 || rect.height === 0) {
         return { pan: panRef.current, zoom };
@@ -164,7 +166,7 @@ export function useMapCameraActions({
       });
       return { pan, zoom };
     },
-    [panRef, viewBoxRef, viewportRect, zoomRef],
+    [panRef, viewBoxRef, viewportRect, zoomRef, zoomLimit],
   );
 
   const zoomTo = useCallback(

@@ -1,0 +1,107 @@
+/*
+ * Compact effort stops: individual translucent round buttons over the map,
+ * dragged across left and right (prototypes 643/644 guided battle).
+ */
+.track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ew-resize;
+}
+
+.stop {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tactical-text-strong);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 2px rgb(7 27 34);
+  cursor: pointer;
+}
+
+.stop::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--tactical-surface) 62%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 24%, transparent),
+    0 1px 4px rgb(16 32 41 / 0.33);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.stop svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 1px 0.9px rgb(9 29 34 / 0.67));
+}
+
+.stop:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: 1px;
+}
+
+.stop[aria-pressed='true'],
+.stop[data-effort-preview='true'] {
+  color: var(--tactical-primary);
+}
+
+.stop[aria-pressed='true']::before,
+.stop[data-effort-preview='true']::before {
+  background: color-mix(in srgb, var(--tactical-surface) 72%, transparent);
+  box-shadow:
+    inset 0 0 0 1.6px currentColor,
+    0 1px 5px rgb(16 32 41 / 0.33);
+}
+
+/* While dragging, only the previewed stop wears the selection ring. */
+.track[data-effort-preview]
+  .stop[aria-pressed='true']:not([data-effort-preview]) {
+  color: var(--tactical-text-strong);
+}
+.track[data-effort-preview]
+  .stop[aria-pressed='true']:not([data-effort-preview])::before {
+  background: color-mix(in srgb, var(--tactical-surface) 62%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 24%, transparent),
+    0 1px 4px rgb(16 32 41 / 0.33);
+}
+
+/* A mode whose route forecasts a piloting roll carries a warning dot. */
+.stop[data-budget-checks]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tactical-warning);
+  border: 1px solid var(--tactical-surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stop::before {
+    transition:
+      box-shadow 0.14s ease-in-out,
+      background-color 0.14s ease-in-out;
+  }
+}

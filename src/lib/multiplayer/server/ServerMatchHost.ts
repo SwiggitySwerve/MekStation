@@ -1217,39 +1217,27 @@ export class ServerMatchHost {
     deliveryCursor?: number,
     replayFidelityReaderMaxVersion?: number,
   ): Promise<void> => {
-    // Two different numbers arrive here and only this function knows
-    // which is which, so this is where they are converted to the one
-    // thing the replay wants: the FIRST sequence to send.
-    //
-    // `lastSeq` is the last sequence the client HOLDS, so its replay
-    // starts after it. A delivery cursor is the client's OWN numbering -
-    // the only cursor it can quote once the authority sequence stops
-    // being sent to it - and `firstMissedAuthoritySequence` already
-    // answers with the first frame they LACK, so that value IS the start
-    // and must not be advanced again. Adding one to it skipped precisely
-    // the frame a gap recovery had asked for, which made the recovery
-    // ask the right question and get an answer one event short.
-    //
-    // Falls back to a full replay when this process has no record for
-    // the viewer. A rebuilt host reloads persisted rows when the store
-    // offers that port; a viewer with no rows still starts from the
-    // top, which is the correct answer rather than a wrong one.
-    const afterLastHeld = lastSeq != null ? lastSeq + 1 : 0;
+    // A legacy lastSeq names the last event held. A delivery cursor is
+    // viewer-local, so walk its missing suffix for the inclusive authority
+    // start and omit any held events interleaved with a late reveal.
+    // A rewind invalidates both cursors and the entire old receipt set.
+    const rewound = this.rewindResyncViewers.delete(playerId);
+    const cursor = rewound ? undefined : deliveryCursor;
     const firstMissed =
-      deliveryCursor === undefined
+      cursor === undefined
         ? null
-        : this.deliveryCursors.firstMissedAuthoritySequence(
-            playerId,
-            deliveryCursor,
-          );
-    // A rewind marks every seat: their lastSeq names the superseded
-    // stream. Resume from the new head, not past a fact that is gone.
-    const resumeFrom = this.rewindResyncViewers.has(playerId)
+        : this.deliveryCursors.firstMissedAuthoritySequence(playerId, cursor);
+    const resumeFrom = rewound
       ? 0
-      : (firstMissed ?? afterLastHeld);
-    this.rewindResyncViewers.delete(playerId);
+      : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
     const joined = await handleSessionJoin(
-      buildReplayContext(this.internals()),
+      {
+        ...buildReplayContext(this.internals()),
+        heldAuthorities:
+          cursor === undefined
+            ? undefined
+            : this.deliveryCursors.heldThrough(playerId, cursor),
+      },
       socket,
       playerId,
       resumeFrom,

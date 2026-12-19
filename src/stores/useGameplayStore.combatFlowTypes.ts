@@ -67,14 +67,14 @@ export interface IAttackPlan {
  * attack. Mirrors `IAttackPlan` shape but holds an attack-type pick
  * instead of a weapon-id queue (physical attacks resolve as a single
  * action, not a multi-weapon volley). `null` when no target / type are
- * set yet; the panel renders an empty state in that case.
+ * set yet; the panel renders an empty state in that case. A plan with both
+ * a target and an attack type is the staged attack the panel previews inline.
  */
 export interface IPhysicalAttackPlan {
   readonly targetUnitId: string | null;
   readonly attackType: PhysicalAttackType | null;
   readonly limb: PhysicalAttackLimb | null;
   readonly twoHandedZweihander: boolean;
-  readonly forecastRequestId?: number;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
 }
 

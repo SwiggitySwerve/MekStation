@@ -9,8 +9,11 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
+  GameEventType,
   IGameSession,
   MovementType,
+  type IAttackLockedPayload,
+  type IPhysicalAttackDeclaredPayload,
   type PhysicalAttackINarcPodSelection,
 } from '@/types/gameplay';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -26,6 +29,11 @@ export interface IPhysicalAttackPlanState {
     attackType: PhysicalAttackType | null,
     limb?: PhysicalAttackLimb | null,
   ) => void;
+  /**
+   * Stages a dock command or hotkey: target and attack in one step. The panel
+   * previews the staged attack inline; nothing is sent until the player
+   * declares it.
+   */
   stagePhysicalAttackCommand: (
     targetUnitId: string | null,
     attackType: PhysicalAttackType,
@@ -36,6 +44,11 @@ export interface IPhysicalAttackPlanState {
     pod: PhysicalAttackINarcPodSelection | undefined,
   ) => void;
   clearPhysicalAttackPlan: () => void;
+  /**
+   * Returns null, keeping the draft, when nothing is committed or the engine
+   * leaves the session unchanged. Otherwise returns the engine session, which
+   * may hold only a lock or a rejection; see `classifyPhysicalCommit`.
+   */
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
   ) => IGameSession | null;
@@ -117,8 +130,6 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
           twoHandedZweihander: isZweihanderPhysicalAttackType(attackType)
             ? state.physicalAttackPlan.twoHandedZweihander
             : false,
-          forecastRequestId:
-            (state.physicalAttackPlan.forecastRequestId ?? 0) + 1,
         };
         if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
           return {
@@ -216,11 +227,66 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
         },
       );
 
-      set({ physicalAttackPlan: EMPTY_PHYSICAL_PLAN });
-      return args.interactiveSession.getSession();
+      // Sequenced play refuses an illegal declaration by appending nothing.
+      // Report that as a refusal and keep the draft so the player can edit it.
+      // A spent physical limit appends only a lock, and legacy play appends a
+      // rejection record: both are authoritative history, so return the
+      // session. Clear the draft only when the attacker can no longer use it.
+      const nextSession = args.interactiveSession.getSession();
+      const outcome = classifyPhysicalCommit(
+        baseSession,
+        nextSession,
+        args.attackerId,
+      );
+      if (outcome === PhysicalCommitOutcome.Unchanged) return null;
+      if (outcome !== PhysicalCommitOutcome.Rejected) {
+        set({ physicalAttackPlan: EMPTY_PHYSICAL_PLAN });
+      }
+      return nextSession;
     },
   }),
 );
+
+export enum PhysicalCommitOutcome {
+  /** No event appended: the engine refused the declaration. */
+  Unchanged = 'unchanged',
+  /** A `PhysicalAttackDeclared` for the attacker was appended. */
+  Declared = 'declared',
+  /** Only a `PhysicalAttackLocked` for the attacker: its limit was spent. */
+  Locked = 'locked',
+  /** Other events only, such as a legacy rejection record. */
+  Rejected = 'rejected',
+}
+
+/** Classifies a physical commit by the events the engine appended. */
+export function classifyPhysicalCommit(
+  before: IGameSession,
+  after: IGameSession,
+  attackerId: string,
+): PhysicalCommitOutcome {
+  const appended = after.events.slice(before.events.length);
+  if (appended.length === 0) return PhysicalCommitOutcome.Unchanged;
+  if (
+    appended.some(
+      (event) =>
+        event.type === GameEventType.PhysicalAttackDeclared &&
+        (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
+          attackerId,
+    )
+  ) {
+    return PhysicalCommitOutcome.Declared;
+  }
+  if (
+    appended.some(
+      (event) =>
+        event.type === GameEventType.PhysicalAttackLocked &&
+        (event.payload as IAttackLockedPayload).unitId === attackerId,
+    )
+  ) {
+    return PhysicalCommitOutcome.Locked;
+  }
+  return PhysicalCommitOutcome.Rejected;
+}
 
 function explicitWeaponsFiredFromArmForCommit(
   attackType: PhysicalAttackType,

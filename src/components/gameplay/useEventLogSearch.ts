@@ -11,24 +11,12 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { IFormattedEventWithGrouping } from './EventLogDisplay.helpers';
 
-import { getPhaseLabel } from './EventLogDisplay.helpers';
-import { rowActor } from './EventLogDisplayRow';
+import { eventRowSearchText } from './EventLogDisplayRow';
 
-/** The text one row shows, in reading order. */
-export function eventRowSearchText(
-  event: IFormattedEventWithGrouping,
-  actorLookup?: Record<string, string>,
-): string {
-  return [
-    `T${event.turn}`,
-    getPhaseLabel(event.phase),
-    rowActor({ event, actorLookup }),
-    event.transferPrefix,
-    event.text,
-  ]
-    .filter((part) => part)
-    .join(' ');
-}
+export { eventRowSearchText };
+
+/** The same case-insensitive, literal query drives navigation and marking. */
+const searchNeedle = (query: string) => query.trim().toLowerCase();
 
 /** Row indexes whose shown text contains `needle` (already lower-cased). */
 function matchingRows(
@@ -48,6 +36,7 @@ function matchingRows(
 
 export interface EventLogSearch {
   readonly query: string;
+  readonly needle: string;
   /** Sets the query; returns its first (newest) match's row index (or -1) and the match count. */
   readonly setQuery: (query: string) => {
     readonly index: number;
@@ -69,7 +58,7 @@ export function useEventLogSearch(
 ): EventLogSearch {
   const [query, setQueryState] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
-  const needle = query.trim().toLowerCase();
+  const needle = searchNeedle(query);
 
   const matches = useMemo(
     () => matchingRows(rows, needle, actorLookup),
@@ -88,7 +77,7 @@ export function useEventLogSearch(
     (next: string): { index: number; count: number } => {
       setQueryState(next);
       // A new query starts at its first (newest) match.
-      const found = matchingRows(rows, next.trim().toLowerCase(), actorLookup);
+      const found = matchingRows(rows, searchNeedle(next), actorLookup);
       const index = found.length > 0 ? found[0] : -1;
       setActiveId(index < 0 ? null : rows[index].id);
       return { index, count: found.length };
@@ -114,6 +103,7 @@ export function useEventLogSearch(
 
   return {
     query,
+    needle,
     setQuery,
     matches,
     activePosition,

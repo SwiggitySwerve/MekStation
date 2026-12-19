@@ -54,8 +54,17 @@ export const HEX_COLORS: Record<string, string> = {
   movementRange: '#67e8f9',
   /** Walk-range tile (cyan per MegaMek movement phase reference) */
   movementRangeWalk: '#67e8f9',
-  /** Run-range tile (yellow per MegaMek movement phase reference) */
-  movementRangeRun: '#fef08a',
+  /** Run-range tile: a deeper teal of the walk hue, so the two ground
+   *  bands read as one nested envelope. */
+  movementRangeRun: '#0891b2',
+  /** Walk perimeter stroke: luminous pale cyan, drawn just inside the edge. */
+  movementBandWalkEdge: '#cffafe',
+  /** Outer run perimeter stroke: deep teal of the same hue. */
+  movementBandRunEdge: '#155e75',
+  /** Evasion threshold stroke: nearly black. */
+  movementBandEvasionEdge: '#071316',
+  /** Light keyline beneath dark band strokes, for contrast on dark ground. */
+  movementBandKeyline: '#ecfeff',
   /** Jump-range tile (red per MegaMek movement phase reference) */
   movementRangeJump: '#f87171',
   /** Unreachable/blocked movement (dark gray per MegaMek path convention) */

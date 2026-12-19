@@ -1,7 +1,7 @@
 /**
  * MP-RECOVERY-UNITS-2: the recovered host uses disk units and captures fresh dice.
  * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -34,6 +34,8 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -184,8 +186,18 @@ async function persistAndReopen(
       i < 6 && engine.getState().phase !== GamePhase.Movement;
       i++
     )
-      engine.advancePhase();
+      engine.advancePhase(
+        pendingInitiativeWinner(engine.getSession())
+          ? GameSide.Player
+          : undefined,
+      );
     expect(engine.getState().phase).toBe(GamePhase.Movement);
+    if (producer === 'current') {
+      expect(engine.getState().firstMover).toBe(GameSide.Player);
+      expect(getActivePhaseUnitId(engine.getSession())).toBe(
+        'player-1-atlas-as7-d',
+      );
+    }
   }
   await store.createMatch(m);
   const log =
@@ -342,13 +354,28 @@ it.each<[number | undefined, Producer]>([
     for (let step = 0; step < 24 && rolledIntents < 2; step++) {
       const before = (await store.getEvents(ID)).length,
         calls = crypto.mock.results.length;
-      await host.handleIntent({
+      // A current match needs the winner's choice and each seat's pass to
+      // reach the next roll. Legacy recordings advance without those intents.
+      const live = host.getSessionForTests();
+      const winner = pendingInitiativeWinner(live);
+      const unitId = live.currentState.sequencedTurns
+        ? getActivePhaseUnitId(live)
+        : null;
+      const side = unitId ? live.currentState.units[unitId].side : winner;
+      const messages = await host.handleIntent({
         kind: 'Intent',
         matchId: ID,
-        playerId: 'host',
+        playerId: side === GameSide.Opponent ? 'guest' : 'host',
         ts: AT,
-        intent: { kind: 'AdvancePhase' },
+        intent: winner
+          ? { kind: 'AdvancePhase', firstMover: GameSide.Player }
+          : unitId
+            ? { kind: 'Pass', unitId }
+            : { kind: 'AdvancePhase' },
       });
+      expect(messages.filter((message) => message.kind === 'Error')).toEqual(
+        [],
+      );
       const fresh = (await store.getEvents(ID)).slice(before);
       if (!fresh.some((e) => e.type === GameEventType.InitiativeRolled))
         continue;

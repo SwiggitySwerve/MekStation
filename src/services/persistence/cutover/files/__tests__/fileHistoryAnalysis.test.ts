@@ -18,6 +18,7 @@ import {
 } from '@/services/persistence/cutover/files';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 /**
  * Read-only semantic reconciliation of prepared file copies: replay logs
  * and simulation snapshots through the replay admission and opening owners,
@@ -451,7 +452,7 @@ describe('analyzeFileHistory', () => {
     tree[LEGACY_PATH] = ndjson(
       withOpening(legacyLog('sim-77', false), (p) => ({
         ...p,
-        replayFidelityVersion: 4,
+        replayFidelityVersion: REPLAY_FIDELITY_READER_MAX_VERSION + 1,
       })),
     );
     tree['exports/older.mekbundle'] = bundle('0.9.0');

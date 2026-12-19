@@ -7,9 +7,16 @@
  * panels say plainly that the contact is out of sight. Own units, visible
  * enemies and fog-off matches keep their full panels.
  * @spec openspec/specs/fog-of-war/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
@@ -248,6 +255,59 @@ describe('narrow record-sheet drawer with a fogged enemy selected', () => {
     });
   });
 
+  it.each([false, true])(
+    'inspects a contact from the compact roster with visibility %s and keeps the camera chooser allied',
+    (enemyInView) => {
+      const base = fogSession({ enemyInView });
+      const session = {
+        ...base,
+        currentState: { ...base.currentState, sequencedTurns: true as const },
+      };
+      useGameplayStore.setState({ session });
+      const mounted = renderLayout(
+        session,
+        OWN,
+        interactiveSessionStub(session),
+      );
+      try {
+        const compact = screen.getByTestId('compact-battle');
+        const panel = within(compact).getByTestId('compact-panel');
+        const name = within(compact).getByTestId('compact-focus');
+        expect(name).toHaveAccessibleName(/team roster/i);
+        expect(name).toHaveAttribute('aria-expanded', 'false');
+        expect(
+          within(compact).queryByRole('button', { name: 'Team units' }),
+        ).toBeNull();
+        fireEvent.click(name);
+        expect(name).toHaveAttribute('aria-expanded', 'true');
+        expect(compact).not.toHaveAttribute('data-focus-unit');
+        expect(panel).toHaveAttribute('data-battle-panel', 'team');
+        expect(
+          panel.querySelector('button[data-unit-id="' + OWN + '"]'),
+        ).toBeVisible();
+        expect(
+          panel.querySelector('button[data-unit-id="' + ENEMY + '"]'),
+        ).toBeNull();
+        fireEvent.click(within(compact).getByTestId('compact-status'));
+        const rail = within(panel).getByTestId('rail-unit-' + ENEMY);
+        expect(rail).toBeVisible();
+        fireEvent.click(rail);
+        expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+        const sheet = within(panel).getByTestId('tactical-unit-inspector');
+        if (enemyInView) {
+          expect(within(sheet).getByTestId('inspector-target')).toBeVisible();
+        } else {
+          expect(within(sheet).getByText(LAST_KNOWN_LABEL)).toBeVisible();
+          expectNoLiveEnemyState(sheet);
+        }
+        expect(compact).not.toHaveAttribute('data-focus-unit');
+      } finally {
+        mounted.unmount();
+        useGameplayStore.setState({ session: null });
+      }
+    },
+  );
+
   it.each(CONTACTS)(
     'shows the producer $producer last-known contact instead of the live record sheet',
     ({ producer, hex }) => {
@@ -352,6 +412,8 @@ describe('turn rail with a fogged enemy', () => {
   }
 
   afterEach(() => {
+    // Unmount before resetting, so the reset re-renders no mounted layout.
+    cleanup();
     useGameplayStore.getState().reset();
   });
 

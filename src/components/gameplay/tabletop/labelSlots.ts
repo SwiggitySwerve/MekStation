@@ -125,7 +125,8 @@ export function leaderFor(
     const y = rect.y + rect.height / 2;
     const x = side > 0 ? rect.x : rect.x + rect.width;
     const reach = Math.min(model.halfWidth / 2, 10) + SIDE_GAP;
-    return { from: { x, y }, to: { x: x - side * reach, y } };
+    const shoulder = anchor.x + side * (model.halfWidth + SIDE_GAP - reach);
+    return { from: { x, y }, to: { x: shoulder, y } };
   }
   const head = { x: anchor.x, y: anchor.y + model.top };
   const cx = Math.min(Math.max(head.x, rect.x), rect.x + rect.width);

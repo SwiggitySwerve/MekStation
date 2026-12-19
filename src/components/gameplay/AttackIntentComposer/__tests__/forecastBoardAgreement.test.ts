@@ -2,6 +2,7 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   Facing,
   GameEventType,
@@ -26,6 +27,14 @@ import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
 import { combatProjectionForAttackTarget } from '../../CombatPlanningPanel.model';
+import {
+  battleAim,
+  battleShooter,
+  battleGunTargets,
+  battleWeaponPreview,
+  numberVisibleTargets,
+} from '../../compactBattle/battleAim';
+import { buildCoverShotPreviewModel } from '../../HexMapDisplay/CoverShotPreview.model';
 import { forecastByWeaponId } from '../AttackIntentComposer.forecast';
 
 // MegaMek 48fcb2f64 ComputeAbilityMods.java:267-279, Compute.java:3214-3295.
@@ -231,5 +240,177 @@ it('cannot use a detached view to bypass fog visibility checks', () => {
   expect(commit(fogged, false)).toMatchObject({
     type: GameEventType.AttackInvalid,
     payload: { reason: 'TargetNotVisible' },
+  });
+});
+
+// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+describe('compact firing preview uses the composing actor and the focused target', () => {
+  const session = encounter();
+  const actor = 'attacker';
+  const context = {
+    active: true,
+    attackerId: actor,
+    unit: session.currentState.units[actor],
+    weapons: [weapon, { ...weapon, id: 'second' }],
+    session,
+    grid: createRecoveredGridFromSession(session),
+    gunnery: 4,
+    heatDissipation: 10,
+    movementHeat: 0,
+    viewerTokens: session.units.map((unit) =>
+      unitStateToToken(unit.id, session.currentState.units[unit.id], unit),
+    ),
+  };
+  const intent = {
+    focusedTargetId: 'b',
+    composedTwist: null,
+    assignments: [
+      { weaponId: 'first', targetId: 'a' },
+      { weaponId: 'second', targetId: 'b' },
+    ],
+  };
+  it('prices one mount against each visible target without reassigning the draft', () => {
+    const shooter = battleShooter(actor, context)!;
+    expect(shooter.targets.map((t) => t.unitId)).toEqual(['a', 'b']);
+    const choices = battleGunTargets(shooter, intent, 'second');
+    expect(choices.get('a')?.option).toMatchObject({
+      weaponId: 'second',
+      toHitNumber: 8,
+    });
+    expect(choices.get('b')?.option).toMatchObject({
+      weaponId: 'second',
+      toHitNumber: 9,
+    });
+    expect(intent.assignments.map((a) => a.targetId)).toEqual(['a', 'b']);
+    expect(battleGunTargets(shooter, intent, 'unknown').size).toBe(0);
+  });
+  it('opens on the first ready mount with a real shot and honors a manual choice even when blocked', () => {
+    const short = {
+      ...weapon,
+      id: 'close',
+      ranges: { short: 1, medium: 1, long: 1 },
+    };
+    const shooter = battleShooter(actor, {
+      ...context,
+      weapons: [
+        short,
+        { ...weapon, id: 'spent', firedThisTurn: true },
+        { ...weapon, id: 'empty', ammoRemaining: 0 },
+        ...context.weapons,
+      ],
+    })!;
+    const fresh = { ...intent, assignments: [], focusedTargetId: null };
+    const preview = battleWeaponPreview(shooter, fresh);
+    expect(preview.weaponId).toBe('first');
+    expect([...preview.choices.keys()]).toEqual(['a', 'b']);
+    expect(preview.choices.get('a')?.option.weaponId).toBe('first');
+    expect(battleWeaponPreview(shooter, fresh, 'close')).toEqual({
+      weaponId: 'close',
+      choices: new Map(),
+    });
+    expect(battleWeaponPreview(shooter, intent).weaponId).toBe('second');
+    expect(fresh.assignments).toEqual([]);
+    expect(fresh.focusedTargetId).toBeNull();
+    expect(battleWeaponPreview({ ...shooter, targets: [] }, fresh)).toEqual({
+      weaponId: 'close',
+      choices: new Map(),
+    });
+  });
+  it('keeps the gun controls bound to the active shooter and removes ghost or destroyed targets', () => {
+    expect(battleShooter('another', context)).toBeUndefined();
+    expect(battleShooter(null, context)).toBeUndefined();
+    for (const flags of [
+      { fogStatus: 'hidden' as const },
+      { fogStatus: 'lastKnown' as const },
+      { isDestroyed: true },
+    ]) {
+      const viewerTokens = context.viewerTokens.map((t) =>
+        t.unitId === 'b' ? { ...t, ...flags } : t,
+      );
+      const shooter = battleShooter(actor, { ...context, viewerTokens })!;
+      expect(shooter.targets.map((t) => t.unitId)).toEqual(['a']);
+      expect(battleGunTargets(shooter, intent, 'second').has('b')).toBe(false);
+    }
+    expect(
+      battleShooter(actor, {
+        ...context,
+        session: { ...session, config: { ...session.config, fogOfWar: true } },
+        viewerTokens: context.viewerTokens.map((t) => ({
+          ...t,
+          fogStatus: undefined,
+        })),
+      }),
+    ).toBeUndefined();
+  });
+  it('numbers visible enemies before ranking, retains numbers across fog changes and leaves hidden identities out', () => {
+    const shooter = battleShooter(actor, context)!;
+    const hidden = battleShooter(actor, {
+      ...context,
+      viewerTokens: context.viewerTokens.map((t) =>
+        t.unitId === 'a' ? { ...t, fogStatus: 'lastKnown' as const } : t,
+      ),
+    })!;
+    const first = numberVisibleTargets(hidden.targets);
+    expect(Array.from(first)).toEqual([['b', 1]]);
+    const both = numberVisibleTargets(shooter.targets, first);
+    expect(both.get('a')).toBe(2);
+    expect(both.get('b')).toBe(1);
+    expect(Array.from(numberVisibleTargets(hidden.targets, both))).toEqual([
+      ['b', 1],
+    ]);
+    expect(numberVisibleTargets([...shooter.targets].reverse(), both)).toEqual(
+      both,
+    );
+    expect(Array.from(first)).toEqual([['b', 1]]);
+  });
+  it('uses the assigned secondary roll, even though a different primary is locked', () => {
+    const aim = battleAim(actor, intent, context);
+    expect(aim?.projection.forecasts.get('first')?.finalToHit).toBe(8);
+    expect(aim?.projection.forecasts.get('second')?.finalToHit).toBe(9);
+    expect(aim?.combat?.weaponRangeOptions.map((w) => w.weaponId)).toEqual([
+      'second',
+    ]);
+    expect(buildCoverShotPreviewModel(aim?.combat)).toMatchObject({
+      kind: 'shot',
+      target: session.currentState.units.b.position,
+      targetNumber: 9,
+      terrain: { label: 'Woods', penalty: 1 },
+    });
+  });
+  it('shows the same roll as the ready weapon before assignment', () => {
+    const aim = battleAim(
+      actor,
+      { ...intent, assignments: [], focusedTargetId: 'a' },
+      context,
+    );
+    expect(aim?.preview.get('first')?.finalToHit).toBe(8);
+    expect(buildCoverShotPreviewModel(aim?.combat)).toMatchObject({
+      kind: 'shot',
+      targetNumber: 8,
+      cover: { penalty: 2 },
+    });
+  });
+  it('does not substitute another actor or target, or a stale hidden contact', () => {
+    expect(battleAim('another', intent, context)).toBeUndefined();
+    expect(battleAim(null, intent, context)).toBeUndefined();
+    expect(
+      battleAim(actor, intent, { ...context, active: false }),
+    ).toBeUndefined();
+    expect(
+      battleAim(actor, { ...intent, focusedTargetId: null }, context),
+    ).toBeUndefined();
+    for (const fogStatus of ['hidden', 'lastKnown'] as const) {
+      const viewerTokens = context.viewerTokens.map((t) =>
+        t.unitId === 'b'
+          ? { ...t, fogStatus, lastKnownPosition: { q: -2, r: -3 } }
+          : t,
+      );
+      expect(
+        battleAim(actor, intent, { ...context, viewerTokens }),
+      ).toBeUndefined();
+    }
+    expect(
+      battleAim(actor, intent, { ...context, viewerTokens: undefined }),
+    ).toBeUndefined();
   });
 });

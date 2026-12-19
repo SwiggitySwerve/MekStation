@@ -1,0 +1,165 @@
+/**
+ * Under fog, an enemy that ends its move in view but began it out of view
+ * draws no route on the 2D board or in Orbit: a delivered move only proves
+ * the unit is visible after it. A move the viewer saw start keeps its route.
+ */
+// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { BattleView3DSceneProps } from '@/components/gameplay/BattleView3D/BattleView3D.types';
+import type { GameplayLayoutControls } from '@/components/gameplay/GameplayLayout.controls';
+import type { IGameEvent, IGameSession, IUnitToken } from '@/types/gameplay';
+
+import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
+import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  MovementType,
+  TokenUnitType,
+} from '@/types/gameplay';
+import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
+
+const sceneProps: { current: BattleView3DSceneProps | null } = {
+  current: null,
+};
+
+// The real scene needs WebGL; this stand-in records what it is given.
+jest.mock('@/components/gameplay/BattleView3D/BattleView3D.scene', () => ({
+  __esModule: true,
+  default: function SceneStub(props: BattleView3DSceneProps) {
+    sceneProps.current = props;
+    return <div data-testid="scene-stub" />;
+  },
+}));
+
+const from = { q: -2, r: 2 },
+  to = { q: 1, r: 0 };
+
+function enemy(fogStatus: IUnitToken['fogStatus'], at = to): IUnitToken {
+  return {
+    unitId: 'enemy',
+    name: 'enemy',
+    side: GameSide.Opponent,
+    position: at,
+    facing: Facing.North,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    designation: 'ENEMY',
+    unitType: TokenUnitType.Mech,
+    fogStatus,
+  } as IUnitToken;
+}
+
+const declared = createMovementDeclaredEvent(
+  'game',
+  1,
+  1,
+  'enemy',
+  from,
+  to,
+  Facing.North,
+  MovementType.Walk,
+  3,
+  3,
+  [from, { q: -1, r: 1 }, { q: 0, r: 0 }, to],
+);
+
+function panel(
+  view3dActive: boolean,
+  tokens: readonly IUnitToken[],
+  events: readonly IGameEvent[],
+) {
+  const session = {
+    id: 'trace-origin',
+    config: { mapRadius: 3, fogOfWar: true },
+    events,
+    currentState: {
+      phase: GamePhase.Movement,
+      turn: 1,
+      sequencedTurns: true,
+      units: {},
+    },
+  } as unknown as IGameSession;
+  const controls = {
+    camera: { zoom: 1, pan: { x: 0, y: 0 } },
+    view3d: {
+      enabled: view3dActive,
+      status: view3dActive ? 'active' : 'off',
+      active: view3dActive,
+      notice: null,
+      toggle: jest.fn(),
+      markContextLost: jest.fn(),
+    },
+    minimapVisible: false,
+    helpOpen: false,
+    handleTokenClick: jest.fn(),
+    handleTokenDoubleClick: jest.fn(),
+    handleHexClick: jest.fn(),
+    handleMinimapCenterAt: jest.fn(),
+    handleMinimapDragPan: jest.fn(),
+    handleCloseHelp: jest.fn(),
+  } as unknown as GameplayLayoutControls;
+  return (
+    <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
+      <GameplayMapPanel
+        isNarrow={false}
+        mapPanelWidth={100}
+        session={session}
+        tokens={tokens}
+        visibleEvents={events}
+        movementEvents={events}
+        selectedUnit={null}
+        hexTerrain={[]}
+        tacticalProjectionFrame={
+          { lookup: new Map() } as unknown as React.ComponentProps<
+            typeof GameplayMapPanel
+          >['tacticalProjectionFrame']
+        }
+        movementRange={[]}
+        activeTargetId={null}
+        unitWeapons={{}}
+        miniatureRoster={null}
+        playerSide={GameSide.Player}
+        highlightPath={[]}
+        hoverMpCost={undefined}
+        hoverUnreachable={false}
+        mpLegend={undefined}
+        onMovementModeSelect={undefined}
+        onHexHover={undefined}
+        intentComposer={undefined}
+        onInteractionReady={jest.fn()}
+        controls={controls}
+        physicalAttackIntent={undefined}
+        interactivePhase={undefined}
+        hitChance={undefined}
+      />
+    </TacticalCommandShell>
+  );
+}
+
+beforeEach(() => {
+  sceneProps.current = null;
+});
+
+describe.each([
+  ['hidden', 'hidden' as const, 0],
+  ['last-known', 'lastKnown' as const, 0],
+  ['visible', 'visible' as const, 1],
+])('an enemy %s before its move', (_label, before, routes) => {
+  it(`draws ${routes} route(s) on the 2D board`, () => {
+    const { rerender } = render(panel(false, [enemy(before, from)], []));
+    rerender(panel(false, [enemy('visible')], [declared]));
+    expect(screen.queryAllByTestId('movement-arrow')).toHaveLength(routes);
+  });
+
+  it(`hands Orbit ${routes} route(s)`, async () => {
+    const { rerender } = render(panel(true, [enemy(before, from)], []));
+    await screen.findByTestId('scene-stub');
+    rerender(panel(true, [enemy('visible')], [declared]));
+    expect(sceneProps.current?.traces ?? []).toHaveLength(routes);
+  });
+});

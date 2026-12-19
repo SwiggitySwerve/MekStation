@@ -256,7 +256,9 @@ function buildMovementFields(
     attackerUsedMechanicalJumpBooster:
       context.attackerUsedMechanicalJumpBooster ??
       attackerState.usedMechanicalJumpBoosterThisTurn,
-    attackerRanThisTurn: context.attackerRanThisTurn,
+    attackerRanThisTurn: session.currentState.sequencedTurns
+      ? attackerState.movementThisTurn === MovementType.Run
+      : context.attackerRanThisTurn,
     attackerMovedBackwardThisTurn:
       context.attackerMovedBackwardThisTurn ??
       attackerState.movedBackwardThisTurn,

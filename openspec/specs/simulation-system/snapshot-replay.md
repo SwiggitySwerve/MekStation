@@ -20,7 +20,7 @@ Persists failed scenarios to disk in JSON format and integrates with existing re
 
 - Snapshot file format (seed, config, events, violation, finalState)
 - SnapshotManager class (save/load)
-- Integration with useReplayPlayer hook
+- Integration with useSharedReplayPlayer hook
 - Gitignore configuration for snapshot files
 - Snapshot cleanup utilities
 
@@ -54,7 +54,7 @@ The system SHALL save failed scenarios in structured JSON format.
 **GIVEN** saved snapshot file
 **WHEN** calling loadSnapshot(path)
 **THEN** result SHALL be valid IGameSession
-**AND** events SHALL be loadable by useReplayPlayer
+**AND** events SHALL be loadable by useSharedReplayPlayer
 **AND** deriveState(events) SHALL match saved finalState
 
 ---
@@ -98,14 +98,17 @@ const filepath = manager.saveFailedScenario(result, violation);
 // Load
 const session = manager.loadSnapshot(filepath);
 // Use with replay UI
-const { state, currentIndex } = useReplayPlayer({ events: session.events });
+const { currentState, currentIndex } = useSharedReplayPlayer({
+  gameId: session.id,
+  events: session.events,
+});
 ```
 
 ---
 
 ## References
 
-- Existing Replay UI: src/hooks/audit/useReplayPlayer.ts
+- Existing Replay UI: src/hooks/replay/useSharedReplayPlayer.ts
 - Core Infrastructure Specification
 
 ---

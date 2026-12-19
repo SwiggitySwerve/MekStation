@@ -16,6 +16,7 @@ import type {
   IDockCommandPlan,
 } from './TacticalActionDock.model';
 
+import { BattleOutlet } from '../compactBattle/BattleSurface';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
   DOCK_CATEGORY_LABELS,
@@ -92,22 +93,24 @@ export function CommandDeck({
       )}
       <LockedOrdersDisclosure entries={plan.locked} />
       {plan.risky.length > 0 && (
-        <div
-          role="group"
-          aria-label="Irreversible orders, each asks for confirmation"
-          className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
-          data-testid="command-group-utility-danger"
-        >
-          {plan.risky.map((entry) => (
-            <CommandButton
-              key={entry.command.id}
-              command={entry.command}
-              availability={entry.availability}
-              variant="risky"
-              onActivate={(trigger) => onDispatch(entry.command, trigger)}
-            />
-          ))}
-        </div>
+        <BattleOutlet into="menu">
+          <div
+            role="group"
+            aria-label="Irreversible orders, each asks for confirmation"
+            className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
+            data-testid="command-group-utility-danger"
+          >
+            {plan.risky.map((entry) => (
+              <CommandButton
+                key={entry.command.id}
+                command={entry.command}
+                availability={entry.availability}
+                variant="risky"
+                onActivate={(trigger) => onDispatch(entry.command, trigger)}
+              />
+            ))}
+          </div>
+        </BattleOutlet>
       )}
     </>
   );

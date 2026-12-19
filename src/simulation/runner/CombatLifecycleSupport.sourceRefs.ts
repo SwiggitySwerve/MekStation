@@ -1,5 +1,6 @@
 /* oxlint-disable max-lines -- Combat support catalogs stay centralized until the OpenSpec change is archived. */
 
+import { mekstationDeviationSourceRef } from './CombatFeatureSourceReference';
 import { type ICombatFeatureSourceReference } from './CombatFeatureSupport';
 
 export const MEGAMEK_COMBAT_SOURCE_VERSION =
@@ -129,14 +130,20 @@ export const LOCAL_PSR_RESOLUTION_SOURCE_REFS = [
   },
 ] satisfies readonly ICombatFeatureSourceReference[];
 
+/** The event, lifecycle and parity catalogs describe the same resolver. */
+export function interactivePsrResolutionRef(
+  citation: string,
+): ICombatFeatureSourceReference {
+  return mekstationDeviationSourceRef(
+    citation,
+    'src/utils/gameplay/gameSessionPSRResolution.ts#L55-L404',
+  );
+}
+
 export const LOCAL_INTERACTIVE_PSR_RESOLUTION_SOURCE_REFS = [
-  {
-    kind: 'mekstation-deviation',
-    citation:
-      'MekStation resolvePendingPSRs mirrors interactive/session PSR resolution, fall emission, fall-sourced PilotHit emission, and reasonCode propagation.',
-    url: 'src/utils/gameplay/gameSessionPSRResolution.ts#L53-L412',
-    sourceVersion: MEKSTATION_SOURCE_VERSION,
-  },
+  interactivePsrResolutionRef(
+    'MekStation resolvePendingPSRs mirrors interactive/session PSR resolution, fall emission, fall-sourced PilotHit emission, and reasonCode propagation.',
+  ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 export const LOCAL_PSR_REASON_CODE_SOURCE_REFS = [

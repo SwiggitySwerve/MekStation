@@ -4,7 +4,7 @@
  * Separated from the component so tests and stories can import them without
  * pulling in React, which keeps the type surface clean.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Tactical Turn Order Rail" ADDED requirement
  *   "Phase Progression Controls" ADDED requirement
  */
@@ -43,6 +43,11 @@ export type UnitRailStatus =
 export interface IRailUnit {
   readonly id: string;
   readonly name: string;
+  /**
+   * Shortest part of the name no other rail unit shares; the grid cell shows
+   * it while `name` stays in the accessible name and tooltip.
+   */
+  readonly shortName?: string;
   readonly side: GameSide | null;
   readonly status: UnitRailStatus;
   /** True when this is the currently-active unit (same as status === 'active'
@@ -71,6 +76,8 @@ export interface PhaseAdvanceControlProps {
  * Props for `TacticalTurnRail`.
  */
 export interface TacticalTurnRailProps {
+  /** The floating board already owns the phase and action controls. */
+  readonly rosterOnly?: boolean;
   /** Projection of the current phase's activation queue. */
   readonly projection: IPhaseQueueProjection;
   /** All game units (for name / unitRef lookup). */
@@ -85,6 +92,14 @@ export interface TacticalTurnRailProps {
   readonly turn: number;
   /** Current phase (displayed in the header). */
   readonly phase: GamePhase;
+  readonly stageLabel?: string;
+  readonly phaseHelp?: string;
+  readonly passControl?: {
+    readonly unitName: string;
+    readonly disabled: boolean;
+    readonly disabledReason?: string;
+    readonly onPass: () => void;
+  };
   /**
    * True when fog hides the unit from the viewer right now (the map token's
    * rule). Its token then shows turn order only, no live posture or condition.

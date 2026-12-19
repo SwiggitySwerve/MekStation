@@ -20,6 +20,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
+import { playCampaignBattle } from '../campaignAutomation';
 import { campaignOutcome } from '../campaignBattle';
 import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
 import {
@@ -36,6 +37,7 @@ import {
   freshAccess,
   operationSettings,
 } from './soloOperationsFixture';
+import { legacySoloOpening } from './soloPlayFixture';
 
 const settings = {
   ...operationSettings,
@@ -64,7 +66,10 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     const access = freshAccess();
     enrollSeededPair(access, mode, {
       currentDate: '2026-01-01T00:00:00.000Z',
-      rngSeed: 3601107207,
+      // v4 alternating turns and simultaneous volleys shift the original v3
+      // seed's head hit; this verified v4 seed destroys bravo's head (KIA)
+      // while alpha survives unwounded for the same turn-10 draw.
+      rngSeed: 3601107304,
     });
     const first = soloOperationDesk(access);
     const assigned = (unitId: string) =>
@@ -79,7 +84,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
       operation(first, 'casualty', ['alpha', 'bravo']),
     );
     const { session } = await launchSoloOperation(access, review);
-    expect(session.config.seed).toBe(1372688392);
+    expect(session.config.seed).toBe(1372688487);
     const { id } = session;
     const final = simulateSoloBattle(access, id, session.events.length);
     const outcome = campaignOutcome(final);
@@ -235,6 +240,47 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     });
     expect(applySoloBattle(access, id)).toEqual(receipt);
     expect(source().record.body.processedBattleIds).toEqual([id]);
+    return final;
+  });
+}, 60000);
+
+it('still reproduces the original v3 head-destruction KIA casualty on sequencedTurns=false', async () => {
+  await expectSameSoloPlay(async (mode) => {
+    const access = freshAccess();
+    enrollSeededPair(access, mode, {
+      currentDate: '2026-01-01T00:00:00.000Z',
+      rngSeed: 3601107207,
+    });
+    const first = soloOperationDesk(access);
+    const assigned = (unitId: string) =>
+      first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
+    const alphaPilot = assigned('alpha');
+    const bravoPilot = assigned('bravo');
+    const review = prepareSoloOperation(
+      access,
+      operation(first, 'casualty-v3', ['alpha', 'bravo']),
+    );
+    const opened = await launchSoloOperation(access, review);
+    expect(opened.session.config.seed).toBe(1372688392);
+    const final = playCampaignBattle(legacySoloOpening(opened));
+    const outcome = campaignOutcome(final);
+    const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
+    const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;
+    expect(atlas).toMatchObject({
+      destroyed: true,
+      pilotRef: bravoPilot,
+      pilotState: { killed: true, finalStatus: PilotFinalStatus.KIA },
+    });
+    expect(atlas.destroyedLocations).toContain('head');
+    expect(locust).toMatchObject({
+      destroyed: false,
+      pilotRef: alphaPilot,
+      pilotState: {
+        killed: false,
+        wounds: 0,
+        finalStatus: PilotFinalStatus.Active,
+      },
+    });
     return final;
   });
 }, 60000);

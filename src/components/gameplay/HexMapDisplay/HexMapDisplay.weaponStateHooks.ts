@@ -98,7 +98,11 @@ export function useSelectedWeaponMaxRange({
         ),
       );
     }
-    if (!selectedUnitPosition || attackRange.length === 0) return radius;
+    if (!selectedUnitPosition) return radius;
+    // With no weapon data the overlay conveys facing alone. A board radius
+    // measured from the actor cut off the far half for units near an edge.
+    // The diameter covers every drawn hex without creating attack options.
+    if (attackRange.length === 0) return radius * 2;
     return Math.max(
       0,
       ...attackRange.map((hex) => hexDistance(selectedUnitPosition, hex)),

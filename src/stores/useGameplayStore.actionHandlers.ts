@@ -30,7 +30,9 @@ import {
   rollInitiative,
   torsoTwist,
 } from '@/utils/gameplay/gameSession';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
 // Benign module cycle (same shape as useGameplayStore.helpers): the
@@ -44,6 +46,7 @@ import {
 import { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
 
 export interface IGameplayActionPayload {
+  readonly firstMover?: GameSide;
   readonly direction?: 'left' | 'right';
   readonly secondaryFacing?: Facing;
   readonly unitId?: string;
@@ -93,6 +96,8 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'torso-twist': handleTorsoTwistAction,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
+  'choose-order': handleTurnChoice,
+  'pass-activation': handleTurnChoice,
   continue: handleContinueAction,
   lock: handleLockAction,
   undo: handleUndoAction,
@@ -359,9 +364,38 @@ function handleContinueAction(context: GameplayActionContext): void {
   context.set({ session: advancePhase(session) });
 }
 
+// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+function handleTurnChoice(context: GameplayActionContext): void {
+  const { interactiveSession: host, payload } = context;
+  if (!host || !context.session.currentState.sequencedTurns) return;
+  const current = host.getSession();
+  if (context.actionId === 'choose-order') {
+    if (
+      pendingInitiativeWinner(current) !== GameSide.Player ||
+      !payload?.firstMover
+    )
+      return;
+    host.advancePhase(payload.firstMover);
+  } else {
+    const id = getActivePhaseUnitId(current);
+    if (
+      !id ||
+      payload?.unitId !== id ||
+      current.currentState.units[id].side !== GameSide.Player
+    )
+      return;
+    host.passActivation(id);
+  }
+  clearSelectedUnit(context, host.getSession());
+  context.set({ interactivePhase: InteractivePhase.SelectUnit });
+}
+
 function handleBeginRoundAction(context: GameplayActionContext): void {
   const { session, phase, interactiveSession } = context;
-  if (phase !== GamePhase.Initiative || !canAdvancePhase(session)) return;
+  if (phase !== GamePhase.Initiative) return;
+  if (session.currentState.sequencedTurns) {
+    if (!interactiveSession || pendingInitiativeWinner(session)) return;
+  } else if (!canAdvancePhase(session)) return;
 
   if (interactiveSession) {
     interactiveSession.advancePhase();

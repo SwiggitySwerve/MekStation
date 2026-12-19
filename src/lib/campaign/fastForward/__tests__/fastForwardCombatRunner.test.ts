@@ -80,6 +80,8 @@ import {
 import { usePilotStore } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { FastForwardBattleRunner } from '../fastForwardCampaign';
 
@@ -455,6 +457,7 @@ describe('runFastForwardBattle', () => {
   }
 
   describe('campaign battle rules', () => {
+    // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
     it('records the pinned campaign rules on the opening with the same derived seed', async () => {
       const { scenarioId, bridgedEncounter, campaignMeta, campaign, rules } =
         await bridgeOneScenario();
@@ -474,6 +477,17 @@ describe('runFastForwardBattle', () => {
       expect(opening.config.seed).toBe(
         deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId),
       );
+      expect(opening).toMatchObject({
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+      });
+      const { id, events, currentState } = detail.session;
+      expect(currentState.sequencedTurns).toBe(true);
+      const replay = hydrateGameSessionFromEvents(
+        id,
+        JSON.parse(JSON.stringify(events)),
+      );
+      expect(replay.currentState).toEqual(currentState);
     });
 
     it('refuses a campaign that was never established before any write', async () => {

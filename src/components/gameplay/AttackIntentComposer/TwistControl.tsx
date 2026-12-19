@@ -11,9 +11,10 @@
  * prior gating by construction.
  *
  * Rendered as an inline segmented control in the weapons header so twist
- * sits next to the weapons it re-gates.
+ * sits next to the weapons it re-gates. In a narrow panel the label wraps
+ * above the segments and the segments share the width, so no option clips.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React from 'react';
@@ -35,7 +36,7 @@ export function TwistControl({
 }: TwistControlProps): React.ReactElement {
   return (
     <div
-      className="flex flex-none items-center gap-2"
+      className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
       data-testid="attack-twist-control"
       role="radiogroup"
       aria-label="Torso twist"
@@ -43,7 +44,7 @@ export function TwistControl({
       <span className={SECTION_LABEL} aria-hidden="true">
         Torso Twist
       </span>
-      <div className="border-tactical-border flex items-stretch overflow-hidden rounded border">
+      <div className="border-tactical-border flex max-w-full min-w-0 items-stretch overflow-hidden rounded border">
         {options.map((option, index) => (
           <button
             key={option.key}
@@ -53,7 +54,7 @@ export function TwistControl({
             onClick={() => onSetTwist(option.facing)}
             data-testid={`twist-option-${option.key}`}
             data-twist-active={option.active ? 'true' : undefined}
-            className={`min-h-11 px-2.5 text-xs font-medium whitespace-nowrap transition-colors lg:pointer-fine:min-h-7 ${FOCUS_RING} ${
+            className={`min-h-11 min-w-0 flex-1 px-2.5 text-xs leading-tight font-medium transition-colors lg:pointer-fine:min-h-7 ${FOCUS_RING} ${
               index > 0 ? 'border-tactical-border border-l' : ''
             } ${
               option.active

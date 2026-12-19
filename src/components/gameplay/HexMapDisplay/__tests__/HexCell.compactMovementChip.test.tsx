@@ -13,6 +13,7 @@ import { MovementReachBadge } from '../HexCell.movementReachBadge';
 import {
   TabletopOccupiedContext,
   TabletopProjectionContext,
+  TabletopScaleContext,
 } from '../TabletopContext';
 import {
   createTabletopProjection,
@@ -62,7 +63,7 @@ describe('compact movement chip owner', () => {
   ])(
     'draws the compact reach badge at the rect it reports (%#)',
     (info, x, y) => {
-      const owner = compactMovementChip(info, x, y);
+      const owner = compactMovementChip(info, x, y)!;
       const badge = drawn(info, x, y);
       expect(badge.label).toBe(owner.label);
       expect(badge.rect).toEqual(owner.rect);
@@ -125,12 +126,82 @@ describe('compact movement chip owner', () => {
       label: 'W2',
       rect: { x: -12, y: -7, width: 24, height: 14 },
       textY: 3.5,
+      fontSize: 10,
     });
-    expect(compactMovementChip(walk(12), 100, 50).rect).toEqual({
+    expect(compactMovementChip(walk(12), 100, 50)?.rect).toEqual({
       x: 100 - 29 / 2 - 0,
       y: 43,
       width: 29,
       height: 14,
     });
+  });
+
+  // Screen scale is pixels per world unit. The guided-battle capture drew
+  // a 10-unit font at about 0.5, so W3/R5 glyphs were 5 px tall.
+  function drawnAt(scale: number, info = walk(3)) {
+    render(
+      <TabletopScaleContext.Provider value={scale}>
+        <svg>
+          <MovementReachBadge
+            compact
+            x={0}
+            y={0}
+            hex={info.hex}
+            movementInfo={info}
+          />
+        </svg>
+      </TabletopScaleContext.Provider>,
+    );
+    return screen.queryByTestId(
+      `hex-movement-badge-${info.hex.q}-${info.hex.r}`,
+    );
+  }
+
+  it.each([0.5, 0.7, 1, 1.6, 3])(
+    'keeps the cost font 10-13 screen pixels at scale %f',
+    (scale) => {
+      const badge = drawnAt(scale);
+      expect(badge).not.toBeNull();
+      const px =
+        Number(badge!.querySelector('text')?.getAttribute('font-size')) * scale;
+      expect(px).toBeGreaterThanOrEqual(10 - 1e-9);
+      expect(px).toBeLessThanOrEqual(13 + 1e-9);
+      // The rect grows with the text so the label stays inside it.
+      const rect = badge!.querySelector('rect')!;
+      const owner = compactMovementChip(walk(3), 0, 0, { scale })!;
+      expect(Number(rect.getAttribute('width'))).toBeCloseTo(owner.rect.width);
+      expect(Number(rect.getAttribute('height'))).toBeCloseTo(
+        owner.rect.height,
+      );
+    },
+  );
+
+  it.each([0.25, 0.4])(
+    'draws no chip at scale %f where a readable one would not fit the hex',
+    (scale) => {
+      expect(compactMovementChip(walk(3), 0, 0, { scale })).toBeNull();
+      expect(drawnAt(scale)).toBeNull();
+      expect(
+        movementChipKeepouts(
+          [walk(3).hex],
+          new Map([[coordToKey(walk(3).hex), { movement: walk(3) }]]),
+          () => ({ x: 0, y: 0 }),
+          scale,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('reserves the scaled chip for tag layout at the scale it draws', () => {
+    const scale = 0.5;
+    const [reserved] = movementChipKeepouts(
+      [walk(3).hex],
+      new Map([[coordToKey(walk(3).hex), { movement: walk(3) }]]),
+      () => ({ x: 0, y: 0 }),
+      scale,
+    );
+    const owner = compactMovementChip(walk(3), 0, 0, { scale })!;
+    expect(reserved.height).toBeCloseTo(owner.rect.height * scale);
+    expect(reserved.height).toBeCloseTo(14 * (10 / 10));
   });
 });

@@ -47,6 +47,8 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
@@ -279,6 +281,13 @@ export async function runSwampLaunchContract(
       boundaries += 1;
     }
     await send({ kind: 'AdvancePhase' });
+    const initiativeWinner = pendingInitiativeWinner(session());
+    if (initiativeWinner) {
+      await send(
+        { kind: 'AdvancePhase', firstMover: opposingSide(initiativeWinner) },
+        initiativeWinner,
+      );
+    }
     expect(session().currentState.phase).toBe(GamePhase.Movement);
     for (let index = 0; index < 2; index += 1) {
       const active = getActivePhaseUnitId(session());
@@ -331,10 +340,19 @@ export async function runSwampLaunchContract(
     // the next turn. Stop only after that production resolution boundary.
     for (
       let index = 0;
-      index < 4 && session().currentState.turn < 2;
+      index < 8 && session().currentState.turn < 2;
       index += 1
-    )
-      await send({ kind: 'AdvancePhase' });
+    ) {
+      const active = session().currentState.sequencedTurns
+        ? getActivePhaseUnitId(session())
+        : null;
+      if (active) {
+        const unit = session().currentState.units[active];
+        await send({ kind: 'Pass', unitId: active }, unit.side);
+      } else {
+        await send({ kind: 'AdvancePhase' });
+      }
+    }
     const live = session();
     expect(
       live.events.filter(

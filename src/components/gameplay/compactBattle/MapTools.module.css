@@ -1,0 +1,341 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+/* The right strip selects a group. Only the selected buttons extend onto
+   the field, in another vertical strip that wraps on short screens. */
+.tools {
+  padding: 6px;
+}
+.tools [data-testid='zoom-controls'] {
+  position: static;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  margin: 0;
+  max-width: 100%;
+  max-height: none;
+}
+.tools [data-board-overridden] > div {
+  flex-direction: column;
+  text-align: center;
+}
+
+/* Keep the two groups independent of drawers so a tap never costs a second tap. */
+.lens,
+.spin {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  pointer-events: none;
+  gap: calc(var(--tool-step) - 44px);
+}
+.lens:empty {
+  display: none;
+}
+.lens {
+  flex-direction: column;
+  top: max(var(--edge), env(safe-area-inset-top));
+  left: max(var(--edge), env(safe-area-inset-left));
+}
+.lens [role='status'] {
+  position: absolute;
+  top: 0;
+  left: 46px;
+  width: min(13rem, 100cqw - 116px);
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--hud-surface);
+}
+.spin {
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.spin [data-testid='isometric-rotation-controls'] {
+  display: flex;
+  gap: 4px;
+}
+.spin [data-testid='isometric-rotation-heading'] {
+  display: none;
+}
+.lens button[aria-pressed='true'] {
+  color: var(--tactical-primary);
+}
+.lens button:disabled,
+.spin button:disabled {
+  opacity: 0.55;
+}
+.lens button:focus-visible,
+.spin button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -2px;
+}
+
+.parents {
+  position: absolute;
+  top: var(--tool-top);
+  right: 0;
+  display: grid;
+  row-gap: calc(var(--tool-step) - 44px);
+}
+.parents .history {
+  position: absolute;
+  top: 0;
+  right: var(--tool-step);
+}
+section.flyout[data-battle-panel] {
+  pointer-events: none;
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--tool-top) +
+      var(--tool-index) * var(--tool-step)
+  );
+  right: calc(var(--panel-right) + var(--tool-step));
+  width: max-content;
+  max-width: calc(
+    100% - var(--panel-left) - var(--panel-right) - 2 * var(--tool-step)
+  );
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.flyout[data-battle-panel] > div {
+  overflow: visible;
+  padding: 0;
+}
+.flyout .tools,
+.flyout .actions,
+.flyout .danger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 1px;
+}
+.flyout
+  .tools
+  :is(
+    [data-map-toolbar],
+    [data-testid='overlay-toggles'],
+    [data-testid='isometric-rotation-controls'],
+    [role='group']
+  ),
+.flyout .tools > div,
+.flyout .actions > [role='group'],
+.flyout .danger > div {
+  display: contents;
+}
+.flyout .tools [data-testid='projection-tabletop'] span,
+.flyout .tools [data-testid='isometric-rotation-heading'],
+.flyout .tools [data-map-toolbar] > [aria-hidden='true'],
+.flyout .tools [data-testid='overlay-toggles'] > [aria-hidden='true'] {
+  display: none;
+}
+.flyout .actions {
+  padding-right: var(--tool-step);
+}
+.flyout .danger {
+  flex-basis: 100%;
+  margin-right: calc(-1 * var(--tool-step));
+}
+.lens button,
+.spin button,
+.parents button,
+.flyout .tools button,
+.flyout .actions > button,
+.flyout .actions > [role='group'] > button,
+.flyout
+  .danger
+  button:is(
+    [data-command-id],
+    [data-testid='withdraw-disclosure-toggle'],
+    [data-testid='concede-button']
+  ) {
+  pointer-events: auto;
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--tool-glass) padding-box;
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+  color: var(--tactical-text-strong);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease-out,
+    color 0.14s ease-out;
+}
+.flyout
+  .danger
+  button:is(
+    [data-command-id],
+    [data-testid='withdraw-disclosure-toggle'],
+    [data-testid='concede-button']
+  ) {
+  font-size: 0;
+  display: flex;
+  justify-content: center;
+  color: var(--tactical-danger);
+}
+.flyout .danger button[data-testid='withdraw-disclosure-toggle'] {
+  color: var(--tactical-warning);
+}
+.lens button > svg,
+.spin button > svg,
+.flyout .actions button > svg,
+.parents button > svg,
+.flyout .tools button > svg {
+  width: 20px;
+  height: 20px;
+}
+.parents button:is([aria-expanded='true'], :focus-visible),
+.flyout .tools button[aria-pressed='true'],
+.flyout .actions button[aria-pressed='true'] {
+  color: var(--tactical-primary);
+  background-color: color-mix(
+    in srgb,
+    var(--tactical-primary) 14%,
+    var(--tactical-surface)
+  );
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+@media (hover: hover) {
+  .lens button:enabled:hover,
+  .spin button:enabled:hover,
+  .parents button:enabled:hover,
+  .flyout button:enabled:hover {
+    background-color: var(--tactical-surface-raised);
+  }
+}
+/* Keep order confirmations beside their controls and above map hit targets. */
+.flyout .actions [data-order-confirmation] {
+  display: flex;
+  pointer-events: auto;
+  width: min(15rem, 100cqw - 117px);
+  text-align: left;
+}
+.flyout
+  .actions
+  :is(
+    [role='group'][aria-labelledby],
+    [role='status'],
+    [data-testid='withdraw-disclosure']
+  ) {
+  position: static;
+  flex-basis: 100%;
+  width: min(15rem, 100%);
+  max-height: calc(100cqh - var(--tool-top) - var(--panel-bottom) - 68px);
+  margin: 0;
+  overflow: auto;
+  background: var(--hud-surface);
+  pointer-events: auto;
+  border-radius: 12px;
+  padding: 8px;
+}
+.flyout .danger div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
+  width: 100%;
+  min-width: 0;
+}
+.flyout .danger [data-testid='withdraw-edge-picker'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .lens,
+  .spin,
+  .parents,
+  .flyout {
+    --tool-glass: var(--tactical-surface);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flyout .tools button,
+  .flyout .actions > [role='group'] > button {
+    animation: reveal 0.13s ease-out;
+  }
+}
+@keyframes reveal {
+  from {
+    transform: translateX(8px);
+    opacity: 0.15;
+  }
+}
+
+/* In portrait the open group drops down along the tool edge. Text for
+   a destructive confirmation can open beside its button. */
+@container battle (orientation:portrait) {
+  .parents .history {
+    right: 0;
+    top: calc(var(--tool-rows) * var(--tool-step) + 4px);
+  }
+  section.flyout[data-battle-panel] {
+    right: var(--panel-right);
+    top: calc(
+      max(var(--edge), env(safe-area-inset-top)) + var(--tool-rows) *
+        var(--tool-step) + 4px
+    );
+    width: 44px;
+    height: max-content;
+  }
+  .flyout .tools,
+  .flyout .actions,
+  .flyout .danger {
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--tool-step) - 44px);
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    flex-wrap: nowrap;
+    flex-basis: auto;
+  }
+  .flyout .actions {
+    padding-top: var(--tool-step);
+  }
+  .flyout
+    .actions
+    :is([role='group'][aria-labelledby], [data-testid='withdraw-disclosure']) {
+    position: absolute;
+    right: calc(100% + 5px);
+    left: auto;
+    top: 0;
+    width: min(15rem, 100cqw - 117px);
+    max-height: calc(
+      100cqh - var(--panel-bottom) - 4 * var(--tool-step) - 24px
+    );
+  }
+}
+/* Reserve both long edges for enemies and mounts on a short phone.
+   The parent buttons return to their tool column while a group is open. */
+@container battle (orientation: landscape) {
+  [data-shooting]:not([data-panel]) .lens,
+  [data-shooting]:not([data-panel]) .parents {
+    display: flex;
+    flex-direction: row;
+    gap: calc(var(--tool-step) - 44px);
+  }
+  [data-shooting]:not([data-panel]) .parents {
+    flex-direction: row-reverse;
+  }
+  [data-shooting]:not([data-panel]) .lens [role='status'] {
+    top: 46px;
+    left: 0;
+  }
+}
+@container battle (orientation: landscape) and (width < 606px) {
+  [data-shooting] .spin {
+    left: calc(50% - 10px);
+  }
+}

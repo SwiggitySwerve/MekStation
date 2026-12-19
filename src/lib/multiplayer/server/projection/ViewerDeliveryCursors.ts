@@ -73,7 +73,7 @@ export class ViewerDeliveryCursors {
   private readonly isolated = new Set<string>();
 
   /**
-   * First authority sequence refused after isolation. Assigning stops
+   * Earliest authority sequence refused during isolation. Assigning stops
    * at the bound, so the delivered list does not grow and a walk of it
    * would claim the viewer is current. Remembering the first refused
    * event is what makes firstMissed start at the gap, not the live head.
@@ -153,31 +153,32 @@ export class ViewerDeliveryCursors {
   }
 
   /**
-   * The authority sequence of the FIRST frame this viewer missed after
-   * `cursor`, or null when they are already current.
-   *
-   * A replay START rather than a list, because the existing per-player
-   * replay already filters to what this viewer may see - resuming from
-   * that point gives them their tail and nothing they are not owed.
+   * Read from the earliest authority event still owed. A sealed declaration
+   * can be delivered after its lock, so the first missing delivery alone
+   * doesn't necessarily cover the rest of the viewer's missing events.
    */
   firstMissedAuthoritySequence(
     playerId: string,
     cursor: number,
   ): number | null {
+    const list = this.delivered.get(playerId) ?? [];
+    let first = this.isolationResume.get(playerId) ?? Infinity;
+    for (let index = cursor + 1; index < list.length; index += 1) {
+      const authority = list[index];
+      if (authority >= 0) first = Math.min(first, authority);
+    }
+    return first === Infinity ? null : first;
+  }
+
+  /** Omit already received events inside that authority interval. Invalid
+   * or unknown cursors never suppress part of a full resynchronization. */
+  heldThrough(
+    playerId: string,
+    cursor: number,
+  ): ReadonlySet<number> | undefined {
     const list = this.delivered.get(playerId);
-    if (list !== undefined) {
-      for (let index = cursor + 1; index < list.length; index += 1) {
-        if (list[index] >= 0) return list[index];
-      }
-    }
-    const resume = this.isolationResume.get(playerId);
-    if (
-      resume !== undefined &&
-      this.deliverySequenceOf(playerId, resume) === null
-    ) {
-      return resume;
-    }
-    return null;
+    if (!list || cursor < 0 || cursor >= list.length) return undefined;
+    return new Set(list.slice(0, cursor + 1));
   }
 
   /**
@@ -264,8 +265,10 @@ export class ViewerDeliveryCursors {
     authoritySequence: number | null,
   ): void {
     if (authoritySequence === null || authoritySequence < 0) return;
-    if (this.isolationResume.has(playerId)) return;
-    this.isolationResume.set(playerId, authoritySequence);
+    const earliest = this.isolationResume.get(playerId);
+    if (earliest === undefined || authoritySequence < earliest) {
+      this.isolationResume.set(playerId, authoritySequence);
+    }
   }
 
   /**

@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/game-session-management/spec.md
  */
@@ -16,6 +17,7 @@ import {
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { campaignActivation } from '../campaignAction';
 import { chooseCampaignAction } from '../campaignAutomation';
@@ -40,16 +42,18 @@ const SEALED = new Set<string>([
   GameEventType.PhysicalAttackDeclared,
 ]);
 
-/** Independent reading of the reveal boundary: a later phase change out
- * of the declaration's phase, or the weapon-phase AttacksRevealed. */
+/** Solo's new battles also reveal each move at that actor's own lock. */
 function finalized(declaration: IGameEvent, events: readonly IGameEvent[]) {
   return events.some(
     (event) =>
       event.turn === declaration.turn &&
       event.sequence > declaration.sequence &&
-      ((event.type === GameEventType.PhaseChanged &&
-        (event.payload as { fromPhase?: string }).fromPhase ===
-          declaration.phase) ||
+      ((event.type === GameEventType.MovementLocked &&
+        declaration.type === GameEventType.MovementDeclared &&
+        event.actorId === declaration.actorId) ||
+        (event.type === GameEventType.PhaseChanged &&
+          (event.payload as { fromPhase?: string }).fromPhase ===
+            declaration.phase) ||
         (event.type === GameEventType.AttacksRevealed &&
           declaration.phase === GamePhase.WeaponAttack)),
   );
@@ -197,7 +201,7 @@ function step(
   const owner = view.activeUnitId
     ? view.session.currentState.units[view.activeUnitId].side
     : GameSide.Player;
-  if (owner === GameSide.Opponent)
+  if ((pendingInitiativeWinner(view.session) ?? owner) === GameSide.Opponent)
     return stepSoloOpponent(access, id, view.expectedEvents);
   return commitSoloAction(
     access,
@@ -260,7 +264,7 @@ describe('soloPlayerView', () => {
     const { access, battle: opened } = await launch();
     const { credential } = access;
     let live = opened;
-    let pendingMoves = 0;
+    let committedMoves = 0;
     let revealedAfterPending = 0;
     let filteredCount = 0;
     const seen = new Set<string>();
@@ -269,6 +273,41 @@ describe('soloPlayerView', () => {
       live.session.currentState.turn < 7
     ) {
       const { view, hidden } = checkView(live, credential);
+      const last = live.session.events.at(-1);
+      if (
+        last?.type === GameEventType.MovementLocked &&
+        last.side === GameSide.Opponent
+      ) {
+        const beforeLock = live.session.events.slice(0, -1);
+        const move = beforeLock.findLast(
+          (event) =>
+            event.type === GameEventType.MovementDeclared &&
+            event.actorId === last.actorId &&
+            event.turn === last.turn,
+        );
+        if (move) {
+          const pending = soloPlayerView({
+            ...live,
+            session: {
+              ...live.session,
+              events: beforeLock,
+              currentState: deriveState(live.session.id, beforeLock),
+            },
+          });
+          const { unitId, from, to } = move.payload as IMovementDeclaredPayload;
+          expect(pending.session.events.map((event) => event.id)).not.toContain(
+            move.id,
+          );
+          expect(pending.session.currentState.units[unitId].position).toEqual(
+            from,
+          );
+          expect(view.session.events.map((event) => event.id)).toContain(
+            move.id,
+          );
+          expect(view.session.currentState.units[unitId].position).toEqual(to);
+          committedMoves++;
+        }
+      }
       if (hidden.length) {
         filteredCount++;
         expect(view.session.events.length).toBeLessThan(view.expectedEvents);
@@ -277,17 +316,6 @@ describe('soloPlayerView', () => {
           expect(view.session.currentState.turnEvents).not.toContainEqual(
             expect.objectContaining({ id: declaration.id }),
           );
-          if (declaration.type !== GameEventType.MovementDeclared) continue;
-          const { unitId, from, to } =
-            declaration.payload as IMovementDeclaredPayload;
-          const authoritative = live.session.currentState.units[unitId];
-          const visible = view.session.currentState.units[unitId];
-          expect(authoritative.position).toEqual(to);
-          expect(visible.position).toEqual(from);
-          expect(visible.movementThisTurn).not.toEqual(
-            authoritative.movementThisTurn,
-          );
-          pendingMoves++;
         }
       } else if (seen.size) {
         const ids = new Set(view.session.events.map((event) => event.id));
@@ -296,7 +324,7 @@ describe('soloPlayerView', () => {
       live = step(access, live, view);
       if (live.commands.length > 200) throw new Error('Battle stalled');
     }
-    expect(pendingMoves).toBeGreaterThan(0);
+    expect(committedMoves).toBeGreaterThan(0);
     expect(filteredCount).toBeGreaterThan(0);
     expect(revealedAfterPending).toBeGreaterThan(0);
     expect(

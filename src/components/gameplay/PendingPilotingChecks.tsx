@@ -1,5 +1,7 @@
 import type { IPendingPSR } from '@/types/gameplay';
 
+import { pilotingTargetLabel } from './pilotingReadout';
+
 /** Present the already-decided target shape; never derive a piloting target. */
 export function PendingPilotingChecks({
   checks,
@@ -14,16 +16,7 @@ export function PendingPilotingChecks({
       </h3>
       <p className="text-text-theme-secondary text-sm">
         {checks
-          .map(
-            (check) =>
-              `${check.reason}: ${
-                check.automaticFailure
-                  ? 'automatic failure'
-                  : check.fixedTargetNumber !== undefined
-                    ? `TN ${check.fixedTargetNumber}+`
-                    : 'PSR required'
-              }`,
-          )
+          .map((check) => `${check.reason}: ${pilotingTargetLabel(check)}`)
           .join('; ')}
       </p>
     </section>

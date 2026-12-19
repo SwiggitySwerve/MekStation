@@ -1,0 +1,62 @@
+/**
+ * IntentErrorToast notice kinds: a rewind that cleared pending orders is
+ * information, not a server refusal, so it must not read as "Action rejected".
+ *
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
+
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+
+import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/useMultiplayerSession.helpers';
+
+import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
+
+describe('IntentErrorToast notice kinds', () => {
+  it('renders the pending-orders-cleared notice as a status without the rejection prefix', () => {
+    const onDismiss = jest.fn();
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.PendingOrdersCleared}
+        reason={PENDING_ORDERS_CLEARED_NOTICE}
+        onDismiss={onDismiss}
+      />,
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(PENDING_ORDERS_CLEARED_NOTICE);
+    expect(notice).not.toHaveTextContent(/rejected/i);
+    expect(notice.className).not.toMatch(/rose/);
+    const dismiss = within(notice).getByRole('button', {
+      name: 'Dismiss notice',
+    });
+    expect(dismiss.className).toMatch(/\bmin-h-11\b/);
+    expect(dismiss.className).toMatch(/\bmin-w-11\b/);
+    fireEvent.click(dismiss);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, IntentNoticeKind.Rejection])(
+    'keeps genuine refusals as rejection alerts (kind %s)',
+    (kind) => {
+      render(
+        <IntentErrorToast
+          kind={kind}
+          code="INVALID_INTENT"
+          reason="wrong phase"
+          onDismiss={jest.fn()}
+        />,
+      );
+
+      const toast = screen.getByRole('alert');
+      expect(toast).toHaveTextContent(
+        'Action rejected (INVALID_INTENT): wrong phase',
+      );
+      expect(
+        within(toast).getByRole('button', { name: 'Dismiss rejected action' }),
+      ).toBeTruthy();
+    },
+  );
+});

@@ -9,6 +9,8 @@ import {
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 
 import type { IntentTranslationResult } from './intentTranslation';
 
@@ -19,6 +21,27 @@ import {
   asGoPronePayload,
   asStandPayload,
 } from './intentTranslationPayloads';
+
+export function translatePassActivation(
+  intent: IGameIntent,
+  session: IGameSession,
+): IntentTranslationResult {
+  const payload = asStandPayload(intent.payload);
+  if (!payload) return { ok: false, reason: 'malformed-payload' };
+  if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId))
+    return { ok: false, reason: 'unowned-unit' };
+  if (
+    !session.currentState.sequencedTurns ||
+    getActivePhaseUnitId(session) !== payload.unitId
+  )
+    return { ok: false, reason: 'wrong-phase' };
+  return {
+    ok: true,
+    events: passPhaseActivation(session, payload.unitId).events.slice(
+      session.events.length,
+    ),
+  };
+}
 
 export function translateStand(
   intent: IGameIntent,

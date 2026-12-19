@@ -1,4 +1,6 @@
-import { GameEngine } from '@/engine/GameEngine';
+import type { GameEngine } from '@/engine/GameEngine';
+
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { scenarioGenerator } from '@/services/generators';
@@ -70,7 +72,7 @@ function createEngineForQuickGame(
     ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
     : undefined;
 
-  return new GameEngine({
+  return createLiveBattleEngine({
     seed: seedOverride ?? Date.now(),
     mapRadius,
     turnLimit: game.scenario?.turnLimit,

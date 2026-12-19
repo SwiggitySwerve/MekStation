@@ -2,7 +2,7 @@
  * EventTimelineItem Component
  * Displays a single event in the timeline with icon, type badge, timestamp, and payload summary.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React from 'react';
@@ -203,16 +203,26 @@ export function EventTimelineItem({
   const config =
     CATEGORY_CONFIG[event.category] || CATEGORY_CONFIG[EventCategory.Meta];
   const payloadSummary = generatePayloadSummary(event.payload);
+  const eventType = formatAuditEventType(event.type);
+  const badge = (
+    <Badge
+      variant={config.badgeVariant}
+      size="sm"
+      pill
+      className="min-w-0 break-words whitespace-normal"
+    >
+      {eventType}
+    </Badge>
+  );
 
   return (
     <Card
       variant="accent-left"
       accentColor={config.color}
-      onClick={onClick}
-      className={`group cursor-pointer transition-all duration-200 ${isSelected ? 'ring-accent/50 bg-surface-base/70 ring-2' : ''} ${onClick ? 'hover:translate-x-1' : ''} `}
+      className={`group relative transition-all duration-200 ${isSelected ? 'ring-accent/50 bg-surface-base/70 ring-2' : ''} ${onClick ? 'hover:translate-x-1' : ''} `}
     >
       {/* Header Row: Icon + Type Badge + Timestamp */}
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex min-w-0 items-center gap-2">
           {/* Category Icon */}
           <span
@@ -222,9 +232,19 @@ export function EventTimelineItem({
           </span>
 
           {/* Event Type Badge */}
-          <Badge variant={config.badgeVariant} size="sm" pill>
-            {formatAuditEventType(event.type)}
-          </Badge>
+          {onClick ? (
+            <button
+              type="button"
+              onClick={onClick}
+              aria-label={`${eventType} #${event.sequence}`}
+              aria-current={isSelected || undefined}
+              className="focus-visible:after:ring-accent min-w-0 cursor-pointer text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2"
+            >
+              {badge}
+            </button>
+          ) : (
+            badge
+          )}
         </div>
 
         {/* Timestamp */}
@@ -265,7 +285,7 @@ export function EventTimelineItem({
       )}
 
       {/* Sequence indicator (subtle, for debugging) */}
-      <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
+      <div className="pointer-events-none absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
         <span className="text-text-theme-muted bg-surface-raised/50 rounded px-1.5 py-0.5 font-mono text-[10px]">
           #{event.sequence}
         </span>

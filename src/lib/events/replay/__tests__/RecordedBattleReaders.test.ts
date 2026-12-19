@@ -1,4 +1,5 @@
 /** @spec openspec/specs/replay-library/spec.md */
+/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {
@@ -27,12 +28,16 @@ const config = {
   optionalRules: ['terrain:forest'],
   seed: 55,
 };
-function log(recorded = true) {
-  const source = recorded
-    ? createGameSession(config, [], { id: streamId })
-    : hydrateGameSessionFromEvents(streamId, [
-        historicalBattleOpening(streamId, config),
-      ]);
+function log(version: 1 | 2 | 3 | 4 = 3) {
+  const source =
+    version === 1 || version === 2
+      ? hydrateGameSessionFromEvents(streamId, [
+          historicalBattleOpening(streamId, config, [], version),
+        ])
+      : createGameSession(config, [], {
+          id: streamId,
+          sequencedTurns: version === 4,
+        });
   return startGame(source, GameSide.Player).events;
 }
 function gate(events: readonly IGameEvent[]) {
@@ -46,10 +51,12 @@ function gate(events: readonly IGameEvent[]) {
 const bytes = (events: readonly IGameEvent[]) =>
   events.map((x) => JSON.stringify(x)).join('\n');
 
-it.each([false, true])(
-  'agrees across IndexedDB, NDJSON, live mirror and recovery without changing original bytes (recorded %s)',
-  async (recorded) => {
-    const events = log(recorded);
+it.each([1, 2, 3, 4] as const)(
+  'agrees across IndexedDB, NDJSON, live mirror and recovery without changing original bytes (producer %s)',
+  async (version) => {
+    const recorded = version >= 3;
+    const events = log(version);
+    expect(events[0].payload).toHaveProperty('replayFidelityVersion', version);
     const before = bytes(events);
     const gated = gate(events);
     const library = loadReplayLibraryNdjson(before, streamId);
@@ -79,6 +86,11 @@ it.each([false, true])(
       !recorded,
     );
     expect(mirror.session.config).toEqual(recovered.session.config);
+    for (const { currentState } of [mirror.session, recovered.session]) {
+      expect(currentState.sequencedTurns).toBe(
+        version === 4 ? true : undefined,
+      );
+    }
     expect(mirror.session.currentState.rangedRules).toEqual(
       recorded ? STANDALONE_HOUSE_RULES.values : undefined,
     );

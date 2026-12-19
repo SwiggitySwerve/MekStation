@@ -18,7 +18,7 @@ MekStation is a comprehensive toolkit for browsing, building, and battling with 
 
 **Hosted Matches: Preview**
 
-You cannot yet select enemy targets, and some matches stop before they finish.
+Hosted matches may stop before the battle ends.
 
 <!-- multiplayer:hosted:end -->
 

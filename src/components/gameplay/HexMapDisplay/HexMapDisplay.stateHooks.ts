@@ -135,8 +135,9 @@ export function useMovementAnimationsByUnit(
 }
 
 /**
- * Draw order: depth-sorted by each token's known hex in isometric view, with
- * animating tokens last. A withheld contact (no known hex) gets no entry.
+ * Raised boards paint from back to front. Selection and animation break
+ * depth ties only. A withheld contact (no known hex) gets no entry.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function useOrderedTokens({
   tokens,
@@ -160,12 +161,12 @@ export function useOrderedTokens({
     return known
       .sort((a, b) => {
         if (isIsometricView) {
-          if (a.token.isSelected !== b.token.isSelected) {
-            return a.token.isSelected ? 1 : -1;
-          }
           const aDepth = isometricDepthKey(a.hex, terrainLookup, rotationStep);
           const bDepth = isometricDepthKey(b.hex, terrainLookup, rotationStep);
           if (aDepth !== bDepth) return aDepth - bDepth;
+          if (a.token.isSelected !== b.token.isSelected) {
+            return a.token.isSelected ? 1 : -1;
+          }
         }
         const aAnimating = movementAnimationsByUnit.has(a.token.unitId);
         const bAnimating = movementAnimationsByUnit.has(b.token.unitId);

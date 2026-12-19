@@ -12,6 +12,7 @@ import type { IHex, IHexGrid } from '@/types/gameplay';
 
 import { CoverLevel, TerrainType, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import {
@@ -157,6 +158,23 @@ describe('getTargetCoverInfo', () => {
       modifier: 1,
       reason: expect.stringContaining('elevation +1'),
     });
+  });
+
+  it('uses the same provider coordinate before and after serializing signed zero', () => {
+    const from = { q: 0, r: 0 };
+    const to = { q: 2, r: 0 };
+    const hill = makeHex(1, -0, TerrainType.Clear, 1);
+    const grid = gridWith([makeHex(0, 0), hill, makeHex(2, 0)]);
+    const los = {
+      ...calculateLOS(from, to, grid),
+      interveningHexes: [hill.coord],
+    };
+    const cover = getTargetCoverInfo(grid, from, to, {}, los);
+    expect(cover.providerHex).toStrictEqual({ q: 1, r: 0 });
+    expect(cover.providerHex).toStrictEqual(
+      JSON.parse(JSON.stringify(cover)).providerHex,
+    );
+    expect(hill.coord.r).toBe(-0);
   });
 
   it('grants target partial cover behind an adjacent level-1 building', () => {

@@ -48,7 +48,7 @@ function displayMovementRejection(event: IGameEvent): IGameEvent {
   return copy;
 }
 
-function displayMovementRejections(
+export function displayMovementRejections(
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
   let shown: IGameEvent[] | null = null;

@@ -1,6 +1,6 @@
 /**
  * WebGL scene for the opt-in 3D battle view. This module and its `.terrain`,
- * `.units`, `.rings` and `.camera` siblings are the only ones that import
+ * `.units`, `.rings`, `.routes` and `.camera` siblings are the only ones that import
  * three / @react-three/fiber, and the scene is loaded exclusively through
  * `next/dynamic({ ssr: false })` from `BattleView3D.tsx`, so neither library
  * reaches any first-load bundle.
@@ -49,6 +49,7 @@ import {
   fitCameraDistance,
   hexToWorld,
 } from './battleView3d.model';
+import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { Units } from './BattleView3D.units';
 
@@ -198,6 +199,8 @@ export default function BattleView3DScene({
   radius,
   hexTerrain,
   tokens,
+  traces,
+  movementBands,
   validTargetUnitIds,
   headingStep,
   reducedMotion,
@@ -258,6 +261,16 @@ export default function BattleView3DScene({
       <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
       <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
       <Terrain board={board} hover={hover} onHexClick={onHexClick} />
+      {!!movementBands?.length && (
+        <MovementBandLayer board={board} cells={movementBands} />
+      )}
+      {!!traces?.length && (
+        <MovementRouteLayer
+          board={board}
+          traces={traces}
+          reducedMotion={reducedMotion}
+        />
+      )}
       <Units
         tokens={tokens3d}
         reducedMotion={reducedMotion}

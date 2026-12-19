@@ -8,7 +8,7 @@
  * - Damage entry formatters produce human-readable strings with
  *   leading glyphs (✓ hit, ⚠ critical, ✕ destroyed) per spec § 9.5
  *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 2, § 4, § 9
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { act, render, screen } from '@testing-library/react';
@@ -169,6 +169,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
       expect(entry).toContain('⚠');
       expect(entry).toContain('1 hit');
       expect(entry).toContain('2/6');
+      expect(entry).toContain('head hit');
     });
 
     it('formats pilot death with ✕ at 6+ wounds', () => {
@@ -182,6 +183,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
       const entry = formatPilotHitEntry(payload, () => 'Marauder');
       expect(entry).toContain('✕');
       expect(entry).toContain('Pilot killed');
+      expect(entry).toContain('head hit');
     });
 
     it('marks unconscious when consciousness check fails', () => {

@@ -4,6 +4,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   isReplayFidelityRuleEnabled,
   readReplayFidelityVersion,
@@ -38,31 +39,44 @@ export const REPLAY_SURFACE_REGISTRY = createReplayBaselineDomainRegistry();
 // Source schema version 1 describes the envelope. The payload parser is
 // selected by the producer's named rule. Earlier reports keep their exact
 // parser identity and input bytes.
-const recordedRegistry = new ReplaySchemaRegistry({
-  events: REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.map((registration) =>
-    registration.eventType !== GameEventType.GameCreated
-      ? registration
-      : {
-          ...registration,
-          schemas: [
-            {
-              schemaVersion: 1,
-              schemaId: 'combat.game_created.v1.recorded-battle-3',
-              parse: (payload: unknown) =>
-                readBattleOpening(
-                  payload as Parameters<typeof readBattleOpening>[0],
-                ),
-            },
-          ],
-        },
-  ),
-});
-
+function recordedOpeningRegistry(version: number): ReplaySchemaRegistry {
+  return new ReplaySchemaRegistry({
+    events: REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.map((registration) =>
+      registration.eventType !== GameEventType.GameCreated
+        ? registration
+        : {
+            ...registration,
+            schemas: [
+              {
+                schemaVersion: 1,
+                schemaId: 'combat.game_created.v1.recorded-battle-' + version,
+                parse: (payload: unknown) => {
+                  if (readReplayFidelityVersion(payload) !== version)
+                    throw new Error('Mismatched battle producer');
+                  return readBattleOpening(
+                    payload as Parameters<typeof readBattleOpening>[0],
+                  );
+                },
+              },
+            ],
+          },
+    ),
+  });
+}
+const recordedRegistry = recordedOpeningRegistry(
+  RECORDED_BATTLE_RELEASE.writer,
+);
+const liveRegistry = recordedOpeningRegistry(LIVE_TURN_RELEASE.writer);
 export function replayRegistryForOpening(
   payload: unknown,
 ): ReplaySchemaRegistry {
+  const version = readReplayFidelityVersion(payload);
+  if (
+    isReplayFidelityRuleEnabled(version, LIVE_TURN_RELEASE.rules.sequencedTurns)
+  )
+    return liveRegistry;
   return isReplayFidelityRuleEnabled(
-    readReplayFidelityVersion(payload),
+    version,
     RECORDED_BATTLE_RELEASE.rules.recordedHouseRules,
   )
     ? recordedRegistry

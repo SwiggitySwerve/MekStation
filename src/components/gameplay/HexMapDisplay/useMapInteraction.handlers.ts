@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   type MutableRefObject,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -58,7 +59,9 @@ export function useMapInteractionHandlers({
   clampPan,
   zoomedCamera,
   moveLiveCamera,
+  zoomLimit = ZOOM_MAX,
 }: {
+  readonly zoomLimit?: number;
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
@@ -93,6 +96,7 @@ export function useMapInteractionHandlers({
   const handleKeyDown = useKeyboardHandler(layerInteractionRef);
   const { handleTouchStart, handleTouchMove, handleTouchEnd } =
     useTouchHandlers({
+      zoomLimit,
       preview,
       panRef,
       zoomRef,
@@ -103,19 +107,36 @@ export function useMapInteractionHandlers({
       clampPan,
     });
 
-  return {
-    handleWheel,
-    handlePointerDown,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
-    handleMouseLeave,
-    handlePointerEnd,
-    handleKeyDown,
-    handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
-  };
+  // The parent publishes these controls to the layout. Preserve object
+  // identity while all gesture handlers stay the same.
+  return useMemo(
+    () => ({
+      handleWheel,
+      handlePointerDown,
+      handleMouseDown,
+      handleMouseMove,
+      handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
+      handleKeyDown,
+      handleTouchStart,
+      handleTouchMove,
+      handleTouchEnd,
+    }),
+    [
+      handleWheel,
+      handlePointerDown,
+      handleMouseDown,
+      handleMouseMove,
+      handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
+      handleKeyDown,
+      handleTouchStart,
+      handleTouchMove,
+      handleTouchEnd,
+    ],
+  );
 }
 
 function useWheelHandler({
@@ -173,6 +194,7 @@ function useKeyboardHandler(
 }
 
 function useTouchHandlers({
+  zoomLimit,
   preview,
   panRef,
   zoomRef,
@@ -182,6 +204,7 @@ function useTouchHandlers({
   touchStartRef,
   clampPan,
 }: {
+  readonly zoomLimit: number;
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
@@ -233,7 +256,7 @@ function useTouchHandlers({
       if (e.touches.length === 2 && touchStart) {
         const dist = touchDistance(e.touches[0], e.touches[1]);
         const scale = dist / touchStart.dist;
-        zoomRef.current = clamp(touchStart.zoom * scale, ZOOM_MIN, ZOOM_MAX);
+        zoomRef.current = clamp(touchStart.zoom * scale, ZOOM_MIN, zoomLimit);
         preview.show();
 
         const layers = layerInteractionRef.current;
@@ -262,6 +285,7 @@ function useTouchHandlers({
       panRef,
       panStartRef,
       preview,
+      zoomLimit,
       touchStartRef,
       zoomRef,
     ],

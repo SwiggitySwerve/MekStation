@@ -249,8 +249,9 @@ function movementRangeModeOptionFor(
   };
 }
 
-function chooseRunOverlayPrimary(
+function chooseGroundOverlayPrimary(
   candidates: readonly IMovementRangeHex[],
+  preferred: MovementType.Walk | MovementType.Run,
 ): IMovementRangeHex {
   const activeRun = candidates.find(
     (candidate) => candidate.movementType === MovementType.Run,
@@ -259,15 +260,12 @@ function chooseRunOverlayPrimary(
     (candidate) =>
       candidate.movementType === MovementType.Walk && candidate.reachable,
   );
-  if (activeRun && !activeRun.reachable && reachableWalk) return reachableWalk;
+  if (
+    reachableWalk &&
+    (preferred === MovementType.Walk || (activeRun && !activeRun.reachable))
+  )
+    return reachableWalk;
   return activeRun ?? candidates[0];
-}
-
-function withRunOverlayMovementOptions(
-  candidates: readonly IMovementRangeHex[],
-): IMovementRangeHex {
-  const primary = chooseRunOverlayPrimary(candidates);
-  return withPrimaryMovementOptions(primary, candidates);
 }
 
 function withPrimaryMovementOptions(
@@ -288,6 +286,7 @@ function withPrimaryMovementOptions(
 export function mergeRunMovementRangeHexes(
   run: readonly IMovementRangeHex[],
   walk: readonly IMovementRangeHex[],
+  preferred: MovementType.Walk | MovementType.Run = MovementType.Run,
 ): readonly IMovementRangeHex[] {
   const grouped = new Map<string, IMovementRangeHex[]>();
   const addRangeHex = (movementRangeHex: IMovementRangeHex): void => {
@@ -303,7 +302,12 @@ export function mergeRunMovementRangeHexes(
   for (const movementRangeHex of run) addRangeHex(movementRangeHex);
   for (const movementRangeHex of walk) addRangeHex(movementRangeHex);
 
-  return Array.from(grouped.values()).map(withRunOverlayMovementOptions);
+  return Array.from(grouped.values(), (candidates) =>
+    withPrimaryMovementOptions(
+      chooseGroundOverlayPrimary(candidates, preferred),
+      candidates,
+    ),
+  );
 }
 
 export function mergeJumpMovementRangeHexes(

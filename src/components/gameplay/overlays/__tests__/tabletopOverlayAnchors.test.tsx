@@ -16,7 +16,10 @@ import type { IHexCoordinate, ILocomotionLeg } from '@/types/gameplay';
 import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  TabletopProjectionContext,
+  TabletopScaleContext,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { Facing } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -272,7 +275,9 @@ describe('FiringArcOverlay tabletop anchoring', () => {
 
   it('translates arc fills and glyphs to the lifted centre', () => {
     const { getByTestId } = renderSvg(
-      <FiringArcOverlay unit={unit} hexes={hexes} maxRange={3} zoom={1} />,
+      <TabletopScaleContext.Provider value={1.5}>
+        <FiringArcOverlay unit={unit} hexes={hexes} maxRange={3} zoom={1} />
+      </TabletopScaleContext.Provider>,
       true,
     );
     const hex = { q: 0, r: -1 };

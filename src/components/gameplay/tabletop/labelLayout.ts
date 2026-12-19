@@ -23,8 +23,12 @@
  * units), a named tag first tries every slot that also clears the chips,
  * then a head slot lifted just above the chip it would cover (at most
  * `LABEL_KEEPOUT_MAX_LIFT_PX`). When none fits, the plain pass above runs
- * unchanged, so a name never disappears for a chip. A leader that would
- * strike through a chip is dropped; the tag itself stays where it was.
+ * unchanged for passive labels unless a control would hide the name.
+ * The focused camera toggle also tries the
+ * nearest opening past a group of movement choices before yielding to a
+ * noninteractive direction chip. Drop leaders that would cross a chip.
+ *
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  *
  * A `marked` item (the chosen target) also reserves its marker: brackets
  * around the tag and the "Target" tab above it. The reserve must show and
@@ -102,6 +106,17 @@ export function layoutTabletopLabels(
   items: readonly ILabelLayoutItem[],
   metrics: ILabelLayoutMetrics,
 ): ILabelPlacement[] {
+  return layoutTabletopScene(items, metrics).placements;
+}
+
+/** Foreground annotations use the same measured silhouettes as the plates. */
+export function layoutTabletopScene(
+  items: readonly ILabelLayoutItem[],
+  metrics: ILabelLayoutMetrics,
+): {
+  readonly placements: ILabelPlacement[];
+  readonly modelRects: ReadonlyMap<string, ILabelRect>;
+} {
   const chip = chipSize(metrics.scale);
   const viewport = metrics.viewport ?? null;
   const measureText = metrics.measureText ?? null;
@@ -222,12 +237,19 @@ export function layoutTabletopLabels(
         (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
         keepouts,
         place,
+        (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
+          viewport !== null,
       );
     }
     for (const candidate of placement ? [] : candidates) {
       for (const slot of candidate.slots) {
         const rect = rectFor(candidate, slot);
         if (!fits(rect, candidate.detail)) continue;
+        if (
+          (item.interactive || metrics.requireClearNames) &&
+          meetsKeepout(rect)
+        )
+          continue;
         placement = place(candidate, slot, rect);
         break;
       }
@@ -252,5 +274,5 @@ export function layoutTabletopLabels(
     occupied.push(footprint(placement.rect));
   }
 
-  return [...placed].reverse();
+  return { placements: [...placed].reverse(), modelRects };
 }

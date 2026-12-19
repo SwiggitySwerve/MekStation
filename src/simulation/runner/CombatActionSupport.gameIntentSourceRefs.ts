@@ -17,6 +17,13 @@ export const MEKSTATION_GAME_INTENT_SOURCE_REFS = {
       'L218-L271',
     ),
   ],
+  passActivation: [
+    mekstationDeviationSourceRef(
+      'MekStation passes one unit activation through an authorized Pass command.',
+      'src/lib/multiplayer/gameIntentMap.ts',
+      'L194-L286',
+    ),
+  ],
   stand: [
     mekstationDeviationSourceRef(
       'MekStation standIntent builds stand game intents for standing actions.',

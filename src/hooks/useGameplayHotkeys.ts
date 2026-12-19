@@ -11,13 +11,14 @@
  *     other keys are suppressed. A single handler sees the whole
  *     state bag and can act accordingly.
  *
- * @spec openspec/changes/add-minimap-and-camera-controls/specs/camera-controls/spec.md
+ * @spec openspec/specs/camera-controls/spec.md
  */
 
 import { useEffect } from 'react';
 
 import {
   hasCommandModifier,
+  isInteractiveControl,
   isShortcutOwnedElsewhere,
 } from '@/components/gameplay/help/tacticalShortcuts';
 
@@ -178,6 +179,8 @@ function handleRecenterHotkey(
   context: GameplayHotkeyContext,
 ): boolean {
   if (event.key !== ' ') return false;
+  // A focused button, link or menu item answers Space natively.
+  if (isInteractiveControl(event.target)) return true;
   const selectedUnitHex = context.selectedUnitHex;
   if (selectedUnitHex) {
     preventDefaultAndRun(event, () => context.camera.centerOn(selectedUnitHex));

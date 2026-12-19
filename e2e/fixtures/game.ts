@@ -49,14 +49,18 @@ export interface E2EGameSession {
     id: string;
     name: string;
     side: GameSide;
+    unitRef: string;
+    pilotRef: string;
     gunnery: number;
     piloting: number;
   }>;
+  events: E2EGameEvent[];
   currentState: {
     gameId: string;
     status: GameStatus;
     turn: number;
     phase: GamePhase;
+    sequencedTurns?: boolean;
     initiativeWinner?: GameSide;
     firstMover?: GameSide;
     units: Record<string, E2EUnitGameState>;
@@ -68,85 +72,15 @@ export interface E2EGameSession {
 }
 
 /**
- * Gameplay store state interface (simplified for E2E)
+ * A recorded session event (simplified for E2E). Payload fields vary by type.
  */
-export interface E2EGameplayState {
-  session: E2EGameSession | null;
-  ui: {
-    selectedUnitId: string | null;
-    targetUnitId: string | null;
-    queuedWeaponIds: string[];
-    showMovementOverlay: boolean;
-    showAttackOverlay: boolean;
-  };
-  isLoading: boolean;
-  error: string | null;
-}
-
-/**
- * Waits for the gameplay store to be ready (not loading).
- *
- * @param page - Playwright page object
- * @param timeout - Max wait time in ms (default 10000)
- */
-export async function waitForGameplayStoreReady(
-  page: Page,
-  timeout: number = 10000,
-): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            gameplay?: {
-              getState: () => { isLoading: boolean; session: unknown | null };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      if (!stores?.gameplay) return false;
-      const state = stores.gameplay.getState();
-      return !state.isLoading && state.session !== null;
-    },
-    { timeout },
-  );
-}
-
-/**
- * Creates a demo game session via the gameplay store.
- * This loads the built-in demo session (Atlas vs Hunchback).
- *
- * @param page - Playwright page object
- * @throws Error if gameplay store is not exposed
- *
- * @example
- * ```typescript
- * await page.goto('/gameplay/games/demo');
- * await createDemoSession(page);
- * ```
- */
-export async function createDemoSession(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              createDemoSession: () => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error(
-        'Gameplay store not exposed. Ensure window.__ZUSTAND_STORES__.gameplay is set in your app for E2E testing.',
-      );
-    }
-
-    stores.gameplay.getState().createDemoSession();
-  });
+export interface E2EGameEvent {
+  sequence: number;
+  type: string;
+  turn: number;
+  phase: GamePhase;
+  actorId?: string;
+  payload: Record<string, unknown>;
 }
 
 /**
@@ -174,191 +108,6 @@ export async function getGameSession(
     }
 
     return stores.gameplay.getState().session;
-  });
-}
-
-/**
- * Gets the current gameplay state (session + UI).
- *
- * @param page - Playwright page object
- * @returns The current gameplay state
- */
-export async function getGameplayState(
-  page: Page,
-): Promise<E2EGameplayState | null> {
-  return page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => E2EGameplayState;
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    const state = stores.gameplay.getState();
-    return {
-      session: state.session,
-      ui: state.ui,
-      isLoading: state.isLoading,
-      error: state.error,
-    };
-  });
-}
-
-/**
- * Selects a unit in the game.
- *
- * @param page - Playwright page object
- * @param unitId - The unit ID to select (or null to deselect)
- */
-export async function selectUnit(
-  page: Page,
-  unitId: string | null,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              selectUnit: (id: string | null) => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    stores.gameplay.getState().selectUnit(id);
-  }, unitId);
-}
-
-/**
- * Sets the target unit for attacks.
- *
- * @param page - Playwright page object
- * @param unitId - The target unit ID (or null to clear)
- */
-export async function setTarget(
-  page: Page,
-  unitId: string | null,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              setTarget: (id: string | null) => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    stores.gameplay.getState().setTarget(id);
-  }, unitId);
-}
-
-/**
- * Triggers an action from the action bar.
- *
- * @param page - Playwright page object
- * @param actionId - Action ID: 'lock', 'undo', 'skip', 'next-turn', 'concede', 'clear'
- */
-export async function handleAction(
-  page: Page,
-  actionId: string,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              handleAction: (id: string) => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    stores.gameplay.getState().handleAction(id);
-  }, actionId);
-}
-
-/**
- * Toggles a weapon in the queued weapons list.
- *
- * @param page - Playwright page object
- * @param weaponId - The weapon ID to toggle
- */
-export async function toggleWeapon(
-  page: Page,
-  weaponId: string,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              toggleWeapon: (id: string) => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    stores.gameplay.getState().toggleWeapon(id);
-  }, weaponId);
-}
-
-/**
- * Resets the gameplay store to initial state.
- *
- * @param page - Playwright page object
- */
-export async function resetGameplay(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              reset: () => void;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.gameplay) {
-      throw new Error('Gameplay store not exposed');
-    }
-
-    stores.gameplay.getState().reset();
   });
 }
 
@@ -391,68 +140,47 @@ export async function getSelectedUnitId(page: Page): Promise<string | null> {
 }
 
 /**
- * Demo session constants for testing.
- * These match the values from src/__fixtures__/gameplay.ts
+ * The playable demo duel from src/engine/demoBattle.ts: two stock designs
+ * loaded from the unit catalog, fresh and undamaged.
  */
 export const DEMO_UNITS = {
   PLAYER: {
     id: 'unit-player-1',
+    unitRef: 'atlas-as7-d',
     name: 'Atlas AS7-D',
     designation: 'AS7-D',
     pilotName: 'Captain Marcus Chen',
     gunnery: 4,
     piloting: 5,
     heatSinks: 20,
-    initialHeat: 5,
+    initialHeat: 0,
     pilotWounds: 0,
   },
   OPPONENT: {
     id: 'unit-opponent-1',
+    unitRef: 'hunchback-hbk-4g',
     name: 'Hunchback HBK-4G',
     designation: 'HBK-4G',
     pilotName: 'Lieutenant Sarah Walsh',
     gunnery: 4,
     piloting: 5,
-    heatSinks: 10,
-    initialHeat: 8,
-    pilotWounds: 1,
+    heatSinks: 13,
+    initialHeat: 0,
+    pilotWounds: 0,
   },
 } as const;
 
 /**
- * Demo session initial state.
- * Turn 3, WeaponAttack phase, player has initiative.
- * Note: Session ID is 'demo-game-001', not 'demo'
+ * Demo opening: a seeded version 4 alternating battle that waits for the
+ * first-round initiative roll. Reopening the route starts it fresh.
  */
 export const DEMO_INITIAL_STATE = {
-  id: 'demo-game-001',
-  turn: 3,
-  phase: 'weapon_attack' as GamePhase,
+  id: 'demo',
+  turn: 1,
+  phase: 'initiative' as GamePhase,
   status: 'active' as GameStatus,
-} as const;
-
-/**
- * Core tactical-action-dock command IDs expected per phase.
- *
- * The dock renders registry commands whose `phaseConstraints` include the
- * current phase (TacticalActionDock/commands/*; Wave 7.2 replaced the flat
- * legacy ActionBar action ids). Listed here are the stable, unit-agnostic
- * commands per phase — unit-conditional commands (stand, MASC, physical
- * weapon attacks, ...) are deliberately omitted.
- */
-export const PHASE_ACTIONS = {
-  // The rail owns progression at every phase. These are the separate
-  // actionable or locked orders available in the demo's command deck.
-  movement: [],
-  weapon_attack: [
-    'weapon.declare-attack',
-    'weapon.fire-volley',
-    'weapon.clear-attacks',
-  ],
-  heat: [],
-  end: [],
-  initiative: [],
-  physical_attack: [],
+  replayFidelityVersion: 4,
+  turnSequence: 'alternating',
 } as const;
 
 // =============================================================================
@@ -497,39 +225,8 @@ export async function getUnitState(
 }
 
 /**
- * Demo unit armor values - matches demoSession.ts
- */
-export const DEMO_ARMOR = {
-  'unit-player-1': {
-    head: 9,
-    center_torso: 40,
-    center_torso_rear: 12,
-    left_torso: 28,
-    left_torso_rear: 8,
-    right_torso: 28,
-    right_torso_rear: 8,
-    left_arm: 24,
-    right_arm: 24,
-    left_leg: 31,
-    right_leg: 31,
-  },
-  'unit-opponent-1': {
-    head: 8,
-    center_torso: 22,
-    center_torso_rear: 8,
-    left_torso: 18,
-    left_torso_rear: 6,
-    right_torso: 18,
-    right_torso_rear: 6,
-    left_arm: 12,
-    right_arm: 12,
-    left_leg: 20,
-    right_leg: 20,
-  },
-} as const;
-
-/**
- * Demo unit max armor values - matches demoSession.ts
+ * Stock armor (catalog allocation) for the demo duel. Both designs start
+ * undamaged, so current armor equals maximum armor.
  */
 export const DEMO_MAX_ARMOR = {
   'unit-player-1': {
@@ -547,21 +244,24 @@ export const DEMO_MAX_ARMOR = {
   },
   'unit-opponent-1': {
     head: 9,
-    center_torso: 24,
-    center_torso_rear: 8,
-    left_torso: 18,
-    left_torso_rear: 6,
-    right_torso: 18,
-    right_torso_rear: 6,
-    left_arm: 12,
-    right_arm: 12,
+    center_torso: 26,
+    center_torso_rear: 5,
+    left_torso: 20,
+    left_torso_rear: 4,
+    right_torso: 20,
+    right_torso_rear: 4,
+    left_arm: 16,
+    right_arm: 16,
     left_leg: 20,
     right_leg: 20,
   },
 } as const;
 
+/** Opening armor of the demo duel: undamaged stock designs. */
+export const DEMO_ARMOR = DEMO_MAX_ARMOR;
+
 /**
- * Demo unit structure values - matches demoSession.ts
+ * Internal structure of the demo duel (100-ton and 50-ton standard Mechs).
  */
 export const DEMO_STRUCTURE = {
   'unit-player-1': {
@@ -587,18 +287,153 @@ export const DEMO_STRUCTURE = {
 } as const;
 
 /**
- * Demo unit weapons - matches demoSession.ts
+ * Stock weapon mounts of the demo duel, in catalog equipment order. Mount
+ * ids follow the compendium adapter: `<unitRef>-<weapon>-<count>`.
  */
 export const DEMO_WEAPONS = {
   'unit-player-1': [
-    { id: 'weapon-1', name: 'AC/20', heat: 7, damage: 20, ammo: 10 },
-    { id: 'weapon-2', name: 'LRM 20', heat: 6, damage: '1/missile', ammo: 12 },
-    { id: 'weapon-3', name: 'Medium Laser', heat: 3, damage: 5 },
-    { id: 'weapon-4', name: 'SRM 6', heat: 4, damage: '2/missile', ammo: 15 },
+    {
+      id: 'atlas-as7-d-medium-laser-1',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'LEFT_ARM',
+    },
+    {
+      id: 'atlas-as7-d-medium-laser-2',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'RIGHT_ARM',
+    },
+    {
+      id: 'atlas-as7-d-lrm-20-1',
+      name: 'LRM 20',
+      heat: 6,
+      damage: '1/missile',
+      location: 'LEFT_TORSO',
+    },
+    {
+      id: 'atlas-as7-d-srm-6-1',
+      name: 'SRM 6',
+      heat: 4,
+      damage: '2/missile',
+      location: 'LEFT_TORSO',
+    },
+    {
+      id: 'atlas-as7-d-ac-20-1',
+      name: 'AC/20',
+      heat: 7,
+      damage: 20,
+      location: 'RIGHT_TORSO',
+    },
+    {
+      id: 'atlas-as7-d-medium-laser-3',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'CENTER_TORSO',
+    },
+    {
+      id: 'atlas-as7-d-medium-laser-4',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'CENTER_TORSO',
+    },
   ],
   'unit-opponent-1': [
-    { id: 'weapon-5', name: 'AC/20', heat: 7, damage: 20, ammo: 5 },
-    { id: 'weapon-6', name: 'Medium Laser', heat: 3, damage: 5 },
-    { id: 'weapon-7', name: 'Small Laser', heat: 1, damage: 3 },
+    {
+      id: 'hunchback-hbk-4g-medium-laser-1',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'LEFT_ARM',
+    },
+    {
+      id: 'hunchback-hbk-4g-medium-laser-2',
+      name: 'Medium Laser',
+      heat: 3,
+      damage: 5,
+      location: 'RIGHT_ARM',
+    },
+    {
+      id: 'hunchback-hbk-4g-ac-20-1',
+      name: 'AC/20',
+      heat: 7,
+      damage: 20,
+      location: 'RIGHT_TORSO',
+    },
+    {
+      id: 'hunchback-hbk-4g-small-laser-1',
+      name: 'Small Laser',
+      heat: 1,
+      damage: 3,
+      location: 'HEAD',
+    },
   ],
 } as const;
+
+/**
+ * Record every non-read request to the app API. The demo battle and its
+ * replay are transient: they never create a match, publish an outcome or
+ * write a recovery log, so this list stays empty while they run.
+ */
+export function watchApiWrites(page: Page): string[] {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (
+      pathname.startsWith('/api/') &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(request.method())
+    )
+      writes.push(request.method() + ' ' + pathname);
+  });
+  return writes;
+}
+
+/**
+ * Read-only summary of the session's recorded events for the current turn.
+ * Opening or inspecting UI never changes these; only orders do.
+ */
+export async function readDemoTurn(page: Page) {
+  return page.evaluate(() => {
+    const session = (
+      window as unknown as {
+        __ZUSTAND_STORES__?: {
+          gameplay?: { getState: () => { session: E2EGameSession | null } };
+        };
+      }
+    ).__ZUSTAND_STORES__?.gameplay?.getState().session;
+    if (!session) throw new Error('No gameplay session');
+    const { turn, phase, firstMover, initiativeWinner, units } =
+      session.currentState;
+    const events = session.events.filter((e) => e.turn === turn);
+    const of = (type: string) => events.filter((e) => e.type === type);
+    return {
+      turn,
+      phase,
+      firstMover,
+      initiativeWinner,
+      eventCount: session.events.length,
+      rolls: of('initiative_rolled').length,
+      positions: Object.fromEntries(
+        Object.entries(units).map(([id, u]) => [
+          id,
+          u.position.q + ',' + u.position.r,
+        ]),
+      ),
+      moves: of('movement_declared').map((e) => ({
+        unitId: String(e.payload.unitId),
+        to: e.payload.to as { q: number; r: number },
+        movementType: String(e.payload.movementType),
+      })),
+      shotsLocked: of('attack_locked').map((e) => e.actorId),
+      resolved: of('attack_resolved').map((e) => ({
+        attackerId: String(e.payload.attackerId),
+        targetId: String(e.payload.targetId),
+        hit: Boolean(e.payload.hit),
+      })),
+    };
+  });
+}

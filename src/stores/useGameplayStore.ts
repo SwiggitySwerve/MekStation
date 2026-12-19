@@ -15,10 +15,17 @@
  * `InteractivePhase`, `useSelectedUnit`, `selectIsGameCompleted`,
  * `useIsGameCompleted`) unchanged.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
-import { create } from 'zustand';
+import { createContext, useContext } from 'react';
+import {
+  create,
+  createStore,
+  useStore,
+  type StateCreator,
+  type StoreApi,
+} from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
@@ -54,6 +61,7 @@ import {
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
+  undoLastWeaponReducer,
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
@@ -113,7 +121,6 @@ import {
   type ISelectedUnitProjection,
 } from './useGameplayStore.selectors';
 import {
-  createDemoSessionLogic,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
@@ -211,7 +218,6 @@ interface GameplayState {
 
 interface GameplayActions {
   loadSession: (sessionId: string) => Promise<void>;
-  createDemoSession: () => void;
   setSession: (session: IGameSession) => void;
   setInteractiveSession: (interactiveSession: InteractiveSession) => void;
   setSpectatorMode: (
@@ -347,6 +353,7 @@ interface GameplayActions {
    */
   focusAttackTarget: (targetId: string | null) => void;
   toggleWeaponAssignment: (weaponId: string) => void;
+  undoLastWeapon: () => void;
   setAssignmentMode: (weaponId: string, mode: WeaponFireMode) => void;
   setComposedTwist: (twist: Facing | null) => void;
   clearAttackIntent: () => void;
@@ -411,7 +418,7 @@ function clearedComposerState(
 // Store
 // =============================================================================
 
-export const useGameplayStore = create<GameplayStore>((set, get) => ({
+const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   ...initialState,
 
   // -------------------------------------------------------------------------
@@ -422,10 +429,9 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
       sessionId,
       get,
       set,
-      () => get().createDemoSession(),
+      async () => (await import('@/engine/demoBattle')).createDemoBattle(),
       recoverInteractiveSession,
     ),
-  createDemoSession: () => createDemoSessionLogic(set),
   setSession: (session) => {
     set({ session, isLoading: false, error: null });
   },
@@ -536,6 +542,11 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
         payload,
       ),
     );
+    // Only an accepted pass adopts a new session; a rejected one keeps drafts.
+    if (actionId === 'pass-activation' && get().session !== session) {
+      usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
+      get().clearComposerState();
+    }
   },
   runAITurn: (unitId) => {
     const { interactiveSession } = get();
@@ -741,6 +752,10 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
     set((state) => ({
       attackIntent: toggleWeaponAssignmentReducer(state.attackIntent, weaponId),
     })),
+  undoLastWeapon: () =>
+    set((state) => ({
+      attackIntent: undoLastWeaponReducer(state.attackIntent),
+    })),
   setAssignmentMode: (weaponId, mode) =>
     set((state) => ({
       attackIntent: setAssignmentModeReducer(
@@ -756,7 +771,22 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
-}));
+});
+
+export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);
+
+/** A hosted or solo board uses only the draft reducers. It has no local
+ * engine, global subscriptions, persistence or authority to settle an order.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+export const BattleDraftContext = createContext<StoreApi<GameplayStore> | null>(
+  null,
+);
+export function createBattleDraft() {
+  return createStore<GameplayStore>(gameplayStateCreator);
+}
+export function useBattleDraftStore(): StoreApi<GameplayStore> {
+  return useContext(BattleDraftContext) ?? useGameplayStore;
+}
 
 // ---------------------------------------------------------------------------
 // Selector hooks
@@ -811,7 +841,7 @@ export function useIsGameCompleted(): boolean {
 export function useGameplaySelector<T>(
   selector: (state: GameplayStore) => T,
 ): T {
-  return useGameplayStore(selector);
+  return useStore(useBattleDraftStore(), selector);
 }
 
 // ---------------------------------------------------------------------------

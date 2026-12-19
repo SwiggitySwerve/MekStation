@@ -7,7 +7,6 @@ import type {
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import type {
   ArcClassifierUnit,
-  ArcHexClassification,
   ArcMapBounds,
   UiFiringArc,
 } from '@/utils/overlays/arcClassifier';
@@ -19,13 +18,16 @@ import {
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexPath } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { useTabletopScale } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { classifyFiringArcHexes } from '@/utils/overlays/arcClassifier';
 
+import { areaBoundary } from './areaBoundary';
 import {
   firingArcCombatProjectionAttributes,
   firingArcCombatProjectionSummary,
 } from './FiringArcOverlay.combatProjection';
+import { buildRepresentativeArcKeySet } from './FiringArcOverlay.labels';
 
 export interface FiringArcOverlayProps {
   readonly unit: ArcClassifierUnit | null;
@@ -44,6 +46,8 @@ export interface FiringArcOverlayProps {
    * arc's representative hexes, at every zoom.
    */
   readonly subdued?: boolean;
+  /** Keep the front edge legible when sight owns the ground colour. */
+  readonly outlineFront?: boolean;
 }
 
 interface ArcStyle {
@@ -86,7 +90,8 @@ const ARC_STYLES: Record<Exclude<UiFiringArc, 'out-of-arc'>, ArcStyle> = {
 };
 
 const DEFAULT_LABEL_ZOOM_THRESHOLD = 0.75;
-const MAX_TEXT_LABELS_PER_ARC = 4;
+const ARC_BADGE_FONT_SIZE = 8;
+const MIN_TABLETOP_BADGE_PX = 9;
 
 function coordsEqual(
   left: IHexCoordinate | null | undefined,
@@ -168,6 +173,7 @@ export function areFiringArcOverlayPropsEqual(
     previous.zoom === next.zoom &&
     previous.labelZoomThreshold === next.labelZoomThreshold &&
     (previous.subdued ?? false) === (next.subdued ?? false) &&
+    previous.outlineFront === next.outlineFront &&
     previous.combatProjectionLookup === next.combatProjectionLookup &&
     mapBoundsEqual(previous.mapHexes, next.mapHexes) &&
     arcListEqual(previous.visibleArcs, next.visibleArcs)
@@ -265,7 +271,7 @@ function ArcTextBadge({
               x={x}
               y={y + 19}
               textAnchor="middle"
-              fontSize={8}
+              fontSize={ARC_BADGE_FONT_SIZE}
               fontWeight="bold"
               fill="#f8fafc"
             >
@@ -275,49 +281,6 @@ function ArcTextBadge({
         )}
       </OverlayUpright>
     </g>
-  );
-}
-
-function representativeLabelKeysForArc(
-  arcHexes: readonly ArcHexClassification[],
-): readonly string[] {
-  if (arcHexes.length <= MAX_TEXT_LABELS_PER_ARC) {
-    return arcHexes.map(({ hex }) => coordToKey(hex));
-  }
-
-  const ordered = [...arcHexes].sort((left, right) => {
-    if (left.distance !== right.distance) return left.distance - right.distance;
-    return coordToKey(left.hex).localeCompare(coordToKey(right.hex));
-  });
-  const indexes = new Set<number>([
-    0,
-    Math.round((ordered.length - 1) / 3),
-    Math.round(((ordered.length - 1) * 2) / 3),
-    ordered.length - 1,
-  ]);
-
-  return Array.from(indexes)
-    .sort((left, right) => left - right)
-    .map((index) => coordToKey(ordered[index].hex));
-}
-
-function buildRepresentativeArcKeySet(
-  arcHexes: readonly ArcHexClassification[],
-): ReadonlySet<string> {
-  const labelsByArc = new Map<
-    Exclude<UiFiringArc, 'out-of-arc'>,
-    ArcHexClassification[]
-  >();
-  for (const classification of arcHexes) {
-    if (classification.arc === 'out-of-arc') continue;
-    const arc = classification.arc;
-    const labels = labelsByArc.get(arc) ?? [];
-    labels.push(classification);
-    labelsByArc.set(arc, labels);
-  }
-
-  return new Set(
-    Array.from(labelsByArc.values()).flatMap(representativeLabelKeysForArc),
   );
 }
 
@@ -333,6 +296,7 @@ function FiringArcOverlayComponent({
   labelZoomThreshold = DEFAULT_LABEL_ZOOM_THRESHOLD,
   testId = 'firing-arc-overlay',
   subdued = false,
+  outlineFront = false,
 }: FiringArcOverlayProps): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const arcHexes = useMemo(() => {
@@ -345,13 +309,29 @@ function FiringArcOverlayComponent({
       visibleArcs,
     }).filter((classification) => classification.arc !== 'out-of-arc');
   }, [enabled, hexes, mapHexes, maxRange, unit, visibleArcs]);
+  const frontEdge = useMemo(() => {
+    if (!outlineFront) return '';
+    const front = arcHexes
+      .filter(({ arc }) => arc === 'front')
+      .map(({ hex }) => hex);
+    const outside = new Set(hexes.map(coordToKey));
+    if (unit) outside.delete(coordToKey(unit.coord));
+    for (const cell of front) outside.delete(coordToKey(cell));
+    return areaBoundary(front, outside, projection);
+  }, [arcHexes, hexes, outlineFront, projection, unit]);
   const representativeKeys = useMemo(
     () => buildRepresentativeArcKeySet(arcHexes),
     [arcHexes],
   );
   // Default mode badges the representative hexes above the text zoom; subdued
   // mode draws only those hexes' shapes, at every zoom, and never badges.
-  const showBadges = !subdued && zoom >= labelZoomThreshold;
+  // A fitted phone and a large display may share the same zoom value.
+  // Keep the directional shapes when the actual type would be unreadable.
+  const scale = useTabletopScale();
+  const showBadges =
+    !subdued &&
+    zoom >= labelZoomThreshold &&
+    (!projection || scale * ARC_BADGE_FONT_SIZE >= MIN_TABLETOP_BADGE_PX);
   const renderedArcHexes = useMemo(
     () =>
       subdued
@@ -374,8 +354,26 @@ function FiringArcOverlayComponent({
       data-testid={testId}
       role="group"
       aria-label="Firing arc overlay"
+      data-origin={unit ? coordToKey(unit.coord) : undefined}
+      data-facing={unit?.facing}
       data-arc-presentation={subdued ? 'subdued' : undefined}
     >
+      {frontEdge && (
+        <g fill="none" strokeLinecap="round" data-testid="front-arc-edge">
+          <path
+            d={frontEdge}
+            stroke="var(--color-slate-900)"
+            strokeWidth={3.5}
+            vectorEffect="non-scaling-stroke"
+          />
+          <path
+            d={frontEdge}
+            stroke="var(--color-cyan-200)"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
+      )}
       {renderedArcHexes.map(({ hex, arc }) => {
         const typedArc = arc as Exclude<UiFiringArc, 'out-of-arc'>;
         const style = ARC_STYLES[typedArc];

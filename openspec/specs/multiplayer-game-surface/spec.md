@@ -142,6 +142,14 @@ The lobby surface SHALL render a terminal "multiplayer unavailable" state instea
 - **THEN** the lobby SHALL transition to the terminal multiplayer-unavailable state
 - **AND** the terminal panel SHALL offer a route back to the multiplayer hub.
 
+#### Scenario: A player reconnects after a server restart
+
+- **GIVEN** the lobby exhausted its automatic retries and the saved credential is still valid
+- **WHEN** the player chooses Reconnect on the terminal panel
+- **THEN** the lobby SHALL reload the current match using the saved seat without submitting a new order
+- **AND** an expired credential SHALL return to the vault prompt
+- **AND** a terminal server binding error SHALL retain the route back to the hub without offering a retry
+
 #### Scenario: A live session is unaffected by the terminal-state gate
 
 - **GIVEN** the live transport is wired and the lobby establishes a normal session

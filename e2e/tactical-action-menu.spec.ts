@@ -2,45 +2,95 @@
  * Tactical action menu — Wave 7.2 PR-D end-to-end spec.
  *
  * Verifies the action dock mounts inside the bottom-dock ShellSlot,
- * surfaces phase-appropriate commands grouped by category, dispatches
- * actionId through the existing onAction channel, and continues to
- * coexist with the legacy ActionBar hidden compat-mount.
+ * surfaces phase-appropriate commands grouped by category, and continues
+ * to coexist with the legacy ActionBar hidden compat-mount.
  *
- * Covers task 4.3's four flows at the surface level:
- *   - Movement-phase command set parity
+ * The demo is a live version 4 battle on the shared edge controls. The
+ * dock lives in the Orders panel, which the player opens once a unit owes
+ * an order; irreversible orders move to the battle menu. Each test reaches
+ * them through the visible controls and reads the store only.
+ *
+ * Covers task 4.3's flows at the surface level:
+ *   - Movement-phase dock inside the Orders panel
  *   - Disabled-with-reason for canAct=false (visible state lock)
  *   - Slot identity preserved (Wave 7.0 gate)
  *   - Confirm-gated commands carry the irreversible-action class
  *
- * The full attack preview / attack commit / end-phase-warning flows
- * require live engine state that the demo session doesn't yet
- * surface; they're covered at the unit + component level and the
- * remaining browser-level coverage is queued for wave-7.3 once the
- * lens-feed-replay change lands a reproducible attack fixture.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @smoke @game @wave-7-2
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
+import { readDemoTurn } from './fixtures/game';
+import { beginPlayerMovement } from './helpers/interactiveQuickSkirmish';
+import {
+  battleAdvance,
+  battleMenu,
+  battlePanel,
+  closeBattlePanel,
+} from './helpers/sharedBattle';
 import { GameSessionPage } from './pages/game.page';
+
+/** Lead movement with the Atlas, then open its Orders panel. */
+async function openMovementOrders(page: Page): Promise<void> {
+  await beginPlayerMovement(page);
+  const orders = page.getByTestId('compact-orders');
+  await orders.click();
+  await expect(orders).toHaveAttribute('aria-expanded', 'true');
+  await expect(battlePanel(page)).toHaveAttribute(
+    'data-battle-panel',
+    'orders',
+  );
+}
+
+/** Open the battle menu, which hosts the irreversible orders. */
+async function openBattleMenu(page: Page): Promise<void> {
+  await battleMenu(page).click();
+  await expect(battlePanel(page)).toHaveAttribute('data-battle-panel', 'menu');
+}
 
 test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
   test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const session = new GameSessionPage(page);
     await session.navigate('demo');
     await session.waitForGameLoaded();
+    await expect(page.getByTestId('desktop-battle')).toBeVisible();
+    await expect(battleAdvance(page)).toContainText('Roll initiative');
   });
 
   test('TacticalActionDock mounts inside the bottom-dock slot', async ({
     page,
   }) => {
-    // The Wave 7.2 dock is the primary command surface; its testid
-    // resolves exactly once below the gameplay-layout root.
+    // The dock stays mounted and lends its controls to the edge menu.
+    // With no plotted route the toolbar itself takes no map space.
     const dock = page.locator('[data-testid="tactical-action-dock"]');
     await expect(dock).toHaveCount(1);
-    await expect(dock).toBeVisible();
+    await expect(dock).toBeHidden();
+
+    await openMovementOrders(page);
+    await expect(dock).toHaveCount(1);
+    const panel = battlePanel(page);
+    const toolbar = panel.getByRole('toolbar', {
+      name: 'Tactical action dock',
+    });
+    await expect(toolbar).toHaveCount(1);
+    await expect(
+      toolbar.getByRole('group', { name: 'Movement intent composer' }),
+    ).toHaveCount(1);
+    const hold = panel.getByRole('button', { name: /^Hold position/ });
+    await expect(hold).toBeInViewport({ ratio: 1 });
+    await expect(hold).toBeEnabled();
+    await expect(
+      panel.getByRole('button', { name: 'More movement options' }),
+    ).toBeVisible();
+
+    // Escape puts the Orders panel away; the same dock stays mounted.
+    await closeBattlePanel(page);
+    await expect(dock).toHaveCount(1);
+    await expect(dock).toBeHidden();
   });
 
   test('legacy ActionBar hidden compat-mount is also present (back-compat)', async ({
@@ -80,27 +130,102 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
   });
 
   test('dock renders command groups by category', async ({ page }) => {
-    // At least one command-group testid should be present — the
-    // exact grouping depends on the demo session's starting phase,
-    // but utility commands (concede etc.) carry ALL_PHASES.
-    const groups = page.locator('[data-testid^="command-group-"]');
-    const count = await groups.count();
+    // While the Atlas owes its move, Eject is an available irreversible
+    // order: the dock groups it under utility and hands it to the menu.
+    await beginPlayerMovement(page);
+    await openBattleMenu(page);
+
+    const groups = battlePanel(page).locator('[data-testid^="command-group-"]');
+    expect(await groups.count()).toBeGreaterThanOrEqual(1);
+    const danger = battlePanel(page).getByTestId(
+      'command-group-utility-danger',
+    );
+    await expect(danger).toBeVisible();
+    await expect(danger).toHaveAccessibleName(
+      'Irreversible orders, each asks for confirmation',
+    );
+    // Every grouped button names its own category.
+    const buttons = page.locator(
+      '[data-testid^="command-group-"] [data-testid^="command-btn-"]',
+    );
+    const count = await buttons.count();
     expect(count).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < count; i++) {
+      const button = buttons.nth(i);
+      const group = await button.evaluate(
+        (node) =>
+          node
+            .closest('[data-testid^="command-group-"]')
+            ?.getAttribute('data-testid') ?? '',
+      );
+      const category = await button.getAttribute('data-command-category');
+      expect(group.startsWith(`command-group-${category}`), group).toBe(true);
+    }
   });
 
   test('command buttons carry data-command-id + data-command-category', async ({
     page,
   }) => {
-    const concede = page
-      .locator('[data-testid="command-btn-utility.concede"]')
-      .first();
-    await expect(concede).toBeVisible();
-    await expect(concede).toHaveAttribute('data-command-id', 'utility.concede');
-    await expect(concede).toHaveAttribute('data-command-category', 'utility');
-    await expect(concede).toHaveAttribute('data-command-danger', 'true');
+    await beginPlayerMovement(page);
+    await openBattleMenu(page);
+    const panel = battlePanel(page);
+
+    const eject = panel.getByTestId('command-btn-utility.eject');
+    await expect(eject).toBeVisible();
+    await expect(eject).toHaveAttribute('data-command-id', 'utility.eject');
+    await expect(eject).toHaveAttribute('data-command-category', 'utility');
+    await expect(eject).toHaveAttribute('data-command-danger', 'true');
     await expect(
-      page.getByTestId('command-group-utility-danger'),
+      panel.getByTestId('command-group-utility-danger'),
     ).toBeVisible();
+
+    // The demo is a live engine session, so Concede is the session's own
+    // control in the menu; the registry copy is suppressed, never doubled.
+    await expect(page.getByTestId('command-btn-utility.concede')).toHaveCount(
+      0,
+    );
+    const concede = panel.getByTestId('concede-button');
+    await expect(concede).toBeVisible();
+    await expect(concede).toHaveAccessibleName('Concede match');
+
+    // Concede asks first; cancelling records nothing.
+    const before = (await readDemoTurn(page)).eventCount;
+    await concede.click();
+    await expect(panel.getByTestId('concede-confirm-text')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(panel.getByTestId('concede-cancel')).toBeFocused();
+    await panel.getByTestId('concede-cancel').click();
+    await expect(page.getByTestId('concede-confirm-text')).toBeHidden();
+    await expect(concede).toBeFocused();
+
+    for (const [width, height] of [
+      [1280, 720],
+      [390, 844],
+      [740, 360],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+      for (const [trigger, name] of [
+        [eject, 'Eject?'],
+        [concede, 'Concede match?'],
+      ] as const) {
+        await trigger.click();
+        const review = panel.getByRole('group', { name, exact: true });
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        const cancel = review.getByRole('button', { name: 'Cancel' });
+        await expect(cancel).toBeFocused();
+        await expect(cancel).toBeInViewport({ ratio: 1 });
+        const confirm = review.getByRole('button', {
+          name: /^(Confirm Eject|Concede match)$/,
+        });
+        await confirm.click({ trial: true });
+        await expect(confirm).toBeInViewport({ ratio: 1 });
+        await cancel.click();
+        await expect(review).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      }
+    }
+    expect((await readDemoTurn(page)).eventCount).toBe(before);
   });
 
   test('confirm-gated commands carry aria-disabled when canAct=false would lock them', async ({

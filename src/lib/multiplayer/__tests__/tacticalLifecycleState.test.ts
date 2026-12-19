@@ -179,7 +179,392 @@ describe('tactical lifecycle posture', () => {
       deriveTacticalWireFacts([declaration, finalization], GameSide.Player),
     ).toEqual({
       finalizationLanded: true,
+      finalizedPhase: GamePhase.Movement,
       sealedChoiceAwaitingReveal: false,
     });
+  });
+});
+
+/**
+ * Hosted review 262: the finalized notice stayed on the strip through
+ * Shooting and Melee as a generic sentence, so it read as a claim about
+ * the current phase. It must name the phase whose declarations it means.
+ *
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
+describe('finalized notice names its originating phase', () => {
+  const wireEvent = (
+    type: GameEventType,
+    phase: GamePhase,
+    payload: unknown,
+    sequence: number,
+  ) => ({ payload, phase, sequence, turn: 1, type });
+
+  it.each([
+    [
+      'movement lock while shooting',
+      wireEvent(
+        GameEventType.PhaseChanged,
+        GamePhase.WeaponAttack,
+        { fromPhase: GamePhase.Movement },
+        5,
+      ),
+      GamePhase.Movement,
+      'Movement declarations have been finalized.',
+    ],
+    [
+      'shooting lock while in melee',
+      wireEvent(
+        GameEventType.PhaseChanged,
+        GamePhase.PhysicalAttack,
+        { fromPhase: GamePhase.WeaponAttack },
+        9,
+      ),
+      GamePhase.WeaponAttack,
+      'Shooting declarations have been finalized.',
+    ],
+    [
+      'melee reveal',
+      wireEvent(
+        GameEventType.AttacksRevealed,
+        GamePhase.PhysicalAttack,
+        {},
+        12,
+      ),
+      GamePhase.PhysicalAttack,
+      'Melee declarations have been finalized.',
+    ],
+  ] as const)('%s', (_label, event, phase, message) => {
+    const facts = deriveTacticalWireFacts([event], GameSide.Player);
+    expect(facts.finalizedPhase).toBe(phase);
+    const posture = deriveTacticalLifecyclePosture({
+      client: LIVE_CLIENT,
+      projectionSignal: null,
+      ...facts,
+    });
+    expect(posture.state).toBe('finalized');
+    expect(posture.message).toBe(message);
+    expect(posture.message).not.toMatch(/latest tactical/i);
+  });
+
+  it('keeps the generic sentence only when no phase is known', () => {
+    expect(
+      deriveTacticalLifecyclePosture({
+        client: LIVE_CLIENT,
+        finalizationLanded: true,
+        projectionSignal: null,
+        sealedChoiceAwaitingReveal: false,
+      }).message,
+    ).toBe('The latest tactical declarations have been finalized.');
+  });
+
+  it('never lets a finalized phase override a refusal or pending notice', () => {
+    const facts = {
+      finalizationLanded: true,
+      finalizedPhase: GamePhase.Movement,
+      sealedChoiceAwaitingReveal: false,
+    } as const;
+    const blocked = deriveTacticalLifecyclePosture({
+      client: { ...LIVE_CLIENT, blockedBySequenceCollision: true },
+      projectionSignal: null,
+      ...facts,
+    });
+    expect(blocked.message).toBe(
+      'Tactical updates stopped because the match stream conflicted.',
+    );
+    const rebuilding = deriveTacticalLifecyclePosture({
+      client: LIVE_CLIENT,
+      projectionSignal: 'PROJECTION_REBUILDING',
+      ...facts,
+    });
+    expect(rebuilding.state).toBe('rebuilding');
+    expect(rebuilding.message).not.toMatch(/Movement/);
+    const pending = deriveTacticalLifecyclePosture({
+      client: { ...LIVE_CLIENT, pendingIntentCount: 1 },
+      projectionSignal: null,
+      ...facts,
+    });
+    expect(pending.message).toBe('Your command is awaiting the match server.');
+  });
+});
+
+/**
+ * A version-4 alternating match commits a unit's move at its own
+ * MovementLocked, and the server already reveals that order to every
+ * audience entitled to the unit (`createSealedChoiceReveal`). The strip
+ * must not keep saying "sealed" for a move the board already shows. The
+ * provenance is the public GameCreated opening's `replayFidelityVersion`
+ * (read through `battleRuleEnabled(…, 'sequencedTurns')`), never an
+ * ambient guess: a legacy opening keeps the whole-phase seal.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
+describe('version-4 unit lock reveals the locked move only', () => {
+  const opening = (sequenced: boolean) => ({
+    payload: {
+      ...(sequenced
+        ? { replayFidelityVersion: 4, turnSequence: 'alternating' }
+        : {}),
+      config: {},
+      units: [],
+    },
+    phase: GamePhase.Initiative,
+    sequence: 0,
+    turn: 1,
+    type: GameEventType.GameCreated,
+  });
+  const declared = (
+    unitId: string,
+    sequence: number,
+    side = GameSide.Player,
+  ) => ({
+    actorId: unitId,
+    payload: { unitId },
+    phase: GamePhase.Movement,
+    sequence,
+    side,
+    turn: 1,
+    type: GameEventType.MovementDeclared,
+  });
+  const locked = (
+    unitId: string,
+    sequence: number,
+    side = GameSide.Player,
+  ) => ({
+    actorId: unitId,
+    payload: { unitId },
+    phase: GamePhase.Movement,
+    sequence,
+    side,
+    turn: 1,
+    type: GameEventType.MovementLocked,
+  });
+
+  it('is no longer sealed once the same unit locks its move', () => {
+    const facts = deriveTacticalWireFacts(
+      [opening(true), declared('unit-a', 1), locked('unit-a', 2)],
+      GameSide.Player,
+    );
+    expect(facts.sealedChoiceAwaitingReveal).toBe(false);
+    expect(
+      deriveTacticalLifecyclePosture({
+        client: LIVE_CLIENT,
+        projectionSignal: null,
+        ...facts,
+      }).state,
+    ).not.toBe('sealed');
+  });
+
+  it('does not read one unit lock as the whole movement phase finalizing', () => {
+    const facts = deriveTacticalWireFacts(
+      [opening(true), declared('unit-a', 1), locked('unit-a', 2)],
+      GameSide.Player,
+    );
+    expect(facts.finalizationLanded).toBe(false);
+    expect(facts.finalizedPhase).toBeUndefined();
+    expect(
+      deriveTacticalLifecyclePosture({
+        client: LIVE_CLIENT,
+        projectionSignal: null,
+        ...facts,
+      }).message,
+    ).not.toMatch(/Movement declarations have been finalized/);
+  });
+
+  it('keeps an own declaration sealed when only another unit locked', () => {
+    // unit-b declared after unit-a locked; unit-b has no lock of its own.
+    expect(
+      deriveTacticalWireFacts(
+        [
+          opening(true),
+          declared('unit-a', 1),
+          locked('unit-a', 2),
+          declared('unit-b', 3),
+        ],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
+    // A lock for a different unit, even later in sequence, reveals nothing.
+    expect(
+      deriveTacticalWireFacts(
+        [opening(true), declared('unit-b', 1), locked('unit-a', 2)],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
+  });
+
+  it('does not let an earlier lock of the same unit reveal a later declaration', () => {
+    expect(
+      deriveTacticalWireFacts(
+        [opening(true), locked('unit-a', 1), declared('unit-a', 2)],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
+  });
+
+  it('keeps a legacy match sealed through unit locks until the phase ends', () => {
+    const events = [opening(false), declared('unit-a', 1), locked('unit-a', 2)];
+    expect(deriveTacticalWireFacts(events, GameSide.Player)).toEqual({
+      finalizationLanded: false,
+      sealedChoiceAwaitingReveal: true,
+    });
+    expect(
+      deriveTacticalWireFacts(
+        [
+          ...events,
+          {
+            payload: { fromPhase: GamePhase.Movement },
+            phase: GamePhase.WeaponAttack,
+            sequence: 3,
+            turn: 1,
+            type: GameEventType.PhaseChanged,
+          },
+        ],
+        GameSide.Player,
+      ),
+    ).toEqual({
+      finalizationLanded: true,
+      finalizedPhase: GamePhase.Movement,
+      sealedChoiceAwaitingReveal: false,
+    });
+  });
+
+  it('treats a mirror with no visible opening as legacy', () => {
+    expect(
+      deriveTacticalWireFacts(
+        [declared('unit-a', 1), locked('unit-a', 2)],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
+  });
+
+  it('keeps a version-4 attack sealed until AttacksRevealed', () => {
+    const attack = {
+      actorId: 'unit-a',
+      payload: { attackerId: 'unit-a', targetId: 'enemy-1' },
+      phase: GamePhase.WeaponAttack,
+      sequence: 4,
+      side: GameSide.Player,
+      turn: 1,
+      type: GameEventType.AttackDeclared,
+    };
+    const movementClose = {
+      payload: { fromPhase: GamePhase.Movement },
+      phase: GamePhase.WeaponAttack,
+      sequence: 3,
+      turn: 1,
+      type: GameEventType.PhaseChanged,
+    };
+    const before = [
+      opening(true),
+      declared('unit-a', 1),
+      locked('unit-a', 2),
+      movementClose,
+      attack,
+    ];
+    expect(deriveTacticalWireFacts(before, GameSide.Player)).toEqual({
+      finalizationLanded: false,
+      sealedChoiceAwaitingReveal: true,
+    });
+    expect(
+      deriveTacticalWireFacts(
+        [
+          ...before,
+          {
+            payload: {},
+            phase: GamePhase.WeaponAttack,
+            sequence: 5,
+            turn: 1,
+            type: GameEventType.AttacksRevealed,
+          },
+        ],
+        GameSide.Player,
+      ),
+    ).toEqual({
+      finalizationLanded: true,
+      finalizedPhase: GamePhase.WeaponAttack,
+      sealedChoiceAwaitingReveal: false,
+    });
+  });
+
+  it("ignores the opponent's locked move when the local side has none sealed", () => {
+    expect(
+      deriveTacticalWireFacts(
+        [
+          opening(true),
+          declared('enemy-1', 1, GameSide.Opponent),
+          locked('enemy-1', 2, GameSide.Opponent),
+        ],
+        GameSide.Player,
+      ),
+    ).toEqual({ finalizationLanded: false, sealedChoiceAwaitingReveal: false });
+  });
+
+  it('seals the next allied activation until that unit locks in turn', () => {
+    // Sequenced turns admit one active unit at a time
+    // (`assertActiveUnit`), so an allied unit declares only after the
+    // previous one locked. The strip follows each activation in turn.
+    const afterFirstLock = [
+      opening(true),
+      declared('unit-a', 1),
+      locked('unit-a', 2),
+      declared('unit-b', 3),
+    ];
+    expect(deriveTacticalWireFacts(afterFirstLock, GameSide.Player)).toEqual({
+      finalizationLanded: false,
+      sealedChoiceAwaitingReveal: true,
+    });
+
+    const facts = deriveTacticalWireFacts(
+      [...afterFirstLock, locked('unit-b', 4)],
+      GameSide.Player,
+    );
+    expect(facts).toEqual({
+      finalizationLanded: false,
+      sealedChoiceAwaitingReveal: false,
+    });
+    expect(
+      deriveTacticalLifecyclePosture({
+        client: LIVE_CLIENT,
+        projectionSignal: null,
+        ...facts,
+      }).state,
+    ).toBe('live');
+  });
+
+  it.each([
+    ['a lock carrying another turn', { ...locked('unit-b', 4), turn: 2 }],
+    [
+      'a lock outside the movement phase',
+      { ...locked('unit-b', 4), phase: GamePhase.WeaponAttack },
+    ],
+  ])('keeps the allied declaration sealed against %s', (_label, staleLock) => {
+    expect(
+      deriveTacticalWireFacts(
+        [
+          opening(true),
+          declared('unit-a', 1),
+          locked('unit-a', 2),
+          declared('unit-b', 3),
+          staleLock,
+        ],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
+  });
+
+  it("does not let last turn's lock reveal the unit's next-turn declaration", () => {
+    expect(
+      deriveTacticalWireFacts(
+        [
+          opening(true),
+          declared('unit-b', 1),
+          locked('unit-b', 2),
+          { ...declared('unit-b', 3), turn: 2 },
+        ],
+        GameSide.Player,
+      ).sealedChoiceAwaitingReveal,
+    ).toBe(true);
   });
 });

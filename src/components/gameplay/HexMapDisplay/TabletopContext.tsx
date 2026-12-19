@@ -13,6 +13,8 @@ import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { tabletopSpacing } from '@/components/gameplay/tabletop/tabletopSpacing';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import type { IWaypointBadge } from '../overlays/waypointBadge';
+import type { ILabelRect } from '../tabletop/labelTypes';
 import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
@@ -28,6 +30,15 @@ export const TabletopOccupiedContext = createContext<ReadonlySet<string>>(
   new Set(),
 );
 export const TabletopScaleContext = createContext(1);
+/** Projected CSS pixels already occupied by the visible models, plates and HUD. */
+export const TabletopFootprintsContext = createContext<{
+  readonly viewport: ILabelRect | null;
+  readonly occupied: readonly ILabelRect[];
+} | null>(null);
+/** The route price, unit plates and warning triangle share one placement. */
+export const TabletopWaypointContext = createContext<
+  IWaypointBadge | undefined
+>(undefined);
 const TabletopCompactContext = createContext(false);
 export function useCompactTabletop(): boolean {
   return useContext(TabletopCompactContext);

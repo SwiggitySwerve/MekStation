@@ -15,12 +15,30 @@ import { Facing } from '@/types/gameplay';
 import { coordToKey, hexEquals, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
+import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { hexPath } from './renderHelpers';
 
 const ORIGIN = { q: 0, r: 0 };
-const HELP =
-  'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down. Enter selects a unit or hex. Shift plus Enter selects the ground. Escape clears the cursor. Q and E rotate the view.';
+type CursorActions = Pick<HexMapDisplayProps, 'onTokenClick' | 'onHexClick'>;
+
+function cursorHelp({ onTokenClick, onHexClick }: CursorActions): string {
+  const actions =
+    onTokenClick && onHexClick
+      ? 'Enter selects a unit or hex. Shift plus Enter selects the ground.'
+      : onTokenClick
+        ? 'Enter selects a unit.'
+        : onHexClick
+          ? 'Enter selects a hex.'
+          : '';
+  return [
+    'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down.',
+    actions,
+    'Escape clears the cursor. Q and E rotate the view.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 function directionFor(event: React.KeyboardEvent): Facing | null {
   switch (event.key) {
@@ -48,15 +66,18 @@ interface ITabletopCursor {
   readonly announcement: string;
 }
 
-export function useTabletopCursor({
-  interaction,
-  selectedToken,
-  tokens,
-  terrainLookup,
-  handleTokenClick,
-  handleHexClick,
-  handleHexHover,
-}: HexMapDisplayState): ITabletopCursor {
+export function useTabletopCursor(
+  {
+    interaction,
+    selectedToken,
+    tokens,
+    terrainLookup,
+    handleTokenClick,
+    handleHexClick,
+    handleHexHover,
+  }: HexMapDisplayState,
+  actions: CursorActions,
+): ITabletopCursor {
   const [hex, setHex] = useState<IHexCoordinate | null>(null);
   const projection = interaction.tabletop;
   const active = projection && hex && projection.contains(hex) ? hex : null;
@@ -113,10 +134,12 @@ export function useTabletopCursor({
         }
       }
     } else if (active && event.key === 'Enter') {
+      const selectUnit = unit && !event.shiftKey && actions.onTokenClick;
+      if (!selectUnit && !actions.onHexClick) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
-      if (unit && !event.shiftKey) handleTokenClick(unit.unitId);
+      if (unit && selectUnit) handleTokenClick(unit.unitId);
       else handleHexClick(active);
     } else if (active && event.key === 'Escape') {
       event.preventDefault();
@@ -128,7 +151,7 @@ export function useTabletopCursor({
   const key = active && coordToKey(active);
   return {
     gridProps: {
-      'aria-description': projection ? HELP : undefined,
+      'aria-description': projection ? cursorHelp(actions) : undefined,
       onKeyDown: handleKeyDown,
       onBlur: reset,
       onPointerDownCapture: reset,

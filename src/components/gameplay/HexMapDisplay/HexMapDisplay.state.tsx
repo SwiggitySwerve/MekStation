@@ -9,13 +9,14 @@ import {
 } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { useCellInteractions } from './HexMapDisplay.cellInteractions';
 import {
   useHasActiveMovementAnimation,
@@ -57,16 +58,22 @@ import {
 } from './HexMapDisplay.weaponStateHooks';
 import { getMapProjectionTransform, isIsometricProjection } from './projection';
 import { generateHexesInRadius } from './renderHelpers';
+import { unitFocusHexes } from './unitFocus';
 import { useMapInteraction } from './useMapInteraction';
 
 export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
 
 export function useHexMapDisplayState({
   mapId = 'default-map',
+  edgeControls = false,
+  initialFiringArcs,
+  defaultFrameKey,
   radius,
   tokens: suppliedTokens,
   events = EMPTY_EVENTS,
   selectedHex,
+  draftFacing,
+  waypoints,
   hexTerrain = EMPTY_HEX_TERRAIN,
   movementRange = EMPTY_MOVEMENT_RANGE,
   tacticalProjectionFrame: suppliedTacticalProjectionFrame,
@@ -100,16 +107,50 @@ export function useHexMapDisplayState({
     [hexTerrain, suppliedTacticalProjectionFrame],
   );
   const terrainLookup = useTerrainLookup(effectiveHexTerrain);
-  const cameraFitHexes = useMemo(
-    () => viewerKnownTokenHexes(suppliedTokens),
-    [suppliedTokens],
+  const cameraFitHexes = useMemo(() => {
+    const positions = viewerKnownTokenHexes(suppliedTokens);
+    // Frame the hosted mover's choices as well as the two deployments.
+    // Never use an unprojected contact or a cell outside legal reach.
+    if (!edgeControls || !positions.length) return positions;
+    return positions.concat(
+      movementRange.filter((cell) => cell.reachable).map((cell) => cell.hex),
+    );
+  }, [suppliedTokens, edgeControls, movementRange]);
+  const compact = useBattleSurface();
+  const focusId = compact?.focusedId ?? null;
+  const movingId = compact?.movementActor ?? null;
+  const focusHexes = useMemo(
+    () =>
+      unitFocusHexes(
+        suppliedTokens,
+        focusId,
+        movingId,
+        movementRange,
+        friendlySide,
+      ),
+    [suppliedTokens, focusId, movingId, movementRange, friendlySide],
   );
   const interaction = useMapInteraction(
     radius,
     projectionMode,
-    cameraFitHexes,
+    focusHexes.length ? focusHexes : cameraFitHexes,
     { hexes, terrainLookup },
     onInteractionReady,
+    {
+      framing: focusHexes.length
+        ? 'focus'
+        : compact || edgeControls
+          ? compact?.panel
+            ? 'fixed'
+            : 'adaptive'
+          : 'standard',
+      focusId: focusHexes.length ? focusId : null,
+      defaultFrameKey,
+      trackControls: Boolean(edgeControls || compact),
+      holdFitInsets: Boolean(compact?.panel),
+      fitActivation: compact?.shooting?.key,
+      initialFiringArcs,
+    },
   );
   const projectionTransform = getMapProjectionTransform(
     interaction.projectionMode,
@@ -313,6 +354,15 @@ export function useHexMapDisplayState({
     operationalWeapons,
   });
 
+  // The hosted and solo planners supply a range or an accepted heading
+  // without supplying a full combat state. A raw selection is never a draft.
+  const planningMovement = combatState
+    ? combatState.phase === GamePhase.Movement
+    : Boolean(
+        waypoints ||
+        draftFacing !== undefined ||
+        (edgeControls && movementRange.length),
+      );
   const cellInteractions = useCellInteractions({
     onHexHover,
     onHexClick,
@@ -325,9 +375,18 @@ export function useHexMapDisplayState({
     selectedHex,
     showCoordinates,
     showElevationBadges,
+    // The battle composer owns the selected mount's roll and cover. All-weapon
+    // badges can disagree with it. Retain the projection for labels and input.
+    showCombatBadges: !compact,
+    elevationOrigin: selectedUnitPosition
+      ? (terrainLookup.get(coordToKey(selectedUnitPosition))?.elevation ?? 0)
+      : undefined,
     tacticalMapProjectionLookup,
     terrainLookup,
     projectionMode: interaction.projectionMode,
+    showLOSOverlay: interaction.showLOSOverlay && !planningMovement,
+    losActorId: selectedToken?.unitId ?? null,
+    losMapRef: interaction.svgRef,
   });
 
   return {
@@ -344,6 +403,7 @@ export function useHexMapDisplayState({
     hexGrid,
     selectedToken,
     selectedUnitPosition,
+    planningMovement,
     movementAnimationsByUnit,
     orderedTokens,
     hasActiveMovementAnimation,

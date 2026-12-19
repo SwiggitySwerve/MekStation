@@ -11,8 +11,10 @@
 
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 import {
   Facing,
   GameSide,
@@ -37,7 +39,7 @@ function adapted(
     id,
     side,
     position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    facing: side === GameSide.Player ? Facing.South : Facing.North,
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
@@ -68,7 +70,7 @@ function adapted(
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [],
+    weapons: [makeMediumLaser(id + '-laser')],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
@@ -108,7 +110,7 @@ function makeSocket() {
  * a mech. A versus match has no campaign and the sides mean what they
  * say.
  */
-async function makeHost(coop: boolean) {
+async function makeHost(coop: boolean, sequencedTurns = false) {
   const matchId = coop ? 'm-coop' : 'm-versus';
   const store = new InMemoryMatchStore({ quiet: true });
   const now = new Date().toISOString();
@@ -147,6 +149,7 @@ async function makeHost(coop: boolean) {
   } as Parameters<InMemoryMatchStore['createMatch']>[0]);
 
   const host = ServerMatchHost.create(matchId, store, {
+    sequencedTurns,
     mapRadius: 6,
     turnLimit: 5,
     random: new SeededRandom(9),
@@ -214,7 +217,7 @@ async function makeHost(coop: boolean) {
     };
   };
 
-  return { move };
+  return { move, host, matchId };
 }
 
 describe('ServerMatchHost unit ownership', () => {
@@ -251,4 +254,97 @@ describe('ServerMatchHost unit ownership', () => {
     expect(guest.frames.some((f) => f.kind === 'Error')).toBe(false);
     expect(guest.moved).toBe(true);
   });
+});
+
+// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+it('checks the authenticated seat before accepting an order or passing a unit', async () => {
+  const { host, matchId } = await makeHost(false, true);
+  const read = () => host.getSessionForTests();
+  const winner = read().currentState.initiativeWinner;
+  expect(winner).toBeDefined();
+  expect(read().currentState.firstMover).toBeUndefined();
+  let serial = 0;
+  const submit = (playerId: string, intent: IIntent['intent']) =>
+    host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId,
+        intentId: 'order-' + serial++,
+        intent,
+      } as IIntent,
+      'conn-' + playerId,
+      playerId,
+    );
+  const choice = { kind: 'AdvancePhase', firstMover: GameSide.Player } as const;
+  const before = read().events.length;
+  const playerWon = winner === GameSide.Player;
+  expect(
+    (await submit(playerWon ? 'pB' : 'pA', choice)).some(
+      (m) => m.kind === 'Error',
+    ),
+  ).toBe(true);
+  expect(read().events).toHaveLength(before);
+  expect(
+    (await submit(playerWon ? 'pA' : 'pB', choice)).some(
+      (m) => m.kind === 'Error',
+    ),
+  ).toBe(false);
+  expect(read().currentState.firstMover).toBe(GameSide.Player);
+  const beforeInvalid = read();
+  const refused = await submit('pA', {
+    kind: 'Physical',
+    attackerId: 'unit-A',
+    targetId: 'unit-foe',
+    attackType: 'punch',
+  });
+  expect(refused).toContainEqual(
+    expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
+  );
+  expect(read().events).toEqual(beforeInvalid.events);
+  expect(read().currentState).toEqual(beforeInvalid.currentState);
+  const pass = { kind: 'Pass', unitId: 'unit-A' } as const;
+  expect((await submit('pB', pass)).some((m) => m.kind === 'Error')).toBe(true);
+  expect((await submit('pA', pass)).some((m) => m.kind === 'Error')).toBe(
+    false,
+  );
+  expect(read().currentState.units['unit-A'].lockState).toBe(LockState.Locked);
+  expect(
+    (await submit('pB', { kind: 'Pass', unitId: 'unit-foe' })).some(
+      (m) => m.kind === 'Error',
+    ),
+  ).toBe(false);
+  expect(
+    (await submit('pA', { kind: 'Pass', unitId: 'unit-A2' })).some(
+      (m) => m.kind === 'Error',
+    ),
+  ).toBe(false);
+  await submit('pA', { kind: 'AdvancePhase' });
+  expect(read().currentState.phase).toBe(GamePhase.WeaponAttack);
+  const all: IIntent['intent'] = {
+    kind: 'Attack',
+    attackerId: 'unit-A',
+    targetId: 'unit-foe',
+    weaponIds: ['all-weapons'],
+  };
+  const beforeAttack = read().events.length;
+  expect(
+    (await submit('pA', { ...all, targetId: 'unit-A2' })).some(
+      (m) => m.kind === 'Error',
+    ),
+  ).toBe(true);
+  expect(read().events).toHaveLength(beforeAttack);
+  expect((await submit('pA', all)).filter((m) => m.kind === 'Error')).toEqual(
+    [],
+  );
+  const declarations = read().events.filter(
+    (e) => e.type === GameEventType.AttackDeclared,
+  );
+  expect(declarations).toHaveLength(1);
+  expect(JSON.stringify(declarations[0].payload)).toContain('unit-A-laser');
+  expect(JSON.stringify(declarations[0].payload)).not.toContain('all-weapons');
+  expect(
+    read().events.some((e) => e.type === GameEventType.AttackResolved),
+  ).toBe(false);
 });

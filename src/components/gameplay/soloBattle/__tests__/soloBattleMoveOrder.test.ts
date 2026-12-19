@@ -3,7 +3,18 @@
  * exactly as the campaign command path accepts or refuses it.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/campaign-combat-loop/spec.md (Solo battle presentation and order preview)
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
+import * as occupancy from '@/utils/gameplay/movement/occupancy';
+
+jest.mock('@/utils/gameplay/movement/occupancy', () => {
+  const actual = jest.requireActual('@/utils/gameplay/movement/occupancy');
+  return {
+    ...actual,
+    gridWithUnitOccupants: jest.fn(actual.gridWithUnitOccupants),
+  };
+});
+
 import {
   open,
   playerId,
@@ -46,13 +57,28 @@ function playerMovement(): ICampaignBattle {
   throw new Error('The player never reached a movement activation');
 }
 
+type Answer =
+  | { readonly kind: 'accepted'; readonly mpCost: number; heat: number }
+  | Exclude<MoveOrderPreview, { kind: 'accepted' }>;
+
+/** Order shape and heat, the parts the server records. */
+function answerOf(preview: MoveOrderPreview): Answer {
+  return preview.kind === 'accepted'
+    ? {
+        kind: 'accepted',
+        mpCost: preview.mpCost,
+        heat: preview.forecast.heatGenerated,
+      }
+    : preview;
+}
+
 /** What the server does with the order. */
 function serverAnswer(
   battle: ICampaignBattle,
   to: { q: number; r: number },
   facing: Facing,
   movementType: MovementType.Walk | MovementType.Run,
-): MoveOrderPreview {
+): Answer {
   let next: ICampaignBattle;
   try {
     next = resolveCampaignAction(battle, {
@@ -74,9 +100,11 @@ function serverAnswer(
     .slice(battle.session.events.length)
     .find((event) => event.type === GameEventType.MovementDeclared);
   if (!declared) return { kind: 'refused' };
+  const payload = declared.payload as IMovementDeclaredPayload;
   return {
     kind: 'accepted',
-    mpCost: (declared.payload as IMovementDeclaredPayload).mpUsed,
+    mpCost: payload.mpUsed,
+    heat: payload.heatGenerated,
   };
 }
 
@@ -109,7 +137,18 @@ describe('previewMoveOrder', () => {
             grid,
           );
           kinds.add(preview.kind);
-          expect({ offer: offer.hex, facing, movementType, preview }).toEqual({
+          if (preview.kind === 'accepted') {
+            expect(preview.forecast.attackerToHitModifier).toBe(
+              movementType === MovementType.Run ? 2 : 1,
+            );
+            expect(preview.forecast.evasion).toBeGreaterThanOrEqual(0);
+          }
+          expect({
+            offer: offer.hex,
+            facing,
+            movementType,
+            preview: answerOf(preview),
+          }).toEqual({
             offer: offer.hex,
             facing,
             movementType,
@@ -119,5 +158,34 @@ describe('previewMoveOrder', () => {
     }
     // Both sides of the guard occur, so agreement is not vacuous.
     expect(kinds).toEqual(new Set(['accepted', 'insufficientMp']));
+  });
+
+  it('builds every occupancy view under the session’s own turn rules', () => {
+    const battle = playerMovement();
+    const { movementByUnit } = projectSoloRoster(
+      battle.deployment.playerAdapted,
+    );
+    const grid = soloBattleGrid(battle.session);
+    const spy = jest.mocked(occupancy.gridWithUnitOccupants);
+    spy.mockClear();
+    const [offer] = reachableDestinations(
+      battle.session,
+      movementByUnit,
+      playerId,
+      MovementType.Walk,
+      grid,
+    );
+    previewMoveOrder(
+      battle.session,
+      movementByUnit,
+      playerId,
+      offer.hex,
+      Facing.North,
+      MovementType.Walk,
+      grid,
+    );
+    expect(spy).toHaveBeenCalledTimes(2);
+    for (const call of spy.mock.calls)
+      expect(call[4]).toBe(battle.session.currentState);
   });
 });

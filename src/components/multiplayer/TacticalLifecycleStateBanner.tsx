@@ -4,6 +4,8 @@ import React from 'react';
 
 import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
 
+import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
+
 export interface TacticalLifecycleStateBannerProps {
   readonly posture: ITacticalLifecyclePosture;
 }
@@ -22,7 +24,24 @@ const TONE: Readonly<Record<string, string>> = {
   live: 'border-emerald-700 bg-emerald-950/30 text-emerald-200',
 };
 
-/** The always-on posture strip. */
+/** A pending or sealed order still needs a visible acknowledgement even
+ * when editing is enabled. Routine status can stay in the menu. */
+export function quietBattleStatus(posture: ITacticalLifecyclePosture): boolean {
+  return (
+    posture.commandsEnabled &&
+    (posture.state === 'live' || posture.state === 'finalized')
+  );
+}
+
+/** Digit-free on purpose: the banner never speaks a distance or count. */
+export const COMMANDS_PAUSED_HINT = 'Orders are paused until this clears.';
+
+/**
+ * The always-on posture strip: one compact line, plus a short reason when
+ * the posture disables orders so a disabled control is never unexplained.
+ *
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
 export function TacticalLifecycleStateBanner({
   posture,
 }: TacticalLifecycleStateBannerProps): React.ReactElement {
@@ -30,6 +49,7 @@ export function TacticalLifecycleStateBanner({
     <p
       data-testid="tactical-lifecycle-state"
       data-state={posture.state}
+      data-commands-enabled={String(posture.commandsEnabled)}
       // A state change without a live region is invisible to a screen reader.
       role="status"
       // Polite, never assertive, INCLUDING for `blocked`. Assertive interrupts
@@ -37,9 +57,17 @@ export function TacticalLifecycleStateBanner({
       aria-live="polite"
       // Read the whole sentence rather than only the changed fragment.
       aria-atomic="true"
-      className={`mb-3 rounded-lg border px-3 py-2 text-xs ${TONE[posture.state] ?? TONE.behind}`}
+      className={`rounded border px-2 py-1 text-xs ${TONE[posture.state] ?? TONE.behind}`}
     >
-      {posture.message}
+      <span data-testid="tactical-lifecycle-message">{posture.message}</span>
+      {!tacticalCommandAvailability(posture).available && (
+        <span
+          data-testid="tactical-lifecycle-commands-paused"
+          className="ml-1 opacity-80"
+        >
+          {COMMANDS_PAUSED_HINT}
+        </span>
+      )}
     </p>
   );
 }

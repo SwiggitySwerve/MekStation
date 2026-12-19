@@ -35,8 +35,8 @@ const houseRules = {
 } as const;
 
 it('appends the two recorded battle rules without changing the original releases', () => {
-  const prior = REPLAY_FIDELITY_RELEASES.at(-2)!;
-  expect(REPLAY_FIDELITY_RELEASES.at(-1)).toBe(RECORDED_BATTLE_RELEASE);
+  const prior = REPLAY_FIDELITY_RELEASES[1];
+  expect(REPLAY_FIDELITY_RELEASES[2]).toBe(RECORDED_BATTLE_RELEASE);
   expect(prior.writer).toBe(2);
   expect(RECORDED_BATTLE_RELEASE).toEqual({
     writer: 3,
@@ -93,6 +93,24 @@ it('reuses only openings this reader detached and sealed', () => {
     }),
   ).toThrow(/settings/);
 });
+
+// @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+it.each([true, false])(
+  'refuses a runtime whose turn rules disagree with its live flag (%s)',
+  (sequencedTurns) => {
+    const match = createGameSession(config, [], { sequencedTurns });
+    expect(assertBattleOpeningMatches(match)).toBe(match.events[0].payload);
+    expect(() =>
+      assertBattleOpeningMatches({
+        ...match,
+        currentState: {
+          ...match.currentState,
+          sequencedTurns: sequencedTurns ? undefined : true,
+        },
+      }),
+    ).toThrow(/settings/);
+  },
+);
 
 it('checks identity, ordering and duplicate openings even when the payload is already verified', () => {
   const match = startGame(

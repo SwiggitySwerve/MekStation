@@ -11,7 +11,8 @@ export interface ViewportFrame {
  * control row, the shortcut hint). The fit measures marked elements when
  * it runs, so their size and corner follow the layout at every breakpoint.
  */
-const FIT_INSET_ATTRIBUTE = 'data-map-fit-inset';
+const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
+const LABEL_INSET_SELECTOR = '[data-map-label-inset]';
 
 /**
  * The part of a `width` x `height` viewport the map's overlays leave
@@ -61,6 +62,47 @@ export function insetFitViewport(
   return frame.width > 0 && frame.height > 0 ? frame : null;
 }
 
+/** An order grid leaves transparent space between its independently painted
+ * controls. Follow display:contents wrappers down to actual grid items. */
+function controlParts(group: Element): Element[] {
+  return Array.from(group.children).flatMap((child) =>
+    getComputedStyle(child).display === 'contents'
+      ? controlParts(child)
+      : [child],
+  );
+}
+
+function fitElements(element: Element): Element[] {
+  return element.getAttribute('data-map-fit-inset') === 'group'
+    ? controlParts(element)
+    : [element];
+}
+
+function relativeFrame(
+  element: Element,
+  viewport: { readonly left: number; readonly top: number },
+): ViewportFrame {
+  const r = element.getBoundingClientRect();
+  return {
+    x: r.left - viewport.left,
+    y: r.top - viewport.top,
+    width: r.width,
+    height: r.height,
+  };
+}
+
+/** A visible minimap displaces labels without changing the camera fit. */
+export function measureLabelInsets(
+  root: Element,
+  viewport: { readonly left: number; readonly top: number },
+  controls: readonly ViewportFrame[],
+): readonly ViewportFrame[] {
+  const overlays = Array.from(root.querySelectorAll(LABEL_INSET_SELECTOR))
+    .filter((el) => el.getAttribute('aria-hidden') !== 'true')
+    .map((el) => relativeFrame(el, viewport));
+  return overlays.length ? [...controls, ...overlays] : controls;
+}
+
 /**
  * The marked overlays inside `root`, as rects relative to the viewport's
  * client rect.
@@ -70,15 +112,73 @@ export function measureFitInsets(
   viewport: { readonly left: number; readonly top: number },
 ): ViewportFrame[] {
   if (!root) return [];
-  return Array.from(root.querySelectorAll(`[${FIT_INSET_ATTRIBUTE}]`)).map(
-    (el) => {
-      const r = el.getBoundingClientRect();
-      return {
-        x: r.left - viewport.left,
-        y: r.top - viewport.top,
-        width: r.width,
-        height: r.height,
-      };
-    },
+  return Array.from(root.querySelectorAll(FIT_INSET_SELECTOR))
+    .flatMap(fitElements)
+    .map((el) => relativeFrame(el, viewport));
+}
+
+/** A hosted order can grow without a viewport resize. Watch the edge
+ * controls, including the layer row when it is restored. The camera's
+ * moving SVG is a sibling, so its subtree never triggers the observer.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+export function observeFitInsets(
+  root: Element,
+  measure: () => void,
+): () => void {
+  // Ignore notifications queued by a previous set of controls. Replacing
+  // the edge strip can leave one last resize callback awaiting delivery.
+  let active = true;
+  const sizes =
+    typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          if (active) measure();
+        })
+      : null;
+  const refresh = () => {
+    if (!active) return;
+    sizes?.disconnect();
+    children?.disconnect();
+    children?.observe(root, { childList: true });
+    for (const overlay of root.querySelectorAll(LABEL_INSET_SELECTOR)) {
+      sizes?.observe(overlay);
+      // The overview can yield or move below the phase pill at the same size.
+      children?.observe(overlay, { attributeFilter: ['aria-hidden', 'style'] });
+    }
+    for (const element of root.querySelectorAll(FIT_INSET_SELECTOR)) {
+      sizes?.observe(element);
+      if (element.getAttribute('data-map-fit-inset') === 'group') {
+        for (const part of controlParts(element)) sizes?.observe(part);
+        children?.observe(element, { childList: true, subtree: true });
+      }
+    }
+    measure();
+  };
+  const children =
+    typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(refresh)
+      : null;
+  refresh();
+  return () => {
+    active = false;
+    children?.disconnect();
+    sizes?.disconnect();
+  };
+}
+
+/** Reuse the published controls when a resize notification changes nothing. */
+export function sameFitInsets(
+  previous: readonly ViewportFrame[] | undefined,
+  next: readonly ViewportFrame[],
+): boolean {
+  return (
+    previous?.length === next.length &&
+    previous.every(
+      (r, i) =>
+        r.x === next[i].x &&
+        r.y === next[i].y &&
+        r.width === next[i].width &&
+        r.height === next[i].height,
+    )
   );
 }

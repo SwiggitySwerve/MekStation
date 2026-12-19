@@ -1,0 +1,282 @@
+/**
+ * Project a sequenced server battle into the same board as a
+ * local skirmish. The caller owns authority, the seat and the visible log.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import React, { useCallback, useMemo } from 'react';
+
+import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
+import type {
+  CommandAvailability,
+  IGameSession,
+  IMovementCapability,
+} from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
+
+import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
+import { BattleDraftContext } from '@/stores/useGameplayStore';
+import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
+import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
+
+import type { IServerBattleControls } from '../GameplayLayout.types';
+
+import { GameplayLayout } from '../GameplayLayout';
+import { useGameMovementPlanning } from '../pages/gameSession/GameSessionPage.movement';
+import { advanceLabel } from '../turnSequence/turnPresentation';
+import { useServerMelee } from './useServerMelee';
+import { useServerOrders } from './useServerOrders';
+
+export interface IServerBattleProps {
+  readonly session: IGameSession;
+  readonly playerSide: GameSide;
+  readonly activeUnitId: string | null;
+  readonly playerAdapted?: readonly ISoloCombatProfile[];
+  readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
+  readonly gate: CommandAvailability;
+  readonly onOrder: (order: CampaignAction) => void;
+  readonly onOpponent?: () => void;
+  readonly mode: IServerBattleControls['mode'];
+  readonly paused?: boolean;
+  readonly details: React.ReactNode;
+  readonly notice?: React.ReactNode;
+}
+export function ServerBattle(props: IServerBattleProps): React.ReactElement {
+  const { session, activeUnitId, playerSide, gate, onOrder } = props;
+  const state = session.currentState;
+  const winner = pendingInitiativeWinner(session);
+  const active = state.status === GameStatus.Active;
+  const expected = projectActiveUnitId(session);
+  const inSync = expected === activeUnitId;
+  const actor =
+    active &&
+    inSync &&
+    !winner &&
+    activeUnitId &&
+    state.units[activeUnitId]?.side === playerSide
+      ? activeUnitId
+      : null;
+  const key = JSON.stringify([
+    session.id,
+    playerSide,
+    state.turn,
+    state.phase,
+    state.activationIndex,
+    activeUnitId,
+    winner,
+  ]);
+  const send = useCallback(
+    (order: CampaignAction) => {
+      if (!gate.available || !inSync || !active) return;
+      if (order.kind === 'AdvancePhase') {
+        if (
+          activeUnitId ||
+          (winner && winner !== playerSide) ||
+          Boolean(winner) !== (order.firstMover !== undefined)
+        )
+          return;
+      } else if (
+        order.kind === 'Concede' ||
+        !actor ||
+        ('attackerId' in order ? order.attackerId : order.unitId) !== actor
+      )
+        return;
+      onOrder(order);
+    },
+    [
+      gate.available,
+      inSync,
+      active,
+      winner,
+      actor,
+      activeUnitId,
+      playerSide,
+      onOrder,
+    ],
+  );
+  const store = useServerOrders(session, actor, key, send);
+  return (
+    <BattleDraftContext.Provider value={store}>
+      <ProjectedBattle
+        {...props}
+        orderKey={key}
+        actor={actor}
+        inSync={inSync}
+        send={send}
+        focus={store.getState().focusAttackTarget}
+      />
+    </BattleDraftContext.Provider>
+  );
+}
+
+function ProjectedBattle({
+  session,
+  playerSide,
+  playerAdapted,
+  gate,
+  mode,
+  paused,
+  details,
+  notice,
+  activeUnitId,
+  onOpponent,
+  actor,
+  inSync,
+  focus,
+  send,
+  movementCapabilities,
+  orderKey,
+}: IServerBattleProps & {
+  readonly orderKey: string;
+  readonly actor: string | null;
+  readonly inSync: boolean;
+  readonly focus: (id: string | null) => void;
+  readonly send: IServerBattleProps['onOrder'];
+}) {
+  const state = session.currentState;
+  const { source, display, tonnage, viewer } = useMemo(() => {
+    // Catalog data belongs only to the seated side. Do not project a
+    // remembered opposing loadout when seats change during reconnection.
+    const own = (playerAdapted ?? []).filter(
+      (u) => state.units[u.id]?.side === playerSide,
+    );
+    const mounts = new Map(own.map((u) => [u.id, u.weapons]));
+    const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
+    const grid = createRecoveredGridFromSession(session);
+    const read: IGameplaySessionPort = {
+      getGrid: () => grid,
+      getSession: () => session,
+      getState: () => state,
+      getMovementCapability: (id) =>
+        state.units[id]?.side === playerSide
+          ? (movementByUnit.get(id) ?? movementCapabilities?.get(id) ?? null)
+          : null,
+      isGameOver: () => state.status === GameStatus.Completed,
+      getResult: () => null,
+    };
+    return {
+      source: read,
+      display: deriveSupplementalDisplayData({
+        getSession: read.getSession,
+        getUnitWeapons: (id) => mounts.get(id) ?? [],
+        hasUnitWeaponRoster: (id) => mounts.has(id),
+      }),
+      tonnage: tonnageByUnit,
+      viewer: buildViewerVisibility(session, grid, playerSide),
+    };
+  }, [session, state, playerAdapted, playerSide, movementCapabilities]);
+  const movement = useGameMovementPlanning({
+    session,
+    interactiveSession: source,
+    selectedUnitId: actor,
+    phase: state.phase,
+    playerSide,
+    handleInteractiveHexClick: () => {},
+  });
+  const chooseTarget = (id: string | null) => {
+    if (
+      !actor ||
+      !gate.available ||
+      !id ||
+      !state.units[id] ||
+      state.units[id].side === playerSide ||
+      state.units[id].destroyed ||
+      isUnitHiddenFromViewer(viewer, id)
+    )
+      return;
+    if (state.phase === GamePhase.WeaponAttack) focus(id);
+  };
+  const opponent = activeUnitId !== null && !actor;
+  const winner = pendingInitiativeWinner(session);
+  const active = state.status === GameStatus.Active;
+  const allowed = active && gate.available && inSync;
+  const advance =
+    !active || actor || winner
+      ? undefined
+      : {
+          label: opponent
+            ? onOpponent
+              ? 'Resolve Enemy Activation'
+              : 'Waiting for opponent'
+            : advanceLabel(state),
+          disabled: !allowed || (opponent && !onOpponent),
+          disabledReason: gate.available ? undefined : gate.reason,
+          blockerReasons: [],
+          onAdvance: () => {
+            if (!allowed) return;
+            if (opponent) onOpponent?.();
+            else send({ kind: 'AdvancePhase' });
+          },
+        };
+  const missingProfile =
+    !!actor &&
+    ((state.phase === GamePhase.Movement && !movement.capability) ||
+      (state.phase !== GamePhase.Movement && !display.unitWeapons[actor]));
+  const melee = useServerMelee({
+    key: orderKey,
+    session,
+    actor: missingProfile ? null : actor,
+    available: allowed,
+    isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
+    send,
+  });
+  return (
+    <GameplayLayout
+      session={session}
+      playerSide={playerSide}
+      serverBattle={{
+        mode,
+        paused,
+        source,
+        details,
+        detailsLabel: mode === 'hosted' ? 'Match details' : 'Campaign',
+        notice,
+        advance,
+        missingProfile,
+        tonnageByUnit: tonnage,
+        onOpponent,
+        melee,
+      }}
+      physicalAttackIntent={melee?.intent}
+      isPlayerTurn={
+        active &&
+        (!!actor || (!activeUnitId && (!winner || winner === playerSide)))
+      }
+      commandGate={gate}
+      selectedUnitId={actor}
+      onUnitSelect={chooseTarget}
+      onAction={(id, payload) => {
+        if (id === 'pass-activation' && actor && payload?.unitId === actor)
+          send({ kind: 'Pass', unitId: actor });
+        if (
+          id === 'choose-order' &&
+          (payload?.firstMover === GameSide.Player ||
+            payload?.firstMover === GameSide.Opponent)
+        )
+          send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
+      }}
+      {...display}
+      unitTonnageFallback={Object.fromEntries(tonnage)}
+      onHexClick={allowed ? movement.handleHexClick : undefined}
+      resolveMovementHover={movement.resolveMovementHover}
+      mpLegend={movement.mpLegend}
+      onMovementModeSelect={movement.handleMovementModeSelect}
+      intentComposer={{
+        composerActive: movement.composerActive,
+        budgetOptions: movement.budgetOptions,
+        composedLegs: movement.composedLegs,
+        lastWaypointHex: movement.lastWaypointHex,
+        finalFacing: movement.finalFacing,
+        onPopLastWaypoint: movement.handleWaypointBackspace,
+        onFacingSelect: movement.handleFacingSelect,
+      }}
+    />
+  );
+}

@@ -116,10 +116,12 @@ describe('Map camera toolbar', () => {
     ]) {
       expect(within(layers).getByText(name)).toBeInTheDocument();
     }
-    // Names never replace the toggles' full accessible labels.
-    expect(screen.getByTestId('overlay-toggle-los')).toHaveAccessibleName(
-      expect.stringMatching(/^Toggle line-of-sight overlay; /),
-    );
+    for (const toggle of within(layers).getAllByRole('button')) {
+      if (toggle === disclosure) continue;
+      expect(toggle).toHaveAccessibleName(toggle.textContent!.trim());
+      expect(toggle).toHaveAttribute('aria-pressed');
+      expect(toggle).toHaveAccessibleDescription();
+    }
   });
 
   it('keeps the camera turns in the fixed Camera group, never the phone scroll strip', () => {

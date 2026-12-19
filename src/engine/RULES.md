@@ -6,6 +6,10 @@
 
 ## Recording
 
+For new local games, [createLiveBattleEngine](createLiveBattleEngine.ts) enables alternating turns in skirmish, Quick Game, encounter, campaign fast-forward and demo recordings. The same setup drives manual play and auto-resolve. Recovery uses the release and turn order recorded in the opening.
+
+@spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+
 After `GameCreated` and `GameStarted`, the [recorder](InteractiveSession.localRandom.ts) marks the first event of each local batch before persistence, including batches that consumed no random numbers.
 
 - `aiDraws` identifies a local batch and records the total AI draws through that batch.

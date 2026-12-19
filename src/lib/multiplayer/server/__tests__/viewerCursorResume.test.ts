@@ -99,3 +99,50 @@ describe('ViewerDeliveryCursors resume translation', () => {
     expect(cursors.deliverySequenceOf('never-seen', 2)).toBeNull();
   });
 });
+
+/**
+ * A sealed reveal is delivered OUT of authority order: the reveal holds
+ * authority 8 back until the declarations it seals are out, so the
+ * viewer's stream is d0..7->a0..7, d8->a9, d9->a10, d10->a11, d11->a8,
+ * d12+->a12+. The replay start must be a SAFE LOWER BOUND - no greater
+ * than any authority behind a delivery the viewer lacks - or the replay
+ * from it silently drops the reveal.
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
+ */
+describe('ViewerDeliveryCursors resume after an out-of-order sealed reveal', () => {
+  const REVEAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 8, 12, 13, 14];
+
+  function revealCursors(): ViewerDeliveryCursors {
+    const cursors = new ViewerDeliveryCursors();
+    REVEAL_ORDER.forEach((authority, delivery) => {
+      expect(cursors.assign('p1', authority)).toBe(delivery);
+    });
+    return cursors;
+  }
+
+  it.each([
+    [7, 8],
+    [8, 8],
+    [10, 8],
+  ])(
+    'resuming after delivery %i starts no later than authority %i',
+    (cursor, expected) => {
+      expect(revealCursors().firstMissedAuthoritySequence('p1', cursor)).toBe(
+        expected,
+      );
+    },
+  );
+
+  it('never starts past any authority behind a missing delivery', () => {
+    const cursors = revealCursors();
+    for (let cursor = 0; cursor < REVEAL_ORDER.length - 1; cursor += 1) {
+      const start = cursors.firstMissedAuthoritySequence('p1', cursor);
+      const missing = REVEAL_ORDER.slice(cursor + 1);
+      expect(start).not.toBeNull();
+      expect(start).toBeLessThanOrEqual(Math.min(...missing));
+    }
+    expect(
+      cursors.firstMissedAuthoritySequence('p1', REVEAL_ORDER.length - 1),
+    ).toBeNull();
+  });
+});

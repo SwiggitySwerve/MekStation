@@ -10,6 +10,7 @@ import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysica
 
 import { withRuntimePhysicalWeaponLocationById } from '@/engine/InteractiveSession.physicalAttackContext';
 import { physicalContextByUnit } from '@/engine/InteractiveSession.resolvers';
+import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,
@@ -216,7 +217,12 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
         unitBindings: session.units,
         selectedUnitId: 'p1',
         activeTargetId: 'e1',
-        tokens: [],
+        tokens: [
+          unitStateToToken('e1', session.currentState.units.e1, {
+            name: 'e1',
+            side: GameSide.Opponent,
+          }),
+        ],
         mapRadius: 5,
         grid: null,
         unitWeapons: { p1: UNIT_WEAPONS },

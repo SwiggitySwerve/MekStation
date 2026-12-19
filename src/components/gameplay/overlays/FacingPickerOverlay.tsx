@@ -1,27 +1,19 @@
 /**
- * FacingPickerOverlay
- *
- * Pick a final facing at the current hex or the last waypoint. Opening the
- * in-place picker does not change the draft, and only Lock In commits it.
- *
- * The picker is a real control, so it renders as an absolutely-positioned HTML
- * panel on the map — anchored bottom-right (clear of the bottom-left MP legend,
- * the camera toolbar and the desktop tray). Outside Tabletop it reuses the shared `FacingPicker` grid
- * unchanged. In the tabletop view it becomes a dial whose arrows point the way
- * the miniature will face on screen, derived from the map's projection; the
- * six choices, their names and `onSelect` values stay canonical.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
+ * On a live board the camera-relative facing hex turns the selected unit at
+ * its last waypoint or in place. Standalone maps keep the facing picker.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
 
 import { FacingPicker } from '@/components/gameplay/FacingPicker';
+import { useFacingHeading } from '@/components/gameplay/FacingPicker.dial';
 import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
-import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { tabletopHeadingDegrees } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { CompactFacingBubble } from './FacingPickerOverlay.compact';
 
 export interface FacingPickerOverlayProps {
   /** The unit's current hex or the last waypoint. */
@@ -52,6 +44,7 @@ export function FacingPickerOverlay({
   onSelect,
   selected: liveSelected,
 }: FacingPickerOverlayProps): React.ReactElement {
+  const surface = useBattleSurface();
   const key = anchorKey(anchorHex);
   const [turnOpen, setTurnOpen] = useState(false);
   // A pick belongs to one last waypoint: moving the anchor (append / pop)
@@ -66,12 +59,7 @@ export function FacingPickerOverlay({
         ? pick.facing
         : null;
 
-  const projection = useTabletopProjection();
-  const rotationStep = projection?.rotationStep;
-  const headingFor = useCallback(
-    (facing: Facing) => tabletopHeadingDegrees(facing, rotationStep ?? 0),
-    [rotationStep],
-  );
+  const { projected, headingFor } = useFacingHeading();
 
   const handleSelect = (facing: Facing): void => {
     setPick({ anchor: key, facing });
@@ -87,12 +75,24 @@ export function FacingPickerOverlay({
     </span>
   );
 
+  if (surface && selected != null) {
+    return (
+      <CompactFacingBubble
+        anchorKey={key}
+        label={inPlace ? 'Turn in place' : 'Final facing'}
+        selected={selected}
+        onSelect={handleSelect}
+        turning={surface.turning}
+        toggleTurning={surface.toggleTurning}
+      />
+    );
+  }
   return (
     <div
       className={OVERLAY_CLASS}
       data-testid="facing-picker-overlay"
       data-anchor-hex={key}
-      data-projection={projection ? 'tabletop' : 'flat'}
+      data-projection={projected ? 'tabletop' : 'flat'}
     >
       {inPlace ? (
         <button
@@ -117,7 +117,7 @@ export function FacingPickerOverlay({
         <FacingPicker
           selected={selected}
           onSelect={handleSelect}
-          headingFor={projection ? headingFor : undefined}
+          headingFor={projected ? headingFor : undefined}
         />
       )}
     </div>

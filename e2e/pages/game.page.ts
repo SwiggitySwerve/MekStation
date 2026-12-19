@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { BasePage } from './base.page';
 
@@ -199,6 +199,16 @@ export class GameReplayPage extends BasePage {
 }
 
 /**
+ * What a viewer sees at one replay cursor: the scrubber's event, the turn
+ * stage and every visible unit's hex and facing on the replay map.
+ */
+export interface IReplayCursorView {
+  readonly cursor: string;
+  readonly stage: string;
+  readonly units: Readonly<Record<string, string>>;
+}
+
+/**
  * Read-only replay page helpers.
  */
 export class GameReplayReadPage extends BasePage {
@@ -210,8 +220,55 @@ export class GameReplayReadPage extends BasePage {
     return this.getTextByTestId('replay-event-count');
   }
 
+  /** The recording's length, read from the header (`N events`). */
+  async getEventTotal(): Promise<number> {
+    const text = await this.getEventCount();
+    const match = /^(\d+) events$/.exec(text.trim());
+    if (!match) throw new Error('Unreadable replay event count: ' + text);
+    return Number(match[1]);
+  }
+
   async areControlsVisible(): Promise<boolean> {
     return this.isVisibleByTestId('replay-controls');
+  }
+
+  /**
+   * The event type under the cursor, from the Current Event card in replay
+   * details. On a phone the details drawer must be open first.
+   */
+  currentEventType(): Locator {
+    return this.page
+      .getByRole('region', { name: 'Current event', exact: true })
+      .getByRole('heading', { level: 3 });
+  }
+
+  /** Read the cursor, stage and unit placement in one pass. */
+  async cursorView(): Promise<IReplayCursorView> {
+    return this.page.evaluate(() => {
+      const scrubber = document.querySelector(
+        '[role="slider"][aria-label="Timeline scrubber"]',
+      );
+      const stage = document.querySelector(
+        '[data-testid="replay-current-stage"]',
+      );
+      const units: Record<string, string> = {};
+      for (const token of document.querySelectorAll(
+        '[data-testid^="unit-token-"][data-token-source-position]',
+      )) {
+        const id = token
+          .getAttribute('data-testid')!
+          .slice('unit-token-'.length);
+        units[id] =
+          token.getAttribute('data-token-source-position') +
+          ' facing ' +
+          token.getAttribute('data-token-facing');
+      }
+      return {
+        cursor: scrubber?.getAttribute('aria-valuetext') ?? '',
+        stage: stage?.textContent?.trim() ?? '',
+        units,
+      };
+    });
   }
 }
 
@@ -219,6 +276,19 @@ export class GameReplayReadPage extends BasePage {
  * Replay transport controls.
  */
 export class GameReplayControlsPage extends BasePage {
+  /** The live control, for touch input or state assertions. */
+  control(
+    name:
+      | 'skip-back'
+      | 'step-back'
+      | 'play-pause'
+      | 'stop'
+      | 'step-forward'
+      | 'skip-forward',
+  ): Locator {
+    return this.getByTestId('replay-btn-' + name);
+  }
+
   async clickPlayPause(): Promise<void> {
     await this.clickByTestId('replay-btn-play-pause');
   }

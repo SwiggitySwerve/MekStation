@@ -15,6 +15,7 @@ import { MEGAMEK_REQUEST_SPOT_SOURCE_REFS } from './CombatSpottingSourceRefs';
 export const GAME_INTENT_TO_WIRE_KIND = {
   declareMovement: 'Move',
   stand: 'Stand',
+  passActivation: 'Pass',
   goProne: 'GoProne',
   activateMovementEnhancement: 'ActivateMovementEnhancement',
   torsoTwist: 'TorsoTwist',
@@ -34,6 +35,12 @@ export const GAME_INTENT_ACTION_SUPPORT = {
     'game-intent',
     'toServerIntent maps declareMovement to Move',
     MEKSTATION_GAME_INTENT_SOURCE_REFS.declareMovement,
+  ),
+  passActivation: integrated(
+    'passActivation',
+    'game-intent',
+    'toServerIntent maps passActivation to Pass',
+    MEKSTATION_GAME_INTENT_SOURCE_REFS.passActivation,
   ),
   stand: integrated(
     'stand',

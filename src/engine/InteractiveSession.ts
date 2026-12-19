@@ -52,6 +52,11 @@ import {
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import {
+  assertActiveUnit,
+  getActivePhaseUnitId,
+} from '@/utils/gameplay/gameSessionActivation';
+import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
@@ -147,7 +152,10 @@ type InteractiveSessionConstructorArgs = [
   environmentalConditions?: IGameConfig['environmentalConditions'],
   recoveredSession?: IGameSession,
   opening?: {
+    readonly sequencedTurns?: boolean;
     readonly id?: string;
+    /** A transient example must never append to player saves or publish outcomes. */
+    readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
   },
@@ -240,6 +248,8 @@ export class InteractiveSession
     ] = args;
     this.random = random;
     this.localRandom = localRandom;
+    this.suppressOutcomePublication =
+      opening?.suppressOutcomePublication === true;
     this.grid = grid;
     this.botPlayer = new BotPlayer(random);
     this.startedAt = new Date().toISOString();
@@ -287,6 +297,7 @@ export class InteractiveSession
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
       id: opening?.id,
+      sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
@@ -615,6 +626,9 @@ export class InteractiveSession
     return getInteractiveSessionState(this.runtimeContext);
   };
 
+  /** A phase pass and an AI order must use the same effective roster. */
+  getActiveUnitId = (): string | null => getActivePhaseUnitId(this.session);
+
   getSession = (): IGameSession => {
     return getInteractiveSessionSession(this.runtimeContext);
   };
@@ -650,6 +664,22 @@ export class InteractiveSession
   getUnitWeapons = (unitId: string): readonly IWeapon[] => {
     return getInteractiveSessionUnitWeapons(this.runtimeContext, unitId);
   };
+
+  /**
+   * The existing accessor returns [] for both an unarmed unit and an
+   * unknown id. Display projections must preserve that distinction.
+   * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+   */
+  hasUnitWeaponRoster = (unitId: string): boolean =>
+    this.weaponsByUnit.has(unitId);
+
+  /**
+   * Read-only view of the engine tonnage map (`projectAdaptedUnits`) that the
+   * physical command resolves the attacker with. `undefined` for unknown ids.
+   * @spec openspec/specs/physical-attack-system/spec.md
+   */
+  getUnitTonnage = (unitId: string): number | undefined =>
+    this.tonnageByUnit.get(unitId);
 
   /**
    * Per `add-movement-phase-ui` § 2: expose the cached `IHexGrid`
@@ -696,15 +726,18 @@ export class InteractiveSession
   };
 
   applyMovement = (...args: ApplyMovementArgs): void => {
+    assertActiveUnit(this.session, args[0]);
     this.assertActiveForAction();
     applyInteractiveSessionMovementCommand(this.runtimeContext, ...args);
   };
 
   attemptStandUp = (unitId: string, mode?: StandUpMode): void => {
+    assertActiveUnit(this.session, unitId);
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
   };
 
   goProne = (unitId: string): void => {
+    assertActiveUnit(this.session, unitId);
     goInteractiveSessionProne(this.runtimeContext, unitId);
   };
 
@@ -712,6 +745,7 @@ export class InteractiveSession
     unitId: string,
     enhancement: MovementEnhancementActivationKind,
   ): void => {
+    assertActiveUnit(this.session, unitId);
     activateInteractiveSessionMovementEnhancement(
       this.runtimeContext,
       unitId,
@@ -720,11 +754,13 @@ export class InteractiveSession
   };
 
   pivotTurret = (unitId: string, secondaryFacing: Facing): void => {
+    assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     pivotInteractiveSessionTurret(this.runtimeContext, unitId, secondaryFacing);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {
+    assertActiveUnit(this.session, unitId);
     twistInteractiveSessionTorso(this.runtimeContext, unitId, secondaryFacing);
   };
 
@@ -732,6 +768,7 @@ export class InteractiveSession
     unitId: string,
     patch: Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
   ): void => {
+    assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
@@ -747,6 +784,7 @@ export class InteractiveSession
     weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
     selectedAMSWeaponIds?: Readonly<Record<string, string>>,
   ): void => {
+    assertActiveUnit(this.session, attackerId);
     this.assertActiveForAction();
     applyInteractiveSessionAttackCommand(
       this.runtimeContext,
@@ -764,6 +802,7 @@ export class InteractiveSession
    * whole volley is atomic. Empty `groups` = explicit Hold Fire (lock-only).
    */
   applyVolley = (attackerId: string, groups: readonly IVolleyGroup[]): void => {
+    assertActiveUnit(this.session, attackerId);
     this.assertActiveForAction();
     applyInteractiveSessionVolleyCommand(
       this.runtimeContext,
@@ -851,8 +890,13 @@ export class InteractiveSession
     return result;
   };
 
-  advancePhase = (): void => {
-    advanceInteractiveSession(this.runtimeContext);
+  passActivation = (unitId: string): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+  };
+
+  advancePhase = (firstMover?: GameSide): void => {
+    advanceInteractiveSession(this.runtimeContext, firstMover);
   };
 
   runAITurn = (side: GameSide, unitId?: string): void => {

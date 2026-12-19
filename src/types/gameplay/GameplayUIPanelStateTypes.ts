@@ -400,6 +400,8 @@ export interface IFormattedEvent {
   readonly icon:
     | 'movement'
     | 'attack'
+    | 'miss'
+    | 'destroyed'
     | 'damage'
     | 'heat'
     | 'critical'

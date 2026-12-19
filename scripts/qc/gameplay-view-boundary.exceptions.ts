@@ -40,18 +40,10 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
     },
     {
       request: 'VM-R6',
-      why: 'The launch controller usePreBattleLaunch moved to src/pages-modules/gameplay/encounters/. The skirmish hook and session page lifecycle still drive the engine from the view tree until that orchestration moves to src/pages-modules/gameplay/.',
+      why: 'The session page lifecycle still drives combat resolution from the view tree until that orchestration moves to src/pages-modules/gameplay/.',
       imports: {
         [`${G}/pages/gameSession/GameSessionPage.lifecycle.ts`]: [
           'src/lib/combat/combatResolution',
-        ],
-        [`${G}/pages/preBattle/usePreBattleSkirmish.ts`]: [
-          'src/engine/InteractiveSession',
-          'src/engine/types',
-          'src/engine/adapters/CompendiumAdapter',
-          'src/engine/GameEngine',
-          'src/engine/GameEngine.helpers',
-          'src/engine/InteractiveSession.persistence',
         ],
       },
     },

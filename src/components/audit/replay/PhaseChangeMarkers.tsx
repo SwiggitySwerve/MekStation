@@ -7,12 +7,14 @@
  * Per `add-replay-timeline-markers` (combat-analytics delta —
  * "Replay Timeline Key-Moment Markers Contract").
  *
- * @spec openspec/changes/add-replay-timeline-markers/specs/combat-analytics/spec.md
+ * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import React, { useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
+
+import type { IReplayMarkerScale } from './replayMarkerScale';
 
 import {
   derivePhaseChangeMarkers,
@@ -25,13 +27,9 @@ import {
 // Types
 // =============================================================================
 
-export interface PhaseChangeMarkersProps {
+export interface PhaseChangeMarkersProps extends IReplayMarkerScale {
   /** Gameplay event log used to derive phase / turn boundaries. */
   readonly events: readonly IGameEvent[];
-  /** Lower bound of the timeline range (inclusive). */
-  readonly minSequence: number;
-  /** Upper bound of the timeline range (inclusive). */
-  readonly maxSequence: number;
   /** Optional class names appended to the overlay container. */
   readonly className?: string;
 }
@@ -55,11 +53,12 @@ export function PhaseChangeMarkers({
   events,
   minSequence,
   maxSequence,
+  positions,
   className = '',
 }: PhaseChangeMarkersProps): React.ReactElement | null {
   const markers = useMemo<readonly PhaseMarker[]>(
-    () => derivePhaseChangeMarkers(events, minSequence, maxSequence),
-    [events, minSequence, maxSequence],
+    () => derivePhaseChangeMarkers(events, minSequence, maxSequence, positions),
+    [events, minSequence, maxSequence, positions],
   );
 
   if (markers.length === 0) return null;

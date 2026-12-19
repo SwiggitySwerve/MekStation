@@ -494,7 +494,8 @@ it('binds the server-created opening without trusting supplied overrides', async
   expect(created).toMatchObject({
     gameId: gameSessionId,
     payload: {
-      replayFidelityVersion: 3,
+      replayFidelityVersion: 4,
+      turnSequence: 'alternating',
       config: {
         seed: expect.any(Number),
         houseRules: reviewHouseRules(record().body.houseRules).recorded,

@@ -47,6 +47,8 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
+import { openBattleRoster, closeBattleRoster } from './helpers/battleRail';
 import {
   createSeamMaterializedRowTracker,
   createUniqueSeamCampaignWithMirroredRoster,
@@ -56,6 +58,7 @@ import {
   selectAllRosterUnits,
   type SeamMaterializedRowIds,
 } from './helpers/seamCampaign';
+import { concedeLocalBattle } from './helpers/sharedBattle';
 
 test.setTimeout(180_000);
 
@@ -113,20 +116,12 @@ interface ExposedGameSession {
   };
 }
 
-interface ExposedInteractiveSession {
-  readonly advancePhase: () => void;
-  readonly getSession: () => ExposedGameSession;
-}
-
 interface ExposedGameplayState {
   readonly session?: ExposedGameSession | null;
-  readonly interactiveSession?: ExposedInteractiveSession | null;
-  readonly checkGameOver?: () => boolean;
 }
 
 interface ExposedGameplayStore {
   readonly getState: () => ExposedGameplayState;
-  readonly setState?: (partial: { session?: ExposedGameSession }) => void;
 }
 
 interface ExposedZustandStores {
@@ -183,21 +178,20 @@ test.afterAll(async ({}, testInfo) => {
  * unit identities" explicitly forbids the latter — the #1019 collapse
  * signature is N-not-2N, not a raw node count).
  */
-async function countDistinctTestIdSuffixes(
+async function distinctUnitIds(
   page: Page,
-  prefix: string,
-): Promise<number> {
-  const testIds = await page
-    .locator(`[data-testid^="${prefix}"]`)
-    .evaluateAll((elements) =>
-      elements.map((element) => element.getAttribute('data-testid') ?? ''),
+  prefix: 'unit-token-' | 'rail-unit-',
+): Promise<string[]> {
+  // Status marks and labels share the rail prefix. Only the buttons own units.
+  const tag = prefix === 'rail-unit-' ? 'button' : '';
+  const ids = await page
+    .locator(`${tag}[data-testid^="${prefix}"]`)
+    .evaluateAll(
+      (elements, start) =>
+        elements.map((el) => el.getAttribute('data-testid')!.slice(start)),
+      prefix.length,
     );
-  const suffixes = new Set(
-    testIds
-      .filter((testId) => testId.startsWith(prefix))
-      .map((testId) => testId.slice(prefix.length)),
-  );
-  return suffixes.size;
+  return [...new Set(ids)].sort();
 }
 
 /**
@@ -230,52 +224,25 @@ async function launchSeededInteractiveBattle(
   await expect(page.getByTestId('game-session')).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('tactical-turn-rail')).toBeVisible({
-    timeout: 20_000,
-  });
+  await openBattleRoster(page);
 
   await expect
-    .poll(() => countDistinctTestIdSuffixes(page, 'unit-token-'), {
+    .poll(async () => (await distinctUnitIds(page, 'unit-token-')).length, {
       timeout: 20_000,
       message: 'waiting for every unit token to mount on the battle map',
     })
     .toBe(expectedIdentities);
-  const railIdentityCount = await countDistinctTestIdSuffixes(
-    page,
-    'rail-unit-',
-  );
   expect(
-    railIdentityCount,
-    'tactical turn rail did not expose the full 2N per-instance roster',
-  ).toBe(expectedIdentities);
+    await distinctUnitIds(page, 'rail-unit-'),
+    'the turn rail and the map must expose the same 2N unit identities',
+  ).toEqual(await distinctUnitIds(page, 'unit-token-'));
+  await closeBattleRoster(page);
 }
 
-/**
- * Advance the SAME production `InteractiveSession` the live launch just
- * created by exactly one phase, then sync the store's `session` snapshot
- * so both the DOM and subsequent `page.evaluate` reads observe the new
- * state. Mirrors the established direct-drive pattern in
- * `e2e/encounter-combat-continuity.spec.ts`'s `advanceSessionPhase` —
- * calling the real `InteractiveSession.advancePhase()` bypasses no seam
- * (the session was constructed via the real launch click); it only
- * avoids simulating per-unit movement/attack declarations no unit ever
- * makes in this anchor, exactly like the #1019 regression jest's single
- * `advancePhase()` call, run repeatedly here to cover >=2 further rounds.
- */
+/** Advance one real phase, including the order choice and explicit passes.
+ * An all-hold round has no early melee, so it still has six transitions. */
 async function advanceInteractiveSessionPhaseOnce(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as { __ZUSTAND_STORES__?: ExposedZustandStores }
-    ).__ZUSTAND_STORES__;
-    const gameplay = stores?.gameplay;
-    const interactiveSession = gameplay?.getState().interactiveSession;
-    if (!gameplay || !interactiveSession) {
-      throw new Error('Interactive session not available on gameplay store');
-    }
-    interactiveSession.advancePhase();
-    gameplay.setState?.({ session: interactiveSession.getSession() });
-    gameplay.getState().checkGameOver?.();
-  });
+  await page.evaluate(makeAdvanceFixturePhase(), undefined);
 }
 
 /** Read the current gameplay-store snapshot this anchor asserts against. */
@@ -432,8 +399,7 @@ test.describe('Fresh Construction No-Instant-Defeat Trust Anchor', () => {
 
     // Complete the linked session before teardown. A launched encounter
     // remains protected even when its original forces have been removed.
-    await page.getByTestId('concede-button').click();
-    await page.getByTestId('concede-confirm').click();
+    await concedeLocalBattle(page);
     await page.waitForURL(/\/gameplay\/games\/[^/?]+\/victory/);
     await expect
       .poll(

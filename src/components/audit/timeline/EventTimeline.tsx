@@ -2,10 +2,10 @@
  * EventTimeline Component
  * Virtualized list of timeline events with infinite scroll support.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
-import React, { useRef, useCallback, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { IBaseEvent } from '@/types/events';
@@ -148,14 +148,6 @@ export function EventTimeline({
     };
   }, [onLoadMore, hasMore, isLoading]);
 
-  // Handle event click
-  const handleEventClick = useCallback(
-    (event: IBaseEvent) => {
-      onEventClick?.(event);
-    },
-    [onEventClick],
-  );
-
   // Empty state
   if (events.length === 0 && !isLoading) {
     return (
@@ -185,7 +177,7 @@ export function EventTimeline({
 
             <EventTimelineItem
               event={event}
-              onClick={() => handleEventClick(event)}
+              onClick={onEventClick ? () => onEventClick(event) : undefined}
               isSelected={selectedEventId === event.id}
             />
           </div>

@@ -1,0 +1,74 @@
+/** Local drafts for a single, server-owned activation. No engine or session
+ * is installed in the store. Only an accepted server update advances play.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import { useLayoutEffect, useMemo } from 'react';
+
+import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { IGameSession } from '@/types/gameplay';
+
+import { createBattleDraft } from '@/stores/useGameplayStore';
+import { selectVolleyGroups } from '@/stores/useGameplayStore.attackIntent';
+import { intentToMovementDeclaration } from '@/stores/useGameplayStore.movementIntent';
+import { GamePhase } from '@/types/gameplay';
+
+export function useServerOrders(
+  session: IGameSession,
+  actor: string | null,
+  orderKey: string,
+  send: (action: CampaignAction) => void,
+) {
+  // A fresh store drops the previous unit's draft before a render, without
+  // remounting the map or resetting the camera on every order.
+  const store = useMemo(() => createBattleDraft(), [orderKey]);
+  useLayoutEffect(() => {
+    const state = session.currentState;
+    const mover = actor ? state.units[actor] : undefined;
+    const pass = () => {
+      if (actor) send({ kind: 'Pass', unitId: actor });
+    };
+    store.setState({
+      commitComposedMovement: (draft, mode) => {
+        if (!actor || !mover || state.phase !== GamePhase.Movement) return;
+        const move = intentToMovementDeclaration(
+          draft,
+          mode,
+          mover.position,
+          mover.facing,
+        );
+        if (!move) return;
+        send({
+          kind: 'Move',
+          unitId: actor,
+          to: move.destination,
+          facing: move.facing,
+          movementType: move.movementType,
+          path: [...move.path],
+        });
+      },
+      commitComposedVolley: () => {
+        if (!actor || state.phase !== GamePhase.WeaponAttack) return;
+        const intent = store.getState().attackIntent;
+        const [primary, ...secondary] = selectVolleyGroups(intent).map(
+          (group) => ({
+            targetId: group.targetId,
+            weaponIds: [...group.weaponIds],
+            modesByWeaponId: { ...group.modesByWeaponId },
+          }),
+        );
+        if (!primary) return;
+        send({
+          kind: 'Attack',
+          attackerId: actor,
+          ...primary,
+          ...(secondary.length ? { secondaryTargets: secondary } : {}),
+          ...(intent.composedTwist !== null
+            ? { secondaryFacing: intent.composedTwist }
+            : {}),
+        });
+      },
+      holdFire: pass,
+    });
+  }, [store, session, actor, send]);
+  return store;
+}

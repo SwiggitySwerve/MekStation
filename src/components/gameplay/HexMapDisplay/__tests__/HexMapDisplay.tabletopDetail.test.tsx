@@ -5,6 +5,7 @@ import type { IMovementRangeHex } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
+import { MovementTraces } from '../../turnSequence/MovementTraces';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   makeToken,
@@ -48,12 +49,63 @@ function mount() {
 }
 
 describe('Tabletop player detail', () => {
+  /** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
+  it('paints a crossed cost above the route, below the units and outside the pointer path', () => {
+    const token = makeToken({
+      unitId: 'actor',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+    });
+    const path = [token.position, run.hex, { q: 2, r: 0 }];
+    render(
+      <HexMapDisplay
+        radius={2}
+        projectionMode="tabletop"
+        tokens={[token]}
+        selectedHex={null}
+        movementRange={[run]}
+        hoverMpCost={6}
+        svgOverlayChildren={
+          <MovementTraces
+            traces={[
+              {
+                id: token.unitId,
+                friendly: true,
+                path,
+                draft: true,
+                jumping: false,
+                mode: MovementType.Run,
+              },
+            ]}
+          />
+        }
+      />,
+    );
+    const trace = screen.getByTestId('movement-arrow');
+    const model = screen.getByTestId('unit-token-actor');
+    const check = (badge: Element) => {
+      expect(badge).toHaveAttribute('pointer-events', 'none');
+      expect(
+        trace.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        badge.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    };
+    check(screen.getByTestId('hex-movement-badge-1-0'));
+    fireEvent.mouseEnter(screen.getByTestId('hex-1-0'));
+    expect(screen.queryByTestId('hex-movement-badge-1-0')).toBeNull();
+    check(screen.getByTestId('hex-mp-badge-1-0'));
+    fireEvent.mouseLeave(screen.getByTestId('hex-1-0'));
+    check(screen.getByTestId('hex-movement-badge-1-0'));
+  });
+
   it('keeps a single route cost, the planned path and warnings without a repeated cost breakdown', () => {
     mount();
     const cell = screen.getByTestId('hex-1-0');
     expect(cell).toHaveAccessibleName(/run reachable: 7 MP/i);
     expect(
-      within(cell).getByTestId('hex-movement-badge-1-0').querySelector('text'),
+      screen.getByTestId('hex-movement-badge-1-0').querySelector('text'),
     ).toHaveTextContent('R7');
     expect(
       within(cell).getByTestId('hex-path-step-badge-1-0'),

@@ -75,7 +75,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
       screen.getByRole('button', { name: 'Orbit 3D inspection' }),
     ).toBeVisible();
     expect(screen.getByTestId('battle-view-3d-overlay-hint')).toHaveTextContent(
-      'Orbit inspection: no movement or attack overlays',
+      'Orbit shows movement. Tabletop adds attack overlays.',
     );
     for (const testId of [
       'zoom-in-btn',

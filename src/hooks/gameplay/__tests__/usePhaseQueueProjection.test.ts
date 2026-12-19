@@ -19,11 +19,16 @@ import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GameStatus } from '@/types/gameplay';
 import {
   GamePhase,
   GameSide,
   LockState,
 } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  createPhaseChangedEvent,
+  createPhysicalAttackDeclaredEvent,
+} from '@/utils/gameplay/gameEvents';
 
 import { usePhaseQueueProjection } from '../usePhaseQueueProjection';
 
@@ -86,6 +91,69 @@ describe('usePhaseQueueProjection', () => {
     act(() => {
       useGameplayStore.setState({ session: null });
     });
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  it('only puts eligible survivors in the post-shooting melee queue', () => {
+    const base = buildSession({
+      phase: GamePhase.PhysicalAttack,
+      unitLockStates: {},
+    });
+    const events = [
+      createPhysicalAttackDeclaredEvent(base.id, 1, 3, 'p1', 'o1', 'charge', 7),
+      createPhaseChangedEvent(
+        base.id,
+        2,
+        3,
+        GamePhase.PhysicalAttack,
+        GamePhase.WeaponAttack,
+      ),
+      createPhaseChangedEvent(
+        base.id,
+        3,
+        3,
+        GamePhase.WeaponAttack,
+        GamePhase.PhysicalAttack,
+      ),
+    ];
+    const currentState: IGameSession['currentState'] = {
+      ...base.currentState,
+      status: GameStatus.Active,
+      sequencedTurns: true,
+      turnEvents: events,
+      units: {
+        ...base.currentState.units,
+        p1: { ...base.currentState.units.p1, position: { q: 1, r: 0 } },
+      },
+    };
+    act(() => {
+      useGameplayStore.setState({ session: { ...base, events, currentState } });
+    });
+    const { result } = renderHook(() => usePhaseQueueProjection());
+    expect(result.current.unresolvedUnits).toEqual(['o1']);
+    expect(result.current.initiativeOrder).toEqual(['o1']);
+    expect(result.current.activeUnitId).toBe('o1');
+  });
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('retains the roster without asking for any remaining orders after a battle ends', () => {
+    const base = buildSession({
+      phase: GamePhase.Movement,
+      unitLockStates: { p1: LockState.Planning, o1: LockState.Pending },
+    });
+    const completed: IGameSession = {
+      ...base,
+      currentState: {
+        ...base.currentState,
+        sequencedTurns: true,
+        status: GameStatus.Completed,
+        result: { winner: GameSide.Opponent, reason: 'concession' },
+      },
+    };
+    const { result } = renderHook(() => usePhaseQueueProjection(completed));
+    expect(result.current.initiativeOrder).toEqual(['p1', 'o1']);
+    expect(result.current.activeUnitId).toBeNull();
+    expect(result.current.unresolvedUnits).toEqual([]);
+    expect(result.current.blockers).toEqual([]);
   });
 
   it('returns an empty projection when no session is loaded', () => {

@@ -136,6 +136,10 @@ describe('Map view group', () => {
     renderMap('tabletop');
     const orbit = screen.getByTestId('battle-view-3d-toggle');
     expect(orbit).toHaveAccessibleName('Orbit 3D inspection');
+    expect(orbit).toHaveAttribute(
+      'title',
+      'Orbit with a free camera and movement routes',
+    );
     expect(screen.getByTestId('battle-view-3d-toggle-label')).toHaveTextContent(
       'Orbit',
     );
@@ -143,7 +147,7 @@ describe('Map view group', () => {
 });
 
 describe('Orbit inspection controls', () => {
-  it('says overlays are missing and returns to Tabletop', () => {
+  it('describes movement, identifies where to find attack overlays and returns to Tabletop', () => {
     const onToggle = jest.fn();
     const onReturnToTabletop = jest.fn();
     render(
@@ -153,7 +157,7 @@ describe('Orbit inspection controls', () => {
       />,
     );
     expect(screen.getByTestId('battle-view-3d-overlay-hint')).toHaveTextContent(
-      /no movement or attack overlays/i,
+      /Orbit shows movement.*Tabletop adds attack overlays/i,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Back to Tabletop' }));
     expect(onReturnToTabletop).toHaveBeenCalledTimes(1);

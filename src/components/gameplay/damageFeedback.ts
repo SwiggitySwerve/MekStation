@@ -10,7 +10,7 @@
  * glyphs (✓ hit, ⚠ critical, ✕ kill) on every entry so colorblind
  * users can distinguish entry types without relying on color.
  *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 4, § 6, § 9.5
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {
@@ -67,12 +67,13 @@ export function formatPilotHitEntry(
   resolveUnitName: (unitId: string) => string,
 ): string {
   const target = resolveUnitName(payload.unitId);
+  const cause = payload.source.replace(/_/g, ' ');
   if (payload.totalWounds >= 6) {
-    return `✕ Pilot killed: ${target} (${payload.totalWounds} wounds, ${payload.source})`;
+    return `✕ Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
   }
   const conscious =
     payload.consciousnessCheckPassed === false ? ' — pilot unconscious' : '';
-  return `⚠ Pilot takes ${payload.wounds} hit (${payload.totalWounds}/6 wounds, ${payload.source})${conscious}`;
+  return `⚠ Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
 }
 
 /**
@@ -137,7 +138,6 @@ function humanCause(cause: string): string {
  * (red, bold, persistent, tooltip) without re-deriving from the
  * payload type.
  *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 6, § 9.5
  */
 export interface IFormattedHeadOrPilotEntry {
   /** Human-readable text (already includes the leading glyph). */

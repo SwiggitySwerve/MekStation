@@ -23,17 +23,22 @@ import {
   declarePhysicalAttack,
   lockAttack,
 } from '@/utils/gameplay/gameSession';
-import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import {
+  getActivePhaseUnitId,
+  isActivationComplete,
+} from '@/utils/gameplay/gameSessionActivation';
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
 } from '@/utils/gameplay/gameSessionCore';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import {
-  getAllowedPhysicalAttackCount,
-  physicalAttackDeclarationsForTurn,
-} from '@/utils/gameplay/physicalAttacks';
+  physicalAttackLimit,
+  isEarlyPhysical,
+  movementAttack,
+} from '@/utils/gameplay/physicalTiming';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -63,7 +68,11 @@ export function runInteractiveSessionAITurn(
   const session = context.getSession();
   const { phase } = session.currentState;
   const gameUnitSides = indexGameUnitSides(session);
+  const active = session.currentState.sequencedTurns
+    ? getActivePhaseUnitId(session)
+    : undefined;
   const sortedEntries = Object.entries(session.currentState.units)
+    .filter(([candidateId]) => active === undefined || candidateId === active)
     .filter(([candidateId]) => unitId === undefined || candidateId === unitId)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(
@@ -145,11 +154,13 @@ function runInteractiveSessionMovementAI(
       session.currentState.units,
       refreshedUnit,
       context.movementByUnit,
+      session.currentState,
     );
     setSession(
       executeAuthoritativeAIMovement({
         session,
         grid: occupiedGrid,
+        movementByUnit: context.movementByUnit,
         unitId,
         unit: refreshedUnit,
         capability: cap,
@@ -277,7 +288,7 @@ function runInteractiveSessionPhysicalAI(
       session.currentState.turn,
       unitId,
     ).length;
-    const attackLimit = getAllowedPhysicalAttackCount(unit.abilities);
+    const attackLimit = physicalAttackLimit(session.currentState, unit);
     while (declarationCount < attackLimit) {
       const physEvt = context.botPlayer.playPhysicalAttackPhase(
         aiUnit,
@@ -291,7 +302,9 @@ function runInteractiveSessionPhysicalAI(
           physEvt.payload.attackerId,
           physEvt.payload.targetId,
           declarationCount === 0
-            ? physEvt.payload.attackType
+            ? ((isEarlyPhysical(session.currentState)
+                ? movementAttack(unit)
+                : null) ?? physEvt.payload.attackType)
             : physEvt.payload.attackType === 'punch'
               ? 'kick'
               : 'punch',

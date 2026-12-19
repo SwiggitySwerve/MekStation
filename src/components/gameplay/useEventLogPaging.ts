@@ -10,6 +10,10 @@
  * Announcements go to a polite status region and change only on these user
  * actions and on search, never on a new event, so what a screen reader says
  * when events arrive is unchanged.
+ *
+ * It also owns returning to the newest event: `awayFromLatest` is true once
+ * the newest row has left the viewport, and `jumpToLatest` scrolls back to
+ * it, announces the rows then in view and keeps focus on the list.
  */
 import { useCallback, useEffect, useState } from 'react';
 
@@ -86,6 +90,10 @@ export interface EventLogPaging {
     matchCount: number,
     activePosition: number,
   ) => void;
+  /** The newest event (row 0) is scrolled out of view. */
+  readonly awayFromLatest: boolean;
+  /** Scrolls to the newest event and moves focus to the list. */
+  readonly jumpToLatest: () => void;
 }
 
 export function useEventLogPaging(
@@ -105,9 +113,18 @@ export function useEventLogPaging(
     const item = Array.from(list?.children ?? []).find(
       (child) => (child as HTMLElement).dataset.rowId === pendingFocusId,
     );
-    item?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    item
+      ?.querySelector<HTMLElement>('[tabindex="0"]')
+      ?.focus({ preventScroll: true });
     setPendingFocusId(null);
   }, [pendingFocusId, listRef]);
+
+  const announceRange = useCallback(
+    (rows: EventLogRowRange) => {
+      setAnnouncement(rangeAnnouncement(rows, ids.length));
+    },
+    [ids.length],
+  );
 
   const onListKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
@@ -118,20 +135,18 @@ export function useEventLogPaging(
       event.preventDefault();
       const fromRow = focusedRowIndex(event.target, list);
       if (fromRow === undefined) {
-        setAnnouncement(
-          rangeAnnouncement(scrollTo(LIST_SCROLL_KEYS[event.key]), ids.length),
-        );
+        scrollTo(LIST_SCROLL_KEYS[event.key], announceRange);
         return;
       }
       const pageRows = Math.max(1, visible.end - visible.start - 1);
       const to = targetRow(event.key, fromRow, ids.length, pageRows);
-      scrollToIndex(to);
+      scrollToIndex(to, 'nearest');
       setPendingFocusId(ids[to]);
       setAnnouncement(
         `Event ${to + 1} of ${ids.length.toLocaleString('en-US')}`,
       );
     },
-    [ids, listRef, scrollTo, scrollToIndex, visible],
+    [ids, listRef, scrollTo, scrollToIndex, visible, announceRange],
   );
 
   const announceSearch = useCallback(
@@ -144,5 +159,18 @@ export function useEventLogPaging(
 
   const clearAnnouncement = useCallback(() => setAnnouncement(''), []);
 
-  return { announcement, clearAnnouncement, onListKeyDown, announceSearch };
+  const jumpToLatest = useCallback(() => {
+    scrollTo('home', announceRange);
+    // The action that called this unmounts once the newest row is in view.
+    listRef.current?.focus({ preventScroll: true });
+  }, [announceRange, listRef, scrollTo]);
+
+  return {
+    announcement,
+    clearAnnouncement,
+    onListKeyDown,
+    announceSearch,
+    awayFromLatest: ids.length > 0 && visible.start > 0,
+    jumpToLatest,
+  };
 }

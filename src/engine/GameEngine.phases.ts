@@ -71,11 +71,13 @@ export function runMovementPhase(
 
     updatedSession = executeAuthoritativeAIMovement({
       session: updatedSession,
+      movementByUnit,
       grid: gridWithUnitOccupants(
         grid,
         updatedSession.currentState.units,
         unit,
         movementByUnit,
+        updatedSession.currentState,
       ),
       unitId,
       unit,

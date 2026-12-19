@@ -1,9 +1,7 @@
 /**
- * TabletopMech — an original, chunky faceted robot for the tabletop map.
- * Bevelled kit parts rotate with the unit's heading and the camera, are
- * projected through the shared tabletop projector, culled, depth-sorted and
- * shaded on the CPU, and drawn as plain SVG inside the unit's existing
+ * A fitted miniature or its procedural fallback, inside the existing SVG
  * token group so the wrapper keeps clicks, tweens and overlays.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  *
  * Everything here sits under `projection.upright`, so it is screen-aligned
  * at the unit's lifted centre. Fogged contacts get a neutral base only.
@@ -23,13 +21,20 @@ import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
+import {
+  RAISED_ART_HIT_PROXY_TEST_ID,
+  raisedArtYieldClipPath,
+  useRaisedArtCover,
+} from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
 import { useTabletopSpacing } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import { GameSide } from '@/types/gameplay';
 
+import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
+import { miniaturePose } from '../battleMiniatures/pose';
 import { buildMechModel } from './mechKit';
-import { MechPosture, projectMechModel } from './mechMesh';
+import { projectMechModel } from './mechMesh';
 import { mechMaterialPalette } from './mechPalette';
 import {
   TabletopBaseShape,
@@ -51,12 +56,6 @@ export interface ITabletopMechProps {
 
 const NEUTRAL_RIM = '#94a3b8';
 const NEUTRAL_FILL = '#1f2530';
-
-/** Signed shortest turn from `from` to `to`, in (-3, 3] steps. */
-function twistSteps(from: number, to: number): number {
-  const d = (((to - from) % 6) + 6) % 6;
-  return d > 3 ? d - 6 : d;
-}
 
 function clipIdFor(unitId: string, reactId: string): string {
   return `tabletop-mech-clip-${`${unitId}-${reactId}`.replace(/[^A-Za-z0-9_-]/g, '_')}`;
@@ -117,18 +116,21 @@ function VisibleMiniature({
   readonly clearance: number;
 }): React.ReactElement {
   const cameraSteps = projection.rotationStep;
+  const covers = useRaisedArtCover();
+  const yields = covers.length > 0;
+  const paintedHits = yields ? 'none' : undefined;
 
   const shift = useTabletopSpacing().get(token.unitId) ?? 0;
   const { profile, kit, archetype, scale, posture, radius } = tabletopMiniature(
     token,
     destroyed,
   );
-  const facing = Number(token.facing);
+  const { headingSteps: facing, twistSteps: twist } = miniaturePose(
+    token,
+    posture,
+  );
   const headingSteps = cameraSteps + facing;
-  const twist =
-    posture === MechPosture.Standing && token.secondaryFacing !== undefined
-      ? twistSteps(facing, Number(token.secondaryFacing))
-      : 0;
+  const fitted = useBattleMiniatures().get(token.unitId);
   const team = miniaturePalette({
     side: token.side,
     isDestroyed: destroyed,
@@ -138,17 +140,22 @@ function VisibleMiniature({
   const mesh = React.useMemo(
     () =>
       projectMechModel(
-        buildMechModel({
-          profile,
-          kit,
-          archetype,
-          scale,
-        }),
+        fitted?.parts ?? buildMechModel({ profile, kit, archetype, scale }),
         { headingSteps, twistSteps: twist, posture },
-        mechMaterialPalette(team),
+        fitted?.palette ?? mechMaterialPalette(team),
         projectTabletopVertex,
       ),
-    [profile, kit, archetype, scale, headingSteps, twist, posture, team],
+    [
+      fitted,
+      profile,
+      kit,
+      archetype,
+      scale,
+      headingSteps,
+      twist,
+      posture,
+      team,
+    ],
   );
 
   return (
@@ -182,6 +189,7 @@ function VisibleMiniature({
           stroke={team.keyline}
           strokeWidth={MINIATURE_KEYLINE}
           strokeLinejoin="round"
+          pointerEvents={paintedHits}
         />
         {mesh.faces.map((face, i) => (
           <path
@@ -191,8 +199,24 @@ function VisibleMiniature({
             stroke={face.fill}
             strokeWidth={0.35}
             strokeLinejoin="round"
+            pointerEvents={paintedHits}
           />
         ))}
+        {yields && (
+          <>
+            <clipPath id={`${clipId}-yield`} clipPathUnits="userSpaceOnUse">
+              <path d={raisedArtYieldClipPath(covers)} clipRule="evenodd" />
+            </clipPath>
+            <path
+              data-testid={RAISED_ART_HIT_PROXY_TEST_ID}
+              d={mesh.outline}
+              fill="transparent"
+              pointerEvents="fill"
+              clipPath={`url(#${clipId}-yield)`}
+              aria-hidden="true"
+            />
+          </>
+        )}
       </g>
       {!destroyed && (
         <polygon

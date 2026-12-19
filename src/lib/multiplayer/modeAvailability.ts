@@ -14,8 +14,7 @@ export const modeAvailability: Readonly<
   hosted: {
     status: 'preview',
     label: 'Preview',
-    sentence:
-      'You cannot yet select enemy targets, and some matches stop before they finish.',
+    sentence: 'Hosted matches may stop before the battle ends.',
   },
   coop: {
     status: 'preview',

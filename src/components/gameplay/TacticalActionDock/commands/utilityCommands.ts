@@ -5,7 +5,7 @@
  * may invoke whenever the gameplay loop is active. They surface in
  * the dock's overflow group and the token context menu.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 
@@ -32,7 +32,9 @@ const UtilityEjectCommand: ITacticalCommand = {
   category: 'utility',
   label: 'Eject',
   phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true, // Eject ends the unit's combat life.
+  requiresConfirmation: true,
+  confirmationDetail:
+    'The pilot will leave this unit and it will be out of the battle.',
   undoable: false,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('eject'),

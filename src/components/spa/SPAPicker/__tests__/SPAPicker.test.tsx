@@ -21,10 +21,14 @@ describe('SPAPicker', () => {
   it('renders every catalog entry by default', () => {
     render(<SPAPicker onSelect={jest.fn()} />);
 
-    // 91 SPAs in the catalog → 91 list rows.
     const items = screen.getAllByTestId(/^spa-item-/);
-    expect(items).toHaveLength(allSpas.length);
-    expect(allSpas.length).toBe(91);
+    expect(allSpas).toHaveLength(92);
+    expect(items.map((item) => item.dataset.testid).sort()).toEqual(
+      allSpas.map((spa) => `spa-item-${spa.id}`).sort(),
+    );
+    expect(screen.getByTestId('spa-item-street_fighter')).toHaveTextContent(
+      'Street Fighter',
+    );
   });
 
   it('filters to a single category when a tab is clicked', () => {

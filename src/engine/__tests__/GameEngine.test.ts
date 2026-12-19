@@ -36,6 +36,10 @@ import {
   DEFAULT_HOUSE_RULES_DRAFT,
 } from '@/types/gameplay/HouseRules';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import {
+  LIVE_TURN_RELEASE,
+  RECORDED_BATTLE_RELEASE,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
@@ -46,6 +50,7 @@ import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalMod
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
@@ -316,6 +321,82 @@ describe('GameEngine', () => {
         expect(Object.isFrozen(session.config.houseRules?.values)).toBe(true);
       },
     );
+
+    /**
+     * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+     * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+     */
+    it('opens recorded battles at v4 for both interactive and automatic play and preserves standalone simulation', () => {
+      const engine = new GameEngine({
+        seed: 21,
+        turnLimit: 1,
+        sequencedTurns: true,
+      });
+      const args = () =>
+        [
+          [createTestUnit('a', GameSide.Player)],
+          [createTestUnit('b', GameSide.Opponent, { q: 0, r: 3 })],
+          [
+            createGameUnit('a', GameSide.Player),
+            createGameUnit('b', GameSide.Opponent),
+          ],
+        ] as const;
+
+      const interactive = engine.createInteractiveSession(...args());
+      const opening = interactive.getSession();
+      expect(opening.events[0].payload).toMatchObject({
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+      });
+      expect(LIVE_TURN_RELEASE.writer).toBe(4);
+      expect(opening.currentState.sequencedTurns).toBe(true);
+      interactive.advancePhase();
+      const rolled = interactive.getState();
+      expect(rolled.phase).toBe(GamePhase.Initiative);
+      expect(rolled.initiativeWinner).toBeDefined();
+      expect(rolled.firstMover).toBeUndefined();
+
+      const auto = engine.runToCompletion(
+        ...args(),
+        { encounterId: 'auto-42' },
+      );
+      expect(auto.events[0].payload).toMatchObject({
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+        config: { seed: 21, turnLimit: 1, encounterId: 'auto-42' },
+      });
+      expect(auto.currentState.sequencedTurns).toBe(true);
+      expect(auto.currentState.status).toBe(GameStatus.Completed);
+      expect(auto.events.at(-1)?.type).toBe(GameEventType.GameEnded);
+      expect(auto.id).not.toBe(opening.id);
+      expect(
+        auto.events.filter((e) => e.type === GameEventType.InitiativeOrderSet),
+      ).toHaveLength(1);
+      const replay = hydrateGameSessionFromEvents(
+        auto.id,
+        JSON.parse(JSON.stringify(auto.events)),
+      );
+      expect(replay.currentState).toEqual(auto.currentState);
+
+      const simulation = new GameEngine({
+        seed: 21,
+        turnLimit: 1,
+      }).runToCompletion(...args());
+      const created = simulation.events[0].payload as IGameCreatedPayload;
+      expect(created.replayFidelityVersion).toBe(
+        RECORDED_BATTLE_RELEASE.writer,
+      );
+      expect(created.turnSequence).toBeUndefined();
+      expect(simulation.currentState.sequencedTurns).toBeFalsy();
+      // Legacy initiative immediately commits the automatic order.
+      const roll = simulation.events.findIndex(
+        (event) => event.type === GameEventType.InitiativeRolled,
+      );
+      expect(roll).toBeGreaterThanOrEqual(0);
+      expect(simulation.events[roll + 1].type).toBe(
+        GameEventType.InitiativeOrderSet,
+      );
+    });
 
     it('passes the same seeded dice to movement checks and physical resolution', () => {
       const movement = jest.mocked(runMovementPhase);

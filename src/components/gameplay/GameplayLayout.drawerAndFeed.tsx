@@ -38,7 +38,7 @@ export function GameplayEventLogSlot({
   readonly floating: boolean;
   readonly visibleEvents: readonly IGameEvent[];
   readonly collapsed: boolean;
-  readonly onCollapsedChange: (collapsed: boolean) => void;
+  readonly onCollapsedChange?: (collapsed: boolean) => void;
   readonly actorLookup: Record<string, string>;
   readonly weaponLookup: Record<string, string>;
 }): React.ReactElement {

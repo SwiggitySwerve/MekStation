@@ -25,7 +25,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
-import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -38,11 +37,16 @@ import {
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { SeededD6Roller } from '@/simulation/core';
-import { GamePhase, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { nowIso } from '@/types/multiplayer/Protocol';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
 import type { IMatchMeta } from '../IMatchStore';
+import type { IMatchCommandReceipt } from '../matchCommandBatch';
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -61,6 +65,7 @@ import {
   ServerMatchHost,
 } from '../ServerMatchHost';
 import { readActivatedRewindPath } from '../ServerMatchHostRewindRebuild';
+import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
 
 const MATCH_ID = 'phase5-rewound-restart';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -122,16 +127,8 @@ function hostedMeta(): IMatchMeta {
   };
 }
 
-function intentOf(intentId: string, intent: IIntent['intent']): IIntent {
-  return {
-    kind: 'Intent',
-    matchId: MATCH_ID,
-    ts: nowIso(),
-    playerId: 'host',
-    intentId,
-    intent,
-  } as IIntent;
-}
+/** Real seat owners: `host` holds the Player side, `guest` the Opponent. */
+const turns = createHostedTurnDriver(MATCH_ID);
 
 /** Deep copy minus what a wall clock or a random UUID writes. */
 function scrub<T>(value: T): unknown {
@@ -257,25 +254,23 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     return host;
   }
 
-  async function send(host: ServerMatchHost, intent: IIntent): Promise<void> {
-    const before = host.getSessionForTests().events.length;
-    const messages = await host.handleIntent(intent);
-    expect(messages.filter((message) => message.kind === 'Error')).toEqual([]);
-    expect(host.getSessionForTests().events.length).toBeGreaterThan(before);
-  }
-
+  /**
+   * Initiative (rolls, then the winner hands the first move to the Player
+   * side), then every unit passes its movement, leaving the weapon-attack
+   * phase open with the attacker active.
+   */
   async function playToWeaponAttack(
     host: ServerMatchHost,
     tag: string,
   ): Promise<void> {
-    await send(host, intentOf(`${tag}-initiative`, { kind: 'AdvancePhase' }));
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      GamePhase.Movement,
-    );
-    await send(host, intentOf(`${tag}-movement`, { kind: 'AdvancePhase' }));
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      GamePhase.WeaponAttack,
-    );
+    await turns.playToWeaponAttack(host, tag);
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
+  }
+
+  /** Two real commands the rewind must discard. */
+  async function abandonTwo(host: ServerMatchHost, tag: string): Promise<void> {
+    await turns.step(host, tag);
+    await turns.step(host, tag);
   }
 
   /** The next action: a declared attack and its resolution, with dice. */
@@ -291,17 +286,23 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       .slice(0, 2)
       .map((weapon) => weapon.id);
     expect(weaponIds).toHaveLength(2);
-    await send(
-      host,
-      intentOf('next-attack', {
+    // The attacker shoots first; its seat orders the fire.
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
+    await turns.submit(host, {
+      intentId: 'next-attack',
+      playerId: turns.seatOf(GameSide.Player),
+      intent: {
         kind: 'Attack',
         attackerId: ATTACKER,
         targetId: TARGET,
         weaponIds,
-      } as IIntent['intent']),
-    );
-    await send(host, intentOf('next-resolve', { kind: 'AdvancePhase' }));
+      },
+    });
+    // The target holds its fire, and the phase close resolves the attack.
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(TARGET);
+    await turns.finishPhase(host, 'next');
     const session = host.getSessionForTests();
+    expect(session.currentState.phase).not.toBe(GamePhase.WeaponAttack);
     expect(session.currentState.status).not.toBe(GameStatus.Completed);
     return {
       config: session.config,
@@ -330,11 +331,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     const drawsBefore = dice.draws;
     const head = host.getSessionForTests().events.length;
     const headSequence = host.getSessionForTests().events.at(-1)!.sequence;
-    for (let step = 0; step < 8; step += 1) {
-      const state = host.getSessionForTests().currentState;
-      if (state.turn === turn && state.phase === GamePhase.Movement) break;
-      await send(host, intentOf(`${tag}-${step}`, { kind: 'AdvancePhase' }));
-    }
+    await turns.driveTo(host, tag, GamePhase.Movement, turn);
     const session = host.getSessionForTests();
     expect(session.currentState.turn).toBe(turn);
     expect(session.currentState.phase).toBe(GamePhase.Movement);
@@ -391,10 +388,14 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
   /**
    * Play to the weapon-attack phase, abandon two commands, then commit a GM
    * rewind to `target` (default: the weapon-attack head) and apply it to
-   * the live host, as the route does.
+   * the live host, as the route does. `target` also receives the receipt of
+   * the winner's order choice, the command that opened movement.
    */
   async function rewoundLiveHost(
-    target?: (host: ServerMatchHost) => Promise<number>,
+    target?: (
+      host: ServerMatchHost,
+      orderChoice: IMatchCommandReceipt,
+    ) => Promise<number>,
   ): Promise<{
     readonly host: ServerMatchHost;
     readonly drawsAtTarget: number;
@@ -403,15 +404,16 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     readonly targetRevision: number;
   }> {
     const host = await openHostedMatch();
+    await turns.driveTo(host, 'p', GamePhase.Movement);
+    const orderChoice = (await store.getLastCommandReceipt(MATCH_ID))!;
     await playToWeaponAttack(host, 'p');
     const drawsAtTarget = dice.draws;
     const targetRevision = target
-      ? await target(host)
+      ? await target(host, orderChoice)
       : revisionForMatchSequence(
           host.getSessionForTests().events.at(-1)!.sequence,
         );
-    await send(host, intentOf('abandoned-resolve', { kind: 'AdvancePhase' }));
-    await send(host, intentOf('abandoned-next', { kind: 'AdvancePhase' }));
+    await abandonTwo(host, 'abandoned');
     const committed = await commitRewind(host, targetRevision);
     return { host, drawsAtTarget, ...committed, targetRevision };
   }
@@ -504,7 +506,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     const storedBefore = scrub(await store.getEvents(MATCH_ID, 0));
     const drawsBefore = dice.draws;
     const messages = await host.handleIntent(
-      intentOf('after-restart', { kind: 'AdvancePhase' }),
+      turns.envelope('after-restart', { kind: 'AdvancePhase' }),
     );
     expect(messages).toEqual([
       expect.objectContaining({
@@ -575,9 +577,10 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
   }, 120000);
 
   it('keeps a cut inside a command batch blocked: no post-state digest names that head', async () => {
-    const rewound = await rewoundLiveHost(async () => {
-      const receipt = (await store.getLastCommandReceipt(MATCH_ID))!;
-      // The movement command must span events for a cut to fall inside it.
+    const rewound = await rewoundLiveHost(async (_host, receipt) => {
+      // Version 4 movement passes and closes one event per command; the
+      // order choice records the order and opens movement in one batch,
+      // so it must span events for a cut to fall inside it.
       expect(receipt.lastRevision).toBeGreaterThan(receipt.firstRevision);
       return revisionForMatchSequence(receipt.firstRevision);
     });
@@ -772,8 +775,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       expect(unstamped(host.getSessionForTests().events)).toEqual(
         expected.atSecond,
       );
-    await send(host, intentOf('abandoned-again-0', { kind: 'AdvancePhase' }));
-    await send(host, intentOf('abandoned-again-1', { kind: 'AdvancePhase' }));
+    await abandonTwo(host, 'abandoned-again');
     const second = await commitRewind(host, secondTarget);
     expect(second.effectiveGeneration).toBe(3);
     expect(second.priorBranchId).toBe(first.branchId);

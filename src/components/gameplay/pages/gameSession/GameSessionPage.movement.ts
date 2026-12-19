@@ -7,6 +7,7 @@ import type {
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
+import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,
@@ -54,6 +55,7 @@ import {
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 
 interface MovementPlanningParams {
+  readonly playerSide?: GameSide;
   readonly session: IGameSession | null;
   readonly interactiveSession: IGameplaySessionPort | null;
   readonly selectedUnitId: string | null;
@@ -96,6 +98,7 @@ interface MovementPlanningResult {
 }
 
 export function useGameMovementPlanning({
+  playerSide = GameSide.Player,
   session,
   interactiveSession,
   selectedUnitId,
@@ -129,7 +132,10 @@ export function useGameMovementPlanning({
     [session, selectedUnitId],
   );
 
-  const isPlayerControlled = selectedUnitInfo?.side === GameSide.Player;
+  const isPlayerControlled =
+    selectedUnitInfo?.side === playerSide &&
+    (!session?.currentState.sequencedTurns ||
+      selectedUnitId === projectActiveUnitId(session));
   const canProjectMovement = canProjectMovementForSelectedUnit({
     phase,
     isPlayerControlled,
@@ -152,8 +158,14 @@ export function useGameMovementPlanning({
     return getEffectiveMovementMps(capability, selectedUnitState.heat);
   }, [capability, selectedUnitState]);
   const movementGrid = useMemo(
-    () => buildMovementGrid(interactiveSession, session, selectedUnitState),
-    [interactiveSession, session, selectedUnitState],
+    () =>
+      buildMovementGrid(
+        interactiveSession,
+        session,
+        selectedUnitState,
+        playerSide,
+      ),
+    [interactiveSession, session, selectedUnitState, playerSide],
   );
 
   const baseMovementRangeHexes = useMemo(

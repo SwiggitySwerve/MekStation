@@ -1,0 +1,336 @@
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+import React from 'react';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { GamePhase } from '@/types/gameplay';
+import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
+
+import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
+import type { IBattleControlsProps } from './PlayableBattle';
+
+import { MinimapIcon } from '../HexMapDisplay/HexMapDisplay.controlIcons';
+import { ShellSlot } from '../TacticalCommandShell';
+import { PassActivation } from '../TacticalTurnRail/PassActivation';
+import {
+  EARLY_MELEE_GUIDANCE,
+  turnInstruction,
+  turnStage,
+} from '../turnSequence/turnPresentation';
+import { BattleLayoutToggle } from './BattleLayoutToggle';
+import { BattleMenu } from './BattleMenu';
+import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
+import styles from './CompactBattle.module.css';
+import mapStyles from './MapTools.module.css';
+import move from './MoveTools.module.css';
+import { TeamList } from './TeamList';
+
+const movementTools = [
+  { slot: 'ledger', label: 'Movement cost', icon: 'list' },
+  { slot: 'posture', label: 'Posture', icon: 'mech' },
+  { slot: 'actions', label: 'Unit actions', icon: 'settings' },
+  { slot: 'legend', label: 'Map key', icon: 'info' },
+] as const;
+
+/** One panel hosts edge tools, the draft and the inspector at every size. */
+export function BattlePanelContent({
+  game,
+  panels,
+  direct,
+  moveStep,
+  passReason,
+  roster,
+}: IBattleControlsProps & {
+  readonly direct: boolean;
+  readonly moveStep?: ComposerNextStep;
+  readonly passReason: string | null | undefined;
+  readonly roster: React.ReactNode;
+}): React.ReactElement {
+  const { view, dock, passControl, inspectSheet, fullscreen } = game;
+  const { compact, controls, playerSide, session } = view;
+  const { currentState } = session;
+  const {
+    surface,
+    closeButton,
+    scrollBody,
+    selected,
+    allies,
+    dismiss,
+    openHelp,
+  } = panels;
+  const { panel, activeId: active, focusedId, focusUnit, inspect } = surface;
+  const hasOrders = panel === 'orders';
+  const tools = panel === 'map' || panel === 'menu';
+  const slot =
+    panel === 'map'
+      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection) + 1
+      : 0;
+  const list =
+    tools || panel === 'roster' || panel === 'team' || panel === 'checks';
+  const movement = hasOrders && !!moveStep;
+  const quick = movement && !panels.movementTool;
+  const detail = movement && !quick;
+  const holding = moveStep === 'plot-or-stay';
+  const mapId = React.useId();
+  const moreId = React.useId();
+  const moreLabel = quick ? 'More movement options' : 'Back to movement';
+  const recordId = focusedId ?? active ?? view.selectedUnitId;
+  const capability =
+    view.composerDockContext?.active &&
+    view.composerDockContext.unit?.id === recordId
+      ? view.composerDockContext.capability
+      : null;
+  const title =
+    panel === 'details'
+      ? view.serverBattle?.detailsLabel
+      : hasOrders
+        ? turnStage(currentState)
+        : panel
+          ? PANEL_TITLES[panel]
+          : undefined;
+  return (
+    <section
+      hidden={!panel || panel === 'log' || (movement && surface.turning)}
+      aria-label={panel === 'log' ? undefined : title}
+      className={`${styles.panel} ${tools || quick || detail ? styles.roundTools : ''} ${tools ? mapStyles.flyout : quick ? move.strip : detail ? move.details : ''}`}
+      style={
+        tools ? ({ '--tool-index': slot } as React.CSSProperties) : undefined
+      }
+      id="compact-battle-panel"
+      data-testid="compact-panel"
+      data-battle-panel={panel ?? undefined}
+      data-map-section={panel === 'map' ? surface.mapSection : undefined}
+    >
+      {!list && (
+        <header className={styles.header}>
+          {movement ? (
+            <>
+              {detail &&
+                movementTools.map(({ slot, label, icon }) => (
+                  <button
+                    type="button"
+                    key={slot}
+                    aria-label={label}
+                    title={label}
+                    aria-expanded={panels.movementTool === slot}
+                    aria-controls={moreId + '-' + slot}
+                    onClick={() => panels.toggleOrders(slot)}
+                  >
+                    <AppIcon name={icon} className="size-5" />
+                  </button>
+                ))}
+              <button
+                type="button"
+                title={moreLabel}
+                aria-label={moreLabel}
+                aria-expanded={!quick}
+                aria-controls={moreId}
+                onClick={() => panels.toggleOrders()}
+              >
+                <AppIcon
+                  name={quick ? 'more' : 'arrow-left'}
+                  className="size-5"
+                />
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>{title}</h2>
+              {hasOrders && active && (
+                <span>{view.eventActorLookup[active]}</span>
+              )}
+            </>
+          )}
+          {!movement && (
+            <button
+              type="button"
+              ref={closeButton}
+              aria-label="Close panel"
+              data-testid="compact-panel-close"
+              onClick={dismiss}
+            >
+              <AppIcon name="close" className="size-5" />
+            </button>
+          )}
+        </header>
+      )}
+      <div ref={scrollBody} className={styles.body}>
+        {panel === 'details' && (
+          <div className="flex min-w-0 flex-col gap-3 p-2">
+            {view.serverBattle?.details}
+          </div>
+        )}
+        {panel === 'team' && (
+          <>
+            <TeamList
+              view={view}
+              allies={allies}
+              focusedId={focusedId}
+              compact
+              onFocus={controls.view3d.active ? inspect : focusUnit}
+            />
+            {view.phoneLayout &&
+              recordId &&
+              !view.isHiddenFromViewer(recordId) && (
+                <button
+                  type="button"
+                  data-testid="compact-unit"
+                  className={styles.record}
+                  aria-label={`Inspect ${view.eventActorLookup[recordId]}`}
+                  onClick={() => inspect(recordId)}
+                >
+                  <AppIcon name="document" className="size-4" />
+                  <span>
+                    Record
+                    {capability && (
+                      <small>
+                        W{capability.walkMP} R{capability.runMP} J
+                        {capability.jumpMP}
+                      </small>
+                    )}
+                  </span>
+                </button>
+              )}
+          </>
+        )}
+        <div
+          hidden={!hasOrders || (movement && !quick)}
+          className={styles.orderBody}
+        >
+          {hasOrders && !passReason && isEarlyPhysical(currentState) && (
+            <p className="text-tactical-text-secondary px-3 py-2 text-xs">
+              {EARLY_MELEE_GUIDANCE}
+            </p>
+          )}
+          {view.planningPanel}
+          {dock}
+        </div>
+        <div
+          ref={panels.setChecks}
+          hidden={panel !== 'checks'}
+          className={move.checks}
+        />
+        <div
+          id={moreId}
+          hidden={!hasOrders || quick}
+          className={detail ? move.secondary : move.orderTools}
+        >
+          <div
+            id={moreId + '-ledger'}
+            hidden={detail && panels.movementTool !== 'ledger'}
+            ref={panels.setLedger}
+            className={move.ledger}
+          />
+          <div
+            id={moreId + '-posture'}
+            hidden={detail && panels.movementTool !== 'posture'}
+            ref={panels.setPosture}
+          />
+          <div
+            id={moreId + '-actions'}
+            hidden={detail && panels.movementTool !== 'actions'}
+            ref={panels.setActions}
+            className={move.actions}
+          />
+          <div
+            id={moreId + '-legend'}
+            hidden={detail && panels.movementTool !== 'legend'}
+            ref={panels.setLegend}
+            className={move.legend}
+          />
+        </div>
+        {compact &&
+          passControl &&
+          currentState.phase !== GamePhase.WeaponAttack && (
+            <div
+              className={styles.pass}
+              hidden={
+                !hasOrders ||
+                (quick && !holding) ||
+                (detail && panels.movementTool !== 'actions')
+              }
+            >
+              {passReason && <p className="mb-2 text-sm">{passReason}</p>}
+              <PassActivation
+                control={passControl}
+                expanded
+                iconOnly={movement}
+              />
+            </div>
+          )}
+        <div hidden={panel !== 'roster'} className={styles.roster}>
+          {roster}
+          {!compact && panel === 'roster' && (
+            <p>{passReason ?? turnInstruction(currentState, playerSide)}</p>
+          )}
+          {!compact && view.phaseAdvanceControl?.disabledReason && (
+            <p>{view.phaseAdvanceControl.disabledReason}</p>
+          )}
+        </div>
+        <div hidden={panel !== 'unit'}>
+          <ShellSlot
+            id={compact ? 'mobile-drawer' : 'right-tray'}
+            ownerId={compact ? 'RecordSheetDrawer' : 'RecordSheetPanel'}
+          >
+            {panel === 'unit' &&
+              (compact ? (
+                inspectSheet(selected)
+              ) : (
+                <div data-testid="record-sheet-panel">
+                  {inspectSheet(selected)}
+                </div>
+              ))}
+          </ShellSlot>
+        </div>
+        <div hidden={panel !== 'map'} id={mapId} className={mapStyles.tools}>
+          <div ref={panels.setMap} />
+          {surface.mapSection === 'View' && !controls.view3d.active && (
+            <button
+              type="button"
+              title={controls.minimapVisible ? 'Hide minimap' : 'Show minimap'}
+              aria-label={
+                controls.minimapVisible ? 'Hide minimap' : 'Show minimap'
+              }
+              aria-pressed={controls.minimapVisible}
+              onClick={controls.handleToggleMinimap}
+            >
+              <MinimapIcon />
+            </button>
+          )}
+        </div>
+        <div hidden={panel !== 'menu'} className={mapStyles.actions}>
+          <BattleMenu
+            additionalActions={
+              view.serverBattle && (
+                <button
+                  type="button"
+                  className="min-h-11 rounded-md px-3 text-left"
+                  aria-label={view.serverBattle.detailsLabel}
+                  title={view.serverBattle.detailsLabel}
+                  onClick={(event) =>
+                    panels.show('details', event.currentTarget)
+                  }
+                >
+                  <AppIcon name="document" className="inline-block size-4" />
+                </button>
+              )
+            }
+            fullscreen={fullscreen}
+            showFullscreen={false}
+            open={panel === 'menu'}
+            onHelp={openHelp}
+            iconOnly
+          />
+          {controls.battleLayout && (
+            <BattleLayoutToggle iconOnly control={controls.battleLayout} />
+          )}
+          <div className={mapStyles.danger} ref={panels.setMenu} />
+        </div>
+      </div>
+      <div
+        hidden={!hasOrders || (movement && !holding && moveStep !== 'lock-in')}
+        className={styles.commit}
+        ref={direct ? undefined : panels.setCommit}
+      />
+    </section>
+  );
+}

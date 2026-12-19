@@ -216,6 +216,28 @@
       "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path. ux-deep-play-audit stays mapped."
     },
     {
+      "id": "live-battle-orders",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/{compactBattle,turnSequence,TacticalTurnRail,MovementIntentComposer,overlays,HexMapDisplay}/**",
+        "src/components/gameplay/GameplayLayout*",
+        "src/components/gameplay/EventLog*",
+        "src/engine/InteractiveSession*.ts",
+        "src/stores/useGameplayStore*.ts",
+        "src/utils/gameplay/gameSessionCore*.ts",
+        "src/utils/gameplay/movement/**",
+        "e2e/{helpers/interactiveQuickSkirmish.ts,helpers/battleRail.ts,alternating-turns.spec.ts,compact-battle.spec.ts,floating-roster.spec.ts,movement-consequences.spec.ts}"
+      ],
+      "specs": [
+        "e2e/alternating-turns.spec.ts",
+        "e2e/compact-battle.spec.ts",
+        "e2e/floating-roster.spec.ts",
+        "e2e/movement-consequences.spec.ts"
+      ],
+      "tier": "nightly",
+      "notes": "Exercise alternating activations, touch controls, fullscreen fallback and route consequences together on branch Nightly while collecting measured shard timings. The turn rail, tactical command and movement rules retain their existing PR journeys."
+    },
+    {
       "id": "battle-view-3d",
       "owner": "C4",
       "paths": [

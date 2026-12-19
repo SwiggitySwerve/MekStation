@@ -10,7 +10,7 @@ import type { IForce } from '@/types/force';
 import type { IGameSession } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
-import { GameEngine } from '@/engine/GameEngine';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { EncounterSessionRefused } from '@/services/encounter/EncounterLifecycle';
 import {
   reviewedEncounterRules,
@@ -181,7 +181,10 @@ export function usePreBattleLaunch({
           unitManifest,
           assignedCatalogUnits,
         } = prepared;
-        const engine = new GameEngine({ seed: seedOverride, ...engineConfig });
+        const engine = createLiveBattleEngine({
+          seed: seedOverride,
+          ...engineConfig,
+        });
 
         const args = [
           playerAdapted,

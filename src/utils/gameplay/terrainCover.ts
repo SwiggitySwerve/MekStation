@@ -5,7 +5,7 @@
  * cover. This module only answers the latter, so woods/smoke do not trigger
  * partial-cover hit-location behavior.
  *
- * @spec openspec/changes/complete-partial-cover-rules/specs/to-hit-resolution/spec.md
+ * @spec openspec/specs/to-hit-resolution/spec.md
  *        Requirement: Partial Cover Modifier
  */
 
@@ -27,6 +27,7 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { normalizeLosHex } from '@/utils/gameplay/lineOfSight.geometry';
 import {
   getTerrainHeight,
   maximumBuildingHeight,
@@ -43,6 +44,8 @@ import {
 } from '@/utils/unit/mekUnitTypeTokens';
 
 export interface IHexCoverInfo {
+  /** Intervening hex supplying horizontal cover on the selected LOS. */
+  readonly providerHex?: IHexCoordinate;
   readonly terrain?: TerrainType;
   readonly coverLevel: CoverLevel;
   readonly partialCover: boolean;
@@ -235,6 +238,7 @@ function horizontalCoverInfoFromLOS(
       ? 'building'
       : `elevation ${formatElevation(hex.elevation)}`;
   return {
+    providerHex: normalizeLosHex(coord),
     terrain: building ? TerrainType.Building : undefined,
     coverLevel: CoverLevel.Partial,
     partialCover: true,
@@ -393,7 +397,7 @@ export function resolveTargetCoverOptions(
  * partial-only `hexProvidesPartialCover`. The argument is the raw
  * `IHex.terrain` string tag; an unrecognised or absent tag yields `false`.
  *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
+ * @spec openspec/specs/simulation-system/spec.md
  *   Requirement: Terrain-Aware Move Scoring
  */
 export function terrainTagOffersCover(terrain: string | undefined): boolean {

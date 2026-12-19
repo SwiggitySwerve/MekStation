@@ -17,10 +17,7 @@ import type {
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
-import type {
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-} from '@/types/gameplay/GameSessionAttackEvents';
+import type { IAttackResolvedPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -32,6 +29,10 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import {
+  forecastAcceptedMove,
+  type IAcceptedMoveForecast,
+} from '@/utils/gameplay/movement/acceptedMoveForecast';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
@@ -40,16 +41,12 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standalon
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-import { humanLocation } from '../damageFeedback';
 import { formatEvent } from '../EventLogDisplay.formatters';
-import { getEventPriority } from '../EventLogDisplay.helpers';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
+import { attackSentence } from '../turnSequence/shotSummary';
 export { unitNames } from '../soloUnitDisplay';
-import {
-  buildPhysicalAttackOptionsByTargetId,
-  deriveValidPhysicalTargetIds,
-} from '../GameplayLayout.physicalAttacks';
+import { deriveValidPhysicalTargetIds } from '../GameplayLayout.physicalAttacks';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
 
@@ -155,6 +152,7 @@ export function reachableDestinations(
     session.currentState.units,
     unit,
     capabilities,
+    session.currentState,
   );
   return deriveReachableHexes(
     unit,
@@ -170,9 +168,14 @@ export function reachableDestinations(
 }
 
 export type MoveOrderPreview =
-  | { readonly kind: 'accepted'; readonly mpCost: number }
+  | {
+      readonly kind: 'accepted';
+      readonly mpCost: number;
+      /** Defense, heat, own-fire cost and piloting rolls at lock. */
+      readonly forecast: IAcceptedMoveForecast;
+    }
   | { readonly kind: 'insufficientMp'; readonly mpCost: number }
-  | { readonly kind: 'refused' };
+  | { readonly kind: 'refused'; readonly details?: string };
 
 /**
  * The whole order, final facing included, priced by the commit check the
@@ -193,23 +196,40 @@ export function previewMoveOrder(
   const unit = session.currentState.units[unitId];
   const raw = capabilities.get(unitId);
   if (!unit || !raw) return { kind: 'refused' };
+  const occupied = gridWithUnitOccupants(
+    grid,
+    session.currentState.units,
+    unit,
+    capabilities,
+    session.currentState,
+  );
+  const capability = resolveRuntimeMovementCapability(unit, raw) ?? raw;
   const result = validateCommittedMovement({
-    grid: gridWithUnitOccupants(
-      grid,
-      session.currentState.units,
-      unit,
-      capabilities,
-    ),
+    grid: occupied,
     unit,
     to,
     facing,
     movementType,
-    capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
+    capability,
     hasJustStood: hasPendingStandaloneStandUp(session, unitId),
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
   });
-  if (result.valid) return { kind: 'accepted', mpCost: result.mpCost };
+  if (result.valid) {
+    const forecast = forecastAcceptedMove({
+      session,
+      unit,
+      grid: occupied,
+      capability,
+      facing,
+      movementType,
+      to,
+      validated: result,
+    });
+    if ('blockedReason' in forecast)
+      return { kind: 'refused', details: forecast.blockedReason };
+    return { kind: 'accepted', mpCost: result.mpCost, forecast };
+  }
   return result.reason === 'InsufficientMP' && result.mpCost !== undefined
     ? { kind: 'insufficientMp', mpCost: result.mpCost }
     : { kind: 'refused' };
@@ -256,89 +276,25 @@ export function enemyTargets(
     );
 }
 
-/** Engine tonnage for the player's units; enemies have no adapted facts
- * here, matching the engine's physical command, which sets no target
- * tonnage. */
-export function physicalOptionsByTarget(
-  session: IGameSession,
-  tonnageByUnitId: ReadonlyMap<string, number>,
-  attackerId: string,
-  grid: IHexGrid,
-): Readonly<Record<string, readonly IPhysicalAttackOption[]>> {
-  return buildPhysicalAttackOptionsByTargetId({
-    currentState: session.currentState,
-    unitBindings: session.units,
-    selectedUnitId: attackerId,
-    optionalRules: session.config.optionalRules,
-    combatGrid: grid,
-    events: session.events,
-    tonnageByUnitId,
-  });
-}
-
-export function legalPhysicalOptions(
-  options: readonly IPhysicalAttackOption[] | undefined,
-): readonly IPhysicalAttackOption[] {
-  return (options ?? []).filter(
-    (option) => option.toHit.allowed && option.restrictionsFailed.length === 0,
-  );
-}
+export {
+  legalPhysicalOptions,
+  physicalOptionsByTarget,
+} from '../GameplayLayout.physicalAttacks';
 
 export { deriveValidPhysicalTargetIds };
 
 export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoices';
 
-const COMBAT_FEED_EXCLUDED = new Set<GameEventType>([
-  GameEventType.PhaseChanged,
-]);
-
-export interface ICombatFeedEntry extends IFormattedEvent {
-  readonly actor: string | null;
-  /** The text continues a sentence the actor's name begins. */
-  readonly actorLeads: boolean;
-}
-
-/** Weapon names the player can already see in revealed declarations. */
-function revealedWeaponNames(
-  events: readonly IGameEvent[],
-): Record<string, string> {
-  const named: Record<string, string> = {};
-  for (const event of events) {
-    if (event.type !== GameEventType.AttackDeclared) continue;
-    const payload = event.payload as Partial<IAttackDeclaredPayload>;
-    for (const attack of payload.weaponAttacks ?? [])
-      if (attack.weaponName) named[attack.weaponId] = attack.weaponName;
-  }
-  return named;
-}
-
-function attackSentence(
-  payload: IAttackResolvedPayload,
-  names: Readonly<Record<string, string>>,
-  weaponNames: Readonly<Record<string, string>>,
-): string {
-  const weapon = weaponNames[payload.weaponId] ?? payload.weaponId;
-  const target = names[payload.targetId];
-  const roll = `(${payload.roll} vs ${payload.toHitNumber})`;
-  const arc = payload.attackerArc ? `, ${payload.attackerArc} arc` : '';
-  const verb = payload.hit ? 'hit' : 'missed';
-  const head = target
-    ? `${weapon} ${verb} ${target} ${roll}`
-    : `${weapon} ${verb} ${roll}`;
-  if (!payload.hit) return `${head}${arc}`;
-  const location = payload.location
-    ? ` to ${humanLocation(payload.location)}`
-    : '';
-  return `${head}: ${payload.damage ?? 0} damage${location}${arc}`;
-}
-
 const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
 
-function feedEntry(
+/** A solo shot names its target. The drawer already names the acting unit.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+export function formatSoloHistoryEvent(
   event: IGameEvent,
-  names: Readonly<Record<string, string>>,
-  weaponNames: Readonly<Record<string, string>>,
-): ICombatFeedEntry {
+  weaponNames: Readonly<Record<string, string>> = {},
+  names: Readonly<Record<string, string>> = {},
+): IFormattedEvent {
   const formatted = formatEvent(event, weaponNames, names);
   const actorId = formatted.unitId ?? event.actorId;
   const actor = actorId ? (names[actorId] ?? null) : null;
@@ -351,33 +307,14 @@ function feedEntry(
         )
       : formatted.text;
   const bare = text.replace(LEADING_GLYPH, '');
-  if (actor && bare.startsWith(`${actor} `))
-    return {
-      ...formatted,
-      actor,
-      actorLeads: true,
-      text: bare.slice(actor.length + 1),
-    };
-  return { ...formatted, actor, actorLeads: false, text };
-}
-
-export function recentCombat(
-  events: readonly IGameEvent[],
-  names: Readonly<Record<string, string>>,
-  weaponNames: Readonly<Record<string, string>>,
-  limit = 8,
-): readonly ICombatFeedEntry[] {
-  const allWeaponNames = { ...revealedWeaponNames(events), ...weaponNames };
-  return events
-    .filter(
-      (event) =>
-        !COMBAT_FEED_EXCLUDED.has(event.type) &&
-        (event.type === GameEventType.MovementDeclared ||
-          getEventPriority(event) !== 'low'),
-    )
-    .slice(-limit)
-    .reverse()
-    .map((event) => feedEntry(event, names, allWeaponNames));
+  return {
+    ...formatted,
+    unitId: formatted.unitId ?? (actor ? actorId : undefined),
+    text:
+      actor && bare.startsWith(`${actor} `)
+        ? bare.slice(actor.length + 1)
+        : bare,
+  };
 }
 
 // Action proposals. The parent sends these; nothing here resolves them.

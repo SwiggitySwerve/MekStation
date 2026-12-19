@@ -108,23 +108,30 @@ function expectedFitViewBox(
 
 const WHOLE_BOARD = formatViewBox(buildMapViewBox(RADIUS));
 
-function renderMap(tokens: readonly IUnitToken[]) {
+function renderMap(
+  tokens: readonly IUnitToken[],
+  frameKey?: string,
+  edgeControls = false,
+) {
   let interaction: MapInteractionState | null = null;
   const onReady = (next: MapInteractionState) => {
     interaction = next;
   };
-  const ui = (nextTokens: readonly IUnitToken[]) => (
+  const ui = (nextTokens: readonly IUnitToken[], key?: string) => (
     <HexMapDisplay
       mapId="fit-to-units-map"
+      defaultFrameKey={key}
+      edgeControls={edgeControls}
       radius={RADIUS}
       tokens={nextTokens as IUnitToken[]}
       selectedHex={null}
       onInteractionReady={onReady}
     />
   );
-  const view = render(ui(tokens));
+  const view = render(ui(tokens, frameKey));
   return {
-    rerender: (next: readonly IUnitToken[]) => view.rerender(ui(next)),
+    rerender: (next: readonly IUnitToken[], key?: string) =>
+      view.rerender(ui(next, key)),
     interaction: () => {
       if (!interaction) throw new Error('no interaction');
       return interaction;
@@ -132,8 +139,11 @@ function renderMap(tokens: readonly IUnitToken[]) {
   };
 }
 
-const sizerViewBox = () =>
-  screen.getByTestId('map-viewport-sizer').getAttribute('viewBox');
+const sizerViewBox = () => {
+  const box = screen.getByTestId('map-viewport-sizer').getAttribute('viewBox');
+  if (!box) throw new Error('Map viewport has no viewBox');
+  return box;
+};
 const layerTransform = () =>
   screen.getByTestId('map-camera-layer').style.transform;
 
@@ -148,8 +158,18 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(sizerViewBox()).not.toBe(tilted);
     act(() => interaction().panBy(24, 30));
     const panned = sizerViewBox();
+    // A moved camera turns about the hex at its centre, at the same zoom.
     act(() => interaction().rotateIsometricRight());
-    expect(sizerViewBox()).toBe(panned);
+    const turned = sizerViewBox().split(' ').map(Number);
+    const before = panned.split(' ').map(Number);
+    expect(turned.slice(2)).toEqual(before.slice(2));
+    expect(turned.slice(0, 2)).not.toEqual(before.slice(0, 2));
+    act(() => interaction().rotateIsometricLeft());
+    sizerViewBox()
+      .split(' ')
+      .map(Number)
+      .forEach((value, i) => expect(value).toBeCloseTo(before[i], 6));
+    act(() => interaction().rotateIsometricRight());
     act(() => interaction().resetView());
     expect(sizerViewBox()).toBe(tilted);
     act(() => interaction().setProjectionMode('topDown'));
@@ -192,6 +212,31 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(interaction().zoom).toBeGreaterThan(1);
   });
 
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it.each(['pan', 'zoom'])(
+    'refits on a new order until a manual %s, then respects Reset',
+    (action) => {
+      const { rerender, interaction } = renderMap(TOKENS, 'move-a');
+      const moved = [token({ unitId: 'own-a', position: { q: -5, r: 4 } })];
+      rerender(moved, 'move-a');
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
+      rerender(moved, 'move-b');
+      expect(sizerViewBox()).toBe(expectedFitViewBox(moved));
+      act(() => {
+        if (action === 'pan') interaction().panBy(110, 50);
+        else interaction().zoomTo(0.7);
+      });
+      const manual = sizerViewBox();
+      expect(manual).not.toBe(expectedFitViewBox(moved));
+      rerender(TOKENS, 'shoot-a');
+      expect(sizerViewBox()).toBe(manual);
+      act(() => interaction().resetView());
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
+      rerender(moved, 'shoot-b');
+      expect(sizerViewBox()).toBe(expectedFitViewBox(moved));
+    },
+  );
+
   it('leaves a camera the user moved before units arrived where they put it', () => {
     const { rerender, interaction } = renderMap([]);
     act(() => interaction().panBy(120, -80));
@@ -206,11 +251,19 @@ describe('HexMapDisplay fit-to-units default camera', () => {
   describe('a viewport that is laid out after mount', () => {
     const RealResizeObserver = global.ResizeObserver;
     let resize: ((box: { width: number; height: number }) => void) | null;
+    let controlsResized: (() => void) | undefined;
     beforeEach(() => {
       resize = null;
+      controlsResized = undefined;
       global.ResizeObserver = class {
         constructor(private readonly cb: ResizeObserverCallback) {}
-        observe(): void {
+        observe(element: Element): void {
+          if (element.hasAttribute('data-map-fit-inset')) {
+            controlsResized = () =>
+              this.cb([], this as unknown as ResizeObserver);
+          }
+          if (element.getAttribute('data-testid') !== 'map-viewport-sizer')
+            return;
           resize = (box) =>
             this.cb(
               [{ contentRect: box } as ResizeObserverEntry],
@@ -223,6 +276,59 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     });
     afterEach(() => {
       global.ResizeObserver = RealResizeObserver;
+    });
+
+    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+    it('publishes control bounds only once a fit has both a viewport and a unit', () => {
+      sizerBox = { width: 0, height: 0 };
+      const { interaction, rerender } = renderMap(TOKENS, 'opening', true);
+      expect(interaction().controlInsets).toBeUndefined();
+      rerender([], 'waiting');
+      sizerBox = { ...VIEWPORT };
+      act(() => resize?.(VIEWPORT));
+      expect(interaction().controlInsets).toBeUndefined();
+      expect(sizerViewBox()).toBe(WHOLE_BOARD);
+      rerender(TOKENS, 'moving');
+      const insets = interaction().controlInsets;
+      expect(insets?.length).toBeGreaterThan(0);
+      expect(sizerViewBox()).not.toBe(WHOLE_BOARD);
+      rerender([...TOKENS], 'moving');
+      expect(interaction().controlInsets).toBe(insets);
+    });
+
+    it('updates control bounds after a manual pan without moving the camera on resize', () => {
+      let width = 54;
+      const getRect = HTMLElement.prototype.getBoundingClientRect;
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.getAttribute('data-testid') !== 'zoom-controls')
+            return getRect.call(this);
+          return {
+            left: sizerBox.width - width,
+            top: 12,
+            width,
+            height: 44,
+          } as DOMRect;
+        });
+      const { interaction, rerender } = renderMap(TOKENS, 'move', true);
+      const strip = () => interaction().controlInsets?.find((i) => i.y === 12);
+      expect(strip()?.x).toBe(VIEWPORT.width - width);
+      act(() => interaction().panBy(90, 45));
+      const manual = sizerViewBox();
+      sizerBox = { width: 375, height: 560 };
+      act(() => resize?.(sizerBox));
+      expect(sizerViewBox()).toBe(manual);
+      expect(strip()?.x).toBe(375 - width);
+      width = 88;
+      act(() => controlsResized?.());
+      expect(strip()).toEqual({ x: 375 - width, y: 12, width, height: 44 });
+      const stable = interaction().controlInsets;
+      act(() => controlsResized?.());
+      expect(interaction().controlInsets).toBe(stable);
+      expect(sizerViewBox()).toBe(manual);
+      rerender([], 'idle');
+      expect(interaction().controlInsets).toBeUndefined();
     });
 
     it('fits once the 0x0 sizer grows to a real size', () => {
@@ -239,6 +345,21 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     // Nightly 48676409396: the sweep fitted at 1280x720, resized to a
     // phone and kept the desktop framing, with the units under the overlays.
     const PHONE = { width: 375, height: 224 };
+
+    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+    it('keeps one fit when entering battle before the resize observer catches up', () => {
+      const { interaction, rerender } = renderMap(TOKENS, 'desk');
+      sizerBox = { ...PHONE };
+      rerender([...TOKENS], 'battle');
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS, PHONE));
+      const fitted = interaction().pan;
+      // Publishing new controls lets the parent project fresh token objects
+      // in this same pre-paint pass, before ResizeObserver has delivered.
+      rerender([...TOKENS], 'battle');
+      expect(interaction().pan).toBe(fitted);
+      act(() => resize?.(PHONE));
+      expect(interaction().pan).toBe(fitted);
+    });
 
     it('re-fits when the viewport is resized while the camera is still the fit', () => {
       const { rerender } = renderMap(TOKENS);

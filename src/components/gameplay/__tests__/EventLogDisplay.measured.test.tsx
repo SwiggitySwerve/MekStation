@@ -159,12 +159,37 @@ describe('jumps land in view once the target rows are measured', () => {
     expect(inView('ev-1')).toBe(true);
   });
 
+  it('announces the measured rows after jumping to new entries that arrived off screen', () => {
+    const events = makeLog(2021);
+    wrapEvery(events, 1);
+    const display = (count: number) => (
+      <EventLogDisplay
+        events={events.slice(0, count)}
+        floating
+        actorLookup={ACTORS}
+        maxHeight={MAX_HEIGHT}
+      />
+    );
+    const { rerender } = render(display(2000));
+    search('T1 Move ATL-7K');
+    expect(inView('ev-1')).toBe(true);
+    rerender(display(2020));
+    expect(inView('ev-1')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }));
+    expect(firstVisibleRowId()).toBe('ev-2019');
+    const count = Math.ceil(MAX_HEIGHT / WRAPPED_HEIGHT);
+    expect(announcer()).toBe(`Events 1 to ${count} of 2,020`);
+    rerender(display(2021));
+    expect(announcer()).toBe(`Events 1 to ${count} of 2,020`);
+  });
+
   it('End shows the oldest row among wrapped rows', () => {
     const events = makeLog(2000);
     wrapEvery(events, 1);
     renderLog(events);
     fireEvent.keyDown(list(), { key: 'End' });
     expect(inView('ev-0')).toBe(true);
+    expect(announcer()).toBe('Events 1997 to 2000 of 2,000');
   });
 
   it('a row focused by keyboard is in view', () => {
@@ -179,8 +204,123 @@ describe('jumps land in view once the target rows are measured', () => {
   });
 });
 
+// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+describe('reading search results in context', () => {
+  it('brings a last-line match toward the middle and lets the reader take over', () => {
+    // The first turn-ten move is fully visible at the very bottom.
+    const events = makeLog(62);
+    const display = (size: number) => (
+      <EventLogDisplay
+        events={events.slice(0, size)}
+        actorLookup={ACTORS}
+        maxHeight={MAX_HEIGHT}
+        floating
+      />
+    );
+    const { rerender } = render(display(60));
+    expect(inView('ev-55')).toBe(true);
+    expect(inView('ev-54')).toBe(false);
+    search('T10 Move ATL-7K');
+    const center = () =>
+      rowTop('ev-55') + heightOf('ev-55') / 2 - scroller().scrollTop;
+    expect(center()).toBeCloseTo(MAX_HEIGHT / 2);
+    expect(inView('ev-54')).toBe(true);
+    expect(inView('ev-56')).toBe(true);
+    wrapped.add('ev-56');
+    rerender(display(61));
+    expect(center()).toBeCloseTo(MAX_HEIGHT / 2);
+    scrollLog(340);
+    const row = firstVisibleRowId();
+    const offset = rowTop(row) - scroller().scrollTop;
+    rerender(display(62));
+    expect(rowTop(row) - scroller().scrollTop).toBe(offset);
+    const position = scroller().scrollTop;
+    fireEvent.keyDown(screen.getByLabelText('Search Event Log'), {
+      key: 'Escape',
+    });
+    expect(scroller().scrollTop).toBe(position);
+  });
+
+  it('keeps an old match centred when the drawer reopens with its query', () => {
+    const events = makeLog(2000);
+    wrapEvery(events, 3);
+    render(
+      <React.StrictMode>
+        <EventLogDisplay
+          events={events}
+          actorLookup={ACTORS}
+          maxHeight={MAX_HEIGHT}
+          floating
+        />
+      </React.StrictMode>,
+    );
+    search('T82 Move ATL-7K');
+    const id = 'ev-487';
+    const expectContext = () => {
+      expect(inView(id)).toBe(true);
+      expect(rowTop(id) + heightOf(id) / 2 - scroller().scrollTop).toBeCloseTo(
+        MAX_HEIGHT / 2,
+      );
+    };
+    expectContext();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expect(screen.getByLabelText('Search Event Log')).toHaveValue(
+      'T82 Move ATL-7K',
+    );
+    expectContext();
+  });
+
+  it('moves keyboard focus by the minimum distance to reveal the next row', () => {
+    renderLog(makeLog(2000), { onRowFocus: jest.fn() });
+    const row = screen.getAllByTestId('event-row')[4];
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'ArrowDown' });
+    expect(document.activeElement).toHaveAttribute('data-event-id', 'ev-1994');
+    expect(scroller().scrollTop).toBe(6 * ESTIMATED_ROW_HEIGHT - MAX_HEIGHT);
+  });
+});
+
 describe('appends keep the rows being read in place', () => {
   const BURST = 20; // more than the overscan
+
+  it('respects a manual scroll even when the next append beats its scroll event', () => {
+    const events = makeLog(2000 + BURST);
+    const { rerender } = renderLog(events.slice(0, 2000));
+    scrollLog(700 * ESTIMATED_ROW_HEIGHT);
+    // Browsers update scrollTop before dispatching the coalesced scroll event.
+    scroller().scrollTop += ESTIMATED_ROW_HEIGHT + 9;
+    const reading = firstVisibleRowId();
+    const offset = rowTop(reading) - scroller().scrollTop;
+    wrapped.add('ev-1299');
+    rerender(
+      <EventLogDisplay
+        events={events}
+        actorLookup={ACTORS}
+        maxHeight={MAX_HEIGHT}
+      />,
+    );
+    fireEvent.scroll(scroller());
+    expect(firstVisibleRowId()).toBe(reading);
+    expect(rowTop(reading) - scroller().scrollTop).toBe(offset);
+    expect(announcer()).toBe('');
+  });
+
+  it.each(['PageUp', 'PageDown'])(
+    'uses the live scroll position for %s before a scroll event',
+    (key) => {
+      renderLog(makeLog(2000));
+      const live = 700 * ESTIMATED_ROW_HEIGHT;
+      scroller().scrollTop = live;
+      fireEvent.keyDown(list(), { key });
+      const page = MAX_HEIGHT - ESTIMATED_ROW_HEIGHT;
+      const target = live + (key === 'PageUp' ? -page : page);
+      expect(scroller().scrollTop).toBe(target);
+      const start = Math.floor(target / ESTIMATED_ROW_HEIGHT) + 1;
+      const end = Math.ceil((target + MAX_HEIGHT) / ESTIMATED_ROW_HEIGHT);
+      expect(announcer()).toBe(`Events ${start} to ${end} of 2,000`);
+    },
+  );
 
   it('a burst of events leaves the reader on the same row at the same offset', () => {
     const events = makeLog(2000 + BURST);

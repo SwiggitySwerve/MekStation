@@ -1,0 +1,85 @@
+/**
+ * Keep the identifying part visible when the same chassis appears on both
+ * sides. Reserve short names first so a model code cannot collide with one.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+interface ILabelledUnit {
+  readonly id: string;
+  readonly name: string;
+}
+
+export function shortUnitLabels(
+  units: readonly ILabelledUnit[],
+  surface: 'rail' | 'pill' = 'rail',
+): Map<string, string> {
+  const limit = surface === 'pill' ? 12 : 9;
+  const labels = new Map<string, string>();
+  const used = new Set<string>();
+  const candidates = units.map(({ id, name }) => {
+    // Campaign names append the pilot after the model. A number in
+    // "Atlas AS7-D (Pilot 2)" must never become the model code.
+    const design = name.trim().replace(/(\S*\d\S*)\s+\([^()]*\)$/, '$1');
+    const words = (design || 'Unit').split(/\s+/);
+    // Strip an instance number first. Only a recognisable model or
+    // configuration ends the chassis, so a callsign can span several words.
+    if (words.length > 1 && /^\d+$/.test(words.at(-1)!)) words.pop();
+    const last = words.at(-1)!;
+    const hasModel =
+      words.length > 1 &&
+      (/^(?:\(?prime\)?|[a-z])$/i.test(last) || /\d/.test(last));
+    const model = hasModel ? words.pop()! : '';
+    const chassis = words.join(' ');
+    const suffix = /-[a-z\d]{1,3}$/i.exec(chassis)?.[0];
+    return {
+      id,
+      chassis,
+      model: model.length > 1 ? model : '',
+      short: suffix ? chassis.slice(0, 4) + suffix : chassis.slice(0, 7),
+    };
+  });
+  for (const field of ['chassis', 'model', 'short'] as const) {
+    const counts = new Map<string, number>();
+    for (const item of candidates) {
+      const key = item[field].toLowerCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    for (const item of candidates) {
+      const key = item[field].toLowerCase();
+      if (
+        !key ||
+        key.length > limit ||
+        labels.has(item.id) ||
+        used.has(key) ||
+        counts.get(key) !== 1
+      )
+        continue;
+      labels.set(item.id, item[field]);
+      used.add(key);
+    }
+  }
+  const ordinals = new Map<string, number>();
+  for (const { id, chassis } of candidates) {
+    if (labels.has(id)) continue;
+    // Leave room for the ordinal even on checked cells with a long name.
+    const stem = chassis.slice(0, 5).trimEnd();
+    const key = stem.toLowerCase();
+    const ordinal = (ordinals.get(key) ?? 0) + 1;
+    ordinals.set(key, ordinal);
+    labels.set(id, `${stem} ${ordinal}`);
+  }
+  return labels;
+}
+
+/**
+ * Split an ordinal label from `shortUnitLabels` ("Marau 2") so a narrow cell
+ * can truncate the stem and keep the distinguishing number.
+ */
+export function splitShortLabel(label: string): {
+  readonly stem: string;
+  readonly suffix: string | null;
+} {
+  const match = /^(.*\S)\s+(\d+)$/.exec(label);
+  return match
+    ? { stem: match[1], suffix: match[2] }
+    : { stem: label, suffix: null };
+}

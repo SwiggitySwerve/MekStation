@@ -13,6 +13,7 @@ import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import {
   readBattleOpening,
+  battleRuleEnabled,
   isVerifiedOpening,
 } from '@/lib/events/replay/RecordedBattleOpening';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
@@ -184,11 +185,20 @@ export function assertBattleOpeningMatches(
 ): IGameCreatedPayload | undefined {
   const first = session.events[0];
   if (first?.type !== GameEventType.GameCreated) {
-    if (session.config.houseRules || session.currentState.rangedRules)
+    if (
+      session.config.houseRules ||
+      session.currentState.rangedRules ||
+      session.currentState.sequencedTurns
+    )
       throw new Error('Missing battle opening');
     return;
   }
   const opening = readBattleOpening(first.payload as IGameCreatedPayload);
+  if (
+    battleRuleEnabled(opening, 'sequencedTurns') !==
+    Boolean(session.currentState.sequencedTurns)
+  )
+    throw new Error('Battle turn settings differ from the recorded opening');
   if (
     !opening.config?.houseRules &&
     !session.config.houseRules &&

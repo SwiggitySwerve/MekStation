@@ -47,8 +47,8 @@ function verify(session: IGameSession) {
 }
 
 it('extends the original two releases together in production and test builds', () => {
-  expect(CURRENT_REPLAY_FIDELITY_VERSION).toBe(3);
-  expect(REPLAY_FIDELITY_RELEASES.map((x) => x.writer)).toEqual([1, 2, 3]);
+  expect(CURRENT_REPLAY_FIDELITY_VERSION).toBe(4);
+  expect(REPLAY_FIDELITY_RELEASES.map((x) => x.writer)).toEqual([1, 2, 3, 4]);
   assertReplayFidelityRuleRelease(
     REPLAY_FIDELITY_RELEASES[1],
     REPLAY_FIDELITY_RELEASES[2],

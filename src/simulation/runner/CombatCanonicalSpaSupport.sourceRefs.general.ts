@@ -1,9 +1,37 @@
 /** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
-import { combatFeatureSourceRef as canonicalSpaSourceRef } from './CombatFeatureSourceReference';
+import {
+  combatFeatureSourceRef as canonicalSpaSourceRef,
+  megamekSourceRef,
+  mekstationDeviationSourceRef,
+} from './CombatFeatureSourceReference';
 import { type ICombatFeatureSourceReference } from './CombatFeatureSupport';
 
 const MEGAMEK_CANONICAL_SPA_SOURCE_VERSION =
   '325b2504c7b7750ecdcb85468621fb2de2ad8e60';
+
+const STREET_FIGHTER_SOURCE_VERSION =
+  '48fcb2f64a1b3f2d575707ce5653dad64927b587';
+
+export const CANONICAL_STREET_FIGHTER_SOURCE_REFS = [
+  megamekSourceRef(
+    'MegaMek lists street_fighter as NOT_IMPLEMENTED.',
+    'megamek/src/megamek/common/options/SpaCatalog.java#L111',
+    STREET_FIGHTER_SOURCE_VERSION,
+  ),
+  megamekSourceRef(
+    'The MegaMek description places a pre-emptive physical attack during weapon attacks.',
+    'megamek/resources/megamek/common/options/messages.properties#L1510-L1511',
+    STREET_FIGHTER_SOURCE_VERSION,
+  ),
+  mekstationDeviationSourceRef(
+    'MekStation gives the admitted pilot a separate early melee window and excludes an early attacker from ordinary melee.',
+    'src/utils/gameplay/physicalTiming.ts#L106-L174',
+  ),
+  mekstationDeviationSourceRef(
+    'The sequenced battle test resolves one early punch, spends that activation and preserves ordinary melee for the opponent who passed.',
+    'src/utils/gameplay/__tests__/sequencedPhysical.test.ts#L245-L280',
+  ),
+] satisfies readonly ICombatFeatureSourceReference[];
 
 export const ARTIFICIAL_PAIN_SHUNT_AMMO_EXPLOSION_SOURCE_REFS = [
   canonicalSpaSourceRef(

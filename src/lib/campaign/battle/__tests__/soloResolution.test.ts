@@ -2,11 +2,28 @@
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
-import { GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
 
 import { campaignActivation, CampaignActionRefused } from '../campaignAction';
-import { resolveCampaignAction, saveCampaignBattle } from '../campaignBattle';
-import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
+import { playCampaignBattle } from '../campaignAutomation';
+import {
+  recoverCampaignBattle,
+  resolveCampaignAction,
+  saveCampaignBattle,
+} from '../campaignBattle';
+import {
+  launchSoloEncounter,
+  loadSoloBattle,
+  previewSoloEncounter,
+  simulateSoloBattle,
+} from '../soloEncounter';
 import {
   launchSoloOperation,
   prepareSoloOperation,
@@ -14,16 +31,93 @@ import {
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
 import { open, playerId, opponentId } from './campaignBattleFixture';
-import { restart, withSoloDatabase } from './soloFixture';
+import { restart, setupSolo, withSoloDatabase } from './soloFixture';
 import {
   enrollSeededPair,
   freshAccess,
   operationSettings,
 } from './soloOperationsFixture';
+import { advanceSoloStep, legacySoloOpening } from './soloPlayFixture';
 
 withSoloDatabase();
 
 it('completes, recovers and settles a turn when a locked choice becomes impossible during resolution', async () => {
+  // With simultaneous weapons fire, an opponent's damage applies
+  // after all declarations reserve ammo, so a mid-batch OutOfAmmo happens when
+  // two locked weapons exhaust one remaining round in a shared ammo bin.
+  const definition = getNodeCanonicalUnitService().getByIdSync(
+    'catapult-cplt-c1',
+    { strict: true },
+  )!;
+  const adapted = adaptUnitFromData(definition);
+  const ammoPerBin: Record<string, number> = {};
+  Object.keys(adapted.ammoState ?? {}).forEach((binId, index) => {
+    ammoPerBin[binId] = index === 0 ? 1 : 0;
+  });
+  const { access, selection, unitId } = setupSolo(
+    'snapshot',
+    'campaign-resolution',
+    'catapult-cplt-c1',
+    ammoPerBin,
+  );
+  let battle = await launchSoloEncounter(access, {
+    ...previewSoloEncounter(access, selection).request,
+    launchId: 'resolution-v4',
+  });
+  const { id } = battle.session;
+  expect(battle.session.currentState.sequencedTurns).toBe(true);
+  const opponent = battle.session.units.find(
+    (unit) => unit.side === GameSide.Opponent,
+  )!;
+  while (battle.session.currentState.phase !== GamePhase.WeaponAttack) {
+    expect(battle.commands.length).toBeLessThan(8);
+    battle = advanceSoloStep(access, battle, (unitId) => ({
+      kind: 'Pass',
+      unitId,
+    }));
+  }
+  const lrms = battle.deployment.playerAdapted[0].weapons
+    .filter((weapon) => weapon.id.includes('lrm-15'))
+    .map((weapon) => weapon.id);
+  expect(lrms).toHaveLength(2);
+  while (battle.session.currentState.phase === GamePhase.WeaponAttack) {
+    expect(battle.commands.length).toBeLessThan(10);
+    battle = advanceSoloStep(access, battle, (attackerId) => ({
+      kind: 'Attack',
+      attackerId,
+      targetId: opponent.id,
+      weaponIds: lrms,
+    }));
+  }
+  const ended = simulateSoloBattle(access, id, battle.session.events.length);
+  expect(ended.session.currentState.status).toBe(GameStatus.Completed);
+  const events = ended.session.events;
+  const rejected = events.find((e) => e.type === GameEventType.AttackInvalid);
+  expect(rejected).toMatchObject({
+    turn: 1,
+    payload: { reason: 'OutOfAmmo', weaponId: lrms[1] },
+  });
+  const batch = ended.commands.find((c) => c.through >= rejected!.sequence)!;
+  expect(batch.action.kind).toBe('AdvancePhase');
+  expect(events[batch.through].type).toBe(GameEventType.PhaseChanged);
+  expect(
+    events
+      .slice(0, rejected!.sequence)
+      .some(
+        (e) =>
+          e.turn === 1 &&
+          e.type === GameEventType.AmmoConsumed &&
+          (e.payload as { roundsRemaining?: number }).roundsRemaining === 0,
+      ),
+  ).toBe(true);
+  restart();
+  expect(loadSoloBattle(access, id)).toEqual(ended);
+  const receipt = applySoloBattle(access, id);
+  expect(receipt.unitIds).toEqual([unitId]);
+  expect(applySoloBattle(access, id)).toEqual(receipt);
+}, 30000);
+
+it('still completes and recovers a legacy v3 turn when an ammo explosion invalidates a locked attack', async () => {
   const access = freshAccess();
   enrollSeededPair(access, 'snapshot', {
     currentDate: '2026-12-14T09:44:00.000Z',
@@ -40,9 +134,9 @@ it('completes, recovers and settles a turn when a locked choice becomes impossib
     offerId: first.offers[0].id,
     forceId: first.forces[0].id,
   });
-  const { session } = await launchSoloOperation(access, review);
-  expect(session.config.seed).toBe(2063360052);
-  const ended = simulateSoloBattle(access, session.id, session.events.length);
+  const opened = await launchSoloOperation(access, review);
+  expect(opened.session.config.seed).toBe(2063360052);
+  const ended = playCampaignBattle(legacySoloOpening(opened));
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
   const events = ended.session.events;
   const rejected = events.find((e) => e.type === GameEventType.AttackInvalid);
@@ -55,11 +149,12 @@ it('completes, recovers and settles a turn when a locked choice becomes impossib
       .slice(0, rejected!.sequence)
       .some((e) => e.turn === 6 && e.type === GameEventType.AmmoExplosion),
   ).toBe(true);
-  restart();
-  expect(loadSoloBattle(access, session.id)).toEqual(ended);
-  const receipt = applySoloBattle(access, session.id);
-  expect([...receipt.unitIds].sort()).toEqual(['alpha', 'bravo']);
-  expect(applySoloBattle(access, session.id)).toEqual(receipt);
+  const recovered = recoverCampaignBattle(
+    JSON.parse(JSON.stringify(saveCampaignBattle(ended))),
+  );
+  expect(recovered.session.currentState).toEqual(ended.session.currentState);
+  expect(recovered.commands).toEqual(ended.commands);
+  expect(recovered.diceState).toBe(ended.diceState);
 }, 30000);
 
 it('still refuses an invalid new declaration without consuming dice or an activation', () => {

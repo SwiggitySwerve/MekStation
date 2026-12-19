@@ -1,4 +1,7 @@
-/** @spec openspec/specs/game-session-management/spec.md */
+/**
+ * @spec openspec/specs/game-session-management/spec.md
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
 import type {
   IGameCreatedPayload,
   IGameUnit,
@@ -9,7 +12,13 @@ import { Facing, GameSide } from '@/types/gameplay';
 import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
+import { createInitialUnitState } from './gameState/initialization';
 import { coordToKey, hexDistance, hexesInRange } from './hexMath';
+import {
+  isGroundedDropShipOccupant,
+  isMovementOccupant,
+} from './movement/stacking';
+import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 
 export const PLAYER_DEPLOY_ROW = 5;
 export const OPPONENT_DEPLOY_ROW = -5;
@@ -19,6 +28,13 @@ export interface IDeployPlacement {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
 }
+
+/**
+ * How a unit holds the board at GameCreated: a grounded DropShip covers
+ * its seven-hex footprint, another live ground unit its own hex, and any
+ * other unit (airborne, carried, off the field) shares no ground hex.
+ */
+export type DeployOccupancy = 'footprint' | 'ground' | 'clear';
 
 /** Every projection selects deployment semantics from the same verified producer. */
 export function readBattleDeployment(input: IGameCreatedPayload): {
@@ -31,8 +47,39 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
   const placements = deployPlacementsFor(
     payload.units,
     campaignDeployment ? payload.config.mapRadius : undefined,
+    deployOccupancyFor(payload),
   );
   return { payload, placements, campaignDeployment };
+}
+
+/**
+ * Producer 4 (sequencedTurns) openings only: the occupancy of each unit
+ * when at least one starts as a grounded DropShip, else undefined so the
+ * producer 1-3 placement and every single-hex group stay unchanged. The
+ * identity comes from the unit's own initial state, read by the movement
+ * occupancy owner.
+ */
+export function deployOccupancyFor(
+  payload: IGameCreatedPayload,
+): readonly DeployOccupancy[] | undefined {
+  if (
+    !battleRuleEnabled(payload, 'sequencedTurns') ||
+    !payload.units.some(isDropShipUnit)
+  )
+    return undefined;
+  const campaignDeployment = battleRuleEnabled(payload, 'campaignDeployment');
+  const occupancy = payload.units.map((unit): DeployOccupancy => {
+    const state = createInitialUnitState(
+      unit,
+      { q: 0, r: 0 },
+      Facing.North,
+      payload.config?.neuralInterfaceMode,
+      campaignDeployment ? unit.campaignCondition : undefined,
+    );
+    if (isGroundedDropShipOccupant(state)) return 'footprint';
+    return isMovementOccupant(state) ? 'ground' : 'clear';
+  });
+  return occupancy.includes('footprint') ? occupancy : undefined;
 }
 
 /**
@@ -48,6 +95,7 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
 export function deployPlacementsFor(
   units: readonly Pick<IGameUnit, 'side'>[],
   fitRadius?: number,
+  occupancy?: readonly DeployOccupancy[],
 ): readonly IDeployPlacement[] {
   let playerIndex = 0;
   let opponentIndex = 0;
@@ -64,6 +112,8 @@ export function deployPlacementsFor(
   });
   if (fitRadius === undefined) return preferred;
   const radius = battleRadiusSchema.parse(fitRadius);
+  if (occupancy?.includes('footprint'))
+    return placeFootprints(preferred, radius, occupancy);
   const center = { q: 0, r: 0 };
   const onBoard = ({ position }: IDeployPlacement) =>
     hexDistance(position, center) <= radius;
@@ -93,4 +143,128 @@ export function deployPlacementsFor(
     occupied.add(coordToKey(best));
     return { ...placement, position: best };
   });
+}
+
+const NO_ROOM = 'Force does not fit its deployment zone';
+
+/**
+ * Producer 4 placement with grounded DropShips. A grounded DropShip may
+ * stand only where every one of its seven hexes is on the board and holds
+ * no other unit (pinned MegaMek 48fcb2f64,
+ * `megamek/src/megamek/common/units/Dropship.java:224-260`
+ * `isLocationProhibited`; footprint `Dropship.java:581-589`). Each ship
+ * also stays wholly inside its side's deployment half. Ships take the
+ * nearest such centre to their preferred hex, first avoiding every
+ * single-hex unit's preferred on-board hex, then (bounded fallback)
+ * avoiding only other ships and moving the displaced units. Every unit
+ * keeps a distinct position; units that do not stand on the ground may
+ * share a ship's outer hexes.
+ */
+function placeFootprints(
+  preferred: readonly IDeployPlacement[],
+  radius: number,
+  occupancy: readonly DeployOccupancy[],
+): readonly IDeployPlacement[] {
+  const center = { q: 0, r: 0 };
+  const candidates = hexesInRange(center, radius);
+  const inZone = (hex: IHexCoordinate, side: number) =>
+    hexDistance(hex, center) <= radius && hex.r * side > 0;
+  const sideOf = (index: number) => Math.sign(preferred[index].position.r);
+  const ships = occupancy.flatMap((kind, index) =>
+    kind === 'footprint' ? [index] : [],
+  );
+  const singles = occupancy.flatMap((kind, index) =>
+    kind === 'footprint' ? [] : [index],
+  );
+  const keptSingles = singles.filter((index) =>
+    inZone(preferred[index].position, sideOf(index)),
+  );
+
+  const placeShips = (avoidSingles: boolean) => {
+    const positions = new Set<string>();
+    const ground = new Set<string>();
+    if (avoidSingles)
+      for (const index of keptSingles) {
+        const key = coordToKey(preferred[index].position);
+        positions.add(key);
+        if (occupancy[index] === 'ground') ground.add(key);
+      }
+    const centers = new Map<number, IHexCoordinate>();
+    for (const index of ships) {
+      const side = sideOf(index);
+      const fits = (hex: IHexCoordinate) => {
+        const footprint = groundedDropShipFootprint(hex);
+        return (
+          !positions.has(coordToKey(hex)) &&
+          footprint.every(
+            (cell) => inZone(cell, side) && !ground.has(coordToKey(cell)),
+          )
+        );
+      };
+      const best = nearest(candidates, preferred[index].position, fits);
+      if (!best) return undefined;
+      centers.set(index, best);
+      positions.add(coordToKey(best));
+      for (const cell of groundedDropShipFootprint(best))
+        ground.add(coordToKey(cell));
+    }
+    return centers;
+  };
+  const centers = placeShips(true) ?? placeShips(false);
+  if (!centers) throw new Error(NO_ROOM);
+
+  const positions = new Set<string>();
+  const ground = new Set<string>();
+  for (const hex of centers.values()) {
+    positions.add(coordToKey(hex));
+    for (const cell of groundedDropShipFootprint(hex))
+      ground.add(coordToKey(cell));
+  }
+  const free = (index: number, hex: IHexCoordinate) =>
+    !positions.has(coordToKey(hex)) &&
+    (occupancy[index] !== 'ground' || !ground.has(coordToKey(hex)));
+  const take = (index: number, hex: IHexCoordinate) => {
+    positions.add(coordToKey(hex));
+    if (occupancy[index] === 'ground') ground.add(coordToKey(hex));
+    return hex;
+  };
+  const placed = new Map<number, IHexCoordinate>(centers);
+  for (const index of keptSingles) {
+    const hex = preferred[index].position;
+    if (free(index, hex)) placed.set(index, take(index, hex));
+  }
+  for (const index of singles) {
+    if (placed.has(index)) continue;
+    const side = sideOf(index);
+    const best = nearest(
+      candidates,
+      preferred[index].position,
+      (hex) => hex.r * side > 0 && free(index, hex),
+    );
+    if (!best) throw new Error(NO_ROOM);
+    placed.set(index, take(index, best));
+  }
+  return preferred.map((placement, index) => ({
+    ...placement,
+    position: placed.get(index)!,
+  }));
+}
+
+/** hexesInRange has a stable axial order, including ties for nearest. */
+function nearest(
+  candidates: readonly IHexCoordinate[],
+  from: IHexCoordinate,
+  accept: (hex: IHexCoordinate) => boolean,
+): IHexCoordinate | undefined {
+  let best: IHexCoordinate | undefined;
+  let distance = Infinity;
+  for (const candidate of candidates) {
+    if (!accept(candidate)) continue;
+    const next = hexDistance(candidate, from);
+    if (next < distance) {
+      best = candidate;
+      distance = next;
+    }
+  }
+  return best;
 }

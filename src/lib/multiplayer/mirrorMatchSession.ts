@@ -188,11 +188,10 @@ export function buildMirrorSessionGated(
     recorded && gated.events.some((event, index) => event.sequence !== index);
   return {
     kind: 'session',
-    session: hydrateGameSessionFromEvents(
-      streamId,
-      gated.events,
-      filtered ? { display: true } : undefined,
-    ),
+    session: hydrateGameSessionFromEvents(streamId, gated.events, {
+      mirror: true,
+      ...(filtered && { display: true }),
+    }),
     events: gated.events,
     report: gated.report,
   };

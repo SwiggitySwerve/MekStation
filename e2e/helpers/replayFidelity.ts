@@ -7,6 +7,6 @@
  * `scripts/__tests__/replay-fidelity-reader-max-callers.test.ts` pins the two
  * equal.
  */
-const READER_MAX_VERSION = 3;
+const READER_MAX_VERSION = 4;
 
 export const REPLAY_FIDELITY_READER_MAX_QUERY = `replayFidelityReaderMax=${READER_MAX_VERSION}`;

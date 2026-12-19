@@ -13,6 +13,14 @@
  *
  * `combat` stays reserved for E2E-31..45. This file is `combat-pack1`.
  *
+ * Battle turn sequence v4 alternates activations: only the active unit
+ * may act, and GoProne locks that unit's movement. Each row therefore
+ * sends a unit command only while that unit holds the activation, so a
+ * refusal can only come from the rule the row names.
+ *
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-31, E2E-32, E2E-34)
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ *
  * @tags @combat-pack1 @E2E-31 @E2E-32 @E2E-34
  */
 
@@ -28,12 +36,15 @@ import path from 'node:path';
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
 import {
   advancePhase,
+  advanceToHeat,
   deleteIdentities,
   e2eRunId,
   launchOneVersusOne,
   openContextPage,
+  passActivations,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { battleAdvance } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'CombatPack1Host123!';
 const GUEST_PASSWORD = 'CombatPack1Guest123!';
@@ -180,7 +191,6 @@ function newEventDeliveries(
   return numbers;
 }
 
-/** WHAT: roll on an attack Event after a watermark. WHY: viewers must see the server's value. */
 /**
  * WHAT: the initiative rolls (player then opponent) from initiative_rolled
  * events received after a watermark.
@@ -211,27 +221,11 @@ function initiativeRollsSince(
   return rolls;
 }
 
-function attackRollsSince(
-  tap: ISocketTap,
-  afterCount: number,
-): readonly number[] {
-  const rolls: number[] = [];
-  for (const raw of tap.received.slice(afterCount)) {
-    const frame = parseFrame(raw);
-    if (frame?.kind !== 'Event') continue;
-    const event =
-      typeof frame.event === 'object' && frame.event !== null
-        ? (frame.event as Record<string, unknown>)
-        : null;
-    const type = event?.type;
-    if (typeof type !== 'string' || !type.includes('attack')) continue;
-    const payload =
-      typeof event?.payload === 'object' && event.payload !== null
-        ? (event.payload as Record<string, unknown>)
-        : null;
-    if (typeof payload?.roll === 'number') rolls.push(payload.roll);
-  }
-  return rolls;
+/** WHAT: true once the journal holds this command's receipt. WHY: a commit is proven durably, not by a frame. */
+function hasReceipt(matchId: string, commandId: string): boolean {
+  return readStore(matchId).receipts.some(
+    (row) => row.command_id === commandId,
+  );
 }
 
 /** WHAT: 1v1 with both sockets tapped. WHY: inject and observe must share the product sockets. */
@@ -305,6 +299,20 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
   await withMatch(browser, request, async (match) => {
     const hostUnitId = await unitIdOnSide(match.hostPage, 'player');
     const guestUnitId = await unitIdOnSide(match.hostPage, 'opponent');
+    // The launch leaves the host's unit active. Its owned GoProne commits
+    // and locks that unit, which hands the activation to the guest's unit.
+    const hostOwnedId = `combat-e2e31-host-owned-${crypto.randomUUID()}`;
+    match.hostTap.inject(
+      intentFrame(match.matchId, match.hostPlayerId, hostOwnedId, {
+        kind: 'GoProne',
+        unitId: hostUnitId,
+      }),
+    );
+    await expect
+      .poll(() => hasReceipt(match.matchId, hostOwnedId), { timeout: 20_000 })
+      .toBe(true);
+    // The guest's unit is now the active unit, so the host's command on it
+    // is refused for ownership alone, before any append.
     const before = readStore(match.matchId);
     const foreignIntentId = `combat-e2e31-foreign-${crypto.randomUUID()}`;
     match.hostTap.inject(
@@ -318,25 +326,22 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
         timeout: 20_000,
       })
       .toBe(true);
-    expect(readStore(match.matchId).eventCount).toBe(before.eventCount);
-    const ownedId = `combat-e2e31-owned-${crypto.randomUUID()}`;
-    match.hostTap.inject(
-      intentFrame(match.matchId, match.hostPlayerId, ownedId, {
+    const afterForeign = readStore(match.matchId);
+    expect(afterForeign.eventCount).toBe(before.eventCount);
+    expect(afterForeign.receipts).toEqual(before.receipts);
+    // The same command from the owner commits, which also proves the
+    // guest's unit held the activation when the foreign command was refused.
+    const guestOwnedId = `combat-e2e31-guest-owned-${crypto.randomUUID()}`;
+    match.guestTap.inject(
+      intentFrame(match.matchId, match.guestPlayerId, guestOwnedId, {
         kind: 'GoProne',
-        unitId: hostUnitId,
+        unitId: guestUnitId,
       }),
     );
     await expect
-      .poll(
-        () =>
-          readStore(match.matchId).receipts.some(
-            (row) => row.command_id === ownedId,
-          ),
-        {
-          timeout: 20_000,
-        },
-      )
+      .poll(() => hasReceipt(match.matchId, guestOwnedId), { timeout: 20_000 })
       .toBe(true);
+    expect(sawInvalidIntentRefusal(match.guestTap, guestOwnedId)).toBe(false);
     expect(readStore(match.matchId).eventCount).toBeGreaterThan(
       before.eventCount,
     );
@@ -349,22 +354,19 @@ test('E2E-32 two back-to-back intents resolve in one server order on both taps @
 }) => {
   test.setTimeout(180_000);
   await withMatch(browser, request, async (match) => {
-    const hostUnitId = await unitIdOnSide(match.hostPage, 'player');
-    const guestUnitId = await unitIdOnSide(match.guestPage, 'opponent');
+    await advanceToHeat(match.hostPage, match.guestPage);
     const hostWatermark = match.hostTap.received.length;
     const guestWatermark = match.guestTap.received.length;
     const hostCommandId = `combat-e2e32-p1-${crypto.randomUUID()}`;
     const guestCommandId = `combat-e2e32-p2-${crypto.randomUUID()}`;
     match.hostTap.inject(
       intentFrame(match.matchId, match.hostPlayerId, hostCommandId, {
-        kind: 'GoProne',
-        unitId: hostUnitId,
+        kind: 'AdvancePhase',
       }),
     );
     match.guestTap.inject(
       intentFrame(match.matchId, match.guestPlayerId, guestCommandId, {
-        kind: 'GoProne',
-        unitId: guestUnitId,
+        kind: 'AdvancePhase',
       }),
     );
     await expect
@@ -378,19 +380,6 @@ test('E2E-32 two back-to-back intents resolve in one server order on both taps @
         { timeout: 20_000 },
       )
       .toBe(true);
-    let hostPair: readonly number[] = [];
-    let guestPair: readonly number[] = [];
-    await expect
-      .poll(
-        () => {
-          hostPair = newEventDeliveries(match.hostTap, hostWatermark);
-          guestPair = newEventDeliveries(match.guestTap, guestWatermark);
-          return hostPair.length >= 2 && guestPair.length >= 2;
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true);
-    expect(hostPair).toEqual(guestPair);
     const after = readStore(match.matchId);
     const batchA = after.receipts.find(
       (row) => row.command_id === hostCommandId,
@@ -398,17 +387,32 @@ test('E2E-32 two back-to-back intents resolve in one server order on both taps @
     const batchB = after.receipts.find(
       (row) => row.command_id === guestCommandId,
     );
-    if (!batchA || !batchB) throw new Error('Missing concurrent receipts');
-    const first =
-      batchA.first_revision < batchB.first_revision ? batchA : batchB;
-    const second = first === batchA ? batchB : batchA;
-    expect(first.last_revision).toBeLessThan(second.first_revision);
+    if (!batchA || !batchB) throw new Error('Missing back-to-back receipts');
+    const [first, second] = [batchA, batchB].sort(
+      (a, b) => a.first_revision - b.first_revision,
+    );
+    expect(first.last_revision + 1).toBe(second.first_revision);
+    const count = second.last_revision - first.first_revision + 1;
+    expect(count).toBeGreaterThan(2);
     const journal = after.sequences.filter(
       (sequence) =>
         sequence >= first.first_revision && sequence <= second.last_revision,
     );
-    expect(journal[0]).toBe(first.first_revision);
-    expect(journal[journal.length - 1]).toBe(second.last_revision);
+    expect(journal).toEqual(
+      Array.from({ length: count }, (_, i) => first.first_revision + i),
+    );
+    // These two public batches must arrive in full. A two-frame prefix is
+    // too short when the heat batch contains multiple cooling events.
+    for (const page of [match.hostPage, match.guestPage]) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Initiative');
+    }
+    const hostPair = newEventDeliveries(match.hostTap, hostWatermark);
+    const guestPair = newEventDeliveries(match.guestTap, guestWatermark);
+    expect(hostPair).toHaveLength(count);
+    expect(hostPair).toEqual(
+      Array.from({ length: count }, (_, i) => hostPair[0] + i),
+    );
+    expect(hostPair).toEqual(guestPair);
   });
 });
 
@@ -435,18 +439,19 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
       })
       .toBe(true);
     expect(readStore(match.matchId).eventCount).toBe(before.eventCount);
-    // Initiative is the random resolution this row proves. Host-held
-    // AdvancePhase injections still carry a forbidden dice key and must
-    // be refused at the door; the phase then walks through the UI path.
+    // Initiative is the random resolution this row proves. Each phase
+    // first passes its remaining activations through the UI; a host-held
+    // AdvancePhase injection carrying a forbidden dice key must then be
+    // refused at the door before the real phase control is clicked.
     const hostWatermark = match.hostTap.received.length;
     const guestWatermark = match.guestTap.received.length;
     let hostInitiative: readonly number[] = [];
     let guestInitiative: readonly number[] = [];
-    for (let step = 0; step < 8; step += 1) {
-      hostInitiative = initiativeRollsSince(match.hostTap, hostWatermark);
-      guestInitiative = initiativeRollsSince(match.guestTap, guestWatermark);
-      if (hostInitiative.length > 0 && guestInitiative.length > 0) break;
-      const hostControl = match.hostPage.getByTestId('advance-phase-button');
+    let refusedAdvances = 0;
+    for (let step = 0; step < 10; step += 1) {
+      const phase = await match.hostPage.getByTestId('phase-name').innerText();
+      await passActivations(match.hostPage, match.guestPage);
+      const hostControl = battleAdvance(match.hostPage);
       if (
         (await hostControl.count()) === 1 &&
         (await hostControl.isEnabled())
@@ -463,8 +468,13 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
             timeout: 20_000,
           })
           .toBe(true);
+        refusedAdvances += 1;
       }
       await advancePhase(match.guestPage, match.hostPage);
+      if (phase === 'Initiative') break;
+      for (const page of [match.hostPage, match.guestPage]) {
+        await expect(page.getByTestId('phase-name')).not.toHaveText(phase);
+      }
     }
     await expect
       .poll(
@@ -479,6 +489,9 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
         { timeout: 20_000 },
       )
       .toBe(true);
+    // The host held the shared advance control at least once, so the
+    // forbidden-dice injection was really refused rather than skipped.
+    expect(refusedAdvances).toBeGreaterThan(0);
     // One server roll, identical for both viewers, and never the client's.
     expect(hostInitiative).toEqual(guestInitiative);
     expect(hostInitiative).not.toContain(CLIENT_ROLL);

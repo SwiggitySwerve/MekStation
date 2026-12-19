@@ -52,10 +52,20 @@ function other(patch: Partial<IUnitGameState> = {}): IUnitGameState {
 }
 
 function lane(...units: IUnitGameState[]) {
+  return movementLane(false, ...units);
+}
+
+function movementLane(sequencedTurns: boolean, ...units: IUnitGameState[]) {
   const grid = createHexGrid({ radius: 3 });
   for (const [key, cell] of grid.hexes)
     if (cell.coord.q !== 0 || cell.coord.r > 0) grid.hexes.delete(key);
-  return gridWithUnitOccupants(grid, [actor, ...units], actor);
+  return gridWithUnitOccupants(
+    grid,
+    [actor, ...units],
+    actor,
+    undefined,
+    sequencedTurns ? { sequencedTurns: true } : undefined,
+  );
 }
 
 function check(
@@ -260,4 +270,78 @@ it('still permits reaching the occupied search endpoint on a legacy scalar grid,
       capability: cap,
     }).valid,
   ).toBe(false);
+});
+
+/** @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md */
+describe('new battles keep independent ground units in separate hexes', () => {
+  it.each(['Vehicle', 'Infantry', 'ProtoMech'])(
+    'allows crossing a friendly %s, never a shared stop or landing',
+    (unitType) => {
+      const grid = movementLane(true, other({ unitType }));
+      check(grid, near, false);
+      check(grid, near, false, MovementType.Jump);
+      check(grid, far, true);
+      expect(findPath(grid, origin, far)).toEqual([origin, near, far]);
+    },
+  );
+  it('blocks landing or walking on an enemy tank but permits jumping over', () => {
+    const grid = movementLane(
+      true,
+      other({ unitType: 'Vehicle', side: GameSide.Opponent }),
+    );
+    check(grid, near, false);
+    check(grid, near, false, MovementType.Jump);
+    check(grid, far, false);
+    check(grid, far, true, MovementType.Jump);
+  });
+  it('ignores passengers and destroyed units when considering a landing', () => {
+    for (const patch of [{ isPassenger: true }, { destroyed: true }]) {
+      const grid = movementLane(true, other({ unitType: 'Vehicle', ...patch }));
+      check(grid, near, true);
+      check(grid, near, true, MovementType.Jump);
+    }
+  });
+});
+
+it('treats a return to a shared start as a new landing, without blocking a turn in place or an ordinary departure', () => {
+  const shared = other({ unitType: 'Vehicle', position: origin });
+  const grid = movementLane(true, shared);
+  const request = {
+    grid,
+    unit: actor,
+    capability: { walkMP: 12, runMP: 18, jumpMP: 4 },
+    to: origin,
+    facing: Facing.South,
+    movementType: MovementType.Walk,
+  };
+  const loop = [origin, near, origin];
+  expect(validateCommittedMovement({ ...request, path: [origin] }).valid).toBe(
+    true,
+  );
+  expect(
+    validateCommittedMovement({
+      ...request,
+      to: near,
+      facing: Facing.North,
+      path: [origin, near],
+    }).valid,
+  ).toBe(true);
+  expect(
+    validateCommittedMovement({
+      ...request,
+      path: loop,
+      grid: movementLane(false, shared),
+    }).valid,
+  ).toBe(true);
+  expect(validateCommittedMovement({ ...request, path: loop })).toMatchObject({
+    valid: false,
+    reason: 'DestinationOccupied',
+  });
+  expect(
+    validateCommittedMovement({
+      ...request,
+      path: loop,
+      movementType: MovementType.Jump,
+    }),
+  ).toMatchObject({ valid: false, reason: 'DestinationOccupied' });
 });

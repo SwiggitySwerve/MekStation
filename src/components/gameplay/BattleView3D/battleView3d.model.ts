@@ -275,6 +275,8 @@ export interface IToken3D {
   readonly selectionRingColour: string | null;
   readonly targetMark: TargetMark3D | null;
   readonly isSelected: boolean;
+  /** Current activation, independent of selection and target lock. */
+  readonly isActive: boolean;
   /** Fog-limited contacts (hidden / last known) are drawn dimmed. */
   readonly dimmed: boolean;
 }
@@ -321,6 +323,7 @@ function withheldContact3D(
     selectionRingColour: null,
     targetMark: null,
     isSelected: false,
+    isActive: false,
     dimmed: true,
   };
 }
@@ -367,6 +370,7 @@ export function buildTokens3D(
       ),
       targetMark: tokenTargetMark(token),
       isSelected: token.isSelected,
+      isActive: token.isActiveUnit === true && !token.isDestroyed,
       dimmed: false,
     });
   }

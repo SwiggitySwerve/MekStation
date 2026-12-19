@@ -9,9 +9,18 @@ import {
   GameSide,
   GameStatus,
   LockState,
+  type IGameSession,
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  advancePhase,
+  createGameSession,
+  rollInitiative,
+  startGame,
+} from '@/utils/gameplay/gameSessionCore';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import {
   buildGmTacticalCommandIntent,
@@ -146,6 +155,156 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       phase: GamePhase.Movement,
     });
     expect(GM_TACTICAL_PREVIEW_ACTION_ID).toBe('gm-intervention.preview');
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+  it('previews the early window for an adjacent Street Fighter in a new game', () => {
+    const base = startGame(
+      createGameSession(
+        {
+          mapRadius: 6,
+          turnLimit: 10,
+          optionalRules: [],
+          victoryConditions: ['elimination'],
+          seed: 12,
+        },
+        [
+          turnUnit('atlas-1', {
+            side: GameSide.Player,
+            abilities: ['street_fighter'],
+          }),
+          turnUnit('locust-1'),
+        ],
+        { id: 'game-1', sequencedTurns: true },
+      ),
+      GameSide.Player,
+    );
+    const state = makeState();
+    // Both units have finished moving, so the engine would accept the advance.
+    const units = {
+      'atlas-1': {
+        ...base.currentState.units['atlas-1'],
+        position: { q: 0, r: 0 },
+        lockState: LockState.Locked,
+      },
+      'locust-1': {
+        ...base.currentState.units['locust-1'],
+        position: { q: 0, r: 1 },
+        lockState: LockState.Locked,
+      },
+    };
+    const session = {
+      ...base,
+      currentState: { ...base.currentState, phase: GamePhase.Movement, units },
+    };
+    const preview = createGmTacticalCommandPreview({
+      ledger: makeLedger(),
+      state,
+      session,
+      authority: gmAuthority,
+      commandId: 'gm.advance-phase',
+      ctx: makeCtx(),
+    });
+    expect(preview.domainPayload).toMatchObject({
+      correction: { family: 'turn-order', phase: GamePhase.PhysicalAttack },
+    });
+  });
+
+  describe('advance phase in a sequenced battle', () => {
+    // Player rolls 6+6 and the opponent 1+1, so the player wins initiative.
+    const playerWins = () => {
+      const rolls = [6, 6, 1, 1];
+      return () => rolls.shift() ?? 1;
+    };
+    const freshSession = () =>
+      startGame(
+        createGameSession(
+          {
+            mapRadius: 6,
+            turnLimit: 10,
+            optionalRules: [],
+            victoryConditions: ['elimination'],
+            seed: 12,
+          },
+          [turnUnit('player-1'), turnUnit('opfor-1')],
+          { id: 'game-1', sequencedTurns: true },
+        ),
+        GameSide.Player,
+      );
+    const previewFor = (session: IGameSession) =>
+      createGmTacticalCommandPreview({
+        ledger: makeLedger(),
+        state: makeState(),
+        session,
+        authority: gmAuthority,
+        commandId: 'gm.advance-phase',
+        // The dock context may lag the session; the session is authoritative.
+        ctx: makeCtx({ phase: GamePhase.Initiative, activeUnitId: null }),
+      });
+
+    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Winner chooses the alternating order
+    it('previews an initiative roll, not movement, before anyone has rolled', () => {
+      const preview = previewFor(freshSession());
+
+      expect(preview.status).toBe('ready');
+      expect(preview.domainPayload).toMatchObject({
+        correction: { family: 'turn-order', phase: GamePhase.Initiative },
+      });
+      expect(preview.publicEffect?.summary).toBe(
+        'GM preview requested to roll initiative. The phase stays at Initiative until the winning side chooses who acts first.',
+      );
+    });
+
+    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Winner chooses the alternating order
+    it('blocks while the initiative winner has not chosen the order', () => {
+      const rolled = rollInitiative(freshSession(), undefined, playerWins());
+      expect(rolled.currentState.initiativeWinner).toBe(GameSide.Player);
+
+      const preview = previewFor(rolled);
+
+      expect(preview.status).toBe('blocked');
+      expect(preview.reason).toBe(
+        'Initiative is waiting for the player side to choose who acts first. Advance Phase cannot make that choice.',
+      );
+      expect(preview.publicEffect).toBeUndefined();
+      expect(preview.projectedEvents).toEqual([]);
+    });
+
+    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Defer after winning initiative
+    it('previews movement once the winner has chosen the order', () => {
+      const chosen = chooseFirstMover(
+        rollInitiative(freshSession(), undefined, playerWins()),
+        GameSide.Player,
+        GameSide.Opponent,
+      );
+
+      const preview = previewFor(chosen);
+
+      expect(preview.status).toBe('ready');
+      expect(preview.domainPayload).toMatchObject({
+        correction: { family: 'turn-order', phase: GamePhase.Movement },
+      });
+    });
+
+    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Pending commitments
+    it('blocks while an alternating activation is pending', () => {
+      const moving = advancePhase(
+        chooseFirstMover(
+          rollInitiative(freshSession(), undefined, playerWins()),
+          GameSide.Player,
+          GameSide.Opponent,
+        ),
+      );
+      expect(moving.currentState.phase).toBe(GamePhase.Movement);
+
+      const preview = previewFor(moving);
+
+      expect(preview.status).toBe('blocked');
+      expect(preview.reason).toBe(
+        'Unit activations are pending: opfor-1 must move or pass before the phase can advance.',
+      );
+      expect(preview.projectedEvents).toEqual([]);
+    });
   });
 
   it('creates authorized combat previews through the cascade pipeline', () => {

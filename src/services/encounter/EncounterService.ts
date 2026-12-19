@@ -420,7 +420,7 @@ export class EncounterService {
           }
         : config,
       recordedUnits,
-      { id: matchId, encounterMeta },
+      { id: matchId, encounterMeta, sequencedTurns: true },
     );
     return this.repository.linkGameSession(id, session.id, {}, session.events);
   };

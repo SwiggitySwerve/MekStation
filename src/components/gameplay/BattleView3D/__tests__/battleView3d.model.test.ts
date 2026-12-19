@@ -173,6 +173,27 @@ describe('buildTokens3D', () => {
     expect(opponent.bodyColour).toBe(HEX_COLORS.opponentToken);
   });
 
+  /** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
+  it('carries the active unit and visible heading into Orbit without making it a target', () => {
+    const [actor, idle, wreck] = buildTokens3D(
+      [
+        token({
+          unitId: 'actor',
+          isActiveUnit: true,
+          facing: Facing.Northeast,
+        }),
+        token({ unitId: 'idle' }),
+        token({ unitId: 'wreck', isActiveUnit: true, isDestroyed: true }),
+      ],
+      board,
+    );
+    expect(actor.isActive).toBe(true);
+    expect(actor.rotationY).toBeCloseTo(-Math.PI / 3);
+    expect(actor.targetMark).toBeNull();
+    expect(idle.isActive).toBe(false);
+    expect(wreck.isActive).toBe(false);
+  });
+
   it('gives untargeted units no ring; side is carried by the body', () => {
     const [player, opponent] = buildTokens3D(
       [token({ unitId: 'p' }), token({ unitId: 'o', side: GameSide.Opponent })],
@@ -321,6 +342,7 @@ describe('buildTokens3D', () => {
       position: { q: 2, r: 0 },
       facing: Facing.South,
       weightClass: WeightClass.ASSAULT,
+      isActiveUnit: true,
       isSelected: true,
       isValidTarget: true,
       isActiveTarget: true,
@@ -331,6 +353,8 @@ describe('buildTokens3D', () => {
       board,
     );
     expect(visible.name).toBe('Secret Atlas');
+    expect(visible.isActive).toBe(true);
+    expect(contact.isActive).toBe(false);
     expect(visible.shape).toBe('mech');
     expect(contact.unitId).toBe('c');
     expect(contact.hex).toEqual({ q: 1, r: 1 });

@@ -23,6 +23,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -116,6 +117,61 @@ const isQueuedPsr = (event: IGameEvent): boolean =>
     PSRTrigger.SwampUnstuck;
 
 describe('GameEngine.runToCompletion End-phase PSR drain', () => {
+  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+  it('resolves queued checks before the last alternating round ends', () => {
+    const opponent = adapted('opponent', GameSide.Opponent);
+    const player = adapted('player', GameSide.Player);
+    const host = new GameEngine({
+      seed: 42,
+      turnLimit: 1,
+      mapRadius: 3,
+      sequencedTurns: true,
+    }).createInteractiveSession(
+      [player],
+      [opponent],
+      [gameUnit(player.id, player.side), gameUnit(opponent.id, opponent.side)],
+      {},
+      { id: 'final-round-check' },
+    );
+    host.advancePhase();
+    host.advancePhase(GameSide.Player);
+    for (const phase of [GamePhase.Movement, GamePhase.WeaponAttack]) {
+      expect(host.getState().phase).toBe(phase);
+      host.passActivation(player.id);
+      host.passActivation(opponent.id);
+      if (phase === GamePhase.WeaponAttack) {
+        // A known 20-point impact removes any dependence on the bot's target
+        // selection or hit roll. The engine owns the resulting PSR and die.
+        host.appendEvent(
+          createDamageAppliedEvent({
+            gameId: host.getSession().id,
+            sequence: host.getSession().events.length,
+            turn: 1,
+            unitId: opponent.id,
+            location: 'center_torso',
+            damage: 20,
+            armorRemaining: 11,
+            structureRemaining: 21,
+            locationDestroyed: false,
+          }),
+        );
+      }
+      host.advancePhase();
+    }
+    expect(host.getState().units[opponent.id].pendingPSRs).toHaveLength(1);
+    host.advancePhase(); // physical to heat
+    host.advancePhase(); // heat through the final end checks
+    const game = host.getSession();
+    const rolls = game.events.filter(isQueuedPsr);
+    expect(rolls.map((e) => e.type)).toEqual([
+      GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
+    ]);
+    expect(rolls[1].phase).toBe(GamePhase.End);
+    expect(game.currentState.units[opponent.id].pendingPSRs ?? []).toEqual([]);
+    expect(game.events.at(-1)?.type).toBe(GameEventType.GameEnded);
+  });
+
   it('T-D1 resolves every queued PSR in its own turn, at the End phase', () => {
     let queued = 0;
     // Retain both original runs. The small board also puts the one-hex

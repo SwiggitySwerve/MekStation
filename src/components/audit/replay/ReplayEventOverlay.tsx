@@ -2,7 +2,7 @@
  * ReplayEventOverlay Component
  * Floating card showing current event details during replay.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React from 'react';
@@ -15,12 +15,14 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { type IBaseEvent, EventCategory } from '@/types/events';
+import { isHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 // =============================================================================
 // Types
 // =============================================================================
 
 export type OverlayPosition =
+  | 'inline'
   | 'top-left'
   | 'top-right'
   | 'bottom-left'
@@ -29,8 +31,10 @@ export type OverlayPosition =
 export interface ReplayEventOverlayProps {
   /** Current event to display (null if no event selected) */
   event: IBaseEvent | null;
-  /** Sequence number display */
-  sequenceNumber?: number;
+  /** A viewer-safe description from the recording at the current cursor. */
+  description?: string;
+  /** Zero-based position in this viewer's event list. */
+  eventIndex?: number;
   /** Total events in replay */
   totalEvents?: number;
   /** Position of the overlay */
@@ -40,6 +44,7 @@ export interface ReplayEventOverlayProps {
 }
 
 const positionClassByPosition: Record<OverlayPosition, string> = {
+  inline: 'min-w-0 w-full break-words',
   'bottom-left': 'bottom-4 left-4',
   'bottom-right': 'bottom-4 right-4',
   'top-left': 'top-4 left-4',
@@ -201,6 +206,8 @@ function formatPayloadSummaryValue(value: unknown): string | null {
     return `[${value.length} items]`;
   }
 
+  if (isHexCoordinate(value)) return `(${value.q}, ${value.r})`;
+
   if (typeof value === 'object') {
     return '{...}';
   }
@@ -240,7 +247,8 @@ function generatePayloadSummary(
  * Get position classes for overlay.
  */
 function getPositionClasses(position: OverlayPosition): string {
-  return positionClassByPosition[position];
+  const placement = positionClassByPosition[position];
+  return position === 'inline' ? placement : 'absolute ' + placement;
 }
 
 // =============================================================================
@@ -249,7 +257,8 @@ function getPositionClasses(position: OverlayPosition): string {
 
 export function ReplayEventOverlay({
   event,
-  sequenceNumber,
+  description,
+  eventIndex,
   totalEvents,
   position = 'top-right',
   className = '',
@@ -257,10 +266,14 @@ export function ReplayEventOverlay({
   // Don't render if no event
   if (!event) {
     return (
-      <div className={`absolute ${getPositionClasses(position)} ${className}`}>
+      <div className={`${getPositionClasses(position)} ${className}`}>
         <Card
           variant="dark"
-          className="border-border-theme/50 w-72 backdrop-blur-md"
+          className={
+            position === 'inline'
+              ? 'w-full'
+              : 'border-border-theme/50 w-72 backdrop-blur-md'
+          }
         >
           <div className="text-text-theme-muted flex items-center justify-center py-6">
             <span className="text-sm">No event selected</span>
@@ -272,13 +285,19 @@ export function ReplayEventOverlay({
 
   const config =
     CATEGORY_CONFIG[event.category] || CATEGORY_CONFIG[EventCategory.Meta];
-  const payloadSummary = generatePayloadSummary(event.payload);
+  const payloadSummary = description
+    ? []
+    : generatePayloadSummary(event.payload);
 
   return (
-    <div className={`absolute ${getPositionClasses(position)} ${className}`}>
+    <div className={`${getPositionClasses(position)} ${className}`}>
       <Card
         variant="dark"
-        className="border-border-theme/50 animate-in fade-in slide-in-from-top-2 w-80 shadow-2xl backdrop-blur-md duration-200"
+        className={
+          position === 'inline'
+            ? 'border-border-theme/50 w-full p-3!'
+            : 'border-border-theme/50 animate-in fade-in slide-in-from-top-2 w-80 shadow-2xl backdrop-blur-md duration-200'
+        }
       >
         {/* Header */}
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -295,12 +314,12 @@ export function ReplayEventOverlay({
             </div>
           </div>
 
-          {/* Sequence Counter */}
-          {sequenceNumber !== undefined && totalEvents !== undefined && (
+          {/* The recording's original sequence is shown separately below. */}
+          {eventIndex !== undefined && totalEvents !== undefined && (
             <div className="flex-shrink-0 text-right">
               <div className="text-text-theme-muted text-xs">Event</div>
               <div className="text-text-theme-primary font-mono text-sm font-semibold">
-                {sequenceNumber + 1}
+                {eventIndex + 1}
                 <span className="text-text-theme-muted font-normal">
                   {' '}
                   / {totalEvents}
@@ -311,7 +330,9 @@ export function ReplayEventOverlay({
         </div>
 
         {/* Event Type */}
-        <h3 className="text-text-theme-primary mb-1 truncate text-lg font-semibold">
+        <h3
+          className={`text-text-theme-primary mb-1 font-semibold ${position === 'inline' ? 'text-base break-words' : 'truncate text-lg'}`}
+        >
           {formatAuditEventType(event.type)}
         </h3>
 
@@ -320,7 +341,11 @@ export function ReplayEventOverlay({
           {formatAuditTimestamp(event.timestamp, { includeSeconds: true })}
         </p>
 
-        {/* Payload Summary */}
+        {description && (
+          <p className="border-border-theme-subtle/30 text-text-theme-primary border-t pt-3 text-sm leading-relaxed text-balance break-words">
+            {description}
+          </p>
+        )}
         {payloadSummary.length > 0 && (
           <div className="border-border-theme-subtle/30 space-y-1.5 border-t pt-3">
             {payloadSummary.map(({ key, value }) => (

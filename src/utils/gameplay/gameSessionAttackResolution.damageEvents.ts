@@ -295,9 +295,12 @@ export function emitDamagePsrEvents(input: {
 
 export function emitPilotAndDestructionEvents(input: {
   readonly session: IGameSession;
+  readonly phase?: GamePhase;
   readonly damageResult: AttackDamageResult;
   readonly turn: number;
   readonly targetId: string;
+  /** Version-4 physical damage also records VDNI feedback rolled by `resolveDamage`. */
+  readonly includeNeuralFeedback?: boolean;
 }): IGameSession {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
@@ -309,7 +312,7 @@ export function emitPilotAndDestructionEvents(input: {
         currentSession.id,
         currentSession.events.length,
         input.turn,
-        GamePhase.WeaponAttack,
+        input.phase ?? GamePhase.WeaponAttack,
         input.targetId,
         pilotDamage.woundsInflicted,
         pilotDamage.totalWounds,
@@ -329,10 +332,35 @@ export function emitPilotAndDestructionEvents(input: {
     );
   }
 
+  const neuralFeedback = input.damageResult.neuralFeedbackPilotDamage;
+  if (input.includeNeuralFeedback === true && neuralFeedback) {
+    currentSession = appendEvent(
+      currentSession,
+      createPilotHitEvent(
+        currentSession.id,
+        currentSession.events.length,
+        input.turn,
+        input.phase ?? GamePhase.WeaponAttack,
+        input.targetId,
+        neuralFeedback.woundsInflicted,
+        neuralFeedback.totalWounds,
+        'neural_feedback',
+        neuralFeedback.consciousnessCheckRequired,
+        neuralFeedback.conscious,
+        {
+          edgeReroll: neuralFeedback.edgeReroll,
+          edgeSuperseded: neuralFeedback.edgeSuperseded,
+          edgeTrigger: neuralFeedback.edgeTrigger,
+          edgePointsRemaining: neuralFeedback.edgePointsRemaining,
+        },
+      ),
+    );
+  }
+
   if (input.damageResult.result.unitDestroyed) {
     currentSession = appendUnitDestroyedEvent(currentSession, {
       turn: input.turn,
-      phase: GamePhase.WeaponAttack,
+      phase: input.phase ?? GamePhase.WeaponAttack,
       unitId: input.targetId,
       cause:
         (input.damageResult.result

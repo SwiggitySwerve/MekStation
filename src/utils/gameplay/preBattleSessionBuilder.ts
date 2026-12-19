@@ -264,6 +264,7 @@ export function buildFromSkirmishConfig(
   };
 
   return createGameSession(gameConfig, [...playerUnits, ...opponentUnits], {
+    sequencedTurns: true,
     minefields: config.minefields,
     ...(opening ? { hexTerrain: seedHexTerrainFromGrid(opening.grid) } : {}),
   });

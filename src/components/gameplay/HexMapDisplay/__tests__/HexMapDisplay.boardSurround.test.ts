@@ -1,3 +1,6 @@
+/**
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
 import type { IHexTerrain, MapIsometricRotationStep } from '@/types/gameplay';
 
 import { HEX_HEIGHT, HEX_SIZE, pixelToHex } from '@/constants/hexMap';
@@ -10,6 +13,7 @@ import {
   boardBoundaryLoops,
   boardSurroundCells,
   boardSurroundCoverRect,
+  boardSurroundHexPath,
   boardSurroundTile,
 } from '../HexMapDisplay.boardSurround';
 import { projectMapPoint } from '../projection';
@@ -227,4 +231,31 @@ describe('boardSurroundCoverRect', () => {
       }
     },
   );
+});
+
+describe('boardSurroundHexPath', () => {
+  const centers: readonly (readonly [number, number])[] = [
+    [0, 0],
+    [720, 0],
+    [-440, -495.3],
+  ];
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('serializes identically when server and browser trig differ by the last bit', () => {
+    const exact = centers.map(([x, y]) => boardSurroundHexPath(x, y));
+    const cos = Math.cos;
+    const sin = Math.sin;
+    const nudge = (value: number): number => value * (1 + Number.EPSILON);
+    jest.spyOn(Math, 'cos').mockImplementation((a) => nudge(cos(a)));
+    jest.spyOn(Math, 'sin').mockImplementation((a) => nudge(sin(a)));
+    const drifted = centers.map(([x, y]) => boardSurroundHexPath(x, y));
+    expect(drifted).toEqual(exact);
+  });
+
+  it('writes the flat-top corners at two decimals with no exponent residue', () => {
+    expect(boardSurroundHexPath(720, 0)).toBe(
+      'M760,0L740,34.64L700,34.64L680,0L700,-34.64L740,-34.64Z',
+    );
+  });
 });

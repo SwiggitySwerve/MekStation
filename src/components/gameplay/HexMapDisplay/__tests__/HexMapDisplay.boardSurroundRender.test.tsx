@@ -1,3 +1,6 @@
+/**
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -89,6 +92,17 @@ describe.each(['topDown', 'isometric2d'] as const)(
       expect(screen.getByTestId('hex-map-container').className).not.toMatch(
         /bg-slate-100/,
       );
+    });
+
+    it('serializes surround paths at fixed precision so SSR hydration matches', () => {
+      renderMap();
+      const paths = Array.from(
+        screen.getByTestId('board-surround').querySelectorAll('path'),
+      ).map((p) => p.getAttribute('d') ?? '');
+      expect(paths.length).toBeGreaterThan(8);
+      for (const d of paths) {
+        expect(d).not.toMatch(/\d\.\d{3}|e[-+]\d/);
+      }
     });
 
     it('traces a rim and brass edge around the outer hex sides', () => {

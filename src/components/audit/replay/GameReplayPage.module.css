@@ -1,0 +1,26 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+dialog.details {
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  width: min(100vw, 24rem);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+}
+
+dialog.details::backdrop {
+  background: rgb(0 0 0 / 18%);
+}
+
+@media (orientation: landscape) {
+  dialog.details {
+    width: min(50vw, 22rem);
+  }
+}

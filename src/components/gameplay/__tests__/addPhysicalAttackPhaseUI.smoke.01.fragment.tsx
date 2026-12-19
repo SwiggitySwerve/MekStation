@@ -7,7 +7,7 @@ const {
   GamePhase,
   GameSide,
   MovementType,
-  PhysicalAttackForecastModal,
+  PhysicalAttackPreview,
   PhysicalAttackTypePicker,
   React,
   buildAttackInput,

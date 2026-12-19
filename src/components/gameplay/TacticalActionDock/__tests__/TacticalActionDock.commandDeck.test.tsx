@@ -206,6 +206,80 @@ describe('describeDockInstruction', () => {
     ).toBe('Select a unit to move.');
   });
 
+  // Live sequenced play: the rail's advance reads `Lock movement` /
+  // `Lock shooting`, not End Phase, and declared shots only resolve when
+  // shooting locks, so the dock names the rail's action and says why.
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  describe('sequenced phase completion', () => {
+    const done = (phase: GamePhase, phaseAdvanceLabel?: string) =>
+      describeDockInstruction({
+        phase,
+        interactivePhase: InteractivePhase.SelectUnit,
+        canAct: true,
+        activeUnitId: null,
+        targetUnitId: null,
+        pendingUnitCount: 0,
+        phaseAdvanceLabel,
+      });
+
+    it('names Lock movement once every unit has moved', () => {
+      expect(done(GamePhase.Movement, 'Lock movement')).toBe(
+        'All units have moved. Lock movement to continue.',
+      );
+    });
+
+    it('teaches that declared shots resolve together at Lock shooting', () => {
+      expect(done(GamePhase.WeaponAttack, 'Lock shooting')).toBe(
+        'All shots are declared. Lock shooting to resolve them together.',
+      );
+    });
+
+    it('names the melee advance the rail shows', () => {
+      expect(done(GamePhase.PhysicalAttack, 'Resolve early melee')).toBe(
+        'All units have acted. Resolve early melee to continue.',
+      );
+    });
+
+    it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
+      'never says End Phase in sequenced %s',
+      (phase) => {
+        expect(done(phase, 'Lock movement')).not.toMatch(/end the phase/i);
+      },
+    );
+
+    it('keeps the End Phase copy when unsequenced', () => {
+      expect(done(GamePhase.Movement)).toBe(
+        'All units have moved. End the phase to continue.',
+      );
+    });
+
+    it('keeps the selection prompt while sequenced units are pending', () => {
+      expect(
+        describeDockInstruction({
+          phase: GamePhase.Movement,
+          canAct: true,
+          activeUnitId: null,
+          targetUnitId: null,
+          pendingUnitCount: 1,
+          phaseAdvanceLabel: 'Lock movement',
+        }),
+      ).toBe('Select a unit to move.');
+    });
+
+    it('waits for the turn when not in control', () => {
+      expect(
+        describeDockInstruction({
+          phase: GamePhase.WeaponAttack,
+          canAct: false,
+          activeUnitId: null,
+          targetUnitId: null,
+          pendingUnitCount: 0,
+          phaseAdvanceLabel: 'Lock shooting',
+        }),
+      ).toBe('Waiting for your turn.');
+    });
+  });
+
   it('does not offer End Phase off-turn even with no pending units', () => {
     expect(
       describeDockInstruction({

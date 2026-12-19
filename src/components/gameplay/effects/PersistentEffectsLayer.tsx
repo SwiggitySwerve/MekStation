@@ -1,3 +1,4 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React, { useMemo } from 'react';
 
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
@@ -29,6 +30,8 @@ export interface PersistentEffectsLayerProps {
   readonly tokens: readonly IUnitToken[];
   readonly events?: readonly IGameEvent[];
   readonly prefersReducedMotion?: boolean;
+  /** Shot traces paint above debris and below the readable wreck labels. */
+  readonly children?: React.ReactNode;
 }
 
 interface UnitPersistentEffectState {
@@ -44,6 +47,7 @@ export function PersistentEffectsLayer({
   tokens,
   events = [],
   prefersReducedMotion,
+  children,
 }: PersistentEffectsLayerProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
@@ -54,61 +58,68 @@ export function PersistentEffectsLayer({
     [events, hexCenter, tokens],
   );
 
-  if (effectStates.length === 0) return null;
-
   return (
-    <g
-      data-testid="persistent-effects-layer"
-      // add-damage-feedback-effects task 7.3 chose the delta-spec path:
-      // selected/target rings remain token-local, so this layer documents
-      // the actual map order instead of pretending it is split inside tokens.
-      data-layer-position="above-token-layer-below-attack-effects"
-      pointerEvents="none"
-    >
-      <DamageEffectDefinitions prefersReducedMotion={reducedMotion} />
-      {effectStates.map((state) =>
-        state.destroyed ? (
-          <React.Fragment key={state.token.unitId}>
-            <WreckMarker token={state.token} x={state.x} y={state.y} />
-            <SmokePuff
-              unitId={state.token.unitId}
-              location="wreck"
-              variant="wreck"
-              x={state.x}
-              y={state.y}
-              prefersReducedMotion={reducedMotion}
-            />
-            <DebrisCloud
-              unitId={state.token.unitId}
-              events={events}
-              x={state.x}
-              y={state.y}
-              prefersReducedMotion={reducedMotion}
-            />
-          </React.Fragment>
-        ) : (
-          <React.Fragment key={state.token.unitId}>
-            {state.smokeLocations.map((location) => (
-              <SmokePuff
-                key={`${state.token.unitId}-${location}`}
-                unitId={state.token.unitId}
-                location={location}
-                x={state.x}
-                y={state.y}
-                prefersReducedMotion={reducedMotion}
-              />
-            ))}
-            <EngineFire
-              unitId={state.token.unitId}
-              engineCritCount={state.engineCritCount}
-              x={state.x}
-              y={state.y}
-              prefersReducedMotion={reducedMotion}
-            />
-          </React.Fragment>
-        ),
+    <>
+      {effectStates.length > 0 && (
+        <g
+          data-testid="persistent-effects-layer"
+          // add-damage-feedback-effects task 7.3 chose the delta-spec path:
+          // selected/target rings remain token-local, so this layer documents
+          // the actual map order instead of pretending it is split inside tokens.
+          data-layer-position="above-token-layer-below-attack-effects"
+          pointerEvents="none"
+        >
+          <DamageEffectDefinitions prefersReducedMotion={reducedMotion} />
+          {effectStates.map((state) =>
+            state.destroyed ? (
+              <React.Fragment key={state.token.unitId}>
+                <WreckMarker token={state.token} x={state.x} y={state.y} />
+                <SmokePuff
+                  unitId={state.token.unitId}
+                  location="wreck"
+                  variant="wreck"
+                  x={state.x}
+                  y={state.y}
+                  prefersReducedMotion={reducedMotion}
+                />
+                <DebrisCloud
+                  unitId={state.token.unitId}
+                  events={events}
+                  x={state.x}
+                  y={state.y}
+                  prefersReducedMotion={reducedMotion}
+                />
+              </React.Fragment>
+            ) : (
+              <React.Fragment key={state.token.unitId}>
+                {state.smokeLocations.map((location) => (
+                  <SmokePuff
+                    key={`${state.token.unitId}-${location}`}
+                    unitId={state.token.unitId}
+                    location={location}
+                    x={state.x}
+                    y={state.y}
+                    prefersReducedMotion={reducedMotion}
+                  />
+                ))}
+                <EngineFire
+                  unitId={state.token.unitId}
+                  engineCritCount={state.engineCritCount}
+                  x={state.x}
+                  y={state.y}
+                  prefersReducedMotion={reducedMotion}
+                />
+              </React.Fragment>
+            ),
+          )}
+        </g>
       )}
-    </g>
+      {children}
+      {effectStates.map(
+        (state) =>
+          state.destroyed && <WreckBadge key={state.token.unitId} {...state} />,
+      )}
+    </>
   );
 }
 
@@ -265,7 +276,6 @@ function WreckMarker({
   readonly y: number;
 }): React.ReactElement {
   const unitToken = toDomToken(token.unitId);
-  const wreckAnchor = effectAnchorForLocation('wreck');
   const archetype = resolveWreckArchetype(token);
 
   return (
@@ -284,6 +294,33 @@ function WreckMarker({
         stroke="#111827"
         strokeWidth={2}
         opacity={0.5}
+      />
+    </g>
+  );
+}
+
+function WreckBadge({
+  token,
+  x,
+  y,
+}: UnitPersistentEffectState): React.ReactElement {
+  const unitToken = toDomToken(token.unitId);
+  const wreckAnchor = effectAnchorForLocation('wreck');
+  return (
+    <g
+      aria-hidden="true"
+      pointerEvents="none"
+      transform={`translate(${x}, ${y})`}
+    >
+      <rect
+        data-testid={`wreck-badge-backing-${unitToken}`}
+        x={wreckAnchor.x - 21}
+        y={wreckAnchor.y - 3}
+        width={42}
+        height={13}
+        rx={3}
+        fill="#111827"
+        fillOpacity={0.94}
       />
       <text
         data-testid={`wreck-badge-${unitToken}`}

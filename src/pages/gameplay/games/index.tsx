@@ -3,7 +3,7 @@ import type { GetServerSideProps } from 'next';
  * Games List Page
  * Browse active and completed game sessions.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { MouseEvent } from 'react';
 
@@ -252,13 +252,22 @@ export default function GamesListPage({
       subtitle="Active and completed game sessions"
       maxWidth="wide"
       headerContent={
-        <Button
-          variant="primary"
-          onClick={handleNewGame}
-          data-testid="new-game-btn"
-        >
-          New Game (Demo)
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/gameplay/games/demo/replay"
+            prefetch={false}
+            className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium focus-visible:ring-2"
+          >
+            Watch demo replay
+          </Link>
+          <Button
+            variant="primary"
+            onClick={handleNewGame}
+            data-testid="new-game-btn"
+          >
+            New Game (Demo)
+          </Button>
+        </div>
       }
     >
       <section className="border-border-theme-subtle bg-surface-deep mb-6 rounded-lg border p-4">

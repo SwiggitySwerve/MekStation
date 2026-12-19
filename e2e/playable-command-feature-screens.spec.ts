@@ -13,13 +13,20 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import {
+  beginPlayerMovement,
+  plotGroundRoute,
+  readBattleDraft,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
+import {
+  battleMenu,
+  closeBattlePanel,
+  expectBattleRoot,
+  openBattleDetails,
+  openOrders,
+} from './helpers/sharedBattle';
 import { assertNoMekStationLoading } from './helpers/wait';
-
-interface HexCoord {
-  readonly q: number;
-  readonly r: number;
-}
 
 interface EvidenceScreen {
   readonly file: string;
@@ -530,229 +537,118 @@ async function captureGmLedgerScreens(
   }
 }
 
-async function normalizeToPlayerMovementPhase(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const stores = window.__ZUSTAND_STORES__;
-    const gameplay = stores?.gameplay as
-      | {
-          getState: () => {
-            interactiveSession?: {
-              advancePhase: () => void;
-              getSession: () => {
-                id: string;
-                events: readonly unknown[];
-                currentState: {
-                  phase: string;
-                  units: Record<
-                    string,
-                    {
-                      id: string;
-                      side: string;
-                      destroyed?: boolean;
-                      position: HexCoord;
-                    }
-                  >;
-                };
-              };
-            } | null;
-            ui?: Record<string, unknown>;
-          };
-          setState: (state: Record<string, unknown>) => void;
-        }
-      | undefined;
-
-    if (!gameplay) throw new Error('Gameplay store not exposed');
-    const interactiveSession = gameplay.getState().interactiveSession;
-    if (!interactiveSession) throw new Error('Interactive session missing');
-
-    for (let index = 0; index < 8; index += 1) {
-      if (interactiveSession.getSession().currentState.phase === 'movement') {
-        break;
-      }
-      interactiveSession.advancePhase();
-    }
-
-    const session = interactiveSession.getSession();
-    if (session.currentState.phase !== 'movement') {
-      throw new Error(
-        `Expected movement phase, found ${session.currentState.phase}`,
-      );
-    }
-
-    const normalizedSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        firstMover: 'player',
-        activationIndex: 0,
-      },
-    };
-    (interactiveSession as { session?: typeof normalizedSession }).session =
-      normalizedSession;
-
-    const previousUi = gameplay.getState().ui ?? {};
-    gameplay.setState({
-      session: normalizedSession,
-      interactivePhase: 'select_unit',
-      plannedMovement: null,
-      validMovementHexes: [],
-      ui: {
-        ...previousUi,
-        selectedUnitId: null,
-        targetUnitId: null,
-        queuedWeaponIds: [],
-      },
-    });
-  });
-}
-
-async function selectActiveUnitForMovement(page: Page): Promise<void> {
-  const activeRailUnit = page
-    .locator('[data-testid^="rail-unit-"][aria-current="true"]')
-    .first();
-  await expect(activeRailUnit).toBeVisible({ timeout: 20_000 });
-  const railTestId = await activeRailUnit.getAttribute('data-testid');
-  const unitId = railTestId?.replace(/^rail-unit-/, '');
-  if (!unitId) throw new Error('Active rail unit did not expose a unit id');
-  await activeRailUnit.click({ force: true });
-
-  const selected = await page
-    .waitForFunction(
-      (selectedUnitId) => {
-        const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-          | {
-              getState: () => {
-                ui: { selectedUnitId: string | null };
-              };
-            }
-          | undefined;
-        const state = gameplay?.getState();
-        return (
-          state?.ui.selectedUnitId === selectedUnitId &&
-          document.querySelectorAll(
-            '[data-testid^="hex-"][data-reachable="true"]',
-          ).length > 0
-        );
-      },
-      unitId,
-      { timeout: 3_000 },
-    )
-    .then(
-      () => true,
-      () => false,
-    );
-
-  if (!selected) {
-    await page.evaluate((selectedUnitId) => {
-      const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-        | {
-            getState: () => {
-              selectUnitForMovement?: (unitId: string) => void;
-            };
-          }
-        | undefined;
-      gameplay?.getState().selectUnitForMovement?.(selectedUnitId);
-    }, unitId);
-  }
-
-  await page.waitForFunction(
-    (selectedUnitId) => {
-      const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-        | {
-            getState: () => {
-              ui: { selectedUnitId: string | null };
-            };
-          }
-        | undefined;
-      const state = gameplay?.getState();
-      return (
-        state?.ui.selectedUnitId === selectedUnitId &&
-        document.querySelectorAll(
-          '[data-testid^="hex-"][data-reachable="true"]',
-        ).length > 0
-      );
-    },
-    unitId,
-    { timeout: 20_000 },
-  );
-}
-
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 async function captureTacticalCommandScreen(
   page: Page,
   manifestScreens: EvidenceScreen[],
 ): Promise<void> {
   await startInteractiveQuickSkirmish(page);
   await assertNoMekStationLoading(page);
-  await normalizeToPlayerMovementPhase(page);
+  await beginPlayerMovement(page);
   await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
-  await selectActiveUnitForMovement(page);
+  await expectBattleRoot(page);
+  const draft = await readBattleDraft(page);
+  expect(draft.actor).toBeTruthy();
+  expect(draft.items).toHaveLength(0);
   await expect(page.getByTestId('map-panel')).toHaveAttribute(
     'data-map-panel-width',
-    '74',
+    '100',
   );
-  // Single Movement Authority (`tactical-movement-intent-composer`): the dock
-  // no longer renders movement-verb buttons; the Movement Intent Composer is the
-  // SOLE interactive movement-composition surface, and the in-map MP legend /
-  // mode readout is non-interactive. Re-anchored from the removed Walk/Run/Jump
-  // mode buttons to the composer's posture palette / cost ledger / budget
-  // resolver so the evidence exercises the intent-first flow, not mode buttons.
-  await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
-  await expect(page.getByTestId('movement-posture-palette')).toBeVisible();
-  await expect(page.getByTestId('movement-cost-ledger')).toBeVisible();
-  await expect(page.getByTestId('movement-budget-resolver')).toBeVisible();
-  // Before the first order, the only immediately available commit is a hold.
-  await expect(page.getByTestId('movement-lock-in-btn')).toHaveText(
-    'Hold position',
+  await expect
+    .poll(() => page.getByTestId('hex-map-container').boundingBox())
+    .toEqual({
+      x: 0,
+      y: 0,
+      ...page.viewportSize(),
+    });
+  await expect(page.locator('[data-reachable="true"]').first()).toBeVisible();
+  await expect(page.getByTestId('facing-picker-trigger')).toHaveAccessibleName(
+    /^Turn in place /,
   );
-  // Single Movement Authority also gates off the legacy planning panel while the
-  // composer owns the unit — its mode/MP/heat readouts were a duplicate movement
-  // surface, so the panel (and the mode readout it hosted) is absent, and the
-  // removed dock mode switcher stays gone. The composer's ledger/resolver above
-  // now carry the mode + MP readouts.
-  await expect(page.getByTestId('combat-planning-panel-movement')).toHaveCount(
-    0,
+  for (const retired of [
+    'combat-planning-panel-movement',
+    'movement-mode-readout',
+    'movement-type-switcher',
+    'turn-in-place-toggle',
+    'command-btn-facing.rotate-right',
+    'command-btn-facing.rotate-left',
+    'command-btn-movement.evade',
+  ])
+    await expect(page.getByTestId(retired)).toHaveCount(0);
+
+  const panel = await openOrders(page);
+  const composer = panel.getByTestId('movement-intent-composer');
+  const budgets = panel.getByTestId('movement-budget-resolver');
+  await expect(composer).toHaveAttribute(
+    'data-composer-next-step',
+    'plot-or-stay',
   );
-  await expect(page.getByTestId('movement-mode-readout')).toHaveCount(0);
-  await expect(page.getByTestId('movement-type-switcher')).toHaveCount(0);
-  // The map is driven by the composer's affordable-mode envelopes — reachable
-  // hexes render (the composer owns the map when active).
-  await expect(
-    page.locator('[data-testid^="hex-"][data-reachable="true"]').first(),
-  ).toBeVisible();
-  await expect(page.getByTestId('turn-in-place-toggle')).toBeVisible();
-  await expect(page.getByTestId('command-btn-facing.rotate-right')).toHaveCount(
-    0,
-  );
-  await expect(page.getByTestId('command-btn-facing.rotate-left')).toHaveCount(
-    0,
-  );
-  // Single Movement Authority: posture verbs live ONLY in the composer
-  // palette while it is active — the dock must NOT render an Evade button,
-  // and the palette shows the shared Evade shortcut as a keycap.
-  await expect(page.getByTestId('command-btn-movement.evade')).toHaveCount(0);
-  const evade = page.getByTestId('posture-action-EVADE');
+  await expect(budgets).toBeHidden();
+  const hold = page.getByTestId('movement-lock-in-btn');
+  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toBeEnabled();
+  const more = panel.getByRole('button', { name: 'More movement options' });
+  const posture = panel.getByTestId('movement-posture-palette');
+  const cost = panel.getByTestId('movement-cost-ledger');
+  await expect(posture).toBeHidden();
+  await expect(cost).toBeHidden();
+  await more.click();
+  await panel.getByRole('button', { name: 'Posture', exact: true }).click();
+  const evade = posture.getByTestId('posture-action-EVADE');
   await expect(evade).toHaveAccessibleName(/^Evade, 0 MP/);
-  await expect(evade.locator('kbd')).toHaveText('V');
   await expect(evade).toBeEnabled();
+  await closeBattlePanel(page);
   await page.keyboard.press('v');
-  const drafts = page.getByTestId('movement-cost-ledger-rows').getByRole('row');
+  await expect
+    .poll(async () => (await readBattleDraft(page)).items.length)
+    .toBe(1);
+  await openOrders(page);
+  if (await more.isVisible()) await more.click();
+  await panel
+    .getByRole('button', { name: 'Movement cost', exact: true })
+    .click();
+  await expect(posture).toBeHidden();
+  await expect(cost).toBeVisible();
+  const drafts = cost.getByTestId('movement-cost-ledger-rows').getByRole('row');
   await expect(drafts).toHaveCount(1);
   await expect(drafts).toContainText('Evade');
-  await page.getByRole('button', { name: 'Remove Evade' }).click();
+  await cost.getByRole('button', { name: 'Remove Evade' }).click();
   await expect(drafts).toHaveCount(0);
-  await expect(page.getByTestId('movement-lock-in-btn')).toHaveText(
-    'Hold position',
-  );
-  await expect(page.getByTestId('command-group-utility-danger')).toBeVisible();
-  await expect(page.getByTestId('command-btn-utility.eject')).toHaveAttribute(
+  await panel.getByRole('button', { name: 'Back to movement' }).click();
+  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await closeBattlePanel(page);
+
+  const menu = battleMenu(page);
+  await menu.click();
+  await expect(panel.getByTestId('command-group-utility-danger')).toBeVisible();
+  await expect(panel.getByTestId('command-btn-utility.eject')).toHaveAttribute(
     'data-command-danger',
     'true',
   );
   await expect(page.getByTestId('command-btn-utility.concede')).toHaveCount(0);
-  await expect(page.getByTestId('concede-button')).toBeVisible();
-  await expect(page.getByTestId('tactical-action-dock')).not.toContainText(
+  await expect(panel.getByTestId('concede-button')).toBeVisible();
+  await closeBattlePanel(page);
+  await expect(menu).toBeFocused();
+  await openOrders(page);
+  await expect(hold).toBeEnabled();
+  await expect(panel.getByTestId('tactical-action-dock')).not.toContainText(
     'Interactive:',
   );
+  expect(await readBattleDraft(page)).toEqual(draft);
+  // The speed buttons only appear once the player has a route to price.
+  await closeBattlePanel(page);
+  await plotGroundRoute(page, 'mouse');
+  await openOrders(page);
+  await expect(composer).toBeVisible();
+  await expect(budgets).toBeVisible();
+  const walk = budgets.getByTestId('budget-option-walk');
+  await walk.click();
+  await expect(walk).toHaveAttribute('aria-pressed', 'true');
+  await expect(hold).toBeEnabled();
+  const planned = await readBattleDraft(page);
+  expect(planned.actor).toBe(draft.actor);
+  expect(planned.events).toBe(draft.events);
+  expect(planned.items.length).toBeGreaterThan(0);
   await captureEvidence(page, manifestScreens, {
     file: '09-tactical-command-map-movement.png',
     readyLocator: page.getByTestId('tactical-action-dock'),
@@ -768,6 +664,8 @@ async function captureNetworkedCommandScreens(
   await page.goto('/e2e/networked-command-proof');
   await assertNoMekStationLoading(page);
   await page.getByTestId('network-proof-reset').click();
+  await expectBattleRoot(page);
+  await openBattleDetails(page, 'Match details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
   await page.getByTestId('networked-gm-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
@@ -785,10 +683,15 @@ async function captureNetworkedCommandScreens(
   });
 
   await page.getByTestId('network-proof-role-guest').click();
+  await openBattleDetails(page, 'Match details');
   await expect(
     page.getByTestId('network-command-authority-summary'),
   ).toContainText('Guest public mirror');
   await page.getByTestId('concede-button').click();
+  await expect(page.getByTestId('network-proof-intent-log')).not.toContainText(
+    'pid_guest:concede',
+  );
+  await page.getByTestId('concede-button-confirm').click();
   await expect(page.getByTestId('network-proof-intent-log')).toContainText(
     'pid_guest:concede',
   );

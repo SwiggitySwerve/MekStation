@@ -17,12 +17,17 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
 import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
+import {
+  BattleViewportContext,
+  type IBattleViewportController,
+} from '@/components/common/BattleViewport';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
@@ -66,6 +71,37 @@ let mockSession: IUseMultiplayerSessionResult;
 jest.mock('@/hooks/useMultiplayerSession', () => ({
   useMultiplayerSession: () => mockSession,
 }));
+
+// The planner-capability hook is exercised by its own suite; here only the
+// page's inputs to it and its hand-off to the surface matter.
+const mockCapabilityInputs: Record<string, unknown>[] = [];
+let mockCapabilities: ReadonlyMap<string, unknown> | undefined;
+jest.mock('@/pages-modules/multiplayer/useHostedMovementCapabilities', () => ({
+  useHostedBattleRoster: (input: Record<string, unknown>) => {
+    mockCapabilityInputs.push(input);
+    return mockCapabilities
+      ? {
+          capabilities: mockCapabilities,
+          playerAdapted: [{ id: 'p1', weapons: [] }],
+        }
+      : undefined;
+  },
+}));
+
+const mockSurfaceProps: Record<string, unknown>[] = [];
+jest.mock('@/components/multiplayer/NetworkedGameSurface', () => {
+  const actual = jest.requireActual(
+    '@/components/multiplayer/NetworkedGameSurface',
+  );
+  const { createElement } = jest.requireActual('react');
+  return {
+    ...actual,
+    NetworkedGameSurface: (props: Record<string, unknown>) => {
+      mockSurfaceProps.push(props);
+      return createElement(actual.NetworkedGameSurface, props);
+    },
+  };
+});
 
 jest.mock('@/lib/multiplayer/client/previewGmCombatRewind', () => ({
   previewGmCombatRewind: jest.fn(),
@@ -245,11 +281,69 @@ async function unlockVault(): Promise<void> {
   });
 }
 
+/**
+ * Open a ready live match's Battle menu from the board, as a player would.
+ * The menu panel is mounted at launch but hidden until the button opens it.
+ */
+async function openBattleMenu(): Promise<HTMLElement> {
+  const menu = await screen.findByTestId('networked-menu');
+  expect(menu).toHaveAccessibleName('Battle menu');
+  const side = screen.getByTestId('networked-surface-side');
+  expect(side).not.toBeVisible();
+  fireEvent.click(menu);
+  expect(side).toBeVisible();
+  return side;
+}
+
 // =============================================================================
 // Tests
 // =============================================================================
 
 describe('Multiplayer lobby page — surface swap on status', () => {
+  beforeEach(() => {
+    mockCapabilityInputs.length = 0;
+    mockSurfaceProps.length = 0;
+    mockCapabilities = undefined;
+  });
+
+  it("hands the planner the capabilities derived for this seat's side", async () => {
+    mockCapabilities = new Map([['player-1', { walkMP: 4, runMP: 6 }]]);
+    mockSession = baseSession('active');
+    render(<LobbyPage />);
+    await unlockVault();
+
+    await screen.findByTestId('networked-game-surface');
+    expect(mockSurfaceProps[mockSurfaceProps.length - 1].playerAdapted).toEqual(
+      [{ id: 'p1', weapons: [] }],
+    );
+    expect(
+      mockSurfaceProps[mockSurfaceProps.length - 1].movementCapabilities,
+    ).toBe(mockCapabilities);
+    const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
+    expect(last.session).toBe(mockSession.mirrorSession);
+    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.assigned).toEqual({ kind: 'none' });
+  });
+
+  it('asks for no side when this identity holds no seat', async () => {
+    const active = baseSession('active');
+    mockSession = {
+      ...active,
+      lobbyState: {
+        ...lobbyState('active'),
+        seats: lobbyState('active').seats.map((seat) =>
+          seat.slotId === 'alpha-1' ? { ...seat, occupant: null } : seat,
+        ),
+      },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    await screen.findByTestId('networked-game-surface');
+    const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
+    expect(last.viewer).toBeNull();
+  });
+
   it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {
     mockSession = {
       ...baseSession('lobby'),
@@ -269,6 +363,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
   beforeEach(() => {
+    mockReload.mockClear();
     mockFetch();
     // The page persists the minted identity per room code (umbrella
     // 6.4's cold-reload resume), so a prior test's mint would skip this
@@ -302,7 +397,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     );
     // The prior placeholder routed the player to `/gameplay`; the real
     // surface never does.
-    const links = screen.queryAllByRole('link');
+    const links = screen.queryAllByRole('link', { hidden: true });
     for (const link of links) {
       expect(link).not.toHaveAttribute('href', '/gameplay');
     }
@@ -321,7 +416,9 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    const concede = await screen.findByTestId('concede-button');
+    const side = await openBattleMenu();
+    const concede = within(side).getByTestId('concede-button');
+    expect(concede).toBeVisible();
     expect(concede).toBeDisabled();
     const description = document.getElementById(
       concede.getAttribute('aria-describedby') as string,
@@ -349,6 +446,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       await screen.findByTestId('multiplayer-unavailable-panel'),
     ).toHaveTextContent('Multiplayer unavailable');
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
 
@@ -385,6 +483,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toBe(JSON.stringify({ matchId: 'match-1' }));
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    expect(mockReload).not.toHaveBeenCalled();
   });
 
   it('keeps an unexpired credential on the reconnect path after a transient terminal retry failure', async () => {
@@ -421,6 +521,16 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toContain(validWireToken);
+    const reconnect = screen.getByRole('button', { name: 'Reconnect' });
+    expect(
+      screen.getByRole('link', { name: /back to multiplayer hub/i }),
+    ).toBeVisible();
+    expect(screen.queryByText(/try the invite again/i)).toBeNull();
+    expect(mockReload).not.toHaveBeenCalled();
+    fireEvent.click(reconnect);
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    expect(mockSession.sendGameIntent).not.toHaveBeenCalled();
+    expect(mockSession.sendIntent).not.toHaveBeenCalled();
   });
 
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {
@@ -450,9 +560,11 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    const previewBtn = await screen.findByTestId(
+    const side = await openBattleMenu();
+    const previewBtn = within(side).getByTestId(
       'networked-gm-rewind-preview-btn',
     );
+    expect(previewBtn).toBeVisible();
     expect(previewBtn).toBeEnabled();
     expect(
       screen.queryByTestId('networked-gm-rewind-unavailable'),
@@ -486,6 +598,10 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
+    const side = await openBattleMenu();
+    expect(
+      within(side).queryByTestId('networked-gm-rewind-controls'),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('networked-gm-rewind-controls'),
     ).not.toBeInTheDocument();
@@ -496,7 +612,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    const previewBtn = await screen.findByTestId(
+    const side = await openBattleMenu();
+    const previewBtn = within(side).getByTestId(
       'networked-gm-rewind-preview-btn',
     );
     await act(async () => {
@@ -525,7 +642,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    const previewBtn = await screen.findByTestId(
+    const side = await openBattleMenu();
+    const previewBtn = within(side).getByTestId(
       'networked-gm-rewind-preview-btn',
     );
     await act(async () => {
@@ -563,7 +681,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    const previewBtn = await screen.findByTestId(
+    const side = await openBattleMenu();
+    const previewBtn = within(side).getByTestId(
       'networked-gm-rewind-preview-btn',
     );
     await act(async () => {
@@ -600,5 +719,267 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     );
     expect(src).not.toContain('dedicated multiplayer game UI');
     expect(src).toContain('NetworkedGameSurface');
+  });
+});
+
+describe('Multiplayer lobby page — playing-area width', () => {
+  beforeEach(() => {
+    mockFetch();
+    window.sessionStorage.clear();
+  });
+
+  it('keeps the narrow lobby column before the match starts', async () => {
+    mockSession = baseSession('lobby');
+    render(<LobbyPage />);
+    await unlockVault();
+    const page = await screen.findByTestId('multiplayer-lobby-page');
+    expect(page).toHaveAttribute('data-layout', 'lobby');
+    expect(page.className).toContain('max-w-4xl');
+  });
+
+  it('gives the live match the full width with no column cap', async () => {
+    mockSession = baseSession('active');
+    render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+    const page = screen.getByTestId('multiplayer-lobby-page');
+    expect(page).toHaveAttribute('data-layout', 'match');
+    expect(page.className).not.toMatch(/(^|\s)(\w+:)?max-w-/);
+  });
+});
+
+describe('Multiplayer lobby page — in-match header', () => {
+  const hostedWarning = 'Hosted matches may stop before the battle ends.';
+
+  beforeEach(() => {
+    mockFetch();
+    window.sessionStorage.clear();
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+  it('keeps the full preview warning and plain header before the match', async () => {
+    mockSession = baseSession('lobby');
+    render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('multiplayer-lobby-page');
+    expect(screen.queryByTestId('lobby-match-header')).toBeNull();
+    expect(screen.getByText(hostedWarning)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Back to multiplayer hub' }),
+    ).toHaveAttribute('href', '/multiplayer');
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+  it('moves hub link, preview notice and room code into the Battle menu once live', async () => {
+    mockSession = baseSession('active');
+    render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+
+    // Ordinary play shows the board: no header and no visible warning.
+    // The header is mounted only inside the hidden menu.
+    expect(screen.getAllByTestId('lobby-match-header')).toHaveLength(1);
+    expect(screen.getByTestId('lobby-match-header')).not.toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Back to multiplayer hub' }),
+    ).toBeNull();
+    for (const node of screen.queryAllByText(hostedWarning)) {
+      expect(node).not.toBeVisible();
+    }
+    expect(screen.getByLabelText('Room code ROOM01')).not.toBeVisible();
+
+    const side = await openBattleMenu();
+    const header = within(side).getByTestId('lobby-match-header');
+    expect(header).toBeVisible();
+
+    const link = within(side).getByRole('link', {
+      name: 'Back to multiplayer hub',
+    });
+    expect(link).toHaveAttribute('href', '/multiplayer');
+    expect(header).toContainElement(link);
+
+    // The preview status stays visible; its warning sentence is disclosed on
+    // demand and is the summary's accessible description while collapsed.
+    const summary = header.querySelector('summary');
+    expect(summary).not.toBeNull();
+    expect(summary).toHaveTextContent('Preview');
+    expect(summary).toBeVisible();
+    expect(summary).toHaveAccessibleDescription(hostedWarning);
+    const details = summary?.closest('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent(hostedWarning);
+
+    const code = within(side).getByLabelText('Room code ROOM01');
+    expect(code).toHaveTextContent('ROOM01');
+    expect(code).toBeVisible();
+    expect(header).toContainElement(code);
+  });
+
+  it('hides the Battle menu at launch and reopens it after closing', async () => {
+    mockSession = baseSession('active');
+    render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+
+    const menu = screen.getByTestId('networked-menu');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    const side = await openBattleMenu();
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.keyDown(side, { key: 'Escape' });
+    expect(side).not.toBeVisible();
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveFocus();
+
+    fireEvent.click(menu);
+    expect(side).toBeVisible();
+    expect(
+      within(side).getByRole('link', { name: 'Back to multiplayer hub' }),
+    ).toBeVisible();
+    expect(within(side).getByTestId('concede-button')).toBeVisible();
+  });
+
+  it.each([
+    ['connecting', null],
+    ['closed', { code: 'CLOSED' }],
+  ] as const)(
+    'keeps a direct header while the live session is %s',
+    async (status, closedInfo) => {
+      mockSession = {
+        ...baseSession('active'),
+        status,
+        mirrorSession: null,
+        closedInfo,
+      } as IUseMultiplayerSessionResult;
+      render(<LobbyPage />);
+      await unlockVault();
+      const header = await screen.findByTestId('lobby-match-header');
+      expect(header).toBeVisible();
+      expect(screen.queryByTestId('networked-surface-side')).toBeNull();
+      expect(
+        screen.getByTestId(
+          status === 'closed' ? 'match-closed-panel' : 'networked-game-loading',
+        ),
+      ).toBeVisible();
+      expect(
+        within(header).getByRole('link', { name: 'Back to multiplayer hub' }),
+      ).toHaveAttribute('href', '/multiplayer');
+      expect(within(header).getByLabelText('Room code ROOM01')).toBeVisible();
+    },
+  );
+});
+
+describe('Multiplayer lobby page — immersive match viewport', () => {
+  let claims: number;
+  let releases: number;
+  const controller: IBattleViewportController = {
+    acquire: () => {
+      claims += 1;
+      return () => {
+        releases += 1;
+      };
+    },
+  };
+
+  function renderInLayout(): ReturnType<typeof render> {
+    return render(
+      <BattleViewportContext.Provider value={controller}>
+        <LobbyPage />
+      </BattleViewportContext.Provider>,
+    );
+  }
+
+  beforeEach(() => {
+    claims = 0;
+    releases = 0;
+    mockSurfaceProps.length = 0;
+    mockFetch();
+    window.sessionStorage.clear();
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('leaves pregame navigation in place and claims nothing before the match', async () => {
+    mockSession = baseSession('lobby');
+    renderInLayout();
+    await unlockVault();
+    const page = await screen.findByTestId('multiplayer-lobby-page');
+    expect(claims).toBe(0);
+    expect(page.className).not.toContain('h-dvh');
+    expect(screen.queryByTestId('lobby-match-surface')).toBeNull();
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('claims the battle viewport and fills it edge to edge once live', async () => {
+    mockSession = baseSession('active');
+    renderInLayout();
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+    expect(claims).toBe(1);
+    expect(releases).toBe(0);
+
+    const page = screen.getByTestId('multiplayer-lobby-page');
+    const pageTokens = page.className.split(/\s+/);
+    for (const token of ['flex', 'flex-col', 'h-dvh', 'min-h-0']) {
+      expect(pageTokens).toContain(token);
+    }
+    // The frame carries no padding, safe-area inset or width cap; the
+    // floating controls keep themselves clear of the device edges.
+    expect(page.className).not.toContain('env(safe-area');
+    for (const token of pageTokens) {
+      expect(token).not.toMatch(/^(\w+:)?(p[tblrxy]?-|max-w-)/);
+    }
+    // The browser checks the safe area and viewport dimensions in CSS pixels.
+    expect(
+      screen.getByTestId('networked-menu').closest('[data-map-fit-inset]'),
+    ).not.toBeNull();
+
+    // In ordinary play the header lives only inside the Battle menu.
+    const side = screen.getByTestId('networked-surface-side');
+    expect(side).toContainElement(screen.getByTestId('lobby-match-header'));
+    expect(
+      within(side).getByRole('link', {
+        name: 'Back to multiplayer hub',
+        hidden: true,
+      }),
+    ).toHaveAttribute('href', '/multiplayer');
+
+    const slot = screen.getByTestId('lobby-match-surface');
+    expect(slot.parentElement).toBe(page);
+    for (const token of ['flex', 'flex-1', 'flex-col', 'min-h-0']) {
+      expect(slot.className.split(/\s+/)).toContain(token);
+    }
+    expect(slot).toContainElement(screen.getByTestId('networked-game-surface'));
+    expect(mockSurfaceProps[mockSurfaceProps.length - 1].fitViewport).toBe(
+      true,
+    );
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('releases the claim when the live match unmounts', async () => {
+    mockSession = baseSession('active');
+    const view = renderInLayout();
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+    view.unmount();
+    expect(releases).toBe(1);
+  });
+
+  it('announces a session error above the live board', async () => {
+    mockSession = {
+      ...baseSession('active'),
+      status: 'connecting',
+      error: { code: 'NET', reason: 'Socket dropped' },
+    } as IUseMultiplayerSessionResult;
+    renderInLayout();
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+    const alert = screen
+      .getAllByRole('alert')
+      .find((node) => node.textContent?.includes('NET: Socket dropped'));
+    expect(alert).toBeDefined();
+    expect(screen.getByTestId('multiplayer-lobby-page')).toContainElement(
+      alert ?? null,
+    );
   });
 });

@@ -32,6 +32,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
@@ -57,6 +58,10 @@ import {
   rebuildHostFromActivatedBranch,
   tryFoldActivatedRewindBranch,
 } from '../ServerMatchHostRewindRebuild';
+import {
+  nextRecoveryTurnStep,
+  stepRecoveryTurn,
+} from './interactiveRecoveryTurn.test-helpers';
 
 const ID = 'recovery2-live-rewind',
   AT = '2026-10-18T00:00:00.000Z';
@@ -101,10 +106,12 @@ afterEach(async () => {
 const RANDOM_SEED = 4242;
 
 /**
- * `current` is a hosted producer 3 opening: the match's own ID, the
- * recorded seed and the hosted dice provider. `legacy` keeps the same
- * IDs and suffix under a producer 2 opening with no seed, the shape
- * every hosted match stored before activation.
+ * `current` is the hosted live opening: the match's own ID, the recorded
+ * seed, the hosted dice provider and alternating activations, with the
+ * winner's order choice and a pass after the cut. `legacy` keeps the same
+ * IDs under a producer 2 opening with no seed, played six-phase as every
+ * hosted match was before activation, so its suffix holds no event a
+ * producer 2 host could not have written.
  */
 async function committedFixture(producer: 'current' | 'legacy' = 'current') {
   const meta: IMatchMeta = {
@@ -126,26 +133,33 @@ async function committedFixture(producer: 'current' | 'legacy' = 'current') {
     ...boot,
     random: new SeededRandom(RANDOM_SEED),
     randomSeed: RANDOM_SEED,
+    ...(producer === 'legacy' ? { sequencedTurns: false } : {}),
   });
   expect(initial.getSession().config.seed).toBe(RANDOM_SEED);
+  expect(initial.getState().sequencedTurns ?? false).toBe(
+    producer === 'current',
+  );
   for (
     let step = 0;
     step < 6 && initial.getState().phase !== GamePhase.Movement;
     step++
   )
-    initial.advancePhase();
+    stepRecoveryTurn(initial);
   expect(initial.getState().phase).toBe(GamePhase.Movement);
-  const played =
-    producer === 'current'
-      ? [...initial.getSession().events]
-      : historicalBattleEvents(initial.getSession().events);
-  initial.advancePhase();
+  if (producer === 'current')
+    expect(initial.getState().firstMover).toBe(GameSide.Player);
+  const played = initial.getSession().events.length;
+  stepRecoveryTurn(initial);
   const stored =
     producer === 'current'
       ? initial.getSession().events
       : historicalBattleEvents(initial.getSession().events);
-  const prefix = stored.slice(0, played.length),
+  const prefix = stored.slice(0, played),
     targetRevision = prefix.length;
+  expect(stored.length).toBeGreaterThan(targetRevision);
+  expect(Object.hasOwn(stored[0].payload as object, 'turnSequence')).toBe(
+    producer === 'current',
+  );
   await store.createMatch(meta);
   expect(
     await store.appendCommandBatch(ID, {
@@ -295,11 +309,20 @@ it.each(['current', 'legacy'] as const)(
     );
     const shape = (events: readonly IGameEvent[]) =>
       events.map(({ type, payload }) => ({ type, payload }));
-    for (let step = 0; step < 7; step++) {
-      rebuilt!.advancePhase();
-      control.advancePhase();
+    // Play both on to the next initiative roll: a current opening passes
+    // each activation and takes the winner's order choice, a legacy one
+    // advances six-phase.
+    for (let step = 0; step < 24 && roller.mock.calls.length === 0; step++) {
+      stepRecoveryTurn(rebuilt!);
+      stepRecoveryTurn(control);
     }
     expect(roller).toHaveBeenCalled();
+    expect(
+      rebuilt!
+        .getSession()
+        .events.slice(prefix.length)
+        .some((e) => e.type === GameEventType.InitiativeRolled),
+    ).toBe(true);
     expect(shape(rebuilt!.getSession().events.slice(prefix.length))).toEqual(
       shape(control.getSession().events.slice(prefix.length)),
     );
@@ -354,18 +377,31 @@ it('captures crypto dice after live rewind across intents and replays durable ro
   expect(host.servedBranchId()).toBe(result.activatedBranchId);
   const seenCaptures = new Set<unknown>();
   let rolledIntents = 0;
-  for (let step = 0; step < 24 && rolledIntents < 2; step++) {
+  for (let step = 0; step < 48 && rolledIntents < 2; step++) {
     const before = (await store.getEvents(ID)).length;
     const calls = crypto.mock.results.length;
     const contexts = capture.mock.contexts.length;
     const sent = frames.length;
-    await host.handleIntent({
-      kind: 'Intent',
-      matchId: ID,
-      playerId: 'host',
-      ts: AT,
-      intent: { kind: 'AdvancePhase' },
-    });
+    // The winner's controller chooses the order and each seat passes its
+    // own active unit; any seat may advance otherwise.
+    const { side, intent } = nextRecoveryTurnStep(host.getSessionForTests());
+    const playerId = side === GameSide.Opponent ? 'guest' : 'host';
+    // A deterministic burst through multiple turns must not consume one
+    // connection's entire rate bucket before reaching the second dice roll.
+    const connection = `conn-${playerId}`;
+    host.releaseConnection(connection);
+    const messages = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId: ID,
+        playerId,
+        ts: AT,
+        intent,
+      },
+      connection,
+      playerId,
+    );
+    expect(messages.filter((message) => message.kind === 'Error')).toEqual([]);
     const fresh = (await store.getEvents(ID)).slice(before);
     if (!fresh.some((e) => e.type === GameEventType.InitiativeRolled)) continue;
     const consumed = crypto.mock.results

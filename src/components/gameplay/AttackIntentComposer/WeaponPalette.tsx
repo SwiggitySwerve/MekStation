@@ -15,12 +15,14 @@
  * Toggling calls `onToggleWeapon(weaponId)` — assignment routing (against
  * the focused target) lives in the store reducer, never here.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { WeaponFireMode } from '@/types/gameplay';
+
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IWeaponPaletteRow } from './composer.types';
 
@@ -50,7 +52,7 @@ function ToggleMarker({
   readonly row: IWeaponPaletteRow;
   readonly assigned: boolean;
 }): React.ReactElement {
-  if (row.toggleDisabled && !assigned) {
+  if (isRuleBlocked(row) && !assigned) {
     // Non-color-only blocked encoding (mirrors PosturePalette).
     return (
       <span
@@ -74,6 +76,14 @@ function ToggleMarker({
       {assigned ? '✓' : ''}
     </span>
   );
+}
+
+/** One palette-wide instruction while no working target is focused. */
+const TARGET_HINT = 'Select an enemy on the map to assign weapons.';
+
+/** Blocked by a rule against the focused target, not merely awaiting one. */
+function isRuleBlocked(row: IWeaponPaletteRow): boolean {
+  return row.toggleDisabled && !row.awaitingTarget;
 }
 
 const STAT_CAPTION =
@@ -146,11 +156,13 @@ function ListedWeaponStats({
 function WeaponRow({
   row,
   isQuad,
+  targetHintId,
   onToggleWeapon,
   onSetMode,
 }: {
   readonly row: IWeaponPaletteRow;
   readonly isQuad: boolean;
+  readonly targetHintId: string;
   readonly onToggleWeapon: (weaponId: string) => void;
   readonly onSetMode: (weaponId: string, mode: WeaponFireMode) => void;
 }): React.ReactElement {
@@ -186,7 +198,9 @@ function WeaponRow({
       }`
     : undefined;
   const toggleDescribedBy =
-    [reassignId, reasonId].filter(Boolean).join(' ') || undefined;
+    [row.awaitingTarget ? targetHintId : undefined, reassignId, reasonId]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const hasDetail =
     assigned || row.supportsIndirectMode || Boolean(reason ?? reassignText);
 
@@ -205,7 +219,7 @@ function WeaponRow({
             if (!row.toggleDisabled) onToggleWeapon(row.weaponId);
           }}
           data-testid={`weapon-toggle-${row.weaponId}`}
-          data-weapon-blocked={row.toggleDisabled ? 'true' : undefined}
+          data-weapon-blocked={isRuleBlocked(row) ? 'true' : undefined}
           aria-pressed={assigned}
           aria-disabled={row.toggleDisabled}
           aria-describedby={toggleDescribedBy}
@@ -214,7 +228,7 @@ function WeaponRow({
           }${
             reassignText
               ? `, ${reassignText.charAt(0).toLowerCase()}${reassignText.slice(1)}`
-              : row.toggleDisabled
+              : isRuleBlocked(row)
                 ? ` (blocked: ${row.toggleDisabledReason ?? ''})`
                 : ''
           }`}
@@ -345,15 +359,27 @@ export function WeaponPalette({
   onSetMode,
   isQuad = false,
 }: WeaponPaletteProps): React.ReactElement {
+  const targetHintId = useId();
+  const awaitingTarget = rows.some((row) => row.awaitingTarget);
   return (
     <div
-      className="min-w-0"
+      className="flex min-w-0 flex-col gap-1"
       data-testid="attack-weapon-palette"
       role="group"
       aria-label="Weapon palette"
     >
+      {awaitingTarget && (
+        <p
+          id={targetHintId}
+          className="text-tactical-text-secondary flex min-w-0 items-center gap-1.5 text-xs"
+          data-testid="attack-weapon-palette-target-hint"
+        >
+          <AppIcon name="info" size="inline" aria-hidden="true" />
+          <span className="min-w-0">{TARGET_HINT}</span>
+        </p>
+      )}
       <div
-        className="grid [scrollbar-width:thin] [scrollbar-color:var(--tactical-border-strong)_transparent] grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-1 overflow-y-auto lg:max-h-[7.25rem] lg:pr-1"
+        className="grid [scrollbar-width:thin] [scrollbar-color:var(--tactical-border-strong)_transparent] grid-cols-[repeat(auto-fill,minmax(min(13.5rem,100%),1fr))] gap-1 overflow-y-auto lg:@min-[36rem]:max-h-[7.25rem] lg:@min-[36rem]:pr-1"
         data-testid="attack-weapon-palette-list"
       >
         {rows.length === 0 && (
@@ -369,6 +395,7 @@ export function WeaponPalette({
             key={row.weaponId}
             row={row}
             isQuad={isQuad}
+            targetHintId={targetHintId}
             onToggleWeapon={onToggleWeapon}
             onSetMode={onSetMode}
           />

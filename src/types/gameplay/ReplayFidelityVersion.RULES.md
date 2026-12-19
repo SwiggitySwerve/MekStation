@@ -1,17 +1,20 @@
 # Replay producer-rules versions
 
 @spec openspec/specs/replay-library/spec.md
+@spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
 @spec openspec/specs/game-session-management/spec.md
 
-[`ReplayFidelityVersion.ts`](ReplayFidelityVersion.ts) owns the writer version, the reader maximum and the immutable rule registry. The current writer and reader maximum are both **3**. Campaign revisions, preset versions, event schemas, projectors and source revisions are independent.
+[`ReplayFidelityVersion.ts`](ReplayFidelityVersion.ts) owns the writer version, the reader maximum and the immutable rule registry. The newest producer and current reader maximum are both **4**. Campaign revisions, preset versions, event schemas, projectors and source revisions are independent.
 
-- New creation factories stamp 3. Import and recovery retain the original opening. Absent metadata stays absent and reads as 1. Versions 1 and 2 have no named rules.
+- New playable battles opt into producer 4. Callers that keep the six-phase rules, including standalone simulations, still write producer 3. Import and recovery retain the original opening. Absent metadata stays absent and reads as 1. Versions 1 and 2 have no named rules.
 - A new semantic release adds named rules at exactly the next writer version. Published names, thresholds and definitions are immutable. Consumers call `isReplayFidelityRuleEnabled` with a registered rule and the retained version. The [release tests](../../utils/gameplay/__tests__/battleOpening.test.ts) exercise the named rules. Static checks do not enforce every caller's use of this helper.
 - Stored-log GETs use `REPLAY_FIDELITY_READER_MAX_QUERY`. Session joins announce their reader maximum too. A missing capability means 1. An older tab receives a reload reason before delivery of a newer opening.
 
-## Current producer
+## Recorded and alternating battles
 
-Producer 3 retains the two semantics first tested on development records.
+Producer 4 retains both producer 3 rules and adds `sequencedTurns`. The opening must carry `turnSequence: 'alternating'`. The initiative winner chooses which side acts first. Eligible units alternate declarations. Early melee resolves before simultaneous shooting, and a unit that attacks early cannot attack again in regular melee. The [turn tests](../../utils/gameplay/__tests__/sequencedTurns.test.ts) exercise the order and recovery boundaries. The [reader tests](../../lib/events/replay/__tests__/RecordedBattleReaders.test.ts) compare the same saved events across replay surfaces.
+
+Producer 3 retains the following two rules. Its opening cannot carry a turn sequence.
 
 - `recordedHouseRules` requires a complete opening with a bounded map, turn limit, seed, pinned base, selection revision and every effective value. [Opening validation](../../utils/gameplay/battleOpening.ts) detaches, checks and freezes the record. New decisions read the recorded choices even if the campaign changes later.
 - `campaignDeployment` carries starting condition and moves off-board starting units to free hexes in their deployment half. This can change positions and subsequent results for a newly launched simulation. A stored log retains its original events.

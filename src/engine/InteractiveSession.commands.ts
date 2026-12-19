@@ -39,11 +39,11 @@ import {
   resolveRuntimeMovementCapability,
 } from '@/utils/gameplay/movement';
 import {
-  getAllowedPhysicalAttackCount,
   physicalAttackDeclarationsForTurn,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
@@ -323,7 +323,9 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     targetMovementComplete: true,
   };
 
-  const allowedPhysicalAttacks = getAllowedPhysicalAttackCount(
+  const allowedPhysicalAttacks = physicalAttackLimit(
+    session.currentState,
+    session.currentState.units[attackerId],
     attackContext.pilotAbilities ??
       session.currentState.units[attackerId]?.abilities,
   );

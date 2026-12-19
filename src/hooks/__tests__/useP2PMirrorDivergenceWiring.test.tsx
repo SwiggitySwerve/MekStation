@@ -64,7 +64,6 @@ function mountLifecycle(matchId: string | null): void {
       isCompletedForRedirect: false,
       isCampaignBound: false,
       loadSession: jest.fn(async () => {}),
-      createDemoSession: jest.fn(),
     }),
   );
 }

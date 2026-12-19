@@ -13,7 +13,12 @@
  * journals and replay packs keep loading; this guard applies to writers.
  */
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, type IGameSession } from '@/types/gameplay';
+
+import {
+  isEarlyPhysical,
+  participatesInPhysicalWindow,
+} from './physicalTiming';
 
 /** `Record<GamePhase, …>` makes a missing or extra phase a compile error. */
 const NEXT_PHASE: Readonly<Record<GamePhase, GamePhase>> = {
@@ -29,7 +34,21 @@ const NEXT_PHASE: Readonly<Record<GamePhase, GamePhase>> = {
  * The phase after `phase`. A value outside the enum (corrupt or hand-edited
  * state) restarts at Initiative, as the old hard-coded array did.
  */
-export function nextPhase(phase: GamePhase): GamePhase {
+export function nextPhase(phase: GamePhase, session?: IGameSession): GamePhase {
+  if (session?.currentState.sequencedTurns) {
+    if (
+      phase === GamePhase.Movement &&
+      Object.values(session.currentState.units).some((unit) =>
+        participatesInPhysicalWindow(session, unit, true),
+      )
+    )
+      return GamePhase.PhysicalAttack;
+    if (
+      phase === GamePhase.PhysicalAttack &&
+      isEarlyPhysical(session.currentState)
+    )
+      return GamePhase.WeaponAttack;
+  }
   return NEXT_PHASE[phase] ?? GamePhase.Initiative;
 }
 
@@ -37,8 +56,9 @@ export function nextPhase(phase: GamePhase): GamePhase {
 export function isLegalPhaseTransition(
   from: GamePhase,
   to: GamePhase,
+  session?: IGameSession,
 ): boolean {
-  return NEXT_PHASE[from] === to;
+  return Object.hasOwn(NEXT_PHASE, from) && nextPhase(from, session) === to;
 }
 
 /** A transition into Initiative from any other phase opens the next turn. */

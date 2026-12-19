@@ -414,12 +414,12 @@ The six columns plus five single-space separators form a 69-char prefix; using z
 5. With zero errors, promote the events and call `onEventsLoaded(events, filename)`.
 6. With any error, show the per-line error list and promote nothing; the prior source stays.
 
-While uploaded events are active, a status pill SHALL read "loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "clear upload" control that restores the prior (DB-backed) source. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Promoted events SHALL drive the existing `useReplayPlayer` and `ReplayTimeline` exactly as DB events do.
+While uploaded events are active, a status pill SHALL read "loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "clear upload" control that restores the underlying recording or load error. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Uploaded, demo and saved events SHALL drive the same `useSharedReplayPlayer` and `ReplayTimeline`.
 
 #### Scenario: Drag-drop of a valid 50-event NDJSON file populates the replay player
 
 - **GIVEN** a swarm `<gameId>.jsonl` of 50 valid events dropped on the open replay page
-- **THEN** all 50 lines SHALL be validated and replace the DB source, the scrubber SHALL show 50 events, and the pill SHALL read `loaded <filename> (50 events, turns <min>–<max>)`
+- **THEN** all 50 lines SHALL be validated and replace the displayed recording, the scrubber SHALL show 50 events, and the pill SHALL read `loaded <filename> (50 events, turns <min>–<max>)`
 
 #### Scenario: A file with one malformed JSON line is rejected with a per-line error
 
@@ -431,15 +431,15 @@ While uploaded events are active, a status pill SHALL read "loaded `<filename>` 
 - **GIVEN** line 12 is `{"foo":"bar"}`
 - **THEN** the loader SHALL record `{ line: 12, error: 'not a valid IGameEvent' }`, promote nothing and keep the prior source
 
-#### Scenario: Clearing the upload reverts the replay page to its DB event source
+#### Scenario: Clearing an upload restores the original source
 
 - **WHEN** "clear upload" is clicked
-- **THEN** the page SHALL revert to the DB source via `useGameTimeline(gameId)`, hide the pill and show the DB event count
+- **THEN** the page SHALL stop playback and return to the original match or demo at its first event, or show its load error if no recording was available
 
-#### Scenario: Loaded events drive the existing useReplayPlayer scrubber
+#### Scenario: Loaded events drive the shared scrubber
 
 - **WHEN** "step forward" on `ReplayControls` is clicked with uploaded events active
-- **THEN** `useReplayPlayer.currentSequence` SHALL advance to the next uploaded `sequence` and the event-detail panel SHALL render that event
+- **THEN** `useSharedReplayPlayer.currentSequence` SHALL advance to the next uploaded `sequence` and the event-detail panel SHALL render that event
 
 ### Requirement: Quick-Game Results Page Renders Hex-Map Replay
 

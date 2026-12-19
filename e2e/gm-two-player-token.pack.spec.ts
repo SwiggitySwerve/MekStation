@@ -14,6 +14,8 @@
  * `socketCredentialProtocol`; URL observation is deliberately across the
  * complete scenario, not only the retry.
  *
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-16, E2E-17)
+ *
  * @tags @token-pack @E2E-16 @E2E-17
  */
 
@@ -29,8 +31,13 @@ import {
   refuseExpiredRoomCodeOnCampaignWire,
 } from './helpers/expiredInviteRefusal';
 import {
+  deleteIdentities,
+  e2eRunId,
   launchOneVersusOne,
+  markReady,
   openContextPage,
+  RUN_ID_HEADER,
+  seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { readMatchAuthorityEvidence } from './helpers/matchAuthorityEvidence';
 import {
@@ -38,13 +45,11 @@ import {
   observeSocketAndRequestUrls,
 } from './helpers/tokenPackUrlSweep';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 const NEWCOMER_PASSWORD = 'NewcomerPassword123!';
 const SHORT_TOKEN_TTL_MS = 90_000;
 
-type Identity = { readonly id: string };
 type Token = {
   readonly token: string;
   readonly playerId: string;
@@ -64,37 +69,6 @@ type MatchAuthority = {
   readonly seats?: readonly Seat[];
 };
 
-function runId(): string {
-  const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
-  return value;
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<Identity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as Identity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
-
 async function connectLobby(page: Page, password: string): Promise<Token> {
   await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
     { timeout: 20_000 },
@@ -109,13 +83,6 @@ async function connectLobby(page: Page, password: string): Promise<Token> {
   );
   await page.getByRole('button', { name: 'Connect to lobby' }).click();
   return readToken(tokenResponse);
-}
-
-async function markReady(page: Page, slotId: string): Promise<void> {
-  const row = page.locator(`[data-slot-id="${slotId}"]`);
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
 }
 
 async function readToken(
@@ -222,7 +189,7 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     ]);
 
     const armed = await request.post('/api/e2e/token-ttl', {
-      headers: { [RUN_ID_HEADER]: runId() },
+      headers: { [RUN_ID_HEADER]: e2eRunId() },
       data: { ttlMs: SHORT_TOKEN_TTL_MS },
     });
     expect(armed.status(), await armed.text()).toBe(200);

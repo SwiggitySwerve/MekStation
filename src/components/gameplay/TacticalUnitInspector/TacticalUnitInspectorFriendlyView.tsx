@@ -31,9 +31,10 @@ function FriendlyHeader({
   );
 
   return (
-    <div className="border-b border-blue-200 pb-2">
+    <div className="border-tactical-allied/40 border-b pb-2">
+      <span className="sr-only">Allied unit:</span>
       <div
-        className="text-sm font-semibold text-blue-900"
+        className="text-tactical-allied text-sm font-semibold"
         data-testid="inspector-unit-name"
       >
         {projection.name}

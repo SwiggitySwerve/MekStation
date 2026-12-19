@@ -6,7 +6,7 @@
  *   - Objective Control Detection (sole occupancy / contested / vacated)
  *   - Objective-Based Victory Evaluation (Capture / Defend / Breakthrough)
  *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
@@ -282,6 +282,27 @@ describe('evaluateObjectiveOutcome — Defend', () => {
     const outcome = evaluateObjectiveOutcome(s, 6);
     expect(outcome?.winningSide).toBe(GameSide.Opponent);
     expect(outcome?.objectiveType).toBe(ScenarioObjectiveType.Defend);
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+  it('keeps a defended objective contestable during the final alternating round', () => {
+    const last = {
+      ...state(
+        [],
+        {
+          '0,0': marker({ objectiveType: 'defend', controlSide: 'opponent' }),
+        },
+        6,
+      ),
+      sequencedTurns: true as const,
+    };
+    expect(
+      evaluateObjectiveOutcome({ ...last, phase: GamePhase.Movement }, 6),
+    ).toBeNull();
+    expect(
+      evaluateObjectiveOutcome({ ...last, phase: GamePhase.End }, 6)
+        ?.winningSide,
+    ).toBe(GameSide.Opponent);
   });
 
   it('stays undecided before the turn limit', () => {

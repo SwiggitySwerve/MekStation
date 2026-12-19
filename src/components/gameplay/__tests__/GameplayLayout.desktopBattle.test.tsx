@@ -1,0 +1,609 @@
+/**
+ * A wide live battle hosts the same edge controls, menus and overlays as a
+ * small screen. Only the root name, the full unit name and an always
+ * reachable Pass differ.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import '@testing-library/jest-dom';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import React from 'react';
+
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GamePhase, type PostureActionType } from '@/types/gameplay';
+
+import { postureShortcutFor } from '../help/tacticalShortcuts';
+import {
+  createDemoSession,
+  createInteractiveSessionStub,
+  GameplayLayout,
+} from './addInteractiveCombatCoreUI.smoke.test-helpers';
+
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const ATLAS = 'Atlas AS7-D';
+const WINGMATE = 'Blackjack BJ-1';
+const original = { width: window.innerWidth, height: window.innerHeight };
+
+function size(width: number, height: number): void {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    writable: true,
+    value: height,
+  });
+}
+
+function play({ wingmate = false } = {}) {
+  const base = createDemoSession();
+  const lead = base.units[0];
+  const second = { ...lead, id: 'unit-player-2', name: WINGMATE };
+  const session = {
+    ...base,
+    units: wingmate ? [...base.units, second] : base.units,
+    currentState: {
+      ...base.currentState,
+      phase: GamePhase.Movement,
+      sequencedTurns: true as const,
+      units: wingmate
+        ? {
+            ...base.currentState.units,
+            [second.id]: {
+              ...base.currentState.units[lead.id],
+              id: second.id,
+              position: { q: -2, r: 1 },
+            },
+          }
+        : base.currentState.units,
+    },
+  };
+  // The same live session supplies the phase queue and the layout.
+  useGameplayStore.setState({ session });
+  const onAction = jest.fn();
+  const onUnitSelect = jest.fn();
+  render(
+    <GameplayLayout
+      session={session}
+      selectedUnitId="unit-player-1"
+      onUnitSelect={onUnitSelect}
+      onAction={onAction}
+      isPlayerTurn
+      interactiveSession={createInteractiveSessionStub(session)}
+      intentComposer={{
+        composerActive: true,
+        composedLegs: [],
+        lastWaypointHex: null,
+        onPopLastWaypoint: jest.fn(),
+        onFacingSelect: jest.fn(),
+      }}
+    />,
+  );
+  return { onAction, onUnitSelect };
+}
+
+const root = () => screen.getByTestId('desktop-battle');
+const panel = () => screen.getByTestId('compact-panel');
+const openPanel = () => panel().getAttribute('data-battle-panel');
+
+/** Every rendered Lock In, visible or not: there must only ever be one. */
+function onlyLockIn(): HTMLElement {
+  const all = screen.getAllByTestId('movement-lock-in-btn');
+  expect(all).toHaveLength(1);
+  return all[0];
+}
+
+function expectFocusInPanel(): void {
+  expect(document.activeElement).not.toBe(document.body);
+  expect(panel()).toContainElement(document.activeElement as HTMLElement);
+}
+
+describe('Wide battle uses the shared edge controls', () => {
+  beforeEach(() => size(1440, 900));
+  afterEach(() => {
+    act(() => useGameplayStore.setState({ session: null }));
+    size(original.width, original.height);
+  });
+
+  it('keeps one map and one order behind the shared status, Orders, menu and Map controls', async () => {
+    const { onAction } = play();
+    expect(root()).toBeVisible();
+    expect(screen.queryByTestId('compact-battle')).toBeNull();
+    // Only the root keeps a wide name. Every control uses the shared ids.
+    expect(
+      Array.from(document.querySelectorAll('[data-testid^="desktop-"]')).map(
+        (node) => node.getAttribute('data-testid'),
+      ),
+    ).toEqual(['desktop-battle']);
+    const map = screen.getByTestId('map-panel');
+    expect(map).toHaveAttribute('data-map-panel-width', '100');
+    const controls = screen.getByTestId('compact-controls');
+    expect(map).toContainElement(controls);
+    for (const id of [
+      'compact-status',
+      'compact-menu',
+      'compact-map',
+      'compact-terrain',
+      'compact-targeting',
+      'compact-unit',
+      'compact-focus',
+      'compact-pass',
+      'compact-orders',
+    ]) {
+      expect(within(controls).getByTestId(id)).toBeVisible();
+    }
+
+    // The centred phase pill opens the turn order over the same map.
+    const status = screen.getByTestId('compact-status');
+    expect(status).toHaveTextContent('Movement');
+    expect(status).toHaveAccessibleName(/Movement.*Turn order/);
+    expect(status).toHaveAttribute('aria-expanded', 'false');
+    const roster = screen.getByTestId('tactical-turn-rail');
+    expect(roster).not.toBeVisible();
+    fireEvent.click(status);
+    expect(status).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('roster');
+    expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
+    expect(panel()).toContainElement(roster);
+    expect(roster).toBeVisible();
+    for (const side of ['allied', 'opposing']) {
+      expect(
+        within(roster).getByTestId('rail-force-' + side + '-list'),
+      ).toBeVisible();
+    }
+    expectFocusInPanel();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(openPanel()).toBeNull();
+    expect(screen.getByTestId('tactical-turn-rail')).toBe(roster);
+    expect(roster).not.toBeVisible();
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(screen.getByTestId('map-panel')).toBe(map);
+
+    // Orders keeps the one explicit commit and stows cost and posture.
+    const orders = screen.getByTestId('compact-orders');
+    expect(orders).toHaveAttribute('data-map-fit-inset');
+    expect(screen.getByTestId('compact-pass')).toHaveAttribute(
+      'data-map-fit-inset',
+    );
+    expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
+    expect(orders).toHaveAccessibleName(/Plot or stay/);
+    expect(orders).toHaveAttribute('aria-expanded', 'false');
+    const lock = onlyLockIn();
+    expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
+    const ledger = screen.getByTestId('movement-cost-ledger');
+    const posture = screen.getByTestId('movement-posture-palette');
+    expect(ledger).not.toBeVisible();
+    expect(posture).not.toBeVisible();
+    fireEvent.click(orders);
+    expect(orders).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('orders');
+    expect(onlyLockIn()).toBe(lock);
+    expect(lock).toBeVisible();
+    expect(lock).toHaveAccessibleName(/^Hold position/);
+    const more = within(panel()).getByRole('button', {
+      name: 'More movement options',
+    });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(ledger).not.toBeVisible();
+    fireEvent.click(more);
+    fireEvent.click(
+      within(panel()).getByRole('button', { name: 'Movement cost' }),
+    );
+    expect(panel()).toContainElement(ledger);
+    expect(ledger).toBeVisible();
+    expect(posture).not.toBeVisible();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Posture' }));
+    expect(posture).toBeVisible();
+    expect(ledger).not.toBeVisible();
+
+    // The battle menu holds the exceptional actions; Map holds the minimap.
+    const menu = screen.getByTestId('compact-menu');
+    fireEvent.click(menu);
+    expect(openPanel()).toBe('menu');
+    expect(orders).toHaveAttribute('aria-expanded', 'false');
+    expect(posture).not.toBeVisible();
+    expect(screen.getByRole('button', { name: /Concede/i })).toBeVisible();
+    fireEvent.click(screen.getByTestId('compact-map'));
+    expect(openPanel()).toBe('map');
+    expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show minimap' }));
+    expect(screen.getByTestId('minimap')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide minimap' }));
+    expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(openPanel()).toBeNull();
+    expect(screen.getByTestId('map-panel')).toBe(map);
+    expect(onlyLockIn()).toBe(lock);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('reaches history and site navigation from the battle menu without adding a row over the battlefield', () => {
+    play();
+    expect(screen.queryByTestId('left-tray-toggle')).toBeNull();
+    expect(screen.queryByRole('slider', { name: /intensity/i })).toBeNull();
+    const board = screen.getByTestId('hex-map-container');
+    const commit = onlyLockIn();
+    const menu = screen.getByTestId('compact-menu');
+    const log = screen.getByTestId('event-log-toggle');
+    expect(menu).toHaveAccessibleName('Battle menu');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    // History and navigation stay folded into the menu until it opens.
+    expect(log).not.toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Show site navigation' }),
+    ).toBeNull();
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('menu');
+    expectFocusInPanel();
+    expect(
+      screen.getByRole('group', { name: 'Battle tools' }),
+    ).toContainElement(log);
+    expect(log).toBeVisible();
+    expect(log).toHaveTextContent(/^$/);
+    expect(log).toHaveAttribute(
+      'title',
+      expect.stringMatching(/search.*battle.*\d+ event/i),
+    );
+    expect(within(panel()).getByRole('button', { name: 'Help' })).toBeVisible();
+    const frame = screen.getByRole('button', { name: 'Show site navigation' });
+    expect(frame).toBe(screen.getByTestId('battle-layout-toggle'));
+    expect(panel()).toContainElement(frame);
+    frame.focus();
+    fireEvent.click(frame);
+    expect(
+      screen.getByRole('button', { name: 'Hide site navigation' }),
+    ).toHaveFocus();
+    expect(frame).toHaveAttribute('aria-pressed', 'true');
+    expect(root()).toBeVisible();
+    expect(screen.getByTestId('compact-status')).toBeVisible();
+    expect(screen.getByTestId('compact-orders')).toBeVisible();
+    fireEvent.click(frame);
+    expect(frame).toHaveFocus();
+    expect(frame).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('compact-status')).toBeVisible();
+    expect(screen.getByTestId('hex-map-container')).toBe(board);
+    expect(onlyLockIn()).toBe(commit);
+  });
+
+  it('keeps zoom and camera turns on the board and moves the same layer state between Map, Terrain and Targeting', async () => {
+    play();
+    const tools = within(screen.getByRole('group', { name: 'Battle tools' }));
+    expect(
+      tools
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Battle menu', 'Map', 'Terrain', 'Targeting']);
+    const view = screen.getByTestId('compact-map');
+    const terrain = screen.getByTestId('compact-terrain');
+    const targeting = screen.getByTestId('compact-targeting');
+    expect(tools.getByRole('button', { name: 'Map' })).toBe(view);
+    expect(tools.getByRole('button', { name: 'Terrain' })).toBe(terrain);
+    expect(tools.getByRole('button', { name: 'Targeting' })).toBe(targeting);
+
+    // Zoom sits in the left lens and the camera turns in their own group.
+    const lens = screen.getByTestId('compact-lens');
+    expect(lens).toHaveAccessibleName('Camera');
+    const turns = screen.getByTestId('isometric-rotation-controls');
+    for (const id of ['zoom-in-btn', 'zoom-out-btn']) {
+      expect(lens).toContainElement(screen.getByTestId(id));
+      expect(turns).not.toContainElement(screen.getByTestId(id));
+    }
+    for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
+      expect(turns).toContainElement(screen.getByTestId(id));
+      expect(lens).not.toContainElement(screen.getByTestId(id));
+    }
+    for (const id of [
+      'zoom-in-btn',
+      'zoom-out-btn',
+      'projection-rotate-left',
+      'projection-rotate-right',
+    ]) {
+      const control = screen.getByTestId(id);
+      expect(control).toBeVisible();
+      expect(panel()).not.toContainElement(control);
+      expect(screen.getByTestId('map-panel')).toContainElement(control);
+    }
+    expect(screen.queryByRole('button', { name: 'Cover' })).toBeNull();
+
+    fireEvent.click(terrain);
+    expect(terrain).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('map');
+    expect(panel()).toHaveAttribute('data-map-section', 'Terrain');
+    // The groups replace the separate wide View, Layers and Camera tabs.
+    expect(screen.queryByRole('group', { name: 'Map tools' })).toBeNull();
+    const actions = within(panel());
+    const cover = () => actions.getByRole('button', { name: 'Cover' });
+    expect(actions.getByRole('button', { name: 'Movement' })).toBeVisible();
+    expect(actions.getByRole('button', { name: 'Elevation' })).toBeVisible();
+    expect(actions.queryByRole('button', { name: 'Line of sight' })).toBeNull();
+    expect(actions.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    const covered = cover().getAttribute('aria-pressed') !== 'true';
+    fireEvent.click(cover());
+    expect(cover()).toHaveAttribute('aria-pressed', String(covered));
+
+    fireEvent.click(targeting);
+    expect(terrain).toHaveAttribute('aria-expanded', 'false');
+    expect(targeting).toHaveAttribute('aria-expanded', 'true');
+    expect(panel()).toHaveAttribute('data-map-section', 'Targeting');
+    expect(actions.queryByRole('button', { name: 'Cover' })).toBeNull();
+    const sight = () => actions.getByRole('button', { name: 'Line of sight' });
+    const arcs = () => actions.getByRole('button', { name: 'Firing arcs' });
+    const sighted = sight().getAttribute('aria-pressed') !== 'true';
+    const arced = arcs().getAttribute('aria-pressed');
+    fireEvent.click(sight());
+    expect(sight()).toHaveAttribute('aria-pressed', String(sighted));
+    expect(arcs()).toHaveAttribute('aria-pressed', arced);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(openPanel()).toBeNull();
+    await waitFor(() => expect(targeting).toHaveFocus());
+
+    fireEvent.click(view);
+    expect(view).toHaveAttribute('aria-expanded', 'true');
+    expect(panel()).toHaveAttribute('data-map-section', 'View');
+    expect(actions.getByRole('button', { name: 'Show minimap' })).toBeVisible();
+    expect(actions.queryByRole('button', { name: 'Cover' })).toBeNull();
+    expect(actions.queryByRole('button', { name: 'Line of sight' })).toBeNull();
+    fireEvent.click(terrain);
+    expect(cover()).toHaveAttribute('aria-pressed', String(covered));
+    fireEvent.click(targeting);
+    expect(sight()).toHaveAttribute('aria-pressed', String(sighted));
+    expect(arcs()).toHaveAttribute('aria-pressed', arced);
+    fireEvent.click(targeting);
+    expect(openPanel()).toBeNull();
+    expect(screen.getAllByTestId('zoom-controls')).toHaveLength(1);
+    expect(screen.getAllByTestId('compact-lens')).toHaveLength(1);
+    onlyLockIn();
+  });
+
+  it('lets the player combine individual layers and read history without changing a draft', async () => {
+    const { onAction } = play();
+    const terrain = screen.getByTestId('compact-terrain');
+    fireEvent.click(terrain);
+    const layers = within(panel());
+    const movement = layers.getByRole('button', { name: 'Movement' });
+    const elevation = layers.getByRole('button', { name: 'Elevation' });
+    const cover = layers.getByRole('button', { name: 'Cover' });
+    const toggle = (button: HTMLElement, on: boolean) => {
+      if (button.getAttribute('aria-pressed') !== String(on))
+        fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-pressed', String(on));
+    };
+    toggle(movement, true);
+    toggle(cover, true);
+    toggle(elevation, true);
+    toggle(cover, false);
+    expect(elevation).toHaveAttribute('aria-pressed', 'true');
+    expect(movement).toHaveAttribute('aria-pressed', 'true');
+    const menu = screen.getByTestId('compact-menu');
+    const log = screen.getByTestId('event-log-toggle');
+    fireEvent.click(menu);
+    expect(terrain).toHaveAttribute('aria-expanded', 'false');
+    expectFocusInPanel();
+    fireEvent.click(log);
+    // History takes over from the menu that opened it.
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(openPanel()).toBeNull();
+    expect(log).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('event-log-search')).toHaveFocus();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(screen.queryByTestId('event-log-drawer')).toBeNull();
+    // Its own button folds away again, so focus lands on the visible menu.
+    await waitFor(() => expect(menu).toHaveFocus());
+    expect(log).not.toBeVisible();
+    const orders = screen.getByTestId('compact-orders');
+    fireEvent.click(orders);
+    expect(orders).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('overlay-toggle-elevation')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('overlay-toggle-movement')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('overlay-toggle-cover')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps board and posture hotkeys inert on a focused history control, then hands Escape focus back', async () => {
+    const { onAction } = play();
+    const ledger = screen.getByTestId('movement-cost-ledger');
+    const sizer = screen.getByTestId('map-viewport-sizer');
+    const snapshot = () => ({
+      camera: sizer.getAttribute('viewBox'),
+      layer: screen.getByTestId('map-camera-layer').getAttribute('style'),
+      orders: ledger.textContent,
+      draft: useGameplayStore.getState().movementIntent.items.length,
+      minimap: screen.queryByTestId('minimap') !== null,
+      panel: openPanel(),
+    });
+    const before = snapshot();
+    const menu = screen.getByTestId('compact-menu');
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    const search = screen.getByTestId('event-log-search');
+    fireEvent.change(search, { target: { value: 'Atlas' } });
+    const drawer = screen.getByTestId('event-log-drawer');
+    const control = within(drawer).getByTestId('event-log-close');
+    act(() => control.focus());
+    expect(control).toHaveFocus();
+    expect(snapshot()).toEqual(before);
+    for (const key of ['d', 'w', '+', 'm', 'p', 'v', 'h', ' ', 'Backspace']) {
+      fireEvent.keyDown(control, { key });
+    }
+    expect(snapshot()).toEqual(before);
+    expect(screen.getByTestId('event-log-search')).toHaveValue('Atlas');
+    fireEvent.keyDown(control, { key: 'Escape' });
+    // The first Escape clears the search and refocuses it; the next one closes.
+    expect(screen.getByTestId('event-log-search')).toHaveValue('');
+    expect(screen.getByTestId('event-log-search')).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId('event-log-search'), {
+      key: 'Escape',
+    });
+    expect(screen.queryByTestId('event-log-drawer')).toBeNull();
+    await waitFor(() => expect(menu).toHaveFocus());
+    expect(snapshot()).toEqual(before);
+    // Positive control: with the drawer closed the same keys reach the board.
+    fireEvent.keyDown(menu, { key: 'd' });
+    expect(snapshot().camera).not.toBe(before.camera);
+    const legal = screen
+      .getAllByTestId(/^posture-action-/)
+      .find((chip) => !chip.hasAttribute('data-posture-disabled'));
+    const action = legal
+      ?.getAttribute('data-testid')
+      ?.replace('posture-action-', '') as PostureActionType;
+    fireEvent.keyDown(menu, {
+      key: postureShortcutFor(action).key.toLowerCase(),
+    });
+    expect(useGameplayStore.getState().movementIntent.items).toHaveLength(1);
+    expect(snapshot().orders).not.toBe(before.orders);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('inspects the acting ally and focuses the camera from the name pill roster without changing orders', () => {
+    const { onAction, onUnitSelect } = play();
+    const board = screen.getByTestId('hex-grid');
+    const sheet = screen.getByTestId('compact-unit');
+    expect(sheet).toHaveAccessibleName('Inspect ' + ATLAS);
+    fireEvent.click(sheet);
+    expect(sheet).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('unit');
+    expect(panel()).toHaveTextContent('Atlas');
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    expect(openPanel()).toBeNull();
+
+    // The name pill is the one team control: no separate Team button.
+    const pill = screen.getByTestId('compact-focus');
+    expect(pill).toHaveTextContent(ATLAS);
+    expect(pill).toHaveAccessibleName(ATLAS + ', team roster');
+    expect(pill.parentElement).toHaveAttribute('data-unit-chip', 'wide');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).toHaveAttribute('data-camera-focused', 'false');
+    expect(screen.queryByRole('button', { name: /^Team\b/i })).toBeNull();
+    // A lone ally has nobody to cycle to.
+    expect(screen.queryByRole('button', { name: 'Next ally' })).toBeNull();
+    fireEvent.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('team');
+    expectFocusInPanel();
+    const ally = () =>
+      within(panel()).getByRole('button', {
+        name: new RegExp('(Focus on|Show battlefield from) ' + ATLAS),
+      });
+    expect(ally()).toHaveAttribute('aria-pressed', 'false');
+    expect(ally()).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(ally());
+    // Choosing a camera target closes the roster and frames that ally.
+    expect(openPanel()).toBeNull();
+    expect(root()).toHaveAttribute('data-focus-unit', 'unit-player-1');
+    expect(pill).toHaveAttribute('data-camera-focused', 'true');
+    fireEvent.click(pill);
+    expect(ally()).toHaveAttribute('aria-pressed', 'true');
+    expect(ally()).toHaveAccessibleName(
+      new RegExp('^Show battlefield from ' + ATLAS),
+    );
+    fireEvent.click(ally());
+    expect(root()).not.toHaveAttribute('data-focus-unit');
+    expect(pill).toHaveAttribute('data-camera-focused', 'false');
+    expect(screen.getByTestId('hex-grid')).toBe(board);
+    expect(onUnitSelect).not.toHaveBeenCalled();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('cycles the camera between allies with the same arrows and never changes the acting unit', () => {
+    const { onAction, onUnitSelect } = play({ wingmate: true });
+    const pill = screen.getByTestId('compact-focus');
+    const chip = within(pill.parentElement as HTMLElement);
+    const next = chip.getByRole('button', { name: 'Next ally' });
+    const previous = chip.getByRole('button', { name: 'Previous ally' });
+    expect(next).toHaveAttribute('data-ally-cycle', 'next');
+    expect(previous).toHaveAttribute('data-ally-cycle', 'previous');
+    const names = [ATLAS, WINGMATE];
+    const shown = () => names.find((name) => pill.textContent === name);
+    const acting = shown();
+    expect(acting).toBeDefined();
+    const other = names.find((name) => name !== acting);
+    const orders = screen.getByTestId('compact-orders');
+    const step = orders.getAttribute('data-move-step');
+    expect(root()).not.toHaveAttribute('data-focus-unit');
+
+    fireEvent.click(next);
+    expect(shown()).toBe(other);
+    expect(pill).toHaveAttribute('data-camera-focused', 'true');
+    const focused = root().getAttribute('data-focus-unit');
+    expect(['unit-player-1', 'unit-player-2']).toContain(focused);
+    fireEvent.click(previous);
+    expect(shown()).toBe(acting);
+    expect(root().getAttribute('data-focus-unit')).not.toBe(focused);
+    fireEvent.click(previous);
+    expect(shown()).toBe(other);
+    expect(root()).toHaveAttribute('data-focus-unit', focused);
+
+    // Cycling is a camera action: the order and its commit stay put.
+    expect(screen.getByTestId('compact-orders')).toBe(orders);
+    expect(orders).toHaveAttribute('data-move-step', step);
+    expect(screen.getByTestId('compact-pass')).toBeVisible();
+    onlyLockIn();
+    expect(onUnitSelect).not.toHaveBeenCalled();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('Older non-sequenced match', () => {
+  afterEach(() => act(() => useGameplayStore.setState({ session: null })));
+  it('keeps the conventional top band and offers no live battle layout', () => {
+    const base = createDemoSession();
+    const { sequencedTurns: _omitted, ...legacyState } = base.currentState;
+    const session = {
+      ...base,
+      currentState: { ...legacyState, phase: GamePhase.Movement },
+    };
+    useGameplayStore.setState({ session });
+    render(
+      <GameplayLayout
+        session={session}
+        selectedUnitId="unit-player-1"
+        onUnitSelect={jest.fn()}
+        onAction={jest.fn()}
+        isPlayerTurn
+        interactiveSession={createInteractiveSessionStub(session)}
+      />,
+    );
+    const rail = screen.getByTestId('tactical-turn-rail');
+    expect(rail).toBeVisible();
+    expect(screen.getByTestId('map-panel')).not.toContainElement(rail);
+    for (const id of [
+      'desktop-battle',
+      'compact-battle',
+      'compact-controls',
+      'compact-status',
+      'compact-menu',
+      'compact-map',
+      'compact-orders',
+      'compact-focus',
+      'compact-pass',
+      'compact-lens',
+      'compact-panel',
+      'battle-layout-toggle',
+    ]) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(
+      screen.queryByRole('button', { name: /site navigation/i }),
+    ).toBeNull();
+  });
+});

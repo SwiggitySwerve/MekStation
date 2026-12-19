@@ -12,6 +12,7 @@ export const opponentId = 'opponent-1-locust-lct-1v';
 export function open({
   mapRadius = 9,
   seed = 10923,
+  sequencedTurns = false,
   matchId = 'campaign-match-A',
   damaged = true,
   opponentDesign = locust as { id: string },
@@ -47,6 +48,7 @@ export function open({
         }),
   }));
   return createCampaignBattle({
+    sequencedTurns,
     matchId,
     startedAt: '2026-12-14T00:00:00.000Z',
     config: {

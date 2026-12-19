@@ -43,6 +43,12 @@ export interface ILabelLayoutItem {
   readonly shortText: string;
   /** False drops the name entirely (extreme zoom for ordinary units). */
   readonly namesAllowed: boolean;
+  /** A tappable name must not intercept a movement choice while focused. */
+  readonly interactive?: boolean;
+  /** Keep the camera toggle available when nearby movement cells are dense. */
+  readonly focused?: boolean;
+  /** Look past a dense ring of costs for the acting unit's name. */
+  readonly protectCosts?: boolean;
   /** Drawn silhouette box; defaults to the tallest measured kit. */
   readonly model?: ILabelModelBounds;
   /** Chosen target: the tag also reserves its marker footprint. */
@@ -93,6 +99,8 @@ export interface ILabelLayoutMetrics {
    * anchors' px space. Preferred only: names fall back to the plain layout.
    */
   readonly keepouts?: readonly ILabelRect[] | null;
+  /** Opaque controls such as the firing rails must never cover a name. */
+  readonly requireClearNames?: boolean;
 }
 
 export type LabelTextMeasure = (

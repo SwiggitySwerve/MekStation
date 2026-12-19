@@ -6,14 +6,14 @@
  * `victoryReasonLabel`, MVP pick) are now wired into a real user
  * flow:
  *
- *   1. ConcedeButton opens a confirm modal and calls
+ *   1. ConcedeButton shows an inline confirmation and calls
  *      `interactiveSession.concede(playerSide)` exactly once.
  *   2. VictoryScreen renders "VICTORY" when the player won and
  *      "DEFEAT" when the opponent won, plus the MVP card.
  *   3. EventLogDisplay routes DamageApplied through the canonical
  *      `formatDamageEntry` formatter (✓ glyph + standardized text).
  *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 1, § 4, § 7, § 8
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -250,7 +250,7 @@ describe('add-victory-flow-ui — smoke test', () => {
       expect(btn).not.toBeDisabled();
     });
 
-    it('opens confirm modal on click and shows the warning copy', () => {
+    it('shows an inline loss warning when the player chooses Concede', () => {
       const { session } = buildFakeInteractiveSession();
       render(
         <ConcedeButton
@@ -262,10 +262,10 @@ describe('add-victory-flow-ui — smoke test', () => {
       );
 
       fireEvent.click(screen.getByTestId('concede-button'));
-      const modal = screen.getByRole('dialog');
-      expect(modal).toBeInTheDocument();
+      const review = screen.getByRole('group', { name: 'Concede match?' });
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(
-        within(modal).getByTestId('concede-confirm-text'),
+        within(review).getByTestId('concede-confirm-text'),
       ).toHaveTextContent(
         /Concede match\? Your forces will withdraw\. This cannot be undone\./,
       );
@@ -313,6 +313,34 @@ describe('add-victory-flow-ui — smoke test', () => {
   });
 
   describe('VictoryScreen', () => {
+    // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+    it('retains the decisive volley on victory without adding a pager to older games', () => {
+      const game = buildCompletedSession({
+        winner: GameSide.Player,
+        reason: 'destruction',
+      });
+      const { rerender } = render(<VictoryScreen session={game} />);
+      expect(
+        screen.queryByRole('region', { name: 'Shooting results' }),
+      ).toBeNull();
+      rerender(
+        <VictoryScreen
+          session={{
+            ...game,
+            currentState: {
+              ...game.currentState,
+              sequencedTurns: true,
+              phase: GamePhase.WeaponAttack,
+            },
+          }}
+        />,
+      );
+      const result = screen.getByRole('region', { name: 'Shooting results' });
+      expect(result).toHaveTextContent(
+        /1 of 1.*Hunchback.*hit Marauder.*rolled 10, needed 4\+.*12 damage/i,
+      );
+    });
+
     it('renders VICTORY when the player won', () => {
       const session = buildCompletedSession({
         winner: GameSide.Player,

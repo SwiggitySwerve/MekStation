@@ -450,6 +450,20 @@ it('mirrors the canonical SPA catalog into explicit combat scope support', () =>
       'featureSupport.canonicalPilotAbilityScope.proto_dni',
     ]),
   );
+  const streetFighter = CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.street_fighter;
+  expect(streetFighter.level).toBe('integrated');
+  expect(streetFighter.sourceRefs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'mekstation-deviation',
+        url: expect.stringContaining('src/utils/gameplay/physicalTiming.ts#'),
+      }),
+      expect.objectContaining({
+        kind: 'mekstation-deviation',
+        url: expect.stringContaining('sequencedPhysical.test.ts#'),
+      }),
+    ]),
+  );
   expect(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.cluster_master.level).toBe(
     'out-of-scope',
   );

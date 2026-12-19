@@ -28,6 +28,13 @@ The tactical map interface SHALL render the `tabletop` projection as an orthogra
 - **AND** returning to the first heading SHALL restore the original projection transform
 - **AND** a click on a hex top at any heading SHALL report that hex's axial coordinate
 
+#### Scenario: A camera turn preserves the inspected hilltop
+
+- **GIVEN** a player has panned and zoomed to centre the raised top of a hex in the tabletop view
+- **WHEN** the player rotates through the six headings and the map bounds allow the camera to follow that point
+- **THEN** each turn SHALL keep the same point on the lifted hex top at the centre of the viewport
+- **AND** the selected zoom SHALL stay unchanged
+
 #### Scenario: Tokens and paths stand on lifted centres
 
 - **GIVEN** a unit stands on a raised or lowered hex in `tabletop`
@@ -417,25 +424,34 @@ to the left of the right tray.
 
 The tactical map interface SHALL provide a map-first command shell with named slots for combat information and controls.
 
-#### Scenario: Desktop shell allocates persistent border regions
-- **GIVEN** the tactical combat route renders at desktop width
+#### Scenario: Live player controls leave the battlefield full size
+- **GIVEN** a local skirmish, solo campaign or hosted player seat with sequenced turns
+- **WHEN** the command shell mounts on desktop or touch
+- **THEN** the interactive map SHALL fill the available window
+- **AND** the round and phase button SHALL open turn order for both forces
+- **AND** the Mech name SHALL open the team roster
+- **AND** orders, inspection and map tools SHALL open at the edges without resizing the board
+- **AND** the minimap cluster SHALL be reachable without covering the active unit token
+
+#### Scenario: Earlier simultaneous orders and GM intervention retain their slots
+- **GIVEN** a simultaneous-order session or a GM intervention at desktop width
 - **WHEN** the command shell mounts
 - **THEN** the center region SHALL be the interactive map
 - **AND** the top band SHALL contain the turn order rail with phase, round, force groups, morale, and the primary phase advance control
 - **AND** the bottom dock SHALL contain active-unit actions and command confirmation controls
-- **AND** the left tray SHALL contain the map lens controls in a collapsible panel at the map's top-left corner, beside the collapsible battle log
+- **AND** the left tray SHALL hold the map tools corner at the map's top-left, with battle navigation and the collapsible battle log
 - **AND** map view, layer, and camera controls SHALL stay on the map toolbar
 - **AND** the right tray SHALL contain selected unit and target inspectors
 - **AND** the minimap cluster SHALL be reachable without covering the active unit token
 
-#### Scenario: Map corner panels open one at a time
-- **GIVEN** the map lens panel or the battle log is open
-- **WHEN** the player opens the other one
-- **THEN** the first panel SHALL collapse
-- **AND** Escape SHALL close the open panel and return focus to the lens toggle when focus was in the lens panel
+#### Scenario: History preserves the map layers
+- **GIVEN** the player has enabled one or more independent map layers
+- **WHEN** the player opens the battle history and then dismisses it
+- **THEN** focus SHALL return to Battle menu when the history icon is folded away, or to the history icon while it is visible
+- **AND** the enabled layers SHALL stay unchanged
 
 #### Scenario: Combat facts have one primary home
-- **GIVEN** phase, active unit, target state, heat, weapons, event history, and map lenses are all available
+- **GIVEN** phase, active unit, target state, heat, weapons, event history, and map layers are all available
 - **WHEN** the shell renders
 - **THEN** each fact SHALL have exactly one primary slot owner
 - **AND** secondary surfaces MAY show a summary only if they deep-link or focus the primary owner
@@ -589,7 +605,9 @@ The tactical map interface SHALL render a reachable-hex overlay during the Movem
 
 - **GIVEN** the map is in `tabletop` with Map details off
 - **WHEN** a reachable cell renders
-- **THEN** it SHALL show one chip, 14 world units high, holding the headline movement type letter and MP cost, such as `R7`
+- **THEN** it SHALL show at most one chip holding the headline movement type letter and MP cost, such as `R7`
+- **AND** the chip text SHALL stay between 10 and 13 screen pixels high across camera zoom, with the chip's 14-unit design height scaled by the same factor
+- **AND** when a chip at that size would no longer fit inside its hex, the cell SHALL show no chip and the walk and run band outlines SHALL carry the range
 - **AND** the cell SHALL NOT show separate heat, MP cost or projection status badges until Map details is on
 - **AND** when a viewer-known unit stands on the next cell toward the viewer, the chip SHALL move to the back edge of its own cell
 

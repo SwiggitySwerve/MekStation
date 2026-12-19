@@ -1,15 +1,31 @@
+import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
+
 /**
  * A declaration is public after its recorded phase closes. The engine and
  * the board both work in event sequence numbers, including sparse views.
+ * In a version-4 alternating match a unit's movement lock also commits
+ * its move, so an audience entitled to see that unit may read it early.
  * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
+import { battleRuleEnabled } from '@/lib/events/replay/RecordedBattleOpening';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+
+/** Whether this audience may see the unit whose movement lock is given. */
+export type SealedLockAudience = (lock: IGameEvent) => boolean;
+
+/** Whether this audience may see the declaring unit when its phase closes. */
+export type SealedFinalizedAudience = (
+  finalization: IGameEvent,
+  actorId: string | null,
+) => boolean;
 
 /** Tactical choices that are withheld until their authoritative reveal. */
 export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>([
@@ -42,8 +58,21 @@ export function isMatchWireSealedDeclaration(
   );
 }
 
+/** The campaign opening assigns seats. Adapted profiles never grant access. */
+export function soloPlayerEvents(
+  session: Pick<IGameSession, 'units' | 'events'>,
+): readonly IGameEvent[] {
+  const playerIds = new Set(
+    session.units
+      .filter((unit) => unit.side === GameSide.Player)
+      .map((unit) => unit.id),
+  );
+  return filterSealedChoices(session, playerIds);
+}
+
 /** Filter declarations only. The source separately removes private dice,
- * seeds and combat profiles before it exposes a session to the player. */
+ * seeds and combat profiles before it exposes a session to the player.
+ * Solo battles are open-information, so every locked unit is visible. */
 export function filterSealedChoices(
   { events }: Pick<IGameSession, 'events'>,
   ownedIds: ReadonlySet<string>,
@@ -55,7 +84,9 @@ export function filterSealedChoices(
   return events.filter((event) => {
     if (!isMatchWireSealedDeclaration(event)) return true;
     const actor = declarationActorId(event);
-    return (actor !== null && ownedIds.has(actor)) || revealed(event);
+    return (
+      (actor !== null && ownedIds.has(actor)) || revealed(event, everyUnit)
+    );
   });
 }
 
@@ -63,18 +94,42 @@ export function createSealedChoiceReveal(
   events: readonly IGameEvent[],
   visibleThroughSequence: number,
 ) {
-  const finalizedAt = finalizationSequences(events, visibleThroughSequence);
-  return (event: unknown): boolean => {
+  const closesAt = finalizationEvents(events, visibleThroughSequence);
+  const lockFor = movementLockLookup(events, visibleThroughSequence);
+  /**
+   * `canSeeLock` is absent when the audience is unknown: no early reveal.
+   * `canSeeFinalized` is absent when the phase close is public to everyone;
+   * a fogged audience passes it so a hidden unit's order stays hidden.
+   */
+  return (
+    event: unknown,
+    canSeeLock?: SealedLockAudience,
+    canSeeFinalized?: SealedFinalizedAudience,
+  ): boolean => {
     const declaration = readWireEvent(event);
     if (declaration === null || !isMatchWireSealedDeclaration(declaration)) {
       return false;
     }
     const declarationPhase = phaseForDeclaration(declaration.type);
     if (declarationPhase === null) return false;
-    const finalization = finalizedAt.get(
-      finalizationKey(declaration.turn, declarationPhase),
+    // Replay consults exactly the closes that offered this order live.
+    const offeredBy = closesOffering(
+      closesAt.get(finalizationKey(declaration.turn, declarationPhase)) ?? [],
+      declarationPhase,
+      declaration.sequence,
     );
-    return finalization !== undefined && finalization > declaration.sequence;
+    const actorId = declarationActorId(declaration);
+    if (
+      offeredBy.some(
+        (close) =>
+          canSeeFinalized === undefined || canSeeFinalized(close, actorId),
+      )
+    ) {
+      return true;
+    }
+    if (canSeeLock === undefined) return false;
+    const lock = lockFor(declaration);
+    return lock !== undefined && canSeeLock(lock);
   };
 }
 
@@ -92,10 +147,25 @@ export function sealedDeclarationsRevealedBy(
   events: readonly IGameEvent[],
   revealEvent: IGameEvent,
 ): readonly IGameEvent[] {
+  const lockedUnit = movementLockUnit(revealEvent);
+  if (lockedUnit !== null) {
+    return hasUnitLockReveal(events)
+      ? movementDeclarationsCommittedBy(events, revealEvent, lockedUnit)
+      : [];
+  }
   const finalizedPhase = finalizedPhaseFor(revealEvent);
   if (finalizedPhase === null) return [];
+  const previousLock = closeReoffersEarlierOrders(finalizedPhase)
+    ? -1
+    : (events.findLast(
+        (event) =>
+          event.turn === revealEvent.turn &&
+          event.sequence < revealEvent.sequence &&
+          finalizedPhaseFor(event) === finalizedPhase,
+      )?.sequence ?? -1);
   return events.filter(
     (event) =>
+      event.sequence > previousLock &&
       event.sequence < revealEvent.sequence &&
       event.turn === revealEvent.turn &&
       event.phase === finalizedPhase &&
@@ -103,21 +173,133 @@ export function sealedDeclarationsRevealedBy(
   );
 }
 
-function finalizationSequences(
+/**
+ * The event kinds at which a sealed order can reach a viewer: a unit's
+ * movement lock or a phase close. Fog-aware audiences judge a reveal by
+ * the state right after one of these.
+ */
+export function isSealedChoiceRevealPoint(event: IGameEvent): boolean {
+  return movementLockUnit(event) !== null || finalizedPhaseFor(event) !== null;
+}
+
+const everyUnit: SealedLockAudience = () => true;
+
+/**
+ * A turn may contain two physical windows, and each close publishes only
+ * its own window's orders. The weapon phase closes twice (the attack
+ * reveal, then the phase change) and both offer every earlier order.
+ */
+function closeReoffersEarlierOrders(phase: GamePhase): boolean {
+  return phase !== GamePhase.PhysicalAttack;
+}
+
+/** The closes, in sequence order, that publish an order made at `sequence`. */
+function closesOffering(
+  closes: readonly IGameEvent[],
+  phase: GamePhase,
+  sequence: number,
+): readonly IGameEvent[] {
+  const later = closes.filter((close) => close.sequence > sequence);
+  return closeReoffersEarlierOrders(phase) ? later : later.slice(0, 1);
+}
+
+/** Version-4 openings alone commit a move at its unit's lock. */
+function hasUnitLockReveal(events: readonly IWireEvent[]): boolean {
+  const opening = events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  if (opening === undefined) return false;
+  try {
+    return battleRuleEnabled(
+      opening.payload as IGameCreatedPayload,
+      'sequencedTurns',
+    );
+  } catch {
+    return false;
+  }
+}
+
+interface IMovementWireEvent extends IWireEvent {
+  readonly phase: GamePhase;
+}
+
+function movementLockUnit(event: IMovementWireEvent): string | null {
+  if (event.type !== GameEventType.MovementLocked) return null;
+  if (event.phase !== GamePhase.Movement) return null;
+  return stringField(event.payload, 'unitId');
+}
+
+/**
+ * Find the first visible lock after a declaration for the same turn and
+ * unit. A viewer can use its own stream to tell when its order is committed.
+ * Servers must still check the audience of the returned lock.
+ */
+export function movementLockLookup<T extends IMovementWireEvent>(
+  events: readonly T[],
+  visibleThroughSequence: number,
+): (declaration: IWireEvent) => T | undefined {
+  if (!hasUnitLockReveal(events)) return () => undefined;
+  const locks = new Map<string, T[]>();
+  for (const event of events) {
+    if (event.sequence > visibleThroughSequence) continue;
+    const unitId = movementLockUnit(event);
+    if (unitId === null) continue;
+    const key = finalizationKey(event.turn, unitId);
+    locks.set(key, [...(locks.get(key) ?? []), event]);
+  }
+  for (const list of locks.values()) {
+    list.sort((left, right) => left.sequence - right.sequence);
+  }
+  return (declaration) => {
+    if (declaration.type !== GameEventType.MovementDeclared) return undefined;
+    const unitId = declarationActorId(declaration);
+    if (unitId === null) return undefined;
+    return locks
+      .get(finalizationKey(declaration.turn, unitId))
+      ?.find((candidate) => candidate.sequence > declaration.sequence);
+  };
+}
+
+/** The unit's declarations since its previous lock in this turn. */
+function movementDeclarationsCommittedBy(
+  events: readonly IGameEvent[],
+  lock: IGameEvent,
+  unitId: string,
+): readonly IGameEvent[] {
+  const previousLock =
+    events.findLast(
+      (event) =>
+        event.turn === lock.turn &&
+        event.sequence < lock.sequence &&
+        movementLockUnit(event) === unitId,
+    )?.sequence ?? -1;
+  return events.filter(
+    (event) =>
+      event.type === GameEventType.MovementDeclared &&
+      event.turn === lock.turn &&
+      event.sequence > previousLock &&
+      event.sequence < lock.sequence &&
+      declarationActorId(event) === unitId,
+  );
+}
+
+/** Visible phase closes by turn and phase, in sequence order. */
+function finalizationEvents(
   events: readonly IGameEvent[],
   visibleThroughSequence: number,
-): ReadonlyMap<string, number> {
-  const finalizedAt = new Map<string, number>();
+): ReadonlyMap<string, readonly IGameEvent[]> {
+  const closes = new Map<string, IGameEvent[]>();
   for (const event of events) {
     if (event.sequence > visibleThroughSequence) continue;
     const finalizedPhase = finalizedPhaseFor(event);
     if (finalizedPhase === null) continue;
-    finalizedAt.set(
-      finalizationKey(event.turn, finalizedPhase),
-      event.sequence,
-    );
+    const key = finalizationKey(event.turn, finalizedPhase);
+    closes.set(key, [...(closes.get(key) ?? []), event]);
   }
-  return finalizedAt;
+  for (const list of closes.values()) {
+    list.sort((left, right) => left.sequence - right.sequence);
+  }
+  return closes;
 }
 
 function finalizedPhaseFor(event: IGameEvent): GamePhase | null {

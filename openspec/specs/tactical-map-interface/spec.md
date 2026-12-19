@@ -1911,8 +1911,7 @@ The replay surfaces SHALL animate token movement during scrub by enqueueing one 
 
 The replay-side enqueue SHALL be performed by a side-effect
 adapter (a React hook) that observes cursor advancement on
-`useReplayPlayer.currentSequence` (or the equivalent shared replay
-player state). The pure projection hook
+`useSharedReplayPlayer.currentSequence`. The pure projection hook
 `useHexMapStateFromEvents` SHALL remain side-effect-free — the
 adapter SHALL be a separate hook that consumes the same `events`
 array and the live cursor.

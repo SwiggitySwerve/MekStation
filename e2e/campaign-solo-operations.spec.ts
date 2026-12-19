@@ -3,11 +3,18 @@
  * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/specs/campaign-presets/spec.md
  * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { test, expect, type Page } from '@playwright/test';
 
 import { convertedCompany } from './helpers/convertedSoloCompany';
 import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessibility';
+import {
+  battleMenu,
+  closeBattlePanel,
+  mapTools,
+  openBattleDetails,
+} from './helpers/sharedBattle';
 import {
   button,
   command,
@@ -111,6 +118,42 @@ test.describe('Solo campaign operations @campaign', () => {
   });
 });
 
+async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
+  const board = page.getByTestId('solo-battle-board');
+  await battleMenu(page).click();
+  const trigger = board.getByTestId('event-log-toggle');
+  const drawer = page.getByRole('dialog', { name: 'Event Log' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const search = drawer.getByRole('searchbox');
+  await expect(search).toBeFocused();
+  await search.fill('Game created');
+  await expect(drawer.getByTestId('event-log-search-count')).toHaveText(
+    '1 of 1',
+  );
+  await expect(drawer.locator('mark').first()).toBeInViewport();
+  await page.screenshot({
+    path: test.info().outputPath('solo-history-' + layout + '.png'),
+    animations: 'disabled',
+  });
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await search.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(battleMenu(page)).toBeFocused();
+}
+
+async function checkFrozenRules(page: Page, expected: string) {
+  await openBattleDetails(page, 'Campaign');
+  await expect(summary(page, 'Rules frozen for this battle')).toContainText(
+    expected,
+  );
+  await expect(button(page, 'Return to campaign')).toBeEnabled();
+  await expect(button(page, 'Finish with AI')).toBeEnabled();
+  await closeBattlePanel(page);
+  await expect(battleMenu(page)).toBeFocused();
+}
+
 async function journey(page: Page, desk: IDesk) {
   expect(desk.rules.recorded.values).toMatchObject(changedRules);
   const unitId = desk.units[0].unit.unitId;
@@ -123,14 +166,28 @@ async function journey(page: Page, desk: IDesk) {
   if (desk.head.kind === 'head') {
     const originalSize = page.viewportSize()!;
     // The armor-ring and glyph clearance contract belongs to top-down
-    // counters. Exercise it through the view picker, then play on Tabletop.
+    // counters. Exercise the wide picker, then return via the narrow toolbar.
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await mapTools(page, 'View');
     await page.getByTestId('projection-toggle').click();
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('map-projection-layer')).toHaveAttribute(
       'data-projection-mode',
       'topDown',
     );
+    await mapTools(page, 'Terrain');
+    const cover = page.getByRole('button', { name: 'Cover', exact: true });
+    await cover.focus();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      if (width === 390) {
+        await expect(page.getByTestId('compact-battle')).toBeVisible();
+        // The same trigger and focused tool survive the breakpoint.
+        await expect(cover).toBeFocused();
+        await expect(cover).toBeInViewport({ ratio: 1 });
+        await closeBattlePanel(page);
+        await checkSoloHistory(page, 'phone');
+      }
       const rings = page.getByTestId('armor-pip-ring');
       await expect(rings).toHaveCount(2);
       await page.getByTestId('hex-map-container').screenshot({
@@ -175,15 +232,15 @@ async function journey(page: Page, desk: IDesk) {
         expect(gap).toBeGreaterThan(0);
       }
     }
-    await page.setViewportSize(originalSize);
+    await page.getByTestId('compact-map').click();
     await page.getByTestId('projection-tabletop').click();
+    await closeBattlePanel(page);
+    await page.setViewportSize(originalSize);
     await expect(page.getByTestId('tabletop-mech')).toHaveCount(2);
   }
   checkOpening(desk, unitId, start);
   expect(start.session.config.houseRules.values).toMatchObject(changedRules);
-  await expect(summary(page, 'Rules frozen for this battle')).toContainText(
-    'Stack',
-  );
+  await checkFrozenRules(page, 'Stack');
   const mid = await playManually(page, start);
   const context = page.context();
   await page.close();
@@ -200,9 +257,7 @@ async function journey(page: Page, desk: IDesk) {
   expect(reset.operation).toEqual(playing.operation);
   const resumed = await command(reopened, 'Battle', 'Resume battle');
   expect(resumed.battle).toEqual(mid);
-  await expect(summary(reopened, 'Rules frozen for this battle')).toContainText(
-    'Stack',
-  );
+  await checkFrozenRules(reopened, 'Stack');
   const final = await finish(reopened);
   await checkNarrowReview(reopened);
   await assertPreviewAccessibility(reopened);
@@ -275,9 +330,7 @@ async function journey(page: Page, desk: IDesk) {
     rangedPenaltyPerWound: 1,
     hullDownCover: 'replace',
   });
-  await expect(summary(next, 'Rules frozen for this battle')).toContainText(
-    'Using defaults',
-  );
+  await checkFrozenRules(next, 'Using defaults');
   const checkSecond = await recordedCondition(next, await finish(next));
   const applied = await command(next, 'Apply', 'Apply battle result');
   const saved = await command(next, 'Desk', 'Return to campaign');
@@ -288,11 +341,9 @@ async function journey(page: Page, desk: IDesk) {
 }
 
 /**
- * On a 1920x1080 desktop, as the battle opens and before any scrolling, the
- * scroller that holds the board (Layout's <main>) is at its top and the
- * page title, the whole map and every deployed unit are on screen. The
- * launch came from a scrolled desk, so this proves the arrival alignment;
- * the test never scrolls. The frozen rules follow the board.
+ * Launch from a scrolled desk. Enter the same full-height board as a
+ * skirmish, with every deployed unit inside the screen. The campaign
+ * rules and exit stay available through the battle menu.
  */
 async function checkDesktopBoardFits(page: Page) {
   const originalSize = page.viewportSize()!;
@@ -307,17 +358,10 @@ async function checkDesktopBoardFits(page: Page) {
     box.y >= 0 &&
     box.x + box.width <= 1920 &&
     box.y + box.height <= 1080;
-  const scroller = await page
-    .getByTestId('solo-battle-board')
-    .evaluate((board) => {
-      for (let node = board.parentElement; node; node = node.parentElement) {
-        const { overflowY } = getComputedStyle(node);
-        if (overflowY === 'auto' || overflowY === 'scroll')
-          return { tag: node.tagName, top: node.scrollTop };
-      }
-      return { tag: 'page', top: document.scrollingElement?.scrollTop ?? -1 };
-    });
-  expect(scroller).toEqual({ tag: 'MAIN', top: 0 });
+  await expect(page.getByTestId('desktop-battle')).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() => page.getByRole('main').evaluate((node) => node.scrollTop))
+    .toBe(0);
   const map = page.getByTestId('hex-map-container');
   await expect(map).toBeVisible();
   await expect
@@ -330,6 +374,26 @@ async function checkDesktopBoardFits(page: Page) {
     'data-projection-mode',
     'tabletop',
   );
+  await expect
+    .poll(() => map.boundingBox())
+    .toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
+  await checkSoloHistory(page, 'desktop');
+  const tools = await mapTools(page, 'Targeting');
+  const arcs = tools.getByRole('button', { name: 'Firing arcs', exact: true });
+  await expect(arcs).toHaveAttribute('aria-pressed', 'true');
+  await arcs.click();
+  await expect(arcs).toHaveAttribute('aria-pressed', 'false');
+  await expect(map.getByTestId('firing-arc-overlay')).toHaveCount(0);
+  await map.screenshot({
+    path: test.info().outputPath('solo-wide-map.png'),
+    animations: 'disabled',
+  });
+  await arcs.click();
+  await expect(arcs).toHaveAttribute('aria-pressed', 'true');
+  // Initiative has no acting unit. Check the actual arcs during movement.
+  await closeBattlePanel(page);
+  await expect(page.getByTestId('compact-targeting')).toBeFocused();
+  await page.getByTestId('reset-view-btn').click({ trial: true });
   const labels = map.getByTestId('tabletop-label');
   // Both campaigns select the stock Locust as their opponent. Its pilot
   // remains in the full name while its design chooses the miniature.
@@ -353,25 +417,9 @@ async function checkDesktopBoardFits(page: Page) {
       expect(box && inView(box), JSON.stringify(box)).toBe(true);
     }
   }
-  const heading = page.getByRole('heading', { name: 'Campaign battle' });
-  await expect(heading).toBeInViewport({ ratio: 1 });
-  const headingBox = await heading.boundingBox();
-  expect(headingBox && inView(headingBox), JSON.stringify(headingBox)).toBe(
-    true,
-  );
-  const order = await page
-    .getByTestId('solo-battle-board')
-    .evaluate((board) => {
-      const rules = document.querySelector(
-        '[data-testid="battle-rules-summary"]',
-      );
-      return rules
-        ? Boolean(
-            board.compareDocumentPosition(rules) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-          )
-        : 'missing';
-    });
-  expect(order).toBe(true);
+  await expect(
+    page.getByRole('heading', { name: 'Campaign battle', level: 1 }),
+  ).toBeAttached();
+  await expect(page.getByTestId('battle-rules-summary')).toHaveCount(0);
   await page.setViewportSize(originalSize);
 }

@@ -35,6 +35,7 @@ import {
   resolvePhysicalAttack,
   sourceContainsGroundedDropShip,
 } from './physicalAttacks';
+import { physicalWindowStart } from './physicalTiming';
 
 type UnitState = IGameSession['currentState']['units'][string];
 
@@ -42,10 +43,12 @@ export function physicalAttackDeclarationsForCurrentTurn(
   session: IGameSession,
 ): readonly IGameEvent[] {
   const { turn } = session.currentState;
+  const start = physicalWindowStart(session.currentState);
   return session.events.filter(
     (event) =>
       event.type === GameEventType.PhysicalAttackDeclared &&
-      event.turn === turn,
+      event.turn === turn &&
+      (!start || event.sequence > start),
   );
 }
 
@@ -106,6 +109,19 @@ export function resolvePhysicalAttackDeclaration(options: {
     deriveThrashBlockingTerrains: true,
   });
   const result = resolvePhysicalAttack(input, d6Roller);
+  // An earlier strike may have moved either unit out of reach. An invalid
+  // declaration consumes the activation without moving or dropping anyone.
+  if (
+    currentSession.currentState.sequencedTurns &&
+    result.restrictionReasonCode
+  ) {
+    return appendInvalidPhysicalResolution(
+      currentSession,
+      turn,
+      payload,
+      result.restrictionReasonCode,
+    );
+  }
   const displacementOutcome = computeResolvedPhysicalDisplacementOutcome({
     grid,
     attackType: payload.attackType,
@@ -122,6 +138,9 @@ export function resolvePhysicalAttackDeclaration(options: {
       targetState,
     ),
     blockerStepOutDecision: payload.blockerStepOutDecision,
+    liveUnits: currentSession.currentState.sequencedTurns
+      ? currentSession.currentState.units
+      : undefined,
   });
   const displacements = displacementOutcome.displacements;
   const impossibleDisplacementDestroyedUnitId =

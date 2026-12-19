@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { minimapPixelToWorld, type IWorldBounds } from './minimapGeometry';
 
@@ -126,11 +126,10 @@ export function useMinimapInteractions({
   resolveCenter,
 }: UseMinimapInteractionsArgs): {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
-  readonly handleMouseDown: (e: React.MouseEvent<SVGSVGElement>) => void;
-  readonly handleMouseMove: (e: React.MouseEvent<SVGSVGElement>) => void;
-  readonly handleMouseUp: () => void;
+  readonly events: React.SVGProps<SVGSVGElement>;
 } {
   const svgRef = useRef<SVGSVGElement>(null);
+  const pointer = useRef<number | null>(null);
   const dragStateRef = useRef<{
     lastClientX: number;
     lastClientY: number;
@@ -218,10 +217,54 @@ export function useMinimapInteractions({
     flushPendingDrag(dragRefs, onDragPan, Date.now());
   }, [dragRefs, onDragPan]);
 
-  return {
-    svgRef,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
+  useEffect(
+    () => () => {
+      cancelScheduledFlush(dragRefs);
+      dragRefs.pendingDragRef.current = null;
+    },
+    [dragRefs],
+  );
+  const finish = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (pointer.current !== event.pointerId) return;
+    pointer.current = null;
+    handleMouseUp();
   };
+  const events: React.SVGProps<SVGSVGElement> = {
+    onPointerDown(event) {
+      if (event.button !== 0 || pointer.current !== null) return;
+      event.stopPropagation();
+      pointer.current = event.pointerId;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      handleMouseDown(event);
+    },
+    onPointerMove(event) {
+      if (event.pointerId === pointer.current) handleMouseMove(event);
+    },
+    onPointerUp: finish,
+    onPointerCancel: finish,
+    onLostPointerCapture: finish,
+    onKeyDown(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const dx =
+        event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const dy =
+        event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+      if (!dx && !dy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onDragPan({
+        x: (dx * viewportRect.width * bounds.width) / frame.width / 4,
+        y: (dy * viewportRect.height * bounds.height) / frame.height / 4,
+      });
+    },
+    ...(typeof PointerEvent === 'undefined'
+      ? {
+          onMouseDown: handleMouseDown,
+          onMouseMove: handleMouseMove,
+          onMouseUp: handleMouseUp,
+          onMouseLeave: handleMouseUp,
+        }
+      : {}),
+  };
+  return { svgRef, events };
 }

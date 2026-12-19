@@ -1,6 +1,13 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
-import type { IGameEvent } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IMovementDeclaredPayload,
+  IUnitToken,
+} from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+import { visibleUnitIds } from '@/utils/gameplay/viewerTokenVisibility';
 
 export {
   fogContactFromToken,
@@ -58,4 +65,38 @@ export function useWitnessedEvents(
     });
   }, [judgement]);
   return judgement.witnessed;
+}
+
+/**
+ * Fog on: whether the viewer saw each move's unit before the move. A fogged
+ * event only proves the unit is visible after it, so an enemy that walks
+ * out of fog would otherwise disclose its hidden origin and route. The
+ * evidence is the one `useLiveMovementAnimations` tweens by: the unit's
+ * token was visible on the last committed render before the event arrived.
+ * Moves already in the log at mount have no such evidence and are unseen.
+ * The verdict sticks (`useWitnessedEvents`). Fog off: `undefined`.
+ */
+export function useMoveOriginWitness(
+  events: readonly IGameEvent[],
+  tokens: readonly IUnitToken[],
+  fogOfWar: boolean,
+): ((event: IGameEvent) => boolean) | undefined {
+  const priorVisibleRef = useRef<ReadonlySet<string> | null>(null);
+  const sawOrigin = useCallback((event: IGameEvent) => {
+    if (event.type !== GameEventType.MovementDeclared) return true;
+    const { unitId } = event.payload as IMovementDeclaredPayload;
+    return priorVisibleRef.current?.has(unitId) === true;
+  }, []);
+  const witnessed = useWitnessedEvents(
+    fogOfWar ? events : undefined,
+    sawOrigin,
+  );
+  useLayoutEffect(() => {
+    priorVisibleRef.current = visibleUnitIds(tokens);
+  }, [tokens]);
+  return useMemo(() => {
+    if (!witnessed) return undefined;
+    const kept = new Set(witnessed);
+    return (event: IGameEvent) => kept.has(event);
+  }, [witnessed]);
 }

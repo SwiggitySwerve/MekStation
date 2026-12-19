@@ -41,19 +41,25 @@
  * row reloads once after launch.
  *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-77)
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @conflict-pack @E2E-77
  */
 
 import { expect, test, type Page } from '@playwright/test';
 import crypto from 'node:crypto';
 
+import { openGmRewindControls } from './helpers/gmRewindControls';
 import {
   advancePhase,
   deleteIdentities,
   launchOneVersusOne,
   openContextPage,
+  pass,
+  passActivation,
+  passActivations,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
+import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'ConflictPackHost123!';
 const GUEST_PASSWORD = 'ConflictPackGuest123!';
@@ -135,18 +141,25 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       identity.token,
     ].filter((value) => value.length > 0);
 
-    const intentId = `conflict-dup-${crypto.randomUUID()}`;
+    // Turn sequence v4: launch puts the host's unit first in Movement and
+    // assertActiveUnit (gameSessionActivation.ts:20-28) refuses any other
+    // unit with INVALID_INTENT. Pass the host's activation through the real
+    // control so the guest's own unit is the active one; the first GoProne
+    // is then a valid own command and the resend a genuine duplicate.
     const unitId = await unitIdOnSide(guestPage, 'opponent');
+    expect(await passActivation(hostPage, guestPage)).toBe(hostPage);
+    await expect(pass(guestPage)).toBeEnabled({ timeout: 15_000 });
+    await expect(pass(hostPage)).toHaveCount(0);
+
+    const intentId = `conflict-dup-${crypto.randomUUID()}`;
     sendGoProne(harness, unitId, intentId);
-    await expect
-      .poll(
-        () =>
-          guestPage
-            .getByTestId('tactical-lifecycle-state')
-            .getAttribute('data-state'),
-        { timeout: 15_000 },
-      )
-      .toBe('sealed');
+    // A movement lock is public to the opponent in this no-fog match.
+    // Wait for the active seat to give way to the phase lock before resending.
+    await expect(pass(guestPage)).toHaveCount(0);
+    await expect(battleAdvance(guestPage)).toBeVisible();
+    await expect(
+      guestPage.getByTestId('tactical-lifecycle-state'),
+    ).toHaveAttribute('data-state', 'live');
     sendGoProne(harness, unitId, intentId);
     await captureConflict(
       guestPage,
@@ -157,6 +170,9 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       DUPLICATE_RECOVERY,
     );
 
+    // Passes complete BEFORE the arm, so the collided delivery is the
+    // phase-close batch rather than a pass event.
+    await passActivations(hostPage, guestPage);
     harness.collideNextDelivery();
     await advancePhase(hostPage, guestPage);
     await captureConflict(
@@ -378,6 +394,9 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
     expect(guestToken.playerId).toBe(identity.playerId);
     expect(guestToken.playerId).not.toBe(live.hostToken.playerId);
     expect(guestToken.token.length).toBeGreaterThan(0);
+    await openGmRewindControls(hostPage);
+    await openBattleDetails(guestPage, 'Match details');
+    await expect(guestPage.getByTestId('networked-surface-side')).toBeVisible();
     await expect(
       hostPage.getByTestId('networked-gm-rewind-controls'),
     ).toBeVisible();

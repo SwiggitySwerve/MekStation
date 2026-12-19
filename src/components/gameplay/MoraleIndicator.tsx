@@ -9,12 +9,15 @@
  * This shows IN-BATTLE morale only — it is independent of campaign-layer
  * `Contract Morale Tracking` (design D3).
  *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.3
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
  */
 
 import React from 'react';
 
 import { GameSide, MORALE_LEVELS, type MoraleLevel } from '@/types/gameplay';
+
+import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
 // =============================================================================
 // Types
@@ -56,14 +59,9 @@ function moraleColorClass(level: MoraleLevel): string {
   return 'text-emerald-300';
 }
 
-/** Title-case a morale level for display (`ROUTED` → `Routed`). */
-function moraleLabel(level: MoraleLevel): string {
-  return level.charAt(0) + level.slice(1).toLowerCase();
-}
-
 const DEFAULT_SIDE_LABELS: Readonly<Record<GameSide, string>> = {
-  [GameSide.Player]: 'Player',
-  [GameSide.Opponent]: 'Opponent',
+  [GameSide.Player]: turnSideLabel(GameSide.Player),
+  [GameSide.Opponent]: turnSideLabel(GameSide.Opponent),
 };
 const DEFAULT_SIDE_ORDER: readonly GameSide[] = [
   GameSide.Player,
@@ -90,7 +88,7 @@ function CompactMoraleRows({
 > & { readonly className: string }): React.ReactElement {
   return (
     <div
-      className={`grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5 lg:grid-cols-1 ${className}`}
+      className={`grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 lg:grid-cols-1 ${className}`}
       data-testid="morale-indicator"
       data-variant="compact"
       aria-label="Per-side combat morale"
@@ -103,14 +101,15 @@ function CompactMoraleRows({
         return (
           <div
             key={side}
-            className="flex min-w-0 items-baseline justify-between gap-3"
+            className="flex min-w-0 items-center justify-center gap-1.5 lg:justify-between"
             data-testid={`morale-row-${side}`}
           >
-            <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
+            <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.06em] uppercase">
               {label}
             </span>
             <span
               role="meter"
+              title={`${label} morale: ${moraleLabel(level)}`}
               aria-valuemin={1}
               aria-valuemax={MORALE_LEVELS.length}
               aria-valuenow={ordinal}
@@ -118,7 +117,7 @@ function CompactMoraleRows({
               className={`flex items-center gap-1.5 text-xs font-semibold ${compactMoraleColorClass(level)}`}
               data-testid={`morale-level-${side}`}
             >
-              {moraleLabel(level)}
+              <span className="sr-only">{moraleLabel(level)}</span>
               <span className="flex items-end gap-px" aria-hidden="true">
                 {MORALE_LEVELS.map((step, index) => (
                   <span

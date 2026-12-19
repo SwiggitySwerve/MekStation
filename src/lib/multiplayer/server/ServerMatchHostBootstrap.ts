@@ -22,6 +22,7 @@ import {
 import { RollCapture, SeededDiceRoller } from './RollCapture';
 
 export interface IMatchHostBootstrap {
+  readonly sequencedTurns?: boolean;
   readonly matchId?: string;
   readonly mapRadius: number;
   readonly turnLimit: number;
@@ -103,7 +104,11 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
       seed,
       environmentalConditions,
       undefined,
-      { id: bootstrap.matchId, houseRules: bootstrap.houseRules },
+      {
+        id: bootstrap.matchId,
+        houseRules: bootstrap.houseRules,
+        sequencedTurns: bootstrap.sequencedTurns,
+      },
     ),
   };
 }

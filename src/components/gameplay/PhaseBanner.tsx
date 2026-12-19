@@ -2,12 +2,13 @@
  * Phase Banner Component
  * Displays the current game phase and turn information.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
 
 import { getPhaseDisplayName } from '@/components/gameplay/EventLogDisplay.helpers';
+import { turnSideLabel } from '@/components/gameplay/turnSequence/turnPresentation';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
 // =============================================================================
@@ -20,13 +21,26 @@ export interface PhaseBannerProps {
   /** Current turn number */
   turn: number;
   /** Which side's turn it is */
-  activeSide: GameSide;
+  activeSide: GameSide | null;
+  phaseLabel?: string;
+  turnLabel?: string;
   /** Is it the player's turn to act? */
   isPlayerTurn: boolean;
+  /**
+   * The viewer's seat side. `null` marks a seatless viewer or spectator,
+   * who sees the active side named instead of "Opponent's Turn".
+   * Omitted keeps the player wording.
+   */
+  viewerSide?: GameSide | null;
   /** Optional additional status text */
   statusText?: string;
   /** Optional className for styling */
   className?: string;
+  /**
+   * Single-line ~32px banner on a neutral surface with a phase accent,
+   * for space-constrained hosts such as the hosted match on phones.
+   */
+  compact?: boolean;
 }
 
 // =============================================================================
@@ -55,6 +69,27 @@ function getPhaseColor(phase: GamePhase): string {
   }
 }
 
+/**
+ * Phase accent for the compact banner: the same hue family as the
+ * default banner background, used as a left rule on a neutral surface.
+ */
+function getCompactPhaseAccent(phase: GamePhase): string {
+  switch (phase) {
+    case GamePhase.Initiative:
+      return 'border-blue-500';
+    case GamePhase.Movement:
+      return 'border-green-500';
+    case GamePhase.WeaponAttack:
+      return 'border-red-500';
+    case GamePhase.PhysicalAttack:
+      return 'border-orange-500';
+    case GamePhase.Heat:
+      return 'border-yellow-500';
+    default:
+      return 'border-border-theme-strong';
+  }
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -76,14 +111,38 @@ function getActiveSideClasses(side: GameSide): {
     return {
       dot: 'bg-blue-500',
       text: 'text-blue-100',
-      label: 'Player',
+      label: turnSideLabel(side),
     };
   }
   return {
     dot: 'bg-red-500',
     text: 'text-red-100',
-    label: 'Opponent',
+    label: turnSideLabel(side),
   };
+}
+
+/**
+ * A seatless viewer has no opponent, so it reads the active side by name;
+ * a seated viewer keeps the player wording.
+ */
+function defaultTurnText(
+  phase: GamePhase,
+  activeSide: GameSide | null,
+  isPlayerTurn: boolean,
+  viewerSide: GameSide | null | undefined,
+  compact: boolean,
+): string {
+  if (viewerSide === null && activeSide !== null) {
+    const side = turnSideLabel(activeSide);
+    if (compact)
+      return phase === GamePhase.Initiative
+        ? `${side} picks`
+        : `${side}'s turn`;
+    return phase === GamePhase.Initiative
+      ? `${side} Side Chooses Order`
+      : `${side} Side's Turn`;
+  }
+  return isPlayerTurn ? 'Your Turn' : "Opponent's Turn";
 }
 
 /**
@@ -106,16 +165,97 @@ export function PhaseBanner({
   phase,
   turn,
   activeSide,
+  phaseLabel,
+  turnLabel,
   isPlayerTurn,
+  viewerSide,
   statusText,
   className = '',
+  compact = false,
   drawer,
 }: PhaseBannerProps & {
   readonly drawer?: PhaseBannerDrawerToggle;
 }): React.ReactElement {
   const phaseColor = getPhaseColor(phase);
-  const turnText = isPlayerTurn ? 'Your Turn' : "Opponent's Turn";
-  const sideClasses = getActiveSideClasses(activeSide);
+  const turnText =
+    turnLabel ??
+    defaultTurnText(phase, activeSide, isPlayerTurn, viewerSide, compact);
+  const sideClasses = getActiveSideClasses(activeSide ?? GameSide.Player);
+  const phaseName = phaseLabel ?? getPhaseDisplayName(phase);
+  // Bravo is the engine's Opponent side. A seated player already sees
+  // whose turn it is, so an absolute label could contradict "Your Turn".
+  const showSide = activeSide !== null && viewerSide == null;
+
+  if (compact) {
+    return (
+      <div
+        className={`bg-surface-raised text-text-theme-primary flex h-8 flex-nowrap items-center gap-2 overflow-hidden rounded border-l-4 ${getCompactPhaseAccent(phase)} px-2 text-xs whitespace-nowrap ${className}`}
+        role="banner"
+        aria-live="polite"
+        data-testid="phase-banner"
+        data-compact="true"
+      >
+        <span
+          className="min-w-0 shrink truncate text-sm font-semibold"
+          data-testid="phase-name"
+          title={phaseName}
+        >
+          {phaseName}
+        </span>
+        <span
+          className="text-text-theme-secondary min-w-0 shrink-[2] truncate"
+          data-testid="turn-indicator"
+          title={turnText}
+        >
+          {turnText}
+        </span>
+        {showSide && (
+          <span
+            className="flex shrink-0 items-center gap-1 font-semibold tracking-wide uppercase"
+            data-testid="active-side-indicator"
+            data-side={activeSide === GameSide.Player ? 'player' : 'opponent'}
+            aria-label={`Active side: ${sideClasses.label}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${sideClasses.dot}`}
+              aria-hidden="true"
+            />
+            <span className="max-[359px]:sr-only">{sideClasses.label}</span>
+          </span>
+        )}
+        {statusText && (
+          <span
+            className="text-text-theme-secondary min-w-0 shrink-[3] truncate"
+            title={statusText}
+          >
+            {statusText}
+          </span>
+        )}
+        <span
+          className="ml-auto flex shrink-0 items-center gap-0.5 font-semibold"
+          data-testid="compact-turn"
+        >
+          <span className="text-text-theme-muted" aria-hidden="true">
+            T
+          </span>
+          <span className="sr-only">Turn </span>
+          <span data-testid="turn-number">{turn}</span>
+        </span>
+        {drawer && (
+          <button
+            type="button"
+            onClick={drawer.onToggleDrawer}
+            className="bg-surface-base hover:bg-surface-deep focus-visible:outline-accent h-6 shrink-0 rounded px-2 text-[11px] font-semibold tracking-wide uppercase focus-visible:outline focus-visible:outline-2 lg:hidden"
+            data-testid="record-sheet-drawer-toggle"
+            aria-expanded={drawer.isDrawerOpen}
+            aria-controls="record-sheet-drawer"
+          >
+            {drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -126,24 +266,26 @@ export function PhaseBanner({
     >
       <div className="flex items-center gap-4">
         <span className="text-lg font-bold" data-testid="phase-name">
-          {getPhaseDisplayName(phase)}
+          {phaseName}
         </span>
         <span className="text-sm opacity-90">-</span>
         <span className="text-sm font-medium" data-testid="turn-indicator">
           {turnText}
         </span>
-        <span
-          className="flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold tracking-wide uppercase"
-          data-testid="active-side-indicator"
-          data-side={activeSide === GameSide.Player ? 'player' : 'opponent'}
-          aria-label={`Active side: ${sideClasses.label}`}
-        >
+        {showSide && (
           <span
-            className={`h-2.5 w-2.5 rounded-full ${sideClasses.dot}`}
-            aria-hidden="true"
-          />
-          <span className={sideClasses.text}>{sideClasses.label}</span>
-        </span>
+            className="flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold tracking-wide uppercase"
+            data-testid="active-side-indicator"
+            data-side={activeSide === GameSide.Player ? 'player' : 'opponent'}
+            aria-label={`Active side: ${sideClasses.label}`}
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${sideClasses.dot}`}
+              aria-hidden="true"
+            />
+            <span className={sideClasses.text}>{sideClasses.label}</span>
+          </span>
+        )}
         {statusText && (
           <>
             <span className="text-sm opacity-90">-</span>

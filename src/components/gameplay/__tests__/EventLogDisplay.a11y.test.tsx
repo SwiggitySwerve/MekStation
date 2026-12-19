@@ -34,6 +34,14 @@ describe('EventLogDisplay accessibility (perf P3)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('has no axe violations for the floating trigger and open drawer', async () => {
+    const { container } = renderLog(2000, { floating: true, collapsed: true });
+    expect(await axe(container)).toHaveNoViolations();
+    fireEvent.click(screen.getByRole('button', { name: 'Event log' }));
+    expect(screen.getByRole('dialog', { name: 'Event Log' })).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('has no axe violations with focusable rows', async () => {
     const { container } = renderLog(2000, { onRowFocus: jest.fn() });
     expect(await axe(container)).toHaveNoViolations();

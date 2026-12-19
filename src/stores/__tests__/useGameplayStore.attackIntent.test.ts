@@ -22,6 +22,7 @@ import {
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
+  undoLastWeaponReducer,
 } from '../useGameplayStore.attackIntent';
 
 describe('attackIntent reducers (design D6 target-first)', () => {
@@ -142,4 +143,30 @@ describe('attackIntent selectors (primary/secondary + volley grouping)', () => {
     expect(selectVolleyGroups(state).map((g) => g.targetId)).toEqual(['t1']);
     expect(selectSecondaryTargetIds(state)).toEqual([]);
   });
+});
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+it('undo last shot preserves target, primary, fire mode and locked twist across split fire', () => {
+  let state = setComposedTwistReducer(
+    INITIAL_ATTACK_INTENT_STATE,
+    Facing.Northwest,
+  );
+  expect(undoLastWeaponReducer(state)).toBe(state);
+  state = toggleWeaponAssignmentReducer(
+    focusTargetReducer(state, 't1'),
+    'first',
+  );
+  state = setAssignmentModeReducer(state, 'first', 'Indirect');
+  state = toggleWeaponAssignmentReducer(
+    focusTargetReducer(state, 't2'),
+    'second',
+  );
+  state = focusTargetReducer(state, 't3');
+  const next = undoLastWeaponReducer(state);
+  expect(next).toEqual({
+    focusedTargetId: 't3',
+    composedTwist: Facing.Northwest,
+    assignments: [{ weaponId: 'first', targetId: 't1', mode: 'Indirect' }],
+  });
+  expect(state.assignments).toHaveLength(2);
+  expect(selectPrimaryTargetId(next)).toBe('t1');
 });

@@ -13,6 +13,7 @@ import { MEGAMEK_REQUEST_SPOT_SOURCE_REFS } from './CombatSpottingSourceRefs';
 
 export const ENGINE_WIRE_COMBAT_INTENT_KINDS = [
   'AdvancePhase',
+  'Pass',
   'Attack',
   'Concede',
   'Eject',
@@ -40,6 +41,12 @@ export const NON_COMBAT_WIRE_INTENT_KINDS = [
 ] as const satisfies readonly IIntentPayload['kind'][];
 
 export const WIRE_INTENT_KIND_ACTION_SUPPORT = {
+  Pass: integrated(
+    'Pass',
+    'wire-intent',
+    'The server locks only the active unit when it passes.',
+    MEKSTATION_WIRE_INTENT_SOURCE_REFS.Pass,
+  ),
   AdvancePhase: integrated(
     'AdvancePhase',
     'wire-intent',

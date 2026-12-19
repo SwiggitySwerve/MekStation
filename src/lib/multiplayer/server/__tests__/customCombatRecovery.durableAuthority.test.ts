@@ -31,6 +31,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -213,17 +214,21 @@ describe('custom combat durable match recovery', () => {
       );
       const launchedPayload = createdPayload(launchedEvents);
       if (producer === 'current') {
-        // Producer 3: the host's match ID, the recorded seed and the rules.
+        // New hosted battles record the host id, seed, rules and turn order.
         expect(launchedEvents.every((event) => event.gameId === MATCH_ID)).toBe(
           true,
         );
-        expect(launchedPayload.replayFidelityVersion).toBe(3);
+        expect(launchedPayload.replayFidelityVersion).toBe(
+          LIVE_TURN_RELEASE.writer,
+        );
+        expect(launchedPayload.turnSequence).toBe('alternating');
         expect(launchedPayload.config.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
         expect(launchedPayload.config.houseRules).toEqual(
           STANDALONE_HOUSE_RULES,
         );
       } else {
         expect(launchedPayload.replayFidelityVersion).toBe(2);
+        expect(launchedPayload).not.toHaveProperty('turnSequence');
         expect(Object.hasOwn(launchedPayload.config, 'seed')).toBe(false);
         expect(Object.hasOwn(launchedPayload.config, 'houseRules')).toBe(false);
       }

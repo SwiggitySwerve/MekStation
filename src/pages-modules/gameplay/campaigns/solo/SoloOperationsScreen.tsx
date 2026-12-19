@@ -88,36 +88,54 @@ function BattleScreen({
       </div>
     );
   }
+  const returnButton = (
+    <Button variant="secondary" disabled={busy} onClick={onReturn}>
+      Return to campaign
+    </Button>
+  );
+  const rules = (
+    <BattleRulesSummary
+      heading="h2"
+      title="Rules frozen for this battle"
+      rules={session.config.houseRules}
+    />
+  );
+  const live = session.currentState.sequencedTurns;
+  const board = (
+    <SoloBattleBoard
+      session={session}
+      playerAdapted={playerAdapted}
+      activeUnitId={activeUnitId}
+      busy={busy}
+      campaignControls={
+        <>
+          {returnButton}
+          {rules}
+        </>
+      }
+      notice={
+        controller.error ? <ErrorNotice controller={controller} /> : undefined
+      }
+      onAction={(action) =>
+        void submit({ kind: 'Action', ...position, action })
+      }
+      onOpponent={() => void submit({ kind: 'StepOpponent', ...position })}
+      onSimulate={() => void submit({ kind: 'Simulate', ...position })}
+    />
+  );
+  if (live) return board;
   return (
     <PageLayout
       title="Campaign battle"
       maxWidth="wide"
-      headerContent={
-        <Button variant="secondary" disabled={busy} onClick={onReturn}>
-          Return to campaign
-        </Button>
-      }
+      headerContent={returnButton}
     >
       <ErrorNotice controller={controller} />
       {/* The board comes first so the map and its units fit the first
           desktop screen. The frozen rules stay one scroll below. */}
       <div className="space-y-4">
-        <SoloBattleBoard
-          session={session}
-          playerAdapted={playerAdapted}
-          activeUnitId={activeUnitId}
-          busy={busy}
-          onAction={(action) =>
-            void submit({ kind: 'Action', ...position, action })
-          }
-          onOpponent={() => void submit({ kind: 'StepOpponent', ...position })}
-          onSimulate={() => void submit({ kind: 'Simulate', ...position })}
-        />
-        <BattleRulesSummary
-          heading="h2"
-          title="Rules frozen for this battle"
-          rules={session.config.houseRules}
-        />
+        {board}
+        {rules}
       </div>
     </PageLayout>
   );

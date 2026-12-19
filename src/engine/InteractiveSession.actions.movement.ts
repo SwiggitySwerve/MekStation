@@ -43,7 +43,9 @@ import {
   pendingConversionMovementCost,
   type IPendingConversionMovementCost,
 } from '@/utils/gameplay/movement/conversionAccounting';
+import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
+import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
 import {
   appendInteractiveMovementInvalid,
@@ -92,6 +94,7 @@ export function applyInteractiveSessionMovement(
     input.session.currentState.units,
     unit,
     input.movementByUnit,
+    input.session.currentState,
   );
   const rawMovementCapability = input.movementByUnit.get(input.unitId);
   const movementCapability = rawMovementCapability
@@ -234,10 +237,8 @@ export function applyInteractiveSessionMovement(
   }
 
   const standUpAttempt =
-    unit.prone === true &&
     movementCapability !== undefined &&
-    input.movementType !== MovementType.Jump &&
-    input.movementType !== MovementType.Stationary;
+    movementAttemptsStandUp(unit, input.movementType);
   const hullDownExitAttempt =
     movementCapability !== undefined &&
     getHullDownExitCost(unit, movementCapability, input.movementType) > 0;
@@ -284,6 +285,7 @@ export function applyInteractiveSessionMovement(
     validation.heatGenerated,
     validation.path,
     {
+      movementByUnit: input.movementByUnit,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,
@@ -366,18 +368,6 @@ function inPlaceWalkHeat(
     movementHeatProfile: movementCapability?.movementHeatProfile,
     partialWingJumpBonus: movementCapability?.partialWingJumpBonus,
   });
-}
-
-function pendingRuntimeMovementOptions(
-  pendingConversion: IPendingConversionMovementCost,
-  pendingAltitudeControl: IPendingAltitudeControlMovementCost,
-) {
-  return {
-    conversionStepCount: pendingConversion.stepCount,
-    conversionMpCost: pendingConversion.mpCost,
-    altitudeControlStepCount: pendingAltitudeControl.stepCount,
-    altitudeControlMpCost: pendingAltitudeControl.mpCost,
-  };
 }
 
 /**

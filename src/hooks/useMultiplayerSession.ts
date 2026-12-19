@@ -60,6 +60,7 @@ import {
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 
 import {
+  type IntentNoticeKind,
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
   sendClientIntent,
@@ -83,7 +84,14 @@ export type MultiplayerStatus =
   | 'reload-required' // terminal unsupported reader; reload before joining
   | 'error'; // connection-level failure
 
+export { IntentNoticeKind } from './useMultiplayerSession.helpers';
+
 export interface IMultiplayerError {
+  /**
+   * Local-only notice kind; unset means a server refusal. Never parsed
+   * from or sent over the wire.
+   */
+  readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
 }

@@ -66,7 +66,6 @@ async function mountThenClose(status: GameStatus): Promise<void> {
       isCompletedForRedirect: status === GameStatus.Completed,
       isCampaignBound: false,
       loadSession: jest.fn(async () => {}),
-      createDemoSession: jest.fn(),
     }),
   );
   unmount();
@@ -95,7 +94,6 @@ describe('game-session lifecycle guarded close', () => {
 
 function mountCompletedSession(initialId = 'game-A', strict = false) {
   const loadSession = jest.fn(async () => {});
-  const createDemoSession = jest.fn();
   const mounted = renderHook(
     ({ id, revision }: { id: string; revision: number }) =>
       useGameSessionLifecycle({
@@ -112,7 +110,6 @@ function mountCompletedSession(initialId = 'game-A', strict = false) {
         isCompletedForRedirect: true,
         isCampaignBound: false,
         loadSession,
-        createDemoSession,
       }),
     {
       initialProps: { id: initialId, revision: 0 },
@@ -121,6 +118,7 @@ function mountCompletedSession(initialId = 'game-A', strict = false) {
   );
   return {
     ...mounted,
+    loadSession,
     switchTo: (id: string, revision = 0) => mounted.rerender({ id, revision }),
   };
 }
@@ -250,7 +248,9 @@ describe('session-scoped completion persistence', () => {
   });
 
   it('does not persist completed demo sessions', async () => {
-    mountCompletedSession('demo');
+    const { loadSession } = mountCompletedSession('demo');
+    expect(loadSession).toHaveBeenCalledTimes(1);
+    expect(loadSession).toHaveBeenCalledWith('demo');
     await act(async () => {});
     expect(mockFinalize).not.toHaveBeenCalled();
     expect(mockPersistEncounter).not.toHaveBeenCalled();

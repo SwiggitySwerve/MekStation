@@ -14,6 +14,7 @@
  * mount the layer, matching the spec's empty-state behavior.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import {
@@ -33,7 +34,28 @@ import {
   IGameCreatedPayload,
   IGameEvent,
   IGameUnit,
+  MovementType,
 } from '@/types/gameplay';
+import {
+  REPLAY_FIDELITY_READER_MAX_QUERY,
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+} from '@/types/gameplay/ReplayFidelityVersion';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  createAttackDeclaredEvent,
+  createAttackResolvedEvent,
+} from '@/utils/gameplay/gameEvents';
+import {
+  advancePhase,
+  createGameSession,
+  declareMovement,
+  lockAttack,
+  lockMovement,
+  rollInitiative,
+  startGame,
+} from '@/utils/gameplay/gameSessionCore';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
+import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 
 // =============================================================================
 // Mocks — HexMapDisplay captures forwarded props with a stable testid
@@ -44,12 +66,14 @@ import {
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: (props: {
     mapId?: string;
+    projectionMode?: string;
     radius: number;
     tokens: readonly { unitId: string }[];
     events?: readonly { id: string }[];
   }) => (
     <div
       data-testid="hex-map-display-mock"
+      data-projection={props.projectionMode}
       data-map-id={props.mapId}
       data-token-count={props.tokens.length}
     >
@@ -65,6 +89,10 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
 // Stub Next router so the page renders without a Next stack.
 const mockRouterPush = jest.fn();
 let mockGameId = 'g-replay-test';
+const mockDemoRecording = jest.fn<Promise<readonly IGameEvent[]>, []>();
+jest.mock('@/engine/demoBattle', () => ({
+  createDemoRecording: () => mockDemoRecording(),
+}));
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
@@ -74,23 +102,11 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-// Control the browser event-store boundary independently of the match-log read.
-const mockRefresh = jest.fn();
-const mockTimeline = {
-  allEvents: [] as readonly import('@/types/events').IBaseEvent[],
-  isLoading: false,
-  error: null as Error | null,
-  pagination: { hasMore: false },
-  loadMore: jest.fn(),
-  refresh: mockRefresh,
-};
-jest.mock('@/hooks/audit', () => {
-  const actual = jest.requireActual('@/hooks/audit');
-  return {
-    ...actual,
-    useGameTimeline: () => mockTimeline,
-  };
-});
+// A game replay must never open an independent local audit timeline.
+jest.mock('@/hooks/audit', () => ({
+  ...jest.requireActual('@/hooks/audit'),
+  useGameTimeline: jest.fn(),
+}));
 
 // Stub the JsonlFileLoader so the test can synchronously promote
 // uploaded events via the captured `onEventsLoaded` callback. The real
@@ -106,10 +122,16 @@ jest.mock('@/components/audit/replay', () => {
       onEventsLoaded: (events: readonly IGameEvent[], filename: string) => void;
       onClearUpload: () => void;
       uploadedFilename: string | null;
+      loadedLabel?: string;
+      clearAriaLabel?: string;
     }) => {
       capturedLoader.onEventsLoaded = props.onEventsLoaded;
       return (
-        <div data-testid="jsonl-loader-mock">
+        <div
+          data-testid="jsonl-loader-mock"
+          data-source={props.loadedLabel}
+          data-clear-name={props.clearAriaLabel}
+        >
           {props.uploadedFilename && (
             <button onClick={props.onClearUpload}>
               Clear {props.uploadedFilename}
@@ -211,10 +233,6 @@ function deferred<T>() {
 
 beforeEach(() => {
   mockGameId = 'g-replay-test';
-  mockTimeline.allEvents = [];
-  mockTimeline.error = null;
-  mockTimeline.isLoading = false;
-  mockRefresh.mockReset();
   capturedLoader.onEventsLoaded = undefined;
   jest.spyOn(global, 'fetch').mockResolvedValue(matchResponse(404));
 });
@@ -285,6 +303,160 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
 
 /** @spec openspec/specs/quick-session/spec.md */
 describe('Standalone replay load recovery', () => {
+  // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+  it('counts visible events separately from the original sequence number', async () => {
+    const log = makeUploadedEvents().map((event, index) => ({
+      ...event,
+      sequence: index === 0 ? 10 : 87,
+    }));
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    const detail = screen.getByRole('region', { name: 'Current event' });
+    expect(detail).toHaveTextContent(/Event\s*1\s*\/\s*2/);
+    expect(detail).toHaveTextContent('#10');
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(detail).toHaveTextContent(/Event\s*2\s*\/\s*2/);
+    expect(detail).toHaveTextContent('#87');
+  });
+
+  it('reports only the shot and mount known at this cursor, including after a rewind', async () => {
+    const attack = {
+      gameId: mockGameId,
+      turn: 1,
+      attackerId: 'player-1',
+      targetId: 'opponent-1',
+      toHitNumber: 7,
+    };
+    const mount = (sequence: number, weaponName: string, reverse = false) =>
+      createAttackDeclaredEvent({
+        ...attack,
+        sequence,
+        ...(reverse
+          ? { attackerId: attack.targetId, targetId: attack.attackerId }
+          : {}),
+        weapons: ['mount'],
+        modifiers: [],
+        weaponAttacks: [{ weaponId: 'mount', weaponName, damage: 5, heat: 3 }],
+      });
+    const log = [
+      ...makeStandardEvents(),
+      mount(9, 'Medium Laser'),
+      mount(12, 'Opposing weapon', true),
+      createAttackResolvedEvent({
+        ...attack,
+        sequence: 47,
+        weaponId: 'mount',
+        hit: true,
+        location: 'left_torso',
+        damage: 5,
+        roll: 9,
+      }),
+      mount(84, 'Later weapon'),
+    ];
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    const detail = screen.getByRole('region', { name: 'Current event' });
+    const next = screen.getByRole('button', { name: /step forward/i });
+    const checkShot = () => {
+      expect(detail).toHaveTextContent('#47');
+      expect(detail).toHaveTextContent(
+        /Atlas AS7-D.*Medium Laser hit Stalker STK-3F/,
+      );
+      expect(detail).toHaveTextContent('rolled 9, needed 7+');
+      expect(detail).toHaveTextContent('5 damage to Left Torso');
+      expect(detail).not.toHaveTextContent(
+        /attackerId|targetId|weaponId|Opposing|Later/,
+      );
+    };
+    for (let i = 0; i < 3; i++) fireEvent.click(next);
+    checkShot();
+    fireEvent.click(next);
+    expect(detail).toHaveTextContent('#84');
+    expect(detail).not.toHaveTextContent('5 damage');
+    fireEvent.click(screen.getByRole('button', { name: /step backward/i }));
+    checkShot();
+  });
+
+  it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
+    const audit = jest.requireMock('@/hooks/audit');
+    audit.useGameTimeline.mockClear();
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    expect(audit.useGameTimeline).not.toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the new recording at its own opening after switching from a later event', async () => {
+    jest
+      .mocked(global.fetch)
+      .mockResolvedValueOnce(matchResponse(200, makeUploadedEvents()));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    const next = () => screen.getByRole('button', { name: /step forward/i });
+    fireEvent.click(next());
+    expect(next()).toBeDisabled();
+    act(() =>
+      capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'second.jsonl'),
+    );
+    expect(next()).toBeEnabled();
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      '1',
+    );
+    fireEvent.click(next());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear second.jsonl' }));
+    expect(next()).toBeEnabled();
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      '1',
+    );
+  });
+
+  it('does not carry a local file or a playing cursor across game routes', async () => {
+    jest
+      .mocked(global.fetch)
+      .mockResolvedValueOnce(matchResponse(200, makeUploadedEvents()));
+    const view = render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    act(() =>
+      capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'private.jsonl'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    mockGameId = 'missing-game';
+    view.rerender(<GameReplayPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not found/i);
+    expect(screen.queryByTestId('replay-loaded-source')).toBeNull();
+    expect(screen.queryByTestId('attack-effects-layer-mock')).toBeNull();
+  });
+  it('opens the current demo without a persisted match and supports stepping it', async () => {
+    mockGameId = 'demo';
+    mockDemoRecording.mockResolvedValue(makeUploadedEvents());
+    render(<GameReplayPage />);
+    const layer = await screen.findByTestId('attack-effects-layer-mock');
+    expect(mockDemoRecording).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('jsonl-loader-mock')).toHaveAttribute(
+      'data-clear-name',
+      'Clear demo replay',
+    );
+    expect(screen.getByTestId('jsonl-loader-mock')).not.toHaveAttribute(
+      'data-source',
+      'loaded from match log',
+    );
+    expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
+      'data-projection',
+      'tabletop',
+    );
+    expect(global.fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/api/matches/demo'),
+    );
+    expect(layer).toHaveAttribute('data-event-count', '1');
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(layer).toHaveAttribute('data-event-count', '2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
   it('shows a missing banner and retry while keeping file upload available', async () => {
     render(<GameReplayPage />);
 
@@ -294,14 +466,6 @@ describe('Standalone replay load recovery', () => {
     expect(
       screen.queryByText('Loading game replay...'),
     ).not.toBeInTheDocument();
-  });
-
-  it('shows a settled match-log failure even while the fallback timeline is loading', async () => {
-    mockTimeline.isLoading = true;
-    render(<GameReplayPage />);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/not found/i);
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 
   it.each(['HTTP 500', 'network rejection', 'invalid JSON'])(
@@ -328,7 +492,7 @@ describe('Standalone replay load recovery', () => {
     },
   );
 
-  it('retries once while pending, refreshes the timeline and recovers playback', async () => {
+  it('retries the recording once while pending and recovers playback', async () => {
     const pending = deferred<Response>();
     const request = jest.mocked(global.fetch);
     request
@@ -342,9 +506,8 @@ describe('Standalone replay load recovery', () => {
     expect(screen.getByRole('button', { name: 'Retrying...' })).toBeDisabled();
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenLastCalledWith(
-      '/api/matches/g-replay-test?replayFidelityReaderMax=3',
+      `/api/matches/g-replay-test?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
 
     await act(async () => pending.resolve(matchResponse(200)));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -371,46 +534,6 @@ describe('Standalone replay load recovery', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
     expect(request).toHaveBeenCalledTimes(2);
   });
-
-  it('offers retry for a failed timeline and clears the warning after recovery', async () => {
-    mockTimeline.error = new Error('Event store unavailable');
-    mockRefresh.mockImplementation(() => {
-      mockTimeline.error = null;
-    });
-    jest
-      .mocked(global.fetch)
-      .mockResolvedValueOnce(matchResponse(404))
-      .mockResolvedValueOnce(matchResponse(200));
-    render(<GameReplayPage />);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Event store unavailable',
-    );
-    expect(screen.getByTestId('jsonl-loader-mock')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await screen.findByTestId('replay-loaded-source');
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it.each(['loading', 'error'])(
-    'keeps a persisted replay usable when the timeline is %s',
-    async (state) => {
-      mockTimeline.isLoading = state === 'loading';
-      mockTimeline.error =
-        state === 'error' ? new Error('Event store unavailable') : null;
-      jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
-      render(<GameReplayPage />);
-
-      expect(
-        await screen.findByTestId('replay-loaded-source'),
-      ).toHaveTextContent('loaded from match log');
-      expect(
-        screen.getByTestId('attack-effects-layer-mock'),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
-  );
 
   it('lets an upload replace a failed match log and restores the warning on clear', async () => {
     render(<GameReplayPage />);
@@ -477,8 +600,6 @@ describe('Standalone replay load recovery', () => {
     act(() =>
       capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'upload.jsonl'),
     );
-    mockTimeline.isLoading = true;
-    mockTimeline.error = new Error('Event store unavailable');
     await act(async () => pending.resolve(matchResponse(200, events)));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -561,7 +682,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     render(<GameReplayPage />);
     await screen.findByRole('alert');
     expect(global.fetch).toHaveBeenCalledWith(
-      '/api/matches/g-replay-test?replayFidelityReaderMax=3',
+      `/api/matches/g-replay-test?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
   });
 
@@ -582,7 +703,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     expectNoReplayState();
   });
 
-  it.each([3, 4])(
+  it.each([3, 4, REPLAY_FIDELITY_READER_MAX_VERSION + 1])(
     'rejects incomplete or unsupported producer %i before building replay state',
     async (version) => {
       jest
@@ -597,9 +718,20 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     },
   );
 
+  function recordedLog(sequencedTurns: boolean) {
+    const { config, units } = makeStandardEvents()[0]
+      .payload as IGameCreatedPayload;
+    return createGameSession({ ...config, seed: 91 }, units, {
+      id: 'g-replay-test',
+      sequencedTurns,
+    }).events;
+  }
+
   it.each([
     ['an unstamped v1 log', makeStandardEvents()],
     ['a v2 log', stampedLog(2)],
+    ['a recorded v3 log', recordedLog(false)],
+    ['an alternating v4 log', recordedLog(true)],
   ])('loads %s within the reader maximum', async (_label, log) => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
@@ -612,5 +744,161 @@ describe('Standalone replay replay-fidelity reader gate', () => {
       'data-event-count',
       '1',
     );
+  });
+});
+
+/**
+ * The readout names the cursor's own turn and player-facing stage
+ * (TURN_STAGE_NAMES), never a later phase, at real v4 lock and reveal
+ * events, and a stopped replay sent to its end no longer says to press Play.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+ */
+describe('Standalone replay turn and phase readout', () => {
+  const STAGES = Object.values(TURN_STAGE_NAMES).join('|');
+  const READOUT = new RegExp(`^Turn (\\d+)[^A-Za-z0-9]*(${STAGES})$`);
+
+  // Same recipe as sequencedPhysical.test.ts: one walked turn, both sides
+  // lock movement, then both lock (empty) attacks so the reveal is recorded.
+  function playedV4Log(): readonly IGameEvent[] {
+    const units = [turnUnit('p'), turnUnit('o')];
+    const config = {
+      mapRadius: 8,
+      turnLimit: 10,
+      optionalRules: [],
+      victoryConditions: ['elimination'],
+      seed: 12,
+    };
+    let s = startGame(
+      createGameSession(config, units, {
+        id: 'g-replay-test',
+        sequencedTurns: true,
+      }),
+      GameSide.Player,
+    );
+    s = rollInitiative(s, undefined, () => 4);
+    s = advancePhase(chooseFirstMover(s, GameSide.Player, GameSide.Player));
+    for (const { id } of units) {
+      const to = { q: 0, r: id === 'p' ? 0 : -1 };
+      const facing = id === 'p' ? Facing.North : Facing.South;
+      const from = s.currentState.units[id].position;
+      s = declareMovement(s, id, from, to, facing, MovementType.Walk, 3, 1);
+      s = lockMovement(s, id);
+    }
+    s = advancePhase(lockAttack(lockAttack(advancePhase(s), 'p'), 'o'));
+    return s.events;
+  }
+
+  function readout(): { turn: number; stage: string } {
+    const [element] = screen.getAllByText(
+      (_, el) =>
+        !!el &&
+        READOUT.test(el.textContent?.trim() ?? '') &&
+        Array.from(el.children).every(
+          (child) => !READOUT.test(child.textContent?.trim() ?? ''),
+        ),
+    );
+    const [, turn, stage] = READOUT.exec(element.textContent!.trim())!;
+    return { turn: Number(turn), stage };
+  }
+
+  function stepTo(from: number, to: number): void {
+    const name = to > from ? /step forward/i : /step backward/i;
+    for (let i = from; i !== to; i += to > from ? 1 : -1) {
+      fireEvent.click(screen.getByRole('button', { name }));
+    }
+  }
+
+  function expectCursor(index: number, stage: string): void {
+    expect(readout()).toEqual({ turn: 1, stage });
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      String(index + 1),
+    );
+  }
+
+  async function renderLog(log: readonly IGameEvent[]): Promise<void> {
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+  }
+
+  it('shows the cursor turn and stage at v4 lock and reveal events, and after seeking back', async () => {
+    const log = playedV4Log();
+    const at = (type: GameEventType) =>
+      log.findIndex((event) => event.type === type);
+    const moveLock = at(GameEventType.MovementLocked);
+    const attackLock = at(GameEventType.AttackLocked);
+    const reveal = at(GameEventType.AttacksRevealed);
+    expect([moveLock, attackLock, reveal].every((i) => i > 0)).toBe(true);
+    expect(moveLock < attackLock && attackLock < reveal).toBe(true);
+    expect(log[reveal]).toMatchObject({
+      turn: 1,
+      phase: GamePhase.WeaponAttack,
+    });
+    await renderLog(log);
+
+    const movement = TURN_STAGE_NAMES[GamePhase.Movement];
+    const shooting = TURN_STAGE_NAMES[GamePhase.WeaponAttack];
+    stepTo(0, moveLock);
+    expectCursor(moveLock, movement);
+    expect(screen.queryByText(new RegExp(shooting))).not.toBeInTheDocument();
+    stepTo(moveLock, attackLock);
+    expectCursor(attackLock, shooting);
+    stepTo(attackLock, reveal);
+    expectCursor(reveal, shooting);
+
+    stepTo(reveal, moveLock);
+    expectCursor(moveLock, movement);
+    expect(screen.queryByText(new RegExp(shooting))).not.toBeInTheDocument();
+  });
+
+  it('stops telling a stopped replay sent to its last event to press Play', async () => {
+    const log = playedV4Log();
+    await renderLog(log);
+    expect(screen.getByText('Press Play to start')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /go to end/i }));
+
+    expect(screen.queryByText('Press Play to start')).not.toBeInTheDocument();
+    const last = log[log.length - 1];
+    expect(readout()).toEqual({
+      turn: last.turn,
+      stage: TURN_STAGE_NAMES[last.phase],
+    });
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      String(log.length),
+    );
+  });
+
+  // useSharedReplayPlayer.stop() resets to index 0 and 'stopped'; jumpToIndex keeps
+  // the playback state. Both Stop and Go to start should reset the cursor.
+  it('lets Stop return a stopped replay moved to its end back to the opening event', async () => {
+    const log = playedV4Log();
+    await renderLog(log);
+    const stageText = () =>
+      screen.queryByTestId('replay-current-stage')?.textContent ?? null;
+    const opening = stageText();
+    const stop = () => screen.getByRole('button', { name: /^stop$/i });
+    expect(stop()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /go to end/i }));
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      String(log.length),
+    );
+    expect(stop()).toBeEnabled();
+
+    fireEvent.click(stop());
+
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      '1',
+    );
+    expect(stageText()).toBe(opening);
+    expect(screen.getByText('Press Play to start')).toBeInTheDocument();
+    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+    expect(stop()).toBeDisabled();
   });
 });

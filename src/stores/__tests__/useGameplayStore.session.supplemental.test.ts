@@ -18,14 +18,12 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
-import { createDemoPilotNames } from '@/__fixtures__/gameplay';
 import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
-  createDemoSessionLogic,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
@@ -149,6 +147,27 @@ function adoptedPilotNames(
 }
 
 describe('setInteractiveSessionLogic supplemental display derivation', () => {
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it('preserves an explicitly unarmed profile without treating a missing profile as disclosed', () => {
+    const loader = { ...adaptedMech('loader', GameSide.Player), weapons: [] };
+    const session = new InteractiveSession(
+      8,
+      12,
+      new SeededRandom(42),
+      createMinimalGrid(8),
+      [loader],
+      [],
+      [
+        gameUnit(loader.id, GameSide.Player, 'Operator'),
+        gameUnit('missing', GameSide.Opponent, 'Other'),
+      ],
+    );
+    const { set, applied } = collect();
+    setInteractiveSessionLogic(session, set);
+    expect(session.getUnitWeapons('missing')).toEqual([]);
+    expect(applied().unitWeapons).toEqual({ loader: [] });
+  });
+
   it('derives max armor/structure, pilot names, and heat sinks from the session', () => {
     const interactiveSession = sessionOf(
       gameUnit('unit-p1', GameSide.Player, 'Natasha Kerensky'),
@@ -400,9 +419,42 @@ describe('session load', () => {
     expect(pilotNames).toEqual({ 'unit-p1': 'Glitch' });
   });
 
-  it('the demo keeps its fixture pilot names', () => {
+  it('loads a real demo host and exposes its recorded pilots and mounted weapons', async () => {
+    const demo = sessionOf(
+      gameUnit('ally', GameSide.Player, 'Marcus Chen', 'Atlas AS7-D'),
+      gameUnit('foe', GameSide.Opponent, 'Sarah Walsh', 'Hunchback HBK-4G'),
+    );
     const { set, applied } = collect();
-    createDemoSessionLogic(set);
-    expect(applied().pilotNames).toEqual(createDemoPilotNames());
+    await loadSessionLogic(
+      'demo',
+      () => ({ session: null }) as never,
+      set,
+      async () => demo,
+    );
+    expect(applied().interactiveSession).toBe(demo);
+    expect(applied().pilotNames).toEqual({
+      ally: 'Marcus Chen',
+      foe: 'Sarah Walsh',
+    });
+    expect(applied().unitWeapons).toHaveProperty('ally');
+    expect(applied().isLoading).toBe(false);
+  });
+
+  it('does not replace a newly selected game when a slower demo launch finishes', async () => {
+    const demo = sessionOf(
+      gameUnit('ally', GameSide.Player, 'Marcus Chen', 'Atlas AS7-D'),
+      gameUnit('foe', GameSide.Opponent, 'Sarah Walsh', 'Hunchback HBK-4G'),
+    );
+    const { set, applied } = collect();
+    let session: ReturnType<typeof demo.getSession> | null = null;
+    const pending = loadSessionLogic(
+      'demo',
+      () => ({ session }) as never,
+      set,
+      async () => demo,
+    );
+    session = { ...demo.getSession(), id: 'different-battle' };
+    await pending;
+    expect(applied().interactiveSession).toBeUndefined();
   });
 });

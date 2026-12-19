@@ -26,6 +26,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { ICommandPreviewInputs } from './TacticalActionDock';
 
 import {
+  visibleUnitIds,
   viewerKnownTokenPosition,
   viewerKnownCombatState,
 } from './fogVisibility';
@@ -128,6 +129,9 @@ function buildPhysicalAttackPreviewInputs(
     physicalAttackType,
     physicalAttackLimb,
   } = params;
+  const visible = visibleUnitIds(params.tokens);
+  if (!physicalAttackTargetId || !visible.has(physicalAttackTargetId))
+    return baseInputs;
   const byTarget =
     params.physicalAttackOptionsByTargetId ??
     buildPhysicalAttackOptionsByTargetId({
@@ -138,6 +142,7 @@ function buildPhysicalAttackPreviewInputs(
       combatGrid: grid,
       unitWeapons: params.unitWeapons,
       events: params.events,
+      isTargetHidden: (id) => !visible.has(id),
     });
   const physicalOptions = byTarget[physicalAttackTargetId ?? ''] ?? [];
   const physicalAttackOption =

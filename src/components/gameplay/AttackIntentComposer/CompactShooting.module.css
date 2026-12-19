@@ -1,0 +1,502 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
+.shooting {
+  --shot-glass: color-mix(in srgb, var(--tactical-surface) 82%, transparent);
+  --shot-top: calc(var(--tool-rows) * var(--tool-step) + 3px);
+  --shot-width: 110px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--tactical-text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.shooting > div {
+  position: absolute;
+  display: flex;
+  gap: 3px;
+  max-width: 100%;
+  align-items: center;
+}
+.shooting button,
+.math > span,
+.targets > span,
+.ledger > span,
+.weaponSummary,
+.notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 23px;
+  color: var(--tactical-text-strong);
+  background: var(--shot-glass);
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+  text-shadow: 0 1px 2px #0007;
+  gap: 5px;
+  margin: 0;
+  line-height: 1.15;
+}
+.shooting button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 7px;
+  position: relative;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.shooting button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.shooting button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -3px;
+}
+.shooting button:is([aria-pressed='true'], [aria-checked='true']) {
+  color: var(--tactical-primary);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.shooting button:disabled {
+  cursor: default;
+}
+.shooting strong {
+  color: var(--tactical-allied);
+}
+.shooting b,
+.weaponSummary b {
+  color: var(--tactical-primary);
+}
+.shooting .reading {
+  top: 47px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  max-width: calc(100% - 98px);
+  width: max-content;
+}
+.shooting .reading button {
+  touch-action: pan-y;
+  font-size: 13px;
+  max-width: 100%;
+  padding: 0 12px;
+  height: 44px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.reading button span,
+.weaponSummary > span:first-child,
+.targets button span,
+.queue button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.reading button b {
+  font-size: 17px;
+}
+.weaponSummary {
+  padding: 4px 9px;
+  max-width: 100%;
+  font-size: 11.5px;
+  min-height: 24px;
+  width: max-content;
+  white-space: nowrap;
+}
+.weaponSummary [data-shot-symbol],
+.chips small {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+}
+.weaponSummary [data-shot-symbol='distance'] {
+  color: var(--tactical-primary);
+}
+.weaponSummary [data-shot-symbol] b {
+  color: inherit;
+}
+.shooting .targets,
+.shooting .math {
+  top: var(--shot-top);
+  bottom: 94px;
+  width: max-content;
+  max-width: var(--shot-width);
+  flex-direction: column;
+  justify-content: safe end;
+  align-items: flex-start;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tactical-allied) transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.shooting .targets {
+  /* Reserve the common modifier stack when framing a new shooter. The
+     clear part of this footprint still passes map gestures through. */
+  --limit: calc(100% - var(--shot-top) - 94px);
+  pointer-events: none;
+  min-width: 96px;
+  height: max-content;
+  min-height: min(200px, var(--limit));
+  max-height: var(--limit);
+  margin-top: auto;
+  scrollbar-width: none;
+  left: 0;
+}
+.shooting .math {
+  left: 0;
+  top: calc(var(--camera-space) + 3px);
+  height: max-content;
+  margin-top: auto;
+  max-height: calc(100% - var(--camera-space) - 100px);
+  pointer-events: auto;
+  scrollbar-width: none;
+  gap: 2px;
+}
+.shooting .targets button {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 0 10px;
+  width: 78px;
+  min-height: 30px;
+  gap: 6px;
+  touch-action: pan-y;
+}
+.shooting .contact {
+  font-weight: 750;
+  color: var(--tactical-opposing);
+  flex-shrink: 0;
+}
+
+.targets > span {
+  padding: 6px 10px;
+}
+.math > span,
+.ledger > span,
+.notice {
+  padding: 4px 7px;
+  font-size: 11.5px;
+  justify-content: space-between;
+  min-height: 22px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.math b,
+.ledger b {
+  flex: none;
+  white-space: nowrap;
+}
+.math > span[data-zero] {
+  order: 1;
+  color: var(--tactical-text-secondary);
+}
+.math > span[data-zero] b {
+  color: inherit;
+}
+.math > span[data-shot-symbol] {
+  min-width: 54px;
+  padding-block: 3px;
+  font-size: 12px;
+}
+.math > span[data-shot-symbol='roll'] b {
+  color: var(--tactical-allied);
+}
+.math > span[data-benefit] b {
+  color: var(--tactical-allied);
+}
+/* Keep the zero-cost parts of the default calculation available to
+   screen readers. A zero-valued special rule may still explain the shot. */
+.math
+  > span[data-zero]:is(
+    [data-shot-symbol='heat'],
+    [data-shot-symbol='attacker_movement'],
+    [data-shot-symbol='target_movement_tmm']
+  ) {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+}
+.shooting .warning {
+  color: var(--tactical-warning);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.shooting .ledger {
+  bottom: 92px;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-items: end;
+  max-width: calc(100% - var(--shot-width) - 5px);
+  gap: 2px 3px;
+}
+.ledger .assigned {
+  gap: 5px;
+  justify-content: flex-start;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+  font-size: 11px;
+}
+.ledger .assigned span {
+  flex: none;
+}
+.ledger .chips {
+  grid-column: 1/-1;
+  gap: 7px;
+}
+.ledger > span:not(.chips) {
+  gap: 3px;
+  padding: 3px 6px;
+}
+.chips small {
+  font-size: 10.5px;
+}
+.chips small:not([data-chip-state='safe']) {
+  color: var(--tactical-warning);
+  font-weight: 700;
+}
+.shooting .queue {
+  right: 0;
+  bottom: 144px;
+}
+.queue:empty {
+  display: none;
+}
+.shooting .queue button {
+  font-size: 12px;
+  max-width: 125px;
+  padding: 0 9px;
+  white-space: nowrap;
+  color: var(--tactical-allied);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.shooting .torso {
+  right: 0;
+  bottom: 46px;
+  gap: 1px;
+}
+.torso button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: relative;
+}
+.torso button:not([aria-checked='true']) svg [data-part='shaft'],
+.torso button:not([aria-checked='true']) svg [data-part='head'] {
+  stroke: currentColor;
+}
+.torso button > span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+.shooting .commit {
+  right: 0;
+  bottom: 0;
+  gap: 2px;
+}
+.commit .fire {
+  min-width: 54px;
+}
+.commit .fire:enabled {
+  background: var(--tactical-primary);
+  color: var(--tactical-surface);
+  text-shadow: none;
+  font-weight: 750;
+}
+.commit .fire:disabled {
+  color: var(--tactical-text-secondary);
+  background: var(--tool-glass);
+}
+.commit .fire:focus-visible {
+  outline-color: currentColor;
+}
+.notice {
+  position: absolute;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 110px);
+  color: var(--tactical-warning);
+}
+@container battle (orientation:landscape) {
+  .shooting {
+    --shot-top: 48px;
+  }
+  .shooting .torso {
+    bottom: 0;
+    right: 105px;
+  }
+  .shooting .targets,
+  .shooting .math {
+    --limit: calc(100% - var(--shot-top) - 48px);
+    top: var(--shot-top);
+    bottom: 48px;
+    max-height: var(--limit);
+  }
+  .shooting .ledger {
+    bottom: 48px;
+    right: 0;
+    grid-template-columns: minmax(0, auto) auto auto;
+    max-width: min(320px, 54cqw);
+    gap: 2px;
+  }
+  .ledger .chips {
+    grid-column: auto;
+  }
+  .shooting .queue {
+    top: calc(50% + 25px);
+    bottom: auto;
+    right: 0;
+  }
+  .shooting:has([data-testid='attack-weapon-palette'][data-expanded='true'])
+    .queue {
+    display: none;
+  }
+  .shooting .reading {
+    max-width: calc(100% - 235px);
+  }
+  .math > span {
+    padding: 3px 7px;
+    min-height: 19px;
+    font-size: 11px;
+  }
+  .shooting .math > span[data-shot-symbol] {
+    padding-block: 1.5px;
+  }
+}
+@container battle (orientation:landscape) and (width < 650px) {
+  .shooting {
+    --shot-width: 94px;
+  }
+  .shooting .torso {
+    right: 102px;
+  }
+}
+@container battle (orientation:portrait) and (width < 360px) {
+  .shooting {
+    --shot-width: 102px;
+  }
+  .shooting .reading button {
+    font-size: 12px;
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .weaponSummary {
+    font-size: 11px;
+  }
+}
+@container battle (orientation:portrait) and (height < 670px) {
+  .shooting .math,
+  .shooting .targets {
+    --limit: min(
+      calc(100% - var(--shot-top) - 94px),
+      max(105px, 50cqh - 133px)
+    );
+    max-height: var(--limit);
+  }
+  .shooting .math > span {
+    padding: 3px 6px;
+    min-height: 19px;
+    font-size: 11px;
+  }
+  .shooting .math > span[data-shot-symbol] {
+    padding-block: 1.5px;
+  }
+}
+/* Desktop mounts the same controls around the top bar and the unit corner.
+   The shell may move any edge by setting these properties on the host. */
+.shooting:has(> [data-desktop]) {
+  --shot-top: var(--shot-clear-top, 64px);
+  --shot-floor: var(--shot-clear-bottom, 0px);
+  --shot-left-floor: var(--shot-clear-left-bottom, 62px);
+  --shot-width: 132px;
+  font-size: 13px;
+}
+.shooting:has(> [data-desktop]) .reading {
+  top: var(--shot-top);
+}
+.shooting:has(> [data-desktop]) .reading button {
+  font-size: 14px;
+}
+.shooting:has(> [data-desktop]) .weaponSummary {
+  font-size: 12.5px;
+}
+.shooting:has(> [data-desktop]) :is(.targets, .math) {
+  --limit: calc(100% - var(--shot-top) - var(--shot-left-floor));
+  bottom: var(--shot-left-floor);
+  max-height: var(--limit);
+}
+.shooting:has(> [data-desktop]) .targets button {
+  width: 96px;
+  font-size: 13px;
+}
+.shooting:has(> [data-desktop]) :is(.math > span, .ledger > span, .notice) {
+  font-size: 12.5px;
+}
+.shooting:has(> [data-desktop]) .ledger {
+  bottom: calc(var(--shot-floor) + 48px);
+}
+/* A mouse cannot pan a hidden scroller. Wrap the assigned groups instead. */
+.shooting:has(> [data-desktop]) .ledger .assigned {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  overflow: visible;
+  font-size: 12px;
+}
+.shooting:has(> [data-desktop]) :is(.torso, .commit) {
+  bottom: var(--shot-floor);
+}
+.shooting:has(> [data-desktop]) .torso {
+  right: var(--shot-group-width);
+}
+.shooting:has(> [data-desktop]) .queue button {
+  max-width: 180px;
+  font-size: 13px;
+}
+.shooting:has(> [data-desktop]) .commit .fire {
+  min-width: 84px;
+  font-size: 14px;
+}
+.shooting:has(> [data-desktop]) .notice {
+  top: calc(var(--shot-top) + 76px);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.shooting) button:enabled {
+    cursor: pointer;
+  }
+  .shooting button:enabled:hover {
+    background: var(--tactical-surface);
+  }
+  .shooting .commit .fire:enabled:hover {
+    background: var(--tactical-primary);
+    filter: brightness(1.1);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .shooting {
+    --shot-glass: var(--tactical-surface);
+  }
+}

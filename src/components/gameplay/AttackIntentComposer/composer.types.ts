@@ -12,7 +12,7 @@
  * `src/constants/heat.ts`) — there is NO UI-local attack math in this
  * component tree.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import type {
@@ -106,8 +106,13 @@ export interface IWeaponPaletteRow {
   } | null;
   /** `true` when toggling against the focused target is illegal. */
   readonly toggleDisabled: boolean;
-  /** Rules-backed reason when blocked at source. */
+  /**
+   * Rules-backed reason when blocked at source. Absent while no target is
+   * focused: that is one palette-wide instruction, not a per-weapon error.
+   */
   readonly toggleDisabledReason?: string;
+  /** `true` when the toggle waits only for a focused working target. */
+  readonly awaitingTarget: boolean;
   /**
    * Focused target the blocked toggle would have assigned to. Set only when
    * the toggle is blocked against a focused target; on an assigned row it
@@ -130,6 +135,8 @@ export interface IThresholdChip {
   readonly label: string;
   /** `safe` (below threshold), `risk` (roll required), `auto` (certain). */
   readonly state: 'safe' | 'risk' | 'auto';
+  /** Rules output for a roll, zero below threshold and Infinity when automatic. */
+  readonly targetNumber: number;
   /** Player-facing detail, e.g. "TN 6 to avoid" or "below heat 14". */
   readonly detail: string;
 }

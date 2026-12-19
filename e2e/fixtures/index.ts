@@ -114,15 +114,7 @@ export {
 
 // Game fixtures
 export {
-  waitForGameplayStoreReady,
-  createDemoSession,
   getGameSession,
-  getGameplayState,
-  selectUnit,
-  setTarget,
-  handleAction,
-  toggleWeapon,
-  resetGameplay,
   getSelectedUnitId,
   DEMO_UNITS,
   DEMO_INITIAL_STATE,
@@ -131,7 +123,6 @@ export {
   type GameSide,
   type E2EUnitGameState,
   type E2EGameSession,
-  type E2EGameplayState,
 } from './game';
 
 // Customizer fixtures

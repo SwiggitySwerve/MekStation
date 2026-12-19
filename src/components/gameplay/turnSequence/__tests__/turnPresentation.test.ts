@@ -1,0 +1,283 @@
+/**
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+ */
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  LockState,
+  type IGameEvent,
+  type IGameState,
+} from '@/types/gameplay';
+
+import {
+  attackPassReason,
+  EARLY_MELEE_GUIDANCE,
+  phaseEntryStage,
+  turnInstruction,
+  turnStage,
+} from '../turnPresentation';
+
+type UnitSeed = readonly [
+  GameSide,
+  LockState,
+  Partial<{ destroyed: boolean; isEvading: boolean }>?,
+];
+
+function state(
+  phase: GamePhase,
+  units: readonly UnitSeed[],
+  extra: Partial<IGameState> = {},
+): IGameState {
+  return {
+    phase,
+    turn: 2,
+    status: GameStatus.Active,
+    sequencedTurns: true,
+    firstMover: GameSide.Player,
+    units: Object.fromEntries(
+      units.map(([side, lockState, flags], index) => [
+        `u${index}`,
+        {
+          id: `u${index}`,
+          side,
+          lockState,
+          destroyed: false,
+          shutdown: false,
+          hasRetreated: false,
+          hasEjected: false,
+          pilotConscious: true,
+          ...flags,
+        },
+      ]),
+    ),
+    ...extra,
+  } as unknown as IGameState;
+}
+
+const P = GameSide.Player;
+const O = GameSide.Opponent;
+
+it.each([
+  [P, 'Player wins'],
+  [O, 'Opponent wins'],
+  ['draw', 'Draw'],
+] as const)(
+  'shows the outcome for %s even if the last phase was shooting',
+  (winner, label) => {
+    const final = state(GamePhase.WeaponAttack, [[P, LockState.Pending]], {
+      status: GameStatus.Completed,
+      result: { winner, reason: 'destruction' },
+    });
+    expect(turnStage(final)).toBe(label);
+    expect(turnInstruction(final, P)).toBe('Battle complete.');
+    expect(turnInstruction(final, null)).toBe('Battle complete.');
+  },
+);
+
+describe('turnInstruction', () => {
+  it.each([
+    [
+      GamePhase.Initiative,
+      'Waiting for initiative. The winner may go first or defer.',
+    ],
+    [GamePhase.Heat, 'Surviving units gain heat and cool down.'],
+    [GamePhase.End, 'The turn ends. Both sides roll initiative again.'],
+  ] as const)(
+    'describes %s without asking a spectator to act',
+    (phase, text) => {
+      const stage = state(phase, []);
+      expect(turnInstruction(stage, null)).toBe(text);
+      expect(turnInstruction(stage, P)).not.toBe(text);
+    },
+  );
+
+  it('names the initiative winner for a seatless viewer', () => {
+    const s = state(GamePhase.Initiative, [], {
+      firstMover: undefined,
+      initiativeWinner: O,
+    });
+    expect(turnInstruction(s, null)).toBe(
+      'Opponent won initiative and chooses which side acts first.',
+    );
+    expect(turnInstruction(s, O)).toBe(
+      'You won initiative. Choose which side acts first.',
+    );
+    expect(turnInstruction(s, P)).toBe(
+      'The enemy won initiative and chooses which side acts first.',
+    );
+  });
+
+  it('names the first side for a seatless viewer', () => {
+    const s = state(GamePhase.Movement, [
+      [P, LockState.Pending],
+      [O, LockState.Pending],
+    ]);
+    expect(turnInstruction(s, null)).toMatch(/^Player goes first\. /);
+    expect(turnInstruction(s, P)).toMatch(/^Your side goes first\. /);
+    expect(turnInstruction(s, O)).toMatch(/^The enemy goes first\. /);
+  });
+
+  it('alternates only while both sides have units left to act', () => {
+    const s = state(GamePhase.Movement, [
+      [P, LockState.Locked],
+      [O, LockState.Pending],
+      [P, LockState.Planning],
+    ]);
+    expect(turnInstruction(s, P)).toBe(
+      'Your side goes first. Sides alternate moves. Routes stay on the map until movement locks.',
+    );
+  });
+
+  it('says the last side moves its remaining units', () => {
+    const s = state(GamePhase.Movement, [
+      [P, LockState.Locked],
+      [O, LockState.Locked],
+      [O, LockState.Pending],
+      [P, LockState.Pending, { destroyed: true }],
+    ]);
+    expect(turnInstruction(s, null)).toBe(
+      'Player goes first. Opponent moves its remaining units. Routes stay on the map until movement locks.',
+    );
+    expect(turnInstruction(s, O)).toBe(
+      'The enemy goes first. Your side moves its remaining units. Routes stay on the map until movement locks.',
+    );
+    expect(turnInstruction(s, P)).toBe(
+      'Your side goes first. The enemy moves its remaining units. Routes stay on the map until movement locks.',
+    );
+  });
+
+  it('says the last side declares its remaining shots', () => {
+    const s = state(GamePhase.WeaponAttack, [
+      [P, LockState.Pending],
+      [O, LockState.Locked],
+    ]);
+    expect(turnInstruction(s, null)).toBe(
+      'Player goes first. Player declares its remaining shots. All shots take effect together when shooting locks.',
+    );
+  });
+
+  it('says when every unit has acted', () => {
+    const moved = state(GamePhase.Movement, [
+      [P, LockState.Locked],
+      [O, LockState.Locked],
+    ]);
+    expect(turnInstruction(moved, null)).toBe(
+      'Player goes first. Every unit has moved. Routes stay on the map until movement locks.',
+    );
+    const shot = state(GamePhase.WeaponAttack, [
+      [P, LockState.Locked],
+      [O, LockState.Locked],
+    ]);
+    expect(turnInstruction(shot, P)).toBe(
+      'Your side goes first. Every unit has declared. All shots take effect together when shooting locks.',
+    );
+  });
+});
+
+describe('turnStage', () => {
+  it.each([
+    [GamePhase.Initiative, 'Initiative'],
+    [GamePhase.Movement, 'Movement'],
+    [GamePhase.WeaponAttack, 'Shooting'],
+    [GamePhase.PhysicalAttack, 'Melee'],
+    [GamePhase.Heat, 'Heat'],
+    [GamePhase.End, 'End of turn'],
+  ])('names %s as %s on the turn strip', (phase, name) => {
+    expect(turnStage(state(phase, [], { turnEvents: [] }))).toBe(name);
+  });
+
+  it('names melee entered straight from movement as early melee', () => {
+    const entry = {
+      type: GameEventType.PhaseChanged,
+      sequence: 4,
+      payload: {
+        fromPhase: GamePhase.Movement,
+        toPhase: GamePhase.PhysicalAttack,
+      },
+    } as unknown as IGameEvent;
+    const early = state(GamePhase.PhysicalAttack, [], { turnEvents: [entry] });
+    expect(turnStage(early)).toBe('Early melee');
+    expect(turnInstruction(early, null)).toBe(
+      'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this turn.',
+    );
+    expect(turnInstruction(early, P)).toContain('Declare a charge');
+  });
+});
+
+describe('phaseEntryStage', () => {
+  // The log and replay name a stage from the recorded edge alone, so legacy
+  // and v4 (sequenced) logs read alike without rebuilding state.
+  it.each([
+    ['legacy melee after shooting', GamePhase.WeaponAttack, 'Melee'],
+    ['v4 early melee from movement', GamePhase.Movement, 'Early melee'],
+  ] as const)('names %s', (_label, fromPhase, name) => {
+    expect(
+      phaseEntryStage({ fromPhase, toPhase: GamePhase.PhysicalAttack }),
+    ).toBe(name);
+  });
+
+  it('names an ordinary phase entry by its stage', () => {
+    expect(
+      phaseEntryStage({
+        fromPhase: GamePhase.Movement,
+        toPhase: GamePhase.WeaponAttack,
+      }),
+    ).toBe('Shooting');
+  });
+});
+
+describe('EARLY_MELEE_GUIDANCE', () => {
+  it('says passing keeps ordinary melee but gives up charge and DFA', () => {
+    expect(EARLY_MELEE_GUIDANCE).toMatch(/\bpass/i);
+    expect(EARLY_MELEE_GUIDANCE).toMatch(/\b(keep|save)s?\b[^.]*melee/i);
+    expect(EARLY_MELEE_GUIDANCE).toMatch(/charge/i);
+    expect(EARLY_MELEE_GUIDANCE).toMatch(/Death From Above|\bDFA\b/i);
+    expect(EARLY_MELEE_GUIDANCE).toMatch(/forgo|give(s)? up|lose|cannot/i);
+  });
+});
+
+describe('attackPassReason', () => {
+  const PASS = 'Evading units cannot attack. Pass to end this activation.';
+  // u0 is the evading Player actor; u1 is an ordinary Opponent unit.
+  const evading = (phase: GamePhase, extra: Partial<IGameState> = {}) =>
+    state(
+      phase,
+      [
+        [P, LockState.Pending, { isEvading: true }],
+        [O, LockState.Pending],
+      ],
+      extra,
+    );
+
+  it.each([GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(
+    'tells only the actor’s own seat to pass in %s',
+    (phase) => {
+      const s = evading(phase);
+      expect(attackPassReason(s, 'u0', P)).toBe(PASS);
+      expect(attackPassReason(s, 'u0', O)).toBeNull();
+      expect(attackPassReason(s, 'u0', null)).toBeNull();
+      expect(attackPassReason(s, 'u1', O)).toBeNull();
+      expect(attackPassReason(s, null, P)).toBeNull();
+      expect(attackPassReason(s, 'missing', P)).toBeNull();
+    },
+  );
+
+  it.each([
+    GamePhase.Initiative,
+    GamePhase.Movement,
+    GamePhase.Heat,
+    GamePhase.End,
+  ])('says nothing in %s', (phase) => {
+    expect(attackPassReason(evading(phase), 'u0', P)).toBeNull();
+  });
+
+  it.each([GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(
+    'leaves a producer-3 battle without sequenced turns unchanged in %s',
+    (phase) => {
+      const s = evading(phase, { sequencedTurns: undefined });
+      expect(attackPassReason(s, 'u0', P)).toBeNull();
+    },
+  );
+});

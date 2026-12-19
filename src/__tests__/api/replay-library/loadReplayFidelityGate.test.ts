@@ -5,8 +5,9 @@
  * reader maximum gets 409 with the reload reason and no events; absent or
  * invalid means 1.
  *
- * The GameCreated is the first line of the committed deep-swamp capture,
+ * The legacy GameCreated is the first line of the committed deep-swamp capture,
  * a real production event that the strict replay pipeline accepts.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -17,6 +18,7 @@ import path from 'node:path';
 
 import handler from '@/pages/api/replay-library/[source]/[gameId]';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { enableTestMode } from '@/utils/logger';
 
 const REPO_ROOT = process.cwd();
@@ -72,14 +74,14 @@ describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate 
 
   async function load(
     gameId: string,
-    stamp: Record<string, unknown>,
+    opening: object,
     extraQuery: Record<string, unknown>,
   ): Promise<{ status: number; body: Record<string, unknown> }> {
     const dir = path.join(tmpDir, 'simulation-reports', 'quick');
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(
       path.join(dir, `${gameId}.jsonl`),
-      `${JSON.stringify(createdEvent(stamp))}\n`,
+      `${JSON.stringify(opening)}\n`,
       'utf8',
     );
     const res = response();
@@ -101,7 +103,7 @@ describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate 
   it('a stale page (no reader max) gets 409 with the reload reason and no events for a v2 log', async () => {
     const { status, body } = await load(
       'v2-stale',
-      { replayFidelityVersion: 2 },
+      createdEvent({ replayFidelityVersion: 2 }),
       {},
     );
     expect(status).toBe(409);
@@ -111,7 +113,7 @@ describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate 
   it('a reader max of 2 gets the v2 events', async () => {
     const { status, body } = await load(
       'v2-max2',
-      { replayFidelityVersion: 2 },
+      createdEvent({ replayFidelityVersion: 2 }),
       { replayFidelityReaderMax: '2' },
     );
     expect(status).toBe(200);
@@ -124,16 +126,44 @@ describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate 
   ])(
     'an unstamped v1 log with %s is served unchanged',
     async (_label, extra) => {
-      const { status, body } = await load('v1', {}, extra);
+      const { status, body } = await load('v1', createdEvent({}), extra);
       expect(status).toBe(200);
       expect(body.events).toEqual([createdEvent({})]);
     },
   );
 
+  it('checks reader 3 and reader 4 against the same valid alternating opening', async () => {
+    const gameId = 'alternating';
+    const [opening] = createGameSession(
+      {
+        mapRadius: 7,
+        turnLimit: 10,
+        victoryConditions: ['destruction'],
+        optionalRules: [],
+        seed: 12,
+      },
+      [],
+      { id: gameId, sequencedTurns: true },
+    ).events;
+    expect(opening.payload).toMatchObject({
+      replayFidelityVersion: 4,
+      turnSequence: 'alternating',
+    });
+    const read = (max: string) =>
+      load(gameId, opening, { replayFidelityReaderMax: max });
+    expect(await read('3')).toEqual({
+      status: 409,
+      body: { error: REPLAY_FIDELITY_RELOAD_REASON },
+    });
+    const current = await read('4');
+    expect(current.status).toBe(200);
+    expect(current.body.events).toEqual([opening]);
+  });
+
   it('an invalid reader max is treated as 1', async () => {
     const { status } = await load(
       'v2-invalid',
-      { replayFidelityVersion: 2 },
+      createdEvent({ replayFidelityVersion: 2 }),
       { replayFidelityReaderMax: 'latest' },
     );
     expect(status).toBe(409);

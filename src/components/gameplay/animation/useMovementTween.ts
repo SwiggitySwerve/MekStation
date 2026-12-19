@@ -143,7 +143,7 @@ export function useMovementTween(
   return frame;
 }
 
-function createFrameAtElapsed(params: {
+export function createFrameAtElapsed(params: {
   readonly path: readonly IHexCoordinate[];
   readonly mode: MovementAnimationMode;
   readonly reducedMotion: boolean;

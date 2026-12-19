@@ -45,6 +45,7 @@ import {
   ReplaySource,
   type IGameEvent,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { enableTestMode } from '@/utils/logger';
 
@@ -232,9 +233,10 @@ describe('POST /api/replay-library/quick', () => {
   it.each([
     { replayFidelityVersion: 3 },
     { replayFidelityVersion: 4 },
+    { replayFidelityVersion: REPLAY_FIDELITY_READER_MAX_VERSION + 1 },
     { units: [{ campaignCondition: {} }] },
   ])(
-    'refuses a private or future battle before the quick-game writer (%j)',
+    'refuses a private, malformed or future battle before the quick-game writer (%j)',
     async (patch) => {
       const body = validBody();
       Object.assign(body.events[0].payload, patch);

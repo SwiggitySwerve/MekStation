@@ -1,6 +1,19 @@
 import Head from 'next/head';
-import React, { ReactNode } from 'react';
+import React, {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
+import { useMobileSidebarStore } from '@/stores/useNavigationStore';
+
+import {
+  BattleViewportContext,
+  IBattleViewportController,
+} from './BattleViewport';
 import { MobileBottomNav } from './MobileBottomNav';
 import { resolveRouteDocumentTitle } from './routeDocumentTitle';
 
@@ -25,6 +38,38 @@ const Layout: React.FC<LayoutProps> = ({
   // <Head><title> registers later and keeps its more specific title.
   const documentTitle = title ?? resolveRouteDocumentTitle(pathname);
 
+  // Mounted battle surfaces claim the immersive viewport through
+  // useBattleViewport(); navigation returns once every claim is released.
+  const [battleClaims, setBattleClaims] = useState(0);
+  const acquire = useCallback(() => {
+    setBattleClaims((count) => count + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      setBattleClaims((count) => Math.max(0, count - 1));
+    };
+  }, []);
+  const battleViewport = useMemo<IBattleViewportController>(
+    () => ({ acquire }),
+    [acquire],
+  );
+  const immersive = battleClaims > 0;
+
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!immersive) return undefined;
+    // The top bar's mobile menu is hidden with it; close it so it does not
+    // reappear open when navigation returns.
+    useMobileSidebarStore.getState().close();
+    const main = mainRef.current;
+    const savedScrollTop = main?.scrollTop ?? 0;
+    if (main) main.scrollTop = 0;
+    return () => {
+      if (main) main.scrollTop = savedScrollTop;
+    };
+  }, [immersive]);
+
   return (
     <>
       <Head>
@@ -36,9 +81,14 @@ const Layout: React.FC<LayoutProps> = ({
         />
       </Head>
 
-      <div className="bg-surface-deep flex h-screen flex-col overflow-hidden">
-        {/* Top bar navigation */}
-        {topBarComponent}
+      <div
+        className={`bg-surface-deep flex h-screen flex-col overflow-hidden ${
+          immersive ? 'overscroll-none supports-[height:100dvh]:h-dvh' : ''
+        }`}
+        data-battle-viewport={immersive ? 'immersive' : undefined}
+      >
+        {/* Top bar navigation (with its sibling mobile menu) */}
+        {immersive ? null : topBarComponent}
 
         {/* Main content area */}
         <div className="flex flex-1 overflow-hidden">
@@ -50,13 +100,22 @@ const Layout: React.FC<LayoutProps> = ({
           )}
 
           {/* Main content */}
-          <main className="bg-surface-deep flex-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-0 md:pb-0">
-            {children}
+          <main
+            ref={mainRef}
+            className={
+              immersive
+                ? 'bg-surface-deep relative flex-1 overflow-hidden overscroll-none'
+                : 'bg-surface-deep flex-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:scroll-pb-0 md:pb-0'
+            }
+          >
+            <BattleViewportContext.Provider value={battleViewport}>
+              {children}
+            </BattleViewportContext.Provider>
           </main>
         </div>
 
         {/* Mobile bottom navigation */}
-        <MobileBottomNav />
+        {immersive ? null : <MobileBottomNav />}
       </div>
     </>
   );

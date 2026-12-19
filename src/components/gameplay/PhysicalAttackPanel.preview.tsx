@@ -1,0 +1,224 @@
+/**
+ * The forecast for one staged physical attack, shown inline in the Orders
+ * area. It replaces the old confirmation popup: the roll, modifiers, damage
+ * and self-risk sit beside the attack rows, and nothing is sent until the
+ * player presses Declare.
+ *
+ * To-hit and damage come from the engine helpers. Hit chance comes from the
+ * shared 2d6 table in `toHit/forecast`, the same one the weapon forecast uses.
+ *
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/physical-attack-system/spec.md
+ */
+import React from 'react';
+
+import type {
+  IPhysicalAttackInput,
+  PhysicalHitTable,
+} from '@/utils/gameplay/physicalAttacks/types';
+
+import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
+import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+
+import { attackTypeLabel } from './PhysicalAttackPanel.helpers';
+
+/** The element id row controls point at with `aria-controls`. */
+export const PHYSICAL_ATTACK_PREVIEW_ID = 'physical-attack-preview';
+
+export interface PhysicalAttackPreviewProps {
+  /** The staged attack with the attacker's weight, skill and damage state. */
+  attackInput: IPhysicalAttackInput;
+  /** Shown in the heading; "Target" when absent. */
+  targetName?: string;
+  /** The player pressed Declare. */
+  onDeclare: () => void;
+  /** The player closed the preview (button or Escape). */
+  onClose: () => void;
+  /** Show the two-handed Zweihander choice. */
+  showZweihanderToggle?: boolean;
+  zweihanderTwoHanded?: boolean;
+  onZweihanderTwoHandedChange?: (enabled: boolean) => void;
+  id?: string;
+}
+
+const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
+  normal: 'Normal table (2d6)',
+  kick: 'Kick table (1d6 — leg locations)',
+  punch: 'Punch table (1d6 — upper-body locations)',
+};
+
+function signed(value: number): string {
+  return value >= 0 ? `+${value}` : `${value}`;
+}
+
+export function PhysicalAttackPreview({
+  attackInput,
+  targetName,
+  onDeclare,
+  onClose,
+  showZweihanderToggle = false,
+  zweihanderTwoHanded = false,
+  onZweihanderTwoHandedChange,
+  id = PHYSICAL_ATTACK_PREVIEW_ID,
+}: PhysicalAttackPreviewProps): React.ReactElement {
+  const toHit = calculatePhysicalToHit(attackInput);
+  const damage = calculatePhysicalDamage(attackInput);
+  const probability = toHit.allowed
+    ? getTwoD6HitProbability(toHit.finalToHit)
+    : 0;
+  const label = attackTypeLabel(attackInput.attackType, attackInput.limb);
+
+  return (
+    <section
+      id={id}
+      className="bg-surface-raised border-border-theme-subtle flex flex-col gap-2 rounded border p-2"
+      aria-label="Physical attack preview"
+      data-testid="physical-attack-preview"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <header>
+        <h4 className="text-text-theme-primary text-sm font-semibold">
+          {label} Preview
+        </h4>
+        <p className="text-text-theme-muted text-xs">
+          Target: {targetName ?? 'Target'}
+        </p>
+      </header>
+
+      {showZweihanderToggle && (
+        <label className="bg-surface-base border-border-theme-subtle flex min-h-11 items-center gap-2 rounded border px-2 py-2 text-sm">
+          <input
+            type="checkbox"
+            checked={zweihanderTwoHanded}
+            onChange={(event) =>
+              onZweihanderTwoHandedChange?.(event.currentTarget.checked)
+            }
+            data-testid="physical-forecast-zweihander-toggle"
+          />
+          <span className="text-text-theme-primary">Two-handed Zweihander</span>
+        </label>
+      )}
+
+      {!toHit.allowed && (
+        <p
+          className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700"
+          role="alert"
+          data-testid="physical-forecast-restriction"
+        >
+          {toHit.restrictionReason ?? 'Attack not allowed'}
+        </p>
+      )}
+
+      {toHit.allowed && (
+        <>
+          <div
+            className="bg-surface-base border-border-theme-subtle rounded border p-2"
+            data-testid="physical-forecast-tn-section"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-text-theme-primary font-medium">
+                Target Number
+              </span>
+              <div className="flex items-center gap-3">
+                <span
+                  className="text-text-theme-secondary text-sm"
+                  data-testid="physical-forecast-tn"
+                >
+                  TN {toHit.finalToHit}+
+                </span>
+                <span className="sr-only">Hit chance</span>
+                <span
+                  className="text-tactical-allied font-semibold"
+                  data-testid="physical-forecast-prob"
+                >
+                  {probability}%
+                </span>
+              </div>
+            </div>
+            <ul
+              className="text-text-theme-muted mt-1 ml-2 text-xs"
+              data-testid="physical-forecast-modifiers"
+            >
+              <li className="flex justify-between">
+                <span>Piloting base</span>
+                <span className="font-mono">{signed(toHit.baseToHit)}</span>
+              </li>
+              {toHit.modifiers.map((modifier, index) => (
+                <li
+                  key={`mod-${index}`}
+                  className="flex justify-between"
+                  data-testid={`physical-forecast-modifier-${index}`}
+                >
+                  <span>{modifier.name}</span>
+                  <span className="font-mono">{signed(modifier.value)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div
+            className="bg-surface-base border-border-theme-subtle rounded border p-2"
+            data-testid="physical-forecast-damage-section"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-text-theme-primary font-medium">
+                Expected Damage
+              </span>
+              <span
+                className="text-tactical-primary font-semibold"
+                data-testid="physical-forecast-damage"
+              >
+                {damage.targetDamage}
+              </span>
+            </div>
+            <p
+              className="text-text-theme-muted mt-1 text-xs"
+              data-testid="physical-forecast-hit-table"
+            >
+              Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
+            </p>
+            {damage.attackerDamage > 0 && (
+              <p
+                className="mt-1 text-xs text-red-700"
+                data-testid="physical-forecast-self-damage"
+              >
+                Self-risk: {damage.attackerDamage} damage to attacker
+                {damage.attackerPSR ? ' (auto PSR)' : ''}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="bg-surface-deep text-text-theme-primary hover:bg-surface-base min-h-11 rounded px-4 py-2 font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none"
+          data-testid="physical-forecast-back-button"
+        >
+          Close Preview
+        </button>
+        <button
+          type="button"
+          onClick={onDeclare}
+          disabled={!toHit.allowed}
+          className={`min-h-11 rounded px-4 py-2 font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+            toHit.allowed
+              ? 'bg-accent text-on-accent hover:bg-accent-hover focus:ring-accent'
+              : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
+          }`}
+          data-testid="physical-forecast-confirm-button"
+        >
+          Declare {label}
+        </button>
+      </div>
+    </section>
+  );
+}

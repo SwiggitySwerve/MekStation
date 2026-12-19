@@ -12,6 +12,7 @@ import type {
   IGameSession,
   IHexCoordinate,
   ILocomotionLeg,
+  MovementType,
   IMovementRangeHex,
   IPilotSpaSummary,
   TacticalActionHandler,
@@ -32,6 +33,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 export interface IntentComposerMapProps {
   /** Per-mode costs and legality, checked on the same visible grid as the map. */
   readonly budgetOptions?: readonly IBudgetOption[];
+  readonly previewMode?: MovementType;
   /** `true` when the composer owns the map for the selected unit. */
   readonly composerActive: boolean;
   /** The composed Locomotion Path legs (Waypoint Layer markers + chips). */
@@ -54,7 +56,26 @@ export interface IGameplayMovementHover {
   readonly hoverUnreachable: boolean;
 }
 
+/** Extra commands around a read-only server projection. The normal battle
+ * owns the map, draft and all phase controls in every mode. */
+export interface IServerBattleControls {
+  readonly mode: 'hosted' | 'campaign';
+  readonly paused?: boolean;
+  readonly source: IGameplaySessionPort;
+  readonly details: React.ReactNode;
+  readonly detailsLabel: string;
+  readonly onOpponent?: () => void;
+  readonly notice?: React.ReactNode;
+  readonly melee?: ReturnType<
+    typeof import('./serverBattle/useServerMelee').useServerMelee
+  >;
+  readonly tonnageByUnit: ReadonlyMap<string, number>;
+  readonly advance?: import('./TacticalTurnRail').PhaseAdvanceControlProps;
+  readonly missingProfile?: boolean;
+}
+
 export interface GameplayLayoutProps {
+  readonly serverBattle?: IServerBattleControls;
   /** Game session data */
   session: IGameSession;
   /** Phase-specific orders shown above the selected unit on desktop. */

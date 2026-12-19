@@ -1,0 +1,193 @@
+// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+import { HEX_COLORS } from '@/constants/hexMap';
+import {
+  GameEventType,
+  GamePhase,
+  MovementType,
+  type GameSide,
+  type IGameEvent,
+  type IGameState,
+  type IHexCoordinate,
+  type IMovementDeclaredPayload,
+  type IMovementLockedPayload,
+  type IUnitToken,
+} from '@/types/gameplay';
+import { hexEquals } from '@/utils/gameplay/hexMath';
+import { normalizeMovementEventPath } from '@/utils/gameplay/movement/eventPath';
+import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
+
+export interface IMovementTrace {
+  readonly id: string;
+  readonly friendly: boolean;
+  readonly path: readonly IHexCoordinate[];
+  readonly jumping: boolean;
+  /** True until a MovementLocked event for this unit follows its declaration. */
+  readonly draft?: boolean;
+  /** The declared or chosen mode. Absent while the player has not chosen one. */
+  readonly mode?: MovementType;
+}
+
+/** The visual families a route can take on the ground. */
+export type MovementTraceGait = 'walk' | 'run' | 'jump' | 'undecided';
+
+/** Shared by the 2D arrow and the 3D ribbon so both read a route the same way. */
+export function movementTraceGait(
+  trace: Pick<IMovementTrace, 'mode' | 'jumping'>,
+): MovementTraceGait {
+  if (trace.jumping || trace.mode === MovementType.Jump) return 'jump';
+  switch (trace.mode) {
+    case MovementType.Walk:
+      return 'walk';
+    case MovementType.Run:
+    case MovementType.Sprint:
+    case MovementType.Evade:
+      return 'run';
+    default:
+      return 'undecided';
+  }
+}
+
+/** Chevrons per route mark for each gait; the map key draws the same count. */
+export const GAIT_CHEVRONS: Readonly<Record<MovementTraceGait, 0 | 1 | 2>> = {
+  walk: 1,
+  run: 2,
+  jump: 0,
+  undecided: 0,
+};
+
+/** One gait chevron pointing along +x, 5 wide by 10 tall, centred on 0,0. */
+export const CHEVRON_PATH = 'M -3 -5 L 2 0 L -3 5';
+/** Centre-to-centre spacing of doubled chevrons, in chevron units. */
+export const CHEVRON_SPACING = 7;
+
+/** Centred x offsets for `count` chevrons `spacing` apart. */
+export function chevronOffsets(
+  count: number,
+  spacing = CHEVRON_SPACING,
+): readonly number[] {
+  return Array.from(
+    { length: count },
+    (_, i) => (i - (count - 1) / 2) * spacing,
+  );
+}
+
+/** On-screen pixel bounds for a map overlay size, plus a world-unit cap so a
+ * far zoom-out does not let minimum-pixel strokes swamp the hexes. */
+export interface IScreenSizeBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly maxWorld: number;
+}
+
+/**
+ * The world-unit size that shows `design` (world units at 1:1) on screen
+ * within `bounds`, given `scale` screen pixels per world unit (the map's
+ * TabletopScaleContext). Without a usable scale the design size stands.
+ */
+export function cameraWorldSize(
+  design: number,
+  scale: number,
+  bounds: IScreenSizeBounds,
+): number {
+  if (!(scale > 0) || !Number.isFinite(scale)) return design;
+  const pixels = Math.min(bounds.max, Math.max(bounds.min, design * scale));
+  return Math.min(pixels / scale, bounds.maxWorld);
+}
+
+/** Line weights, small markers and chevrons grow from their 1:1 design size
+ * at phone zoom and stop growing at close zoom; the world cap keeps a far
+ * zoom-out from burying the hexes under markers. */
+const ARROW_SCALE_BOUNDS: IScreenSizeBounds = {
+  min: 0.8,
+  max: 1.4,
+  maxWorld: 3,
+};
+
+export const ARROW_OUTLINE_WIDTH = 7;
+
+export function movementArrowScale(scale: number): number {
+  return cameraWorldSize(1, scale, ARROW_SCALE_BOUNDS);
+}
+
+export function traceColour(trace: IMovementTrace): string {
+  return trace.friendly ? HEX_COLORS.movementRangeWalk : HEX_COLORS.attackRange;
+}
+
+function pathThroughDistinctHexes(
+  path: readonly IHexCoordinate[],
+): readonly IHexCoordinate[] {
+  return path.filter((hex, i) => !i || !hexEquals(path[i - 1], hex));
+}
+
+/** Use the viewer's already-filtered events. A last-known contact does not
+ * disclose a path, even if a stale animation for that contact still exists.
+ * A route is committed only by a lock event after its latest declaration.
+ *
+ * Fog: a delivered event only proves the unit is visible after its move.
+ * `isOriginWitnessed` says whether the viewer also saw an enemy before a
+ * declaration; one it did not see draws no route, and drops any earlier
+ * route for that unit, so a hidden origin is never drawn. Omit it with fog
+ * off. Friendly routes never need it. */
+export function visibleMovementTraces(
+  state: Pick<IGameState, 'turn' | 'phase' | 'sequencedTurns'>,
+  events: readonly IGameEvent[],
+  tokens: readonly IUnitToken[],
+  friendlySide: GameSide,
+  preview?: readonly IHexCoordinate[],
+  previewMode?: MovementType,
+  isOriginWitnessed?: (event: IGameEvent) => boolean,
+): readonly IMovementTrace[] {
+  if (!state.sequencedTurns || state.phase !== GamePhase.Movement) return [];
+  const visible = new Map(
+    tokens.filter(isTokenVisibleToViewer).map((token) => [token.unitId, token]),
+  );
+  const traces = new Map<string, IMovementTrace>();
+  for (const e of events) {
+    if (e.turn !== state.turn) continue;
+    if (e.type === GameEventType.MovementLocked) {
+      const { unitId } = e.payload as IMovementLockedPayload;
+      const declared = traces.get(unitId);
+      if (declared) traces.set(unitId, { ...declared, draft: false });
+      continue;
+    }
+    if (e.type !== GameEventType.MovementDeclared) continue;
+    const move = e.payload as IMovementDeclaredPayload;
+    const token = visible.get(move.unitId);
+    if (!token || !move.from || !move.to) continue;
+    const friendly = token.side === friendlySide;
+    if (!friendly && isOriginWitnessed && !isOriginWitnessed(e)) {
+      traces.delete(move.unitId);
+      continue;
+    }
+    const path = pathThroughDistinctHexes(
+      normalizeMovementEventPath(move.from, move.to, move.path),
+    );
+    if (path.length < 2) continue;
+    traces.set(move.unitId, {
+      id: move.unitId,
+      path,
+      friendly,
+      jumping: move.movementType === MovementType.Jump,
+      mode: move.movementType,
+      draft: true,
+    });
+  }
+  if (preview?.length) {
+    const actor = Array.from(visible.values()).find(
+      (t) => t.isSelected && t.side === friendlySide,
+    );
+    const path = pathThroughDistinctHexes(preview);
+    if (actor && path.length > 1 && !traces.has(actor.unitId)) {
+      traces.set(actor.unitId, {
+        id: actor.unitId,
+        path,
+        jumping: previewMode === MovementType.Jump,
+        friendly: true,
+        draft: true,
+        ...(previewMode ? { mode: previewMode } : {}),
+      });
+    }
+  }
+  return [...traces.values()];
+}

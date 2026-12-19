@@ -251,7 +251,8 @@ describe('campaign mission encounter launch integration', () => {
     expect(created).toMatchObject({
       gameId: expect.any(String),
       payload: {
-        replayFidelityVersion: 3,
+        replayFidelityVersion: 4,
+        turnSequence: 'alternating',
         config: {
           campaignId: 'campaign-1',
           seed: expect.any(Number),

@@ -21,6 +21,21 @@ const sessionCalls: unknown[][] = [];
 const surfaceProps: Record<string, unknown>[] = [];
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
+let sessionMirror: unknown = null;
+const capabilityCalls: Record<string, unknown>[] = [];
+const CAPABILITIES = new Map([['u1', { walkMP: 4, runMP: 6, jumpMP: 0 }]]);
+
+jest.mock('@/pages-modules/multiplayer/useHostedMovementCapabilities', () => ({
+  useHostedBattleRoster: (input: Record<string, unknown>) => {
+    capabilityCalls.push(input);
+    return input.session && input.assigned
+      ? {
+          capabilities: CAPABILITIES,
+          playerAdapted: [{ id: 'u1', weapons: [] }],
+        }
+      : undefined;
+  },
+}));
 
 jest.mock('@/hooks/useMultiplayerSession', () => ({
   useMultiplayerSession: (...args: unknown[]) => {
@@ -32,7 +47,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       error: null,
       sendIntent: jest.fn(),
       lastSeq: -1,
-      mirrorSession: null,
+      mirrorSession: sessionMirror,
       mirrorEvents: [],
       mirrorBlocked: null,
       sendGameIntent: jest.fn(() => true),
@@ -143,6 +158,8 @@ beforeEach(() => {
   surfaceProps.length = 0;
   sessionStatus = 'ready';
   sessionClosedInfo = null;
+  sessionMirror = null;
+  capabilityCalls.length = 0;
 });
 
 describe('CoopMissionTacticalPanel', () => {
@@ -247,6 +264,61 @@ describe('CoopMissionTacticalPanel', () => {
       screen.getByRole('link', { name: /open campaign command/i }),
     ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1');
     expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('hands the planner capabilities derived with the recorded assigned copies', async () => {
+    const assignedCatalogUnits = [
+      {
+        sessionUnitId: 'u1',
+        unit: { unitId: 'u1', unitRef: 'mech:atlas' },
+        digest: 'a'.repeat(64),
+      },
+    ];
+    const meta = matchMeta() as { coopMission: Record<string, unknown> };
+    const p = ports({
+      fetchImpl: jest.fn(async () =>
+        response(200, {
+          meta: {
+            ...meta,
+            coopMission: { ...meta.coopMission, assignedCatalogUnits },
+          },
+        }),
+      ),
+    });
+    sessionMirror = { currentState: { sequencedTurns: true } };
+    renderPanel({ ports: p });
+    await screen.findByTestId('networked-game-surface');
+
+    await waitFor(() => {
+      expect(surfaceProps[surfaceProps.length - 1].playerAdapted).toEqual([
+        { id: 'u1', weapons: [] },
+      ]);
+      expect(surfaceProps[surfaceProps.length - 1].movementCapabilities).toBe(
+        CAPABILITIES,
+      );
+    });
+    const last = capabilityCalls[capabilityCalls.length - 1];
+    expect(last.session).toBe(sessionMirror);
+    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.assigned).toEqual({
+      kind: 'listed',
+      units: assignedCatalogUnits,
+    });
+    expect(p.fetchImpl).toHaveBeenCalledTimes(2);
+    const [, init] = p.fetchImpl.mock.calls[1] as [string, RequestInit];
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      `Bearer ${storedToken().wireToken}`,
+    );
+  });
+
+  it('reads no assigned list and supplies no capabilities without an alternating mirror', async () => {
+    const p = ports();
+    renderPanel({ ports: p });
+    await screen.findByTestId('networked-game-surface');
+    expect(p.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(
+      surfaceProps[surfaceProps.length - 1].movementCapabilities,
+    ).toBeUndefined();
   });
 
   it('shows a refused socket as a rejoin path instead of an empty map', async () => {

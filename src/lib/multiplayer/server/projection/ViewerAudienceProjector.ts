@@ -17,7 +17,7 @@
  * - sealed-to-actor-until-revealed: the actor and GM receive the fact until
  *   the authoritative phase-finalization boundary makes it public.
  *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
+ * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
@@ -69,7 +69,8 @@ export type ViewerAudienceDecision =
 
 /** Runtime facts needed to evaluate a sealed event without copying policy out of its catalog. */
 export interface IViewerAudienceRuntimeContext {
-  isSealedChoiceRevealed?(event: unknown): boolean;
+  /** `viewer` enables per-viewer reveals; without it only public reveals apply. */
+  isSealedChoiceRevealed?(event: unknown, viewer?: IAuthorizedViewer): boolean;
   isActorOwnedByViewer?(viewer: IAuthorizedViewer, event: unknown): boolean;
 }
 

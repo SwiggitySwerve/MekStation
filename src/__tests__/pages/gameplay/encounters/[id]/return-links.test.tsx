@@ -96,7 +96,7 @@ jest.mock('@/pages-modules/gameplay/encounters/usePreBattleLaunch', () => ({
   usePreBattleLaunch: () => jest.fn(),
 }));
 
-jest.mock('@/components/gameplay/pages/preBattle/usePreBattleSkirmish', () => ({
+jest.mock('@/pages-modules/gameplay/encounters/usePreBattleSkirmish', () => ({
   usePreBattleSkirmish: () => ({
     playerUnits: [],
     opponentUnits: [],

@@ -44,15 +44,41 @@ function normalizeRotationStep(step: number): MapIsometricRotationStep {
 
 export function useMapLayerState(
   initialProjectionMode: MapProjectionMode,
-): IMapLayerInteractionState {
+  initialFiringArcs?: boolean,
+): {
+  readonly layers: IMapLayerInteractionState;
+  readonly manualHeading: boolean;
+  readonly fitHeading: (step: MapIsometricRotationStep) => void;
+} {
   const [projectionMode, setProjectionMode] = useState<MapProjectionMode>(
     initialProjectionMode,
   );
-  const [isometricRotationStep, setIsometricRotationStep] =
-    useState<MapIsometricRotationStep>(0);
-  const [layerState, setLayerState] = useState<IMapLayerStateById>(() =>
-    defaultMapLayers(initialProjectionMode),
-  );
+  // A resize can request several fits before React paints. Commit the
+  // heading and who chose it together so these never look like user turns.
+  const [{ step: isometricRotationStep, manual: manualHeading }, setHeading] =
+    useState<{ step: MapIsometricRotationStep; manual: boolean }>({
+      step: 0,
+      manual: false,
+    });
+  const fitHeading = useCallback((step: MapIsometricRotationStep) => {
+    setHeading((prev) =>
+      prev.step === step && !prev.manual ? prev : { step, manual: false },
+    );
+  }, []);
+  const setIsometricRotationStep = useCallback<
+    IMapLayerInteractionState['setIsometricRotationStep']
+  >((next) => {
+    setHeading((prev) => {
+      const step = typeof next === 'function' ? next(prev.step) : next;
+      return prev.step === step ? prev : { step, manual: true };
+    });
+  }, []);
+  const [layerState, setLayerState] = useState<IMapLayerStateById>(() => {
+    const layers = defaultMapLayers(initialProjectionMode);
+    return initialFiringArcs === undefined
+      ? layers
+      : setMapLayerVisibility(layers, 'firingArcs', initialFiringArcs);
+  });
 
   useEffect(() => {
     setProjectionMode(initialProjectionMode);
@@ -91,13 +117,13 @@ export function useMapLayerState(
 
   const rotateIsometricLeft = useCallback(() => {
     setIsometricRotationStep((step) => normalizeRotationStep(step - 1));
-  }, []);
+  }, [setIsometricRotationStep]);
 
   const rotateIsometricRight = useCallback(() => {
     setIsometricRotationStep((step) => normalizeRotationStep(step + 1));
-  }, []);
+  }, [setIsometricRotationStep]);
 
-  return useMemo(
+  const layers = useMemo<IMapLayerInteractionState>(
     () => ({
       projectionMode,
       setProjectionMode,
@@ -121,6 +147,7 @@ export function useMapLayerState(
     [
       projectionMode,
       isometricRotationStep,
+      setIsometricRotationStep,
       layerState,
       rotateIsometricLeft,
       rotateIsometricRight,
@@ -132,4 +159,5 @@ export function useMapLayerState(
       setShowLOSOverlay,
     ],
   );
+  return { layers, fitHeading, manualHeading };
 }

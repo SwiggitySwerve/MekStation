@@ -6,11 +6,12 @@
  * a replay-then-live event ordering produces the same mirror as a
  * live-only ordering.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {
   GameEventType,
+  GamePhase,
   GameSide,
   type IGameConfig,
   type IGameEvent,
@@ -19,12 +20,20 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
+  getActivePhaseUnitId,
+  phaseLockedActors,
+} from '@/utils/gameplay/gameSessionActivation';
+import {
   advancePhase,
   createGameSession,
   declareMovement,
+  hydrateGameSessionFromEvents,
+  lockMovement,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { isOwnedGameSession } from '@/utils/gameplay/gameSessionEvents';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import {
   asGameEvent,
@@ -133,6 +142,148 @@ describe('orderGameEvents', () => {
 // =============================================================================
 
 describe('buildMirrorSession', () => {
+  /** @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md */
+  it('keeps the next mover active when the previous route arrives after its lock', () => {
+    const opening = createGameSession(createConfig(), createUnits(), {
+      sequencedTurns: true,
+    });
+    const roll = [6, 6, 1, 1];
+    const movement = advancePhase(
+      chooseFirstMover(
+        rollInitiative(
+          startGame(opening, GameSide.Player),
+          undefined,
+          () => roll.shift()!,
+        ),
+        GameSide.Player,
+        GameSide.Player,
+      ),
+    );
+    const mover = 'player-1';
+    const from = movement.currentState.units[mover].position;
+    const to = { q: from.q + 1, r: from.r };
+    const draft = declareMovement(
+      movement,
+      mover,
+      from,
+      to,
+      Facing.Northeast,
+      MovementType.Walk,
+      1,
+      1,
+      [from, to],
+    );
+    const locked = lockMovement(draft, mover);
+    const delivered = [
+      ...movement.events,
+      locked.events.at(-1)!,
+      draft.events.at(-1)!,
+    ].map((event, sequence) => ({ ...event, sequence }));
+    const pending = buildMirrorSession(draft.events)!;
+    expect(pending.currentState).toEqual(draft.currentState);
+    const received = buildMirrorSession(delivered)!;
+    // A replay folds its own recorded order. Only a broadcast reinterprets
+    // a late delivery as the declaration for a slot that already closed.
+    const replay = hydrateGameSessionFromEvents(locked.id, delivered);
+    expect(isOwnedGameSession(replay)).toBe(true);
+    expect(getActivePhaseUnitId(replay)).toBe(mover);
+    expect(isOwnedGameSession(received)).toBe(false);
+    expect(received.events.map((event) => event.id)).toEqual(
+      delivered.map((event) => event.id),
+    );
+    expect(received.currentState.units[mover]).toEqual(
+      locked.currentState.units[mover],
+    );
+    expect(received.currentState.activationIndex).toBe(
+      locked.currentState.activationIndex,
+    );
+    expect(getActivePhaseUnitId(received)).toBe('opponent-1');
+    expect(buildMirrorSession([...delivered].reverse())?.currentState).toEqual(
+      received.currentState,
+    );
+  });
+
+  /** @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md */
+  it('keeps the next phase open when the last route arrives after the phase change', () => {
+    const opening = createGameSession(createConfig(), createUnits(), {
+      sequencedTurns: true,
+    });
+    const roll = [6, 6, 1, 1];
+    let session = advancePhase(
+      chooseFirstMover(
+        rollInitiative(
+          startGame(opening, GameSide.Player),
+          undefined,
+          () => roll.shift()!,
+        ),
+        GameSide.Player,
+        GameSide.Player,
+      ),
+    );
+    for (const mover of ['player-1', 'opponent-1']) {
+      const from = session.currentState.units[mover].position;
+      const to = { q: from.q + (mover === 'player-1' ? 1 : -1), r: from.r };
+      session = lockMovement(
+        declareMovement(
+          session,
+          mover,
+          from,
+          to,
+          Facing.Northeast,
+          MovementType.Walk,
+          1,
+          1,
+          [from, to],
+        ),
+        mover,
+      );
+    }
+    const authoritative = advancePhase(session);
+    expect(authoritative.currentState.phase).toBe(GamePhase.WeaponAttack);
+    // Each route is released after its public lock; the last one only after
+    // the phase has already changed.
+    const routes = authoritative.events.filter(
+      (event) => event.type === GameEventType.MovementDeclared,
+    );
+    const late = routes.at(-1)!;
+    const delivered: IGameEvent[] = [];
+    for (const event of authoritative.events) {
+      if (event.type === GameEventType.MovementDeclared) continue;
+      delivered.push(event);
+      if (
+        event.type === GameEventType.MovementLocked &&
+        event.actorId !== late.actorId
+      )
+        delivered.push(
+          routes.find((route) => route.actorId === event.actorId)!,
+        );
+    }
+    delivered.push(late);
+    const renumbered = delivered.map((event, sequence) => ({
+      ...event,
+      sequence,
+    }));
+    const lastPhaseChange = renumbered.findLastIndex(
+      (event) => event.type === GameEventType.PhaseChanged,
+    );
+    expect(lastPhaseChange).toBeLessThan(renumbered.length - 1);
+    const received = buildMirrorSession(renumbered)!;
+    expect(received.currentState.phase).toBe(GamePhase.WeaponAttack);
+    for (const unitId of ['player-1', 'opponent-1']) {
+      expect(received.currentState.units[unitId].lockState).toBe(
+        authoritative.currentState.units[unitId].lockState,
+      );
+      expect(received.currentState.units[unitId].position).toEqual(
+        authoritative.currentState.units[unitId].position,
+      );
+    }
+    expect(phaseLockedActors(received)).toEqual(new Set());
+    expect(getActivePhaseUnitId(received)).toBe(
+      getActivePhaseUnitId(authoritative),
+    );
+    expect(getActivePhaseUnitId(received)).not.toBeNull();
+  });
+
   it('returns null until the seed GameCreated event has arrived', () => {
     expect(buildMirrorSession([])).toBeNull();
     const session = buildAuthoritativeSession();

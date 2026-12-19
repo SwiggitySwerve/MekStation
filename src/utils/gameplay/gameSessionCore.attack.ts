@@ -8,7 +8,10 @@ import {
   indirectTrajectoryBlockedReason,
 } from './attackLegality';
 import { sessionAttackLineOfSight } from './combatProjection.los';
-import { isActivationComplete } from './gameSessionActivation';
+import {
+  assertActiveUnit,
+  isActivationComplete,
+} from './gameSessionActivation';
 import {
   appendAttackInvalid,
   invalidateEvadingAttackerAttack,
@@ -175,6 +178,7 @@ export const declareAttack: DeclareAttack = (...args) => {
   };
 
   assertWeaponAttackPhase(session);
+  assertActiveUnit(session, attackerId);
   const participantsOrInvalidSession = getAttackParticipants(context);
   if ('events' in participantsOrInvalidSession)
     return participantsOrInvalidSession;

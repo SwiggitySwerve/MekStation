@@ -14,6 +14,9 @@
 
 import { nowIso } from '@/types/multiplayer/Protocol';
 
+import type { IClientWebSocket } from '../client';
+
+import { connect } from '../client';
 import { openReadyClient, type ISentMessage } from './clientDeliveryFixture';
 
 function eventFrame(deliverySequence: number, sequence: number) {
@@ -618,5 +621,167 @@ describe('client delivery-first admission without event.sequence', () => {
     sockets.last().inject(replayEnd(3));
 
     expect(appliedIds(applied)).toEqual(['a', 'b', 'd', 'c']);
+  });
+});
+
+/**
+ * A client whose first `SessionJoin` is still unanswered. Unlike
+ * `openReadyClient`, no empty replay is injected, so the replay a test
+ * sends IS the from-zero answer to the connection's only join.
+ */
+function openJoiningClient() {
+  const sockets: IClientWebSocket[] = [];
+  const sent: { kind: string; deliverySequence?: number }[] = [];
+  const errors: { reason?: string }[] = [];
+  const applied: unknown[] = [];
+  const client = connect(
+    'ws://localhost/x',
+    'm1',
+    { playerId: 'p1', token: 'tok' },
+    {
+      reconnect: false,
+      socketFactory: (): IClientWebSocket => {
+        const socket: IClientWebSocket = {
+          send: (data: string) => {
+            sent.push(JSON.parse(data) as (typeof sent)[number]);
+          },
+          close: () => {},
+          readyState: 1,
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+        };
+        sockets.push(socket);
+        return socket;
+      },
+    },
+  );
+  client.on('error', (e) => errors.push(e as { reason?: string }));
+  client.on('event', (e) => applied.push(e));
+  const socket = sockets[0];
+  socket.onopen?.({});
+  const inject = (message: unknown) =>
+    socket.onmessage?.({ data: JSON.stringify(message) });
+  return { inject, sent, errors, applied };
+}
+
+/**
+ * @spec openspec/specs/multiplayer-sync/spec.md (Combat Synchronization
+ * Resumes from Durable Committed History: Replay overlaps live delivery)
+ */
+describe('from-zero replay of a late sealed declaration', () => {
+  it('never acknowledges an early high stamp over a missing receipt and requests the true gap once', () => {
+    const { inject, sent, errors, applied } = openJoiningClient();
+    const drain = (deliveries: number[]) => {
+      const frame = { matchId: 'm1', ts: nowIso() };
+      inject({
+        ...frame,
+        kind: 'ReplayStart',
+        fromDeliverySequence: Math.min(...deliveries),
+        totalEvents: deliveries.length,
+      });
+      inject({
+        ...frame,
+        kind: 'ReplayChunk',
+        deliverySequences: deliveries,
+        events: deliveries.map((n) => ({ type: 'TestEvent', id: 'd' + n })),
+      });
+      inject({
+        ...frame,
+        kind: 'ReplayEnd',
+        toDeliverySequence: Math.max(...deliveries),
+      });
+    };
+    const acks = () =>
+      sent
+        .filter((m) => m.kind === 'DeliveryAck')
+        .map((m) => m.deliverySequence);
+    const joins = () => sent.filter((m) => m.kind === 'SessionJoin');
+    drain([3, 0, 2]);
+    expect(acks()).toEqual([0]);
+    expect(gaps(errors)).toBe(1);
+    expect(joins()).toHaveLength(2);
+    expect(joins()[1]).toMatchObject({ deliveryCursor: 0 });
+    drain([3, 1, 2]);
+    expect(acks().at(-1)).toBe(3);
+    expect(joins()).toHaveLength(2);
+    expect(appliedIds(applied)).toEqual(['d3', 'd0', 'd2', 'd1']);
+  });
+
+  it('drains an authority-ordered chunk with a late delivery number once, without a resync', () => {
+    // The wire shape `stampReplayDeliveries` produces for a player: items
+    // in AUTHORITY order, each stamped with the delivery number the
+    // viewer's record already holds. The sealed declaration was withheld
+    // live and delivered at its reveal, so it owns delivery 5 while
+    // sitting between authority neighbours numbered 2 and 3. Player
+    // projections carry no `sequence` and no authority envelope bounds.
+    const { inject, sent, errors, applied } = openJoiningClient();
+    const joins = () => sent.filter((m) => m.kind === 'SessionJoin');
+    expect(joins()).toHaveLength(1);
+    expect(joins()[0]).not.toHaveProperty('deliveryCursor');
+
+    inject({
+      kind: 'ReplayStart',
+      matchId: 'm1',
+      ts: nowIso(),
+      fromDeliverySequence: 0,
+      totalEvents: 7,
+    });
+    inject({
+      kind: 'ReplayChunk',
+      matchId: 'm1',
+      ts: nowIso(),
+      deliverySequences: [0],
+      events: [{ type: 'TestEvent', id: 'd0' }],
+    });
+    inject({
+      kind: 'ReplayChunk',
+      matchId: 'm1',
+      ts: nowIso(),
+      deliverySequences: [1, 2, 5, 3, 4, 6],
+      events: [
+        { type: 'TestEvent', id: 'd1' },
+        { type: 'TestEvent', id: 'd2' },
+        { type: 'TestEvent', id: 'sealed-d5' },
+        { type: 'TestEvent', id: 'd3' },
+        { type: 'TestEvent', id: 'd4' },
+        { type: 'TestEvent', id: 'd6' },
+      ],
+    });
+    // Live traffic interleaved before ReplayEnd: an overlapping copy of
+    // the replay's last item, then the next contiguous number.
+    inject(eventFrameDeliveryOnly(6, 'd6'));
+    inject(eventFrameDeliveryOnly(7, 'd7'));
+    expect(applied).toHaveLength(0);
+    inject({
+      kind: 'ReplayEnd',
+      matchId: 'm1',
+      ts: nowIso(),
+      toDeliverySequence: 6,
+    });
+
+    // Each authorized event exactly once, in replay order then live.
+    expect(appliedIds(applied)).toEqual([
+      'd0',
+      'd1',
+      'd2',
+      'sealed-d5',
+      'd3',
+      'd4',
+      'd6',
+      'd7',
+    ]);
+    // A permutation inside one numbered replay is not a lost frame.
+    expect(gaps(errors)).toBe(0);
+    expect(joins()).toHaveLength(1);
+    // End watermark: receipts never claim past a missing number and
+    // finish on the highest contiguous delivery, live 7 included.
+    const acks = sent
+      .filter((m) => m.kind === 'DeliveryAck')
+      .map((m) => m.deliverySequence as number);
+    expect(acks).toEqual([...acks].sort((a, b) => a - b));
+    expect(new Set(acks).size).toBe(acks.length);
+    expect(acks[acks.length - 1]).toBe(7);
   });
 });

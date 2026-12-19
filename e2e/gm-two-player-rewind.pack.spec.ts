@@ -6,21 +6,35 @@
  * answer 404 no-authoritative-history and STALE_BRANCH is unreachable.
  * Bare group name `rewind` stays free.
  *
+ * Turn sequence v4: launch leaves the host's unit active in Movement, so
+ * host commands are legal own commands and a refusal is attributable to
+ * the branch check alone. Launch's latest receipt covers both the order
+ * and Movement phases, so head−1 would slice a batch: every commit here
+ * targets an explicit command boundary (the recorded Movement checkpoint
+ * before a real host Hold Position, or E2E-43's pre-walk checkpoint), and
+ * the restored head hands the Movement activation back to the host. Movement is plotted and declared through the
+ * real map, and the GM control is reached through the collapsed battle
+ * menu.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @rewind-pack @E2E-40 @E2E-41 @E2E-42 @E2E-43 @E2E-44 @E2E-76
  */
 
 import { expect, test } from '@playwright/test';
 
+import { openGmRewindControls } from './helpers/gmRewindControls';
 import {
   deleteIdentities,
   launchOneVersusOne,
   openContextPage,
+  pass,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
   REWIND_GUEST_PASSWORD,
   REWIND_HOST_PASSWORD,
   RESYNC_ACTION,
+  holdAfterMovementCheckpoint,
   intentFrame,
   parseError,
   postRewind,
@@ -33,6 +47,8 @@ import {
   withRewindMatch,
   type IMatchToken,
 } from './helpers/gmTwoPlayerRewind';
+import { plotHostedWalk } from './helpers/hostedMovementBudget';
+import { openBattleDetails } from './helpers/sharedBattle';
 
 const SPECTATOR_PASSWORD = 'RewindPackSpec123!';
 
@@ -46,11 +62,16 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
   );
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
+    const cas = await holdAfterMovementCheckpoint(
+      match.hostPage,
+      match.guestPage,
+      match.matchId,
+    );
     const committed = await previewThenCommit(
       request,
       match.matchId,
       match.hostToken.token,
-      rewindCas(match.matchId),
+      cas,
     );
     const lineage = await readLineage(
       request,
@@ -66,6 +87,13 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
           row.toBranchId === committed.activatedBranchId,
       ),
     ).toBe(true);
+    // The replacement head restores the host's Movement activation.
+    await expect(match.hostPage.getByTestId('phase-name')).toHaveText(
+      'Movement',
+      { timeout: 30_000 },
+    );
+    await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
+    await expect(pass(match.guestPage)).toHaveCount(0);
   });
 });
 
@@ -76,7 +104,11 @@ test('E2E-41 stale branch command rejects @rewind-pack @E2E-41', async ({
   test.fail(true, 'E2E-41 stale branch command rejects @until-journal-cutover');
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
-    const cas = rewindCas(match.matchId);
+    const cas = await holdAfterMovementCheckpoint(
+      match.hostPage,
+      match.guestPage,
+      match.matchId,
+    );
     const committed = await previewThenCommit(
       request,
       match.matchId,
@@ -84,6 +116,10 @@ test('E2E-41 stale branch command rejects @rewind-pack @E2E-41', async ({
       cas,
     );
     const unitId = await unitIdOnSide(match.hostPage, 'player');
+    // Rewinding past the Hold restores the host's activation, so GoProne is
+    // a legal own command and only the stale expected branch can refuse it.
+    await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
+    await expect(pass(match.guestPage)).toHaveCount(0);
     const eventsBefore = storeCensus(match.matchId).events;
     const intentId = `rewind-e2e41-${crypto.randomUUID()}`;
     match.hostTap.inject(
@@ -173,7 +209,11 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
       request,
       launched.match.matchId,
       launched.hostToken.token,
-      rewindCas(launched.match.matchId),
+      await holdAfterMovementCheckpoint(
+        hostPage,
+        guestPage,
+        launched.match.matchId,
+      ),
     );
     const heads = await Promise.all(
       [launched.hostToken.token, guestToken.token, spectatorToken.token].map(
@@ -202,45 +242,54 @@ test('E2E-43 fog restores after rewind @rewind-pack @E2E-43', async ({
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
     const hostUnitId = await unitIdOnSide(match.hostPage, 'player');
+    await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     const checkpointGuest = await tokenProjection(match.guestPage, hostUnitId);
-    const hex = (checkpointGuest.position ?? '0,0').split(',');
-    const originQ = Number(hex[0]);
-    const originR = Number(hex[1]);
-    const facing = Number(
-      (await match.hostPage
-        .getByTestId(`unit-token-${hostUnitId}`)
-        .getAttribute('data-token-facing')) ?? '0',
+    const checkpointHost = await tokenProjection(match.hostPage, hostUnitId);
+    const checkpointRevision = storeCensus(match.matchId).headRevision;
+    // Plot and declare a real walk on the host's map (v4 movement), then
+    // wait for the authority's broadcast to move the host token there.
+    const destination = await plotHostedWalk(match.hostPage);
+    const [, q, r] = /^hex-(-?\d+)-(-?\d+)$/.exec(destination) ?? [];
+    const revealed = `${q},${r}`;
+    expect(revealed).not.toBe(checkpointHost.position);
+    await match.hostPage.getByTestId('movement-lock-in-btn').click();
+    await expect
+      .poll(
+        async () =>
+          (await tokenProjection(match.hostPage, hostUnitId)).position,
+        { timeout: 20_000, message: 'declared move reached the host map' },
+      )
+      .toBe(revealed);
+    expect(storeCensus(match.matchId).headRevision).toBeGreaterThan(
+      checkpointRevision,
     );
-    match.hostTap.inject(
-      intentFrame(
-        match.matchId,
-        match.hostToken.playerId,
-        `rewind-e2e43-move-${crypto.randomUUID()}`,
-        {
-          kind: 'Move',
-          unitId: hostUnitId,
-          to: { q: originQ + 1, r: originR },
-          facing: Number.isFinite(facing) ? facing : 0,
-          movementType: 'walk',
-        },
-      ),
-    );
-    await match.hostPage.waitForTimeout(2_000);
-    const revealed = `${originQ + 1},${originR}`;
-    await previewThenCommit(
-      request,
-      match.matchId,
-      match.hostToken.token,
-      rewindCas(match.matchId),
-    );
+    // Rewind to the pre-move checkpoint, not merely the last event.
+    await previewThenCommit(request, match.matchId, match.hostToken.token, {
+      ...rewindCas(match.matchId),
+      targetRevision: checkpointRevision,
+    });
+    await expect
+      .poll(
+        async () =>
+          (await tokenProjection(match.guestPage, hostUnitId)).position,
+        { timeout: 20_000, message: 'guest projection restored' },
+      )
+      .toBe(checkpointGuest.position);
+    await expect
+      .poll(
+        async () =>
+          (await tokenProjection(match.hostPage, hostUnitId)).position,
+        { timeout: 20_000, message: 'host projection restored' },
+      )
+      .toBe(checkpointHost.position);
     const restoredHost = await tokenProjection(match.hostPage, hostUnitId);
     const restoredGuest = await tokenProjection(match.guestPage, hostUnitId);
     expect(restoredGuest.position).not.toBe(revealed);
     expect(restoredGuest.position).toBe(checkpointGuest.position);
     expect(restoredGuest.fogStatus).toBe(checkpointGuest.fogStatus);
-    expect(restoredHost.fogStatus ?? restoredGuest.fogStatus).toBe(
-      checkpointGuest.fogStatus,
-    );
+    expect(restoredHost.fogStatus).toBe(checkpointHost.fogStatus);
+    // The restored head hands the activation back to the host.
+    await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
   });
 });
 
@@ -254,7 +303,11 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
   );
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
-    const cas = rewindCas(match.matchId);
+    const cas = await holdAfterMovementCheckpoint(
+      match.hostPage,
+      match.guestPage,
+      match.matchId,
+    );
     const preview = await postRewind(
       request,
       match.matchId,
@@ -305,6 +358,13 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
     );
     expect(lineage.effectiveHead?.branchId).toBe(body.activatedBranchId);
     expect(lineage.effectiveHead?.branchId).not.toBe(body.priorBranchId);
+    // The reconnected guest renders the live head: Movement, host acting.
+    await expect(match.guestPage.getByTestId('phase-name')).toHaveText(
+      'Movement',
+      { timeout: 30_000 },
+    );
+    await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
+    await expect(pass(match.guestPage)).toHaveCount(0);
   });
 });
 
@@ -312,21 +372,45 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
   browser,
   request,
 }) => {
-  test.fail(
-    true,
-    'E2E-76 rewind confirmation prevents accidental invalidation @until-journal-cutover',
-  );
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
     const eventsBefore = storeCensus(match.matchId).events;
-    const previewBtn = match.hostPage.getByTestId(
-      'networked-gm-rewind-preview-btn',
-    );
-    await expect(previewBtn).toBeVisible({ timeout: 20_000 });
+    // The guest's opened battle menu never offers the GM control.
+    await openBattleDetails(match.guestPage, 'Match details');
+    await expect(
+      match.guestPage.getByTestId('networked-surface-side'),
+    ).toBeVisible();
+    await expect(
+      match.guestPage.getByTestId('networked-gm-rewind-controls'),
+    ).toHaveCount(0);
+    const previewBtn = await openGmRewindControls(match.hostPage);
     await expect(previewBtn).toBeEnabled();
-    await previewBtn.click();
+    const headPath =
+      '/api/matches/' + encodeURIComponent(match.matchId) + '/head';
+    const [head] = await Promise.all([
+      match.hostPage.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === headPath,
+      ),
+      previewBtn.click(),
+    ]);
     const dialog = match.hostPage.getByTestId('gm-rewind-preview-dialog');
     await expect(dialog).toBeVisible({ timeout: 20_000 });
+    // The UI reads the current journal head before it asks for a preview.
+    // Exercise the controls and the refusal before marking the known gap.
+    if (head.status() !== 200) {
+      expect(head.status()).toBe(404);
+      expect(await head.json()).toEqual({ error: 'no head' });
+      await expect(dialog.getByTestId('gm-rewind-refusal')).toBeVisible();
+      await expect(dialog.getByTestId('gm-rewind-confirm')).toHaveCount(0);
+      expect(storeCensus(match.matchId).events).toBe(eventsBefore);
+    }
+    test.fail(
+      true,
+      'E2E-76 rewind confirmation prevents accidental invalidation @until-journal-cutover',
+    );
+    expect(head.status(), 'Rewind needs a journal head').toBe(200);
     const assertChrome = async (): Promise<void> => {
       await expect(
         match.hostPage.getByTestId('gm-rewind-preview-blast-radius'),

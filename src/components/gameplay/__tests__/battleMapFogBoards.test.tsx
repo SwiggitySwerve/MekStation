@@ -34,6 +34,8 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 
+import { BattleSurface } from '../compactBattle/BattleSurface';
+
 const sceneProps: { current: BattleView3DSceneProps | null } = {
   current: null,
 };
@@ -93,10 +95,12 @@ function renderPanel(
   fogOfWar: boolean,
   tokens: readonly IUnitToken[],
   {
+    compactMelee = false,
     view3dActive = true,
     visibleEvents = [],
     selectedUnit = null,
   }: {
+    readonly compactMelee?: boolean;
     readonly view3dActive?: boolean;
     readonly visibleEvents?: readonly IGameEvent[];
     readonly selectedUnit?: IUnitGameState | null;
@@ -105,43 +109,73 @@ function renderPanel(
   const session = {
     id: 'fog-3d',
     config: { mapRadius: 3, fogOfWar },
+    units: [],
     events: [],
-    currentState: { phase: GamePhase.Movement, turn: 1, units: {} },
+    currentState: {
+      phase: compactMelee ? GamePhase.PhysicalAttack : GamePhase.Movement,
+      turn: 1,
+      units: {},
+    },
   } as unknown as IGameSession;
+  const controls = panelControls(view3dActive);
   render(
-    <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-      <GameplayMapPanel
-        isNarrow={false}
-        mapPanelWidth={100}
-        session={session}
-        tokens={tokens}
-        visibleEvents={visibleEvents}
-        selectedUnit={selectedUnit}
-        hexTerrain={[]}
-        tacticalProjectionFrame={
-          { lookup: new Map() } as unknown as React.ComponentProps<
-            typeof GameplayMapPanel
-          >['tacticalProjectionFrame']
-        }
-        movementRange={[]}
-        activeTargetId={null}
-        unitWeapons={{}}
-        playerSide={GameSide.Player}
-        highlightPath={[]}
-        hoverMpCost={undefined}
-        hoverUnreachable={false}
-        mpLegend={undefined}
-        onMovementModeSelect={undefined}
-        onHexHover={undefined}
-        intentComposer={undefined}
-        onInteractionReady={jest.fn()}
-        controls={panelControls(view3dActive)}
-        physicalAttackIntent={undefined}
-        interactivePhase={undefined}
-        hitChance={undefined}
-      />
-    </TacticalCommandShell>,
+    <BattleSurface.Provider
+      value={
+        compactMelee
+          ? {
+              activeId: 'own',
+              inspect: jest.fn(),
+              canFocus: () => false,
+              focusUnit: jest.fn(),
+              focusedId: null,
+              movementActor: null,
+              map: null,
+              menu: null,
+              hud: null,
+              panel: null,
+              commit: null,
+              facing: null,
+            }
+          : null
+      }
+    >
+      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
+        <GameplayMapPanel
+          isNarrow={false}
+          mapPanelWidth={100}
+          session={session}
+          tokens={tokens}
+          visibleEvents={visibleEvents}
+          movementEvents={visibleEvents}
+          selectedUnit={selectedUnit}
+          hexTerrain={[]}
+          tacticalProjectionFrame={
+            { lookup: new Map() } as unknown as React.ComponentProps<
+              typeof GameplayMapPanel
+            >['tacticalProjectionFrame']
+          }
+          movementRange={[]}
+          activeTargetId={null}
+          unitWeapons={{}}
+          miniatureRoster={null}
+          playerSide={GameSide.Player}
+          highlightPath={[]}
+          hoverMpCost={undefined}
+          hoverUnreachable={false}
+          mpLegend={undefined}
+          onMovementModeSelect={undefined}
+          onHexHover={undefined}
+          intentComposer={undefined}
+          onInteractionReady={jest.fn()}
+          controls={controls}
+          physicalAttackIntent={undefined}
+          interactivePhase={undefined}
+          hitChance={undefined}
+        />
+      </TacticalCommandShell>
+    </BattleSurface.Provider>,
   );
+  return controls;
 }
 
 const GHOST_HEX = { q: 1, r: 0 };
@@ -158,6 +192,14 @@ const unmarked = mechToken('unmarked', GameSide.Opponent, {
 
 beforeEach(() => {
   sceneProps.current = null;
+});
+
+// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+it('keeps the acting unit and melee draft when tapping an empty board cell', async () => {
+  const controls = renderPanel(true, [own], { compactMelee: true });
+  await screen.findByTestId('scene-stub');
+  sceneProps.current?.onHexClick?.({ q: 1, r: 0 });
+  expect(controls.handleHexClick).not.toHaveBeenCalled();
 });
 
 describe('3D board under fog of war', () => {

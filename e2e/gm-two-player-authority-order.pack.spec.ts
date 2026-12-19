@@ -1,21 +1,22 @@
 /**
  * Authority-order pack (E2E-04 / E2E-07).
  *
- * E2E-04 reads SQLite before any page is polled for the new phase because
+ * E2E-04 reads SQLite before any page is polled for the locked unit because
  * appendCommandBatch writes identity, events, outbox, receipt, and head
  * in one transaction. Events-then-receipt would leave sequences with no
  * covering receipt on that first read.
  *
- * E2E-07 fires two GoProne intents without awaiting between them.
+ * E2E-07 sends two phase advances from Heat without waiting for a response.
  * intentChain serializes validate/reduce/batch/publish per match, so the
  * two first/last ranges cannot weave.
  *
- * AdvancePhase is the E2E-04 door (Movement → Weapon Attack already
- * works in the exactly-once pack; resilience measured ~3 events per
- * command). Attack composer would be the fallback if event_count were 1.
+ * E2E-04's door is the active host unit's real Hold position control: one
+ * Stationary Move commits MovementDeclared + MovementLocked as one batch.
+ * Closing Movement with AdvancePhase now commits a single event, so it can
+ * no longer prove a multi-event batch.
  *
- * matchAuthorityEvidence.ts is not in this worktree — reader is local.
- *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  * @tags @authority-order @E2E-04 @E2E-07
  */
 
@@ -24,14 +25,16 @@ import path from 'node:path';
 
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
 import {
-  advancePhase,
+  advanceToHeat,
   deleteIdentities,
   e2eRunId,
   launchOneVersusOne,
   openContextPage,
+  pass,
   seedIdentity,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { focusChip, holdPosition } from './helpers/gmTwoPlayerTurns';
 
 const HOST_PASSWORD = 'AuthorityOrderHost123!';
 const GUEST_PASSWORD = 'AuthorityOrderGuest123!';
@@ -107,6 +110,31 @@ function readStore(matchId: string): IStoreSnapshot {
   }
 }
 
+interface IBatchEvent {
+  readonly type: string;
+  readonly payload?: { readonly unitId?: unknown };
+}
+
+/** The committed events a receipt covers, parsed from event_json. */
+function readBatchEvents(
+  matchId: string,
+  receipt: IReceiptRow,
+): readonly IBatchEvent[] {
+  const reader = openSqliteEvidenceReader(
+    path.resolve('.sisyphus/e2e-runtime', e2eRunId(), 'multiplayer-matches.db'),
+  );
+  try {
+    return reader
+      .select<{ eventJson: string }>(
+        'SELECT event_json AS eventJson FROM mp_match_events WHERE match_id = ? AND sequence BETWEEN ? AND ? ORDER BY sequence',
+        [matchId, receipt.first_revision, receipt.last_revision],
+      )
+      .map((row) => JSON.parse(row.eventJson) as IBatchEvent);
+  } finally {
+    reader.close();
+  }
+}
+
 function assertContiguousBatch(
   receipt: IReceiptRow,
   sequences: readonly number[],
@@ -144,22 +172,6 @@ async function unitIdOnSide(
   throw new Error(`No rendered token on side ${side}`);
 }
 
-function goProneIntent(
-  matchId: string,
-  playerId: string,
-  unitId: string,
-  intentId: string,
-): Record<string, unknown> {
-  return {
-    kind: 'Intent',
-    matchId,
-    ts: new Date().toISOString(),
-    playerId,
-    intentId,
-    intent: { kind: 'GoProne', unitId },
-  };
-}
-
 test('E2E-04 a multi-event combat batch is committed before any context renders it @authority-order @E2E-04', async ({
   browser,
   request,
@@ -180,9 +192,24 @@ test('E2E-04 a multi-event combat batch is committed before any context renders 
       guestPassword: GUEST_PASSWORD,
     });
     identityIds = launched.identityIds;
+    // launchOneVersusOne returns with Movement shown and the host's Pass
+    // enabled, so the host's unit is the active activation.
+    const hostUnitId = await unitIdOnSide(hostPage, 'player');
+    const hostToken = (page: Page) =>
+      page.getByTestId(`unit-token-${hostUnitId}`);
+    const startLabel =
+      (await hostToken(hostPage).getAttribute('aria-label')) ?? '';
+    // The actor row and Pass control identify the active side. The map
+    // token's accessible label describes position and facing only.
+    await expect(pass(hostPage)).toBeEnabled();
+    await expect(pass(guestPage)).toHaveCount(0);
+    await expect(focusChip(hostPage)).toHaveAccessibleName(/Atlas/);
+    const startPosition = /position [^;]+/.exec(startLabel)?.[0];
+    if (!startPosition) throw new Error('Host token label lacks a position');
+    const hold = await holdPosition(hostPage);
     const before = readStore(launched.match.matchId);
-    // Helper clicks only — it does not wait for the phase text.
-    await advancePhase(hostPage, guestPage);
+    // One real Stationary Move: MovementDeclared + MovementLocked in one batch.
+    await hold.click();
     await expect
       .poll(() => readStore(launched.match.matchId).eventCount, {
         timeout: 20_000,
@@ -195,26 +222,42 @@ test('E2E-04 a multi-event combat batch is committed before any context renders 
     );
     expect(created).toHaveLength(1);
     const receipt = created[0];
-    if (!receipt)
-      throw new Error('AdvancePhase wrote events without a receipt');
+    if (!receipt) throw new Error('Hold wrote events without a receipt');
+    expect(receipt.actor_id).toBe(launched.hostToken.playerId);
     expect(
       first.receipts.filter((row) => row.command_id === receipt.command_id),
     ).toHaveLength(1);
     assertContiguousBatch(receipt, first.sequences);
+    const batchEvents = readBatchEvents(launched.match.matchId, receipt);
+    expect(batchEvents.map((event) => event.type)).toEqual(
+      expect.arrayContaining(['movement_declared', 'movement_locked']),
+    );
+    for (const event of batchEvents.filter((row) =>
+      row.type.startsWith('movement_'),
+    )) {
+      expect(event.payload?.unitId).toBe(hostUnitId);
+    }
     const second = readStore(launched.match.matchId);
     expect(second.hash).toBe(first.hash);
     expect(
       second.receipts.find((row) => row.command_id === receipt.command_id),
     ).toEqual(receipt);
-    await expect(hostPage.getByTestId('phase-name')).toContainText(
-      /Weapon Attack/i,
-      {
-        timeout: 30_000,
-      },
-    );
-    await expect(guestPage.getByTestId('phase-name')).toContainText(
-      /Weapon Attack/i,
-    );
+    // Rendered follow-up on both contexts: the held unit stays on its hex,
+    // its activation is locked, and the guest seat now holds Pass.
+    for (const page of [hostPage, guestPage]) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Movement');
+      await expect(hostToken(page)).toHaveCount(1);
+      await expect(hostToken(page)).toHaveAttribute(
+        'aria-label',
+        new RegExp(
+          startPosition.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(;|$)',
+        ),
+      );
+    }
+    await expect(pass(hostPage)).toHaveCount(0);
+    await expect(pass(guestPage)).toBeEnabled({ timeout: 30_000 });
+    await expect(focusChip(guestPage)).toHaveAccessibleName(/Marauder/);
+    await expect(hostPage.getByTestId('movement-lock-in-btn')).toHaveCount(0);
   } finally {
     await deleteIdentities(request, identityIds).catch(() => undefined);
     await hostPage.context().close();
@@ -271,30 +314,21 @@ test('E2E-07 concurrent owned commands serialize into two non-interleaved batche
       throw new Error('Match meta lacked the guest player id');
     const hostUnitId = await unitIdOnSide(hostPage, 'player');
     const guestUnitId = await unitIdOnSide(guestPage, 'opponent');
+    await advanceToHeat(hostPage, guestPage);
+    await expect(spectatorPage.getByTestId('phase-name')).toHaveText('Heat');
+    const before = readStore(launched.match.matchId);
     const hostCommandId = `authority-order-p1-${crypto.randomUUID()}`;
     const guestCommandId = `authority-order-p2-${crypto.randomUUID()}`;
-    await Promise.all([
-      Promise.resolve(
-        hostTap.inject(
-          goProneIntent(
-            launched.match.matchId,
-            launched.hostToken.playerId,
-            hostUnitId,
-            hostCommandId,
-          ),
-        ),
-      ),
-      Promise.resolve(
-        guestTap.inject(
-          goProneIntent(
-            launched.match.matchId,
-            guestPlayerId,
-            guestUnitId,
-            guestCommandId,
-          ),
-        ),
-      ),
-    ]);
+    const advance = (playerId: string, intentId: string) => ({
+      kind: 'Intent',
+      matchId: launched.match.matchId,
+      ts: new Date().toISOString(),
+      playerId,
+      intentId,
+      intent: { kind: 'AdvancePhase' },
+    });
+    hostTap.inject(advance(launched.hostToken.playerId, hostCommandId));
+    guestTap.inject(advance(guestPlayerId, guestCommandId));
     await expect
       .poll(
         () => {
@@ -316,14 +350,28 @@ test('E2E-07 concurrent owned commands serialize into two non-interleaved batche
       (row) => row.command_id === guestCommandId,
     );
     if (!batchA || !batchB) throw new Error('Missing concurrent receipts');
-    expect(batchA.command_id).not.toBe(batchB.command_id);
+    expect(after.receipts).toHaveLength(before.receipts.length + 2);
+    expect(batchA.actor_id).toBe(launched.hostToken.playerId);
+    expect(batchB.actor_id).toBe(guestPlayerId);
     expect(batchA.actor_id).not.toBe(batchB.actor_id);
-    expect(
-      batchA.last_revision < batchB.first_revision ||
-        batchB.last_revision < batchA.first_revision,
-    ).toBe(true);
+    const [heat, end] = [batchA, batchB].sort(
+      (a, b) => a.first_revision - b.first_revision,
+    );
+    assertContiguousBatch(heat, after.sequences);
+    expect(heat.last_revision + 1).toBe(end.first_revision);
+    expect(end.event_count).toBeGreaterThan(0);
+    expect(end.last_revision - end.first_revision + 1).toBe(end.event_count);
+    expect(after.eventCount - before.eventCount).toBe(
+      heat.event_count + end.event_count,
+    );
+    const committed = (row: IReceiptRow) =>
+      readBatchEvents(launched.match.matchId, row).map((event) => event.type);
+    expect(committed(heat)).toEqual(
+      expect.arrayContaining(['heat_dissipated', 'phase_changed']),
+    );
+    expect(committed(end)).toContain('phase_changed');
     for (const page of [hostPage, guestPage, spectatorPage]) {
-      await expect(page.getByTestId('phase-name')).toContainText(/Movement/i, {
+      await expect(page.getByTestId('phase-name')).toHaveText('Initiative', {
         timeout: 30_000,
       });
       await expect(page.getByTestId(`unit-token-${hostUnitId}`)).toHaveCount(1);

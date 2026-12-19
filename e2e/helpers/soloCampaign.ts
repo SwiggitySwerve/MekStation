@@ -11,6 +11,13 @@ import {
   type Response,
 } from '@playwright/test';
 
+import { plotGroundRoute } from './interactiveQuickSkirmish';
+import {
+  aimWheelAtFirstTarget,
+  battleAdvance,
+  openBattleDetails,
+} from './sharedBattle';
+
 type Amounts = Record<string, number>;
 interface ICondition {
   currentArmorPerLocation: Amounts;
@@ -74,11 +81,20 @@ export interface IDesk {
 }
 export interface IBattle {
   expectedEvents: number;
+  activeUnitId: string | null;
   session: {
     id: string;
     config: { campaignId: string; houseRules: IRules };
     events: { type: string }[];
-    currentState: { turn: number; phase: string; status: string };
+    currentState: {
+      turn: number;
+      phase: string;
+      status: string;
+      units: Record<
+        string,
+        { side: string; position: { q: number; r: number } }
+      >;
+    };
     units: {
       id: string;
       name: string;
@@ -265,6 +281,10 @@ export async function launch(page: Page): Promise<IBattle> {
   await expect(page.getByTestId('solo-battle-board')).toBeVisible();
   await expect(page).toHaveURL(/\?matchId=/);
   expect(battle.session.units).toHaveLength(2);
+  expect(battle.session.currentState).toMatchObject({ sequencedTurns: true });
+  expect(battle.session.events[0]).toMatchObject({
+    payload: { replayFidelityVersion: 4, turnSequence: 'alternating' },
+  });
   return battle;
 }
 
@@ -276,49 +296,76 @@ export async function playManually(
   let opponent = false;
   let fired = false;
   let current = opening;
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const board = page.getByTestId('solo-battle-board');
+  await expect(board.getByTestId('compact-battle')).toBeVisible();
   for (let step = 0; step < 16 && !(moved && opponent && fired); step++) {
-    const board = page.getByTestId('solo-battle-board');
-    const control = board.getByRole('button', {
-      name: /^(Advance Phase|Move Unit|Fire Weapons|Resolve Enemy Activation|Declare Physical Attack)$/,
-    });
-    await expect(control).toHaveCount(1);
-    const label = (await control.innerText()).trim();
-    let action = label;
-    switch (label) {
-      case 'Move Unit':
-        await page
-          .getByRole('combobox', { name: 'Destination' })
-          .selectOption({ index: 1 });
-        moved = true;
-        break;
-      case 'Fire Weapons':
-        await page
-          .getByRole('radiogroup', { name: 'Target', exact: true })
-          .getByRole('radio')
-          .first()
-          .check();
-        await expect(
-          board.getByRole('checkbox', { checked: true }).first(),
-        ).toBeEnabled();
-        await expect(board).toContainText(/TN \d+/);
-        fired = true;
-        break;
-      case 'Declare Physical Attack':
-        action = 'Pass Activation';
-        break;
-      case 'Resolve Enemy Activation':
-        opponent = true;
-        break;
+    await expect(board).toHaveAttribute('aria-busy', 'false');
+    const { activeUnitId, session } = current;
+    const { phase, units } = session.currentState;
+    const own = activeUnitId && units[activeUnitId]?.side === 'player';
+    let commandButton: Locator;
+    let kind: 'Action' | 'StepOpponent' = 'Action';
+    if (own && phase === 'movement') {
+      await expect(board.getByTestId('firing-arc-overlay')).toBeVisible();
+      const { q, r } = units[activeUnitId!].position;
+      await plotGroundRoute(page, 'mouse', `hex-${q}-${r - 1}`);
+      await page.getByTestId('compact-orders').click();
+      await page.getByTestId('budget-option-walk').click();
+      await expect(page.getByTestId('waypoint-route-total')).toBeVisible();
+      commandButton = page.getByTestId('movement-lock-in-btn');
+      moved = true;
+    } else if (own && phase === 'weapon_attack') {
+      commandButton = (await aimWheelAtFirstTarget(page)).fire;
+      fired = true;
+    } else if (own) {
+      await page.getByTestId('compact-orders').click();
+      commandButton = button(page, 'Pass activation');
+    } else if (activeUnitId) {
+      commandButton = button(page, 'Resolve Enemy Activation');
+      kind = 'StepOpponent';
+      opponent = true;
+    } else {
+      const advance = battleAdvance(page);
+      const choose = button(page, 'Go first');
+      const enemyChoice = button(page, 'Resolve enemy choice');
+      await expect(advance.or(choose).or(enemyChoice)).toBeVisible();
+      if (await enemyChoice.isVisible()) {
+        commandButton = enemyChoice;
+        kind = 'StepOpponent';
+      } else commandButton = (await choose.isVisible()) ? choose : advance;
     }
-    const { battle } = await command(
-      page,
-      label === 'Resolve Enemy Activation' ? 'StepOpponent' : 'Action',
-      action,
-    );
+    await expect(commandButton).toBeEnabled();
+    const label = await commandButton.innerText();
+    const { battle } = await after(page, kind, () => commandButton.click());
     expect(battle.expectedEvents).toBeGreaterThan(current.expectedEvents);
+    if (label === 'Roll initiative') {
+      expect(
+        battle.session.events.filter((e) => e.type === 'initiative_rolled'),
+      ).toHaveLength(1);
+      expect(battle.session.currentState).not.toHaveProperty('firstMover');
+    }
+    if (own && phase === 'movement') {
+      await expect(
+        board.locator(
+          '[data-testid="movement-arrow"][data-state="locked"][data-mode="walk"]',
+        ),
+      ).toHaveCount(1);
+    }
+    if (label === 'Lock movement')
+      await expect(board.getByTestId('movement-arrow')).toHaveCount(0);
+    if (own && phase === 'weapon_attack') {
+      expect(
+        battle.session.events.some((e) => e.type === 'attack_declared'),
+      ).toBe(true);
+      expect(
+        battle.session.events.some((e) => e.type === 'attack_resolved'),
+      ).toBe(false);
+    }
     current = battle;
-    await expect(button(page, 'Finish with AI')).toBeEnabled();
   }
+  await page.setViewportSize(size);
   expect({ moved, opponent, fired }).toEqual({
     moved: true,
     opponent: true,
@@ -347,6 +394,7 @@ export async function reviewReplay(page: Page, battle: IBattle): Promise<void> {
 }
 
 export async function finish(page: Page): Promise<IBattle> {
+  await openBattleDetails(page, 'Campaign');
   await button(page, 'Finish with AI').click();
   const { battle } = await command(page, 'Simulate', 'Confirm Finish with AI');
   await reviewReplay(page, battle);

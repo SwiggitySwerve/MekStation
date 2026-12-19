@@ -1,11 +1,13 @@
 import type {
   IComponentDamageState,
+  IGameUnit,
   IMovementCapability,
   MovementStandUpArmActuator,
   IUnitGameState,
   StandUpMode,
 } from '@/types/gameplay';
 
+import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { isGyroDestroyedForType } from './gyroRules';
@@ -52,6 +54,40 @@ export interface IStandUpPsrProjection {
 interface IStandUpPsrModifier {
   readonly name: string;
   readonly value: number;
+}
+
+/**
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ * The normal ground movement command gets up before it declares the route.
+ * The separate stand-in-place command does not go through this path.
+ */
+export function movementAttemptsStandUp(
+  unit: Pick<IUnitGameState, 'prone'>,
+  movementType: MovementType,
+): boolean {
+  return (
+    unit.prone === true &&
+    movementType !== MovementType.Jump &&
+    movementType !== MovementType.Stationary
+  );
+}
+
+/** The session roster, including pilot skill, is authoritative at commit. */
+export function projectRosterStandUpPsr(
+  unitState: IUnitGameState,
+  unit: Pick<IGameUnit, 'piloting' | 'unitType'>,
+  movementCapability: IMovementCapability | undefined,
+  standUpMode: StandUpMode,
+  optionalRules: readonly string[] | undefined,
+): IStandUpPsrProjection {
+  return projectStandUpPsr({
+    unitState,
+    unitPiloting: unit.piloting,
+    unitType: unit.unitType,
+    movementCapability,
+    standUpMode,
+    optionalRules,
+  });
 }
 
 export function projectStandUpPsr({

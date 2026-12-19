@@ -24,7 +24,7 @@
  *     engine identifies the next eligible unit with an unfinished action.
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
@@ -36,6 +36,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 // =============================================================================
 // Local side
@@ -98,7 +99,7 @@ export function activeSideFromSession(
   if (!session) return null;
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return null;
-  if (!INTENT_PHASES.has(state.phase)) return null;
+  if (!INTENT_PHASES.has(state.phase)) return pendingInitiativeWinner(session);
   const activeUnitId = getActivePhaseUnitId(session);
   if (!activeUnitId) return null;
   return (
@@ -106,6 +107,20 @@ export function activeSideFromSession(
     session.units.find((unit) => unit.id === activeUnitId)?.side ??
     null
   );
+}
+
+/**
+ * The viewer's own acting unit for the current sequenced order. A token
+ * click never overrides the server's activation. Seatless and spectator
+ * views supply a null side and never inherit another player's selection.
+ */
+export function activeLocalOrderId(
+  session: IGameSession | null,
+  viewer: GameSide | null,
+): string | null {
+  if (!viewer || !session?.currentState.sequencedTurns) return null;
+  const id = getActivePhaseUnitId(session);
+  return id && session.currentState.units[id]?.side === viewer ? id : null;
 }
 
 // =============================================================================

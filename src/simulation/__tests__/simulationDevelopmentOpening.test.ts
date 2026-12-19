@@ -384,7 +384,7 @@ describe('simulation snapshot recorded opening', () => {
     delete saved.events[0].payload.units;
     fs.writeFileSync(file, JSON.stringify(saved));
     expect(() => manager.loadSnapshot(file)).toThrow(
-      'houseRules and campaignCondition require a recorded battle opening',
+      'houseRules, campaignCondition and turnSequence require a recorded battle opening',
     );
   });
 });

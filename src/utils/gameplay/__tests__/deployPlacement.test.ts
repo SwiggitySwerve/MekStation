@@ -3,12 +3,24 @@
  * engine reducer (applyGameCreated) and the replay hex-map projection.
  *
  * @spec openspec/specs/game-state-management/spec.md (GameCreated Event Handler)
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
-import { Facing, GameSide } from '@/types/gameplay';
+import {
+  Facing,
+  GameSide,
+  type IGameCreatedPayload,
+  type IGameSession,
+  type IGameUnit,
+  type IHexCoordinate,
+} from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { battleRuleEnabled } from '../battleOpening';
 import { deployPlacementsFor, readBattleDeployment } from '../deployPlacement';
+import { createGameSession } from '../gameSessionCore';
 import { coordToKey, hexDistance } from '../hexMath';
+import { groundedDropShipFootprint } from '../unitFootprint';
 
 describe('deployPlacementsFor', () => {
   it('places three Player units at q=-2,-1,0 on r=5 facing North', () => {
@@ -85,5 +97,200 @@ describe('deployPlacementsFor', () => {
     expect(() => deployPlacementsFor([...units, ...units], 1)).toThrow(
       /deployment/,
     );
+  });
+});
+
+const SIDE_OF: Record<string, GameSide> = {
+  p: GameSide.Player,
+  o: GameSide.Opponent,
+};
+function rosterUnit(id: string, overrides: Partial<IGameUnit> = {}): IGameUnit {
+  return {
+    id,
+    name: id,
+    unitRef: id,
+    pilotRef: id,
+    side: SIDE_OF[id[0]],
+    gunnery: 4,
+    piloting: 5,
+    ...overrides,
+  };
+}
+/** Historical sight-only DropShip: no aerospace damage model, grounded. */
+const dropShip = (id: string, overrides: Partial<IGameUnit> = {}) =>
+  rosterUnit(id, { unitType: UnitType.DROPSHIP, ...overrides });
+
+function launch(
+  units: readonly IGameUnit[],
+  mapRadius: number,
+  sequencedTurns = true,
+) {
+  return createGameSession(
+    {
+      mapRadius,
+      turnLimit: 10,
+      optionalRules: [],
+      victoryConditions: ['elimination'],
+      seed: 12,
+    },
+    units,
+    { id: 'deploy-footprint', ...(sequencedTurns ? { sequencedTurns } : {}) },
+  );
+}
+const openingOf = (session: IGameSession) =>
+  session.events[0].payload as IGameCreatedPayload;
+
+function expectDisjointFootprints(
+  units: readonly IGameUnit[],
+  placements: readonly { position: IHexCoordinate }[],
+  radius: number,
+) {
+  const seen = new Map<string, string>();
+  units.forEach((unit, index) => {
+    const { position } = placements[index];
+    const hexes =
+      unit.unitType === UnitType.DROPSHIP && unit.isAirborne !== true
+        ? groundedDropShipFootprint(position)
+        : [position];
+    const sign = unit.side === GameSide.Player ? 1 : -1;
+    for (const hex of hexes) {
+      expect(hexDistance(hex, { q: 0, r: 0 })).toBeLessThanOrEqual(radius);
+      expect(Math.sign(hex.r)).toBe(sign);
+      const key = coordToKey(hex);
+      expect(seen.get(key)).toBeUndefined();
+      seen.set(key, unit.id);
+    }
+  });
+}
+
+describe('grounded DropShip deployment footprints (producer 4 sequenced turns)', () => {
+  const mixed = [
+    rosterUnit('p1'),
+    dropShip('p2'),
+    rosterUnit('p3'),
+    rosterUnit('o1'),
+    dropShip('o2'),
+    rosterUnit('o3'),
+  ];
+
+  it('keeps the whole seven-hex footprint off every other grounded unit', () => {
+    const session = launch(mixed, 8);
+    const opening = openingOf(session);
+    expect(battleRuleEnabled(opening, 'sequencedTurns')).toBe(true);
+    const { placements } = readBattleDeployment(opening);
+    expectDisjointFootprints(mixed, placements, 8);
+    // The reducer, the replay projection and the fog view read one rule.
+    mixed.forEach(({ id }, index) => {
+      expect(session.currentState.units[id].position).toEqual(
+        placements[index].position,
+      );
+      expect(session.currentState.units[id].facing).toBe(
+        placements[index].facing,
+      );
+    });
+    // Single-hex units that a footprint never needed keep their hex.
+    const historical = deployPlacementsFor(mixed, 8);
+    [0, 2, 3, 5].forEach((index) =>
+      expect(placements[index]).toEqual(historical[index]),
+    );
+  });
+
+  it('leaves producer 3 placements exactly as recorded, overlap included', () => {
+    const opening = openingOf(launch(mixed, 8, false));
+    expect(battleRuleEnabled(opening, 'sequencedTurns')).toBe(false);
+    const historical = deployPlacementsFor(mixed, 8);
+    expect(readBattleDeployment(opening).placements).toEqual(historical);
+    expect(
+      groundedDropShipFootprint(historical[1].position).map(coordToKey),
+    ).toContain(coordToKey(historical[0].position));
+  });
+
+  it('places single-hex-only and airborne-DropShip groups exactly as before', () => {
+    const singles = mixed.map(({ unitType: _unitType, ...unit }) => unit);
+    expect(
+      readBattleDeployment(openingOf(launch(singles, 8))).placements,
+    ).toEqual(deployPlacementsFor(singles, 8));
+    const airborne = mixed.map((unit) =>
+      unit.unitType === UnitType.DROPSHIP
+        ? { ...unit, isAirborne: true }
+        : unit,
+    );
+    expect(
+      readBattleDeployment(openingOf(launch(airborne, 8))).placements,
+    ).toEqual(deployPlacementsFor(airborne, 8));
+    expect(
+      readBattleDeployment(openingOf(launch(singles, 2))).placements,
+    ).toEqual(deployPlacementsFor(singles, 2));
+  });
+
+  it('fits narrow maps or refuses with the deployment-zone error', () => {
+    const pair = [dropShip('p1'), dropShip('o1')];
+    expect(() => launch(pair, 2)).toThrow(/deployment zone/);
+    const fitted = readBattleDeployment(openingOf(launch(pair, 3))).placements;
+    expectDisjointFootprints(pair, fitted, 3);
+    const crowded = [
+      dropShip('p1'),
+      rosterUnit('p2'),
+      rosterUnit('p3'),
+      dropShip('o1'),
+    ];
+    const placements = readBattleDeployment(
+      openingOf(launch(crowded, 3)),
+    ).placements;
+    expectDisjointFootprints(crowded, placements, 3);
+    expect(() =>
+      launch([dropShip('p1'), dropShip('p2'), dropShip('o1')], 3),
+    ).toThrow(/deployment zone/);
+  });
+
+  it('moves a blocking single-hex unit only when no ship centre avoids it', () => {
+    const occupancy = [
+      'footprint',
+      'ground',
+      'footprint',
+      'footprint',
+      'footprint',
+      'footprint',
+    ] as const;
+    const units = occupancy.map(() => ({ side: GameSide.Player }));
+    const historical = deployPlacementsFor(units, 6);
+    const placements = deployPlacementsFor(units, 6, occupancy);
+    expect(placements[1].position).not.toEqual(historical[1].position);
+    const cells = placements.flatMap(({ position }, index) =>
+      occupancy[index] === 'footprint'
+        ? groundedDropShipFootprint(position)
+        : [position],
+    );
+    expect(new Set(cells.map(coordToKey)).size).toBe(cells.length);
+    cells.forEach((cell) => {
+      expect(hexDistance(cell, { q: 0, r: 0 })).toBeLessThanOrEqual(6);
+      expect(cell.r).toBeGreaterThan(0);
+    });
+  });
+
+  it('lets a unit off the ground share an outer footprint hex, never the centre', () => {
+    const units = [{ side: GameSide.Player }, { side: GameSide.Player }];
+    expect(
+      deployPlacementsFor(units, 8, ['footprint', 'clear']).map(
+        ({ position }) => position,
+      ),
+    ).toEqual([
+      { q: -2, r: 5 },
+      { q: -1, r: 5 },
+    ]);
+    // The roster's own initial state supplies the airborne identity.
+    const airborne = [dropShip('p1'), dropShip('p2', { isAirborne: true })];
+    expect(
+      readBattleDeployment(openingOf(launch(airborne, 8))).placements.map(
+        ({ position }) => position,
+      ),
+    ).toEqual([
+      { q: -2, r: 5 },
+      { q: -1, r: 5 },
+    ]);
+    const grounded = deployPlacementsFor(units, 8, ['footprint', 'ground']);
+    expect(
+      groundedDropShipFootprint(grounded[0].position).map(coordToKey),
+    ).not.toContain(coordToKey(grounded[1].position));
   });
 });

@@ -1,0 +1,117 @@
+/**
+ * Sequenced ground orders must validate the space a Mek will occupy after
+ * standing before attempting a roll. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
+ * Compute.java:567-727, MoveStep.java:2441-2446,3180-3182, VTOL.java:724-731.
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import {
+  advancePhase,
+  appendEvent,
+  createGameSession,
+  startGame,
+} from '@/utils/gameplay/gameSession';
+import { SAMPLE_VEHICLE_INIT } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import {
+  chooseFirstMover,
+  rollInitiative,
+} from '@/utils/gameplay/turnSequence';
+
+import { applyInteractiveSessionMovement } from '../InteractiveSession.actions.movement';
+
+it.each([1, 2])(
+  'checks the standing actor before rolling under a VTOL at elevation %i',
+  (altitude) => {
+    const unitId = 'p-mek';
+    const initial = createGameSession(
+      {
+        mapRadius: 8,
+        turnLimit: 10,
+        optionalRules: [],
+        victoryConditions: ['elimination'],
+      },
+      [
+        turnUnit(unitId, { unitType: UnitType.BATTLEMECH }),
+        turnUnit('p-vtol', {
+          unitType: UnitType.VTOL,
+          tonnage: 20,
+          motionType: GroundMotionType.VTOL,
+          vehicleInit: {
+            ...SAMPLE_VEHICLE_INIT,
+            motionType: GroundMotionType.VTOL,
+            altitude,
+          },
+        }),
+        turnUnit('enemy'),
+      ],
+      { id: 'stand-clearance', sequencedTurns: true },
+    );
+    const rolled = rollInitiative(
+      startGame(initial, GameSide.Player),
+      undefined,
+      () => 4,
+    );
+    const moving = advancePhase(
+      chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
+    );
+    const session = appendEvent(
+      moving,
+      createUnitFellEvent(
+        moving.id,
+        moving.events.length,
+        moving.currentState.turn,
+        GamePhase.Movement,
+        unitId,
+        0,
+        Facing.Southeast,
+        0,
+      ),
+    );
+    const from = session.currentState.units[unitId].position;
+    const to = session.currentState.units['p-vtol'].position;
+    expect(session.currentState.units[unitId].prone).toBe(true);
+    const d6 = jest.fn(() => 6);
+    const result = applyInteractiveSessionMovement({
+      session,
+      unitId,
+      to,
+      path: [from, to],
+      facing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      grid: createHexGrid({ radius: 8 }),
+      movementByUnit: new Map([[unitId, { walkMP: 6, runMP: 9, jumpMP: 0 }]]),
+      diceRoller: diceRollerFromD6(d6),
+    });
+    const events = result.events
+      .slice(session.events.length)
+      .map((event) => event.type);
+    if (altitude === 1) {
+      expect(events).toEqual([GameEventType.MovementInvalid]);
+      expect(d6).not.toHaveBeenCalled();
+      expect(result.currentState.units[unitId]).toMatchObject({
+        position: from,
+        prone: true,
+      });
+    } else {
+      expect(events).toContain(GameEventType.UnitStood);
+      expect(events).toContain(GameEventType.MovementDeclared);
+      expect(d6).toHaveBeenCalledTimes(2);
+      expect(result.currentState.units[unitId]).toMatchObject({
+        position: to,
+        prone: false,
+      });
+    }
+  },
+);

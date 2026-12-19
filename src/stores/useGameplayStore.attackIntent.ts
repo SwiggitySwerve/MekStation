@@ -12,19 +12,24 @@
  * Reducers are exported as standalone pure functions (unit-testable
  * without the store), mirroring `useGameplayStore.movementIntent`.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type {
   Facing,
   IAttackIntentState,
+  IAttackLockedPayload,
   IGameplayUIState,
+  IGameSession,
   IWeaponAssignment,
   WeaponFireMode,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase } from '@/types/gameplay';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 
 import type {
   CombatFlowsSlice,
@@ -100,6 +105,18 @@ export function toggleWeaponAssignmentReducer(
     ? { ...existing, targetId: focused }
     : { weaponId, targetId: focused };
   return { ...state, assignments: [...withoutWeapon, next] };
+}
+
+/** Undo just the latest declaration in progress. Focus, twist, and the
+ * order of earlier shots stay intact even after targeting another unit.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+export function undoLastWeaponReducer(
+  state: IAttackIntentState,
+): IAttackIntentState {
+  return state.assignments.length
+    ? { ...state, assignments: state.assignments.slice(0, -1) }
+    : state;
 }
 
 /** Set a multi-mode weapon's fire mode on its existing assignment. */
@@ -244,6 +261,52 @@ export function finishCommit(
 }
 
 /**
+ * Whether a volley call settled the attacker's weapon activation: either it
+ * appended the attacker's `AttackLocked`, or the attacker had already
+ * completed its activation (the engine no-op the store always released).
+ * A refused group appends only `AttackInvalid`, with no declaration and no
+ * lock, so it is not settled.
+ */
+export function isVolleySettled(
+  before: IGameSession,
+  after: IGameSession,
+  attackerId: string,
+): boolean {
+  const attacker = before.currentState.units[attackerId];
+  if (!attacker || isActivationComplete(attacker)) return true;
+  return after.events
+    .slice(before.events.length)
+    .some(
+      (event) =>
+        event.type === GameEventType.AttackLocked &&
+        (event.payload as IAttackLockedPayload).unitId === attackerId,
+    );
+}
+
+/**
+ * Apply a volley and settle the store. An accepted volley releases the
+ * selection through `finishCommit`. A refused one adopts the engine's
+ * session, so its `AttackInvalid` surfaces like any other rejection, and
+ * leaves the shooter, target, twist and assignments in place for the
+ * player to correct.
+ */
+function applyVolleyAndSettle(
+  interactiveSession: InteractiveSession,
+  attackerId: string,
+  groups: readonly IVolleyGroup[],
+  before: IGameSession,
+  set: SetFn,
+): void {
+  interactiveSession.applyVolley(attackerId, groups);
+  const after = interactiveSession.getSession();
+  if (isVolleySettled(before, after, attackerId)) {
+    finishCommit(interactiveSession, set);
+    return;
+  }
+  set({ session: after });
+}
+
+/**
  * Fire: commit the whole composed volley atomically.
  *
  * Compile-down (D2): the composed twist declares through the existing
@@ -278,13 +341,20 @@ export function commitComposedVolleyLogic(get: GetFn, set: SetFn): void {
     return;
   }
 
+  // Capture before the twist: a refused volley keeps the twist intent, and
+  // the engine ignores a repeat twist on the retry.
+  const before = interactiveSession.getSession();
   if (attackIntent.composedTwist !== null) {
     interactiveSession.torsoTwist(attackerId, attackIntent.composedTwist);
   }
 
-  interactiveSession.applyVolley(attackerId, selectVolleyGroups(attackIntent));
-
-  finishCommit(interactiveSession, set);
+  applyVolleyAndSettle(
+    interactiveSession,
+    attackerId,
+    selectVolleyGroups(attackIntent),
+    before,
+    set,
+  );
 }
 
 /**
@@ -308,7 +378,11 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
     return;
   }
 
-  interactiveSession.applyVolley(attackerId, []);
-
-  finishCommit(interactiveSession, set);
+  applyVolleyAndSettle(
+    interactiveSession,
+    attackerId,
+    [],
+    interactiveSession.getSession(),
+    set,
+  );
 }

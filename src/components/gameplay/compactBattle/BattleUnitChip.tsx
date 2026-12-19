@@ -1,0 +1,99 @@
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+import React from 'react';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+
+import type { IBattlePanelControls } from './useBattlePanels';
+
+import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import { useBattleSurface } from './BattleSurface';
+import styles from './CompactBattle.module.css';
+import { useAllyCycle } from './useAllyCycle';
+import { battlePanelTrigger } from './useBattlePanels';
+
+/** The name pill opens the team roster on every width. Its arrows move the
+ * camera between allies; a wide screen spends its extra room on the full name. */
+export function BattleUnitChip({
+  view,
+  panel,
+  show,
+}: IBattlePanelControls): React.ReactElement {
+  const { session, phaseQueueProjection: queue } = view;
+  const surface = useBattleSurface();
+  const wide = surface?.desktop === true;
+  const trigger = battlePanelTrigger(panel, show);
+  const unitId =
+    surface?.focusedId ?? queue.activeUnitId ?? view.selectedUnitId;
+  const known = unitId && !view.isHiddenFromViewer(unitId) ? unitId : null;
+  const focusable = !!known && !!surface?.canFocus(known);
+  const allies = session.units.filter(({ id }) => surface?.canFocus(id));
+  const name = known ? view.eventActorLookup[known] : undefined;
+  const label = known
+    ? wide && name
+      ? name
+      : shortUnitLabels(
+          focusable
+            ? allies
+            : session.units.filter(({ id }) => !view.isHiddenFromViewer(id)),
+          'pill',
+        ).get(known)
+    : undefined;
+  const visibleName = label ?? 'Forces';
+  const cycle = useAllyCycle(allies, known, surface);
+  return (
+    <div
+      data-map-fit-inset="group"
+      data-unit-chip={wide ? 'wide' : 'compact'}
+      className={styles.unit}
+    >
+      {known && !view.phoneLayout && (
+        <button
+          type="button"
+          data-testid="compact-unit"
+          title={`Inspect ${name ?? visibleName}`}
+          className={styles.unitSheet}
+          {...trigger('unit')}
+          aria-label={`Inspect ${name ?? visibleName}`}
+        >
+          <AppIcon name="mech" className="size-5 shrink-0" />
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid="compact-focus"
+        className={styles.unitFocus}
+        {...cycle?.swipe}
+        {...trigger('team')}
+        data-camera-focused={!!known && surface?.focusedId === known}
+        title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
+        aria-label={`${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
+      >
+        <span>
+          <strong>{visibleName}</strong>
+        </span>
+      </button>
+      {cycle && (
+        <button
+          type="button"
+          data-ally-cycle="previous"
+          aria-label="Previous ally"
+          title="Previous ally"
+          onClick={cycle.previous}
+        >
+          <AppIcon name="chevron-left" size="inline" />
+        </button>
+      )}
+      {cycle && (
+        <button
+          type="button"
+          data-ally-cycle="next"
+          aria-label="Next ally"
+          title="Next ally"
+          onClick={cycle.next}
+        >
+          <AppIcon name="chevron-right" size="inline" />
+        </button>
+      )}
+    </div>
+  );
+}

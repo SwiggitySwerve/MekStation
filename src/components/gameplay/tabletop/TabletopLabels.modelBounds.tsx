@@ -1,17 +1,20 @@
 /**
  * Silhouette box of a tabletop miniature for tag placement, measured from
- * the same kit and vertex projection as the painted figure.
+ * the same geometry and vertex projection as the painted figure.
  *
  * The box is the union over all six headings and every torso twist, so a tag
  * never jumps when the unit turns. Results are cached per (profile, kit,
  * archetype, weight, posture); only fog-visible tokens reach this module.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/add-playable-tabletop-battlefield/specs/tactical-map-interface/spec.md
  */
 import type { IUnitToken } from '@/types/gameplay';
 
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { TokenUnitType } from '@/types/gameplay';
+
+import type { IMechPart } from './mechKitParts';
 
 import {
   DEFAULT_LABEL_MODEL_BOUNDS,
@@ -24,9 +27,13 @@ import { MINIATURE_KEYLINE, tabletopMiniature } from './tabletopMiniature';
 
 const KEYLINE_HALF = MINIATURE_KEYLINE / 2;
 const cache = new Map<string, ILabelModelBounds>();
+const equippedBounds = new WeakMap<
+  readonly IMechPart[],
+  Map<MechPosture, ILabelModelBounds>
+>();
 
 function measure(
-  parts: ReturnType<typeof buildMechModel>,
+  parts: readonly IMechPart[],
   posture: MechPosture,
 ): ILabelModelBounds {
   let top = 0;
@@ -57,18 +64,25 @@ function measure(
 export function tabletopLabelModelBounds(
   token: IUnitToken,
   rotationStep: number,
+  fitted?: readonly IMechPart[],
 ): ILabelModelBounds {
   if (token.unitType !== TokenUnitType.Mech) return DEFAULT_LABEL_MODEL_BOUNDS;
   const { profile, kit, archetype, scale, posture, radius } =
     tabletopMiniature(token);
   const key = [profile, kit, archetype, scale, posture].join('|');
-  let bounds = cache.get(key);
+  let byPosture = fitted && equippedBounds.get(fitted);
+  if (fitted && !byPosture) {
+    byPosture = new Map();
+    equippedBounds.set(fitted, byPosture);
+  }
+  let bounds = byPosture ? byPosture.get(posture) : cache.get(key);
   if (!bounds) {
     bounds = measure(
-      buildMechModel({ profile, kit, archetype, scale }),
+      fitted ?? buildMechModel({ profile, kit, archetype, scale }),
       posture,
     );
-    cache.set(key, bounds);
+    if (byPosture) byPosture.set(posture, bounds);
+    else cache.set(key, bounds);
   }
   // Reserve the plinth and the actual heading dart too. Neither should
   // disappear underneath its own plate or a neighbour's offset chip.

@@ -93,6 +93,7 @@ export function runMovementUnitTurn(
     currentState.units,
     unit,
     movementCapabilitiesByUnit,
+    currentState,
   );
   const capabilityContext = movementCapabilityContext(
     unit,

@@ -49,6 +49,12 @@ export const MEKSTATION_RECONNECT_WIRE_INTENT_SOURCE_REFS = [
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 export const MEKSTATION_WIRE_INTENT_SOURCE_REFS = {
+  Pass: [
+    wireDispatchSourceRef(
+      'A pass completes the active unit in an alternating battle.',
+      'L79-L83',
+    ),
+  ],
   AdvancePhase: [
     wireDispatchSourceRef(
       'MekStation dispatchToEngine routes AdvancePhase wire intents to InteractiveSession.advancePhase.',

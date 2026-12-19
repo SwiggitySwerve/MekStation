@@ -16,7 +16,7 @@
  * relaunch it must have moved forward. No product or relauncher change.
  */
 
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /** When the process answering `/api/health` started (ms since epoch). */
 export async function readServerStartMs(
@@ -47,4 +47,26 @@ export async function expectServerRestarted(
       timeout: 30_000,
     })
     .toBeGreaterThan(1500);
+}
+
+/**
+ * A slow restart can outlast the lobby's automatic retries. Use the
+ * saved-seat action when offered. A stale map alone cannot prove recovery.
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
+export async function resumeSeatAfterRestart(page: Page): Promise<void> {
+  const active = page.locator(
+    '[data-testid="tactical-lifecycle-state"][data-commands-enabled="true"]',
+  );
+  const terminal = page.getByTestId('multiplayer-unavailable-panel');
+  await expect(active.or(terminal)).toBeAttached({ timeout: 60_000 });
+  if (await terminal.isVisible()) {
+    const retry = terminal.getByRole('button', {
+      name: 'Reconnect',
+      exact: true,
+    });
+    await expect(retry).toBeVisible();
+    await retry.click();
+  }
+  await expect(active).toBeAttached({ timeout: 60_000 });
 }

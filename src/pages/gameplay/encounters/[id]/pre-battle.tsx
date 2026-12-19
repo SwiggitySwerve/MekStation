@@ -26,7 +26,6 @@ import {
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/components/gameplay/pages/preBattle/PreBattlePageStates';
-import { usePreBattleSkirmish } from '@/components/gameplay/pages/preBattle/usePreBattleSkirmish';
 import {
   BattlefieldCard,
   BVComparison,
@@ -54,6 +53,7 @@ import {
   usePreBattleLaunch,
   type ILaunchRetry,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useEncounterSelector } from '@/stores/useEncounterStore';

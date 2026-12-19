@@ -10,7 +10,10 @@ import {
 } from '@/types/gameplay';
 import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
-import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
+import {
+  hasReachedTurnLimit,
+  resolveTurnLimitWinner,
+} from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { applyEvent } from './eventDispatch';
@@ -171,7 +174,7 @@ export function checkVictoryConditions(
     return GameSide.Player;
   }
 
-  if (config.turnLimit > 0 && state.turn > config.turnLimit) {
+  if (hasReachedTurnLimit(state, config.turnLimit, 'after')) {
     return resolveTurnLimitWinner();
   }
 

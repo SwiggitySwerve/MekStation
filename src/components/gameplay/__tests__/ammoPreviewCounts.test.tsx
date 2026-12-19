@@ -4,7 +4,6 @@ import React from 'react';
 
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
 
-import { ToHitForecastModal } from '../ToHitForecastModal';
 import { WeaponSelector } from '../WeaponSelector';
 import {
   baseAttacker,
@@ -17,8 +16,6 @@ import {
 describe('live ammunition in preview consumers', () => {
   const callbacks = {
     onToggle: jest.fn(),
-    onConfirm: jest.fn(),
-    onClose: jest.fn(),
   };
   beforeEach(() => jest.clearAllMocks());
 
@@ -54,50 +51,6 @@ describe('live ammunition in preview consumers', () => {
     rerender(<WeaponSelector {...props} ammo={{ [lrm10.id]: 1 }} />);
     expect(expectedDamage()).toBeGreaterThan(0);
     expect(callbacks.onToggle).not.toHaveBeenCalled();
-  });
-
-  it('refreshes the modal on ammo-only depletion and replenishment', () => {
-    const props = {
-      open: true,
-      attacker: baseAttacker,
-      target: baseTarget,
-      range: 7,
-      weapons: [
-        {
-          weaponId: lrm10.id,
-          weaponName: lrm10.name,
-          minRange: lrm10.minRange,
-          shortRange: lrm10.shortRange,
-          mediumRange: lrm10.mediumRange,
-          longRange: lrm10.longRange,
-        },
-      ],
-      attackerWeapons: [lrm10],
-      previewEnabled: true,
-      onConfirm: callbacks.onConfirm,
-      onClose: callbacks.onClose,
-    };
-    const { rerender } = render(
-      <ToHitForecastModal {...props} {...{ ammo: { [lrm10.id]: 2 } }} />,
-    );
-    const expectedDamage = () =>
-      Number(
-        screen.getByTestId(`forecast-preview-expdmg-${lrm10.id}`).textContent,
-      );
-    expect(expectedDamage()).toBeGreaterThan(0);
-    rerender(
-      <ToHitForecastModal {...props} {...{ ammo: { [lrm10.id]: 0 } }} />,
-    );
-    expect(expectedDamage()).toBe(0);
-    expect(
-      screen.getByTestId(`forecast-preview-stddev-${lrm10.id}`),
-    ).toHaveTextContent('0.0');
-    rerender(
-      <ToHitForecastModal {...props} {...{ ammo: { [lrm10.id]: 1 } }} />,
-    );
-    expect(expectedDamage()).toBeGreaterThan(0);
-    expect(callbacks.onConfirm).not.toHaveBeenCalled();
-    expect(callbacks.onClose).not.toHaveBeenCalled();
   });
 
   it('retains positive supplied preview for a real ProtoMech SRM adapter record', () => {
