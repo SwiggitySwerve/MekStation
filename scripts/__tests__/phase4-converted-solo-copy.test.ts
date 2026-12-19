@@ -53,6 +53,7 @@ import {
   resetPilotRepository,
 } from '@/services/pilots/PilotRepository';
 import { GameSide } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
   convertOlderCampaignCopy,
@@ -173,14 +174,23 @@ it.each(['snapshot', 'journal'] as const)(
     function act(action: unknown) {
       count = commitSoloAction(access, id, count, action).session.events.length;
     }
-    act({ kind: 'AdvancePhase' });
+    const rolled = commitSoloAction(access, id, count, {
+      kind: 'AdvancePhase',
+    });
+    count = rolled.session.events.length;
+    const winner = pendingInitiativeWinner(rolled.session);
+    if (winner === GameSide.Player) {
+      act({ kind: 'AdvancePhase', firstMover: GameSide.Opponent });
+    } else if (winner === GameSide.Opponent) {
+      count = stepSoloOpponent(access, id, count).session.events.length;
+    }
     count = stepSoloOpponent(access, id, count).session.events.length;
     act({
       kind: 'Move',
       unitId: player.id,
-      to: { q: -2, r: 3 },
+      to: { q: -2, r: 4 },
       facing: 0,
-      movementType: 'walk',
+      movementType: 'stationary',
     });
     act({ kind: 'AdvancePhase' });
     count = stepSoloOpponent(access, id, count).session.events.length;
