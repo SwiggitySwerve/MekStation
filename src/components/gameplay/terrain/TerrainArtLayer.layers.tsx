@@ -9,6 +9,7 @@ import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
 import { HEX_SIZE } from '@/constants/hexMap';
 
+import { hexPath } from '../HexMapDisplay/renderHelpers';
 import {
   flatFillFor,
   type TerrainArtStack,
@@ -232,17 +233,6 @@ export function TerrainReliefWash({
   );
 }
 
-function insetHexPath(cx: number, cy: number, size: number): string {
-  const points: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 180) * (60 * i);
-    points.push(
-      `${cx + size * Math.cos(angle)},${cy + size * Math.sin(angle)}`,
-    );
-  }
-  return `M${points.join('L')}Z`;
-}
-
 /**
  * Pale inner hex line. Paired with the dark grid line drawn by
  * `HexCell`, it gives the board a printed double-rule edge that stays
@@ -257,7 +247,7 @@ export function TerrainPrintEdge({
 }): React.ReactElement {
   return (
     <path
-      d={insetHexPath(x, y, HEX_SIZE - PRINT_LINE_INSET)}
+      d={hexPath(x, y, HEX_SIZE - PRINT_LINE_INSET)}
       fill="none"
       stroke={PRINT_LINE_COLOR}
       strokeOpacity={0.32}
