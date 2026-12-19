@@ -1,10 +1,19 @@
 {
   "verifiedUTC": "2026-12-19",
   "worktreeBase": "e200e8a2aeeab4e6f66e6321a10696f6dc6bbb21",
+  "verifiedCommit": "68984208efbba859a5748d42e5420d8fed0df3a3",
+  "originalSharedRun": {
+    "suites": 236,
+    "passed": 2938,
+    "agentInvariantFiles": 11673,
+    "unpublishedSuite": "src/components/multiplayer/__tests__/NetworkedGameSurface.miniaturePrivacy.test.tsx",
+    "unpublishedTests": 4,
+    "scope": "The shared checkout included this additional suite. The isolated trial repeated the affected batch after Jest reported the file missing."
+  },
   "environment": {
     "os": "Windows",
     "node": "24.15.0",
-    "scope": "Local working tree with other work in progress. Selected suites, independent offline models and browser journeys. No CI run or production rollout."
+    "scope": "Isolated Windows checkout. Selected Jest suites, a separate hosted probe, mutation trials, offline models and Chromium journeys. No production rollout."
   },
   "originalHostedProbe": {
     "sha256": "e6a780dce53ffae95e86ebf99ce2ea2f4511c0bead7e25acbbe545aa867f67ab",
@@ -299,8 +308,8 @@
     }
   },
   "jest": {
-    "suites": 236,
-    "passed": 2938,
+    "suites": 235,
+    "passed": 2934,
     "skipped": 0,
     "failed": 0,
     "todo": 0,
@@ -324,7 +333,6 @@
       "src/components/multiplayer/__tests__/NetworkedGameSurface.commandGate.test.tsx": 14,
       "src/components/multiplayer/__tests__/NetworkedGameSurface.correction.test.tsx": 5,
       "src/components/multiplayer/__tests__/NetworkedGameSurface.gmCorrection.test.tsx": 11,
-      "src/components/multiplayer/__tests__/NetworkedGameSurface.miniaturePrivacy.test.tsx": 4,
       "src/components/multiplayer/__tests__/NetworkedGameSurface.pauseReason.test.tsx": 5,
       "src/components/multiplayer/__tests__/NetworkedGameSurface.rewind.test.tsx": 15,
       "src/components/multiplayer/__tests__/NetworkedGameSurface.spectator.test.tsx": 6,
@@ -1141,7 +1149,11 @@
   "chromium": {
     "browser": "Chromium",
     "workers": 1,
-    "server": "Next.js with webpack, local Windows junction path normalization",
+    "server": "Local production-mode server.js with a webpack build and Playwright fixtures enabled",
+    "earlierDevelopmentRuns": {
+      "failure": "A Next.js build manifest read failed during test identity cleanup. The enabled E2E-12 case failed twice during teardown. Default and shadow rewind cleanup logged three additional HTTP 500 responses.",
+      "isolation": "Each run had separate SQLite files. The temporary identities were removed and the final count was zero. The reported cases below use the local production build."
+    },
     "default": {
       "passed": [
         "E2E-04",
@@ -1198,7 +1210,7 @@
     "typeOnlyRecheck": {
       "passed": ["E2E-20", "E2E-44"],
       "mode": "enabled",
-      "note": "Repeat of two counted cases after removing app type imports from test helpers. TypeScript emitted identical ESNext and CommonJS output for both helpers."
+      "note": "Earlier shared checkout only. Repeat of two counted cases after removing app type imports from test helpers. TypeScript emitted identical ESNext and CommonJS output for both helpers."
     }
   },
   "repositoryChecks": {
@@ -1208,10 +1220,32 @@
       "result": "passed"
     },
     "agentInvariants": {
-      "files": 11673,
+      "files": 11371,
       "violations": 0
     },
+    "prerequisiteComparison": {
+      "hostedRun": "https://github.com/SwiggitySwerve/MekStation/actions/runs/50442081208",
+      "hostedFailedSuites": 35,
+      "hostedFailedTests": 193,
+      "recoveredWithinSelection": {
+        "suites": 5,
+        "passed": 67
+      },
+      "separateRetest": {
+        "suites": 30,
+        "passed": 463,
+        "failed": 126,
+        "matchingFailures": 126,
+        "newFailureNames": 0,
+        "comparison": "File path and full test name"
+      }
+    },
+    "jestDomUsage": {
+      "result": "failed",
+      "reason": "Two deleted replay suites remain on the prerequisite skip list."
+    },
     "openSpec": {
+      "allTargetsPassed": 260,
       "tool": "1.5.0",
       "strict": true,
       "validated": [
@@ -1222,6 +1256,12 @@
       ]
     },
     "lint": {
+      "repository": {
+        "command": "npm run lint",
+        "files": 5166,
+        "errors": 0,
+        "warnings": 96
+      },
       "normal": {
         "files": 43,
         "errors": 0,
