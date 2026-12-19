@@ -73,8 +73,7 @@ export class CompendiumPage extends BasePage {
   }
 
   async search(query: string): Promise<void> {
-    const searchInput = this.page.getByPlaceholder(/search/i);
-    await searchInput.fill(query);
+    await this.searchInput.fill(query);
   }
 
   async getRuleSectionCount(): Promise<number> {
