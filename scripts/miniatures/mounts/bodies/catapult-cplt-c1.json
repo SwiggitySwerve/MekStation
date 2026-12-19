@@ -1,0 +1,890 @@
+{
+  "connectionVersion": 1,
+  "body": {
+    "id": "catapult-cplt-c1",
+    "revision": 1,
+    "family": "battlemech",
+    "referenceId": "catapult-cplt-c1",
+    "configuration": "biped",
+    "tonnage": 65,
+    "source": {
+      "modelId": "catapult-cplt-c1",
+      "sha256": "5bda7fa521addc780f02f20c4ee2d22d19074b230a42796607303daa580debab",
+      "shells": 69,
+      "triangles": 81452,
+      "forward": "+x"
+    },
+    "licenseName": "CC BY-NC-SA 4.0",
+    "assetPrefix": "trial-c1",
+    "packOrder": 2,
+    "targetTriangles": {
+      "board": 9400,
+      "studio": 43200
+    },
+    "remove": [
+      {
+        "shell": 59,
+        "triangles": 13652,
+        "label": "Left launcher face plate"
+      },
+      {
+        "shell": 60,
+        "triangles": 13652,
+        "label": "Right launcher face plate"
+      }
+    ],
+    "supports": [
+      {
+        "shell": 12,
+        "triangles": 1964,
+        "label": "Left pod housing"
+      },
+      {
+        "shell": 16,
+        "triangles": 1964,
+        "label": "Right pod housing"
+      },
+      {
+        "shell": 0,
+        "triangles": 2272,
+        "label": "Torso hull"
+      },
+      {
+        "shell": 1,
+        "triangles": 176,
+        "label": "Centre torso left laser housing"
+      },
+      {
+        "shell": 2,
+        "triangles": 176,
+        "label": "Centre torso right laser housing"
+      },
+      {
+        "shell": 3,
+        "triangles": 176,
+        "label": "Right torso laser housing"
+      },
+      {
+        "shell": 4,
+        "triangles": 176,
+        "label": "Left torso laser housing"
+      }
+    ],
+    "prepared": {
+      "board": "8cd6738f3cacab9729779e43b74461325174abe01b1568255c0d9f7e497db9ed",
+      "studio": "4246cb435f38757bf62d289a9ec686bbf0225e9386192f6da366e0fca786497f"
+    }
+  },
+  "seats": [
+    {
+      "id": "left-pod",
+      "label": "Left launcher pod. Hinge, housing and canopy stay; only the front plate changes.",
+      "parent": "upper",
+      "location": "Left Arm",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [0.221, 16, 40.534],
+        "pitch": -13.56,
+        "roll": 0,
+        "scale": 1
+      },
+      "rest": {
+        "origin": [-15.911470376201885, 7.542277184571288, 36.88472486117855],
+        "forward": [0, 0.9721249238675687, 0.2344634990685624],
+        "up": [0, -0.2344634990685624, 0.9721249238675687],
+        "scale": 0.9944668985126178
+      },
+      "profile": {
+        "id": "pod-face",
+        "revision": 1
+      },
+      "support": 12,
+      "fixtures": [],
+      "allowed": ["lrm15-face", "srm6-split-face"],
+      "empty": {
+        "treatment": "required"
+      }
+    },
+    {
+      "id": "right-pod",
+      "label": "Right launcher pod. Hinge, housing and canopy stay; only the front plate changes.",
+      "parent": "upper",
+      "location": "Right Arm",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [0.221, -16, 40.534],
+        "pitch": -13.56,
+        "roll": 0,
+        "scale": 1
+      },
+      "rest": {
+        "origin": [15.911470376201885, 7.542277184571288, 36.88472486117855],
+        "forward": [0, 0.9721249238675687, 0.2344634990685624],
+        "up": [0, -0.2344634990685624, 0.9721249238675687],
+        "scale": 0.9944668985126178
+      },
+      "profile": {
+        "id": "pod-face",
+        "revision": 1
+      },
+      "support": 16,
+      "fixtures": [],
+      "allowed": ["lrm15-face", "srm6-split-face"],
+      "empty": {
+        "treatment": "required"
+      }
+    },
+    {
+      "id": "left-torso-laser",
+      "label": "Left torso laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Left Torso",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [6.052, 5.6, 31],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [-5.56901463167066, 13.341013669798363, 27.403477450759247],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 4,
+      "fixtures": [],
+      "allowed": ["laser.er.s2", "laser.er.s1"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 55,
+          "triangles": 630,
+          "label": "Left Torso laser lens"
+        }
+      ]
+    },
+    {
+      "id": "right-torso-laser",
+      "label": "Right torso laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Right Torso",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [6.052, -5.6, 31],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [5.56901463167066, 13.341013669798363, 27.403477450759247],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 3,
+      "fixtures": [],
+      "allowed": ["laser.er.s2", "laser.er.s1"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 56,
+          "triangles": 630,
+          "label": "Right Torso laser lens"
+        }
+      ]
+    },
+    {
+      "id": "center-torso-left-laser",
+      "label": "Centre torso (model left) laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Center Torso",
+      "side": "center",
+      "facing": "front",
+      "source": {
+        "point": [10.552, 3.1, 29],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [-3.0828473853891154, 17.816114713105144, 25.41454365373401],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 1,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 58,
+          "triangles": 630,
+          "label": "Center Torso laser lens"
+        }
+      ],
+      "clearable": true
+    },
+    {
+      "id": "center-torso-right-laser",
+      "label": "Centre torso (model right) laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Center Torso",
+      "side": "center",
+      "facing": "front",
+      "source": {
+        "point": [10.552, -3.1, 29],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [3.0828473853891154, 17.816114713105144, 25.41454365373401],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 2,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 57,
+          "triangles": 630,
+          "label": "Center Torso laser lens"
+        }
+      ],
+      "clearable": true
+    },
+    {
+      "id": "left-torso-lower-laser",
+      "label": "Left Torso lower laser in a copy of the artist housing, stacked the way the artist stacks the K3 machine-gun housing under its laser housing (2.40 lower, face 1.00 back).",
+      "parent": "upper",
+      "location": "Left Torso",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [5.052, 5.6, 28.6],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [-5.56901463167066, 12.346546771285745, 25.016756894328967],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 0,
+      "fixtures": ["lower-laser-housing-left"],
+      "allowed": ["laser.er.s1"],
+      "empty": {
+        "treatment": "original"
+      }
+    },
+    {
+      "id": "right-torso-lower-laser",
+      "label": "Right Torso lower laser in a copy of the artist housing, stacked the way the artist stacks the K3 machine-gun housing under its laser housing (2.40 lower, face 1.00 back).",
+      "parent": "upper",
+      "location": "Right Torso",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [5.052, -5.6, 28.6],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [5.56901463167066, 12.346546771285745, 25.016756894328967],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 0,
+      "fixtures": ["lower-laser-housing-right"],
+      "allowed": ["laser.er.s1"],
+      "empty": {
+        "treatment": "original"
+      }
+    },
+    {
+      "id": "center-torso-housings",
+      "label": "Clear only: both centre torso laser housings come off, leaving the plain hull the A1 print shows.",
+      "parent": "upper",
+      "location": "Center Torso",
+      "side": "center",
+      "facing": "front",
+      "source": {
+        "point": [10.552, 0, 29],
+        "pitch": 0,
+        "roll": 0,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [0, 17.816114713105144, 25.41454365373401],
+        "forward": [0, 1, 0],
+        "up": [0, 0, 1],
+        "scale": 0.7160161669290848
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 0,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 1,
+          "triangles": 176,
+          "label": "Centre torso left laser housing"
+        },
+        {
+          "shell": 2,
+          "triangles": 176,
+          "label": "Centre torso right laser housing"
+        }
+      ],
+      "clearable": true
+    }
+  ],
+  "carriers": [
+    {
+      "id": "lrm15-face",
+      "revision": 1,
+      "kind": "housing",
+      "plug": {
+        "id": "pod-face",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "face",
+          "openings": 15,
+          "columns": 5,
+          "width": 7.92,
+          "height": 5.9,
+          "front": 0.032,
+          "split": false
+        }
+      ]
+    },
+    {
+      "id": "srm6-split-face",
+      "revision": 1,
+      "kind": "housing",
+      "plug": {
+        "id": "pod-face",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "face",
+          "openings": 12,
+          "columns": 4,
+          "width": 7.92,
+          "height": 5.9,
+          "front": 0.032,
+          "split": true
+        }
+      ]
+    },
+    {
+      "id": "lower-laser-housing-left",
+      "revision": 1,
+      "kind": "fixture",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "shoulder",
+          "material": "armor",
+          "center": [0, -2.85, 0],
+          "size": [3.4111, 12.5, 3.0056],
+          "edge": 0.225,
+          "round": 0.3472
+        },
+        {
+          "kind": "block",
+          "name": "top-tier",
+          "material": "armor",
+          "center": [0, -3.0236, 0],
+          "size": [3.8667, 12.1528, 1.9667],
+          "edge": 0.1139,
+          "round": 0.2083
+        },
+        {
+          "kind": "block",
+          "name": "nose",
+          "material": "armor",
+          "center": [0, 3.9903, 0],
+          "size": [2.8611, 1.3194, 2.3889],
+          "edge": 0.1389,
+          "round": 0.0417
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-skin",
+          "material": "weapon",
+          "center": [0, -0.0028, -1.4528],
+          "size": [2.8611, 5.8333, 0.1278],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-upper-ridge",
+          "material": "weapon",
+          "center": [-0.3333, -0.0028, -1.5312],
+          "size": [0.1667, 5.8333, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-lower-ridge",
+          "material": "weapon",
+          "center": [0.3333, -0.0028, -1.5312],
+          "size": [0.1667, 5.8333, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-groove",
+          "material": "weapon",
+          "center": [0, -0.0028, -1.4653],
+          "size": [0.5, 5.8333, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-upper-ridge",
+          "material": "armor",
+          "center": [-0.3333, -6.0097, -1.5312],
+          "size": [0.1667, 6.1806, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-lower-ridge",
+          "material": "armor",
+          "center": [0.3333, -6.0097, -1.5312],
+          "size": [0.1667, 6.1806, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-groove",
+          "material": "armor",
+          "center": [0, -6.0097, -1.4653],
+          "size": [0.5, 6.1806, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-upper-ridge",
+          "material": "armor",
+          "center": [-0.3333, -3.0931, 1.5312],
+          "size": [0.1667, 12.0139, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-lower-ridge",
+          "material": "armor",
+          "center": [0.3333, -3.0931, 1.5312],
+          "size": [0.1667, 12.0139, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-groove",
+          "material": "armor",
+          "center": [0, -3.0931, 1.4653],
+          "size": [0.5, 12.0139, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        }
+      ]
+    },
+    {
+      "id": "lower-laser-housing-right",
+      "revision": 1,
+      "kind": "fixture",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "shoulder",
+          "material": "armor",
+          "center": [0, -2.85, 0],
+          "size": [3.4111, 12.5, 3.0056],
+          "edge": 0.225,
+          "round": 0.3472
+        },
+        {
+          "kind": "block",
+          "name": "top-tier",
+          "material": "armor",
+          "center": [0, -3.0236, 0],
+          "size": [3.8667, 12.1528, 1.9667],
+          "edge": 0.1139,
+          "round": 0.2083
+        },
+        {
+          "kind": "block",
+          "name": "nose",
+          "material": "armor",
+          "center": [0, 3.9903, 0],
+          "size": [2.8611, 1.3194, 2.3889],
+          "edge": 0.1389,
+          "round": 0.0417
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-skin",
+          "material": "weapon",
+          "center": [0, -0.0028, 1.4528],
+          "size": [2.8611, 5.8333, 0.1278],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-upper-ridge",
+          "material": "weapon",
+          "center": [-0.3333, -0.0028, 1.5312],
+          "size": [0.1667, 5.8333, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-lower-ridge",
+          "material": "weapon",
+          "center": [0.3333, -0.0028, 1.5312],
+          "size": [0.1667, 5.8333, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-dark-groove",
+          "material": "weapon",
+          "center": [0, -0.0028, 1.4653],
+          "size": [0.5, 5.8333, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-upper-ridge",
+          "material": "armor",
+          "center": [-0.3333, -6.0097, 1.5312],
+          "size": [0.1667, 6.1806, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-lower-ridge",
+          "material": "armor",
+          "center": [0.3333, -6.0097, 1.5312],
+          "size": [0.1667, 6.1806, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "outer-groove",
+          "material": "armor",
+          "center": [0, -6.0097, 1.4653],
+          "size": [0.5, 6.1806, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-upper-ridge",
+          "material": "armor",
+          "center": [-0.3333, -3.0931, -1.5312],
+          "size": [0.1667, 12.0139, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-lower-ridge",
+          "material": "armor",
+          "center": [0.3333, -3.0931, -1.5312],
+          "size": [0.1667, 12.0139, 0.4236],
+          "edge": 0.0139,
+          "round": 0.0139
+        },
+        {
+          "kind": "block",
+          "name": "inner-groove",
+          "material": "armor",
+          "center": [0, -3.0931, -1.4653],
+          "size": [0.5, 12.0139, 0.2917],
+          "edge": 0.0139,
+          "round": 0.0139
+        }
+      ]
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "cplt-c1",
+      "revision": 1,
+      "stockId": "catapult-cplt-c1",
+      "occupants": [
+        {
+          "seat": "left-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.lrm.s2.r15",
+          "mountIds": ["catapult-cplt-c1-lrm-15-1"]
+        },
+        {
+          "seat": "right-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.lrm.s2.r15",
+          "mountIds": ["catapult-cplt-c1-lrm-15-2"]
+        }
+      ],
+      "retained": [
+        "catapult-cplt-c1-medium-laser-1",
+        "catapult-cplt-c1-medium-laser-2",
+        "catapult-cplt-c1-medium-laser-3",
+        "catapult-cplt-c1-medium-laser-4"
+      ]
+    },
+    {
+      "id": "cplt-c1-butterbee",
+      "revision": 1,
+      "stockId": "catapult-cplt-c1-jenny-butterbee",
+      "occupants": [
+        {
+          "seat": "left-pod",
+          "carrier": "srm6-split-face",
+          "module": "missile.srm.s1.r6",
+          "mountIds": [
+            "catapult-cplt-c1-jenny-butterbee-srm-6-1",
+            "catapult-cplt-c1-jenny-butterbee-srm-6-2"
+          ]
+        },
+        {
+          "seat": "right-pod",
+          "carrier": "srm6-split-face",
+          "module": "missile.srm.s1.r6",
+          "mountIds": [
+            "catapult-cplt-c1-jenny-butterbee-srm-6-3",
+            "catapult-cplt-c1-jenny-butterbee-srm-6-4"
+          ]
+        }
+      ],
+      "retained": [
+        "catapult-cplt-c1-jenny-butterbee-medium-laser-1",
+        "catapult-cplt-c1-jenny-butterbee-medium-laser-2",
+        "catapult-cplt-c1-jenny-butterbee-medium-laser-3",
+        "catapult-cplt-c1-jenny-butterbee-medium-laser-4"
+      ]
+    },
+    {
+      "id": "cplt-c5a",
+      "revision": 1,
+      "stockId": "catapult-cplt-c5a",
+      "occupants": [
+        {
+          "seat": "left-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.lrm.s2.r15",
+          "mountIds": ["catapult-cplt-c5a-lrm-15-1"]
+        },
+        {
+          "seat": "right-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.lrm.s2.r15",
+          "mountIds": ["catapult-cplt-c5a-lrm-15-2"]
+        },
+        {
+          "seat": "left-torso-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5a-er-medium-laser-1"]
+        },
+        {
+          "seat": "right-torso-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5a-er-medium-laser-2"]
+        },
+        {
+          "seat": "center-torso-left-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5a-er-medium-laser-3"]
+        },
+        {
+          "seat": "center-torso-right-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5a-er-medium-laser-4"]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "cplt-k6",
+      "revision": 2,
+      "stockId": "catapult-cplt-k6",
+      "occupants": [
+        {
+          "seat": "left-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.extended.s2.r15",
+          "mountIds": ["catapult-cplt-k6-extended-lrm-15-1"]
+        },
+        {
+          "seat": "right-pod",
+          "carrier": "lrm15-face",
+          "module": "missile.extended.s2.r15",
+          "mountIds": ["catapult-cplt-k6-extended-lrm-15-2"]
+        },
+        {
+          "seat": "left-torso-laser",
+          "module": "laser.er.s1",
+          "mountIds": ["catapult-cplt-k6-er-small-laser-1"]
+        },
+        {
+          "seat": "left-torso-lower-laser",
+          "module": "laser.er.s1",
+          "mountIds": ["catapult-cplt-k6-er-small-laser-2"]
+        },
+        {
+          "seat": "right-torso-laser",
+          "module": "laser.er.s1",
+          "mountIds": ["catapult-cplt-k6-er-small-laser-3"]
+        },
+        {
+          "seat": "right-torso-lower-laser",
+          "module": "laser.er.s1",
+          "mountIds": ["catapult-cplt-k6-er-small-laser-4"]
+        }
+      ],
+      "retained": [],
+      "cleared": [
+        "center-torso-left-laser",
+        "center-torso-right-laser",
+        "center-torso-housings"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "assembly": "cplt-c1",
+      "assemblyRevision": 1,
+      "label": "lrm",
+      "name": "LRM 15 pods",
+      "stockId": "catapult-cplt-c1",
+      "rosterHash": "d7c6e3ea99f50761469a7ea870ec8d93aff5d98954d0f425f8b94af1c136ccd2",
+      "placements": "bd7283a430d902f90691fbe1f4f3afc5d51def16760470562d16a34a42336ddb",
+      "surfaceHashes": {
+        "board": "91b39ed9ead4c9152458b5310da125a3c9ccd2025d24f22bf805dae36b5a847a",
+        "studio": "b285c0d9ae365b5047134123d7da54c8ca8ef0e10b5fbe16e1827f2bbf6002ef"
+      },
+      "board": {
+        "sha256": "7a28821b5faeb8e95468705bc55bfd89d9dafe49a9be93ec5bb9db0e06a6e84b",
+        "bytes": 924940,
+        "triangles": 22150
+      },
+      "studio": {
+        "sha256": "03dd9e3290b3294aa3d4cc632a3fa23eb15fe052d52ce74371497cbb60cd18d9",
+        "bytes": 2768148,
+        "triangles": 72074
+      },
+      "thumbnail": {
+        "sha256": "fbd51c62ebb6d1b61ebf7905eb74385dc1608e3da0c00c95d9e3f33ec9a20628",
+        "bytes": 20120
+      }
+    },
+    {
+      "assembly": "cplt-c1-butterbee",
+      "assemblyRevision": 1,
+      "label": "butterbee",
+      "name": "Paired SRM 6 racks per arm",
+      "stockId": "catapult-cplt-c1-jenny-butterbee",
+      "rosterHash": "580d43faf4b17a88f41a235ad2129ae81c2f3296ed505a0104bf3f23ae4e35d5",
+      "placements": "5e9461e3e66d3fbd548c2670503944f3e0db78097023792e7c49b01cc2813e8b",
+      "surfaceHashes": {
+        "board": "8c4537f06364bbe4a54584fb24c082521dfc9b85b42069f86679d6e8b225cdf7",
+        "studio": "a7016c23ace5461f7e72bcf5fe95e58d3e623aacff830c3fe3d45d1daf4b62a3"
+      },
+      "board": {
+        "sha256": "a0fa4fcf26e79d6550df58ac761de890d39341f91d346218a864e79d82688473",
+        "bytes": 909880,
+        "triangles": 21702
+      },
+      "studio": {
+        "sha256": "a2c4be4f70d88e301ec359e4c3257a92e9a00b6d4618ec2fe978759a9e1ab4bf",
+        "bytes": 2737344,
+        "triangles": 71050
+      },
+      "thumbnail": {
+        "sha256": "23d886d86d113f692c5983d6093811db66bba48fc2e5bc6ceba9ef74b9befda6",
+        "bytes": 20110
+      }
+    }
+  ]
+}

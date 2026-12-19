@@ -1,0 +1,320 @@
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+/**
+ * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ */
+import React from 'react';
+
+import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+
+import { BattleMiniatures } from '../../battleMiniatures/BattleMiniatures';
+import { loadBattleParts } from '../../battleMiniatures/loadBattleParts';
+import { UnitPicker } from '../../UnitPicker';
+import { AppearanceSelect } from '../AppearanceSelect';
+import { armMountTrial, modelBody, stockModel } from '../catalog';
+import { MountSwitch } from '../MountSwitch';
+import { setMiniatureChoice, setMountSwitch } from '../preferences';
+const mockGetIndex = jest.fn();
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({ getIndex: mockGetIndex }),
+}));
+jest.mock('../../battleMiniatures/loadBattleParts', () => ({
+  loadBattleParts: jest.fn(),
+}));
+const id = 'marauder-mad-3d';
+const marauder = {
+  id,
+  chassis: 'Marauder',
+  variant: 'MAD-3D',
+  tonnage: 75,
+  family: 'battlemechs',
+  bv: 1122,
+};
+const unavailable = {
+  id: 'marauder-ii-mad-4a',
+  chassis: 'Marauder II',
+  variant: 'MAD-4A',
+  tonnage: 100,
+  family: 'battlemechs',
+};
+const unit = {
+  id: 'unit',
+  side: GameSide.Player,
+  unitRef: 'battlemechs:' + id,
+  tonnage: 75,
+};
+const token = {
+  unitId: 'unit',
+  unitType: TokenUnitType.Mech as const,
+  name: 'Marauder',
+  side: GameSide.Player,
+  position: { q: 0, r: 0 },
+  facing: Facing.North,
+  isSelected: false,
+  isValidTarget: false,
+  isDestroyed: false,
+  designation: 'A',
+};
+it('keeps a trial local to one stock design, including when a saved choice is moved to a sibling', () => {
+  const wasp = 'wasp-wsp-3s';
+  const trial = 'trial-wasp-3s';
+  const { rerender } = render(<AppearanceSelect designId={wasp} preview />);
+  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  expect(select).toHaveValue('');
+  expect(
+    screen.getByRole('option', { name: /^Weapon mount · .*ER medium lasers/i }),
+  ).toHaveValue(trial);
+  fireEvent.change(select, { target: { value: trial } });
+  expect(select).toHaveValue(trial);
+  expect(document.querySelector('img')?.src).toContain(
+    '/miniature-mounts/trial-wasp-3s.webp',
+  );
+  act(() => setMiniatureChoice('wasp-wsp-1a', trial));
+  rerender(<AppearanceSelect designId="wasp-wsp-1a" />);
+  expect(select).toHaveValue('');
+  // The sibling may offer a mount of its own, never the 3S one.
+  const values = () =>
+    Array.from((select as HTMLSelectElement).options, (o) => o.value);
+  expect(values()).not.toContain(trial);
+  const own = armMountTrial('wasp-wsp-1a');
+  expect(own?.id).not.toBe(trial);
+  expect(
+    screen
+      .queryAllByRole('option', { name: /Weapon mount/ })
+      .map((o) => (o as HTMLOptionElement).value),
+  ).toEqual(own ? [own.id] : []);
+  rerender(<AppearanceSelect designId={wasp} />);
+  expect(select).toHaveValue(trial);
+  fireEvent.change(select, { target: { value: '' } });
+  expect(select).toHaveValue('');
+});
+beforeEach(() => {
+  window.localStorage.clear();
+  act(() => setMountSwitch(false));
+  window.localStorage.clear();
+  jest.mocked(loadBattleParts).mockReset().mockResolvedValue([]);
+});
+it('offers a model-only filter but always adds the exact game unit with no cosmetic state', async () => {
+  mockGetIndex.mockResolvedValue([
+    unavailable,
+    marauder,
+    { ...marauder, id: 'malice-mal-xt', tonnage: 75 },
+  ]);
+  const add = jest.fn();
+  render(
+    <UnitPicker
+      title="Star"
+      side="opponent"
+      selectedUnits={[]}
+      onAdd={add}
+      onRemove={jest.fn()}
+      maxUnits={3}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Add Marauder II MAD-4A' });
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D models only/ }));
+  expect(screen.queryByRole('button', { name: /Add Marauder II/ })).toBeNull();
+  const pick = screen.getByRole('button', { name: 'Add Marauder MAD-3D' });
+  expect(pick.querySelector('img')?.getAttribute('src')).toContain(
+    '/miniatures/marauder-neutral.webp',
+  );
+  fireEvent.click(pick);
+  expect(add).toHaveBeenCalledWith({
+    unitId: id,
+    tonnage: 75,
+    designation: 'Marauder MAD-3D',
+    bv: 1122,
+    pilot: null,
+  });
+});
+it('reaches every converted design beyond the first page and resets when filtering', async () => {
+  const designs = workshopEntries().flatMap(
+    (item) =>
+      modelBody(item.id)?.variantIds.map((key, i) => ({
+        id: key,
+        name: item.chassis + ' ' + item.variants[i],
+        variant: item.variants[i],
+        chassis: item.chassis,
+        tonnage: item.tonnage,
+        family: 'battlemechs',
+      })) ?? [],
+  );
+  mockGetIndex.mockResolvedValue(designs);
+  render(
+    <UnitPicker
+      title="Star"
+      side="opponent"
+      selectedUnits={[]}
+      onAdd={jest.fn()}
+      onRemove={jest.fn()}
+      maxUnits={3}
+    />,
+  );
+  await screen.findByTestId('opponent-catalog-list');
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D models only/ }));
+  const observed: string[] = [];
+  for (;;) {
+    const list = screen.getByTestId('opponent-catalog-list');
+    observed.push(
+      ...Array.from(list.querySelectorAll('button'), (el) =>
+        el.getAttribute('data-testid')!.slice('opponent-catalog-'.length),
+      ),
+    );
+    const next = screen.getByRole('button', { name: 'Next units for Star' });
+    if (next.hasAttribute('disabled')) break;
+    expect(observed.length).toBeLessThan(designs.length);
+    fireEvent.click(next);
+  }
+  expect(observed).toEqual(designs.map((e) => e.id));
+  fireEvent.change(screen.getByTestId('opponent-search-input'), {
+    target: { value: 'AS7-D' },
+  });
+  expect(screen.getByTestId('opponent-catalog-atlas-as7-d')).toBeVisible();
+});
+it('applies a local appearance to an already visible unit and drops it on sight loss', async () => {
+  const roster = {
+    units: [unit],
+    weapons: { unit: [{ id: 'ppc', name: 'PPC', location: 'LA' }] },
+    fogOfWar: false,
+    playerSide: GameSide.Player,
+  };
+  const ui = (visible: boolean) => (
+    <BattleMiniatures roster={roster} tokens={visible ? [token] : []}>
+      <AppearanceSelect designId={id} />
+    </BattleMiniatures>
+  );
+  const { rerender } = render(ui(true));
+  await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(1));
+  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  fireEvent.change(select, { target: { value: 'marauder-leaning' } });
+  await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(2));
+  expect(jest.mocked(loadBattleParts).mock.calls[1][0].appearance).toBe(
+    'marauder-leaning',
+  );
+  expect(unit).not.toHaveProperty('appearance');
+  expect(select).toHaveValue('marauder-leaning');
+  rerender(ui(false));
+  await act(async () => setMiniatureChoice(id, 'fitted'));
+  expect(loadBattleParts).toHaveBeenCalledTimes(2);
+  expect(select).toHaveValue('fitted');
+  rerender(ui(true));
+  await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(3));
+  expect(jest.mocked(loadBattleParts).mock.calls[2][0].appearance).toBe(
+    'fitted',
+  );
+});
+it('rejects a file outside the chosen body and follows storage updates between windows', () => {
+  window.localStorage.setItem(
+    'mekstation.miniatures.v1',
+    JSON.stringify({ [id]: 'atlas-r3' }),
+  );
+  render(<AppearanceSelect designId={id} />);
+  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  expect(select).toHaveValue('');
+  window.localStorage.setItem(
+    'mekstation.miniatures.v1',
+    JSON.stringify({ [id]: 'marauder-leaning' }),
+  );
+  act(() => {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: 'mekstation.miniatures.v1' }),
+    );
+  });
+  expect(select).toHaveValue('marauder-leaning');
+  fireEvent.change(select, { target: { value: '' } });
+  expect(select).toHaveValue('');
+});
+
+const mountKey = 'mekstation.miniatures.mounts.v1';
+const mountSwitch = () =>
+  screen.getByRole('switch', { name: 'Show Fitted Weapon Mounts' });
+describe('the Show Fitted Weapon Mounts switch', () => {
+  it('starts off, explains that a single-design choice still wins, toggles by pointer and keyboard and persists', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<MountSwitch />);
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'false');
+    expect(mountSwitch()).toHaveAccessibleDescription(
+      /fitted weapons.*weapon mount.*single design still wins\.$/,
+    );
+    expect(mountSwitch().className).toMatch(/min-h-11/);
+    expect(mountSwitch().className).toMatch(/focus-visible:ring-2/);
+    await user.click(mountSwitch());
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'true');
+    expect(window.localStorage.getItem(mountKey)).toBe('on');
+    unmount();
+    render(<MountSwitch />);
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'true');
+    mountSwitch().focus();
+    await user.keyboard(' ');
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'false');
+    await user.keyboard('{Enter}');
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'true');
+    expect(window.localStorage.getItem(mountKey)).toBe('on');
+  });
+  it('follows a change made in another tab', () => {
+    render(<MountSwitch />);
+    window.localStorage.setItem(mountKey, 'on');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: mountKey }));
+    });
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'true');
+    window.localStorage.setItem(mountKey, 'off');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: mountKey }));
+    });
+    expect(mountSwitch()).toHaveAttribute('aria-checked', 'false');
+  });
+});
+describe('the Automatic appearance with weapon mounts', () => {
+  const wasp = 'wasp-wsp-3s';
+  const mount = armMountTrial(wasp)!;
+  const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
+  it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
+    render(<AppearanceSelect designId={wasp} preview />);
+    expect(automatic().textContent).toBe(
+      'Automatic · ' + stockModel(wasp)!.name,
+    );
+    expect(document.querySelector('img')?.src).toContain(
+      '/miniatures/' + stockModel(wasp)!.id + '.webp',
+    );
+    act(() => setMountSwitch(true));
+    expect(automatic().textContent).toBe(
+      'Automatic · Fitted weapons (' + mount.name + ')',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Battle miniature' }),
+    ).toHaveValue('');
+    expect(document.querySelector('img')?.src).toContain(
+      '/miniature-mounts/' + mount.id + '.webp',
+    );
+    expect(document.body.textContent).not.toMatch(/trial|pilot/i);
+  });
+  it('keeps the gallery wording for a design without a mount while the switch is on', () => {
+    act(() => setMountSwitch(true));
+    render(<AppearanceSelect designId={id} />);
+    expect(automatic().textContent).toBe('Automatic · ' + stockModel(id)!.name);
+  });
+  it('lets an explicit choice of the original print win over the switch', () => {
+    act(() => setMountSwitch(true));
+    render(<AppearanceSelect designId={wasp} preview />);
+    const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+    const base = mount.mountTrial!.baseId;
+    fireEvent.change(select, { target: { value: base } });
+    expect(select).toHaveValue(base);
+    expect(
+      JSON.parse(window.localStorage.getItem('mekstation.miniatures.v1')!),
+    ).toEqual({ [wasp]: base });
+    expect(document.querySelector('img')?.src).toContain(
+      '/miniatures/' + base + '.webp',
+    );
+    expect(document.querySelector('img')?.src).not.toContain(mount.id);
+  });
+});

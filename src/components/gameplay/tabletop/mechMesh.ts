@@ -17,6 +17,7 @@ import {
   faceVisible,
   normalize,
   placeOnGround,
+  transformMeshVectors,
   type IMechPose,
   type TabletopVertexProjector,
   type V3,
@@ -91,9 +92,9 @@ function growBounds(box: IMechBoxBounds, x: number, y: number): void {
 }
 
 /**
- * Screen bounds of the visible faces for one pose, exactly equal to
- * `projectMechModel(...).bounds` but without shading, path strings or the
- * painter sort, for callers that only measure the silhouette.
+ * Screen bounds use actual skin vertices when present. Unskinned parts
+ * keep the vector projector's face bounds without shading or path strings.
+ * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 export function measureMechModelBounds(
   parts: readonly IMechPart[],
@@ -103,11 +104,26 @@ export function measureMechModelBounds(
   const {
     camera,
     toScreen,
+    axesOf,
     parts: ground,
   } = placeOnGround(parts, pose, project);
   const bounds = emptyBounds();
-  for (const { faces } of ground) {
-    for (const { pts, n } of faces) {
+  for (const item of ground) {
+    const { part, centre } = item;
+    if (part.skin) {
+      const points = transformMeshVectors(
+        part.skin.positions,
+        axesOf(part),
+        centre,
+        part.size,
+      );
+      for (let i = 0; i < points.length; i += 3) {
+        const [x, y] = toScreen([points[i], points[i + 1], points[i + 2]]);
+        growBounds(bounds, x, y);
+      }
+      continue;
+    }
+    for (const { pts, n } of item.faces) {
       if (!faceVisible(n, camera)) continue;
       for (const p of pts) {
         const [x, y] = toScreen(p);
@@ -127,6 +143,8 @@ export function projectMechModel(
   pose: IMechPose,
   palette: IMechMaterialPalette,
   project: TabletopVertexProjector,
+  /** Keep the grounding of the complete model when projecting an inspection layer. */
+  include?: (part: IMechPart) => boolean,
 ): IMechMesh {
   const {
     camera,
@@ -134,7 +152,8 @@ export function projectMechModel(
     parts: ground,
   } = placeOnGround(parts, pose, project);
 
-  const drawn: IDrawnPart[] = ground.map(({ part, centre, verts, faces }) => {
+  const visible = include ? ground.filter(({ part }) => include(part)) : ground;
+  const drawn: IDrawnPart[] = visible.map(({ part, centre, verts, faces }) => {
     const depth = dot(centre, camera);
     const polys: Array<{ fill: string; pts: Array<[number, number]> }> = [];
     const planes: IPlane[] = [];

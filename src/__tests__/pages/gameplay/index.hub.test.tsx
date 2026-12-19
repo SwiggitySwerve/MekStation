@@ -13,6 +13,7 @@ describe('GameplayHubPage', () => {
 
     const expectedLinks = [
       ['Quick Game', '/gameplay/quick'],
+      ['Miniature workshop', '/gameplay/miniatures'],
       ['Pilots', '/gameplay/pilots'],
       ['Forces', '/gameplay/forces'],
       ['Campaigns', '/gameplay/campaigns'],

@@ -1,6 +1,8 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resolveQuickGameDefinitionBV } from '@/stores/quickGameBV';
+import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
 import locustLct1V from '../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import shadowHawkShd2H from '../../../public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json';
@@ -9,21 +11,21 @@ import hunchbackHbk4G from '../../../public/data/units/battlemechs/2-star-league
 import wolverineWvr6R from '../../../public/data/units/battlemechs/2-star-league/standard/Wolverine WVR-6R.json';
 import marauderMad3R from '../../../public/data/units/battlemechs/3-succession-wars/standard/Marauder MAD-3R.json';
 
-interface DemoUnitDefinition {
+interface IStockDefinition {
   readonly id: string;
   readonly chassis: string;
   readonly model: string;
   readonly tonnage: number;
 }
 
-interface DemoUnitArmorProfile {
+interface IStockArmorProfile {
   readonly maxArmor: Record<string, number>;
   readonly maxStructure: Record<string, number>;
 }
 
-export function buildQuickGameDemoUnit(
-  definition: DemoUnitDefinition,
-  profile: DemoUnitArmorProfile,
+function buildQuickGameStockUnit(
+  definition: IStockDefinition,
+  profile: IStockArmorProfile,
 ): IQuickGameUnitRequest {
   const variant = definition.model ?? '';
   const name = variant
@@ -41,6 +43,36 @@ export function buildQuickGameDemoUnit(
     maxArmor: { ...profile.maxArmor },
     maxStructure: { ...profile.maxStructure },
   };
+}
+
+/** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
+export const buildQuickGameDemoUnit = buildQuickGameStockUnit;
+
+/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+export async function loadQuickGameStockDesign(
+  id: string,
+): Promise<IQuickGameUnitRequest> {
+  const definition = await getCanonicalUnitService().getById(id, {
+    family: 'battlemechs',
+    strict: true,
+  });
+  if (!definition || definition.id !== id || !isMechUnit(definition)) {
+    throw new Error('That stock design is unavailable for combat.');
+  }
+  const { adaptUnitFromData } =
+    await import('@/engine/adapters/CompendiumAdapter');
+  const adapted = adaptUnitFromData(definition, { family: 'battlemechs' });
+  const model =
+    typeof definition.model === 'string'
+      ? definition.model
+      : definition.variant;
+  return buildQuickGameStockUnit(
+    { ...definition, model },
+    {
+      maxArmor: adapted.armor,
+      maxStructure: adapted.structure,
+    },
+  );
 }
 
 export const DEMO_UNITS: IQuickGameUnitRequest[] = [

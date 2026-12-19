@@ -42,6 +42,8 @@ scripts/**
 !scripts/equipment-availability/**
 !scripts/equipment-catalog/
 !scripts/equipment-catalog/**
+!scripts/miniatures/
+!scripts/miniatures/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
@@ -440,3 +442,10 @@ src/services/persistence/__tests__/sqlite-migrations-test-*/
 
 # Per-invocation E2E duration reports and generated shard plans
 e2e-timings/
+
+# Miniature model files are fetched from an outside pack (npm run miniatures:fetch).
+# Git keeps only each pack's manifest, which pins every file's size and SHA-256.
+/public/miniatures/*
+!/public/miniatures/manifest.json
+/public/miniature-mounts/*
+!/public/miniature-mounts/manifest.json

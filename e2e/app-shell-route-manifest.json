@@ -166,6 +166,13 @@
       "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts e2e/audit-capture.spec.ts --workers=1",
       "proofTests": ["e2e/customizer.spec.ts", "e2e/audit-capture.spec.ts"],
       "reason": "Custom unit detail routes need a generated saved unit before page identity and action recovery are meaningful."
+    },
+    {
+      "label": "miniature workshop showcase route",
+      "patterns": ["/gameplay/miniatures"],
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/miniature-workshop.spec.ts --workers=1",
+      "proofTests": ["e2e/miniature-workshop.spec.ts"],
+      "reason": "The miniature workshop renders a build-time catalog with model controls, so a focused spec owns its identity, controls and no-live-game checks rather than the shared shell proof."
     }
   ],
   "knownGapRoutes": [],
@@ -209,6 +216,7 @@
       "label": "Gameplay",
       "items": [
         { "label": "Quick Game", "path": "/gameplay/quick" },
+        { "label": "Miniature Workshop", "path": "/gameplay/miniatures" },
         { "label": "Pilots", "path": "/gameplay/pilots" },
         { "label": "Forces", "path": "/gameplay/forces" },
         { "label": "Campaigns", "path": "/gameplay/campaigns" },

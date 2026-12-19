@@ -1,0 +1,2754 @@
+{
+  "connectionVersion": 1,
+  "body": {
+    "id": "wasp-wsp-1l",
+    "revision": 1,
+    "family": "battlemech",
+    "referenceId": "wasp-wsp-1a",
+    "configuration": "biped",
+    "tonnage": 20,
+    "source": {
+      "modelId": "wasp-wsp-1l",
+      "sha256": "da734eb06911433f3b9235376b381ac94a02cfaf2dabc1e7642ebcb1e21ea951",
+      "shells": 21,
+      "triangles": 25552,
+      "forward": "-y"
+    },
+    "licenseName": "CC BY-NC-SA 4.0",
+    "assetPrefix": "trial-wasp",
+    "packOrder": 1,
+    "targetTriangles": {
+      "board": 9400,
+      "studio": 43200
+    },
+    "pivot": {
+      "rule": "source-bounds"
+    },
+    "remove": [
+      {
+        "shell": 18,
+        "triangles": 674,
+        "label": "Right forearm with the SRM launcher"
+      }
+    ],
+    "supports": [
+      {
+        "shell": 19,
+        "triangles": 1702,
+        "label": "Right upper arm"
+      },
+      {
+        "shell": 10,
+        "triangles": 6406,
+        "label": "Torso (centre, left and right)"
+      },
+      {
+        "shell": 11,
+        "triangles": 58,
+        "label": "Left chest armour plate"
+      },
+      {
+        "shell": 9,
+        "triangles": 1560,
+        "label": "Left shin"
+      }
+    ],
+    "prepared": {
+      "board": "f94d717142312575c9a2ecbab6a7fadc54acc6e39ab3b37f077ef468eb71f588",
+      "studio": "0c1220fbe85cf1a17ef1072ca57432690873ac91bbb1cf31455ff77788f3ef12"
+    }
+  },
+  "seats": [
+    {
+      "id": "right-elbow",
+      "label": "Replacement forearm on a pivot at the right elbow.",
+      "parent": "upper",
+      "location": "Right Arm",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [106.53, -14.64, 23.54],
+        "pitch": 0,
+        "roll": -14,
+        "scale": 1.255
+      },
+      "rest": {
+        "origin": [13.206910637865178, 2.394305662355073, 29.227245499575073],
+        "forward": [0, 1, 0],
+        "up": [-0.24192189559966773, 0, 0.9702957262759965],
+        "scale": 1.6292127923725628
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 19,
+      "fixtures": ["elbow-joint"],
+      "allowed": [
+        "laser.s2",
+        "pulse.s2",
+        "missile.srm.s1.r4",
+        "twin-yoke",
+        "laser.er.s2",
+        "ppc.light.s1",
+        "twin-cradle",
+        "laser.er.s3"
+      ],
+      "empty": {
+        "treatment": "required"
+      }
+    },
+    {
+      "id": "right-chest",
+      "label": "Pods and paired lasers sunk into the fused right chest panel, coming straight out of the armour; nothing removed.",
+      "parent": "upper",
+      "location": "Right Torso",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [112.6, -16.2, 28.8],
+        "pitch": 0,
+        "roll": 0,
+        "scale": 0.7
+      },
+      "rest": {
+        "origin": [5.32697306838196, 4.419462599487499, 36.05565927477801],
+        "forward": [0, 1, 0],
+        "up": [0, 0, 1],
+        "scale": 0.9087242666619872
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 10,
+      "fixtures": [],
+      "allowed": [
+        "rchest-sink-rl10",
+        "rchest-sink-mrm10",
+        "rchest-sink-srm2",
+        "rchest-sink-mml3",
+        "rchest-twin-sunk"
+      ],
+      "empty": {
+        "treatment": "original"
+      }
+    },
+    {
+      "id": "left-chest",
+      "label": "Weapons sunk into the left chest plate (shell 11) on bosses or short collars parallel to the plate; the plate stays.",
+      "parent": "upper",
+      "location": "Left Torso",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [119.6, -16.6, 29.0],
+        "pitch": 0,
+        "roll": 0,
+        "scale": 0.7
+      },
+      "rest": {
+        "origin": [-3.7602695982378975, 4.9387336090086364, 36.315294779538576],
+        "forward": [0, 1, 0],
+        "up": [0, 0, 1],
+        "scale": 0.9087242666619872
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 11,
+      "fixtures": [],
+      "allowed": [
+        "lchest-flamer-sunk",
+        "lchest-twin-sunk",
+        "lchest-er-sunk",
+        "mg-jacket-short",
+        "pod-bed-deep"
+      ],
+      "empty": {
+        "treatment": "original"
+      }
+    },
+    {
+      "id": "left-shin",
+      "label": "Flat housing on the outer left shin armour (leg seat, lower group); roll -90 stacks two-wide weapons one above the other.",
+      "parent": "lower",
+      "location": "Left Leg",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [122.5, -15.6, 9.3],
+        "pitch": 0,
+        "roll": -90,
+        "scale": 0.75
+      },
+      "rest": {
+        "origin": [-7.524984417266154, 3.6405560852057945, 10.741197560622647],
+        "forward": [0, 1, 0],
+        "up": [-1, 0, 6.123233995736766e-17],
+        "scale": 0.9736331428521292
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 9,
+      "fixtures": [],
+      "allowed": [
+        "shin-rack",
+        "shin-srm",
+        "shin-flamer",
+        "shin-laser",
+        "shin-twin",
+        "shin-twin-pulse",
+        "shin-thunder"
+      ],
+      "empty": {
+        "treatment": "original"
+      }
+    }
+  ],
+  "carriers": [
+    {
+      "id": "elbow-joint",
+      "revision": 1,
+      "kind": "fixture",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "elbow",
+          "material": "frame",
+          "center": [0, -0.25, 0.05],
+          "size": [2.25, 2.03, 2.68],
+          "edge": 0.29,
+          "round": 0.27
+        },
+        {
+          "kind": "block",
+          "name": "elbow-cuff",
+          "material": "armor",
+          "center": [0, 0.346, 0.027],
+          "size": [2.69, 1.08, 2.27],
+          "edge": 0.128,
+          "round": 0.09
+        },
+        {
+          "kind": "rod",
+          "name": "pivot",
+          "material": "weapon",
+          "from": [-1.43, -0.246, 0],
+          "to": [1.43, -0.246, 0],
+          "radius": 0.809,
+          "bevel": 0.084,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "bearing",
+          "material": "frame",
+          "from": [1.284, -0.246, 0],
+          "to": [1.512, -0.246, 0],
+          "radius": 0.622,
+          "bevel": 0.065,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "boss",
+          "material": "weapon",
+          "from": [1.439, -0.246, 0],
+          "to": [1.57, -0.246, 0],
+          "radius": 0.433,
+          "bevel": 0.04,
+          "segments": 12,
+          "studioOnly": true
+        }
+      ]
+    },
+    {
+      "id": "twin-yoke",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "yoke",
+          "material": "frame",
+          "center": [0, 0.69, 0],
+          "size": [2.02, 0.84, 3.74],
+          "edge": 0.117,
+          "round": 0.13
+        },
+        {
+          "kind": "block",
+          "name": "spine",
+          "material": "weapon",
+          "center": [0, 0.35, 0],
+          "size": [1.24, 0.63, 3.97],
+          "edge": 0.134,
+          "round": 0.16
+        },
+        {
+          "kind": "block",
+          "name": "cheek-1",
+          "material": "armor",
+          "center": [-0.997, 0.86, 0],
+          "size": [0.245, 0.94, 3.46],
+          "edge": 0.085,
+          "round": 0.09
+        },
+        {
+          "kind": "block",
+          "name": "rib-1",
+          "material": "weapon",
+          "center": [-1.093, 0.682, 0],
+          "size": [0.13, 0.184, 2.8],
+          "edge": 0.036,
+          "round": 0.07,
+          "studioOnly": true
+        },
+        {
+          "kind": "block",
+          "name": "cheek1",
+          "material": "armor",
+          "center": [0.997, 0.86, 0],
+          "size": [0.245, 0.94, 3.46],
+          "edge": 0.085,
+          "round": 0.09
+        },
+        {
+          "kind": "block",
+          "name": "rib1",
+          "material": "weapon",
+          "center": [1.093, 0.682, 0],
+          "size": [0.13, 0.184, 2.8],
+          "edge": 0.036,
+          "round": 0.07,
+          "studioOnly": true
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [0, 0.65, -1.08],
+          "factor": 0.74,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.er.s2"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [0, 0.65, 1.08],
+          "factor": 0.74,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.er.s2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chest-pod-mount",
+      "revision": 1,
+      "kind": "fixture",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "pod-back",
+          "material": "armor",
+          "center": [0, -0.8, 0],
+          "size": [4.2, 1.8, 2.6],
+          "edge": 0.12,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "pod-band",
+          "material": "frame",
+          "center": [0, -0.15, 0],
+          "size": [4.35, 0.35, 2.75],
+          "edge": 0.06,
+          "round": 0.05
+        }
+      ]
+    },
+    {
+      "id": "chest-gun-collar",
+      "revision": 1,
+      "kind": "fixture",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "collar",
+          "material": "frame",
+          "center": [0, -0.4, 0],
+          "size": [2.4, 1.2, 2.0],
+          "edge": 0.1,
+          "round": 0.1
+        }
+      ]
+    },
+    {
+      "id": "chest-twin",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "spine",
+          "material": "frame",
+          "center": [0, 0.2, 0],
+          "size": [2.6, 0.8, 3.7],
+          "edge": 0.1,
+          "round": 0.12
+        },
+        {
+          "kind": "block",
+          "name": "rib",
+          "material": "weapon",
+          "center": [0, 0.62, 0],
+          "size": [0.5, 0.2, 3.2],
+          "edge": 0.04,
+          "round": 0.06,
+          "studioOnly": true
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [0, 0.5, -0.9],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [0, 0.5, 0.9],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "twin-cradle",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "cradle",
+          "material": "frame",
+          "center": [0, 2.15, 0],
+          "size": [1.9, 3.1, 2.5],
+          "edge": 0.14,
+          "round": 0.12
+        },
+        {
+          "kind": "block",
+          "name": "cradle-band",
+          "material": "armor",
+          "center": [0, 1.15, 0],
+          "size": [2.0, 0.28, 2.6],
+          "edge": 0.05,
+          "round": 0.05
+        },
+        {
+          "kind": "block",
+          "name": "cradle-face",
+          "material": "frame",
+          "center": [0, 3.85, 0],
+          "size": [2.04, 0.3, 2.64],
+          "edge": 0.07,
+          "round": 0.06
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [0, 3.7435, -0.62],
+          "factor": 0.475,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1", "pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [0, 3.7435, 0.62],
+          "factor": 0.475,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1", "pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "laser-shroud",
+      "revision": 3,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "flange",
+          "material": "armor",
+          "center": [0, -0.25, -0.25],
+          "size": [3.7, 1.0, 3.7],
+          "edge": 0.25,
+          "round": 0.2
+        },
+        {
+          "kind": "rod",
+          "name": "shroud",
+          "material": "armor",
+          "from": [0, -0.5, -0.25],
+          "to": [0, 0.55, -0.25],
+          "radius": 1.56,
+          "bevel": 0.06,
+          "segments": 20
+        },
+        {
+          "kind": "rod",
+          "name": "shroud-rim",
+          "material": "frame",
+          "from": [0, 0.48, -0.25],
+          "to": [0, 0.68, -0.25],
+          "radius": 1.68,
+          "bevel": 0.05,
+          "segments": 20
+        },
+        {
+          "kind": "block",
+          "name": "flange-return",
+          "material": "armor",
+          "center": [-0.05, -1.3, -0.34],
+          "size": [5.1, 1.8, 4.12],
+          "edge": 0.2,
+          "round": 0.18
+        }
+      ],
+      "seats": [
+        {
+          "id": "barrel",
+          "offset": [0, -5.648, -0.25],
+          "factor": 1.6,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.er.s2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mg-jacket",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "rod",
+          "name": "jacket",
+          "material": "frame",
+          "from": [0, -0.8, 0.3],
+          "to": [0, 2.9, 0.3],
+          "radius": 0.8,
+          "bevel": 0.05,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "jacket-cap",
+          "material": "armor",
+          "from": [0, 2.75, 0.3],
+          "to": [0, 3.05, 0.3],
+          "radius": 0.9,
+          "bevel": 0.04,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "vent-1",
+          "material": "weapon",
+          "from": [0, 0.9, 0.3],
+          "to": [0, 1.08, 0.3],
+          "radius": 0.87,
+          "bevel": 0.02,
+          "segments": 16,
+          "studioOnly": true
+        },
+        {
+          "kind": "rod",
+          "name": "vent-2",
+          "material": "weapon",
+          "from": [0, 1.7, 0.3],
+          "to": [0, 1.88, 0.3],
+          "radius": 0.87,
+          "bevel": 0.02,
+          "segments": 16,
+          "studioOnly": true
+        }
+      ],
+      "seats": [
+        {
+          "id": "gun",
+          "offset": [0, -4.2, 0.3],
+          "factor": 1.4,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["machine-gun.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pod-bed",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "bed",
+          "material": "armor",
+          "center": [0, -0.35, 0.66],
+          "size": [4.4, 1.7, 3.75],
+          "edge": 0.12,
+          "round": 0.12
+        },
+        {
+          "kind": "block",
+          "name": "bed-band",
+          "material": "frame",
+          "center": [0, 0.45, 0.66],
+          "size": [4.55, 0.3, 3.9],
+          "edge": 0.06,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [0, -1.8, 0.4],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.mml.s1.r5"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-rack",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [0.633, 1.45, -0.235],
+          "size": [4.6, 3.9, 2.73],
+          "edge": 0.25,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [-0.427, 1.715, 1.04],
+          "size": [1.88, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "panel-2",
+          "material": "armor",
+          "center": [1.693, 1.715, 1.04],
+          "size": [1.88, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [0.633, -0.15, 0.89],
+          "size": [4.1, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [0.633, -0.2, -0.3],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.srm.s1.r2", "streak.srm.s1.r2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-srm",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [0.633, 1.45, -0.42],
+          "size": [4.6, 3.9, 2.36],
+          "edge": 0.25,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [-0.427, 1.715, 0.67],
+          "size": [1.88, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "panel-2",
+          "material": "armor",
+          "center": [1.693, 1.715, 0.67],
+          "size": [1.88, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [0.633, -0.15, 0.52],
+          "size": [4.1, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [0.633, -0.2, -0.3],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.srm.s1.r2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-flamer",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [1.083, 1.6, -0.745],
+          "size": [3.7, 3.6, 1.71],
+          "edge": 0.25,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [1.083, 1.865, 0.02],
+          "size": [3.1, 2.63, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [1.083, 0.15, -0.13],
+          "size": [3.2, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "gun",
+          "offset": [1.083, 0, -1.25],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["flamer.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-laser",
+      "revision": 3,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [0.283, 1.2, -0.26],
+          "size": [5.3, 4.2, 2.68],
+          "edge": 0.25,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [0.283, 1.465, 0.99],
+          "size": [4.7, 3.23, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [0.283, -0.55, 0.84],
+          "size": [4.8, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "gun",
+          "offset": [0.283, -0.3, -1.05],
+          "factor": 1.4667,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-twin",
+      "revision": 3,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [0.783, 0.5, -0.53],
+          "size": [4.3, 2.8, 2.14],
+          "edge": 0.18,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [-0.202, 0.765, 0.45],
+          "size": [1.73, 1.83, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "panel-2",
+          "material": "armor",
+          "center": [1.768, 0.765, 0.45],
+          "size": [1.73, 1.83, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [0.783, -0.55, 0.3],
+          "size": [3.8, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [-0.117, 0, -0.2],
+          "factor": 0.7333,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1", "pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [1.683, 0, -0.2],
+          "factor": 0.7333,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1", "pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-twin-pulse",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [0.783, 0.5, -0.53],
+          "size": [4.3, 2.8, 2.14],
+          "edge": 0.18,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [0.783, -0.55, 0.3],
+          "size": [3.8, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [-0.117, 0, -0.2],
+          "factor": 0.7333,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [1.683, 0, -0.2],
+          "factor": 0.7333,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["pulse.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shin-thunder",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "housing",
+          "material": "armor",
+          "center": [-0.217, 1.35, -0.15],
+          "size": [6.3, 3.9, 2.9],
+          "edge": 0.18,
+          "round": 0.1
+        },
+        {
+          "kind": "block",
+          "name": "panel-1",
+          "material": "armor",
+          "center": [-1.702, 1.615, 1.21],
+          "size": [2.73, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "panel-2",
+          "material": "armor",
+          "center": [1.268, 1.615, 1.21],
+          "size": [2.73, 2.93, 0.42],
+          "edge": 0.14,
+          "round": 0.08
+        },
+        {
+          "kind": "block",
+          "name": "strut",
+          "material": "frame",
+          "center": [-0.217, -0.25, 1.06],
+          "size": [5.8, 0.4, 0.62],
+          "edge": 0.07,
+          "round": 0.05
+        }
+      ],
+      "seats": [
+        {
+          "id": "lower",
+          "offset": [-1.767, 0, -0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.thunderbolt.s1.r5"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "upper",
+          "offset": [1.333, 0, -0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.thunderbolt.s1.r5"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rchest-sink-rl10",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "rchest-sink-rl10-socket",
+          "material": "armor",
+          "center": [-1.1, -1.0057, 0.45],
+          "size": [4.1, 1.0286, 1.9],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [-1.1, -2.7, 0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["rocket.s2.r10"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rchest-sink-mrm10",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "rchest-sink-mrm10-socket",
+          "material": "armor",
+          "center": [-1.1, -0.9986, 0.45],
+          "size": [4.2, 0.8143, 2.05],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [-1.1, -2.2857, 0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.mrm.s2.r10"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rchest-sink-srm2",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "rchest-sink-srm2-socket",
+          "material": "armor",
+          "center": [-1.1, -0.9986, 0.45],
+          "size": [4.15, 0.8143, 2.05],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [-1.1, -2.2357, 0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.srm.s1.r2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rchest-sink-mml3",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "rchest-sink-mml3-socket",
+          "material": "armor",
+          "center": [-1.1, -1.0057, 0.45],
+          "size": [3.89, 1.1714, 1.84],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [-1.1, -1.55, 0.45],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.mml.s1.r3"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rchest-twin-sunk",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "rchest-twin-sunk-socket",
+          "material": "armor",
+          "center": [-1.1, -1.0343, 0.45],
+          "size": [4.0, 0.8857, 2.05],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "outboard",
+          "offset": [-0.25, -0.7821, 0.45],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "inboard",
+          "offset": [-1.95, -0.7821, 0.45],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lchest-twin-sunk",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "lchest-twin-sunk-socket",
+          "material": "armor",
+          "center": [-0.4, -1.9414, 0.45],
+          "size": [4.0, 0.9, 2.05],
+          "edge": 0.12,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "inboard",
+          "offset": [0.45, -1.6964, 0.45],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        },
+        {
+          "id": "outboard",
+          "offset": [-1.25, -1.6964, 0.45],
+          "factor": 0.75,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lchest-flamer-sunk",
+      "revision": 1,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "rod",
+          "name": "lchest-flamer-boss",
+          "material": "armor",
+          "from": [0.176, -1.2087, -0.2854],
+          "to": [-0.0484, -0.2827, 0.0785],
+          "radius": 1.6,
+          "bevel": 0.06,
+          "segments": 24
+        },
+        {
+          "kind": "rod",
+          "name": "lchest-flamer-rim",
+          "material": "frame",
+          "from": [-0.0352, -0.3371, 0.0571],
+          "to": [-0.0748, -0.1737, 0.1213],
+          "radius": 1.3,
+          "bevel": 0.04,
+          "segments": 24
+        }
+      ],
+      "seats": [
+        {
+          "id": "gun",
+          "offset": [0.0, -3.4079, 0.0],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["flamer.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lchest-er-sunk",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "rod",
+          "name": "lchest-er-boss",
+          "material": "armor",
+          "from": [0.132, -0.9289, -0.464],
+          "to": [-0.11, 0.0698, -0.0716],
+          "radius": 1.56,
+          "bevel": 0.06,
+          "segments": 24
+        },
+        {
+          "kind": "rod",
+          "name": "lchest-er-rim",
+          "material": "frame",
+          "from": [-0.0968, 0.0153, -0.093],
+          "to": [-0.154, 0.2514, -0.0003],
+          "radius": 1.62,
+          "bevel": 0.04,
+          "segments": 24
+        }
+      ],
+      "seats": [
+        {
+          "id": "barrel",
+          "offset": [0.0, -7.7332, -0.25],
+          "factor": 1.6,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["laser.er.s2"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mg-jacket-short",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "rod",
+          "name": "mg-boss",
+          "material": "armor",
+          "from": [0.176, -1.3266, 0.0146],
+          "to": [-0.0352, -0.455, 0.3571],
+          "radius": 1.15,
+          "bevel": 0.06,
+          "segments": 24
+        },
+        {
+          "kind": "rod",
+          "name": "mg-rim",
+          "material": "frame",
+          "from": [-0.022, -0.5095, 0.3357],
+          "to": [-0.0616, -0.346, 0.3999],
+          "radius": 1.0,
+          "bevel": 0.04,
+          "segments": 24
+        },
+        {
+          "kind": "rod",
+          "name": "jacket",
+          "material": "frame",
+          "from": [0, -0.8, 0.3],
+          "to": [0, 1.0, 0.3],
+          "radius": 0.8,
+          "bevel": 0.05,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "jacket-cap",
+          "material": "armor",
+          "from": [0, 0.85, 0.3],
+          "to": [0, 1.15, 0.3],
+          "radius": 0.9,
+          "bevel": 0.04,
+          "segments": 16
+        },
+        {
+          "kind": "rod",
+          "name": "vent-1",
+          "material": "weapon",
+          "from": [0, 0.35, 0.3],
+          "to": [0, 0.53, 0.3],
+          "radius": 0.87,
+          "bevel": 0.02,
+          "segments": 16,
+          "studioOnly": true
+        }
+      ],
+      "seats": [
+        {
+          "id": "gun",
+          "offset": [0, -6.1, 0.3],
+          "factor": 1.4,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["machine-gun.s1"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pod-bed-deep",
+      "revision": 2,
+      "kind": "bracket",
+      "plug": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "primitives": [
+        {
+          "kind": "block",
+          "name": "collar",
+          "material": "frame",
+          "center": [0, -0.4, 0],
+          "size": [2.4, 1.2, 1.8],
+          "edge": 0.1,
+          "round": 0.1
+        }
+      ],
+      "seats": [
+        {
+          "id": "pod",
+          "offset": [0, -3.55, 0.4],
+          "factor": 1,
+          "profile": {
+            "id": "weapon-plug",
+            "revision": 1
+          },
+          "allowed": ["missile.mml.s1.r5"],
+          "empty": {
+            "treatment": "required"
+          }
+        }
+      ]
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "wsp-1",
+      "revision": 1,
+      "stockId": "wasp-wsp-1",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-1-medium-laser-1"]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3a",
+      "revision": 1,
+      "stockId": "wasp-wsp-3a",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "pulse.s2",
+          "mountIds": ["wasp-wsp-3a-medium-pulse-laser-1"]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3s",
+      "revision": 1,
+      "stockId": "wasp-wsp-3s",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "carrier": "twin-yoke",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "laser.er.s2",
+              "mountIds": ["wasp-wsp-3s-er-medium-laser-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "laser.er.s2",
+              "mountIds": ["wasp-wsp-3s-er-medium-laser-2"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1l",
+      "revision": 1,
+      "stockId": "wasp-wsp-1l",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "missile.srm.s1.r4",
+          "mountIds": ["wasp-wsp-1l-srm-4-1"]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1d",
+      "revision": 4,
+      "stockId": "wasp-wsp-1d",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-1d-medium-laser-1"]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "lchest-twin-sunk",
+          "children": [
+            {
+              "seat": "inboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1d-small-laser-1"]
+            },
+            {
+              "seat": "outboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1d-small-laser-2"]
+            }
+          ]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-flamer",
+          "children": [
+            {
+              "seat": "gun",
+              "module": "flamer.s1",
+              "mountIds": ["wasp-wsp-1d-flamer-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1k",
+      "revision": 4,
+      "stockId": "wasp-wsp-1k",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-1k-medium-laser-1"]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "mg-jacket-short",
+          "children": [
+            {
+              "seat": "gun",
+              "module": "machine-gun.s1",
+              "mountIds": ["wasp-wsp-1k-machine-gun-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1s",
+      "revision": 2,
+      "stockId": "wasp-wsp-1s",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "pulse.s2",
+          "mountIds": ["wasp-wsp-1s-medium-pulse-laser-1"]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "lchest-flamer-sunk",
+          "children": [
+            {
+              "seat": "gun",
+              "module": "flamer.s1",
+              "mountIds": ["wasp-wsp-1s-flamer-1"]
+            }
+          ]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-twin-sunk",
+          "children": [
+            {
+              "seat": "outboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1s-small-laser-1"]
+            },
+            {
+              "seat": "inboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1s-small-laser-2"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1w",
+      "revision": 4,
+      "stockId": "wasp-wsp-1w",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "carrier": "twin-cradle",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-2"]
+            }
+          ]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "lchest-twin-sunk",
+          "children": [
+            {
+              "seat": "inboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-3"]
+            },
+            {
+              "seat": "outboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-4"]
+            }
+          ]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-twin-sunk",
+          "children": [
+            {
+              "seat": "outboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-5"]
+            },
+            {
+              "seat": "inboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-1w-small-laser-6"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3w",
+      "revision": 7,
+      "stockId": "wasp-wsp-3w",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "carrier": "twin-cradle",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "pulse.s1",
+              "mountIds": ["wasp-wsp-3w-small-pulse-laser-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "pulse.s1",
+              "mountIds": ["wasp-wsp-3w-small-pulse-laser-2"]
+            }
+          ]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "lchest-twin-sunk",
+          "children": [
+            {
+              "seat": "inboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-3w-small-laser-3"]
+            },
+            {
+              "seat": "outboard",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-3w-small-laser-4"]
+            }
+          ]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-twin",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-3w-small-laser-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "laser.s1",
+              "mountIds": ["wasp-wsp-3w-small-laser-2"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3l",
+      "revision": 2,
+      "stockId": "wasp-wsp-3l",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s2",
+          "mountIds": ["wasp-wsp-3l-er-medium-laser-1"]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-sink-rl10",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "rocket.s2.r10",
+              "mountIds": ["wasp-wsp-3l-rocket-launcher-10-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3p",
+      "revision": 2,
+      "stockId": "wasp-wsp-3p",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s2",
+          "mountIds": ["wasp-wsp-3p-er-medium-laser-1"]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-sink-rl10",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "rocket.s2.r10",
+              "mountIds": ["wasp-wsp-3p-rocket-launcher-10-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3k",
+      "revision": 2,
+      "stockId": "wasp-wsp-3k",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-3k-medium-laser-1"]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-sink-mrm10",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "missile.mrm.s2.r10",
+              "mountIds": ["wasp-wsp-3k-mrm-10-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3m",
+      "revision": 2,
+      "stockId": "wasp-wsp-3m",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "pulse.s2",
+          "mountIds": ["wasp-wsp-3m-medium-pulse-laser-1"]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-sink-srm2",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "missile.srm.s1.r2",
+              "mountIds": ["wasp-wsp-3m-srm-2-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-8t",
+      "revision": 3,
+      "stockId": "wasp-wsp-8t",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "ppc.light.s1",
+          "mountIds": ["wasp-wsp-8t-light-ppc-1"]
+        },
+        {
+          "seat": "right-chest",
+          "carrier": "rchest-sink-mml3",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "missile.mml.s1.r3",
+              "mountIds": ["wasp-wsp-8t-mml-3-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-7maf",
+      "revision": 5,
+      "stockId": "wasp-wsp-7maf",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s2",
+          "mountIds": ["wasp-wsp-7maf-er-medium-laser-1"]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "pod-bed-deep",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "missile.mml.s1.r5",
+              "mountIds": ["wasp-wsp-7maf-mml-5-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-4w",
+      "revision": 10,
+      "stockId": "wasp-wsp-4w",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s2",
+          "mountIds": ["wasp-wsp-4w-er-medium-laser-1"]
+        },
+        {
+          "seat": "left-chest",
+          "carrier": "lchest-er-sunk",
+          "children": [
+            {
+              "seat": "barrel",
+              "module": "laser.er.s2",
+              "mountIds": ["wasp-wsp-4w-er-medium-laser-2"]
+            }
+          ]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-twin-pulse",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "pulse.s1",
+              "mountIds": ["wasp-wsp-4w-small-pulse-laser-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "pulse.s1",
+              "mountIds": ["wasp-wsp-4w-small-pulse-laser-2"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1a",
+      "revision": 3,
+      "stockId": "wasp-wsp-1a",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-1a-medium-laser-1"]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-srm",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "missile.srm.s1.r2",
+              "mountIds": ["wasp-wsp-1a-srm-2-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wasp-c",
+      "revision": 2,
+      "stockId": "wasp-c",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s3",
+          "mountIds": ["wasp-c-er-large-laser-1"]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-rack",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "streak.srm.s1.r2",
+              "mountIds": ["wasp-c-streak-srm-2-i-os-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-1y",
+      "revision": 3,
+      "stockId": "wasp-wsp-1y",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-1y-medium-laser-2"]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-laser",
+          "children": [
+            {
+              "seat": "gun",
+              "module": "laser.s2",
+              "mountIds": ["wasp-wsp-1y-medium-laser-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-3x",
+      "revision": 2,
+      "stockId": "wasp-wsp-3x",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.s2",
+          "mountIds": ["wasp-wsp-3x-medium-laser-1"]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-thunder",
+          "children": [
+            {
+              "seat": "lower",
+              "module": "missile.thunderbolt.s1.r5",
+              "mountIds": ["wasp-wsp-3x-thunderbolt-5-1"]
+            },
+            {
+              "seat": "upper",
+              "module": "missile.thunderbolt.s1.r5",
+              "mountIds": ["wasp-wsp-3x-thunderbolt-5-2"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    },
+    {
+      "id": "wsp-5a",
+      "revision": 2,
+      "stockId": "wasp-wsp-5a",
+      "occupants": [
+        {
+          "seat": "right-elbow",
+          "module": "laser.er.s2",
+          "mountIds": ["wasp-wsp-5a-er-medium-laser-1"]
+        },
+        {
+          "seat": "left-shin",
+          "carrier": "shin-rack",
+          "children": [
+            {
+              "seat": "pod",
+              "module": "streak.srm.s1.r2",
+              "mountIds": ["wasp-wsp-5a-streak-srm-2-1"]
+            }
+          ]
+        }
+      ],
+      "retained": []
+    }
+  ],
+  "approvals": [
+    {
+      "assembly": "wsp-1",
+      "assemblyRevision": 1,
+      "label": "new-kit",
+      "name": "Medium laser arm",
+      "stockId": "wasp-wsp-1",
+      "rosterHash": "514c352834b99466b1b5ef539cc80a24308009421e1d4a9a1a35eb24d7e8d52d",
+      "placements": "e76133ffb08502b543d4a6d30ae02ac6a0ae379b41a12779bc1280c39488172c",
+      "surfaceHashes": {
+        "board": "59e87c484c820ffa8df292c1cbf888ddd9c54d084cb03fe4df8c3b9659500369",
+        "studio": "bae60fc1a71fcb40d1265bcf9af69ac0e032234c4e5002d4bf1993c9fde04447"
+      },
+      "board": {
+        "sha256": "ac4b835ca2527fc3013bee197ee8c56b13335be43a580934468680e7c97f5673",
+        "bytes": 761320,
+        "triangles": 18049
+      },
+      "studio": {
+        "sha256": "45fe9c9ce8e4cb933f04a12b84cf84ecda51cad626da88f44fb96d4bf8e2ae96",
+        "bytes": 1499244,
+        "triangles": 42857
+      },
+      "thumbnail": {
+        "sha256": "cbefc836f76c7752b4b08fd7caae24bc2c61599fb7874afb05d7759f5930de2f",
+        "bytes": 13758
+      }
+    },
+    {
+      "assembly": "wsp-3a",
+      "assemblyRevision": 1,
+      "label": "3a",
+      "name": "Medium pulse laser arm",
+      "stockId": "wasp-wsp-3a",
+      "rosterHash": "46bb253c70de8f8ad124f0b015eaa0d807e7d1bd14ae2cb6423a49dbc8eff91a",
+      "placements": "6825b4ff4c6926b448971bfafefd8fd18072591a3c48d604908eaee04aa0dbd8",
+      "surfaceHashes": {
+        "board": "fc3e819a37682fbcee969473f82642d24cdc22fb48077e77619fc9be140e93e8",
+        "studio": "a6593ffc332a53f6086853f9ec77b3fc0455674ec86f939ca689490a1add328f"
+      },
+      "board": {
+        "sha256": "cb2ccb708cfe774296b2e38640c0ad03b9da392e47694549b995988d5298c189",
+        "bytes": 767020,
+        "triangles": 18201
+      },
+      "studio": {
+        "sha256": "72ac02f3fc3726bceeed9b0f1d9c779c1cac45d47fd5d3bfa6ae5db18685f3d4",
+        "bytes": 1516368,
+        "triangles": 43065
+      },
+      "thumbnail": {
+        "sha256": "8ec80b01dfde3c32285a43fb56bd3905aa33a9250be67f177917fc26a0ec0de9",
+        "bytes": 13818
+      }
+    },
+    {
+      "assembly": "wsp-3s",
+      "assemblyRevision": 1,
+      "label": "3s",
+      "name": "Twin ER medium lasers",
+      "stockId": "wasp-wsp-3s",
+      "rosterHash": "ad7769ea421c653a63f224207f434aa3f198dc0f6d32755a8f2c765db45fb556",
+      "placements": "9551cfc88a94d535de176c32bbcdae8e9bd559308f1e94eedbc0095cfff74a4b",
+      "surfaceHashes": {
+        "board": "96492cc66c35d83185ec56f07ad5053a0b45dd447137c9912ac6251e261dbd5b",
+        "studio": "227cbfd301abb20d0f3c10a91ccd54cee21699035e631de5aa900904d5f269d7"
+      },
+      "board": {
+        "sha256": "ec47b52b81da3792d0c3359c94846a530c8206ec8115788b990155081ff7d90d",
+        "bytes": 791408,
+        "triangles": 19057
+      },
+      "studio": {
+        "sha256": "503aba796a5719c88acb6a4835b5275a8f6bc31888d17455d686d948ec3b42ba",
+        "bytes": 1695076,
+        "triangles": 49081
+      },
+      "thumbnail": {
+        "sha256": "e560eed1ea9f36346b38ff755c56eba1420ec6040a3414ec5594ebfcd384129a",
+        "bytes": 13880
+      }
+    },
+    {
+      "assembly": "wsp-1l",
+      "assemblyRevision": 1,
+      "label": "srm",
+      "name": "SRM 4 arm",
+      "stockId": "wasp-wsp-1l",
+      "rosterHash": "1fd20c09ceb2e9bf4c974b886fa2750917988321e08a3663a082c4e7c48cdc6a",
+      "placements": "067693e49881a698215133675149231f2134602322ab4eec9ab8c9270b56da63",
+      "surfaceHashes": {
+        "board": "ecc0acdd14f860e40c6f740e9b078108f6bde05c9be6f1cc96ed7f1b2ae4bfda",
+        "studio": "d241b88886c618380a181ef796e7c1c10dd61deeed2a4495baa833855c58a6ea"
+      },
+      "board": {
+        "sha256": "ef26a67d009229bb5072d260eb7b797fda6c1bf0215b90c915c44ae6c5194664",
+        "bytes": 773980,
+        "triangles": 18321
+      },
+      "studio": {
+        "sha256": "4253b3a1598f1e2d7b4c0b410353689426e9a24995f1641c572aa4407ba80d92",
+        "bytes": 1475324,
+        "triangles": 41849
+      },
+      "thumbnail": {
+        "sha256": "4b066f59375cb1358331083d2db02f72b545d7fef999bd70064888d80d5ce750",
+        "bytes": 13742
+      }
+    },
+    {
+      "assembly": "wsp-1d",
+      "assemblyRevision": 4,
+      "label": "wsp-1d",
+      "name": "Medium laser arm, two left torso small lasers, leg flamer",
+      "stockId": "wasp-wsp-1d",
+      "rosterHash": "55d51d341c6ef60b191986de3e6efbb5b6c92f468bfa14e8255beb38ac983b45",
+      "placements": "c1d2aa758b4ddcb264ed4b541a4403de390a557007a9a11af364ebd789cbe0aa",
+      "surfaceHashes": {
+        "board": "f50531bbd3aa2e40172a91d1c1afcd118963afb0c93783e8b3e743d122cee30d",
+        "studio": "cd05d6d0ef6230f0e81d2a92c4464b14949caaf21ccb2f13c40dfdace9dbadd1"
+      },
+      "board": {
+        "sha256": "2075eeb91ccd82861382e84e9a17124b2890f06e285784681a0ae87defe8414d",
+        "bytes": 851368,
+        "triangles": 20857
+      },
+      "studio": {
+        "sha256": "5875fcbef6665d73f508ec8d26074070a27bdfa6eb96533fa6f4e5399b09070b",
+        "bytes": 1985400,
+        "triangles": 58009
+      },
+      "thumbnail": {
+        "sha256": "fb4316dd0cf934995b6bae78bc548c718553e3b1fedb171da231f360b3325118",
+        "bytes": 13876
+      }
+    },
+    {
+      "assembly": "wsp-1k",
+      "assemblyRevision": 4,
+      "label": "wsp-1k",
+      "name": "Medium laser arm, left torso machine gun",
+      "stockId": "wasp-wsp-1k",
+      "rosterHash": "a1fa456389181216cf4ed82cc7dc2f1eb15d715588524e603e6c481c5967332e",
+      "placements": "7583a847fccae2e0a4fc31457aba0f82dc6237ab6387718a3ebb4814b3ac8fab",
+      "surfaceHashes": {
+        "board": "fdf6c284d3c8f4dc5f2f3af72bd17ab600a79a84664d412b71906cb98d611922",
+        "studio": "a58a83aa111ba90d43751e0c8db04826a6304fc3f3ecc37ad19ca6b999fb5036"
+      },
+      "board": {
+        "sha256": "b373c2816c9afaadbb6fc9b713d1250654b9f5d18d9610147256f0ae916e9a7d",
+        "bytes": 791748,
+        "triangles": 19177
+      },
+      "studio": {
+        "sha256": "45a3176325054f8e0652f39c969c25eb681478347a2ea297b6e54c22469f1d94",
+        "bytes": 1622932,
+        "triangles": 46697
+      },
+      "thumbnail": {
+        "sha256": "ad05ee31cf89875a84b44450172bac80980ef9320c46245e625263d9eb1f6326",
+        "bytes": 13822
+      }
+    },
+    {
+      "assembly": "wsp-1s",
+      "assemblyRevision": 2,
+      "label": "wsp-1s",
+      "name": "Medium pulse laser arm, left torso flamer, two right torso small lasers",
+      "stockId": "wasp-wsp-1s",
+      "rosterHash": "0d2e8c5d2853b94b34a1d60eccfd7c7cd28428a20378a47d27cb16cc7c2fef20",
+      "placements": "027d9bc2d40223d7f1e82a6e55b7ea5eebee1ef91ec9183a98c37b7b8eccf1e7",
+      "surfaceHashes": {
+        "board": "32db9e2fe75d51b445db26bc4749ffed716cc8d8e5791c19b5e93763d944846a",
+        "studio": "6e4b0cf9250f9375474e14af56424e0352f9eda323654c72f56a0ab2103343bb"
+      },
+      "board": {
+        "sha256": "46cfd5dfa29fa21582541c0a96fe589cb6bb62e94af50bdacac366c6f15e53d2",
+        "bytes": 858956,
+        "triangles": 21201
+      },
+      "studio": {
+        "sha256": "9517baf9f749bc855cd15d0b4be09bb1eb442205ffabf318552cfcb1912680f5",
+        "bytes": 1996916,
+        "triangles": 58121
+      },
+      "thumbnail": {
+        "sha256": "21c315e84e481302895183fc0c1105b5db0d1bfaa8dd21f3c849488184be4a9d",
+        "bytes": 13956
+      }
+    },
+    {
+      "assembly": "wsp-1w",
+      "assemblyRevision": 4,
+      "label": "wsp-1w",
+      "name": "Two small lasers on the arm and in each side torso",
+      "stockId": "wasp-wsp-1w",
+      "rosterHash": "c58f7193f10e13075c0d8b493dd746ac6fef57e83e936b425d0ec0fefc456d2a",
+      "placements": "e665624f0464b12553fad75179d16d98f7a25239c2eef053ac799f5aef3e7cb9",
+      "surfaceHashes": {
+        "board": "d2eb4553fcd141a697b8170d86381e477d30a7351b0ae4250c0c5c391c68c022",
+        "studio": "fcc5c7d957d795518cd851133f677b0cd78fed49486937d3a986c65007ff0a31"
+      },
+      "board": {
+        "sha256": "9ca3b1fd5cc7811e1d2c02be2ae7ab42b7cf9e3762a4c022375ebcb02d53aca4",
+        "bytes": 886120,
+        "triangles": 22129
+      },
+      "studio": {
+        "sha256": "c7d24b4757cc3db01b88ad69cbe77075aa469e43d3072a6397fe091823172c9d",
+        "bytes": 2281032,
+        "triangles": 67417
+      },
+      "thumbnail": {
+        "sha256": "485f5309bda3863c1e8fedce9c9e49eb1136928a09545368ffc57178b816903e",
+        "bytes": 13846
+      }
+    },
+    {
+      "assembly": "wsp-3w",
+      "assemblyRevision": 7,
+      "label": "wsp-3w",
+      "name": "Two small pulse lasers on the arm, two small lasers in the left torso and on the leg",
+      "stockId": "wasp-wsp-3w",
+      "rosterHash": "2a37898ef9bc646e5b729ea62575d690276008a3b2f78e7efba395803bb94edc",
+      "placements": "99a1b08013087c312b9d6188a3759657fc37e2f7c8921cc8f5dcbd33629ab9fe",
+      "surfaceHashes": {
+        "board": "373c21ac7b0b8a3d69a26b3d0932d6e5994db40c46bff768fe32a3822dc91fa4",
+        "studio": "41d26549af34a4492a802d36f88da854bf6f3a4ae652ec7be8f02237c224ec4f"
+      },
+      "board": {
+        "sha256": "39cce06b4da707ce506f39bc900b239028d42a5bde4a605d0da723371019421a",
+        "bytes": 905008,
+        "triangles": 22625
+      },
+      "studio": {
+        "sha256": "9c4c613b332463fc4ff904486eb37dffc14d953e19ad0f933620063aeae8b9a5",
+        "bytes": 2331244,
+        "triangles": 68313
+      },
+      "thumbnail": {
+        "sha256": "eff3eead122af1d030e239e7f19e429f2042017e0fa037d3d4a96f20e9ee80a7",
+        "bytes": 13816
+      }
+    },
+    {
+      "assembly": "wsp-3l",
+      "assemblyRevision": 2,
+      "label": "wsp-3l",
+      "name": "ER medium laser arm, right torso rocket launcher 10",
+      "stockId": "wasp-wsp-3l",
+      "rosterHash": "998cf647e6e14c864da0b6de55963a57c51958749933838292ecaa3f132f06c3",
+      "placements": "997ce4b59345743a8a645326e1effabca3847cb813ab948a2f3aa545b122e6ac",
+      "surfaceHashes": {
+        "board": "1eac9e86f89fb4b559ba9b6929791ff4ee83ee75af189e41580c363841e8c602",
+        "studio": "73511b123ae9a2acdca6bed9059eb3c647de1f8ad6ff3c7d4a9ac6e5a57fae79"
+      },
+      "board": {
+        "sha256": "3cdd5168438e20714af4b9e75695b2a3fbc775062efc25cefd9c0a4aec80dd71",
+        "bytes": 802696,
+        "triangles": 19329
+      },
+      "studio": {
+        "sha256": "f8ad4519633d26e08fefeb7604445d2d41f275ee7b4e7ddd6097b9a01bcbcb69",
+        "bytes": 1615688,
+        "triangles": 46841
+      },
+      "thumbnail": {
+        "sha256": "257e40d3864f2db786e65c6e8934d4ccea11d35bd9966ec4daca1f024e1b2437",
+        "bytes": 13752
+      }
+    },
+    {
+      "assembly": "wsp-3p",
+      "assemblyRevision": 2,
+      "label": "wsp-3p",
+      "name": "ER medium laser arm, right torso rocket launcher 10",
+      "stockId": "wasp-wsp-3p",
+      "rosterHash": "f02ad6be9289cd26a6260ba04172b57992fbf69ddfcc26c6a08aeb2ae9cace47",
+      "placements": "2dfbe9bb39cb83dc27ec65e10ed60b5cb3b06dbe4709daa76dbf5e6f199c9231",
+      "surfaceHashes": {
+        "board": "1eac9e86f89fb4b559ba9b6929791ff4ee83ee75af189e41580c363841e8c602",
+        "studio": "73511b123ae9a2acdca6bed9059eb3c647de1f8ad6ff3c7d4a9ac6e5a57fae79"
+      },
+      "board": {
+        "sha256": "24bbce8b3fabe5b008e293ef1e6923839d3ff8705bf6be4fcca3cba125d2e6fe",
+        "bytes": 802696,
+        "triangles": 19329
+      },
+      "studio": {
+        "sha256": "afda4f20714cbe14ef301b0a77639289e5acce954e74c2560ea79d43a1d13885",
+        "bytes": 1615688,
+        "triangles": 46841
+      },
+      "thumbnail": {
+        "sha256": "257e40d3864f2db786e65c6e8934d4ccea11d35bd9966ec4daca1f024e1b2437",
+        "bytes": 13752
+      }
+    },
+    {
+      "assembly": "wsp-3k",
+      "assemblyRevision": 2,
+      "label": "wsp-3k",
+      "name": "Medium laser arm, right torso MRM 10",
+      "stockId": "wasp-wsp-3k",
+      "rosterHash": "38fe51a7e63bd67f30032c89f96f665e70fab8f91a1958569aa9f7ba0257329e",
+      "placements": "06f77ab7eda0de5467084b7f4853ffcb881313e45d5d4d90c018755554b840e1",
+      "surfaceHashes": {
+        "board": "693da95aba6a3a83c3401fd0c0e85017d691e8a5c36c2cbbac8156caf79dc962",
+        "studio": "5cfac01f96a165525a3be2cee72bf017169e1b12f0837dc51fa625af635743c4"
+      },
+      "board": {
+        "sha256": "358519541b4ccb41992fc84a90abf6ecb9e181fc974c587f3c9cecc312789bd0",
+        "bytes": 824776,
+        "triangles": 19969
+      },
+      "studio": {
+        "sha256": "4bb10442d42ce14ba7fa9b9c01942b2fdd28863a5cca956436963251488628c6",
+        "bytes": 1693544,
+        "triangles": 48745
+      },
+      "thumbnail": {
+        "sha256": "1374622e68ec218fdd3fe612fa87957764563ea6938140f1e1dfcf914b9eed8c",
+        "bytes": 13788
+      }
+    },
+    {
+      "assembly": "wsp-3m",
+      "assemblyRevision": 2,
+      "label": "wsp-3m",
+      "name": "Medium pulse laser arm, right torso SRM 2",
+      "stockId": "wasp-wsp-3m",
+      "rosterHash": "d69e67fd8ff7306b2cd9c6f1f4df7532cba98933bcab39d56023e0d9e8be037c",
+      "placements": "abdb84f985bd0bc49d3aa2688aaee65ace8e515078476d70b6ada497dfe6c382",
+      "surfaceHashes": {
+        "board": "558f326277d65ca4ba8e3575931bf9a7ebe0a58ce257ef8eb80d2e6d28d33e32",
+        "studio": "e8716303e0eae429f1291e2eb21f0d0b72b53c277197955f0945639140afc139"
+      },
+      "board": {
+        "sha256": "f0d6e211f6a32b666f4634ef70b69a5cac4b96aaf38ccf5a77a372d683aabeec",
+        "bytes": 797268,
+        "triangles": 19097
+      },
+      "studio": {
+        "sha256": "600bf82f6c7230804f9493bfd54009856a363a962a78527e2d71772419961517",
+        "bytes": 1639448,
+        "triangles": 46521
+      },
+      "thumbnail": {
+        "sha256": "8889ee68eb6958c630205b6ca3a2945f74bc7a6e3b7b522dfd4fe537043437b8",
+        "bytes": 13794
+      }
+    },
+    {
+      "assembly": "wsp-8t",
+      "assemblyRevision": 3,
+      "label": "wsp-8t",
+      "name": "Light PPC arm, right torso MML 3",
+      "stockId": "wasp-wsp-8t",
+      "rosterHash": "237156964786dc7ab52c537ed4daf5d845518aa5f4477d8a3fd02f5029b47d0b",
+      "placements": "4d91e5431c74edcc4f7514a78d23050d48a129454d4a4dee8b69627c191de193",
+      "surfaceHashes": {
+        "board": "0fc0688f0e6ee07b9460a3934d286da2eac6240e702caec926852fcddcfb2e81",
+        "studio": "b2104c7a5c55a600fa5a0c4bac208790df0cd1786ed10ce3abd65547137d69f0"
+      },
+      "board": {
+        "sha256": "b658b6465ed10ffb2180d81531e760ed885668b55c4f040a8f04058a5487aa4a",
+        "bytes": 807400,
+        "triangles": 19393
+      },
+      "studio": {
+        "sha256": "f859f128abb8489c791ac7a718d6ae8b0b2801233bc6a86a082b08c806809473",
+        "bytes": 1715964,
+        "triangles": 49465
+      },
+      "thumbnail": {
+        "sha256": "9deb417877c86aef8196e7b4c366d836e020cc12eb57ea4d175aecb17c1630be",
+        "bytes": 13858
+      }
+    },
+    {
+      "assembly": "wsp-7maf",
+      "assemblyRevision": 5,
+      "label": "wsp-7maf",
+      "name": "ER medium laser arm, left torso MML 5",
+      "stockId": "wasp-wsp-7maf",
+      "rosterHash": "0f6dd4bfb0e1f536feae372df294196237fe6c4c45271b8b0d8b85894816a915",
+      "placements": "ee1b63adb93383b74ee0cf56d62c3f5d0b4d45b94d2d5375ae9f554e6838acff",
+      "surfaceHashes": {
+        "board": "cf5023ec6dd21b0e4f92f5537b24e2494b3ad67182e5fbc77522c3f8ff8f0af4",
+        "studio": "5e0f1adeb76353e9cf8910474e8ecb15ea195980b7c5c20a720fe0cb8812cd0e"
+      },
+      "board": {
+        "sha256": "fb3ffdc24db46d9b469e860c359c61ad7940b6e913d71e430ca2fb3bbbd83b74",
+        "bytes": 808700,
+        "triangles": 19457
+      },
+      "studio": {
+        "sha256": "65f750f0397ad41ac6d3e9c1299fa2bbd76135d6569287a90f299cf8219b5b0d",
+        "bytes": 1669884,
+        "triangles": 47849
+      },
+      "thumbnail": {
+        "sha256": "9fffa2d9648e5a0859e0d82937392e4daabbc293d23f99014c75263e3da5f32c",
+        "bytes": 13820
+      }
+    },
+    {
+      "assembly": "wsp-4w",
+      "assemblyRevision": 10,
+      "label": "wsp-4w",
+      "name": "ER medium laser arm, left torso ER medium laser, two leg small pulse lasers",
+      "stockId": "wasp-wsp-4w",
+      "rosterHash": "095f7f2d391a04d0150b35889ff5dc454f4adaa37e59d445062dba107b510364",
+      "placements": "7d0faf5630adad0e984be9d9a5881c264473c016e9dd7023ead7174f89edee75",
+      "surfaceHashes": {
+        "board": "62f125a5f17d6fc7056f105dbe37ef44354eff5630376400ca5745b0be1b7ee1",
+        "studio": "155d89f40b97a3b5d56e71530670902bd2aa1581f4889ceb16249bf561a52d38"
+      },
+      "board": {
+        "sha256": "abc8a37609cd70f0951d8ebbbefc8ad9e7f8ff2c309a745eae1cc91bdea3c997",
+        "bytes": 853272,
+        "triangles": 21121
+      },
+      "studio": {
+        "sha256": "54846d919930ecb3ba7587546a1be3d4a91fb4b37b413cebf994de41b083c10e",
+        "bytes": 2022892,
+        "triangles": 58745
+      },
+      "thumbnail": {
+        "sha256": "145a864553e8fcaf1422a126880dc2b9c11f0c5b8a6c6dab95ce578efc8a222b",
+        "bytes": 13948
+      }
+    },
+    {
+      "assembly": "wsp-1a",
+      "assemblyRevision": 3,
+      "label": "wsp-1a",
+      "name": "Medium laser arm, leg SRM 2",
+      "stockId": "wasp-wsp-1a",
+      "rosterHash": "f215f3e593653b2b3de1899d7e254f1bcfbeaee163df9f87f40b08584fbd8395",
+      "placements": "72ba4175792ce8c4c2fc6f8dd106da22b5682c8c2ff9a90fa5207c651b6f9d4a",
+      "surfaceHashes": {
+        "board": "cf7d35cc7fb252de1f255a6842a23cee6569462939b7364112ba947ea0739c1f",
+        "studio": "051f3c97acec4f204879c863c0d0969eeecbb14d240ee1ea5fe66470748e449e"
+      },
+      "board": {
+        "sha256": "479abe1b7fbfcbdcb4bcba407a8bb2735c9847b6ed18965ab0120a488f985dfa",
+        "bytes": 799384,
+        "triangles": 19137
+      },
+      "studio": {
+        "sha256": "ae0ba5574dffa29e275188495470096dc9a52462b40c26b0c4700b603dafb8a1",
+        "bytes": 1636672,
+        "triangles": 46793
+      },
+      "thumbnail": {
+        "sha256": "9f40a74d192497a2b74d1c07cff3373a55d20b9b950f756149c5d314fd96f7d7",
+        "bytes": 13874
+      }
+    },
+    {
+      "assembly": "wasp-c",
+      "assemblyRevision": 2,
+      "label": "wasp-c",
+      "name": "ER large laser arm, leg one-shot Streak SRM 2",
+      "stockId": "wasp-c",
+      "rosterHash": "d2fa261619c32209b11911a8cc0e6c1e1a9bbc103926550d42c130e2458a62f6",
+      "placements": "f832e8aa42f32f6f90dd8e0c6e3f4abbf52ffdcdd59d429858b0f6053b081c7b",
+      "surfaceHashes": {
+        "board": "0d235c3dc5823def2c64586ccf2e61a09f9c9ed08b7a1344b958ac7265c41e6c",
+        "studio": "f73fd207cd40b743d9c535e3dc6f9afc0c7fb39fd854c41049a51c3f7a025d24"
+      },
+      "board": {
+        "sha256": "6262b470d9c873d96a60ac6ad4d834d51a94b032ee7cf862736d4d71db5636ce",
+        "bytes": 804064,
+        "triangles": 19249
+      },
+      "studio": {
+        "sha256": "2d6c6f3b20097707cb1cc419a89881dc338416a6bc07773f37112ccae88b6ab2",
+        "bytes": 1652676,
+        "triangles": 47305
+      },
+      "thumbnail": {
+        "sha256": "abc7b368e64ef136aae8f4d4c7c18c994d9d9d2fc23fac76b39a673c900ce644",
+        "bytes": 13920
+      }
+    },
+    {
+      "assembly": "wsp-1y",
+      "assemblyRevision": 3,
+      "label": "wsp-1y",
+      "name": "Medium laser arm, leg medium laser",
+      "stockId": "wasp-wsp-1y",
+      "rosterHash": "8a9ca2ba42baf8f9179e42918cd95bde9820a09189750bb95038060cf5d8d8bf",
+      "placements": "225650c57f19fd48e4c34702e20ffd7c5e4b876994d5fc8392418318c658afb6",
+      "surfaceHashes": {
+        "board": "17067ff12b8ebd9bc589c66132d017f6d3c9d3b29377702af5af99e909eb3854",
+        "studio": "6b70e3a0391098bf0066c021ef8c8f1b2fd4743f2921deee9b4a3e5a249dbb51"
+      },
+      "board": {
+        "sha256": "1356127021240958e3fec2b0d71bb51b95c42db22dc57fa2f7d68df6dcdf8ffe",
+        "bytes": 791200,
+        "triangles": 18993
+      },
+      "studio": {
+        "sha256": "a04ef0615003c68c71c2369add4508c59aa8874eddcd09e3be5bb5982d9b58b0",
+        "bytes": 1668120,
+        "triangles": 48089
+      },
+      "thumbnail": {
+        "sha256": "15fc6f8c32c99b0ebbbb13d1e20585eb0823ab4d1a8ee01011f74ef6c48cb578",
+        "bytes": 14052
+      }
+    },
+    {
+      "assembly": "wsp-3x",
+      "assemblyRevision": 2,
+      "label": "wsp-3x",
+      "name": "Medium laser arm, two leg Thunderbolt 5s",
+      "stockId": "wasp-wsp-3x",
+      "rosterHash": "bf80b3b5e3796a54ebc8d3da1f2ed5e282a9439c535b1156ca65278b1a9fd64d",
+      "placements": "7077e7030a4f676a575884de8dc7840662bc941c39182b206b74f1b43460740c",
+      "surfaceHashes": {
+        "board": "7d8723ef893c7d29eb5e78d9e9608a1739a47ba4d34a9d29ef72a02af4a03133",
+        "studio": "f3eafee4f06f24f5ee6dc1a8ae0c3a13bc63a3949242778052ef3389649d45c3"
+      },
+      "board": {
+        "sha256": "9918d258a37959793e7173749e9850dddef948543fa2302ca593647d7c823501",
+        "bytes": 831468,
+        "triangles": 20025
+      },
+      "studio": {
+        "sha256": "4501d2e5988047bff920776b4c413e3a0f6e1582b14c280f0bea438ee50ce73b",
+        "bytes": 1758380,
+        "triangles": 50297
+      },
+      "thumbnail": {
+        "sha256": "d4b674580f62ee497cc4ba79ad133b55a2f695bf2db0c8dc0524a7326b8c144a",
+        "bytes": 14172
+      }
+    },
+    {
+      "assembly": "wsp-5a",
+      "assemblyRevision": 2,
+      "label": "wsp-5a",
+      "name": "ER medium laser arm, leg Streak SRM 2",
+      "stockId": "wasp-wsp-5a",
+      "rosterHash": "72bb0fd601ecb1d38ac5fd90929ac03e1e68355e222ea41bd9fe02ecdb9cb30a",
+      "placements": "4616315dbbb7a8e61efe968728b8a2b6d2ac3f0cab1b824b4c7c57bf64afec99",
+      "surfaceHashes": {
+        "board": "6eff538bb495deea90c748431ee90c94c7d6441b5ee4112a25b45fd34071a3ff",
+        "studio": "84402695b127c1fb560549eb3e6ed39c3c5f2734359ac7d164fcd3b3bc17e2d6"
+      },
+      "board": {
+        "sha256": "6341172c08f028e1578d644bda97a79c2bacc2a0118624c4ec5b9e1814c1f765",
+        "bytes": 803488,
+        "triangles": 19249
+      },
+      "studio": {
+        "sha256": "5536bda8f400c779bf62c1b26c380c60b6518bf189838d682435afb42b64fc84",
+        "bytes": 1654408,
+        "triangles": 47305
+      },
+      "thumbnail": {
+        "sha256": "11e4d7534bc59b6bb44333a0f910cdd0aa80574610d86c7237bbad2b1476f812",
+        "bytes": 13872
+      }
+    }
+  ]
+}

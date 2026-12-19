@@ -18,6 +18,7 @@ import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
+import { BattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
@@ -558,7 +559,23 @@ function LegacySoloBoard({
       </div>
     </section>
   );
-  return surface;
+  return (
+    <BattleMiniatures
+      key={session.id}
+      tokens={tokens}
+      roster={{
+        units: session.units,
+        playerSide: GameSide.Player,
+        fogOfWar: session.config.fogOfWar === true,
+        weapons: Object.fromEntries(
+          playerAdapted.map((unit) => [unit.id, unit.weapons]),
+        ),
+        solo: { playerIds, tonnageByUnit },
+      }}
+    >
+      {surface}
+    </BattleMiniatures>
+  );
 }
 
 export default SoloBattleBoard;

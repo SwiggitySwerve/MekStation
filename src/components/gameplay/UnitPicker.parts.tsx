@@ -3,18 +3,35 @@ import { useEffect, useState } from 'react';
 import type { IUnitIndexEntry } from '@/services/common/types';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   formatUnitReference,
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
-import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import {
   isSkirmishFamily,
   SKIRMISH_UNIT_FAMILIES,
 } from '@/utils/gameplay/preBattleSessionBuilder';
+
+import { stockModel } from './miniatureAssets/catalog';
+import {
+  bodyForRow,
+  CATALOG_RESULT_LIMIT,
+  toSelection,
+  type ICatalogFilterResult,
+  type TonnageFilter,
+} from './UnitPicker.catalog';
+
+export {
+  CATALOG_RESULT_LIMIT,
+  filterCatalog,
+  toSelection,
+  type ICatalogFilterResult,
+  type TonnageFilter,
+} from './UnitPicker.catalog';
+import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
+import { useMiniatureChoices } from './miniatureAssets/preferences';
 
 const FAMILY_LABELS = {
   battlemechs: 'BattleMechs',
@@ -22,40 +39,15 @@ const FAMILY_LABELS = {
   aerospace: 'Aerospace',
 };
 
-export type TonnageFilter = 'all' | 'light' | 'medium' | 'heavy' | 'assault';
-
-interface UnitCatalogState {
+interface IUnitCatalogState {
   readonly catalog: readonly IUnitIndexEntry[];
   readonly isLoading: boolean;
   readonly loadError: string | null;
 }
 
-const TONNAGE_FILTERS: Record<TonnageFilter, (tonnage: number) => boolean> = {
-  all: () => true,
-  light: (tonnage) => tonnage <= 35,
-  medium: (tonnage) => tonnage > 35 && tonnage <= 55,
-  heavy: (tonnage) => tonnage > 55 && tonnage <= 75,
-  assault: (tonnage) => tonnage > 75,
-};
-
-/**
- * Vehicles filter by their index class, which the index mapper takes from the
- * vehicle owner (3.2.9; support size needs the motion type the row carries).
- * Other units keep the Mek tonnage bands.
- */
-function matchesTonnageFilter(
-  entry: IUnitIndexEntry,
-  filter: TonnageFilter,
-): boolean {
-  if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
-    return TONNAGE_FILTERS[filter](entry.tonnage);
-  }
-  return mapWeightClass(entry.weightClass).toLowerCase() === filter;
-}
-
 export function useCanonicalUnitCatalog(
   family: UnitFamily = 'battlemechs',
-): UnitCatalogState {
+): IUnitCatalogState {
   const [catalog, setCatalog] = useState<readonly IUnitIndexEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -98,106 +90,62 @@ export function useCanonicalUnitCatalog(
   return { catalog, isLoading, loadError };
 }
 
-export function toSelection(entry: IUnitIndexEntry): ISkirmishUnitSelection {
-  const designation = `${entry.chassis} ${entry.variant}`.trim();
-  return {
-    unitId: formatUnitReference(entry.id, entry.family),
-    designation:
-      entry.family && entry.family !== 'battlemechs'
-        ? `${designation} (${entry.family})`
-        : designation,
-    tonnage: entry.tonnage,
-    bv: entry.bv ?? 0,
-    pilot: null,
-  };
-}
-
-/** Most catalog matches the picker lists at once. */
-export const CATALOG_RESULT_LIMIT = 50;
-
-/** The first {@link CATALOG_RESULT_LIMIT} matches, plus how many matched. */
-export interface ICatalogFilterResult {
-  readonly entries: readonly IUnitIndexEntry[];
-  readonly total: number;
-}
-
-export function filterCatalog({
-  catalog,
-  selectedUnits,
-  searchQuery,
-  tonnageFilter,
-}: {
-  readonly catalog: readonly IUnitIndexEntry[];
-  readonly selectedUnits: readonly ISkirmishUnitSelection[];
-  readonly searchQuery: string;
-  readonly tonnageFilter: TonnageFilter;
-}): ICatalogFilterResult {
-  const selectedIds = new Set(selectedUnits.map((unit) => unit.unitId));
-  const query = searchQuery.trim().toLowerCase();
-
-  const matches = catalog
-    .filter((entry) => isSkirmishFamily(entry.family))
-    .filter(
-      (entry) => !selectedIds.has(formatUnitReference(entry.id, entry.family)),
-    )
-    .filter((entry) => matchesSearch(entry, query))
-    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter));
-  return {
-    entries: matches.slice(0, CATALOG_RESULT_LIMIT),
-    total: matches.length,
-  };
-}
-
-export function CatalogPicker({
-  family,
-  setFamily,
-  side,
-  title,
-  searchQuery,
-  tonnageFilter,
-  isLoading,
-  loadError,
-  filteredCatalog,
-  remainingSlots,
-  isFull,
-  maxUnits,
-  setSearchQuery,
-  setTonnageFilter,
-  onAdd,
-}: {
+interface ICatalogControls {
   readonly family: UnitFamily;
   readonly setFamily: (family: UnitFamily) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
   readonly searchQuery: string;
   readonly tonnageFilter: TonnageFilter;
+  readonly setSearchQuery: (value: string) => void;
+  readonly setTonnageFilter: (value: TonnageFilter) => void;
+}
+
+export function CatalogPicker({
+  modelsOnly,
+  setModelsOnly,
+  setPage,
+  isLoading,
+  loadError,
+  filteredCatalog,
+  remainingSlots,
+  isFull,
+  maxUnits,
+  onAdd,
+  ...controls
+}: ICatalogControls & {
+  readonly modelsOnly: boolean;
+  readonly setModelsOnly: (value: boolean) => void;
+  readonly setPage: (value: number) => void;
   readonly isLoading: boolean;
   readonly loadError: string | null;
   readonly filteredCatalog: ICatalogFilterResult;
   readonly remainingSlots: number;
   readonly isFull: boolean;
   readonly maxUnits: number;
-  readonly setSearchQuery: (value: string) => void;
-  readonly setTonnageFilter: (value: TonnageFilter) => void;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
+  const { family, side, title } = controls;
   if (isFull) {
     return <RosterFullMessage side={side} maxUnits={maxUnits} />;
   }
 
   return (
     <div className="border-border-theme-subtle border-t pt-4">
-      <CatalogControls
-        family={family}
-        setFamily={setFamily}
-        side={side}
-        title={title}
-        searchQuery={searchQuery}
-        tonnageFilter={tonnageFilter}
-        setSearchQuery={setSearchQuery}
-        setTonnageFilter={setTonnageFilter}
-      />
+      <CatalogControls {...controls} />
+      {family === 'battlemechs' && (
+        <label className="text-text-theme-secondary mb-2 flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="accent-accent size-4"
+            checked={modelsOnly}
+            onChange={(event) => setModelsOnly(event.currentTarget.checked)}
+          />
+          3D models only
+        </label>
+      )}
       <CatalogResults
+        setPage={modelsOnly && family === 'battlemechs' ? setPage : undefined}
         side={side}
         title={title}
         isLoading={isLoading}
@@ -219,22 +167,13 @@ function CatalogControls({
   tonnageFilter,
   setSearchQuery,
   setTonnageFilter,
-}: {
-  readonly family: UnitFamily;
-  readonly setFamily: (family: UnitFamily) => void;
-  readonly side: 'player' | 'opponent';
-  readonly title: string;
-  readonly searchQuery: string;
-  readonly tonnageFilter: TonnageFilter;
-  readonly setSearchQuery: (value: string) => void;
-  readonly setTonnageFilter: (value: TonnageFilter) => void;
-}): React.ReactElement {
+}: ICatalogControls): React.ReactElement {
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
       <select
         value={family}
         aria-label={`Unit family for ${title}`}
-        className="bg-surface-theme text-text-theme-primary border-border-theme min-h-11 rounded border px-2 py-1 text-sm"
+        className="bg-surface-theme border-border-theme text-text-theme-primary min-h-11 rounded border px-2 py-1 text-sm"
         onChange={(event) => {
           const value = event.target.value;
           if (isUnitFamily(value) && isSkirmishFamily(value)) setFamily(value);
@@ -255,7 +194,7 @@ function CatalogControls({
         placeholder="Search by chassis or variant"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
-        className="bg-surface-theme text-text-theme-primary border-border-theme rounded border px-2 py-1 text-sm"
+        className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
         data-testid={`${side}-search-input`}
         aria-label={`Search units for ${title}`}
       />
@@ -264,7 +203,7 @@ function CatalogControls({
         onChange={(event) =>
           setTonnageFilter(event.target.value as TonnageFilter)
         }
-        className="bg-surface-theme text-text-theme-primary border-border-theme rounded border px-2 py-1 text-sm"
+        className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
         data-testid={`${side}-tonnage-filter`}
         aria-label={`Filter by weight class for ${title}`}
       >
@@ -287,7 +226,9 @@ function CatalogControls({
   );
 }
 
-function CatalogResults({
+export function CatalogResults({
+  disabled,
+  setPage,
   side,
   title,
   isLoading,
@@ -296,14 +237,17 @@ function CatalogResults({
   remainingSlots,
   onAdd,
 }: {
+  readonly disabled?: boolean;
+  readonly setPage?: (value: number) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
   readonly isLoading: boolean;
   readonly loadError: string | null;
   readonly filteredCatalog: ICatalogFilterResult;
-  readonly remainingSlots: number;
+  readonly remainingSlots?: number;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
+  const choices = useMiniatureChoices();
   if (isLoading) {
     return <p className="text-text-theme-muted text-sm">Loading catalog…</p>;
   }
@@ -319,7 +263,8 @@ function CatalogResults({
     );
   }
 
-  const { entries, total } = filteredCatalog;
+  const { entries, total, page } = filteredCatalog;
+  const start = page * CATALOG_RESULT_LIMIT;
   if (entries.length === 0) {
     return (
       <p
@@ -333,25 +278,57 @@ function CatalogResults({
 
   return (
     <>
-      {total > entries.length && (
-        <p
-          className="text-text-theme-muted mb-2 text-xs"
-          data-testid={`${side}-catalog-truncated`}
-        >
-          Showing first {entries.length} of {total} matching units. Refine the
-          search or weight filter to see the rest.
-        </p>
-      )}
+      {total > entries.length &&
+        (setPage ? (
+          <div className="text-text-theme-secondary mb-2 flex items-center justify-between gap-2 text-xs">
+            <button
+              type="button"
+              className="min-h-11 px-2 disabled:opacity-40"
+              disabled={!page}
+              aria-label={'Previous units for ' + title}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </button>
+            <span aria-live="polite">
+              {start + 1}–{start + entries.length} of {total} units
+            </span>
+            <button
+              type="button"
+              className="min-h-11 px-2 disabled:opacity-40"
+              disabled={start + entries.length >= total}
+              aria-label={'Next units for ' + title}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
+          </div>
+        ) : (
+          <p
+            className="text-text-theme-muted mb-2 text-xs"
+            data-testid={`${side}-catalog-truncated`}
+          >
+            Showing first {entries.length} of {total} matching units. Refine the
+            search or weight filter to see the rest.
+          </p>
+        ))}
       <ul
+        key={page}
         className="max-h-64 space-y-1 overflow-y-auto"
         data-testid={`${side}-catalog-list`}
-        aria-label={`${title} available units (${remainingSlots} slot(s) open)`}
+        aria-label={
+          remainingSlots === undefined
+            ? title + ' available units'
+            : `${title} available units (${remainingSlots} slot(s) open)`
+        }
       >
         {entries.map((entry) => (
           <CatalogUnitRow
             key={formatUnitReference(entry.id, entry.family)}
             side={side}
             entry={entry}
+            choice={choices.get(entry.id)}
+            disabled={disabled}
             onAdd={onAdd}
           />
         ))}
@@ -361,24 +338,34 @@ function CatalogResults({
 }
 
 function CatalogUnitRow({
+  choice,
+  disabled,
   side,
   entry,
   onAdd,
 }: {
   readonly side: 'player' | 'opponent';
   readonly entry: IUnitIndexEntry;
+  readonly choice?: string;
+  readonly disabled?: boolean;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
+  const available = bodyForRow(entry);
+  const asset = available && stockModel(entry.id, choice);
   return (
     <li>
       <button
         type="button"
+        disabled={disabled}
         onClick={() => onAdd(toSelection(entry))}
-        className="bg-surface-theme hover:bg-surface-raised border-border-theme-subtle flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
+        className="bg-surface-theme border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
         aria-label={`Add ${entry.chassis} ${entry.variant}`}
       >
-        <span>
+        {asset && (
+          <ModelThumbnail asset={asset} className="mr-2 size-12 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1">
           <span className="text-text-theme-primary font-medium">
             {entry.chassis} {entry.variant}
           </span>
@@ -387,7 +374,14 @@ function CatalogUnitRow({
             {entry.bv ? ` · ${entry.bv.toLocaleString()} BV` : ''}
           </span>
         </span>
-        <span className="text-text-theme-muted text-xs">Add</span>
+        <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">
+          {available && (
+            <span className="rounded border border-cyan-400/30 px-1 py-0.5 text-cyan-400">
+              3D
+            </span>
+          )}
+          Add
+        </span>
       </button>
     </li>
   );
@@ -407,14 +401,5 @@ function RosterFullMessage({
     >
       Roster full ({maxUnits} of {maxUnits}). Remove a unit to swap.
     </p>
-  );
-}
-
-function matchesSearch(entry: IUnitIndexEntry, query: string): boolean {
-  if (!query) return true;
-  return (
-    entry.name.toLowerCase().includes(query) ||
-    entry.chassis.toLowerCase().includes(query) ||
-    entry.variant.toLowerCase().includes(query)
   );
 }

@@ -26,6 +26,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
+import { withBattleMiniatures } from './battleMiniatures/BattleMiniatures';
 import { BattleView3D } from './BattleView3D';
 import {
   BattleAimLine,
@@ -77,6 +78,7 @@ export function GameplayMapPanel({
   movementRange,
   activeTargetId,
   unitWeapons,
+  miniatureRoster,
   selectedWeaponIds,
   playerSide,
   highlightPath,
@@ -413,5 +415,5 @@ export function GameplayMapPanel({
       </div>
     </ShellSlot>
   );
-  return board;
+  return withBattleMiniatures(board, session.id, mapTokens, miniatureRoster);
 }

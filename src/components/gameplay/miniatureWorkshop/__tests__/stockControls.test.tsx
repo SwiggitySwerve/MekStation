@@ -1,0 +1,229 @@
+/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+
+import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+
+import type { IMiniatureLoadout, IMiniatureMount } from '../loadout/types';
+
+import { workshopItems } from '../catalog';
+import { ModelComparison } from '../ModelComparison';
+
+jest.mock('../Sculpt', () => ({
+  Sculpt: (props: {
+    current?: boolean;
+    silhouette?: boolean;
+    mapScale?: number;
+    loadout?: IMiniatureLoadout;
+  }) => (
+    <svg
+      data-sculpt={props.current ? 'current' : 'candidate'}
+      data-map={props.mapScale ? 'map' : 'stage'}
+      data-loadout={props.loadout ? JSON.stringify(props.loadout) : ''}
+    />
+  ),
+}));
+
+const [marauder] = workshopItems(
+  workshopEntries().filter(
+    (entry) => entry.chassis === 'Marauder' && entry.tonnage === 75,
+  ),
+);
+
+const mounts: Record<string, readonly IMiniatureMount[]> = {
+  'marauder-mad-3r': [
+    {
+      instanceId: 'mount:Left Arm:ppc:0',
+      equipmentId: 'ppc',
+      name: 'PPC',
+      location: MechLocation.LEFT_ARM,
+    },
+    {
+      instanceId: 'mount:Right Torso:ac-5:0',
+      equipmentId: 'ac-5',
+      name: 'AC/5',
+      location: MechLocation.RIGHT_TORSO,
+      isRearMounted: true,
+    },
+    {
+      instanceId: 'mount:Center Torso:ecm:0',
+      equipmentId: 'guardian-ecm',
+      name: 'Guardian ECM Suite',
+      location: MechLocation.CENTER_TORSO,
+      category: EquipmentCategory.ELECTRONICS,
+    },
+  ],
+  'marauder-mad-3d': [
+    {
+      instanceId: 'mount:Right Torso:large-laser:0',
+      equipmentId: 'large-laser',
+      name: 'Large Laser',
+      location: MechLocation.RIGHT_TORSO,
+    },
+  ],
+};
+
+const loadouts = (map = 'stage') =>
+  [
+    ...document.querySelectorAll(
+      `svg[data-sculpt="candidate"][data-map="${map}"]`,
+    ),
+  ].map((svg) => {
+    const raw = svg.getAttribute('data-loadout');
+    return raw ? (JSON.parse(raw) as IMiniatureLoadout) : undefined;
+  });
+const ids = (loadout?: IMiniatureLoadout) =>
+  loadout?.equipment.map((mount) => mount.instanceId);
+
+function setup(load = jest.fn(async (id: string) => mounts[id] ?? [])) {
+  const onVariant = jest.fn();
+  const view = render(
+    <ModelComparison
+      item={marauder}
+      variantId="marauder-mad-3r"
+      onVariant={onVariant}
+      loadStock={load}
+    />,
+  );
+  return { load, onVariant, ...view };
+}
+
+describe('workshop stock controls', () => {
+  it('lists every stock design of the body by exact id', async () => {
+    setup();
+    await screen.findByText(/3 stock items/);
+    const select = screen.getByRole('combobox', { name: 'Stock variant' });
+    const options = within(select).getAllByRole(
+      'option',
+    ) as HTMLOptionElement[];
+    expect(options.map((o) => o.value).sort()).toEqual(
+      [...marauder.variantIds!].sort(),
+    );
+    expect(select).toHaveValue('marauder-mad-3r');
+    expect(
+      screen.getByRole('heading', { level: 2 }).parentElement,
+    ).toHaveTextContent('MAD-3R');
+  });
+
+  it('gives the workshop and map-size samples the same loadout, at 4× by default', async () => {
+    const { load } = setup();
+    await act(async () => undefined);
+    expect(load).toHaveBeenCalledWith('marauder-mad-3r');
+    const [workshop] = loadouts();
+    expect(ids(workshop)).toEqual(
+      mounts['marauder-mad-3r'].map((m) => m.instanceId),
+    );
+    expect(workshop?.detail).toBe(4);
+    expect(
+      document.querySelector('svg[data-sculpt="current"]'),
+    ).toHaveAttribute('data-loadout', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Silhouette' }));
+    const samples = loadouts('map');
+    expect(samples).toHaveLength(2);
+    samples.forEach((sample) => expect(sample).toEqual(loadouts()[0]));
+    fireEvent.click(screen.getByRole('radio', { name: '2× voxel detail' }));
+    expect(
+      screen.getByRole('radio', { name: '2× voxel detail' }),
+    ).toBeChecked();
+    expect([...loadouts(), ...loadouts('map')].map((l) => l?.detail)).toEqual([
+      2, 2, 2,
+    ]);
+  });
+
+  it('names each item with its location and highlights the chosen one', async () => {
+    setup();
+    await act(async () => undefined);
+    fireEvent.click(screen.getByText(/3 stock items · 1 internal/));
+    const list = screen.getByRole('list', { name: 'Stock equipment' });
+    expect(
+      within(list).getByRole('button', { name: /AC\/5.*Right Torso · Rear/ }),
+    ).toBeVisible();
+    const ppc = within(list).getByRole('button', { name: /PPC.*Left Arm/ });
+    fireEvent.click(ppc);
+    expect(ppc).toHaveAttribute('aria-pressed', 'true');
+    expect(loadouts()[0]?.selectedInstanceId).toBe('mount:Left Arm:ppc:0');
+    expect(loadouts()[0]?.showInternals).toBe(false);
+    fireEvent.click(ppc);
+    expect(loadouts()[0]?.selectedInstanceId).toBeUndefined();
+  });
+
+  it('opens the internals to show an internal item that is chosen', async () => {
+    setup();
+    await act(async () => undefined);
+    fireEvent.click(screen.getByText(/3 stock items/));
+    const internals = screen.getByRole('button', { name: 'Internals' });
+    expect(internals).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(
+      screen.getByRole('button', { name: /Guardian ECM Suite.*Internal/ }),
+    );
+    expect(internals).toHaveAttribute('aria-pressed', 'true');
+    expect(loadouts()[0]).toMatchObject({
+      showInternals: true,
+      selectedInstanceId: 'mount:Center Torso:ecm:0',
+    });
+  });
+
+  it('reports a design choice and never shows the previous parts while the next loads', async () => {
+    const pending = new Map<
+      string,
+      (value: readonly IMiniatureMount[]) => void
+    >();
+    const load = jest.fn(
+      (id: string) =>
+        new Promise<readonly IMiniatureMount[]>((resolve) =>
+          pending.set(id, resolve),
+        ),
+    );
+    const { onVariant, rerender } = setup(load);
+    await act(async () =>
+      pending.get('marauder-mad-3r')!(mounts['marauder-mad-3r']),
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Stock variant' }), {
+      target: { value: 'marauder-mad-3d' },
+    });
+    expect(onVariant).toHaveBeenCalledWith('marauder-mad-3d');
+    rerender(
+      <ModelComparison
+        item={marauder}
+        variantId="marauder-mad-3d"
+        onVariant={onVariant}
+        loadStock={load}
+      />,
+    );
+    expect(ids(loadouts()[0])).toEqual([]);
+    expect(screen.getByText(/Loading stock equipment/)).toHaveAttribute(
+      'role',
+      'status',
+    );
+    await act(async () =>
+      pending.get('marauder-mad-3d')!(mounts['marauder-mad-3d']),
+    );
+    expect(ids(loadouts()[0])).toEqual(['mount:Right Torso:large-laser:0']);
+  });
+
+  it('keeps a failed design bare and retries it', async () => {
+    const load = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(async (id: string) => mounts[id]);
+    setup(load);
+    await act(async () => undefined);
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(ids(loadouts()[0])).toEqual([]);
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' })),
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(ids(loadouts()[0])).toHaveLength(3);
+  });
+
+  it('labels the model as an interpretation of the stock record', async () => {
+    setup();
+    await act(async () => undefined);
+    expect(
+      screen.getByRole('region', { name: 'Model comparison' }),
+    ).toHaveTextContent(/interpretation.*stock record.*Not official art/);
+  });
+});

@@ -38,6 +38,11 @@ import { getTabForCategory } from '@/utils/validation/validationNavigation';
 import { CustomizerToolbarContext } from './CustomizerToolbarContext';
 import workbenchStyles from './CustomizerWorkbench.module.css';
 import { CustomizerWorkspaceControls } from './CustomizerWorkspaceControls';
+import {
+  MiniatureToggle,
+  MiniatureWorkspaceSplit,
+  useMiniaturePanelOpen,
+} from './miniature/MiniatureInspector';
 import { RecordSheetPreviewValidationBanner } from './preview/RecordSheetPreviewValidationBanner';
 import { MechBuildContext } from './shared/MechBuildContext';
 import { customizerPanelId } from './tabs/customizerTabPanel';
@@ -63,6 +68,8 @@ export function UnitEditorWithRouting({
     'mekstation:customizer-wide-workspace',
     false,
   );
+
+  const [isModelOpen, toggleModel] = useMiniaturePanelOpen();
 
   const unitId = useUnitStore((s) => s.id);
   const configuration = useUnitStore((s) => s.configuration);
@@ -310,6 +317,7 @@ export function UnitEditorWithRouting({
               <ValidationSummary key={unitId} {...validationProps} />
             </div>
           )}
+          <MiniatureToggle open={isModelOpen} onToggle={toggleModel} />
           <CustomizerWorkspaceControls
             wide={isWideWorkspace}
             onOpenLoadout={requestLoadout}
@@ -352,20 +360,25 @@ export function UnitEditorWithRouting({
                 }
               />
             )}
-            <div
-              className={`${workbenchStyles.workspaceScroll} min-h-0 min-w-0 flex-1 overflow-auto`}
-              data-testid="customizer-workspace"
+            <MiniatureWorkspaceSplit
+              open={isModelOpen}
+              selectedEquipmentId={selectedEquipmentId}
             >
-              <MechBuildContext.Provider value={build}>
-                <UnitEditorWithRoutingTabContent
-                  activeTabId={activeTabId}
-                  selectedEquipmentId={selectedEquipmentId}
-                  onSelectEquipment={handleSelectEquipment}
-                  onNavigate={handleTabChange}
-                  workbench
-                />
-              </MechBuildContext.Provider>
-            </div>
+              <div
+                className={`${workbenchStyles.workspaceScroll} min-h-0 min-w-0 flex-1 overflow-auto`}
+                data-testid="customizer-workspace"
+              >
+                <MechBuildContext.Provider value={build}>
+                  <UnitEditorWithRoutingTabContent
+                    activeTabId={activeTabId}
+                    selectedEquipmentId={selectedEquipmentId}
+                    onSelectEquipment={handleSelectEquipment}
+                    onNavigate={handleTabChange}
+                    workbench
+                  />
+                </MechBuildContext.Provider>
+              </div>
+            </MiniatureWorkspaceSplit>
           </div>
           <ErrorBoundary componentName="ResponsiveLoadoutTray">
             <ResponsiveLoadoutTray

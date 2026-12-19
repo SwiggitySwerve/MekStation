@@ -65,10 +65,10 @@ jest.mock('next/router', () => ({
   },
 }));
 
-// Mock next/image
+// Next consumes unoptimized before rendering the native image.
 jest.mock('next/image', () => ({
   __esModule: true,
-  default: (props) => {
+  default: ({ unoptimized: _unoptimized, ...props }) => {
     // eslint-disable-next-line jsx-a11y/alt-text
     return <img {...props} />;
   },

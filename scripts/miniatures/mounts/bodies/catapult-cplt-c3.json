@@ -1,0 +1,253 @@
+{
+  "connectionVersion": 1,
+  "body": {
+    "id": "catapult-cplt-c3",
+    "revision": 1,
+    "family": "battlemech",
+    "referenceId": "catapult-cplt-c1",
+    "configuration": "biped",
+    "tonnage": 65,
+    "source": {
+      "modelId": "catapult-cplt-c3",
+      "sha256": "36a17c61efb1546e116453306108b55c6480003257040a45d72429ae805990a1",
+      "shells": 72,
+      "triangles": 59904,
+      "forward": "+x"
+    },
+    "licenseName": "CC BY-NC-SA 4.0",
+    "assetPrefix": "mount-catapult-c3",
+    "packOrder": 3,
+    "targetTriangles": {
+      "board": 9400,
+      "studio": 43200
+    },
+    "remove": [],
+    "supports": [
+      {
+        "shell": 0,
+        "triangles": 2272,
+        "label": "Torso hull"
+      },
+      {
+        "shell": 1,
+        "triangles": 176,
+        "label": "Centre torso left laser housing"
+      },
+      {
+        "shell": 2,
+        "triangles": 176,
+        "label": "Centre torso right laser housing"
+      },
+      {
+        "shell": 3,
+        "triangles": 176,
+        "label": "Right torso laser housing"
+      },
+      {
+        "shell": 4,
+        "triangles": 176,
+        "label": "Left torso laser housing"
+      }
+    ],
+    "prepared": {
+      "board": "6503e316a96c3545b3c06970e94a4be3a6305fcf934c6737839c322c3b82803b",
+      "studio": "7b87c939235dae973dea59afd424ddb5877144910266a08ecec1e4b2ebb46d73"
+    },
+    "baked": [
+      {
+        "id": "arrow-iv",
+        "location": "Right Torso",
+        "weapon": "Arrow IV Launcher",
+        "shells": [
+          {
+            "shell": 57,
+            "triangles": 5816,
+            "label": "Arrow IV face in the right pod (the artist places it there; the record lists Right Torso)"
+          }
+        ]
+      }
+    ]
+  },
+  "seats": [
+    {
+      "id": "left-torso-laser",
+      "label": "Left torso laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Left Torso",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [6.052, 5.6, 31],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [-5.65286648498116, 13.43163356555464, 27.744042339696936],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7267971194975777
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 4,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 53,
+          "triangles": 630,
+          "label": "Left Torso laser lens"
+        }
+      ]
+    },
+    {
+      "id": "right-torso-laser",
+      "label": "Right torso laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Right Torso",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [6.052, -5.6, 31],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [5.65286648498116, 13.43163356555464, 27.744042339696936],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7267971194975777
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 3,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 54,
+          "triangles": 630,
+          "label": "Right Torso laser lens"
+        }
+      ]
+    },
+    {
+      "id": "center-torso-left-laser",
+      "label": "Centre torso (model left) laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Center Torso",
+      "side": "center",
+      "facing": "front",
+      "source": {
+        "point": [10.552, 3.1, 29],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [-3.129265375614571, 17.9741155624145, 25.725161452203665],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7267971194975777
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 1,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 56,
+          "triangles": 630,
+          "label": "Center Torso laser lens"
+        }
+      ]
+    },
+    {
+      "id": "center-torso-right-laser",
+      "label": "Centre torso (model right) laser. The artist housing stays as the collar; only its lens comes off. The breech sits inside the housing box and the barrel leaves through the housing face.",
+      "parent": "upper",
+      "location": "Center Torso",
+      "side": "center",
+      "facing": "front",
+      "source": {
+        "point": [10.552, -3.1, 29],
+        "pitch": 0,
+        "roll": 90,
+        "scale": 0.72
+      },
+      "rest": {
+        "origin": [3.129265375614571, 17.9741155624145, 25.725161452203665],
+        "forward": [0, 1, 0],
+        "up": [1, 0, 6.123233995736766e-17],
+        "scale": 0.7267971194975777
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 2,
+      "fixtures": [],
+      "allowed": ["laser.er.s2"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 55,
+          "triangles": 630,
+          "label": "Center Torso laser lens"
+        }
+      ]
+    }
+  ],
+  "carriers": [],
+  "assemblies": [
+    {
+      "id": "cplt-c5",
+      "revision": 1,
+      "stockId": "catapult-cplt-c5",
+      "occupants": [
+        {
+          "seat": "left-torso-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5-er-medium-laser-1"]
+        },
+        {
+          "seat": "right-torso-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5-er-medium-laser-2"]
+        },
+        {
+          "seat": "center-torso-left-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5-er-medium-laser-3"]
+        },
+        {
+          "seat": "center-torso-right-laser",
+          "module": "laser.er.s2",
+          "mountIds": ["catapult-cplt-c5-er-medium-laser-4"]
+        }
+      ],
+      "retained": ["catapult-cplt-c5-arrow-iv-1"]
+    }
+  ],
+  "approvals": []
+}

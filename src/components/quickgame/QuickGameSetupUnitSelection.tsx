@@ -1,7 +1,9 @@
+/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { useEffect, useRef, useState } from 'react';
 
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
+import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
@@ -15,7 +17,8 @@ import {
 } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
 
-import { DEMO_UNITS } from './quickGameSetup.helpers';
+import { QuickGameModels } from './QuickGameModels';
+import { DEMO_UNITS, loadQuickGameStockDesign } from './quickGameSetup.helpers';
 
 export function UnitSelectionStep(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
@@ -25,19 +28,23 @@ export function UnitSelectionStep(): React.ReactElement {
     (state) => state.updateUnitSkills,
   );
   const nextStep = useQuickGameSelector((state) => state.nextStep);
-  const [savedDesignError, setSavedDesignError] = useState<string | null>(null);
-  const [addingSavedDesign, setAddingSavedDesign] = useState(false);
+  const [browse, setBrowse] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [pending, setPending] = useState<'saved' | 'stock'>();
   const pendingRequest = useRef<symbol | null>(null);
 
   useEffect(() => {
-    setAddingSavedDesign(false);
-    setSavedDesignError(null);
+    setPending(undefined);
+    setLoadError(null);
     return () => {
       pendingRequest.current = null;
     };
   }, [game?.id, game?.step]);
 
-  const handleAddSavedDesign = async (id: string): Promise<void> => {
+  const handleAddDesign = async (
+    id: string,
+    kind: 'saved' | 'stock',
+  ): Promise<void> => {
     const currentGame = useQuickGameStore.getState().game;
     if (
       pendingRequest.current ||
@@ -56,23 +63,23 @@ export function UnitSelectionStep(): React.ReactElement {
         activeGame.step === QuickGameStep.SelectUnits
       );
     };
-    setAddingSavedDesign(true);
-    setSavedDesignError(null);
+    setPending(kind);
+    setLoadError(null);
     try {
-      const unit = await loadQuickGameSavedDesign(id);
+      const unit = await (kind === 'stock'
+        ? loadQuickGameStockDesign(id)
+        : loadQuickGameSavedDesign(id));
       if (isCurrentRequest()) addUnit(unit);
     } catch (error) {
       if (isCurrentRequest()) {
-        setSavedDesignError(
-          error instanceof Error
-            ? error.message
-            : 'Unable to load saved design.',
+        setLoadError(
+          error instanceof Error ? error.message : 'Unable to load design.',
         );
       }
     } finally {
       if (isCurrentRequest()) {
         pendingRequest.current = null;
-        setAddingSavedDesign(false);
+        setPending(undefined);
       }
     }
   };
@@ -120,9 +127,9 @@ export function UnitSelectionStep(): React.ReactElement {
               {playerUnits.map((unit) => (
                 <div
                   key={unit.instanceId}
-                  className="bg-surface-base flex items-center justify-between rounded-lg p-3"
+                  className="bg-surface-base flex flex-wrap items-center justify-between gap-2 rounded-lg p-3"
                 >
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-[1_1_12rem]">
                     <p className="text-text-theme-primary font-medium">
                       {unit.name}
                     </p>
@@ -136,6 +143,7 @@ export function UnitSelectionStep(): React.ReactElement {
                   </div>
                   <div className="flex items-center gap-2">
                     <select
+                      aria-label={'Pilot skill for ' + unit.name}
                       value={`${unit.gunnery}/${unit.piloting}`}
                       onChange={(e) => {
                         const [g, p] = e.target.value.split('/').map(Number);
@@ -168,6 +176,12 @@ export function UnitSelectionStep(): React.ReactElement {
                       </SvgIcon>
                     </button>
                   </div>
+                  <AppearanceSelect
+                    designId={unit.sourceUnitId}
+                    tonnage={unit.tonnage}
+                    preview
+                    label={'Battle miniature for ' + unit.name}
+                  />
                 </div>
               ))}
             </div>
@@ -177,47 +191,75 @@ export function UnitSelectionStep(): React.ReactElement {
 
       <Card className="mb-6">
         <div className="border-border-theme border-b p-4">
-          <h3 className="text-text-theme-primary font-medium">
-            Available Units
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-text-theme-primary font-medium">
+              {browse ? 'Units with 3D models' : 'Available Units'}
+            </h3>
+            <button
+              type="button"
+              className="border-border-theme text-accent min-h-11 rounded-lg border px-3 text-sm"
+              onClick={() => setBrowse(!browse)}
+            >
+              {browse ? 'Show starter units' : 'Browse 3D models'}
+            </button>
+          </div>
           <p className="text-text-theme-muted mt-1 text-xs">
-            Select units to add to your force (demo units shown)
+            {browse
+              ? 'Select a design, then choose its appearance in Your Force. The model never changes its equipment.'
+              : 'Select a starter unit or browse the catalog.'}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
-          {DEMO_UNITS.map((unit) => (
-            <button
-              key={unit.sourceUnitId}
-              onClick={() => handleAddUnit(unit)}
-              className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
-            >
-              <div>
-                <p className="text-text-theme-primary text-sm font-medium">
-                  {unit.name}
-                </p>
-                <div className="text-text-theme-muted mt-1 flex items-center gap-3 text-xs">
-                  <span>{unit.tonnage}t</span>
-                  <span>{unit.bv.toLocaleString()} BV</span>
-                </div>
-              </div>
-              <SvgIcon
-                size="control"
-                className="h-5 w-5 text-cyan-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+        {browse ? (
+          <QuickGameModels
+            onAdd={(id) => void handleAddDesign(id, 'stock')}
+            pending={!!pending}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
+            {DEMO_UNITS.map((unit) => (
+              <button
+                key={unit.sourceUnitId}
+                onClick={() => handleAddUnit(unit)}
+                className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </SvgIcon>
-            </button>
-          ))}
-        </div>
+                <div>
+                  <p className="text-text-theme-primary text-sm font-medium">
+                    {unit.name}
+                  </p>
+                  <div className="text-text-theme-muted mt-1 flex items-center gap-3 text-xs">
+                    <span>{unit.tonnage}t</span>
+                    <span>{unit.bv.toLocaleString()} BV</span>
+                  </div>
+                </div>
+                <SvgIcon
+                  size="control"
+                  className="h-5 w-5 text-cyan-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 4v16m8-8H4"
+                  />
+                </SvgIcon>
+              </button>
+            ))}
+          </div>
+        )}
+        {pending === 'stock' && (
+          <p className="p-3" role="status">
+            Loading stock design…
+          </p>
+        )}
+        {loadError && (
+          <p className="p-3" role="alert">
+            {loadError}
+          </p>
+        )}
       </Card>
 
       <Card className="mb-6 p-4">
@@ -226,10 +268,11 @@ export function UnitSelectionStep(): React.ReactElement {
         </p>
         <SavedDesignPicker
           loadSavedDesignIndex={listQuickGameSavedDesigns}
-          onAdd={(_name, _tonnage, id) => void handleAddSavedDesign(id)}
+          onAdd={(_name, _tonnage, id) => void handleAddDesign(id, 'saved')}
         />
-        {addingSavedDesign && <p role="status">Loading saved construction…</p>}
-        {savedDesignError && <p role="alert">{savedDesignError}</p>}
+        {pending === 'saved' && (
+          <p role="status">Loading saved construction…</p>
+        )}
       </Card>
 
       <div className="flex justify-end">
@@ -238,7 +281,7 @@ export function UnitSelectionStep(): React.ReactElement {
           onClick={() => {
             if (!pendingRequest.current) nextStep();
           }}
-          disabled={playerUnits.length === 0 || addingSavedDesign}
+          disabled={playerUnits.length === 0 || !!pending}
           data-testid="next-step-btn"
         >
           Continue to Configuration

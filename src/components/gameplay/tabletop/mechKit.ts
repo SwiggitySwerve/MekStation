@@ -427,7 +427,18 @@ export function buildMechModel(input: IMechModelInput): readonly IMechPart[] {
   } else {
     parts = buildBiped(input);
   }
-  const s = input.scale;
+  return scaleMechParts(parts, input.scale);
+}
+
+/**
+ * Uniform scale about the model origin, the centre of the base on the
+ * ground. Tilts are angles and stay unchanged. Extra fields such as mounts
+ * and the upper/lower group are carried over untouched.
+ */
+export function scaleMechParts<T extends IMechPart>(
+  parts: readonly T[],
+  s: number,
+): T[] {
   return parts.map((p) => ({
     ...p,
     center: [p.center[0] * s, p.center[1] * s, p.center[2] * s] as Vec3,

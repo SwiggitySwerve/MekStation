@@ -11,6 +11,7 @@ import type {
   IQuickGameUnitRequest,
 } from '@/types/quickgame';
 
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   listQuickGameSavedDesigns,
   loadQuickGameSavedDesign,
@@ -211,6 +212,53 @@ it('retries a failed catalog and shows no saved choices when none qualify', asyn
   expect(
     screen.queryByRole('button', { name: /Add saved design/ }),
   ).not.toBeInTheDocument();
+});
+
+/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+it('loads stock model choices on demand, uses the catalog id and permits local appearance selection on the roster', async () => {
+  const service = getCanonicalUnitService();
+  const index = jest.spyOn(service, 'getIndex').mockResolvedValue([]);
+  mockState.game = {
+    ...mockState.game!,
+    playerForce: {
+      ...mockState.game!.playerForce,
+      units: [
+        createQuickGameUnit({
+          ...request,
+          sourceUnitId: 'marauder-mad-3d',
+          chassis: 'Marauder',
+          name: 'Marauder MAD-3D',
+          variant: 'MAD-3D',
+          tonnage: 75,
+        }),
+      ],
+    },
+  };
+  try {
+    await renderSelection();
+    expect(index).not.toHaveBeenCalled();
+    const appearance = screen.getByRole('combobox', {
+      name: 'Battle miniature for Marauder MAD-3D',
+    });
+    fireEvent.change(appearance, { target: { value: 'marauder-leaning' } });
+    expect(appearance).toHaveValue('marauder-leaning');
+    expect(mockAddUnit).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Browse 3D models' })),
+    );
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('searchbox', { name: 'Search 3D units' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('No units match the current filter.'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show starter units' }));
+    expect(screen.getByRole('button', { name: /Atlas AS7-D/ })).toBeVisible();
+  } finally {
+    index.mockRestore();
+    localStorage.clear();
+  }
 });
 
 it('surfaces a stale or invalid saved construction without adding a substitute', async () => {
