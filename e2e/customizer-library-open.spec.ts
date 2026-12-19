@@ -1293,9 +1293,12 @@ test.describe('library persistence and printing', () => {
     page: Page,
     chassis: string,
     model: string,
-    saved = false,
-    keyboard = false,
+    {
+      savedId,
+      keyboard = false,
+    }: { savedId?: string; keyboard?: boolean } = {},
   ) {
+    const saved = savedId !== undefined;
     await activate(
       page,
       page.getByRole('button', {
@@ -1325,11 +1328,28 @@ test.describe('library persistence and printing', () => {
     const row = libraryRow(page, dialog, { chassis, model });
     await expect(row).toHaveCount(1);
     await activate(page, row, keyboard);
-    await activate(
-      page,
-      dialog.getByRole('button', { name: 'Load Unit', exact: true }),
-      keyboard,
-    );
+    const load = dialog.getByRole('button', { name: 'Load Unit', exact: true });
+    await expect(load).toBeEnabled();
+    // Loading the catalog and selecting a row can outlast the response
+    // timeout. Only Load Unit requests the saved copy.
+    const [response] = await Promise.all([
+      saved
+        ? page.waitForResponse(
+            (r) =>
+              r.request().method() === 'GET' &&
+              r
+                .url()
+                .endsWith(`/api/units/custom/${encodeURIComponent(savedId)}`),
+          )
+        : undefined,
+      activate(page, load, keyboard),
+    ]);
+    if (response) {
+      expect(
+        response.ok(),
+        `Load Unit returned HTTP ${response.status()}`,
+      ).toBe(true);
+    }
     await expect(dialog).toBeHidden();
   }
 
@@ -1724,13 +1744,7 @@ test.describe('library persistence and printing', () => {
             });
             await expect(close).toBeVisible();
             await close.click();
-            const fetch = page.waitForResponse(
-              (r) =>
-                r.url().endsWith('/api/units/custom/' + savedId) &&
-                r.request().method() === 'GET',
-            );
-            await library(page, name, model, true);
-            expect((await fetch).ok()).toBe(true);
+            await library(page, name, model, { savedId });
             await inspectSections(false);
             await move('Preview');
             if (viewport.width < 640) {
@@ -1910,7 +1924,7 @@ test.describe('library persistence and printing', () => {
           let savedId: string | undefined;
           try {
             await page.goto('/customizer');
-            await library(page, unit.chassis, unit.model, false, keyboard);
+            await library(page, unit.chassis, unit.model, { keyboard });
             await expect(figure(page, unit)).toContainText(String(unit.total));
             await section(page, unit.section, keyboard);
             if (unit.family === 'mech')
@@ -2027,15 +2041,7 @@ test.describe('library persistence and printing', () => {
               }),
               keyboard,
             );
-            // The keyboard path reaches Load Unit by Tab order, which outlasts the default wait.
-            const fetched = page.waitForResponse(
-              (r) =>
-                r.url().endsWith(`/api/units/custom/${savedId}`) &&
-                r.request().method() === 'GET',
-              { timeout: 60_000 },
-            );
-            await library(page, chassis, model, true, keyboard);
-            expect((await fetched).ok()).toBe(true);
+            await library(page, chassis, model, { savedId, keyboard });
             await section(page, unit.section, keyboard);
             if (unit.family === 'mech')
               await activate(
@@ -2416,14 +2422,7 @@ test.describe('library persistence and printing', () => {
             exact: true,
           })
           .click();
-        const fetched = page.waitForResponse(
-          (r) =>
-            r.url().endsWith(`/api/units/custom/${savedId}`) &&
-            r.request().method() === 'GET',
-          { timeout: 60_000 },
-        );
-        await library(page, chassis, 'Saved Armor', true);
-        expect((await fetched).ok()).toBe(true);
+        await library(page, chassis, 'Saved Armor', { savedId });
         await section(page, 'Armor');
         await expect(type).toHaveValue('18');
         await expect(weight).toHaveText(variant.mass);
@@ -2491,14 +2490,7 @@ test.describe('library persistence and printing', () => {
           exact: true,
         })
         .click();
-      const fetched = page.waitForResponse(
-        (r) =>
-          r.url().endsWith(`/api/units/custom/${savedId}`) &&
-          r.request().method() === 'GET',
-        { timeout: 60_000 },
-      );
-      await library(page, chassis, 'Saved Gun', true);
-      expect((await fetched).ok()).toBe(true);
+      await library(page, chassis, 'Saved Gun', { savedId });
       await section(page, 'Main Gun');
       await expect(page.getByLabel('Main Gun mount')).toBeChecked();
       await expect(slots).toHaveText('0 / 1');
@@ -2574,14 +2566,7 @@ test.describe('library persistence and printing', () => {
           exact: true,
         })
         .click();
-      const fetched = page.waitForResponse(
-        (r) =>
-          r.url().endsWith(`/api/units/custom/${savedId}`) &&
-          r.request().method() === 'GET',
-        { timeout: 60_000 },
-      );
-      await library(page, chassis, 'Saved Arm', true);
-      expect((await fetched).ok()).toBe(true);
+      await library(page, chassis, 'Saved Arm', { savedId });
       await section(page, 'Equipment');
       await expect(
         page
@@ -2647,14 +2632,7 @@ test.describe('library persistence and printing', () => {
           exact: true,
         })
         .click();
-      const fetched = page.waitForResponse(
-        (r) =>
-          r.url().endsWith(`/api/units/custom/${savedId}`) &&
-          r.request().method() === 'GET',
-        { timeout: 60_000 },
-      );
-      await library(page, chassis, 'Saved Jump', true);
-      expect((await fetched).ok()).toBe(true);
+      await library(page, chassis, 'Saved Jump', { savedId });
       await section(page, 'Structure');
       const reopened = page.getByLabel('Jump MP', { exact: true });
       await expect(reopened).toBeEnabled();
@@ -2726,14 +2704,7 @@ test.describe('library persistence and printing', () => {
           exact: true,
         })
         .click();
-      const fetched = page.waitForResponse(
-        (r) =>
-          r.url().endsWith(`/api/units/custom/${savedId}`) &&
-          r.request().method() === 'GET',
-        { timeout: 60_000 },
-      );
-      await library(page, chassis, 'Saved Mass', true);
-      expect((await fetched).ok()).toBe(true);
+      await library(page, chassis, 'Saved Mass', { savedId });
       await section(page, 'Structure');
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(tonnage(page)).toHaveValue('12');
