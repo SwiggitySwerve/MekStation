@@ -68,6 +68,8 @@ npm run miniatures:build -- --out "/path/to/staged/miniatures" "/path/to/local/p
 
 The last two commands need all pinned inputs. Pass files or directories. The converter recursively finds local STL files by SHA-256 and verifies them again at conversion. Filenames may differ from the recorded originals. It never downloads sources, extracts archives or executes artist code. The default destination is `public/miniatures`. Use `--check` to regenerate in memory and compare every byte without writing. A normal build prepares and reads back the complete result in a temporary sibling before replacing the destination. An unrelated or obsolete file prevents a replacement. Use a fresh output directory when retiring models and review the old files separately.
 
+The encoder converts each colour channel through a fixed table ([`srgbLinear.ts`](srgbLinear.ts)), not through `x ** 2.4`. Node 22 and Node 24 round that power differently for 33 of the 256 channel values, and the result is written into the GLB as text, so the formula gave each Node version its own file hashes. With the table the mount builder's `--check` passes under both. Keep the table.
+
 `miniatures:verify` reads every GLB through the game decoder and Three.js, checks the previews and digests, resolves the stock definitions, adapts their weapons and exercises both map views at six facings, two twists, prone and wrecked. It checks geometry and visibility of paint. Inspect distinctive shapes and variant labels visually as well. Run the two Playwright specs in [the browser checklist](../../e2e/TESTING_CHECKLIST.md) using the project runner.
 
 ### Check the arm mount pilot

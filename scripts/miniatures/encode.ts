@@ -14,15 +14,14 @@ import { sculptPalette } from '@/components/gameplay/tabletop/mechPalette';
 import { tabletopChannels } from '@/components/gameplay/tabletop/tabletopColor';
 import { GameSide } from '@/types/gameplay';
 
+import { linearChannel } from './srgbLinear';
+
 function material(name: M) {
   const metal = name === M.Frame || name === M.Weapon;
   const glow = name === M.Eye || name === M.Glint;
   const color = tabletopChannels(
     sculptPalette(GameSide.Player, false)[name],
-  ).map((channel) => {
-    const v = channel / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
+  ).map(linearChannel);
   return {
     name,
     pbrMetallicRoughness: {
