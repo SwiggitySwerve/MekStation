@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-11-18T18:57:42.218Z",
-  "baseCommit": "4f028a440ba166b03316f65df025d91416a0f8f5",
+  "mintedAt": "2026-12-19T19:59:20.541Z",
+  "baseCommit": "6d81093c40e022807631282fdcd8672894182545",
   "invariantSummary": {
     "battles": [
       {
@@ -17,20 +17,15 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 31,
-              "left_torso": 21,
-              "right_torso": 26,
-              "center_torso_rear": 5,
-              "right_torso_rear": 2
+              "center_torso": 36,
+              "left_torso": 26,
+              "right_torso": 26
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 23,
               "left_torso": 16,
-              "right_torso": 16,
-              "center_torso_rear": 23,
-              "left_torso_rear": 16,
-              "right_torso_rear": 16
+              "right_torso": 16
             }
           },
           {
@@ -40,9 +35,9 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 47,
-              "left_torso": 32,
-              "right_torso": 22,
+              "center_torso": 37,
+              "left_torso": 27,
+              "right_torso": 32,
               "center_torso_rear": 5
             },
             "internalsRemaining": {
@@ -50,7 +45,7 @@
               "center_torso": 31,
               "left_torso": 21,
               "right_torso": 21,
-              "right_torso_rear": 21,
+              "left_torso_rear": 21,
               "center_torso_rear": 31
             }
           }

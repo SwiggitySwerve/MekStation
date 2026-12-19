@@ -67,6 +67,8 @@ import {
   type EncounterPackPayload,
 } from '../src/lib/scenarioPacks/packSchemas';
 import { canonicalizePackPayload } from '../src/lib/scenarioPacks/packStamping';
+import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
+import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import {
   acceptFirstContractAction,
   createCampaignViaWizard,
@@ -366,52 +368,18 @@ const ADVANCES_TO_MID_BATTLE = PHASES_PER_ROUND + 2;
 /** Fixed seed mirroring the fresh-construction anchor's own fixture (`SEED = 1337`) — not load-bearing for the pack contract (design D7: matchlog packs assert seed-agnostic invariants only), just grounds the mint in the anchor's own recipe. */
 const COMBAT_MIDBATTLE_SEED = 1337;
 
-interface MintUnitGameState {
-  readonly side?: string;
-  readonly destroyed?: boolean;
-}
-interface MintGameSession {
-  readonly currentState?: {
-    readonly units?: Record<string, MintUnitGameState>;
-  };
-}
-interface MintInteractiveSession {
-  readonly advancePhase: () => void;
-  readonly getSession: () => MintGameSession;
-}
-interface MintGameplayState {
-  readonly interactiveSession?: MintInteractiveSession | null;
-}
-interface MintZustandStores {
-  readonly gameplay?: {
-    readonly getState: () => MintGameplayState;
-    readonly setState?: (partial: { session?: MintGameSession }) => void;
-  };
-}
-
 /**
  * Advances the just-launched production `InteractiveSession` by exactly
- * one phase, syncing the store's `session` snapshot so both the DOM and
- * subsequent reads observe the new state. Mirrors
+ * one phase (including the version-4 initiative order choice and explicit
+ * activation passes), syncing the store's `session` snapshot so both the DOM
+ * and subsequent reads observe the new state. Mirrors
  * `seam-fresh-construction-no-instant-defeat.spec.ts`'s
- * `advanceInteractiveSessionPhaseOnce` — duplicated locally (spec files
- * are never imported from) rather than exported from that anchor file.
+ * `advanceInteractiveSessionPhaseOnce`.
  */
 async function advanceMintedInteractiveSessionPhaseOnce(
   page: Page,
 ): Promise<void> {
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as { __ZUSTAND_STORES__?: MintZustandStores }
-    ).__ZUSTAND_STORES__;
-    const gameplay = stores?.gameplay;
-    const interactiveSession = gameplay?.getState().interactiveSession;
-    if (!gameplay || !interactiveSession) {
-      throw new Error('Interactive session not available on gameplay store');
-    }
-    interactiveSession.advancePhase();
-    gameplay.setState?.({ session: interactiveSession.getSession() });
-  });
+  await page.evaluate(makeAdvanceFixturePhase(), undefined);
 }
 
 /** Distinct per-instance unit identities under a `data-testid` prefix, counted by DISTINCT id suffix (mirrors the anchor's own `countDistinctTestIdSuffixes`). */
@@ -705,9 +673,7 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
   await expect(page.getByTestId('game-session')).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('tactical-turn-rail')).toBeVisible({
-    timeout: 20_000,
-  });
+  await openBattleRoster(page);
 
   const expectedUnitIdentities = selectedUnitCount * 2;
   await expect
@@ -716,6 +682,7 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
       message: 'waiting for every unit token to mount on the battle map',
     })
     .toBe(expectedUnitIdentities);
+  await closeBattleRoster(page);
 
   for (let advance = 0; advance < ADVANCES_TO_MID_BATTLE; advance += 1) {
     await advanceMintedInteractiveSessionPhaseOnce(page);
