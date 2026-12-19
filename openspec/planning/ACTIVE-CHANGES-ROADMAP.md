@@ -109,6 +109,14 @@ Checked against the working tree on 16 December 2026. Items marked **decision** 
 
 **Done when** each supported family shows the same facts and results throughout, with explicit errors for unsupported cases. Verify the campaign loop again after the UI changes.
 
+### Configurable weapon mounts for battle miniatures
+
+**State on 19 December 2026.** The [Miniature Workshop](../changes/add-miniature-workshop/proposal.md), [equipped previews](../changes/preview-equipped-miniatures/proposal.md), [battle miniatures](../changes/render-battle-miniatures/proposal.md) and [prepared weapon mounts](../changes/roll-out-prepared-weapon-mounts/proposal.md) go into one pull request. The gallery has 610 artist models over 173 bodies. The mount pack has 42 prepared mounts: Panther 19, Wasp 21 and Catapult 2. Mounts stay opt-in through the **Show Fitted Weapon Mounts** switch or **Use in Battle** on one design. The [19 December audit](../../docs/audits/2026-12-19-miniatures-ship.md) gives the state per body and design, and the [connection plan](miniature-weapon-mounts.md) records how mounts attach.
+
+**Model files leave git.** Git keeps the two manifests. `npm run miniatures:fetch` downloads the model files from the `pack-1` release of a separate repository, pinned in [`config/miniature-packs.json`](../../config/miniature-packs.json). Without the files the app still runs and battles use the built-in drawn models. Downloading the files from inside an installed app is a follow-up.
+
+**Next.** Catapult designs beyond its two pilots, the other bodies whose shared designs still show another design's weapons, the WSP-3S TAG, builder support for welded sculpts and two-part prints, browser checks of every mount in Tabletop and Orbit, and in-app download. The [rollout tasks](../changes/roll-out-prepared-weapon-mounts/tasks.md) track them.
+
 ## Shelved work
 
 The [previous program](2026-09-12-roadmap-completion/README.md), [ledger](2026-09-12-roadmap-completion/roadmap.json), [progress](2026-09-12-roadmap-completion/PROGRESS.md), [delivery notes](2026-09-12-roadmap-completion/DELIVERY.md), [worker policy](2026-09-12-roadmap-completion/WORKERS.md), [inventory](../../docs/audits/2026-09-12-customizer-spec-reconciliation/inventory-overview.md) and [historical index](2026-09-12-roadmap-completion/evidence/2026-06-30-roadmap-index.md) remain available for evidence. Reconcile relevant unfinished checks from #3602, #3609, #3615 and the #3611 candidate before relying on them. The old queue and CI optimization work remain paused.

@@ -50,6 +50,7 @@ import {
   hexToWorld,
 } from './battleView3d.model';
 import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
+import { renderedMiniatureId } from './BattleView3D.sculpts';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { Units } from './BattleView3D.units';
 
@@ -107,6 +108,7 @@ function E2EProbe({
     const drawnY = (token: IToken3D) => token.baseY + 0.8 * token.scale;
     window.__MEKSTATION_BATTLE_VIEW_3D__ = {
       frameCount: () => frames.current,
+      miniatureId: (id) => renderedMiniatureId(scene, id),
       renderer: debugInfo
         ? String(context.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
         : 'unknown',

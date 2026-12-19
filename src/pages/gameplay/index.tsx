@@ -23,7 +23,12 @@ export default function GameplayHubPage(): React.ReactElement {
     >
       <div className="grid grid-cols-1 gap-4 pb-20 md:grid-cols-2 lg:grid-cols-3">
         {gameplayItems.map((item) => (
-          <Link key={item.href} href={item.href} className="block h-full">
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={item.prefetch}
+            className="block h-full"
+          >
             <Card className="hover:border-accent/50 h-full transition-colors">
               <div className="mb-3 flex flex-wrap items-center gap-3">
                 <div className="text-accent flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500/10">

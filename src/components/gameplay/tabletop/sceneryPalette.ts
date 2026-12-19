@@ -50,7 +50,7 @@ export const SCENERY_LAMP = '#e3c47c';
 export const SCENERY_SHADOW = '#10161d';
 
 /** Toward-light unit vector in the camera frame: x right, y toward viewer, z up. */
-const LIGHT = (() => {
+export const TABLETOP_LIGHT = (() => {
   const v = [-0.55, 0.15, 0.82];
   const n = Math.hypot(v[0], v[1], v[2]);
   return v.map((c) => c / n) as [number, number, number];
@@ -69,7 +69,9 @@ export function facetBrightness(
 ): number {
   const lambert = Math.max(
     0,
-    normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2],
+    normal[0] * TABLETOP_LIGHT[0] +
+      normal[1] * TABLETOP_LIGHT[1] +
+      normal[2] * TABLETOP_LIGHT[2],
   );
   return 0.66 + 0.55 * lambert;
 }

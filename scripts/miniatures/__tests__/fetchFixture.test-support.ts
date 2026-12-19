@@ -1,0 +1,217 @@
+/** @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md */
+// A small made-up pack for the fetch tests: two gallery bodies, two mounts and
+// their thumbnails. The bundles are built here from the contract directly, not
+// from the code under test, so a planning bug cannot agree with itself.
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export interface IFixtureFile {
+  readonly path: string;
+  readonly data: Buffer;
+}
+
+export interface IFixtureBundle {
+  readonly name: string;
+  readonly files: IFixtureFile[];
+}
+
+export interface IFixture {
+  readonly root: string;
+  readonly manifestRoot: string;
+  readonly pack: string;
+  readonly dest: string;
+  readonly files: IFixtureFile[];
+  readonly bundles: IFixtureBundle[];
+}
+
+export const sha = (data: Buffer): string =>
+  createHash('sha256').update(data).digest('hex');
+
+const content = (path: string, size: number): Buffer => {
+  const seed = Buffer.from(path + '|');
+  const out = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) out[i] = seed[i % seed.length] ^ (i & 0xff);
+  return out;
+};
+
+const digest = (data: Buffer) => ({ sha256: sha(data), bytes: data.length });
+
+const GALLERY = [
+  { referenceId: 'alpha-a1', models: ['alpha-a1', 'alpha-a1-pose'] },
+  { referenceId: 'bravo-b2', models: ['bravo-b2'] },
+];
+const MOUNTS = [
+  { id: 'trial-alpha-x', baseId: 'alpha-a1-pose' },
+  { id: 'trial-alpha-y', baseId: 'alpha-a1-pose' },
+  { id: 'trial-bravo-z', baseId: 'bravo-b2' },
+];
+
+/** Every file of the made-up pack, keyed by its path under `public/`. */
+function makeFiles(): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  let size = 40;
+  const add = (path: string) => files.set(path, content(path, (size += 7)));
+  for (const body of GALLERY)
+    for (const id of body.models)
+      for (const kind of ['board.glb', 'studio.glb', 'webp'])
+        add(`miniatures/${id}.${kind}`);
+  for (const mount of MOUNTS)
+    for (const kind of ['board.glb', 'studio.glb', 'webp'])
+      add(`miniature-mounts/${mount.id}.${kind}`);
+  return files;
+}
+
+function writeManifests(root: string, files: Map<string, Buffer>): void {
+  const file = (path: string) => digest(files.get(path)!);
+  const model = (folder: string, id: string) => ({
+    source: id,
+    original: `${id}.stl`,
+    sourceHash: sha(Buffer.from(id)),
+    board: { ...file(`${folder}/${id}.board.glb`), triangles: 10 },
+    studio: { ...file(`${folder}/${id}.studio.glb`), triangles: 20 },
+    thumbnail: file(`${folder}/${id}.webp`),
+  });
+  const gallery = {
+    version: 1,
+    sources: {},
+    bodies: GALLERY.map((body) => ({
+      referenceId: body.referenceId,
+      chassis: body.referenceId,
+      tonnage: 20,
+      variantIds: [body.referenceId],
+      defaultModel: body.models[0],
+      models: body.models.map((id) => ({
+        id,
+        name: id,
+        ...model('miniatures', id),
+      })),
+    })),
+  };
+  const mounts = {
+    version: 1,
+    models: MOUNTS.map((mount) => ({
+      id: mount.id,
+      name: mount.id,
+      mountTrial: {
+        stockId: mount.id,
+        baseId: mount.baseId,
+        rosterHash: sha(Buffer.from('roster ' + mount.id)),
+        surfaceHashes: {
+          board: sha(Buffer.from('board ' + mount.id)),
+          studio: sha(Buffer.from('studio ' + mount.id)),
+        },
+      },
+      ...model('miniature-mounts', mount.id),
+    })),
+  };
+  mkdirSync(join(root, 'miniatures'), { recursive: true });
+  mkdirSync(join(root, 'miniature-mounts'), { recursive: true });
+  writeFileSync(
+    join(root, 'miniatures', 'manifest.json'),
+    JSON.stringify(gallery),
+  );
+  writeFileSync(
+    join(root, 'miniature-mounts', 'manifest.json'),
+    JSON.stringify(mounts),
+  );
+}
+
+/** The bundles named by the contract, in contract order. */
+function contractBundles(files: Map<string, Buffer>): IFixtureBundle[] {
+  const pick = (paths: string[]) =>
+    paths.map((path) => ({ path, data: files.get(path)! }));
+  const bundles: IFixtureBundle[] = GALLERY.map((body) => ({
+    name: `gallery-${body.referenceId}.bin`,
+    files: pick(
+      body.models.flatMap((id) => [
+        `miniatures/${id}.board.glb`,
+        `miniatures/${id}.studio.glb`,
+      ]),
+    ),
+  }));
+  for (const baseId of ['alpha-a1-pose', 'bravo-b2'])
+    bundles.push({
+      name: `mounts-${baseId}.bin`,
+      files: pick(
+        MOUNTS.filter((m) => m.baseId === baseId).flatMap((m) => [
+          `miniature-mounts/${m.id}.board.glb`,
+          `miniature-mounts/${m.id}.studio.glb`,
+        ]),
+      ),
+    });
+  bundles.push({
+    name: 'thumbnails.bin',
+    files: pick([
+      ...GALLERY.flatMap((b) => b.models.map((id) => `miniatures/${id}.webp`)),
+      ...MOUNTS.map((m) => `miniature-mounts/${m.id}.webp`),
+    ]),
+  });
+  return bundles;
+}
+
+export interface IPackEdits {
+  /** Change a bundle's bytes after its index entry is computed. */
+  readonly tamper?: (name: string, data: Buffer) => Buffer;
+  /** Change a bundle's bytes before its index entry is computed. */
+  readonly rewrite?: (name: string, data: Buffer) => Buffer;
+  /** Change the index object before it is written. */
+  readonly index?: (index: IIndexShape) => IIndexShape;
+}
+
+export interface IIndexMemberShape {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface IIndexShape {
+  version: number;
+  tag: string;
+  bundles: {
+    name: string;
+    bytes: number;
+    sha256: string;
+    files: IIndexMemberShape[];
+  }[];
+}
+
+/** Write `index.json` and every bundle; returns the index file's digest. */
+export function writePack(
+  fixture: IFixture,
+  edits: IPackEdits = {},
+): { sha256: string; bytes: number } {
+  mkdirSync(fixture.pack, { recursive: true });
+  let index: IIndexShape = { version: 1, tag: 'pack-1', bundles: [] };
+  for (const bundle of fixture.bundles) {
+    let data = Buffer.concat(bundle.files.map((f) => f.data));
+    if (edits.rewrite) data = edits.rewrite(bundle.name, data);
+    index.bundles.push({
+      name: bundle.name,
+      ...digest(data),
+      files: bundle.files.map((f) => ({ path: f.path, ...digest(f.data) })),
+    });
+    if (edits.tamper) data = edits.tamper(bundle.name, data);
+    writeFileSync(join(fixture.pack, bundle.name), data);
+  }
+  if (edits.index) index = edits.index(index);
+  const bytes = Buffer.from(JSON.stringify(index, null, 2) + '\n');
+  writeFileSync(join(fixture.pack, 'index.json'), bytes);
+  return digest(bytes);
+}
+
+export function makeFixture(): IFixture {
+  const root = mkdtempSync(join(tmpdir(), 'minis-fetch-'));
+  const files = makeFiles();
+  const manifestRoot = join(root, 'public');
+  writeManifests(manifestRoot, files);
+  return {
+    root,
+    manifestRoot,
+    pack: join(root, 'pack'),
+    dest: join(root, 'dest'),
+    files: [...files].map(([path, data]) => ({ path, data })),
+    bundles: contractBundles(files),
+  };
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "weapon-plug",
+    "revision": 1,
+    "description": "A weapon module or bracket plug: origin on the bore axis at the rear of the module, +Y along the bore, +Z up, native module units scaled uniformly by the seat."
+  },
+  {
+    "id": "pod-face",
+    "revision": 1,
+    "description": "The front plate of a missile pod housing: origin on the plate centre, +Y out of the openings, +Z up. The hinge, housing and canopy stay on the body."
+  }
+]

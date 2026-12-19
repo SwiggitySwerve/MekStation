@@ -1,0 +1,72 @@
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+/** The miniature reads a design snapshot. It never changes the unit or its rules.
+ * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
+ */
+import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
+/** Number of steps in one original model-space unit. */
+export type VoxelDetail = 1 | 2 | 4;
+export interface IMiniatureMount {
+  readonly instanceId: string;
+  readonly equipmentId: string;
+  readonly name: string;
+  readonly location?: MechLocation;
+  readonly category?: EquipmentCategory;
+  readonly isRearMounted?: boolean;
+  readonly slots?: readonly number[];
+  readonly splitSlots?: IMountedEquipmentInstance['splitSlots'];
+  readonly spreadSlots?: IMountedEquipmentInstance['spreadSlots'];
+  readonly weight?: number;
+  readonly criticalSlots?: number;
+}
+
+export type MiniatureFamily =
+  | 'ppc'
+  | 'laser'
+  | 'pulse'
+  | 'flamer'
+  | 'gauss'
+  | 'autocannon'
+  | 'rotary'
+  | 'machine-gun'
+  | 'artillery'
+  | 'missile'
+  | 'streak'
+  | 'rocket'
+  | 'melee'
+  | 'shield'
+  | 'sensor'
+  | 'electronics'
+  | 'jump'
+  | 'heat-sink'
+  | 'ammo'
+  | 'structure'
+  | 'utility';
+
+export interface IMountStyle {
+  readonly family: MiniatureFamily;
+  readonly size: 1 | 2 | 3;
+  /** Present for numbered models when the catalog carries a size designation. */
+  readonly rating?: number;
+  /** Plain visual subtype, e.g. "er", "heavy", "light" or "ultra". */
+  readonly variant?: string;
+  /** Normally inside the body. The inspection view can expose it. */
+  readonly internal: boolean;
+}
+
+export interface IMiniatureLoadout {
+  readonly equipment: readonly IMiniatureMount[];
+  readonly detail: VoxelDetail;
+  readonly showInternals?: boolean;
+  readonly selectedInstanceId?: string;
+}
+
+export interface IEditedMiniatureProps {
+  chassis: string;
+  tonnage: number;
+  configuration: MechConfiguration;
+  loadout: IMiniatureLoadout;
+  angle: number;
+}

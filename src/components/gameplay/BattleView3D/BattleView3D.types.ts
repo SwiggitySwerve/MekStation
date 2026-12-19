@@ -53,7 +53,7 @@ export interface IBattleView3DE2EProbe {
   readonly frameCount: () => number;
   readonly renderer: string;
   /** ID on the actual submitted paint mesh. Empty for procedural contacts. */
-  readonly miniatureId?: (unitId: string) => string | null;
+  readonly miniatureId: (unitId: string) => string | null;
   readonly stats: () => { readonly calls: number; readonly triangles: number };
   readonly projectUnit: (
     unitId: string,

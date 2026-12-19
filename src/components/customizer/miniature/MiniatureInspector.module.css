@@ -1,0 +1,266 @@
+/* Live model panel. Below 1024px it docks under the workspace and can be
+   collapsed to its header; at 1024px and up it is a column beside the
+   workspace. It never overlays editor controls. */
+
+.closed {
+  display: contents;
+}
+
+.split {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+}
+
+.toggle {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 4px;
+  padding: 0 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toggle:hover {
+  background: var(--surface-raised);
+}
+
+.toggle:focus-visible,
+.iconButton:focus-visible,
+.segment:has(input:focus-visible),
+.checkbox:has(input:focus-visible),
+.slider:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.toggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+  color: var(--accent-primary);
+}
+
+.toggleText {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .toggleText {
+    display: inline;
+  }
+}
+
+.panel {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 0;
+  flex-direction: column;
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-base);
+  max-height: 55%;
+  overflow: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+}
+
+.title {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.subtitle {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconButton {
+  display: inline-flex;
+  height: 44px;
+  width: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--text-primary);
+}
+
+.iconButton:hover {
+  background: var(--surface-raised);
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice {
+  margin: 0 12px 4px;
+  border-left: 3px solid var(--accent-primary);
+  padding: 2px 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  height: min(34vh, 240px);
+  min-height: 160px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: radial-gradient(
+    ellipse at 50% 70%,
+    var(--surface-raised),
+    var(--surface-deep)
+  );
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.stage > :global(svg) {
+  height: 100%;
+  width: 100%;
+}
+
+.stageMessage {
+  padding: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.selection {
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rotateRow,
+.optionRow {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.rotateRow {
+  flex-wrap: nowrap;
+}
+
+.slider {
+  min-height: 44px;
+  min-width: 0;
+  flex: 1 1 auto;
+  accent-color: var(--accent-primary);
+}
+
+.segmented {
+  display: inline-flex;
+  margin: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.segment {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--border-default);
+}
+
+.segment:has(input:checked) {
+  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.checkbox {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkbox input {
+  height: 18px;
+  width: 18px;
+  accent-color: var(--accent-primary);
+}
+
+.panel[data-collapsed] {
+  max-height: none;
+}
+
+@media (min-width: 1024px) {
+  .split {
+    flex-direction: row;
+  }
+
+  .panel {
+    width: 20rem;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--border-default);
+  }
+
+  .stage {
+    height: 320px;
+  }
+}

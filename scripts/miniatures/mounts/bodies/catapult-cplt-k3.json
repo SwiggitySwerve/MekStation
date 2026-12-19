@@ -1,0 +1,178 @@
+{
+  "connectionVersion": 1,
+  "body": {
+    "id": "catapult-cplt-k3",
+    "revision": 1,
+    "family": "battlemech",
+    "referenceId": "catapult-cplt-c1",
+    "configuration": "biped",
+    "tonnage": 65,
+    "source": {
+      "modelId": "catapult-cplt-k3",
+      "sha256": "2d969f4802e2e0f16389a71affe7135051f357311aafa0b9c62324e20fdecc0d",
+      "shells": 65,
+      "triangles": 50836,
+      "forward": "+x"
+    },
+    "licenseName": "CC BY-NC-SA 4.0",
+    "assetPrefix": "mount-catapult-k3",
+    "packOrder": 4,
+    "targetTriangles": {
+      "board": 9400,
+      "studio": 43200
+    },
+    "remove": [],
+    "supports": [
+      {
+        "shell": 0,
+        "triangles": 2272,
+        "label": "Torso hull"
+      }
+    ],
+    "prepared": {
+      "board": "008726164dc7976da1be2848b5b74998990764b6416ea67534f7f11ba1ca41d1",
+      "studio": "a04143e73d9b5f0f039623019cca1f2c537d49fff24bb1f3b32ba17c47f97ff5"
+    },
+    "baked": [
+      {
+        "id": "left-torso-laser",
+        "location": "Left Torso",
+        "weapon": "Medium Laser",
+        "shells": [
+          {
+            "shell": 2,
+            "triangles": 176,
+            "label": "Left torso laser barrel"
+          },
+          {
+            "shell": 49,
+            "triangles": 630,
+            "label": "Left torso laser lens"
+          }
+        ]
+      },
+      {
+        "id": "right-torso-laser",
+        "location": "Right Torso",
+        "weapon": "Medium Laser",
+        "shells": [
+          {
+            "shell": 1,
+            "triangles": 176,
+            "label": "Right torso laser barrel"
+          },
+          {
+            "shell": 50,
+            "triangles": 630,
+            "label": "Right torso laser lens"
+          }
+        ]
+      }
+    ]
+  },
+  "seats": [
+    {
+      "id": "left-torso-mg",
+      "label": "Left Torso machine gun, clear only (CPLT-K2 Kasigi). The hull behind it is the plain C1/C3 hull (identical mesh within 0.005).",
+      "parent": "upper",
+      "location": "Left Torso",
+      "side": "left",
+      "facing": "front",
+      "source": {
+        "point": [-0.7, 5.7, 30.1],
+        "pitch": 0,
+        "roll": 0,
+        "scale": 1
+      },
+      "rest": {
+        "origin": [-5.862258289538177, 6.8550735433900485, 27.071013273376177],
+        "forward": [0, 1, 0],
+        "up": [0, 0, 1],
+        "scale": 1.028466366585645
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 0,
+      "fixtures": [],
+      "allowed": ["machine-gun.s1"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 4,
+          "triangles": 176,
+          "label": "Left Torso machine gun body"
+        },
+        {
+          "shell": 51,
+          "triangles": 500,
+          "label": "Left Torso machine gun barrel"
+        }
+      ],
+      "clearable": true
+    },
+    {
+      "id": "right-torso-mg",
+      "label": "Right Torso machine gun, clear only (CPLT-K2 Kasigi). The hull behind it is the plain C1/C3 hull (identical mesh within 0.005).",
+      "parent": "upper",
+      "location": "Right Torso",
+      "side": "right",
+      "facing": "front",
+      "source": {
+        "point": [-0.6, -5.5, 30.1],
+        "pitch": 0,
+        "roll": 0,
+        "scale": 1
+      },
+      "rest": {
+        "origin": [5.656565016221048, 6.957920180048613, 27.071013273376177],
+        "forward": [0, 1, 0],
+        "up": [0, 0, 1],
+        "scale": 1.028466366585645
+      },
+      "profile": {
+        "id": "weapon-plug",
+        "revision": 1
+      },
+      "support": 0,
+      "fixtures": [],
+      "allowed": ["machine-gun.s1"],
+      "empty": {
+        "treatment": "original"
+      },
+      "remove": [
+        {
+          "shell": 3,
+          "triangles": 176,
+          "label": "Right Torso machine gun body"
+        },
+        {
+          "shell": 52,
+          "triangles": 500,
+          "label": "Right Torso machine gun barrel"
+        }
+      ],
+      "clearable": true
+    }
+  ],
+  "carriers": [],
+  "assemblies": [
+    {
+      "id": "cplt-k2-kasigi",
+      "revision": 1,
+      "stockId": "catapult-cplt-k2-kasigi",
+      "occupants": [],
+      "retained": [
+        "catapult-cplt-k2-kasigi-er-ppc-1",
+        "catapult-cplt-k2-kasigi-er-ppc-2",
+        "catapult-cplt-k2-kasigi-medium-laser-1",
+        "catapult-cplt-k2-kasigi-medium-laser-2"
+      ],
+      "cleared": ["left-torso-mg", "right-torso-mg"]
+    }
+  ],
+  "approvals": []
+}

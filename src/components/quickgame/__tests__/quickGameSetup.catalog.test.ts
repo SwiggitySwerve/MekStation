@@ -10,7 +10,11 @@ import {
 import { GameSide, type IGameSession, type IGameUnit } from '@/types/gameplay';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
-import { buildQuickGameDemoUnit, DEMO_UNITS } from '../quickGameSetup.helpers';
+import {
+  buildQuickGameDemoUnit,
+  DEMO_UNITS,
+  loadQuickGameStockDesign,
+} from '../quickGameSetup.helpers';
 
 describe('Quick Play catalog identity and recovery', () => {
   beforeEach(() => {
@@ -49,6 +53,33 @@ describe('Quick Play catalog identity and recovery', () => {
       expect(adapted?.walkMP).toBeGreaterThan(0);
     },
   );
+
+  /** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+  it('loads non-starter stock units through the canonical combat adapter without carrying their cosmetics', async () => {
+    const id = 'argus-ags-6f';
+    const request = await loadQuickGameStockDesign(id);
+    const definition = await getCanonicalUnitService().getById(id, {
+      family: 'battlemechs',
+      strict: true,
+    });
+    const adapted = await adaptUnit(id);
+    expect(request).toEqual({
+      sourceUnitId: id,
+      chassis: 'Argus',
+      variant: 'AGS-6F',
+      name: 'Argus AGS-6F',
+      tonnage: 60,
+      gunnery: 4,
+      piloting: 5,
+      bv: calculateUnitBV(definition),
+      maxArmor: adapted?.armor,
+      maxStructure: adapted?.structure,
+    });
+    await expect(
+      loadQuickGameStockDesign('vehicles:argus-ags-6f'),
+    ).rejects.toThrow();
+    await expect(loadQuickGameStockDesign('missing-model')).rejects.toThrow();
+  });
 
   it('derives Marauder MAD-3R (1363) and Hunchback HBK-4G (1041) live rather than stale placeholders', () => {
     const byId = new Map(DEMO_UNITS.map((unit) => [unit.sourceUnitId, unit]));

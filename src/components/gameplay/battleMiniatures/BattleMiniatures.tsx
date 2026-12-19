@@ -1,0 +1,151 @@
+/** A board outside a live authorized session uses its normal procedural pieces.
+ * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+import type { IUnitToken } from '@/types/gameplay';
+
+import { logger } from '@/utils/logger';
+
+import type { IBattleMiniature } from './types';
+
+import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
+import { sculptPalette } from '../tabletop/mechPalette';
+import { tabletopMiniature } from '../tabletop/tabletopMiniature';
+import { BattleMiniatureContext } from './BattleMiniatureContext';
+import { miniaturePose } from './pose';
+import {
+  displayModels,
+  type IBattleRoster,
+  type IDisplayModel,
+} from './requests';
+
+export { useBattleMiniatures } from './BattleMiniatureContext';
+
+type Parts = IBattleMiniature['parts'];
+type Loaded = ReadonlyMap<string, Parts | undefined>;
+
+/** The effect only retains current designs, irrespective of how many times
+ * a camera moves or how many combatants have the same equipment. */
+function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
+  const [loaded, setLoaded] = useState<Loaded>(() => new Map());
+  const pending = useRef(new Map<string, AbortController>());
+  useEffect(() => {
+    const jobs = pending.current;
+    return () => {
+      jobs.forEach((controller) => controller.abort());
+      jobs.clear();
+    };
+  }, []);
+  useEffect(() => {
+    const jobs = pending.current;
+    const requested = new Map(
+      disclosed.map(({ key, request }) => [key, request]),
+    );
+    for (const [key, job] of jobs) {
+      if (requested.has(key)) continue;
+      job.abort();
+      jobs.delete(key);
+    }
+    if (Array.from(loaded.keys()).some((key) => !requested.has(key))) {
+      setLoaded(
+        (current) =>
+          new Map([...current].filter(([key]) => requested.has(key))),
+      );
+    }
+    for (const [key, request] of requested) {
+      if (loaded.has(key) || jobs.has(key)) continue;
+      const controller = new AbortController();
+      jobs.set(key, controller);
+      const { signal } = controller;
+      let drawn = false;
+      const load = async () => {
+        let parts: Parts | undefined;
+        let unavailable = false;
+        try {
+          const { loadBattleParts } = await import('./loadBattleParts');
+          if (signal.aborted) return;
+          parts = await loadBattleParts(request, signal, () => {
+            unavailable = true;
+          });
+        } catch {
+          if (!signal.aborted)
+            logger.warn(
+              'Battle miniature unavailable. Using the procedural kit.',
+            );
+        }
+        if (signal.aborted) return;
+        // Every piece on the board reads this map. A result with nothing to
+        // draw changes no picture, so it must not replace the map.
+        const next = parts?.length ? parts : undefined;
+        if (next || drawn) {
+          drawn = next !== undefined;
+          setLoaded((current) => new Map(current).set(key, next));
+        }
+        // Retain the fallback while offline. Removing a request aborts both
+        // its fetch and its listener, including after permission is revoked.
+        if (!parts || unavailable)
+          window.addEventListener('online', load, { once: true, signal });
+      };
+      void load();
+    }
+  }, [disclosed, loaded]);
+  return loaded;
+}
+
+interface IBattleMiniaturesProps {
+  readonly roster: IBattleRoster;
+  readonly tokens: readonly IUnitToken[];
+  readonly children: React.ReactNode;
+}
+
+export function BattleMiniatures({
+  roster,
+  tokens,
+  children,
+}: IBattleMiniaturesProps): React.ReactElement {
+  // Viewer-local: the device mount switch only fills `appearance` for
+  // designs without an explicit choice, before the same disclosure gates.
+  const choices = useEffectiveMiniatureChoices();
+  const disclosed = useMemo(
+    () => displayModels(tokens, roster, choices),
+    [tokens, roster, choices],
+  );
+  const loaded = useFittedParts(disclosed);
+  // Filter synchronously. No previous model or its bounds can be observed
+  // during the commit that revokes access, before the effect cleans up.
+  const models = useMemo(() => {
+    const out = new Map<string, IBattleMiniature>();
+    for (const { token, key } of disclosed) {
+      const parts = loaded.get(key);
+      if (!parts?.length) continue;
+      out.set(token.unitId, {
+        parts,
+        pose: miniaturePose(token, tabletopMiniature(token).posture),
+        palette: sculptPalette(token.side, token.isDestroyed),
+      });
+    }
+    return out;
+  }, [disclosed, loaded]);
+  return (
+    <BattleMiniatureContext.Provider value={models}>
+      {children}
+    </BattleMiniatureContext.Provider>
+  );
+}
+
+/** The board with its units drawn as miniatures. Without a roster (a board
+ * outside a live authorized session) the board comes back unchanged. */
+export function withBattleMiniatures(
+  board: React.ReactElement,
+  sessionId: string,
+  tokens: readonly IUnitToken[],
+  roster: IBattleRoster | null | undefined,
+): React.ReactElement {
+  if (!roster) return board;
+  return (
+    <BattleMiniatures key={sessionId} tokens={tokens} roster={roster}>
+      {board}
+    </BattleMiniatures>
+  );
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
 import type { NavItemConfig } from './TopBarMenu';
@@ -26,6 +27,14 @@ export function getGameplayNavItems(): GameplayHubItem[] {
       icon: <QuickGameIcon />,
       label: 'Quick Game',
       description: 'Start a standalone auto-resolve or playable skirmish.',
+    },
+    {
+      href: '/gameplay/miniatures',
+      icon: <AppIcon name="mech" />,
+      label: 'Miniature Workshop',
+      description:
+        'Rotate the proposed chassis models and compare them with today’s map pieces.',
+      prefetch: false,
     },
     {
       href: '/gameplay/pilots',

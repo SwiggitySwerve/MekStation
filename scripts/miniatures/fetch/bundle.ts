@@ -1,0 +1,105 @@
+/**
+ * Cut a bundle into its members and check each one. A bundle is its member
+ * files joined end to end in index order, with nothing between them.
+ * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+ */
+import { relative, resolve, sep } from 'node:path';
+
+import {
+  assetFile,
+  type MiniatureFile,
+} from '@/components/gameplay/miniatureAssets/pack';
+
+import { sha256Hex } from './contract';
+import { GALLERY_FOLDER, MOUNTS_FOLDER, PACK_FOLDERS } from './manifests';
+import {
+  PackCheckError,
+  type IExpectedBundle,
+  type IIndexBundle,
+  type IPackFile,
+  type IPackMember,
+} from './types';
+
+const KINDS: readonly MiniatureFile[] = ['board', 'studio', 'thumbnail'];
+
+/** True when the app's `assetFile` makes exactly this name for some model. */
+export function isModelFileName(name: string): boolean {
+  const id = name.split('.')[0];
+  return KINDS.some((kind) => {
+    try {
+      return assetFile(id, kind) === name;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The absolute destination of a pack path. Only a model file name directly
+ * inside `miniatures/` or `miniature-mounts/` is accepted, so nothing lands
+ * anywhere else.
+ */
+export function safeTarget(dest: string, path: string): string {
+  const parts = path.split('/');
+  const [folder, name] = parts;
+  const shaped =
+    parts.length === 2 &&
+    PACK_FOLDERS.includes(folder) &&
+    isModelFileName(name);
+  const root = resolve(dest, shaped ? folder : '.');
+  const target = resolve(root, shaped ? name : path);
+  const inside = relative(root, target);
+  if (!shaped || !inside || inside.startsWith('..') || inside.includes(sep))
+    throw new PackCheckError(
+      `${path} is outside ${GALLERY_FOLDER}/ and ${MOUNTS_FOLDER}/ or is not a model file name`,
+    );
+  return target;
+}
+
+/** Problems with one member's bytes, or none. */
+export function memberProblem(
+  file: IPackMember,
+  data: Uint8Array,
+): string | null {
+  if (data.length !== file.bytes)
+    return `${file.path} is ${data.length} bytes; the manifest records ${file.bytes}`;
+  const actual = sha256Hex(data);
+  if (actual !== file.sha256)
+    return `${file.path} has SHA-256 ${actual}; the manifest records ${file.sha256}`;
+  return null;
+}
+
+/**
+ * Check a downloaded bundle against its index entry, cut it at the manifest
+ * sizes and check every member. Throws before returning anything on any
+ * mismatch, so a failed bundle yields no files.
+ */
+export function openBundle(
+  bundle: IExpectedBundle,
+  entry: IIndexBundle,
+  data: Buffer,
+): IPackFile[] {
+  if (data.length !== entry.bytes)
+    throw new PackCheckError(
+      `${bundle.name} is ${data.length} bytes; the index records ${entry.bytes}`,
+    );
+  const actual = sha256Hex(data);
+  if (actual !== entry.sha256)
+    throw new PackCheckError(
+      `${bundle.name} has SHA-256 ${actual}; the index records ${entry.sha256}`,
+    );
+  const files: IPackFile[] = [];
+  let offset = 0;
+  for (const file of bundle.files) {
+    const part = data.subarray(offset, offset + file.bytes);
+    offset += file.bytes;
+    const problem = memberProblem(file, part);
+    if (problem) throw new PackCheckError(`${bundle.name}: ${problem}`);
+    files.push({ path: file.path, data: part });
+  }
+  if (offset !== data.length)
+    throw new PackCheckError(
+      `${bundle.name} has ${data.length - offset} bytes after its last member`,
+    );
+  return files;
+}

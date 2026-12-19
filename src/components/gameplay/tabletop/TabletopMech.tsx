@@ -1,7 +1,7 @@
 /**
  * A fitted miniature or its procedural fallback, inside the existing SVG
  * token group so the wrapper keeps clicks, tweens and overlays.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  *
  * Everything here sits under `projection.upright`, so it is screen-aligned
  * at the unit's lifted centre. Fogged contacts get a neutral base only.
@@ -26,16 +26,23 @@ import {
   raisedArtYieldClipPath,
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
-import { useTabletopSpacing } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  useTabletopSpacing,
+  useTabletopScale,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import { GameSide } from '@/types/gameplay';
 
-import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
+import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
 import { buildMechModel } from './mechKit';
 import { projectMechModel } from './mechMesh';
-import { mechMaterialPalette } from './mechPalette';
+import { mechMaterialPalette, sculptPalette } from './mechPalette';
+import {
+  MiniatureImage,
+  useMiniatureImage,
+} from './miniatureRendering/miniatureImage';
 import {
   TabletopBaseShape,
   TabletopMechBase,
@@ -131,22 +138,33 @@ function VisibleMiniature({
   );
   const headingSteps = cameraSteps + facing;
   const fitted = useBattleMiniatures().get(token.unitId);
+  const zoom = useTabletopScale();
   const team = miniaturePalette({
     side: token.side,
     isDestroyed: destroyed,
     hasTintOverride: false,
   });
 
+  const palette = React.useMemo(() => mechMaterialPalette(team), [team]);
+  const image = useMiniatureImage(
+    fitted?.parts,
+    { headingSteps, twistSteps: twist, posture },
+    fitted ? sculptPalette(token.side, destroyed) : palette,
+    projectTabletopVertex,
+    zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
+  );
   const mesh = React.useMemo(
     () =>
-      projectMechModel(
-        fitted?.parts ?? buildMechModel({ profile, kit, archetype, scale }),
-        { headingSteps, twistSteps: twist, posture },
-        fitted?.palette ?? mechMaterialPalette(team),
-        projectTabletopVertex,
-      ),
+      image
+        ? { outline: image.outline, faces: [] }
+        : projectMechModel(
+            buildMechModel({ profile, kit, archetype, scale }),
+            { headingSteps, twistSteps: twist, posture },
+            palette,
+            projectTabletopVertex,
+          ),
     [
-      fitted,
+      image,
       profile,
       kit,
       archetype,
@@ -154,7 +172,7 @@ function VisibleMiniature({
       headingSteps,
       twist,
       posture,
-      team,
+      palette,
     ],
   );
 
@@ -182,7 +200,10 @@ function VisibleMiniature({
         keyline={team.keyline}
         selected={token.isSelected}
       />
-      <g data-testid="tabletop-mech-model">
+      <g
+        data-testid="tabletop-mech-model"
+        data-miniature-asset={image ? fitted?.parts[0]?.assetId : undefined}
+      >
         <path
           d={mesh.outline}
           fill={team.keyline}
@@ -191,6 +212,7 @@ function VisibleMiniature({
           strokeLinejoin="round"
           pointerEvents={paintedHits}
         />
+        {image && <MiniatureImage image={image} />}
         {mesh.faces.map((face, i) => (
           <path
             key={`${face.partId}-${i}`}

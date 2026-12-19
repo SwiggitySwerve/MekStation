@@ -1,0 +1,267 @@
+{
+  "kind": "historical-pilot-measurements",
+  "date": "2026-12-17",
+  "description": "Offline study in internal rest coordinates. Evidence only. Each listed weapon ID is a stock mount. Unchanged hardware has no entry in the physical bindings.",
+  "studySha256": "88e8d1d48942cc77f707a64e0936121f99023c1708381ea1524011441a61f75a",
+  "inputs": {
+    "proof/mounts.json": "5ab8ff8ebb8ffb10afeb7c47af75ed51774017d7d58df9894140d9619b62b946",
+    "evidence/roster-check.json": "7bea8ea456ab23fbce11b01019b87defcd997356299387f5091a32d0b7967f4a",
+    "inspect.cjs": "bdd078846a0467ce5c3470d00df0213b5b1bf40b5675d5b80a8eb8e6e5d65250",
+    "socket.cjs": "5b43adfb9aacbacc17238fc19a33ad81402469d71e40d44aa6fcfa3f8d8e3b96",
+    "assemble.cjs": "4bf1679a86ac5143870c595d47a2c5bc7a16504ac3385506d5d0dd8fab5e753e",
+    "racks.cjs": "acd641c9eb938f2dcee61aae20b4dd57048176e6bcecfb5cf82e4c944dcd4f7e"
+  },
+  "bases": [
+    {
+      "baseId": "panther-alley-cat-1",
+      "referenceId": "panther-pnt-9r",
+      "sourceSha256": "57771c2e21e9303b7df27aada66c9c885a3401cff0b0d0bd076a586d2d201b24",
+      "sourceShellCount": 9,
+      "sourceForward": "-y",
+      "preparedModels": {
+        "board": "be4fcdb21c9aefff54b83e525acc9624c78527978cd0a3cf0daa10bb1308e536",
+        "studio": "d21b9c954aa1e98878d03e85dcbb3266e17b6379d38c5b84c91fa07d3d2a42c8"
+      },
+      "seats": [
+        {
+          "id": "right-forearm",
+          "studyType": "forearm",
+          "location": "Right Arm",
+          "parent": "upper",
+          "removeShell": 8,
+          "removeTriangles": 2434,
+          "supportShell": 6,
+          "supportTriangles": 14422,
+          "sourcePoint": [-5.48, 6.73, 24.67],
+          "sourceScale": 1.32,
+          "origin": [17.74745321771575, 3.303071056768367, 32.22722542984064],
+          "scale": 1.730180077354859,
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1]
+        }
+      ],
+      "bindings": [
+        {
+          "stockId": "panther-pnt-9r",
+          "seats": {
+            "right-forearm": {
+              "style": "ppc.s2",
+              "mountIds": ["panther-pnt-9r-ppc-1"]
+            }
+          }
+        },
+        {
+          "stockId": "panther-pnt-8z",
+          "seats": {
+            "right-forearm": {
+              "style": "laser.s3",
+              "mountIds": ["panther-pnt-8z-large-laser-1"]
+            }
+          }
+        },
+        {
+          "stockId": "panther-pnt-10k",
+          "seats": {
+            "right-forearm": {
+              "style": "ppc.er.s2",
+              "mountIds": ["panther-pnt-10k-er-ppc-1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "baseId": "wasp-wsp-1l",
+      "referenceId": "wasp-wsp-1a",
+      "sourceSha256": "da734eb06911433f3b9235376b381ac94a02cfaf2dabc1e7642ebcb1e21ea951",
+      "sourceShellCount": 21,
+      "sourceForward": "-y",
+      "preparedModels": {
+        "board": "f94d717142312575c9a2ecbab6a7fadc54acc6e39ab3b37f077ef468eb71f588",
+        "studio": "0c1220fbe85cf1a17ef1072ca57432690873ac91bbb1cf31455ff77788f3ef12"
+      },
+      "seats": [
+        {
+          "id": "right-elbow",
+          "studyType": "weapon-arm",
+          "location": "Right Arm",
+          "parent": "upper",
+          "removeShell": 18,
+          "removeTriangles": 674,
+          "supportShell": 19,
+          "supportTriangles": 1702,
+          "sourcePoint": [106.53, -14.64, 23.54],
+          "sourceScale": 1.255,
+          "origin": [13.206910637865178, 2.394305662355073, 29.227245499575073],
+          "scale": 1.6292127923725628,
+          "forward": [0, 1, 0],
+          "up": [-0.24192189559966773, 0, 0.9702957262759965]
+        }
+      ],
+      "bindings": [
+        {
+          "stockId": "wasp-wsp-1",
+          "seats": {
+            "right-elbow": {
+              "style": "laser.s2",
+              "mountIds": ["wasp-wsp-1-medium-laser-1"]
+            }
+          }
+        },
+        {
+          "stockId": "wasp-wsp-3a",
+          "seats": {
+            "right-elbow": {
+              "style": "pulse.s2",
+              "mountIds": ["wasp-wsp-3a-medium-pulse-laser-1"]
+            }
+          }
+        },
+        {
+          "stockId": "wasp-wsp-3s",
+          "seats": {
+            "right-elbow": {
+              "style": "laser.er.s2",
+              "mountIds": [
+                "wasp-wsp-3s-er-medium-laser-1",
+                "wasp-wsp-3s-er-medium-laser-2"
+              ],
+              "children": [
+                {
+                  "mountId": "wasp-wsp-3s-er-medium-laser-1",
+                  "localOffset": [0, 0.65, -1.08],
+                  "scaleFactor": 0.74,
+                  "observedOrigin": [
+                    13.632584264696456, 3.453293977397239, 27.51996183317113
+                  ],
+                  "observedScale": 1.2056174663556964
+                },
+                {
+                  "mountId": "wasp-wsp-3s-er-medium-laser-2",
+                  "localOffset": [0, 0.65, 1.08],
+                  "scaleFactor": 0.74,
+                  "observedOrigin": [
+                    12.7812370110339, 3.453293977397239, 30.934529165979015
+                  ],
+                  "observedScale": 1.2056174663556964
+                }
+              ]
+            }
+          }
+        },
+        {
+          "stockId": "wasp-wsp-1l",
+          "seats": {
+            "right-elbow": {
+              "style": "missile.srm.s1.r4",
+              "mountIds": ["wasp-wsp-1l-srm-4-1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "baseId": "catapult-cplt-c1",
+      "referenceId": "catapult-cplt-c1",
+      "sourceSha256": "5bda7fa521addc780f02f20c4ee2d22d19074b230a42796607303daa580debab",
+      "sourceShellCount": 69,
+      "sourceForward": "+x",
+      "preparedModels": {
+        "board": "8cd6738f3cacab9729779e43b74461325174abe01b1568255c0d9f7e497db9ed",
+        "studio": "4246cb435f38757bf62d289a9ec686bbf0225e9386192f6da366e0fca786497f"
+      },
+      "seats": [
+        {
+          "id": "Left-pod",
+          "studyType": "face",
+          "location": "Left Arm",
+          "parent": "upper",
+          "removeShell": 59,
+          "removeTriangles": 13652,
+          "supportShell": 12,
+          "supportTriangles": 1964,
+          "sourcePoint": [0.221, 16, 40.534],
+          "sourceScale": 1,
+          "origin": [-15.911470376201885, 7.542277184571288, 36.88472486117855],
+          "scale": 0.9944668985126178,
+          "forward": [0, 0.9721249238675687, 0.2344634990685624],
+          "up": [0, -0.2344634990685624, 0.9721249238675687]
+        },
+        {
+          "id": "Right-pod",
+          "studyType": "face",
+          "location": "Right Arm",
+          "parent": "upper",
+          "removeShell": 60,
+          "removeTriangles": 13652,
+          "supportShell": 16,
+          "supportTriangles": 1964,
+          "sourcePoint": [0.221, -16, 40.534],
+          "sourceScale": 1,
+          "origin": [15.911470376201885, 7.542277184571288, 36.88472486117855],
+          "scale": 0.9944668985126178,
+          "forward": [0, 0.9721249238675687, 0.2344634990685624],
+          "up": [0, -0.2344634990685624, 0.9721249238675687]
+        }
+      ],
+      "bindings": [
+        {
+          "stockId": "catapult-cplt-c1",
+          "seats": {
+            "Left-pod": {
+              "style": "missile.lrm.s2.r15",
+              "mountIds": ["catapult-cplt-c1-lrm-15-1"],
+              "plate": {
+                "columns": 5,
+                "rows": 3,
+                "split": false,
+                "openingsPerRack": 15
+              }
+            },
+            "Right-pod": {
+              "style": "missile.lrm.s2.r15",
+              "mountIds": ["catapult-cplt-c1-lrm-15-2"],
+              "plate": {
+                "columns": 5,
+                "rows": 3,
+                "split": false,
+                "openingsPerRack": 15
+              }
+            }
+          }
+        },
+        {
+          "stockId": "catapult-cplt-c1-jenny-butterbee",
+          "seats": {
+            "Left-pod": {
+              "style": "missile.srm.s1.r6",
+              "mountIds": [
+                "catapult-cplt-c1-jenny-butterbee-srm-6-1",
+                "catapult-cplt-c1-jenny-butterbee-srm-6-2"
+              ],
+              "plate": {
+                "columns": 4,
+                "rows": 3,
+                "split": true,
+                "openingsPerRack": 6
+              }
+            },
+            "Right-pod": {
+              "style": "missile.srm.s1.r6",
+              "mountIds": [
+                "catapult-cplt-c1-jenny-butterbee-srm-6-3",
+                "catapult-cplt-c1-jenny-butterbee-srm-6-4"
+              ],
+              "plate": {
+                "columns": 4,
+                "rows": 3,
+                "split": true,
+                "openingsPerRack": 6
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import {
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
+import { modelTestFiles } from './miniature-model-tests.mjs';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -537,6 +538,37 @@ test('roadmap tooling and planning ledger changes run the roadmap suites, not un
   );
   assert.equal(decide(root, ['src/utils/uuid.ts']).gates.roadmap, false);
   assert.equal(decide(root, ['docs/readme.md']).gates.roadmap, false);
+});
+
+test('the miniature model tests run for the pack manifests, the pin, the builders and their own imports', () => {
+  const on = (file) =>
+    assert.equal(decide(root, [file]).gates.miniatures, true, file);
+  const off = (file) =>
+    assert.equal(decide(root, [file]).gates.miniatures, false, file);
+  // Data the tests read from disk rather than import.
+  on('public/miniatures/manifest.json');
+  on('public/miniature-mounts/manifest.json');
+  on('config/miniature-packs.json');
+  on('scripts/miniatures/mounts/recipes/wasp.json');
+  on('public/data/equipment/official/weapons/energy.json');
+  // Mount and disclosure tests load stock unit records by id at runtime.
+  on(
+    'public/data/units/battlemechs/3-succession-wars/standard/Wasp WSP-1L.json',
+  );
+  on('public/data/units/battlemechs/index.json');
+  // A model test, the helper that marks it, and a source file one imports.
+  const tests = modelTestFiles(root);
+  assert.ok(tests.length > 0, 'model tests exist');
+  for (const file of tests) on(file);
+  on(
+    'src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts',
+  );
+  on('src/components/gameplay/miniatureAssets/catalog.ts');
+  // Unrelated code, specs and docs leave the pack unfetched.
+  off('src/not-imported-by-any-check.ts');
+  off('src/simulation/runner/SimulationRunner.ts');
+  off('openspec/specs/x/spec.md');
+  off('docs/readme.md');
 });
 
 test('a snapshot-only change runs the suite that owns the snapshot', () => {

@@ -37,6 +37,7 @@ const ROUTE_TITLE_LABELS: Readonly<Record<string, string>> = {
   '/multiplayer/spectate/[matchId]': 'Spectate Match',
   '/gameplay': 'Gameplay',
   '/gameplay/quick': 'Quick Game',
+  '/gameplay/miniatures': 'Miniature Workshop',
   '/gameplay/pilots': 'Pilot Roster',
   '/gameplay/pilots/create': 'Create Pilot',
   '/gameplay/pilots/[id]': 'Pilot',

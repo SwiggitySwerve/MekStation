@@ -1,0 +1,204 @@
+import { createHash } from 'node:crypto';
+/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+import { readFileSync } from 'node:fs';
+
+import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
+
+import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
+import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
+
+import {
+  readRecipes,
+  checkRecipes,
+  modelTreatment,
+  type IRecipe,
+} from '../recipes';
+
+it('aligns each MetroMech pose to the same forward heading without changing its siblings', () => {
+  const row = readRecipes().find((r) => r.default === 'urbanmech-metro-1')!;
+  expect(row).toBeDefined();
+  const frames = row.models.map((entry) => modelTreatment(row, 30, entry));
+  expect(frames.map((f) => f.yaw ?? 0)).toEqual([0, -35, -26.7, 1.3]);
+  expect(frames.every((f) => f.forward === '-x')).toBe(true);
+  expect(row.treatment.yaw ?? 0).toBe(0);
+});
+
+it('rejects an unrelated design in a body and two defaults for the same body', () => {
+  const models = readRecipes();
+  const atlas = models.find((m) => m.referenceId === 'atlas-as7-d')!;
+  expect(atlas.models[0].original).toBe('BT_Atlas_R3_Sarna_net.stl');
+  const roster = workshopEntries();
+  expect(() => checkRecipes(models, roster)).not.toThrow();
+  const changed: IRecipe = {
+    ...atlas,
+    models: [{ ...atlas.models[0], designId: 'locust-lct-1v' }],
+  };
+  expect(() => checkRecipes([changed], roster)).toThrow(/design/i);
+  expect(() =>
+    checkRecipes(
+      [
+        atlas,
+        {
+          ...atlas,
+          default: 'test-copy',
+          models: [{ ...atlas.models[0], id: 'test-copy' }],
+        },
+      ],
+      roster,
+    ),
+  ).toThrow(/default/i);
+});
+it('indexes the current canonical roster and every conversion without modifying stock records', () => {
+  const pack: IMiniaturePack = JSON.parse(
+    readFileSync('public/miniatures/manifest.json', 'utf8'),
+  );
+  const roster = new Map(workshopEntries().map((entry) => [entry.id, entry]));
+  const all = readRecipes().flatMap((r) => r.models);
+  const models = pack.bodies.flatMap((body) => body.models);
+  expect(models.map((m) => m.id).sort()).toEqual(all.map((m) => m.id).sort());
+  expect(new Set(models.map((m) => m.id)).size).toEqual(models.length);
+  for (const body of pack.bodies) {
+    const current = roster.get(body.referenceId)!;
+    expect(body.tonnage).toBe(current.tonnage);
+    expect(body.variantIds).toEqual(current.variantIds);
+    expect(body.models.map((m) => m.id)).toContain(body.defaultModel);
+    for (const model of body.models) {
+      const origin = all.find((m) => m.id === model.id)!;
+      expect(model.sourceHash).toEqual(origin.sha256);
+      expect(pack.sources[model.source].license).toMatch(
+        /^https:\/\/creativecommons\.org\//,
+      );
+      expect(model.original).toBe(origin.original);
+      expect(model.designId).toBe(origin.designId);
+    }
+  }
+});
+itWithModels.each(['board', 'studio'] as const)(
+  'keeps the %s knee assemblies and planted feet on the base when the torso turns',
+  (level) => {
+    const pack: IMiniaturePack = JSON.parse(
+      readFileSync('public/miniatures/manifest.json', 'utf8'),
+    );
+    // Each print has a different clear space between its hanging weapons.
+    // For Malice the lower side panels are leg armour.
+    const clearances: Record<string, number> = {
+      'arctic-fox-af1a': 0.23,
+      'avalanche-avl-1ob': 0.23,
+      'argus-ags-2d': 0.23,
+      'coyotl-prime': 0.23,
+      'pouncer-prime': 0.23,
+      'shadow-cat-iii-b': 0.23,
+      'wendigo-prime': 0.23,
+      'wendigo-vp-prime': 0.23,
+      'hitotsume-kozo-hkz-1f': 0.2,
+      'whitworth-pose-1': 0.23,
+      'whitworth-pose-2': 0.23,
+      'shiro-sh-2p': 0.17,
+      'malice-mal-yz': 0.4,
+    };
+    const assets = pack.bodies.flatMap((b) => b.models);
+    const misplaced: string[] = [];
+    for (const [id, inboard] of Object.entries(clearances)) {
+      const asset = assets.find((m) => m.id === id);
+      if (!asset) {
+        misplaced.push(id + ' missing');
+        continue;
+      }
+      const file = readFileSync(
+        'public/miniatures/' + id + '.' + level + '.glb',
+      );
+      const parts = decodeMiniature(new Uint8Array(file).buffer, {
+        ...asset,
+        level,
+      });
+      const height = Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2));
+      const waist = Math.max(
+        ...parts
+          .filter((p) => p.group === G.Lower)
+          .map((p) => p.center[2] + p.size[2] / 2),
+      );
+      // The outer weapons of these prints can dip past the waist. Only
+      // hips and knees occupy the inner column below the bearing.
+      for (const p of parts) {
+        if (p.group !== G.Upper) continue;
+        const v = p.skin.positions;
+        for (let i = 0; i < v.length; i += 3) {
+          const x = Math.abs(p.center[0] + p.size[0] * v[i]) / height;
+          const z = (p.center[2] + p.size[2] * v[i + 2]) / height;
+          if (z < 0.035 || (x < inboard && z < waist / height - 0.055)) {
+            misplaced.push(id);
+            break;
+          }
+        }
+      }
+    }
+    expect([...new Set(misplaced)]).toEqual([]);
+  },
+);
+itWithModels.each(['board', 'studio'] as const)(
+  'keeps the ground-length blade on Shiro 1V separate from both %s ankles',
+  (level) => {
+    const pack: IMiniaturePack = JSON.parse(
+      readFileSync('public/miniatures/manifest.json', 'utf8'),
+    );
+    const asset = pack.bodies
+      .flatMap((b) => b.models)
+      .find((m) => m.id === 'shiro-sh-1v')!;
+    const file = readFileSync(
+      'public/miniatures/' + asset.id + '.' + level + '.glb',
+    );
+    const parts = decodeMiniature(new Uint8Array(file).buffer, {
+      ...asset,
+      level,
+    });
+    const height = Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2));
+    // The trailing end of the polearm touches the floor on the positive-X
+    // side. Nothing on the other side below knee height should turn.
+    const low: number[] = [];
+    for (const p of parts) {
+      if (p.group !== G.Upper) continue;
+      const v = p.skin.positions;
+      for (let i = 0; i < v.length; i += 3) {
+        const z = (p.center[2] + p.size[2] * v[i + 2]) / height;
+        if (z < 0.17) low.push((p.center[0] + p.size[0] * v[i]) / height);
+      }
+    }
+    expect(low.length).toBeGreaterThan(0);
+    expect(Math.min(...low)).toBeGreaterThan(0.15);
+  },
+);
+itWithModels.each(['board', 'studio'] as const)(
+  'loads the supplied Atlas %s with its original hash and distinct skull, visor and armor',
+  (level) => {
+    const pack: IMiniaturePack = JSON.parse(
+      readFileSync('public/miniatures/manifest.json', 'utf8'),
+    );
+    const atlas = pack.bodies.find((b) => b.referenceId === 'atlas-as7-d')!
+      .models[0];
+    const file = readFileSync(
+      'public/miniatures/' + atlas.id + '.' + level + '.glb',
+    );
+    expect(atlas.sourceHash).toBe(
+      '9138a55a2a9ac6e65413ed05146c4ddd8c398c19722996d263160fe88347a810',
+    );
+    expect(createHash('sha256').update(file).digest('hex')).toBe(
+      atlas[level].sha256,
+    );
+    const mesh = decodeMiniature(new Uint8Array(file).buffer, {
+      ...atlas,
+      level,
+    });
+    const materials = mesh.map((p) => p.material);
+    expect(materials).toEqual(
+      expect.arrayContaining([M.Armor, M.Eye, M.Helmet, M.Weapon, M.Frame]),
+    );
+    expect(
+      mesh.reduce((count, p) => count + p.skin.indices.length / 3, 0),
+    ).toEqual(atlas[level].triangles);
+  },
+);

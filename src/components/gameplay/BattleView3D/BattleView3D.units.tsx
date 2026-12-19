@@ -1,9 +1,14 @@
 /**
- * Instanced procedural tokens for the 3D battle view (lazy scene chunk only).
- * Every part of every token shares one box geometry; one instanced mesh per
- * tone, so draw calls do not grow with units. Pointer events go to an
- * invisible pick cylinder per unit, wider than the model, so a click near a
- * unit selects it as on the SVG board. Rings live in `BattleView3D.rings`.
+ * Units in the 3D battle view (lazy scene chunk only). A visible mech with a
+ * fitted battle miniature draws as its sculpt (`BattleView3D.sculpts`);
+ * every other token, including withheld contacts and dimmed fog markers,
+ * keeps its instanced procedural shape. Every part of every procedural token
+ * shares one box geometry; one instanced mesh per tone, so draw calls do not
+ * grow with units. Pointer events go to an invisible pick cylinder per unit,
+ * wider than the model, so a click near a unit selects it as on the SVG
+ * board. Rings live in `BattleView3D.rings`.
+ *
+ * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import type { ThreeEvent } from '@react-three/fiber';
@@ -17,9 +22,13 @@ import type { IToken3D } from './battleView3d.model';
 import type { PartTone } from './BattleView3D.parts';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { CLICK_DRAG_TOLERANCE_PX } from './BattleView3D.hover';
 import { partsFor } from './BattleView3D.parts';
 import { Rings } from './BattleView3D.rings';
+import { selectSculptedTokens } from './BattleView3D.sculptBatch';
+import { sculptLocalMesh } from './BattleView3D.sculptGeometry';
+import { SculptLayer, type SculptedTokens } from './BattleView3D.sculpts';
 
 const DARK_TONE = 0.45;
 const DIMMED_TONE = 0.5;
@@ -30,6 +39,8 @@ const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 export const PICK_RADIUS = 0.8;
 /** Pick volume height per unit of token scale (models top out near 1.25). */
 const PICK_HEIGHT = 1.6;
+/** Headroom above a sculpt's highest point, so its crown stays clickable. */
+const SCULPT_PICK_HEADROOM = 0.15;
 const pickGeometry = new THREE.CylinderGeometry(
   PICK_RADIUS,
   PICK_RADIUS,
@@ -103,7 +114,15 @@ export function Units({
 }): React.ReactElement {
   const invalidate = useThree((state) => state.invalidate);
   const gl = useThree((state) => state.gl);
-  const parts = useMemo(() => buildPartInstances(tokens), [tokens]);
+  const miniatures = useBattleMiniatures();
+  const sculpted: SculptedTokens = useMemo(
+    () => selectSculptedTokens(tokens, miniatures),
+    [tokens, miniatures],
+  );
+  const parts = useMemo(
+    () => buildPartInstances(tokens.filter((t) => !sculpted.has(t.unitId))),
+    [tokens, sculpted],
+  );
   const meshes = useRef<Partial<Record<PartTone, THREE.InstancedMesh | null>>>(
     {},
   );
@@ -125,7 +144,12 @@ export function Units({
       const matrix = new THREE.Matrix4();
       const still = new THREE.Quaternion();
       tokens.forEach((token, i) => {
-        const height = PICK_HEIGHT * token.scale;
+        const miniature = sculpted.get(token.unitId)?.miniature;
+        const sculptTop = miniature
+          ? sculptLocalMesh(miniature.parts, miniature.pose).top +
+            SCULPT_PICK_HEADROOM
+          : 0;
+        const height = Math.max(PICK_HEIGHT * token.scale, sculptTop);
         matrix.compose(
           new THREE.Vector3(
             token.world.x,
@@ -141,7 +165,7 @@ export function Units({
       pickMesh.computeBoundingSphere();
     }
     invalidate();
-  }, [parts, tokens, invalidate]);
+  }, [parts, tokens, sculpted, invalidate]);
 
   const tokenAt = (
     event: ThreeEvent<PointerEvent | MouseEvent>,
@@ -208,6 +232,7 @@ export function Units({
           <meshBasicMaterial />
         </instancedMesh>
       )}
+      {sculpted.size > 0 && <SculptLayer sculpted={sculpted} />}
       <Rings tokens={tokens} reducedMotion={reducedMotion} />
     </group>
   );

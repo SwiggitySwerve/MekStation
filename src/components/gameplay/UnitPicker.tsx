@@ -7,6 +7,7 @@
  * user fills (or empties) two slots per side.
  *
  * @spec openspec/changes/add-skirmish-setup-ui/tasks.md § 2 (Per-side Unit Picker)
+ * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 
 import { useMemo, useState } from 'react';
@@ -62,6 +63,8 @@ export function UnitPicker({
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
   const { catalog, isLoading, loadError } = useCanonicalUnitCatalog(family);
   const [searchQuery, setSearchQuery] = useState('');
+  const [modelsOnly, setModelsOnly] = useState(false);
+  const [page, setPage] = useState(0);
   const [tonnageFilter, setTonnageFilter] = useState<TonnageFilter>('all');
   const filteredCatalog = useMemo(
     () =>
@@ -70,8 +73,18 @@ export function UnitPicker({
         selectedUnits,
         searchQuery,
         tonnageFilter,
+        modelsOnly: family === 'battlemechs' && modelsOnly,
+        page,
       }),
-    [catalog, searchQuery, selectedUnits, tonnageFilter],
+    [
+      catalog,
+      searchQuery,
+      selectedUnits,
+      tonnageFilter,
+      family,
+      modelsOnly,
+      page,
+    ],
   );
   const isFull = selectedUnits.length >= maxUnits;
   const remainingSlots = maxUnits - selectedUnits.length;
@@ -97,8 +110,17 @@ export function UnitPicker({
           onRemove={onRemove}
         />
         <CatalogPicker
+          modelsOnly={modelsOnly}
+          setModelsOnly={(value) => {
+            setPage(0);
+            setModelsOnly(value);
+          }}
+          setPage={setPage}
           family={family}
-          setFamily={setFamily}
+          setFamily={(value) => {
+            setPage(0);
+            setFamily(value);
+          }}
           side={side}
           title={title}
           searchQuery={searchQuery}
@@ -109,8 +131,14 @@ export function UnitPicker({
           remainingSlots={remainingSlots}
           isFull={isFull}
           maxUnits={maxUnits}
-          setSearchQuery={setSearchQuery}
-          setTonnageFilter={setTonnageFilter}
+          setSearchQuery={(value) => {
+            setPage(0);
+            setSearchQuery(value);
+          }}
+          setTonnageFilter={(value) => {
+            setPage(0);
+            setTonnageFilter(value);
+          }}
           onAdd={onAdd}
         />
       </div>

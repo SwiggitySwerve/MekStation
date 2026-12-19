@@ -59,10 +59,10 @@ jobs:
   # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
   # of the 20 hosted runners. Lint and Test accepts those skips by the same
   # gate proof.
-  # `equipment`, `combat`, `corpus`, `roadmap` and `storybook` run their check
-  # only when a changed file is in the check's import closure or is a
-  # data file it reads. Detection fails open, and every gate is on outside
-  # pull requests, so main and the nightly schedule run every check.
+  # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
+  # run their check only when a changed file is in the check's import closure
+  # or is a data file it reads. Detection fails open, and every gate is on
+  # outside pull requests, so main and the nightly schedule run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
@@ -77,6 +77,7 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e }}
       data-specs: ${{ steps.filter.outputs.data-specs }}
       equipment: ${{ steps.filter.outputs.equipment }}
+      miniatures: ${{ steps.filter.outputs.miniatures }}
       packaging: ${{ steps.filter.outputs.packaging }}
       corpus: ${{ steps.filter.outputs.corpus }}
       roadmap: ${{ steps.filter.outputs.roadmap }}
@@ -752,7 +753,9 @@ jobs:
   #     catalog/converter data (always on main and nightly);
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
   #   - shard 4 runs the roadmap project when the roadmap gate is on (moved
-  #     from Static Checks, its critical path, in P1b lever 2).
+  #     from Static Checks, its critical path, in P1b lever 2), then fetches
+  #     the miniature model pack and runs the model tests when the miniatures
+  #     gate is on.
   # The shard planner gives each shard less Jest work for that extra work
   # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
@@ -915,6 +918,29 @@ jobs:
         if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.roadmap == 'true' }}
         run: npx jest --selectProjects roadmap --ci
         env:
+          JEST_SPLIT_CORPUS: 'true'
+
+      # Shard 4: the Jest files that read miniature model bytes. Git holds
+      # only the two pack manifests, so the unit step above runs without the
+      # model files and skips those tests. Here the pack is downloaded from
+      # the release pinned in config/miniature-packs.json (every file checked
+      # against the manifests) and the tests run with the pack required:
+      # scripts/ci/miniature-model-tests.mjs fails if a file did not run or a
+      # test was skipped. No Actions cache: the pack is 1.7 GB and the cache
+      # holds 10 GB for the whole repository.
+      - name: Fetch the miniature model pack
+        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        run: npm run miniatures:fetch
+
+      - name: Miniature model tests
+        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        run: >-
+          node scripts/ci/miniature-model-tests.mjs
+          -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
+        # The same env as "Run unit test shard": these are unit files run a
+        # second time with the model pack present.
+        env:
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
           JEST_SPLIT_CORPUS: 'true'
 
       - name: Upload actual Jest timing and cache observations

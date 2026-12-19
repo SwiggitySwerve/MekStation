@@ -32,7 +32,22 @@ export enum MechPartGroup {
 
 export type Vec3 = readonly [number, number, number];
 
+/** Indexed surface, with the ground transform's Y reflection accounted for
+ * in triangle winding. Normals are unit vectors in the part's local frame.
+ * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ */
+export interface IPartMesh {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly indices: Uint32Array;
+}
+
 export interface IMechPart {
+  /** Sculpted vertices use fractions of the part's box relative to its
+   * centre, so the immutable mesh survives uniform game-board scaling. */
+  readonly skin?: IPartMesh;
+  /** Set only for validated converted surfaces, never gameplay identity. */
+  readonly assetId?: string;
   readonly id: string;
   readonly material: MechPartMaterial;
   readonly group: MechPartGroup;

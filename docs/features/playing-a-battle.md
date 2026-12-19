@@ -8,6 +8,8 @@ Open **Quick Game** at `/gameplay/quick`. Setup has three steps.
 2. **Configure.** Choose the scenario type, difficulty, enemy skill and map, then generate the scenario.
 3. **Review.** Check both forces and pick how to play.
 
+Choose **Browse 3D models** during unit selection to find stock designs with a detailed miniature. If a design has more than one appearance, choose **Battle miniature**. Tabletop and Orbit use the same local choice. It changes only how the unit looks. Its weapons and movement still come from the selected design. Other designs keep their usual pieces. If you run MekStation from source, the 3D model files are not part of the repository: run `npm run miniatures:fetch` once to download them. Without them, battles use the built-in drawn pieces.
+
 **Interactive Skirmish** lets you command your units turn by turn. **Watch AI Battle** shows the computer playing both sides. **Auto-Resolve** skips to the result.
 
 ## Try a battle or watch a replay

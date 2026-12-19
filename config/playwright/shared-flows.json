@@ -238,6 +238,25 @@
       "notes": "Exercise alternating activations, touch controls, fullscreen fallback and route consequences together on branch Nightly while collecting measured shard timings. The turn rail, tactical command and movement rules retain their existing PR journeys."
     },
     {
+      "id": "battle-miniatures",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/{battleMiniatures,miniatureAssets,miniatureWorkshop,tabletop,BattleView3D}/**",
+        "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/customizer/{UnitEditorWithRouting.tsx,miniature/**}",
+        "src/{pages/gameplay/{index,miniatures,quick/index}.tsx,pages-modules/gameplay/{MiniatureWorkshop*,miniatureWorkshop*}}",
+        "{scripts/miniatures/**,public/miniatures/**,public/miniature-mounts/**,config/miniature-packs.json,public/data/units/battlemechs/index.json}",
+        "e2e/{helpers/{interactiveQuickSkirmish,customizerStock,miniatureMounts}.ts,miniature-assets.spec.ts,miniature-workshop.spec.ts,customizer-model.spec.ts}"
+      ],
+      "specs": [
+        "e2e/miniature-assets.spec.ts",
+        "e2e/miniature-workshop.spec.ts",
+        "e2e/customizer-model.spec.ts"
+      ],
+      "tier": "nightly",
+      "notes": "C3 and C4 share the editor, workshop and live renderer. Exercise stock choices, installed equipment, load failures and WebGL camera changes on branch Nightly while collecting measured shard timings."
+    },
+    {
       "id": "battle-view-3d",
       "owner": "C4",
       "paths": [
