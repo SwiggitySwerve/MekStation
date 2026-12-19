@@ -10,9 +10,12 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
+import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
+import { VictoryConditionType } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
+import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { logger } from '@/utils/logger';
 
 import { campaignOutcome } from '../campaignBattle';
@@ -32,6 +35,18 @@ it.each(['snapshot', 'journal'] as const)(
   'settles a %s victory once after a failed receipt and lost acknowledgement',
   async (mode) => {
     const { access, selection, pilotId, unitId, opponentId } = setupSolo(mode);
+    // Under v4 alternating turns this seeded Awesome-vs-Locust duel strips the
+    // Locust to 3 CT structure by turn 20 and finishes the kill on turn 24.
+    const extended = getEncounterService().updateEncounter(
+      selection.encounterId,
+      {
+        victoryConditions: [
+          { type: VictoryConditionType.DestroyAll },
+          { type: VictoryConditionType.TurnLimit, turnLimit: 30 },
+        ],
+      },
+    );
+    if (!extended.success) throw new Error(extended.error);
     const launch = {
       ...previewSoloEncounter(access, selection).request,
       launchId: 'settle',
@@ -75,7 +90,10 @@ it.each(['snapshot', 'journal'] as const)(
     expect(body.unitCombatStates[unitId]).toMatchObject({
       unitId,
       currentArmorPerLocation: outcome.roster[0].armorRemaining,
-      currentStructurePerLocation: outcome.roster[0].internalsRemaining,
+      currentStructurePerLocation: structureForConstruction(
+        outcome.roster[0].internalsRemaining,
+        body.unitMaxStates![unitId].maxStructurePerLocation,
+      ),
       heatEnd: outcome.roster[0].heatEnd,
       ammoRemaining: outcome.roster[0].ammoRemaining,
       lastCombatOutcomeId: id,

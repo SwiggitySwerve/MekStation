@@ -15,6 +15,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import * as rewind from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import * as sqliteService from '@/services/persistence/SQLiteService';
+import { GameEventType } from '@/types/gameplay';
 
 import { SqliteLinkReader } from '../../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../../links/sqliteLinkTypes';
@@ -98,24 +99,29 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
       expect(activated).toMatchObject({
         branchId: continued.branchId,
         effectiveGeneration: continued.effectiveGeneration,
-        // The opening kept, plus the candidate's own initiative command.
-        throughRevision: 4,
+        // Version 4 rolls initiative separately from choosing the order.
+        throughRevision: 3,
       });
       expect(activated!.events.map((event) => event.sequence)).toEqual([
-        0, 1, 2, 3,
+        0, 1, 2,
       ]);
       // The kept opening is the played opening; the rest is the candidate's.
       expect(ids(activated!.events.slice(0, 2))).toEqual(
         ids(continued.played.slice(0, 2)),
       );
-      expect(ids(activated!.events.slice(2))).not.toEqual(
-        ids(continued.played.slice(2, 4)),
-      );
+      expect(activated!.events[2]).toMatchObject({
+        type: GameEventType.InitiativeRolled,
+        payload: { playerRoll: 2, opponentRoll: 12 },
+      });
+      expect(continued.played[2]).toMatchObject({
+        type: GameEventType.InitiativeRolled,
+        payload: { playerRoll: 9, opponentRoll: 5 },
+      });
 
       const explicit = await rewind.readActivatedBranchGameEvents(
         continued.matchId,
         continued.branchId,
-        4,
+        3,
         guarded(db),
       );
       expect(explicit).toEqual(activated!.events);

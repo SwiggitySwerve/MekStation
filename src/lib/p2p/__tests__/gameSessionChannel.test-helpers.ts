@@ -697,11 +697,19 @@ describe('game session role and intent contracts', () => {
       'requestSpot',
       'confirmHeat',
       'endPhase',
+      'passActivation',
       'eject',
       'withdraw',
       'concede',
     ]);
     expect(isGameIntent(intent)).toBe(true);
+    expect(
+      isGameIntent({
+        type: 'passActivation',
+        payload: { unitId: 'unit-1' },
+        authorPeerId: 'guest-peer',
+      }),
+    ).toBe(true);
   });
 
   it('keeps network ownership optional on local sessions', () => {

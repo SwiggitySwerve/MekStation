@@ -70,6 +70,13 @@ The engine SHALL wait for every eligible shooter to lock or pass, reserve the re
 - **THEN** both shots resolve and both units may be destroyed
 - **AND** no destroyed unit receives a later melee activation
 
+#### Scenario: A skipped pilot recovers during shooting
+
+- **WHEN** a unit that could not declare becomes eligible during weapon damage
+- **THEN** the volley completes without requiring another order
+- **AND** restoring the same events keeps shooting closed
+- **AND** the next phase evaluates the unit's eligibility on the resulting board
+
 #### Scenario: Attempt early resolution or retry
 
 - **WHEN** a caller asks for resolution with a pending actor or retries a completed volley

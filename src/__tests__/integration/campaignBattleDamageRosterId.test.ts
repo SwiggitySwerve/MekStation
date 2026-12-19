@@ -56,6 +56,7 @@ import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxS
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay';
+import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 
 import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
 
@@ -67,8 +68,15 @@ const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
 
 const SESSION_SHAPED_ID = /^(player|opponent)-\d+-/;
 
-const sum = (values: Readonly<Record<string, number>> | undefined): number =>
-  Object.values(values ?? {}).reduce((total, value) => total + value, 0);
+const lostOnLocations = (
+  starting: Readonly<Record<string, number>> | undefined,
+  remaining: Readonly<Record<string, number>> | undefined,
+): number =>
+  Object.entries(starting ?? {}).reduce(
+    (total, [location, before]) =>
+      total + Math.max(0, before - (remaining?.[location] ?? before)),
+    0,
+  );
 
 interface IDamagedPlayerUnit {
   readonly rosterId: string;
@@ -167,11 +175,19 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
         if (delta.side !== GameSide.Player) continue;
         const sessionUnit = session.units.find((u) => u.id === delta.unitId);
         if (!sessionUnit) continue;
+        const startingArmor = sessionUnit.armorByLocation as
+          | Record<string, number>
+          | undefined;
+        const startingStructure = sessionUnit.structureByLocation as
+          | Record<string, number>
+          | undefined;
+        const remainingStructure = structureForConstruction(
+          delta.internalsRemaining,
+          startingStructure,
+        );
         const lost =
-          sum(sessionUnit.armorByLocation as Record<string, number>) -
-          sum(delta.armorRemaining) +
-          (sum(sessionUnit.structureByLocation as Record<string, number>) -
-            sum(delta.internalsRemaining));
+          lostOnLocations(startingArmor, delta.armorRemaining) +
+          lostOnLocations(startingStructure, remainingStructure);
         if (lost <= 0) continue;
         const slot = teamRoster.findIndex(
           (unit, index) =>

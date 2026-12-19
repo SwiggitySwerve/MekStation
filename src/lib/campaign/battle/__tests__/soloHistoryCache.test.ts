@@ -27,6 +27,7 @@ import {
   SOLO_VERIFIED_HISTORY_LIMIT,
 } from '../soloHistoryCache';
 import { restart, setupSolo, withSoloDatabase } from './soloFixture';
+import { advanceSoloStep } from './soloPlayFixture';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
   const actual = jest.requireActual<
@@ -114,12 +115,7 @@ async function launchAndComplete(
   };
   let battle = await launchSoloEncounter(fixture.access, request);
   for (let step = 0; step < extraSteps; step++) {
-    battle = commitSoloAction(
-      fixture.access,
-      battle.session.id,
-      battle.session.events.length,
-      chooseCampaignAction(battle),
-    );
+    battle = advanceSoloStep(fixture.access, battle);
   }
   battle = commitSoloAction(
     fixture.access,
@@ -177,23 +173,13 @@ it('retains at most one accepted digest per match when a battle advances', async
   const opened = await launchSoloEncounter(fixture.access, request);
   const matchId = opened.session.id;
 
-  const afterFirst = commitSoloAction(
-    fixture.access,
-    matchId,
-    opened.session.events.length,
-    chooseCampaignAction(opened),
-  );
+  const afterFirst = advanceSoloStep(fixture.access, opened);
   const db = getSQLiteService().getDatabase();
   const firstRow = db
     .prepare('SELECT save FROM solo_battles WHERE match_id=?')
     .get(matchId) as { save: string };
 
-  const afterSecond = commitSoloAction(
-    fixture.access,
-    matchId,
-    afterFirst.session.events.length,
-    chooseCampaignAction(afterFirst),
-  );
+  const afterSecond = advanceSoloStep(fixture.access, afterFirst);
   expect(afterSecond.commands.length).toBe(2);
 
   // Roll back the stored row to the earlier valid digest; the newer digest must have replaced it.

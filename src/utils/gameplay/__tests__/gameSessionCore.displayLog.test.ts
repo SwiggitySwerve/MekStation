@@ -123,6 +123,16 @@ describe('hydrateGameSessionFromEvents display', () => {
     },
   );
 
+  it('rejects a request to continue a read-only broadcast mirror', () => {
+    const { match } = gapped();
+    expect(() =>
+      hydrateGameSessionFromEvents(match.id, match.events, {
+        mirror: true,
+        continuation: true,
+      } as never),
+    ).toThrow(/mirror/i);
+  });
+
   it('keeps historical openings on the ordinary review path', () => {
     const id = 'retained';
     const events = [historicalBattleOpening(id, config)];

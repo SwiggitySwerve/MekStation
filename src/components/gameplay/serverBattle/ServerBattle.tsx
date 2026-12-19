@@ -14,11 +14,11 @@ import type {
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
+import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import {
@@ -48,16 +48,12 @@ export interface IServerBattleProps {
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
-export function ServerBattle(props: IServerBattleProps) {
+export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const { session, activeUnitId, playerSide, gate, onOrder } = props;
   const state = session.currentState;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
-  const phaseHasActor =
-    state.phase === GamePhase.Movement ||
-    state.phase === GamePhase.WeaponAttack ||
-    state.phase === GamePhase.PhysicalAttack;
-  const expected = phaseHasActor ? getActivePhaseUnitId(session) : null;
+  const expected = projectActiveUnitId(session);
   const inSync = expected === activeUnitId;
   const actor =
     active &&

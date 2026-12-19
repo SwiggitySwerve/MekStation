@@ -27,6 +27,7 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { normalizeLosHex } from '@/utils/gameplay/lineOfSight.geometry';
 import {
   getTerrainHeight,
   maximumBuildingHeight,
@@ -237,7 +238,7 @@ function horizontalCoverInfoFromLOS(
       ? 'building'
       : `elevation ${formatElevation(hex.elevation)}`;
   return {
-    providerHex: coord,
+    providerHex: normalizeLosHex(coord),
     terrain: building ? TerrainType.Building : undefined,
     coverLevel: CoverLevel.Partial,
     partialCover: true,

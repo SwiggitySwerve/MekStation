@@ -67,7 +67,7 @@ jest.mock('@/services/persistence/SQLiteService', () => {
  * (undefined: it resumes). The owner re-derives the rewound generation from
  * the copied journal path, supersessions and cut log, then holds the head
  * to its receipt. The continued rewind's receipt names its head, so it
- * resumes. The cut inside the first command moves that command's receipt
+ * resumes. The cut inside the choice command moves that command's receipt
  * aside and no post-state digest names the cut head, so it stays blocked.
  */
 const RESTART_VERDICT = {
@@ -106,12 +106,12 @@ beforeAll(async () => {
   } finally {
     db.close();
   }
-  // Cut inside the first command batch, at the opening, and before the cut;
+  // Cut between the choice and phase change, at the opening, and before the cut;
   // then the opening cut played on and rewound again at a boundary.
   for (const [name, scenario] of [
-    ['folded', { stage: 'folded', targetRevision: 3 }],
+    ['folded', { stage: 'folded', targetRevision: 4 }],
     ['continued', { stage: 'continued', targetRevision: 2 }],
-    ['committed', { stage: 'committed', targetRevision: 3 }],
+    ['committed', { stage: 'committed', targetRevision: 4 }],
     ['twiceFolded', { stage: 'continued', targetRevision: 2, again: 'folded' }],
     [
       'twiceContinued',

@@ -47,6 +47,7 @@ import {
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import {
   buildNetworkedTacticalAuthorityProjection,
@@ -67,7 +68,6 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
@@ -382,15 +382,9 @@ export function NetworkedGameSurface({
     localSide !== null &&
     (mirrorSession?.currentState.status === GameStatus.Active || completed) &&
     (fitViewport || !!verifiedLocalSide);
-  const playerSession = useMemo(
-    () =>
-      sharedPlayer && mirrorSession
-        ? mirrorSession.events === mirrorEvents
-          ? mirrorSession
-          : { ...mirrorSession, events: mirrorEvents }
-        : null,
-    [sharedPlayer, mirrorSession, mirrorEvents],
-  );
+  // The delivery log can still contain the seed stripped by display hydration.
+  // The board must use the history paired with the mirror's state.
+  const playerSession = sharedPlayer ? mirrorSession : null;
   // Only the rendered planner should build a grid and price movement.
   const planner = useNetworkedMovePlanner({
     session: sharedPlayer ? null : mirrorSession,
@@ -603,7 +597,7 @@ export function NetworkedGameSurface({
         >
           <ServerBattle
             session={playerSession}
-            activeUnitId={getActivePhaseUnitId(playerSession)}
+            activeUnitId={projectActiveUnitId(playerSession)}
             playerSide={localSide}
             gate={gate}
             playerAdapted={playerAdapted}

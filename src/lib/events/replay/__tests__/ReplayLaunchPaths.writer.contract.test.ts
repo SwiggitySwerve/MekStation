@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 
+import type { IIntent } from '@/types/multiplayer/Protocol';
+
 import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { persistEncounterGame } from '@/components/encounter/persistEncounterGame';
 import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
@@ -56,6 +58,7 @@ import {
 } from '@/types/force';
 import {
   GameEventType,
+  GameSide,
   ReplaySource,
   type IGameSession,
 } from '@/types/gameplay';
@@ -64,6 +67,9 @@ import {
   createQuickGameInstance,
   createQuickGameUnit,
 } from '@/types/quickgame';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
@@ -539,17 +545,33 @@ describe('real launch-path production writer/read contract', () => {
       );
       for (
         let index = 0;
-        index < 30 && host.getSessionForTests().currentState.turn < 3;
+        index < 40 && host.getSessionForTests().currentState.turn < 3;
         index += 1
       ) {
-        const messages = await host.handleIntent({
-          kind: 'Intent',
-          matchId: meta.matchId,
-          playerId: 'p1',
-          ts: AT,
-          intentId: `launch-phase-${index}`,
-          intent: { kind: 'AdvancePhase' },
-        });
+        const live = host.getSessionForTests();
+        const winner = pendingInitiativeWinner(live);
+        const active = getActivePhaseUnitId(live);
+        let playerId = index % 2 === 0 ? 'p1' : 'p2';
+        let intent: IIntent['intent'] = { kind: 'AdvancePhase' };
+        if (winner) {
+          playerId = winner === GameSide.Player ? 'p1' : 'p2';
+          intent = { kind: 'AdvancePhase', firstMover: opposingSide(winner) };
+        } else if (active) {
+          const side = live.currentState.units[active]?.side;
+          playerId = side === GameSide.Opponent ? 'p2' : 'p1';
+          intent = { kind: 'Pass', unitId: active };
+        }
+        const messages = await host.handleIntent(
+          {
+            kind: 'Intent',
+            matchId: meta.matchId,
+            playerId,
+            ts: AT,
+            intentId: `launch-phase-${index}`,
+            intent,
+          },
+          playerId,
+        );
         expect(messages.filter((message) => message.kind === 'Error')).toEqual(
           [],
         );

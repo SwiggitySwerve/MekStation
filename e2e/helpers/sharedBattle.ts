@@ -1,19 +1,25 @@
 /** Exercise the controls shared by local, campaign and hosted battles.
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-export const battlePanel = (page: Page) => page.getByTestId('compact-panel');
-export const battleMenu = (page: Page) => page.getByTestId('compact-menu');
-export const battlePhase = (page: Page) => page.getByTestId('compact-status');
-export const battleAdvance = (page: Page) =>
+export const battlePanel = (page: Page): Locator =>
+  page.getByTestId('compact-panel');
+export const battleMenu = (page: Page): Locator =>
+  page.getByTestId('compact-menu');
+export const battlePhase = (page: Page): Locator =>
+  page.getByTestId('compact-status');
+export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
 /** Only one of these can end an empty activation. Locators stay strict. */
-export const declineActivation = (page: Page) =>
+export const declineActivation = (page: Page): Locator =>
   page.getByRole('button', { name: /^(Pass activation|Hold Fire)$/ });
 
 /** Only the root name changes when a live battle crosses the breakpoint. */
-export async function expectBattleRoot(page: Page, wide = true) {
+export async function expectBattleRoot(
+  page: Page,
+  wide = true,
+): Promise<Locator> {
   const root = page.getByTestId(wide ? 'desktop-battle' : 'compact-battle');
   await expect(root).toBeVisible();
   await expect(page.locator('[data-battle-root]')).toHaveCount(1);
@@ -26,7 +32,7 @@ export async function expectBattleRoot(page: Page, wide = true) {
   return root;
 }
 
-export async function openOrders(page: Page) {
+export async function openOrders(page: Page): Promise<Locator> {
   const panel = battlePanel(page);
   if ((await panel.getAttribute('data-battle-panel')) !== 'orders')
     await page.getByTestId('compact-orders').click();
@@ -35,7 +41,7 @@ export async function openOrders(page: Page) {
 }
 
 /** Open the Battle menu and return the history button it reveals. */
-export async function showEventLogToggle(page: Page) {
+export async function showEventLogToggle(page: Page): Promise<Locator> {
   const toggle = page.getByTestId('event-log-toggle');
   await expect(toggle).toBeHidden();
   await battleMenu(page).click();
@@ -47,7 +53,7 @@ export async function showEventLogToggle(page: Page) {
 }
 
 /** Concede a local interactive session through the explicit loss warning. */
-export async function concedeLocalBattle(page: Page) {
+export async function concedeLocalBattle(page: Page): Promise<void> {
   const menu = battleMenu(page);
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   const panel = battlePanel(page);
@@ -66,7 +72,7 @@ export async function concedeLocalBattle(page: Page) {
 export async function openBattleDetails(
   page: Page,
   name: 'Campaign' | 'Match details',
-) {
+): Promise<void> {
   const panel = battlePanel(page);
   if ((await panel.getAttribute('data-battle-panel')) === 'details') return;
   if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
@@ -75,7 +81,7 @@ export async function openBattleDetails(
   await expect(panel).toHaveAttribute('data-battle-panel', 'details');
 }
 
-export async function closeBattlePanel(page: Page) {
+export async function closeBattlePanel(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(battlePanel(page)).toBeHidden();
 }
@@ -84,7 +90,7 @@ export async function closeBattlePanel(page: Page) {
 export async function mapTools(
   page: Page,
   section: 'View' | 'Terrain' | 'Targeting',
-) {
+): Promise<Locator> {
   const trigger = page.getByTestId(
     section === 'View' ? 'compact-map' : 'compact-' + section.toLowerCase(),
   );
@@ -97,7 +103,7 @@ export async function mapTools(
   return panel;
 }
 
-export async function reviewShots(page: Page) {
+export async function reviewShots(page: Page): Promise<Locator> {
   const open = page.getByRole('button', { name: /Review \d+ shots/ });
   await expect(open).toBeVisible();
   if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
@@ -111,7 +117,9 @@ export async function reviewShots(page: Page) {
 
 /** Use the selected ready mount and a real, reachable target. Nothing
  * is submitted until the caller clicks the explicit Fire button. */
-export async function aimWheelAtFirstTarget(page: Page) {
+export async function aimWheelAtFirstTarget(
+  page: Page,
+): Promise<{ id: string; targetId: string | null; fire: Locator }> {
   const wheel = page.getByTestId('weapon-wheel-grip');
   const fire = page.getByTestId('volley-fire-button');
   await expect(wheel).toBeVisible();

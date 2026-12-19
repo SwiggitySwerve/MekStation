@@ -30,7 +30,6 @@ import {
   captureMatchCreation,
   connectLobby,
   deleteIdentities,
-  e2eRunId,
   markReady,
   openContextPage,
   passActivations,

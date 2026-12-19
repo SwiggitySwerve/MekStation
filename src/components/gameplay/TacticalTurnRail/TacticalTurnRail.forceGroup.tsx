@@ -170,19 +170,25 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
     .join(' · ');
   const list = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<IOverflowCount>(NO_OVERFLOW);
+  const lastMeasurement = useRef(NO_OVERFLOW);
   const remeasure = useCallback(() => {
     const container = list.current;
     if (!container) return;
     const next = measureOverflow(container);
-    setOverflow((prev) =>
-      prev.before === next.before &&
-      prev.after === next.after &&
-      prev.beforeWidth === next.beforeWidth &&
-      prev.afterWidth === next.afterWidth &&
-      prev.covered.join() === next.covered.join()
-        ? prev
-        : next,
-    );
+    // A log append can rebuild the unit list without changing the rail.
+    // Avoid scheduling another React commit for an identical measurement.
+    const prev = lastMeasurement.current;
+    if (
+      prev === next ||
+      (prev.before === next.before &&
+        prev.after === next.after &&
+        prev.beforeWidth === next.beforeWidth &&
+        prev.afterWidth === next.afterWidth &&
+        prev.covered.join() === next.covered.join())
+    )
+      return;
+    lastMeasurement.current = next;
+    setOverflow(next);
   }, []);
   useEffect(() => {
     const container = list.current;

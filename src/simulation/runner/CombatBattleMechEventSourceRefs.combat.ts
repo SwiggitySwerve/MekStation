@@ -1,6 +1,7 @@
 /** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type { ICombatFeatureSourceReference } from './CombatFeatureSourceReference';
 
+import { interactivePsrResolutionRef } from './CombatLifecycleSupport.sourceRefs';
 import { remappedMekStationDeviationSourceRef as mekstationDeviationSourceRef } from './CombatRemappedSourceReference';
 
 export const BATTLEMECH_RANGED_ATTACK_EVENT_SOURCE_REFS = [
@@ -139,10 +140,8 @@ export const BATTLEMECH_PSR_EVENT_SOURCE_REFS = [
     'src/utils/gameplay/gameEvents/statusChecksUnitState.ts',
     'L1-L213',
   ),
-  mekstationDeviationSourceRef(
+  interactivePsrResolutionRef(
     'MekStation interactive PSR resolver emits PSRResolved, UnitFell, UnitStuck, PilotHit, UnitDestroyed, and UnitStood paths.',
-    'src/utils/gameplay/gameSessionPSRResolution.ts',
-    'L53-L412',
   ),
   mekstationDeviationSourceRef(
     'MekStation runner PSR event helpers emit PSRResolved, UnitFell, and fall-sourced PilotHit events.',

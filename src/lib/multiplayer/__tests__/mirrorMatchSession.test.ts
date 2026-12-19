@@ -27,10 +27,12 @@ import {
   advancePhase,
   createGameSession,
   declareMovement,
+  hydrateGameSessionFromEvents,
   lockMovement,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { isOwnedGameSession } from '@/utils/gameplay/gameSessionEvents';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import {
@@ -180,6 +182,12 @@ describe('buildMirrorSession', () => {
     const pending = buildMirrorSession(draft.events)!;
     expect(pending.currentState).toEqual(draft.currentState);
     const received = buildMirrorSession(delivered)!;
+    // A replay folds its own recorded order. Only a broadcast reinterprets
+    // a late delivery as the declaration for a slot that already closed.
+    const replay = hydrateGameSessionFromEvents(locked.id, delivered);
+    expect(isOwnedGameSession(replay)).toBe(true);
+    expect(getActivePhaseUnitId(replay)).toBe(mover);
+    expect(isOwnedGameSession(received)).toBe(false);
     expect(received.events.map((event) => event.id)).toEqual(
       delivered.map((event) => event.id),
     );

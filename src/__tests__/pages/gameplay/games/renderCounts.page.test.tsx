@@ -378,15 +378,17 @@ describe('play page renders per event and per hover (perf P2)', () => {
         hoverRowRenders: hover.eventRow,
       };
       results[`log${total}`] = row;
-      // jsdom has no layout. The floating log uses its configured height and
-      // estimated row heights to mount just the visible rows plus overscan.
-      const { maxHeight } = screen.getByTestId('event-log-content').style;
-      expect(maxHeight).toBe('240px');
+      // The drawer fills its CSS viewport. Without layout measurements in
+      // jsdom, the window starts at the 240px estimate from GameplayEventLogSlot.
+      const drawer = screen.getByTestId('event-log-drawer');
+      const scroller = screen.getByTestId('event-log-content');
+      expect(drawer.contains(scroller)).toBe(true);
+      expect(scroller.style.maxHeight).toBe('');
+      const estimatedViewport = 240;
       const windowRows =
         total <= FULL_RENDER_MAX_ROWS
           ? total
-          : Math.ceil(parseFloat(maxHeight) / ESTIMATED_ROW_HEIGHT) +
-            OVERSCAN_ROWS;
+          : Math.ceil(estimatedViewport / ESTIMATED_ROW_HEIGHT) + OVERSCAN_ROWS;
       expect(row).toEqual({
         events: total,
         domRows: windowRows,

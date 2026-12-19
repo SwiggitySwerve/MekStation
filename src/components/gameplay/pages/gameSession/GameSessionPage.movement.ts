@@ -7,6 +7,7 @@ import type {
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
+import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,
@@ -19,7 +20,6 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
@@ -135,7 +135,7 @@ export function useGameMovementPlanning({
   const isPlayerControlled =
     selectedUnitInfo?.side === playerSide &&
     (!session?.currentState.sequencedTurns ||
-      selectedUnitId === getActivePhaseUnitId(session));
+      selectedUnitId === projectActiveUnitId(session));
   const canProjectMovement = canProjectMovementForSelectedUnit({
     phase,
     isPlayerControlled,

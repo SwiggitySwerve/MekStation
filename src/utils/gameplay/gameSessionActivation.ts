@@ -55,28 +55,41 @@ export const PHASE_LOCK_EVENTS: Readonly<
  * actual phase-lock event proves its slot was consumed before it left.
  */
 export function phaseLockedActors(session: IGameSession): Set<string> {
-  const { phase, turn } = session.currentState;
+  return phaseCommitments(session).locked;
+}
+
+function phaseCommitments(session: IGameSession) {
+  const { phase, turn, sequencedTurns } = session.currentState;
   const start = physicalWindowStart(session.currentState);
   const locked = new Set<string>();
+  let volleyStarted = false;
   for (const event of session.events ?? []) {
     if (
-      event.actorId &&
-      event.turn === turn &&
-      event.phase === phase &&
-      (!start || event.sequence > start) &&
-      event.type === PHASE_LOCK_EVENTS[phase]
+      event.turn !== turn ||
+      event.phase !== phase ||
+      (start && event.sequence <= start)
     )
+      continue;
+    if (event.actorId && event.type === PHASE_LOCK_EVENTS[phase])
       locked.add(event.actorId);
+    // The last actor may eject without triggering AttacksRevealed. A resolved
+    // shot always precedes its damage and cannot admit another shooter.
+    if (
+      sequencedTurns &&
+      phase === GamePhase.WeaponAttack &&
+      event.type === GameEventType.AttackResolved
+    )
+      volleyStarted = true;
   }
-  return locked;
+  return { locked, volleyStarted };
 }
 
 /** Eligible actors in alternating order, preserving slots already consumed. */
 export function getPhaseActivationOrder(session: IGameSession): string[] {
   const { phase, units } = session.currentState;
   const early = isEarlyPhysical(session.currentState);
-  const resolving = physicalResolutionStarted(session);
-  const activated = phaseLockedActors(session);
+  const { locked, volleyStarted } = phaseCommitments(session);
+  const resolving = volleyStarted || physicalResolutionStarted(session);
   const firstMover = session.currentState.firstMover ?? GameSide.Player;
   const opposingSide =
     firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player;
@@ -84,12 +97,12 @@ export function getPhaseActivationOrder(session: IGameSession): string[] {
   const opposingUnits: string[] = [];
   for (const gameUnit of session.units) {
     const unit = units[gameUnit.id];
-    if (!isPhaseActivationEligible(unit) && !activated.has(gameUnit.id))
-      continue;
     if (
-      phase === GamePhase.PhysicalAttack &&
-      !activated.has(gameUnit.id) &&
-      (resolving || !participatesInPhysicalWindow(session, unit, early))
+      !locked.has(gameUnit.id) &&
+      (resolving ||
+        !isPhaseActivationEligible(unit) ||
+        (phase === GamePhase.PhysicalAttack &&
+          !participatesInPhysicalWindow(session, unit, early)))
     )
       continue;
     const side = unit?.side ?? gameUnit.side ?? null;

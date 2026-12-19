@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
 /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
-export async function expectWideLayerRail(page: Page, menuId?: string) {
+export async function expectWideLayerRail(
+  page: Page,
+  menuId?: string,
+): Promise<void> {
   await expect
     .poll(
       () =>

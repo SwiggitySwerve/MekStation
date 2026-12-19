@@ -251,7 +251,10 @@ async function initiativeChoice(host: Page, guest: Page) {
  * After the caller rolled initiative, have its winner let the other seat
  * act first. Returns the winner and the seat that moves first.
  */
-export async function deferToOtherSeat(host: Page, guest: Page) {
+export async function deferToOtherSeat(
+  host: Page,
+  guest: Page,
+): Promise<{ winner: Page; first: Page }> {
   const { winner, loser } = await initiativeChoice(host, guest);
   await expect(defer(winner)).toBeEnabled();
   await defer(winner).click();

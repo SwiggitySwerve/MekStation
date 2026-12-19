@@ -19,12 +19,12 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 import type { ISkirmishLaunchConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { usePreBattleSkirmish } from '@/components/gameplay/pages/preBattle/usePreBattleSkirmish';
 import { GameEngine } from '@/engine/GameEngine';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { buildGameUnitsFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';

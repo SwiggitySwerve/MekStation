@@ -68,7 +68,7 @@ function cheapestExposedWalkHex(): string | null {
 export async function plotHostedWalk(
   page: Page,
   pointer: 'mouse' | 'touch' = 'mouse',
-) {
+): Promise<string> {
   const handle = await page.waitForFunction(cheapestExposedWalkHex, null, {
     timeout: 9000,
   });
@@ -110,7 +110,7 @@ async function previewBudget(page: Page, mode: 'walk' | 'run', budget: number) {
   return { used, budget };
 }
 
-export async function removeHostedLeg(page: Page) {
+export async function removeHostedLeg(page: Page): Promise<void> {
   const marker = page.locator('[data-waypoint-interactive="true"]');
   await expect(marker).toBeVisible();
   await marker.press('Enter');

@@ -56,7 +56,7 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
   persistInteractiveLaunchRecoveryLog: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { usePreBattleSkirmish } from '../usePreBattleSkirmish';
+import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 
 function mockAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   const structure = {

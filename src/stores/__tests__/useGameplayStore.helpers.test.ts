@@ -3,6 +3,8 @@ import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
   GamePhase,
   GameSide,
+  GameStatus,
+  LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -56,6 +58,7 @@ describe('runAITurnLogic', () => {
       currentState: { phase: GamePhase.WeaponAttack },
     } as IGameSession;
     const fakeSession = {
+      getState: () => snapshot.currentState,
       runAITurn: jest.fn(),
       getSession: () => snapshot,
       isGameOver: () => true,
@@ -66,6 +69,76 @@ describe('runAITurnLogic', () => {
 
     expect(set).toHaveBeenLastCalledWith({
       session: snapshot,
+      interactivePhase: InteractivePhase.GameOver,
+    });
+  });
+
+  it('handles sequenced opponent initiative choice and terminal activation', () => {
+    const initiativeSnapshot = {
+      currentState: {
+        sequencedTurns: true,
+        status: GameStatus.Active,
+        phase: GamePhase.Initiative,
+        initiativeWinner: GameSide.Opponent,
+        firstMover: null,
+        units: {},
+      },
+    } as unknown as IGameSession;
+    const initiativeSession = {
+      getState: () => initiativeSnapshot.currentState,
+      getSession: () => initiativeSnapshot,
+      runAITurn: jest.fn(),
+      advancePhase: jest.fn(),
+      isGameOver: () => false,
+    };
+    const setInitiative = jest.fn();
+
+    runAITurnLogic(initiativeSession as never, setInitiative);
+
+    expect(initiativeSession.advancePhase).toHaveBeenCalledWith(
+      GameSide.Player,
+    );
+    expect(initiativeSession.runAITurn).not.toHaveBeenCalled();
+
+    const activeSnapshot = {
+      units: [{ id: 'opponent-1', side: GameSide.Opponent }],
+      events: [],
+      currentState: {
+        sequencedTurns: true,
+        status: GameStatus.Active,
+        phase: GamePhase.WeaponAttack,
+        firstMover: GameSide.Opponent,
+        units: {
+          'opponent-1': {
+            id: 'opponent-1',
+            side: GameSide.Opponent,
+            destroyed: false,
+            shutdown: false,
+            hasRetreated: false,
+            hasEjected: false,
+            pilotConscious: true,
+            lockState: LockState.Pending,
+          },
+        },
+      },
+    } as unknown as IGameSession;
+    const activeSession = {
+      getState: () => activeSnapshot.currentState,
+      getSession: () => activeSnapshot,
+      runAITurn: jest.fn(),
+      advancePhase: jest.fn(),
+      isGameOver: () => true,
+    };
+    const setActive = jest.fn();
+
+    runAITurnLogic(activeSession as never, setActive, 'opponent-1');
+
+    expect(activeSession.runAITurn).toHaveBeenCalledWith(
+      GameSide.Opponent,
+      'opponent-1',
+    );
+    expect(setActive).toHaveBeenLastCalledWith({
+      session: activeSnapshot,
       interactivePhase: InteractivePhase.GameOver,
     });
   });

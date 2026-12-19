@@ -44,6 +44,7 @@ import {
   getActivePhaseUnitId,
 } from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
+import { projectRevealedLocks } from './gameSessionBroadcast';
 export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
@@ -135,6 +136,13 @@ export interface IGameSessionDisplay {
   readonly continuation?: never;
 }
 
+/** A broadcast can deliver a sealed declaration after its public lock. */
+interface IGameSessionMirror {
+  readonly mirror: true;
+  readonly display?: true;
+  readonly continuation?: never;
+}
+
 function withoutSeed(payload: IGameCreatedPayload): IGameCreatedPayload {
   if (!Object.hasOwn(payload.config, 'seed')) return payload;
   const { seed: _seed, ...config } = payload.config;
@@ -145,8 +153,12 @@ export function hydrateGameSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
   options?:
-    | (IBattleContinuation & { readonly display?: never })
-    | IGameSessionDisplay,
+    | (IBattleContinuation & {
+        readonly display?: never;
+        readonly mirror?: never;
+      })
+    | IGameSessionDisplay
+    | IGameSessionMirror,
 ): IGameSession {
   if (events.length === 0) {
     throw new Error('Match log not found');
@@ -167,6 +179,9 @@ export function hydrateGameSessionFromEvents(
   )
     throw new Error('Duplicate battle opening');
   const recorded = battleRuleEnabled(payload, 'recordedHouseRules');
+  const mirror = options !== undefined && 'mirror' in options;
+  if (mirror && (options.mirror !== true || 'continuation' in options))
+    throw new Error('Invalid mirror mode for battle log');
   const display = options !== undefined && 'display' in options;
   if (
     display &&
@@ -190,7 +205,7 @@ export function hydrateGameSessionFromEvents(
   // of the served log and an append cannot continue from it.
   const served = display ? withoutSeed(payload) : payload;
 
-  return {
+  const session: IGameSession = {
     id: matchId,
     matchId,
     createdAt: createdEvent.timestamp,
@@ -202,6 +217,11 @@ export function hydrateGameSessionFromEvents(
       : orderedEvents,
     currentState,
   };
+  // Only delivery order can require a read-only projection. The authoritative
+  // replay and continuation paths always return the original stamped fold.
+  return mirror
+    ? { ...session, currentState: projectRevealedLocks(session) }
+    : session;
 }
 
 export function startGame(

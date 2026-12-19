@@ -35,11 +35,10 @@ import {
   GameStatus,
 } from '@/types/gameplay/GameSessionCoreTypes';
 import { alternatingOrder } from '@/utils/gameplay/alternatingOrder';
-import {
-  getActivePhaseUnitId,
-  getPhaseActivationOrder,
-} from '@/utils/gameplay/gameSession';
+import { getPhaseActivationOrder } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+
+import { hasPhaseQueue, projectActiveUnitId } from './phaseQueueProjection';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -82,21 +81,6 @@ export interface IPhaseQueueProjection {
   /** Rich blocker list for Phase Progression Controls. */
   readonly blockers: readonly IPhaseBlocker[];
 }
-
-// ---------------------------------------------------------------------------
-// Phase → missing action label
-// ---------------------------------------------------------------------------
-
-/** Human-readable "missing action" label per phase. */
-// ---------------------------------------------------------------------------
-// Phases that require per-unit actions (alternating-activation phases)
-// ---------------------------------------------------------------------------
-
-const ALTERNATING_PHASES = new Set<GamePhase>([
-  GamePhase.Movement,
-  GamePhase.WeaponAttack,
-  GamePhase.PhysicalAttack,
-]);
 
 // Empty fallback (returned when no session is loaded)
 // ---------------------------------------------------------------------------
@@ -166,7 +150,7 @@ export function usePhaseQueueProjection(
     // phases (Initiative, Heat, End) the full list is still meaningful
     // for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
-    if (ALTERNATING_PHASES.has(phase)) {
+    if (hasPhaseQueue(phase)) {
       activationOrder = alternatingOrder(firstMoverUnits, opposingUnits).map(
         (unit) => unit.id,
       );
@@ -183,7 +167,7 @@ export function usePhaseQueueProjection(
       currentState.sequencedTurns &&
       currentState.status === GameStatus.Completed;
     const actionOrder =
-      !completed && ALTERNATING_PHASES.has(phase)
+      !completed && hasPhaseQueue(phase)
         ? getPhaseActivationOrder(session)
         : [];
     // Side-less units remain visible but never acquire action debt or ownership.
@@ -207,9 +191,6 @@ export function usePhaseQueueProjection(
       const state = unitStates[unitId];
       if (!state) continue;
 
-      // Only alternating phases have per-unit lock requirements.
-      if (!ALTERNATING_PHASES.has(phase)) continue;
-
       if (!isActivationComplete(state)) {
         const resolvedSide = resolvedSideByUnitId.get(unitId);
         if (!resolvedSide) continue;
@@ -225,9 +206,7 @@ export function usePhaseQueueProjection(
     }
 
     // Match the engine's actor identity, independent of roster shrinkage.
-    const activeUnitId = ALTERNATING_PHASES.has(phase)
-      ? getActivePhaseUnitId(session)
-      : null;
+    const activeUnitId = projectActiveUnitId(session);
     const activeSide = activeUnitId
       ? (resolvedSideByUnitId.get(activeUnitId) ?? firstMoverSide)
       : firstMoverSide;

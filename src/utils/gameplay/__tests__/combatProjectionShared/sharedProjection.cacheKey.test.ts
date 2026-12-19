@@ -226,6 +226,45 @@ describe('shared projection cache key (perf P5)', () => {
       }),
     );
   });
+
+  it('exposes targetCoverHex only on horizontal cover hexes and omits it on uncovered and water-cover hexes', () => {
+    const base = baseInput();
+    const waterKey = coordToKey({ q: -2, r: 4 });
+    base.grid.hexes.set(waterKey, {
+      ...base.grid.hexes.get(waterKey)!,
+      terrain: JSON.stringify([{ type: TerrainType.Water, level: 1 }]),
+    });
+    const probeHexes = [
+      { q: 3, r: 0 },
+      { q: 2, r: 0 },
+      { q: -2, r: 4 },
+    ];
+    const uncoveredInput = { ...base, hexes: probeHexes };
+    const uncovered = deriveSharedCombatRangeHexes(uncoveredInput);
+    expect(uncovered).toStrictEqual(deriveCombatRangeHexes(uncoveredInput));
+    expect(uncovered[0].targetPartialCover).toBe(false);
+    expect(Object.hasOwn(uncovered[0], 'targetCoverHex')).toBe(false);
+    expect(uncovered[1].targetPartialCover).toBe(false);
+    expect(Object.hasOwn(uncovered[1], 'targetCoverHex')).toBe(false);
+    expect(uncovered[2].targetPartialCover).toBe(true);
+    expect(Object.hasOwn(uncovered[2], 'targetCoverHex')).toBe(false);
+
+    const coverKey = coordToKey({ q: 2, r: 0 });
+    base.grid.hexes.set(coverKey, {
+      ...base.grid.hexes.get(coverKey)!,
+      elevation: 1,
+    });
+    const covered = deriveSharedCombatRangeHexes(uncoveredInput);
+    expect(covered).not.toBe(uncovered);
+    expect(covered).toStrictEqual(deriveCombatRangeHexes(uncoveredInput));
+    expect(covered[0]).toMatchObject({
+      targetPartialCover: true,
+      targetCoverHex: { q: 2, r: 0 },
+    });
+    expect(Object.hasOwn(covered[0], 'targetCoverHex')).toBe(true);
+    expect(Object.hasOwn(covered[1], 'targetCoverHex')).toBe(false);
+    expect(Object.hasOwn(covered[2], 'targetCoverHex')).toBe(false);
+  });
   it.each(Object.keys(CHANGES))(
     'a change of %s misses the cache and gives the reference result',
     (name) => {

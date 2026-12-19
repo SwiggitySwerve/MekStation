@@ -12,7 +12,7 @@ The new playable sequence is a MekStation house rule approved on 2026-12-16. Its
 2. `gameSessionActivation.ts` filters the roster for eligibility, then `alternatingOrder.ts` interleaves the two sides for each window. A unit must commit or pass before the next can act. A surplus side finishes its remaining units.
 3. Keep movement traces until movement locks. Only show a draft to its owner. Use the viewer's allowed event stream and currently visible tokens for committed routes.
 4. `physicalTiming.ts` and `gamePhaseTransitions.ts` open the optional early window after movement. A unit joins it only with an adjacent enemy and either a qualifying move or Street Fighter. A charge needs a forward run and Death From Above needs a jump without mechanical boosters. Street Fighter allows one otherwise legal melee action here. Every attack must satisfy the physical subsystem. Resolve early damage before shooting. Declaring early spends the turn's melee even on a miss. Passing preserves ordinary melee.
-5. `gameSessionAttackResolution.ts` prepares all committed shots before applying damage. Reserve ammunition once, retain return fire, and fold the deterministic results in order. The review controls read the settled results.
+5. `gameSessionAttackResolution.ts` prepares all committed shots before applying damage. Reserve ammunition once, retain return fire, and fold the deterministic results in order. Once a shot resolves, a change in eligibility cannot add a shooter to that volley. Rebuild this decision from the current turn's weapon locks and resolved shots, including when the last actor ejected without a reveal. The review controls read the settled results.
 6. Resolve ordinary adjacent melee among eligible survivors, then heat and end of turn. Identify each physical window by the incoming phase change. Only resolve declarations from that window. A completed window cannot take new orders after displacement.
 7. Declarations in one window resolve in event order against the live board. If an earlier strike has moved either unit out of reach, the later declaration resolves as a void `PhysicalAttackResolved` with the restriction code, such as `TargetNotAdjacent` (`gameSessionPhysicalResolution.ts:112-120`). It rolls no dice (`physicalAttacks/resolution.ts:74-90`) and applies no damage, displacement, charge or Death From Above miss effects. The attacker's melee for the window is still spent.
 
@@ -57,6 +57,10 @@ The physical subsystem also enforces rules that this file does not list, such as
 ## Commands and visibility
 
 `InteractiveSession.phases.ts` owns the command boundary. Solo automation shares the campaign action resolver. The multiplayer host validates seats and owns dice, adjudication and audience filtering. An opposing order remains private until its applicable lock. Each physical window reveals only its own orders. Historical review may inspect an intermediate event without advancing the game.
+
+The campaign server filters orders by the player's side in the opening and folds the visible log before sending it. The board keeps that log with its state. If the log still contains a sealed enemy order, the board asks for a reload because removing the order locally could leave its effects in the state.
+
+A hosted player's broadcast can deliver a declaration after the lock that released it. Only mirror hydration applies `gameSessionBroadcast.ts` to preserve the visible lock and current phase. A gap in delivery also requires the seedless display mode. The board uses the hydrated session's own events. Authoritative replay and continuation use the original event fold.
 
 ## Movement and displacement
 

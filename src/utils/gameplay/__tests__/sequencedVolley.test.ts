@@ -15,6 +15,7 @@ import {
  */
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
+import { createPilotHitEvent, createUnitEjectedEvent } from '../gameEvents';
 import {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
@@ -25,6 +26,8 @@ import {
 } from '../gameSessionAttackResolution';
 import {
   advancePhase,
+  appendEvent,
+  canAdvancePhase,
   createGameSession,
   hydrateGameSessionFromEvents,
   rollInitiative,
@@ -40,7 +43,7 @@ import { createDiceRoll } from '../hitLocation';
 import { chooseFirstMover } from '../turnSequence';
 
 const SHOOTERS = ['p', 'o'];
-function prepare(adjacent = false) {
+function finishMovement(adjacent: boolean) {
   const ids = adjacent ? [...SHOOTERS, 'p2', 'o2'] : SHOOTERS;
   const units: IGameUnit[] = ids.map((id) =>
     turnUnit(id, {
@@ -91,7 +94,10 @@ function prepare(adjacent = false) {
     );
     s = lockMovement(s, id);
   }
-  return advancePhase(s);
+  return s;
+}
+function prepare(adjacent = false) {
+  return advancePhase(finishMovement(adjacent));
 }
 function fire(s: IGameSession, id: string, range = 2) {
   const w: IWeaponAttack = {
@@ -129,6 +135,94 @@ it('keeps a declaration inert while the other side has a shot to declare', () =>
   expect(dice).not.toHaveBeenCalled();
   expect(s.currentState.units.p.ammoState?.['p-bin'].remainingRounds).toBe(1);
 });
+it.each(['lock', 'eject'])(
+  'keeps the volley closed after a pilot wakes, including on recovery (last actor chooses %s)',
+  (choice) => {
+    const moved = finishMovement(true);
+    const injured = appendEvent(
+      moved,
+      createPilotHitEvent({
+        gameId: moved.id,
+        turn: moved.currentState.turn,
+        phase: Phase.Movement,
+        sequence: moved.events.length,
+        unitId: 'o',
+        wounds: 1,
+        totalWounds: 1,
+        source: 'fall',
+        consciousnessCheckRequired: true,
+        consciousnessCheckPassed: false,
+      }),
+    );
+    const shooting = advancePhase(injured);
+    const order = ['p', 'o2', 'p2'];
+    expect(getPhaseActivationOrder(shooting)).toEqual(order);
+    const laser: IWeaponAttack = {
+      weaponId: 'laser',
+      weaponName: 'Medium Laser',
+      damage: 5,
+      heat: 3,
+      category: WeaponCategory.ENERGY,
+      minRange: 0,
+      shortRange: 3,
+      mediumRange: 6,
+      longRange: 9,
+      isCluster: false,
+    };
+    const declared = declareAttack(
+      shooting,
+      'p',
+      'o',
+      [laser],
+      1,
+      RangeBracket.Short,
+    );
+    const pending = lockAttack(lockAttack(declared, 'p'), 'o2');
+    expect(canAdvancePhase(pending)).toBe(false);
+    const locked =
+      choice === 'lock'
+        ? lockAttack(pending, 'p2')
+        : appendEvent(
+            pending,
+            createUnitEjectedEvent(
+              pending.id,
+              pending.events.length,
+              pending.currentState.turn,
+              Phase.WeaponAttack,
+              'p2',
+              'player_declared',
+            ),
+          );
+    expect(
+      locked.events.some((event) => event.type === Event.AttacksRevealed),
+    ).toBe(choice === 'lock');
+    const committedOrder = choice === 'lock' ? order : ['p', 'o2'];
+    expect(locked.currentState.units.o.pilotConscious).toBe(false);
+    expect(canAdvancePhase(locked)).toBe(true);
+
+    const fired = resolveAllAttacks(locked, () => createDiceRoll(6, 6));
+    expect(fired.currentState.units.o).toMatchObject({
+      pilotConscious: true,
+      pilotWounds: 2,
+      destroyed: false,
+    });
+    const recovered = hydrateGameSessionFromEvents(
+      fired.id,
+      JSON.parse(JSON.stringify(fired.events)),
+    );
+    expect(recovered.currentState).toEqual(fired.currentState);
+    for (const session of [fired, recovered]) {
+      expect(getPhaseActivationOrder(session)).toEqual(committedOrder);
+      expect(getActivePhaseUnitId(session)).toBeNull();
+      expect(canAdvancePhase(session)).toBe(true);
+      expect(() => lockAttack(session, 'o')).toThrow('Only the active unit');
+      const melee = advancePhase(session);
+      expect(melee.currentState.phase).toBe(Phase.PhysicalAttack);
+      expect(getPhaseActivationOrder(melee)).toContain('o');
+    }
+  },
+);
+
 it('reserves both final rounds at lock and honors both lethal return shots in a single volley', () => {
   const s = fire(fire(prepare(), 'p'), 'o');
   expect(s.events.filter((e) => e.type === Event.AttackDeclared)).toHaveLength(
