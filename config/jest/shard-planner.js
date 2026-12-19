@@ -46,13 +46,15 @@ function loadDurations(
  * shard (medians 46 s and 60 s), shard 3 the Validate Combat Suite (median 75 s),
  * measured on main pushes 44380502881, 44382241623, 44384341452, 44387833172 and
  * 44389999021 (2026-11-18), and shard 4 the roadmap tooling tests (median 120 s
- * over the 33 Static Checks runs that ran them, 2026-11-18/19). Seconds become
- * weight at 4,157 committed ms per second, the rate measured for the earlier
- * 3-shard layout (its unit steps ran 231 s for a planned 960,000 each). Each
- * preload is weighed whether or not its gate is on. Re-measure these when the job
- * layout changes.
+ * over the 33 Static Checks runs that ran them, 2026-11-18/19) and then the
+ * miniature pack fetch and model tests (19 s and 25 s, the mean of the only two
+ * runs that had them, PR runs 50464441675 and 50468668582, 2026-12-19). Seconds
+ * become weight at 4,157 committed ms per second, the rate measured for the
+ * earlier 3-shard layout (its unit steps ran 231 s for a planned 960,000 each).
+ * Each preload is weighed whether or not its gate is on. Re-measure these when
+ * the job layout changes.
  */
-const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 499000] };
+const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 682000] };
 
 /**
  * The preload for a shard plan over tests of the given projects (their display

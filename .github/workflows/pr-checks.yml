@@ -753,7 +753,9 @@ jobs:
   #     catalog/converter data (always on main and nightly);
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
   #   - shard 4 runs the roadmap project when the roadmap gate is on (moved
-  #     from Static Checks, its critical path, in P1b lever 2).
+  #     from Static Checks, its critical path, in P1b lever 2), then fetches
+  #     the miniature model pack and runs the model tests when the miniatures
+  #     gate is on.
   # The shard planner gives each shard less Jest work for that extra work
   # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
