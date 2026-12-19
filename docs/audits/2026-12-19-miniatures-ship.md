@@ -202,18 +202,40 @@ The first hosted run on this pull request (run 50464441675, head `8bc0d79`) fail
 
 Browser specs on a local production build of `8bc0d79` with the model files installed, run with the Nightly flags:
 
-| Spec                                | Result                                                                     |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| `customizer-mobile-loadout.spec.ts` | 5 passed                                                                   |
-| `customizer-model.spec.ts`          | 1 passed                                                                   |
-| `miniature-workshop.spec.ts`        | 5 passed                                                                   |
-| `miniature-assets.spec.ts`          | 6 passed and 1 failed, in each of two runs after two checks were corrected |
+| Spec                                | Result                                                                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `customizer-mobile-loadout.spec.ts` | 5 passed                                                                                                        |
+| `customizer-model.spec.ts`          | 1 passed                                                                                                        |
+| `miniature-workshop.spec.ts`        | 5 passed                                                                                                        |
+| `miniature-assets.spec.ts`          | 6 passed and 1 failed, in each of two runs after two checks were corrected; 7 passed on the merged tree (below) |
 
 The two corrected checks were stale against the merged tree: a thumbnail selector that expected a relative `src`, and a route mark helper that expected a price plate where the board now paints only the heading arrow.
 
-The failing test is "Quick Game keeps the selected stock design and displays its chosen miniature on Tabletop and Orbit". In Orbit on a desktop battle the drafted-route status (`battle-view-3d-route-total`) is drawn almost entirely below the bottom of the screen: 7% of it is visible. The status hangs under the camera turn buttons (`BattleView3D.tsx`), and the shared battle layout that this branch is built on now puts those buttons on the bottom edge (`CompactBattle.module.css`). Both files are unchanged by this branch. The defect is reported to the lane that owns them and is listed in [What is not done](#what-is-not-done).
+The failing test was "Quick Game keeps the selected stock design and displays its chosen miniature on Tabletop and Orbit". In Orbit on a desktop battle the drafted-route status (`battle-view-3d-route-total`) was drawn almost entirely below the bottom of the screen: 7% of it was visible. The status hangs under the camera turn buttons (`BattleView3D.tsx`), and the shared battle layout that this branch is built on puts those buttons on the bottom edge (`CompactBattle.module.css`). Both files are unchanged by this branch. The lane that owns them fixed the layout in `779093ea3f` on the sequenced-battle branch (#3654), which is merged into this branch at `aed793074f`.
 
 The same test then showed a second problem, in the test itself. A drafted route flows in Orbit, so Orbit draws every frame, and under the software WebGL these runs use, a screenshot or a click then waits more than 10 seconds for a frame. The test now turns on reduced motion from that point, as `battle-view-3d.spec.ts` does, which draws the route once. With the position check set aside for one diagnostic run, the test then ran to its end on all three attempts with no other failure. How fast Orbit draws miniatures on a real graphics card has not been measured.
+
+### After the second hosted run
+
+The second hosted run (run 50468668582, head `29529cf`) passed Static Checks, unit shards 1, 2 and 4, all six E2E shards, the web build, both desktop build tests and the simulation job. The four fixes above held on hosted runners.
+
+Unit Tests (3/4) failed on one test outside this branch: `src/engine/__tests__/InteractiveSession.localRandomResume.test.ts`, "every step boundary and mid-phase point resumes the next commands exactly", which took 33.9 seconds against its 30-second limit. The same test took 17.5 seconds on the first run of this pull request and 20.4 seconds on run 50462125103 of #3654. This branch changes nothing under `src/engine`, `src/utils/gameplay` or `src/lib`.
+
+That run also showed the unit jobs close to their 12-minute limit: 412, 638, 698 and 718 seconds. On the first run shard 3 was stopped by the limit at 738 seconds. Two causes:
+
+- This branch adds about 570 seconds of test file time to a suite of about 5,500. Two files are most of it: `stockMounts.test.ts` (124 to 177 seconds on a hosted runner) and `bodyDetail.test.ts` (114 to 127 seconds), each of which sweeps the whole catalog.
+- The shard planner balances by `config/jest/test-durations.json`, and 1,015 unit files that take a second or more have no weight there, among them one of 331 seconds. Every unweighted file counts as 400 ms, so one new test file reorders them and the balance between shards is luck.
+
+The table now has weights for this branch's 40 new test files of a second or more and for 27 other unweighted files of 20 seconds or more. Shard 4's allowance for its other steps rises by 44 seconds for the pack fetch and the model tests. No existing entry changed. To compare tables, the same file list was planned 300 times with one to eight extra unweighted files, and each plan was scored with the second run's file times:
+
+| Table               | Plans with a job over 720 s | Longest estimated job |
+| ------------------- | --------------------------- | --------------------- |
+| Before              | 33 of 300                   | 780 s                 |
+| With the 67 weights | 0 of 300                    | 641 s                 |
+
+The estimate is file seconds divided by 3.75 (the ratio measured on three hosted runs with four workers) plus the median of that job's other steps. A slow runner can still exceed it.
+
+On the merged tree `aed793074f`, on a local production build with the Nightly flags: `miniature-assets.spec.ts` passed 7 of 7 on the first attempt with the model files installed, and `battle-view-3d.spec.ts` with `tactical-action-menu.spec.ts` passed 13 of 13 with the model files removed, as a pull request build has them.
 
 Recorded in the working notes during the install, not rerun for this audit: after the 42-mount install the builder's check rebuilt all 84 GLBs, 42 previews and the manifest byte for byte; the pack verifier passed with 42 mounts; and 77 test files that read the recipes, the pack or the catalog passed (1,436 tests). No mount has been viewed in the running game.
 
@@ -246,9 +268,10 @@ The owner's words, with the date and approximate UTC time recorded in the workin
 - **Every other body,** and the builder work several of them need: cutting a weapon off a welded sculpt and joining two-part prints.
 - **Unit records without a facing,** which block some designs (see [Blocked](#blocked)).
 - **Quick Game's model picker** has no Show Fitted Weapon Mounts switch; only the Workshop does.
-- **Browser checks:** no mount has been viewed in Tabletop or Orbit in the running game by a person. The Playwright specs for this flow have run on a local production build; one test fails (see [After the first hosted run](#after-the-first-hosted-run)).
+- **Browser checks:** no mount has been viewed in Tabletop or Orbit in the running game by a person. The Playwright specs for this flow have run on a local production build and pass (see [After the second hosted run](#after-the-second-hosted-run)).
 - **Orbit's frame rate with miniatures** has not been measured on a real graphics card. Under software WebGL a flowing route in Orbit leaves a click waiting more than 10 seconds.
-- **Orbit's route status is off screen on desktop.** The fix belongs in the shared battle layout, which this branch does not edit. Until it lands, the Orbit route check in `e2e/miniature-assets.spec.ts` fails.
+- **The Jest weights table** still lacks about 950 files of one to 20 seconds. A full refresh from complete main runs is due.
+- **The two catalog sweeps** in `stockMounts.test.ts` and `bodyDetail.test.ts` run in the unit shards on every code pull request. They fit the `corpus` project, which runs only when its inputs change; moving them is not done.
 - **The new lying pose** changes every fallen model and has not been viewed in the game.
 - **Split delivery** (one shared body file plus a small file per design) is not built; every mount is a complete pair.
 - **Open rollout tasks** are listed in [`roll-out-prepared-weapon-mounts/tasks.md`](../../openspec/changes/roll-out-prepared-weapon-mounts/tasks.md).
