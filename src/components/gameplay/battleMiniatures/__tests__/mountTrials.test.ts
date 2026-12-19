@@ -473,7 +473,7 @@ itWithModels.each(examples)(
   async (id, choice, base) => {
     const automaticModel = stockModel(id)!;
     expect(automaticModel.id).toBe(base);
-    expect(stockModel(id, 'fitted')).toBeUndefined();
+    expect(stockModel(id, 'fitted')).toBe(automaticModel);
     const selected = stockModel(id, choice)!;
     expect(selected.id).toBe(choice);
     expect(selected.designId).toBeUndefined();

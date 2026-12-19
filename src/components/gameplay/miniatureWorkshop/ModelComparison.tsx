@@ -148,7 +148,7 @@ export function ModelComparison({
     compareMap || silhouette ? active : undefined,
     'board',
   );
-  const fixed = inspecting ? undefined : studio.parts;
+  const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette };
   const candidate = {
@@ -247,7 +247,7 @@ export function ModelComparison({
             posture={posture}
             side={side}
             loadout={loadout}
-            fixed={inspecting ? undefined : board.parts}
+            fixed={board.parts}
           />
         )}
       </ComparisonStage>
