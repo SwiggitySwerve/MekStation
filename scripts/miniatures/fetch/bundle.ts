@@ -2,12 +2,15 @@
  * Cut a bundle into its members and check each one. A decoded bundle is its
  * member files joined end to end in index order, with nothing between them.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { relative, resolve, sep } from 'node:path';
 
 import {
   assetFile,
+  mountPartFile,
   type MiniatureFile,
+  type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
 
 import { sha256Hex } from './contract';
@@ -22,13 +25,30 @@ import {
 } from './types';
 
 const KINDS: readonly MiniatureFile[] = ['board', 'studio', 'thumbnail'];
+const PIECE_LIBRARY_KINDS: readonly MountPartFile[] = [
+  'boardPieces',
+  'studioPieces',
+];
 
-/** True when the app's `assetFile` makes exactly this name for some model. */
-export function isModelFileName(name: string): boolean {
+/** True when the app's naming owner (`assetFile` or `mountPartFile`) makes
+ * exactly this file name. When `folder` is specified, piece libraries are
+ * accepted only in `miniature-mounts/`. */
+export function isModelFileName(name: string, folder?: string): boolean {
   const id = name.split('.')[0];
-  return KINDS.some((kind) => {
+  if (
+    KINDS.some((kind) => {
+      try {
+        return assetFile(id, kind) === name;
+      } catch {
+        return false;
+      }
+    })
+  )
+    return true;
+  if (folder !== undefined && folder !== MOUNTS_FOLDER) return false;
+  return PIECE_LIBRARY_KINDS.some((kind) => {
     try {
-      return assetFile(id, kind) === name;
+      return mountPartFile(id, kind) === name;
     } catch {
       return false;
     }
@@ -36,9 +56,9 @@ export function isModelFileName(name: string): boolean {
 }
 
 /**
- * The absolute destination of a pack path. Only a model file name directly
- * inside `miniatures/` or `miniature-mounts/` is accepted, so nothing lands
- * anywhere else.
+ * The absolute destination of a pack path. Only a model, body, or piece-library
+ * file name directly inside `miniatures/` or `miniature-mounts/` is accepted,
+ * so nothing lands anywhere else.
  */
 export function safeTarget(dest: string, path: string): string {
   const parts = path.split('/');
@@ -46,7 +66,7 @@ export function safeTarget(dest: string, path: string): string {
   const shaped =
     parts.length === 2 &&
     PACK_FOLDERS.includes(folder) &&
-    isModelFileName(name);
+    isModelFileName(name, folder);
   const root = resolve(dest, shaped ? folder : '.');
   const target = resolve(root, shaped ? name : path);
   const inside = relative(root, target);

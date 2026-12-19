@@ -4,15 +4,23 @@
  * members with the app's own path rule (`assetPath` in miniatureAssets/pack),
  * never from names supplied by the pack.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import {
   assetFile,
   assetPath,
+  mountPartFile,
+  mountPartPath,
+  mountPartsErrors,
   type IAssetDigest,
   type IGeometryDigest,
   type IMiniatureAsset,
+  type IMountBodyFiles,
+  type IMountBodyLevel,
+  type IMountParts,
   type IMountTrial,
   type MiniatureFile,
+  type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
 
 import { digestOf, list, text } from './contract';
@@ -39,6 +47,12 @@ export const MANIFEST_NAME = 'manifest.json';
 export { galleryBundleName, mountsBundleName, THUMBNAILS_BUNDLE };
 
 const MESHES: readonly MiniatureFile[] = ['board', 'studio'];
+const BODY_PART_KINDS: readonly MountPartFile[] = [
+  'board',
+  'studio',
+  'boardPieces',
+  'studioPieces',
+];
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -66,6 +80,51 @@ function geometry(fields: Fields, where: string): IGeometryDigest {
   return { ...digestOf(fields, where), triangles };
 }
 
+function mountParts(value: unknown, where: string): IMountParts {
+  const parts = record(value, where);
+  const body = ownedId(parts, 'body', where);
+  const pieces = list(parts, 'pieces', where).map((item, i) => {
+    if (typeof item !== 'string' || !item.length)
+      throw new PackCheckError(`${where}.pieces[${i}] is not a piece key`);
+    return item;
+  });
+  return { body, pieces };
+}
+
+function mountBodyLevel(value: unknown, where: string): IMountBodyLevel {
+  const fields = record(value, where);
+  return {
+    ...digestOf(fields, where),
+    surfaceHash: text(fields, 'surfaceHash', where),
+  };
+}
+
+function mountBodyFiles(value: unknown, where: string): IMountBodyFiles {
+  const fields = record(value, where);
+  const id = ownedId(fields, 'id', where);
+  try {
+    mountPartFile(id, 'boardPieces');
+  } catch {
+    throw new PackCheckError(
+      `${where}.id "${id}" is not a safe body file name`,
+    );
+  }
+  return {
+    id,
+    baseId: ownedId(fields, 'baseId', where),
+    board: mountBodyLevel(fields.board, `${id}.board`),
+    studio: mountBodyLevel(fields.studio, `${id}.studio`),
+    boardPieces: digestOf(
+      record(fields.boardPieces, `${id}.boardPieces`),
+      `${id}.boardPieces`,
+    ),
+    studioPieces: digestOf(
+      record(fields.studioPieces, `${id}.studioPieces`),
+      `${id}.studioPieces`,
+    ),
+  };
+}
+
 function mountTrial(value: unknown, where: string): IMountTrial {
   const trial = record(value, where);
   const hashes = record(trial.surfaceHashes, `${where}.surfaceHashes`);
@@ -77,6 +136,9 @@ function mountTrial(value: unknown, where: string): IMountTrial {
       board: text(hashes, 'board', `${where}.surfaceHashes`),
       studio: text(hashes, 'studio', `${where}.surfaceHashes`),
     },
+    ...(trial.parts !== undefined
+      ? { parts: mountParts(trial.parts, `${where}.parts`) }
+      : {}),
   };
 }
 
@@ -132,27 +194,69 @@ export function parseManifests(
       ),
     };
   });
-  const mounts: IMountAsset[] = list(
-    record(mountsJson, mountsWhere),
-    'models',
-    mountsWhere,
-  ).map((value, i) => {
-    const parsed = asset(value, `${mountsWhere} model ${i}`);
-    if (!parsed.mountTrial)
-      throw new PackCheckError(`${mountsWhere} ${parsed.id} has no mountTrial`);
-    return { ...parsed, mountTrial: parsed.mountTrial };
-  });
+  const mountsRecord = record(mountsJson, mountsWhere);
+  const version = mountsRecord.version;
+  if (version !== 1 && version !== 2)
+    throw new PackCheckError(
+      `${mountsWhere} version must be 1 or 2 (got ${String(version)})`,
+    );
+  const mounts: IMountAsset[] = list(mountsRecord, 'models', mountsWhere).map(
+    (value, i) => {
+      const parsed = asset(value, `${mountsWhere} model ${i}`);
+      if (!parsed.mountTrial)
+        throw new PackCheckError(
+          `${mountsWhere} ${parsed.id} has no mountTrial`,
+        );
+      return { ...parsed, mountTrial: parsed.mountTrial };
+    },
+  );
+  const mountBodies: IMountBodyFiles[] =
+    mountsRecord.mountBodies !== undefined
+      ? list(mountsRecord, 'mountBodies', mountsWhere).map((value, i) =>
+          mountBodyFiles(value, `${mountsWhere} mountBody ${i}`),
+        )
+      : [];
+  if (version === 1) {
+    if (mountBodies.length)
+      throw new PackCheckError(
+        `${mountsWhere} version 1 cannot declare mountBodies`,
+      );
+    for (const m of mounts)
+      if (m.mountTrial.parts)
+        throw new PackCheckError(
+          `${mountsWhere} version 1 mount ${m.id} cannot declare parts`,
+        );
+  } else {
+    const partsErrors = mountPartsErrors({
+      version: 2,
+      models: mounts,
+      mountBodies,
+    });
+    if (partsErrors.length)
+      throw new PackCheckError(
+        `${mountsWhere}: ` +
+          partsErrors.map((e) => `${e.id}: ${e.reason}`).join('; '),
+      );
+  }
   unique(
     bodies.map((b) => b.referenceId),
     'Gallery body',
   );
   unique(
-    [...bodies.flatMap((b) => b.models), ...mounts].map((m) =>
-      assetPath(m, 'board'),
-    ),
+    mountBodies.map((b) => b.id),
+    'Mount body',
+  );
+  unique(
+    [
+      ...bodies.flatMap((b) => b.models).map((m) => assetPath(m, 'board')),
+      ...mounts
+        .filter((m) => !m.mountTrial.parts)
+        .map((m) => assetPath(m, 'board')),
+      ...mountBodies.map((b) => mountPartPath(b.id, 'board')),
+    ],
     'Model file',
   );
-  return { bodies, mounts };
+  return { bodies, mounts, mountBodies };
 }
 
 /** A model file as a bundle member: the app's path without its leading slash. */
@@ -165,8 +269,23 @@ const member = (model: IMiniatureAsset, kind: MiniatureFile): IPackMember => {
   };
 };
 
+const bodyMember = (
+  body: IMountBodyFiles,
+  kind: MountPartFile,
+): IPackMember => {
+  const digest: IAssetDigest = body[kind];
+  return {
+    path: mountPartPath(body.id, kind).replace(/^\//, ''),
+    sha256: digest.sha256,
+    bytes: digest.bytes,
+  };
+};
+
 const meshes = (model: IMiniatureAsset): IPackMember[] =>
   MESHES.map((kind) => member(model, kind));
+
+const bodyMembers = (body: IMountBodyFiles): IPackMember[] =>
+  BODY_PART_KINDS.map((kind) => bodyMember(body, kind));
 
 /** Every model both manifests describe, gallery first. */
 export const allAssets = (manifests: IPackManifests): IMiniatureAsset[] => [
@@ -192,13 +311,33 @@ export function expectedBundles(manifests: IPackManifests): IExpectedBundle[] {
     kind: BundleKind.Gallery,
     files: body.models.flatMap(meshes),
   }));
-  const mounts = mountBases(manifests).map((baseId) => ({
-    name: mountsBundleName(baseId),
-    kind: BundleKind.Mounts,
-    files: manifests.mounts
-      .filter((m) => m.mountTrial.baseId === baseId)
-      .flatMap(meshes),
-  }));
+  const bodyById = new Map(manifests.mountBodies.map((b) => [b.id, b]));
+  const mounts = mountBases(manifests).map((baseId) => {
+    const files: IPackMember[] = [];
+    const seenBodies = new Set<string>();
+    for (const m of manifests.mounts) {
+      if (m.mountTrial.baseId !== baseId) continue;
+      if (m.mountTrial.parts) {
+        const bodyId = m.mountTrial.parts.body;
+        if (!seenBodies.has(bodyId)) {
+          seenBodies.add(bodyId);
+          const body = bodyById.get(bodyId);
+          if (!body)
+            throw new PackCheckError(
+              `${m.id} references unknown mountBody "${bodyId}"`,
+            );
+          files.push(...bodyMembers(body));
+        }
+      } else {
+        files.push(...meshes(m));
+      }
+    }
+    return {
+      name: mountsBundleName(baseId),
+      kind: BundleKind.Mounts,
+      files,
+    };
+  });
   const thumbnails = {
     name: THUMBNAILS_BUNDLE,
     kind: BundleKind.Thumbnails,

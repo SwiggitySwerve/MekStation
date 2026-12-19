@@ -58,6 +58,8 @@ it('rejects a path outside the staged pack and conflicting writes', async () => 
     '../manifest.json',
     'scout.stl',
     '/outside.studio.glb',
+    'scout.board.pieces.txt',
+    'scout.extra.pieces.bin',
   ]) {
     await expect(
       writePack(out, async (save) => save(name, Buffer.from('bad'))),
@@ -78,11 +80,18 @@ it('publishes the manifest and its models only after creation succeeds', async (
   for (const label of ['initial', 'replacement']) {
     const result = await writePack(target, async (save) => {
       save('scout.board.glb', Buffer.from(label));
+      save('scout-bare.board.pieces.bin', Buffer.from(label));
+      save('scout-bare.studio.pieces.bin', Buffer.from(label));
       save('manifest.json', Buffer.from(label));
       return label;
     });
     expect(result).toBe(label);
-    for (const file of ['scout.board.glb', 'manifest.json']) {
+    for (const file of [
+      'scout.board.glb',
+      'scout-bare.board.pieces.bin',
+      'scout-bare.studio.pieces.bin',
+      'manifest.json',
+    ]) {
       expect(readFileSync(join(target, file), 'utf8')).toBe(label);
     }
   }

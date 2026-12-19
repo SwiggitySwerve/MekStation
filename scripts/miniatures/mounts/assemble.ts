@@ -40,7 +40,7 @@ import {
   surfaces,
   transform,
 } from './geometry';
-import { isModuleStyle, sculptModule } from './weapons';
+import { isModuleStyle, MODULE_REVISION, sculptModule } from './weapons';
 
 /** Lowest and highest Z of a vertex array. */
 function ends(v: ArrayLike<number>): [number, number] {
@@ -320,16 +320,50 @@ export interface IPlacedPiecesSeat {
   readonly pieces: readonly IPlacedPiece[];
 }
 
-/** Every seat of the assembly placed on the prepared body, piece by piece,
- * in seat order. Fixtures follow the occupant. An unoccupied seat takes its
- * cover, or places nothing when cleared or left `original`. Each seat's
- * hardware joins its `parent` pose group, so a leg seat stays with the
- * legs. */
-export function placeSeatPieces(
+export interface IKeyedPiece {
+  readonly key: string;
+  readonly surfaces: readonly IMiniatureSurface[];
+}
+
+/** Frozen piece key: `<seatPath>|<moduleOrCarrier>@<revision>` for an
+ * occupant piece, and `<seatId>#<carrier>@<revision>` for a fixture. The
+ * seat ID is the prefix up to the first `/`, `|` or `#`. */
+export function pieceKey(recipe: IMountRecipe, piece: IPlacedPiece): string {
+  if (piece.fixture) {
+    const carrier = recipe.carriers.find((c) => c.id === piece.carrier);
+    if (!carrier) throw Error('Unknown fixture carrier ' + piece.carrier);
+    return piece.path + '@' + carrier.revision;
+  }
+  if (piece.carrier) {
+    const carrier = recipe.carriers.find((c) => c.id === piece.carrier);
+    if (!carrier) throw Error('Unknown carrier ' + piece.carrier);
+    return piece.path + '|' + carrier.id + '@' + carrier.revision;
+  }
+  if (piece.module) {
+    return piece.path + '|' + piece.module + '@' + MODULE_REVISION;
+  }
+  throw Error('Placed piece ' + piece.path + ' has neither module nor carrier');
+}
+
+/** Placed seats flattened into keyed pieces in exact placement order. */
+export function keyedSeatPieces(
   recipe: IMountRecipe,
-  prepared: IPreparedLevel,
+  seats: readonly IPlacedPiecesSeat[],
+): IKeyedPiece[] {
+  return seats.flatMap((seat) =>
+    seat.pieces.map((piece) => ({
+      key: pieceKey(recipe, piece),
+      surfaces: piece.mesh,
+    })),
+  );
+}
+
+function placeSeatsWith(
+  recipe: IMountRecipe,
+  level: MountLevel,
   occupants: readonly IOccupant[],
-  cleared: readonly string[] = [],
+  cleared: readonly string[],
+  placementOf: (seat: ISeat) => ISeatPlacement,
 ): IPlacedPiecesSeat[] {
   const placed: IPlacedPiecesSeat[] = [];
   for (const seat of recipe.seats) {
@@ -346,9 +380,9 @@ export function placeSeatPieces(
         ? { seat: seat.id, carrier: seat.empty.carrier }
         : undefined);
     if (!occupant) throw Error('Undeclared empty port ' + seat.id);
-    const { origin, scale, tilt } = placeSeat(prepared, seat);
+    const { origin, scale, tilt } = placementOf(seat);
     const pieces: IPlacedPiece[] = [
-      ...occupantPieces(recipe, occupant, prepared.level, seat.parent, seat.id),
+      ...occupantPieces(recipe, occupant, level, seat.parent, seat.id),
       ...seat.fixtures.map((id) => {
         const carrier = recipe.carriers.find((c) => c.id === id)!;
         return {
@@ -357,7 +391,7 @@ export function placeSeatPieces(
           kind: carrier.kind,
           fixture: true as const,
           mountIds: [],
-          mesh: carrierSurfaces(carrier, prepared.level, seat.parent),
+          mesh: carrierSurfaces(carrier, level, seat.parent),
         };
       }),
     ];
@@ -370,6 +404,39 @@ export function placeSeatPieces(
     });
   }
   return placed;
+}
+
+/** Every seat of the assembly placed on the prepared body, piece by piece,
+ * in seat order. Fixtures follow the occupant. An unoccupied seat takes its
+ * cover, or places nothing when cleared or left `original`. Each seat's
+ * hardware joins its `parent` pose group, so a leg seat stays with the
+ * legs. */
+export function placeSeatPieces(
+  recipe: IMountRecipe,
+  prepared: IPreparedLevel,
+  occupants: readonly IOccupant[],
+  cleared: readonly string[] = [],
+): IPlacedPiecesSeat[] {
+  return placeSeatsWith(recipe, prepared.level, occupants, cleared, (seat) =>
+    placeSeat(prepared, seat),
+  );
+}
+
+/** Place every seat of an assembly directly at its reviewed rest frame,
+ * without needing a prepared print. Produces the exact same placed pieces as
+ * `placeSeatPieces` because `placeSeat` enforces exact equality with
+ * `seat.rest`. */
+export function placeSeatPiecesAtRest(
+  recipe: IMountRecipe,
+  level: MountLevel,
+  occupants: readonly IOccupant[],
+  cleared: readonly string[] = [],
+): IPlacedPiecesSeat[] {
+  return placeSeatsWith(recipe, level, occupants, cleared, (seat) => ({
+    origin: seat.rest.origin,
+    scale: seat.rest.scale,
+    tilt: seatTilt(seat),
+  }));
 }
 
 export interface IPlacedSeat {

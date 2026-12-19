@@ -2,30 +2,49 @@
  * Offline check for a converted pack. Only built files and the stock unit
  * catalog are required. Exercise a second reader and both map renderers.
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { Mesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+import type {
+  IMiniatureSurface,
+  MiniatureLevel,
+} from '@/components/gameplay/miniatureAssets/format';
 
 import { boardScale } from '@/components/gameplay/battleMiniatures/boardScale';
 import { createBodyResolver } from '@/components/gameplay/battleMiniatures/resolveBody';
 import { buildSculptLocalMesh } from '@/components/gameplay/BattleView3D/BattleView3D.sculptGeometry';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { assembleMountSurfaces } from '@/components/gameplay/miniatureAssets/assembleMount';
 import {
   modelBody,
   rejectedAssemblies,
   stockModel,
   weaponMounts,
 } from '@/components/gameplay/miniatureAssets/catalog';
-import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
+import {
+  decodeMiniature,
+  decodeSurfaces,
+  partsFromSurfaces,
+} from '@/components/gameplay/miniatureAssets/decode';
 import {
   assetIdentity,
   assetPath,
-  type MiniatureFile,
+  mountPartPath,
   type IMiniatureAsset,
+  type IMountBodyFiles,
+  type MiniatureFile,
+  type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
+import {
+  decodePieceLibrary,
+  type IPieceLibrary,
+} from '@/components/gameplay/miniatureAssets/pieceLibrary';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -45,6 +64,7 @@ import { mapMechLocation } from '@/services/units/unitLoaderService/componentMap
 import { GameSide } from '@/types/gameplay';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
+import { encodeMiniature } from './encode';
 import { depictedErrors, stockRoster } from './mounts/checks';
 import { hash } from './preview';
 import {
@@ -54,12 +74,65 @@ import {
   type IRecipe,
 } from './recipes';
 
-function read(asset: IMiniatureAsset, kind: MiniatureFile) {
+function read(
+  asset: IMiniatureAsset,
+  kind: MiniatureFile,
+  publicRoot = 'public',
+) {
   const name = assetPath(asset, kind);
-  const data = readFileSync('public' + name);
+  const data = readFileSync(join(publicRoot, name));
   assert.equal(data.length, asset[kind].bytes, name);
   assert.equal(hash(data), asset[kind].sha256, name);
   return data;
+}
+
+function readMountPart(
+  body: IMountBodyFiles,
+  kind: MountPartFile,
+  publicRoot = 'public',
+) {
+  const name = mountPartPath(body.id, kind);
+  const data = readFileSync(join(publicRoot, name));
+  assert.equal(data.length, body[kind].bytes, name);
+  assert.equal(hash(data), body[kind].sha256, name);
+  return data;
+}
+
+/** Extract `asset.copyright` from a GLB binary's JSON chunk. */
+export function readGlbCopyright(glb: Uint8Array): string {
+  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const jsonLength = view.getUint32(12, true);
+  const text = Buffer.from(
+    glb.buffer,
+    glb.byteOffset + 20,
+    jsonLength,
+  ).toString('utf8');
+  const doc = JSON.parse(text) as { asset?: { copyright?: unknown } };
+  if (typeof doc.asset?.copyright !== 'string')
+    throw Error('GLB lacks asset.copyright');
+  return doc.asset.copyright;
+}
+
+/** Derive an assembled mount's credit line from its bare body GLB's credit. */
+export function mountCreditFromBare(
+  bareCopyright: string,
+  bodyId: string,
+  mountId: string,
+): string {
+  const bareIndex = bodyId.indexOf('-bare');
+  if (bareIndex <= 0) throw Error('Unexpected prepared body id: ' + bodyId);
+  const prefix = bodyId.slice(0, bareIndex) + '-';
+  if (!mountId.startsWith(prefix))
+    throw Error(
+      `Mount ${mountId} does not share prefix ${prefix} of ${bodyId}`,
+    );
+  const label = mountId.slice(prefix.length);
+  const bareSuffix = bodyId.slice(bareIndex + 1) + '.';
+  if (!bareCopyright.endsWith(bareSuffix))
+    throw Error(
+      `Bare body credit does not end with "${bareSuffix}": ${bareCopyright}`,
+    );
+  return bareCopyright.slice(0, -bareSuffix.length) + label + '.';
 }
 
 const poses: IMechPose[] = [
@@ -115,12 +188,76 @@ function checkBoard(
   }
 }
 
+async function checkDecodedLevel(
+  asset: IMiniatureAsset,
+  level: MiniatureLevel,
+  bytes: ArrayBuffer,
+  parts: ReturnType<typeof decodeMiniature>,
+  tonnage: number,
+  frame: ReturnType<typeof modelTreatment>,
+) {
+  const label = asset.id + ' ' + level;
+  const lowest = (group: G) =>
+    Math.min(
+      ...parts
+        .filter((p) => p.group === group)
+        .map((p) => p.center[2] - p.size[2] / 2),
+    );
+  assert(Math.abs(lowest(G.Lower)) < 1e-4, label + ' lower frame off ground');
+  assert.equal(
+    Number.isFinite(lowest(G.Upper)),
+    !frame.rigid,
+    label + ' bearing',
+  );
+  // A blade may rest on its tip if an artist measured a zero-height
+  // arm boundary. Otherwise all contact with the map belongs to the base.
+  if (frame.arms?.[1] !== 0)
+    assert(lowest(G.Upper) > 1e-4, label + ' movable part touches ground');
+  assert(
+    parts.some((p) => p.material === M.Eye),
+    label + ' missing visor',
+  );
+  const doc = await new GLTFLoader().parseAsync(bytes, '');
+  let triangles = 0;
+  doc.scene.traverse((node) => {
+    if (!(node as Mesh).isMesh) return;
+    const mesh = node as Mesh;
+    triangles += mesh.geometry.getIndex()!.count / 3;
+    mesh.geometry.dispose();
+    for (const material of [mesh.material].flat()) material.dispose();
+  });
+  assert.equal(triangles, asset[level].triangles, asset.id + ' glTF ' + level);
+  assert.equal(
+    parts.reduce((n, p) => n + p.skin.indices.length / 3, 0),
+    triangles,
+    asset.id + ' game ' + level,
+  );
+  if (level === 'board') checkBoard(asset, parts, tonnage);
+}
+
+interface IAssembledCache {
+  readonly bodies: Map<
+    string,
+    {
+      readonly surfaces: readonly IMiniatureSurface[];
+      readonly copyright: string;
+    }
+  >;
+  readonly libraries: Map<string, IPieceLibrary>;
+}
+
 async function checkFiles(
   asset: IMiniatureAsset,
   tonnage: number,
   frame: ReturnType<typeof modelTreatment>,
+  options: {
+    readonly publicRoot?: string;
+    readonly mountBodies?: ReadonlyMap<string, IMountBodyFiles>;
+    readonly cache?: IAssembledCache;
+  } = {},
 ) {
-  const preview = await sharp(read(asset, 'thumbnail')).metadata();
+  const publicRoot = options.publicRoot ?? 'public';
+  const preview = await sharp(read(asset, 'thumbnail', publicRoot)).metadata();
   assert(
     preview.format === 'webp' &&
       preview.width === 224 &&
@@ -128,50 +265,85 @@ async function checkFiles(
       preview.hasAlpha,
     asset.id + ' thumbnail',
   );
+  const mountParts = asset.mountTrial?.parts;
   for (const level of ['board', 'studio'] as const) {
-    const bytes = new Uint8Array(read(asset, level)).buffer;
-    const parts = decodeMiniature(bytes, assetIdentity(asset, level));
-    const label = asset.id + ' ' + level;
-    const lowest = (group: G) =>
-      Math.min(
-        ...parts
-          .filter((p) => p.group === group)
-          .map((p) => p.center[2] - p.size[2] / 2),
+    if (mountParts) {
+      const mountBody = options.mountBodies?.get(mountParts.body);
+      assert(
+        mountBody,
+        `${asset.id} references unknown mountBody ${mountParts.body}`,
       );
-    assert(Math.abs(lowest(G.Lower)) < 1e-4, label + ' lower frame off ground');
-    assert.equal(
-      Number.isFinite(lowest(G.Upper)),
-      !frame.rigid,
-      label + ' bearing',
-    );
-    // A blade may rest on its tip if an artist measured a zero-height
-    // arm boundary. Otherwise all contact with the map belongs to the base.
-    if (frame.arms?.[1] !== 0)
-      assert(lowest(G.Upper) > 1e-4, label + ' movable part touches ground');
-    assert(
-      parts.some((p) => p.material === M.Eye),
-      label + ' missing visor',
-    );
-    const doc = await new GLTFLoader().parseAsync(bytes, '');
-    let triangles = 0;
-    doc.scene.traverse((node) => {
-      if (!(node as Mesh).isMesh) return;
-      const mesh = node as Mesh;
-      triangles += mesh.geometry.getIndex()!.count / 3;
-      mesh.geometry.dispose();
-      for (const material of [mesh.material].flat()) material.dispose();
-    });
-    assert.equal(
-      triangles,
-      asset[level].triangles,
-      asset.id + ' glTF ' + level,
-    );
-    assert.equal(
-      parts.reduce((n, p) => n + p.skin.indices.length / 3, 0),
-      triangles,
-      asset.id + ' game ' + level,
-    );
-    if (level === 'board') checkBoard(asset, parts, tonnage);
+      assert.equal(
+        mountBody.baseId,
+        asset.mountTrial!.baseId,
+        `${asset.id} mountBody baseId mismatch`,
+      );
+      const cacheKey = `${mountBody.id}:${level}`;
+      let bodyEntry = options.cache?.bodies.get(cacheKey);
+      if (!bodyEntry) {
+        const bareBytes = readMountPart(mountBody, level, publicRoot);
+        const surfaces = decodeSurfaces(new Uint8Array(bareBytes).buffer, {
+          id: mountBody.id,
+          level,
+          sourceHash: mountBody[level].surfaceHash,
+        });
+        bodyEntry = { surfaces, copyright: readGlbCopyright(bareBytes) };
+        options.cache?.bodies.set(cacheKey, bodyEntry);
+      }
+      let library = options.cache?.libraries.get(cacheKey);
+      if (!library) {
+        const libKind: MountPartFile =
+          level === 'board' ? 'boardPieces' : 'studioPieces';
+        const libBytes = readMountPart(mountBody, libKind, publicRoot);
+        library = decodePieceLibrary(libBytes, {
+          bodyId: mountBody.id,
+          level,
+        });
+        options.cache?.libraries.set(cacheKey, library);
+      }
+      const assembled = assembleMountSurfaces({
+        mountId: asset.id,
+        level,
+        body: bodyEntry.surfaces,
+        library,
+        pieces: mountParts.pieces,
+        surfaceHash: asset.mountTrial!.surfaceHashes[level],
+      });
+      const credit = mountCreditFromBare(
+        bodyEntry.copyright,
+        mountBody.id,
+        asset.id,
+      );
+      const encoded = encodeMiniature(assembled, {
+        id: asset.id,
+        level,
+        sourceHash: asset.mountTrial!.surfaceHashes[level],
+        credit,
+      });
+      assert.equal(
+        encoded.length,
+        asset[level].bytes,
+        `${asset.id} ${level} re-encoded bytes`,
+      );
+      assert.equal(
+        hash(encoded),
+        asset[level].sha256,
+        `${asset.id} ${level} re-encoded sha256`,
+      );
+      const parts = partsFromSurfaces(asset.id, assembled);
+      await checkDecodedLevel(
+        asset,
+        level,
+        new Uint8Array(encoded).buffer,
+        parts,
+        tonnage,
+        frame,
+      );
+    } else {
+      const bytes = new Uint8Array(read(asset, level, publicRoot)).buffer;
+      const parts = decodeMiniature(bytes, assetIdentity(asset, level));
+      await checkDecodedLevel(asset, level, bytes, parts, tonnage, frame);
+    }
   }
 }
 
@@ -192,29 +364,48 @@ export function galleryOrigins(recipes: readonly IRecipe[]): Origins {
 
 export interface IMountCounts {
   readonly mounts: number;
+  readonly assembledMounts: number;
   readonly bodies: number;
+  readonly libraries: number;
+  readonly levels: number;
   readonly files: number;
   readonly poses: number;
+}
+
+export interface ICheckMountsOptions {
+  readonly version?: number;
+  readonly mountBodies?: readonly IMountBodyFiles[];
+  readonly publicRoot?: string;
 }
 
 /** Check every weapon-mount entry the way the game reads it: the catalog
  * accepted all of them, one per stock design, on that design's gallery body
  * and print, with the roster signature recomputed from the stock record,
  * valid depicted items, and the same file, visor and board-pose checks as a
- * gallery print. Any count of zero fails. */
+ * gallery print (assembling through `assembleMountSurfaces` for v2 mounts).
+ * Any required count of zero fails. */
 export async function checkMounts(
   models: readonly IMiniatureAsset[],
   accepted: ReadonlyMap<string, IMiniatureAsset>,
   rejected: readonly unknown[],
   origins: Origins,
   resolveBody: BodyResolver,
+  options: ICheckMountsOptions = {},
 ): Promise<IMountCounts> {
   assert.deepEqual(rejected, [], 'rejected weapon mounts');
   const service = getNodeCanonicalUnitService();
-  const options = { family: 'battlemechs' as const, strict: true };
+  const unitOptions = { family: 'battlemechs' as const, strict: true };
   const designs = new Set<string>();
   const bodies = new Set<string>();
+  const mountBodyMap = new Map(
+    (options.mountBodies ?? []).map((b) => [b.id, b] as const),
+  );
+  const cache: IAssembledCache = {
+    bodies: new Map(),
+    libraries: new Map(),
+  };
   let files = 0;
+  let assembledMounts = 0;
   for (const asset of models) {
     const mount = asset.mountTrial;
     assert(mount && !asset.designId, asset.id + ' trial');
@@ -224,7 +415,7 @@ export async function checkMounts(
     assert.deepStrictEqual(accepted.get(id), asset, asset.id + ' not accepted');
     const body = modelBody(id);
     assert(body && body.variantIds.includes(id), asset.id + ' gallery body');
-    const unit = service.getByIdSync(id, options);
+    const unit = service.getByIdSync(id, unitOptions);
     assert(
       unit &&
         unit.id === id &&
@@ -255,11 +446,13 @@ export async function checkMounts(
       [],
       asset.id + ' depicted',
     );
-    assert.deepStrictEqual(
-      stockModel(id, asset.id, body.tonnage, body.referenceId),
-      asset,
-      asset.id + ' unavailable',
-    );
+    if (!options.publicRoot) {
+      assert.deepStrictEqual(
+        stockModel(id, asset.id, body.tonnage, body.referenceId),
+        asset,
+        asset.id + ' unavailable',
+      );
+    }
     assert.notEqual(
       stockModel(id, undefined, body.tonnage, body.referenceId)?.id,
       asset.id,
@@ -269,18 +462,45 @@ export async function checkMounts(
       asset,
       body.tonnage,
       modelTreatment(base.row, body.tonnage, base.entry),
+      {
+        publicRoot: options.publicRoot,
+        mountBodies: mountBodyMap,
+        cache,
+      },
     );
     bodies.add(mount.baseId);
-    files += 3;
+    if (mount.parts) {
+      assembledMounts += 1;
+      files += 1;
+    } else {
+      files += 3;
+    }
   }
   assert.equal(accepted.size, models.length, 'accepted weapon mounts');
-  const counts = {
+  if (options.version === 2) {
+    assert(
+      assembledMounts > 0,
+      'checked zero assembled mounts in version 2 manifest',
+    );
+    assert(cache.bodies.size > 0, 'checked zero prepared body files');
+    assert(cache.libraries.size > 0, 'checked zero piece libraries');
+  }
+  const counts: IMountCounts = {
     mounts: models.length,
+    assembledMounts,
     bodies: bodies.size,
-    files,
+    libraries: cache.libraries.size,
+    levels: models.length * 2,
+    files: files + cache.bodies.size + cache.libraries.size,
     poses: models.length * poses.length,
   };
-  for (const [name, value] of Object.entries(counts))
+  for (const [name, value] of Object.entries({
+    mounts: counts.mounts,
+    bodies: counts.bodies,
+    levels: counts.levels,
+    files: counts.files,
+    poses: counts.poses,
+  }))
     assert(value > 0, 'checked no weapon-mount ' + name);
   return counts;
 }
@@ -360,13 +580,18 @@ async function main() {
   );
   const installed = JSON.parse(
     readFileSync('public/miniature-mounts/manifest.json', 'utf8'),
-  ) as { models: IMiniatureAsset[] };
+  ) as {
+    version: number;
+    models: IMiniatureAsset[];
+    mountBodies?: IMountBodyFiles[];
+  };
   const mounts = await checkMounts(
     installed.models,
     weaponMounts(),
     rejectedAssemblies(),
     origins,
     resolveBody,
+    { version: installed.version, mountBodies: installed.mountBodies },
   );
   for (const [name, value] of Object.entries({
     models,

@@ -30,6 +30,7 @@ import { checkIndex, planFetch } from '../fetch/plan';
 import { type IPackManifests } from '../fetch/types';
 import {
   makeFixture,
+  makeV2Fixture,
   sha,
   writePack,
   type IFixture,
@@ -523,6 +524,10 @@ describe('one owner for file names', () => {
       'miniatures/alpha.board.png',
       'miniatures/manifest.json',
       'miniature-mounts/a--b.webp',
+      'miniatures/alpha-bare.board.pieces.bin',
+      'miniature-mounts/alpha-bare.extra.pieces.bin',
+      'miniature-mounts/alpha-bare.board.pieces.txt',
+      'miniature-mounts/nested/alpha-bare.board.pieces.bin',
     ])
       expect(() => safeTarget('/tmp/dest', path)).toThrow(
         /outside|not a model/,
@@ -530,5 +535,87 @@ describe('one owner for file names', () => {
     expect(safeTarget('/tmp/dest', 'miniatures/alpha-a1.studio.glb')).toBe(
       resolve('/tmp/dest', 'miniatures', 'alpha-a1.studio.glb'),
     );
+    expect(
+      safeTarget(
+        '/tmp/dest',
+        'miniature-mounts/trial-alpha-bare.board.pieces.bin',
+      ),
+    ).toBe(
+      resolve(
+        '/tmp/dest',
+        'miniature-mounts',
+        'trial-alpha-bare.board.pieces.bin',
+      ),
+    );
+    expect(
+      safeTarget(
+        '/tmp/dest',
+        'miniature-mounts/trial-alpha-bare.studio.pieces.bin',
+      ),
+    ).toBe(
+      resolve(
+        '/tmp/dest',
+        'miniature-mounts',
+        'trial-alpha-bare.studio.pieces.bin',
+      ),
+    );
+  });
+});
+
+describe('manifest version 2 assembled mounts', () => {
+  it('plans shared body GLBs and piece libraries instead of baked mount mesh pairs', () => {
+    const fixture = makeV2Fixture();
+    const manifests = manifestsAt(fixture.manifestRoot);
+    expect(manifests.mountBodies).toHaveLength(2);
+    const bundles = expectedBundles(manifests);
+    expect(
+      bundles.map((b) => ({ name: b.name, files: b.files.map((f) => f.path) })),
+    ).toEqual(
+      fixture.bundles.map((b) => ({
+        name: b.name,
+        files: b.files.map((f) => f.path),
+      })),
+    );
+    const alphaMountBundle = bundles.find(
+      (b) => b.name === 'mounts.alpha-a1-pose.bin.br',
+    )!;
+    // Two mounts on alpha-a1-pose share one prepared body and its two libraries.
+    expect(alphaMountBundle.files.map((f) => f.path)).toEqual([
+      'miniature-mounts/trial-alpha-bare.board.glb',
+      'miniature-mounts/trial-alpha-bare.studio.glb',
+      'miniature-mounts/trial-alpha-bare.board.pieces.bin',
+      'miniature-mounts/trial-alpha-bare.studio.pieces.bin',
+    ]);
+  });
+
+  it('refuses a version 2 manifest whose assembled mount references a missing body', () => {
+    const fixture = makeV2Fixture();
+    const gallery = readJson(
+      join(fixture.manifestRoot, 'miniatures', 'manifest.json'),
+    );
+    const mounts = readJson(
+      join(fixture.manifestRoot, 'miniature-mounts', 'manifest.json'),
+    ) as { mountBodies: unknown[] };
+    mounts.mountBodies = [];
+    expect(() => parseManifests(gallery, mounts)).toThrow(
+      /trial-alpha-x.*unknown-body/,
+    );
+  });
+
+  it('checks modelFiles.test-support firstMissingFile against v2 body and library files', () => {
+    const {
+      describedFilesForManifests,
+    } = require('@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support');
+    const fixture = makeV2Fixture();
+    const gallery = readJson(
+      join(fixture.manifestRoot, 'miniatures', 'manifest.json'),
+    );
+    const mounts = readJson(
+      join(fixture.manifestRoot, 'miniature-mounts', 'manifest.json'),
+    );
+    const paths = describedFilesForManifests(gallery, mounts)
+      .map((f: { path: string }) => f.path.slice(1))
+      .sort();
+    expect(paths).toEqual(fixture.files.map((f) => f.path).sort());
   });
 });

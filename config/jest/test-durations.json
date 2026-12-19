@@ -79,6 +79,7 @@
   "scripts/miniatures/__tests__/mountKeptBare.test.ts": 1800,
   "scripts/miniatures/__tests__/mountLegSeat.test.ts": 1370,
   "scripts/miniatures/__tests__/mountModules.test.ts": 7710,
+  "scripts/miniatures/__tests__/mountParts.test.ts": 58000,
   "scripts/miniatures/__tests__/mountRecipes.test.ts": 4310,
   "scripts/miniatures/__tests__/mountSeatScope.test.ts": 1460,
   "scripts/miniatures/__tests__/mountSheets.test.ts": 9250,
