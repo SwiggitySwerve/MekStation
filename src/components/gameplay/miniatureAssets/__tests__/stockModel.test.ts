@@ -162,6 +162,21 @@ itWithModels(
     });
   },
 );
+it('ends the request for a file the server does not have, and asks again next time', async () => {
+  // The page never reads a refused file's body. Left open, that request
+  // stays in flight behind the service worker and the page never goes idle.
+  const model = stockModel(atlas)!;
+  const get = jest.fn().mockResolvedValue({
+    ok: false,
+    arrayBuffer: async () => new ArrayBuffer(0),
+  });
+  const load = createModelLoader(get);
+  await expect(load(model, 'board')).rejects.toThrow(/unavailable/i);
+  expect(get.mock.calls[0][1].signal.aborted).toBe(true);
+  await expect(load(model, 'board')).rejects.toThrow(/unavailable/i);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(get.mock.calls[1][1].signal.aborted).toBe(true);
+});
 it('cancels the network request only after all consumers withdraw, then permits a fresh request', async () => {
   const model = stockModel(atlas)!;
   const get = jest.fn(

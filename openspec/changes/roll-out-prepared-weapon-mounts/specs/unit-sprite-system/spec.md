@@ -240,6 +240,7 @@ Without the model files the app SHALL keep working. The Workshop SHALL list ever
 - **WHEN** a player opens the Workshop and starts a battle
 - **THEN** the Workshop SHALL list every design, SHALL draw a placeholder for each thumbnail and SHALL say that some model files are missing
 - **AND** the battle SHALL be playable with the built-in pieces
+- **AND** each request for a missing file SHALL end once its status is known, so the page becomes idle
 
 #### Scenario: A thumbnail fails while the files are present
 

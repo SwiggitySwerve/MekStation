@@ -65,6 +65,8 @@ Both board views SHALL consume the same board geometry using the visible token's
 - **WHEN** the mesh is unavailable or fails integrity checks
 - **THEN** the board remains playable using the disclosed fittings or base kit
 - **AND** reconnecting retries only failed requests that remain authorized
+- **AND** the failed request ends at once, so a build without model files leaves no request in flight
+- **AND** a load that ends with nothing to draw does not redraw the board
 
 #### Scenario: Select around the silhouette
 

@@ -81,6 +81,10 @@ export function createModelLoader(get: FetchAsset) {
         })
         .finally(() => {
           clearTimeout(timer);
+          // A refused file's body is never read. Left open it keeps the
+          // request in flight, and behind the service worker the page then
+          // never goes idle. A finished request is unaffected.
+          controller.abort();
           if (jobs.get(key)?.controller === controller) jobs.delete(key);
         });
       job = { controller, pending, readers: 0 };

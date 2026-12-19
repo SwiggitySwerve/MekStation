@@ -58,6 +58,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       const controller = new AbortController();
       jobs.set(key, controller);
       const { signal } = controller;
+      let drawn = false;
       const load = async () => {
         let parts: Parts | undefined;
         let unavailable = false;
@@ -74,7 +75,13 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
             );
         }
         if (signal.aborted) return;
-        setLoaded((current) => new Map(current).set(key, parts));
+        // Every piece on the board reads this map. A result with nothing to
+        // draw changes no picture, so it must not replace the map.
+        const next = parts?.length ? parts : undefined;
+        if (next || drawn) {
+          drawn = next !== undefined;
+          setLoaded((current) => new Map(current).set(key, next));
+        }
         // Retain the fallback while offline. Removing a request aborts both
         // its fetch and its listener, including after permission is revoked.
         if (!parts || unavailable)

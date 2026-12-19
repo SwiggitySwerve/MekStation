@@ -28,7 +28,10 @@ const buildNotice =
   'Some 3D model files are not included in this build. The built-in models are shown instead.';
 const entries = workshopEntries();
 const originalFetch = global.fetch;
-const get = jest.fn<Promise<Pick<Response, 'status'>>, [string, RequestInit]>();
+type Answer = Pick<Response, 'status'> & {
+  readonly body?: { readonly cancel: () => Promise<void> };
+};
+const get = jest.fn<Promise<Answer>, [string, RequestInit]>();
 
 beforeEach(() => {
   get.mockReset();
@@ -120,6 +123,19 @@ it('shows no notice when the file is there after all', async () => {
   expect(notices()).toEqual([]);
   expect(placeholder(cards[0])).toBeInTheDocument();
 });
+
+it.each([404, 200])(
+  'lets go of the confirming request once it has the status (%s)',
+  async (status) => {
+    // Only the status is read. An unread body holds the request open, and
+    // behind the service worker the page then never goes idle.
+    const cancel = jest.fn().mockResolvedValue(undefined);
+    get.mockResolvedValue({ status, body: { cancel } });
+    const { cards } = await modelCards(true);
+    await fail(cards[0]);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('sends one request however many thumbnails fail', async () => {
   get.mockResolvedValue({ status: 404 });

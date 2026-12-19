@@ -255,6 +255,41 @@ it('withdraws recorded equipment immediately when only the construction proof is
   await waitFor(() => expect(result()).toContain('first/weaponOnly'));
   expect(load.mock.calls[1][0].fittings).toBeUndefined();
 });
+it('commits nothing when a load ends with nothing to draw', async () => {
+  load.mockReset().mockResolvedValue(undefined);
+  const seen: unknown[] = [];
+  function Probe() {
+    seen.push(useBattleMiniatures());
+    return null;
+  }
+  render(
+    <BattleMiniatures roster={open} tokens={[token]}>
+      <Probe />
+    </BattleMiniatures>,
+  );
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  // Every piece on the board reads this value, so a new one re-renders them all.
+  expect(new Set(seen).size).toBe(1);
+});
+it('withdraws a fallback when the reload after reconnect ends with nothing to draw', async () => {
+  load
+    .mockReset()
+    .mockImplementationOnce(async (_request, _signal, unavailable) => {
+      unavailable?.();
+      return [part];
+    })
+    .mockResolvedValueOnce(undefined);
+  render(board([token]));
+  await waitFor(() => expect(result()).toContain('first/shell'));
+  await act(async () => {
+    window.dispatchEvent(new Event('online'));
+  });
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result()).toBe(''));
+});
 it('does not hold another design hostage to a failed lookup', async () => {
   load.mockRejectedValueOnce(new Error('catalog unavailable'));
   const other = { ...token, unitId: 'second' };

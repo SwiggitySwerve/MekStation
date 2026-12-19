@@ -77,6 +77,9 @@ export function useThumbnailFileCheck(): readonly [
       .then(
         (response) => {
           if (response.status === 404 && !signal.aborted) setMissing(true);
+          // Only the status is read. An unread body keeps the request in
+          // flight, so let it go.
+          void response.body?.cancel().catch(() => undefined);
         },
         () => undefined,
       );
