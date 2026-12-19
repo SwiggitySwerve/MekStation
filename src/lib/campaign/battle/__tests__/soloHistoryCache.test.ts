@@ -6,9 +6,11 @@
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
-import { GameStatus } from '@/types/gameplay';
+import { GameSide, GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { campaignActivation } from '../campaignAction';
 import { chooseCampaignAction } from '../campaignAutomation';
 import {
   CampaignActionRefused,
@@ -21,6 +23,7 @@ import {
   launchSoloEncounter,
   loadSoloBattle,
   previewSoloEncounter,
+  stepSoloOpponent,
 } from '../soloEncounter';
 import {
   createSoloVerifiedHistoryCache,
@@ -99,6 +102,26 @@ it('reuses the opening made by this launch, with byte checks on first load and a
   expect(fullProofs).toHaveBeenCalledTimes(1);
 });
 
+function advanceSoloStep(
+  access: ReturnType<typeof setupSolo>['access'],
+  battle: ICampaignBattle,
+): ICampaignBattle {
+  const winner = pendingInitiativeWinner(battle.session);
+  const active = campaignActivation(battle.session);
+  const opponentOwns =
+    winner === GameSide.Opponent ||
+    (active !== null &&
+      battle.session.currentState.units[active]?.side === GameSide.Opponent);
+  return opponentOwns
+    ? stepSoloOpponent(access, battle.session.id, battle.session.events.length)
+    : commitSoloAction(
+        access,
+        battle.session.id,
+        battle.session.events.length,
+        chooseCampaignAction(battle),
+      );
+}
+
 async function launchAndComplete(
   fixture: ReturnType<typeof setupSolo>,
   launchId: string,
@@ -114,12 +137,7 @@ async function launchAndComplete(
   };
   let battle = await launchSoloEncounter(fixture.access, request);
   for (let step = 0; step < extraSteps; step++) {
-    battle = commitSoloAction(
-      fixture.access,
-      battle.session.id,
-      battle.session.events.length,
-      chooseCampaignAction(battle),
-    );
+    battle = advanceSoloStep(fixture.access, battle);
   }
   battle = commitSoloAction(
     fixture.access,
@@ -177,23 +195,13 @@ it('retains at most one accepted digest per match when a battle advances', async
   const opened = await launchSoloEncounter(fixture.access, request);
   const matchId = opened.session.id;
 
-  const afterFirst = commitSoloAction(
-    fixture.access,
-    matchId,
-    opened.session.events.length,
-    chooseCampaignAction(opened),
-  );
+  const afterFirst = advanceSoloStep(fixture.access, opened);
   const db = getSQLiteService().getDatabase();
   const firstRow = db
     .prepare('SELECT save FROM solo_battles WHERE match_id=?')
     .get(matchId) as { save: string };
 
-  const afterSecond = commitSoloAction(
-    fixture.access,
-    matchId,
-    afterFirst.session.events.length,
-    chooseCampaignAction(afterFirst),
-  );
+  const afterSecond = advanceSoloStep(fixture.access, afterFirst);
   expect(afterSecond.commands.length).toBe(2);
 
   // Roll back the stored row to the earlier valid digest; the newer digest must have replaced it.
