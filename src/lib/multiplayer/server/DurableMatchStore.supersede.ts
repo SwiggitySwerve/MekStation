@@ -17,9 +17,22 @@
  * 15.2 checkpoint law is unchanged: an old-head checkpoint is already
  * unattested by digest against the activated prefix. Read superseded
  * bytes from the sibling table, never from the live log.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';
+
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
+import {
+  COMMAND_RECEIPT_COLUMNS,
+  migrateCommandReceiptIdentity,
+  needsCommandReceiptMigration,
+  RECEIPTS_SUPERSEDED_TABLE,
+} from './DurableMatchStore.commandReceipts';
+import { hasCommittedGameEnded } from './matchTerminalEvent';
+
+export { RECEIPTS_SUPERSEDED_TABLE };
 
 export const MATCH_STORE_SUPERSESSION_USER_VERSION = 1;
 
@@ -29,9 +42,18 @@ export const MATCH_STORE_SUPERSESSION_USER_VERSION = 1;
  */
 export const LIVE_ROW_SQL = '1';
 
+/** Payload and delivery metadata shared by the live and archived outcome. */
+export const COMBAT_OUTCOME_COLUMNS = `
+    outcome_id     TEXT NOT NULL,
+    outcome_version INTEGER NOT NULL,
+    outcome_json   TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    published_at   TEXT
+`;
+
 export const EVENTS_SUPERSEDED_TABLE = 'mp_match_events_superseded';
 export const OUTBOX_SUPERSEDED_TABLE = 'mp_match_outbox_superseded';
-export const RECEIPTS_SUPERSEDED_TABLE = 'mp_command_receipts_superseded';
+export const OUTCOMES_SUPERSEDED_TABLE = 'mp_combat_outcome_outbox_superseded';
 
 export const SUPERSESSION_SIBLING_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS ${EVENTS_SUPERSEDED_TABLE} (
@@ -57,21 +79,25 @@ export const SUPERSESSION_SIBLING_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_mp_match_outbox_superseded_match
     ON ${OUTBOX_SUPERSEDED_TABLE}(match_id, sequence);
 
+  CREATE TABLE IF NOT EXISTS ${OUTCOMES_SUPERSEDED_TABLE} (
+    match_id TEXT NOT NULL,
+    ${COMBAT_OUTCOME_COLUMNS},
+    superseded_at TEXT NOT NULL,
+    superseded_from_sequence INTEGER NOT NULL,
+    FOREIGN KEY (match_id) REFERENCES mp_matches(match_id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_mp_combat_outcome_outbox_superseded_match
+    ON ${OUTCOMES_SUPERSEDED_TABLE}(match_id);
+
   CREATE TABLE IF NOT EXISTS ${RECEIPTS_SUPERSEDED_TABLE} (
-    match_id       TEXT NOT NULL,
-    command_id     TEXT NOT NULL,
-    actor_id       TEXT NOT NULL,
-    first_revision INTEGER NOT NULL,
-    last_revision  INTEGER NOT NULL,
-    event_count    INTEGER NOT NULL,
-    fingerprint    TEXT NOT NULL,
-    post_digest    TEXT,
-    committed_at   TEXT NOT NULL,
+    ${COMMAND_RECEIPT_COLUMNS},
     superseded_at  TEXT NOT NULL,
     FOREIGN KEY (match_id) REFERENCES mp_matches(match_id) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS idx_mp_command_receipts_superseded_match
     ON ${RECEIPTS_SUPERSEDED_TABLE}(match_id, last_revision);
+  CREATE INDEX IF NOT EXISTS idx_mp_command_receipts_superseded_command
+    ON ${RECEIPTS_SUPERSEDED_TABLE}(command_id, match_id);
 `;
 
 function tableExists(db: Database.Database, table: string): boolean {
@@ -84,8 +110,7 @@ function tableExists(db: Database.Database, table: string): boolean {
 }
 
 /**
- * True when any sibling table is missing. A second open is a no-op
- * once all three exist — CREATE IF NOT EXISTS is the migrate.
+ * A rewind needs every sibling table and compatible receipt columns.
  */
 export function matchStoreNeedsSupersessionMigrate(
   db: Database.Database,
@@ -93,7 +118,9 @@ export function matchStoreNeedsSupersessionMigrate(
   return (
     !tableExists(db, EVENTS_SUPERSEDED_TABLE) ||
     !tableExists(db, OUTBOX_SUPERSEDED_TABLE) ||
-    !tableExists(db, RECEIPTS_SUPERSEDED_TABLE)
+    !tableExists(db, OUTCOMES_SUPERSEDED_TABLE) ||
+    !tableExists(db, RECEIPTS_SUPERSEDED_TABLE) ||
+    needsCommandReceiptMigration(db)
   );
 }
 
@@ -102,15 +129,52 @@ function stampSupersessionUserVersion(db: Database.Database): void {
 }
 
 export function migrateMatchStoreSupersession(db: Database.Database): void {
-  // Sibling CREATE IF NOT EXISTS only. Live PKs are never rebuilt.
-  // Drop leftover 14.4-b partial uniques so a second open matches
-  // SCHEMA_SQL (those indexes named a superseded_at live column).
-  db.exec(SUPERSESSION_SIBLING_SCHEMA_SQL);
-  db.exec(`
-    DROP INDEX IF EXISTS idx_mp_match_events_live;
-    DROP INDEX IF EXISTS idx_mp_match_outbox_live;
-  `);
-  stampSupersessionUserVersion(db);
+  db.transaction(() => {
+    db.exec(SUPERSESSION_SIBLING_SCHEMA_SQL);
+    migrateCommandReceiptIdentity(db);
+    // Drop the former partial indexes without rebuilding live primary keys.
+    db.exec(`
+      DROP INDEX IF EXISTS idx_mp_match_events_live;
+      DROP INDEX IF EXISTS idx_mp_match_outbox_live;
+    `);
+    stampSupersessionUserVersion(db);
+  })();
+}
+
+/**
+ * An ordinary ending and its result commit together. A notification
+ * timestamp does not establish campaign delivery. Retain the exact row
+ * for audit only when this cut actually removes the ending.
+ */
+function archiveCutOutcome(
+  db: Database.Database,
+  matchId: string,
+  fromSequence: number,
+  at: string,
+): void {
+  const result = db
+    .prepare('SELECT 1 FROM mp_combat_outcome_outbox WHERE match_id = ?')
+    .get(matchId);
+  if (!result) return;
+  const tail = db
+    .prepare<[string, number], Pick<IGameEvent, 'type'>>(
+      `SELECT json_extract(event_json, '$.type') AS type
+       FROM mp_match_events WHERE match_id = ? AND sequence >= ?`,
+    )
+    .iterate(matchId, fromSequence);
+  if (!hasCommittedGameEnded(tail)) return;
+
+  db.prepare(
+    `INSERT INTO ${OUTCOMES_SUPERSEDED_TABLE}
+       (match_id, outcome_id, outcome_version, outcome_json, created_at,
+        published_at, superseded_at, superseded_from_sequence)
+     SELECT match_id, outcome_id, outcome_version, outcome_json, created_at,
+            published_at, ?, ?
+       FROM mp_combat_outcome_outbox WHERE match_id = ?`,
+  ).run(at, fromSequence, matchId);
+  db.prepare('DELETE FROM mp_combat_outcome_outbox WHERE match_id = ?').run(
+    matchId,
+  );
 }
 
 /**
@@ -126,8 +190,12 @@ export function supersedeMatchStoreFrom(
   matchId: string,
   fromSequence: number,
   at: string,
+  mode: 'rewind' | 'coordinated-replacement' = 'rewind',
 ): void {
   db.transaction(() => {
+    // The coordinated correction owns its delivered slot and must be
+    // able to adopt it or update it in place in the enclosing transaction.
+    if (mode === 'rewind') archiveCutOutcome(db, matchId, fromSequence, at);
     db.prepare(`DELETE FROM mp_viewer_delivery WHERE match_id = ?`).run(
       matchId,
     );
@@ -161,12 +229,15 @@ export function supersedeMatchStoreFrom(
         WHERE match_id = ? AND sequence >= ?`,
     ).run(matchId, fromSequence);
 
+    // Preserve request identity across a rewind so its retries can be refused.
     db.prepare(
       `INSERT INTO ${RECEIPTS_SUPERSEDED_TABLE}
          (match_id, command_id, actor_id, first_revision, last_revision,
-          event_count, fingerprint, post_digest, committed_at, superseded_at)
+          event_count, fingerprint, post_digest, committed_at,
+          intent_fingerprint, served_branch_id, superseded_at)
        SELECT match_id, command_id, actor_id, first_revision, last_revision,
-              event_count, fingerprint, post_digest, committed_at, ?
+              event_count, fingerprint, post_digest, committed_at,
+              intent_fingerprint, served_branch_id, ?
          FROM mp_command_receipts
         WHERE match_id = ? AND last_revision >= ?`,
     ).run(at, matchId, fromSequence);
@@ -196,10 +267,14 @@ export function deleteSupersededRowsForMatches(
   const deleteReceipts = db.prepare(
     `DELETE FROM ${RECEIPTS_SUPERSEDED_TABLE} WHERE match_id = ?`,
   );
+  const deleteOutcomes = db.prepare(
+    `DELETE FROM ${OUTCOMES_SUPERSEDED_TABLE} WHERE match_id = ?`,
+  );
   for (const matchId of matchIds) {
     deleteEvents.run(matchId);
     deleteOutbox.run(matchId);
     deleteReceipts.run(matchId);
+    deleteOutcomes.run(matchId);
   }
 }
 

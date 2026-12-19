@@ -8,9 +8,14 @@ Only authorized GM correction/rewind finalization SHALL create a combat replacem
 - **THEN** the authority SHALL create and verify a building replacement branch
 - **AND** one activation transaction SHALL supersede the prior branch only after every check and effect fence passes
 
+#### Scenario: Campaign delivery during branch verification
+- **WHEN** the campaign accepts the current outcome while a combat-only rewind verifies its candidate
+- **THEN** the activation transaction SHALL observe the receipt, refuse the rewind and preserve the effective head
+
 #### Scenario: Player command targets stale branch
 - **WHEN** a command names a superseded combat branch
-- **THEN** the server SHALL return `STALE_BRANCH` with the active head and resync action
+- **THEN** the server SHALL return `STALE_BRANCH` with the resync action and provide the active viewer head through the authorized replay
+- **AND** the socket refusal SHALL omit the internal branch id and authority revision
 - **AND** it SHALL append nothing
 
 ### Requirement: Commands Are Explicitly Gated During Combat Rebuild

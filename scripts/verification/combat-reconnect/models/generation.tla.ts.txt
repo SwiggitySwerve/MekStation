@@ -1,0 +1,53 @@
+// Generation check on rejoin. One seat, one order, one rewind, one disconnect.
+// @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
+// A rewind forces a complete replay on the seat's next join, even after a push.
+// The client compares its applied generation with the server generation and
+// resets only when they differ, so an old order is dropped and an order issued
+// after a visible replacement survives the rejoin and is retried.
+let serverGeneration = 0;
+let appliedGeneration = 0;
+let issuedOn = -1;
+let pending = false;
+let status = 'online';
+let retried = false;
+
+export function issue() {
+  if (status !== 'online' || issuedOn !== -1) return;
+  pending = true;
+  issuedOn = appliedGeneration;
+}
+
+export function disconnect() {
+  if (status === 'online') status = 'offline';
+}
+
+export function rewind() {
+  if (serverGeneration !== 0 || (status !== 'online' && status !== 'offline'))
+    return;
+  serverGeneration = 1;
+  if (status === 'online') {
+    appliedGeneration = serverGeneration;
+    pending = false;
+  }
+}
+
+export function rejoin() {
+  if (status !== 'offline') return;
+  status = 'replaying';
+  if (appliedGeneration !== serverGeneration) {
+    pending = false;
+    appliedGeneration = serverGeneration;
+  }
+}
+
+export function replayEnd() {
+  if (status !== 'replaying') return;
+  status = 'done';
+  retried = pending;
+}
+
+export const noStaleRetry = () => !retried || issuedOn === serverGeneration;
+export const keepCurrentOrder = () =>
+  status !== 'done' || issuedOn !== serverGeneration || retried;
+export const mirrorIsCurrent = () =>
+  status !== 'done' || appliedGeneration === serverGeneration;

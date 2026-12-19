@@ -246,6 +246,7 @@ describe('reader capability over the serialized socket and real host', () => {
           matchId,
           undefined,
           maximum,
+          undefined, // The client has no previous stream generation.
         );
         expect(f.socket.sent.map((message) => message.kind)).toContain(
           'ReplayChunk',

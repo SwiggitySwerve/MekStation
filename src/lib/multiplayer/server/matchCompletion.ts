@@ -2,6 +2,8 @@
 /** Match lifecycle completion is a projection of committed terminal events. */
 import type Database from 'better-sqlite3';
 
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 // Not HostedEncounterLink: its solo-battle imports must stay out of this graph.
@@ -11,10 +13,6 @@ import {
   listUnfinishedHostedEncounterMatchIds,
 } from '@/services/encounter/hostedEncounterCompletion';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import {
-  GameEventType,
-  type IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
@@ -23,15 +21,9 @@ import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { revisionForMatchSequence } from './history/matchStoreBranchSegmentReader';
 import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
+import { hasCommittedGameEnded } from './matchTerminalEvent';
 
-/** The evidence rule: a durable `GameEnded` for this match. */
-export function hasCommittedGameEnded(
-  committedEvents: readonly IGameEvent[],
-): boolean {
-  return committedEvents.some(
-    (event) => event.type === GameEventType.GameEnded,
-  );
-}
+export { hasCommittedGameEnded };
 
 /**
  * Never call with speculative engine events: the whole command must be durable.

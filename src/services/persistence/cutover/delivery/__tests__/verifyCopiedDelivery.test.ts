@@ -423,6 +423,48 @@ describe('verifyCopiedDelivery: hosted publication outbox and receipts', () => {
 });
 
 describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () => {
+  it('counts only live results when an earlier notified ending was cut', async () => {
+    const copies = openDeliveryCopies(paths, caseDir());
+    try {
+      const archived = copies.matches
+        .prepare(
+          `SELECT outcome_id FROM mp_combat_outcome_outbox_superseded
+          WHERE match_id = ? AND published_at IS NOT NULL`,
+        )
+        .all(REWOUND);
+      expect(archived).toEqual([{ outcome_id: REWOUND }]);
+      const report = await verifyCopiedDelivery({
+        campaign: copies.campaign,
+        matches: copies.matches,
+      });
+      expect(report.issues).toEqual([]);
+      expect(report.counts.hosted.outcomesPublished).toBe(1);
+    } finally {
+      copies.close();
+    }
+  });
+
+  it('flags the unreceived result left live by an older rewind on a pre-migration copy', async () => {
+    // Before outcome archival a rewind cut the events but left the
+    // published result in the live slot. Inspect that copy as it was.
+    const report = await verify({
+      matches: `INSERT INTO mp_combat_outcome_outbox
+          (match_id, outcome_id, outcome_version, outcome_json, created_at, published_at)
+        SELECT match_id, outcome_id, outcome_version, outcome_json, created_at, published_at
+          FROM mp_combat_outcome_outbox_superseded WHERE match_id = '${REWOUND}';
+        DROP TABLE mp_combat_outcome_outbox_superseded;
+        ALTER TABLE mp_command_receipts DROP COLUMN intent_fingerprint;
+        ALTER TABLE mp_command_receipts DROP COLUMN served_branch_id;
+        ALTER TABLE mp_command_receipts_superseded DROP COLUMN intent_fingerprint;
+        ALTER TABLE mp_command_receipts_superseded DROP COLUMN served_branch_id;`,
+    });
+    expect(codes(report)).toEqual([
+      `${Code.OutcomePublishedUnreceived}:${REWOUND}`,
+    ]);
+    expect(report.counts.hosted.outcomesPublished).toBe(2);
+    expect(report.clean).toBe(false);
+  });
+
   it('blocks a published coop outcome the journal campaign never received', async () => {
     const report = await verify({
       campaign: `DROP TRIGGER IF EXISTS campaign_combat_outcome_inbox_no_delete;

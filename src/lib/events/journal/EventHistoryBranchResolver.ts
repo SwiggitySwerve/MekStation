@@ -184,6 +184,21 @@ export function resolveBranchPath(
   return Object.freeze({ ...stream, branchId, revision, segments });
 }
 
+/** An empty branch inherits the same anchor as every empty parent. */
+export function assertSegmentAnchor(
+  segment: IBranchPathSegment,
+  anchor: { readonly eventId: string | null; readonly digest: string },
+): void {
+  if (
+    segment.baseEventId !== anchor.eventId ||
+    segment.baseDigest !== anchor.digest
+  ) {
+    integrity(
+      `Branch '${segment.branchId}' is anchored to a base its parent does not hold at revision ${segment.fromRevision}`,
+    );
+  }
+}
+
 /**
  * Read and verify every segment, returning the whole history at that head
  * in ascending revision order.
@@ -202,14 +217,7 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
     digest: path.segments[0].baseDigest,
   };
   for (const segment of path.segments) {
-    if (
-      segment.baseEventId !== anchor.eventId ||
-      segment.baseDigest !== anchor.digest
-    ) {
-      integrity(
-        `Branch '${segment.branchId}' is anchored to a base its parent does not hold at revision ${segment.fromRevision}`,
-      );
-    }
+    assertSegmentAnchor(segment, anchor);
     // An empty segment asks for no events, so there is nothing to read and
     // nothing a reader could answer. Skipping the call matters beyond the
     // round trip: a candidate anchored at its parent's head contributes an

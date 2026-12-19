@@ -2,6 +2,7 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   nowIso,
   type IIntent,
@@ -9,6 +10,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import { viewerHeadFromFrames } from '../../../../../e2e/helpers/gmTwoPlayerViewerHead';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { AcceptedIntentTracker } from '../reconnection/AcceptedIntentTracker';
@@ -97,6 +99,16 @@ describe('unreadable accepted engine command is refused by the host', () => {
       try {
         expect(await host.admitSocket(sender, 'p1', 'sender')).not.toBeNull();
         expect(await host.admitSocket(peer, 'p2', 'peer')).not.toBeNull();
+        await host.handleSessionJoin(
+          sender,
+          'p1',
+          undefined,
+          matchId,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
+        const expectedHead = viewerHeadFromFrames(sender.frames);
+        expect(Boolean(expectedHead)).toBe(journalAuthority);
         sender.frames.length = 0;
         peer.frames.length = 0;
         const storedBefore = await store.getEvents(matchId);
@@ -152,6 +164,7 @@ describe('unreadable accepted engine command is refused by the host', () => {
           playerId: 'p1',
           ts: nowIso(),
           intentId: 'refused-command',
+          expectedHead,
           intent: { kind: 'AdvancePhase' },
         };
         const messages = await host.handleIntent(envelope, 'sender', 'p1');

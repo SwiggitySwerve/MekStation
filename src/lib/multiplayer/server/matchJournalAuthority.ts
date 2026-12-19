@@ -120,6 +120,11 @@ export function _resetProcessShadowStatsForTests(): void {
 export type JournalAuthorityRecovery =
   | { readonly kind: 'persistence-failure'; readonly reason: string }
   | {
+      readonly kind: 'mirror-pending';
+      readonly commandId: string;
+      readonly reason: string;
+    }
+  | {
       readonly kind: 'revision-conflict';
       readonly expectedRevision: number;
       readonly actualRevision: number;

@@ -227,6 +227,7 @@ export function outboxCommitDeps(
   matchId: string,
   envelope: { readonly intentId?: string; readonly playerId: string },
   events: readonly IGameEvent[],
+  intentFingerprint?: string,
 ): Partial<Pick<ICommitThenPublishDeps, 'publications' | 'commitBatch'>> {
   if (!hasPublicationOutbox(store)) return {};
   if (store.appendCommandBatch == null || events.length === 0) {
@@ -238,7 +239,12 @@ export function outboxCommitDeps(
       commandId: envelope.intentId ?? `evt:${events[0].id}`,
       actorId: envelope.playerId,
       append: (batch: IMatchCommandBatch) =>
-        store.appendCommandBatch!(matchId, batch),
+        store.appendCommandBatch!(
+          matchId,
+          intentFingerprint === undefined
+            ? batch
+            : { ...batch, intentFingerprint },
+        ),
     },
   };
 }
@@ -290,6 +296,16 @@ async function commitBatchThenPublishFromRows(
   }
   if (result.kind === 'duplicate-command') {
     return { committed: true, messages: [] };
+  }
+  if (result.kind === 'integrity-conflict' && result.superseded) {
+    const err = intentRefusalMessage(
+      deps.matchId,
+      'STALE_BRANCH',
+      'superseded-command',
+      deps.intentId,
+    );
+    deps.sendRefusal(err);
+    return { committed: false, messages: [err] };
   }
   if (result.kind !== 'committed') {
     const err = intentRefusalMessage(

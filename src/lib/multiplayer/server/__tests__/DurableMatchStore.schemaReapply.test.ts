@@ -4,6 +4,7 @@
  * DurableMatchStore execs SCHEMA_SQL on every constructor. IF NOT EXISTS
  * is what keeps a second open of the same file from throwing or wiping
  * receipts and unpublished outbox rows.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';
@@ -111,6 +112,9 @@ describe('DurableMatchStore SCHEMA_SQL re-apply', () => {
         'fingerprint',
         'post_digest',
         'committed_at',
+        // Nullable for pre-upgrade rows and generated commands.
+        'intent_fingerprint',
+        'served_branch_id',
       ]);
       expect(columnNames(db, OUTBOX)).toStrictEqual([
         'match_id',

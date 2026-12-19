@@ -8,7 +8,10 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
-import { intentHasForbiddenDiceField } from '@/types/multiplayer/Protocol';
+import {
+  intentHasForbiddenDiceField,
+  RETRY_PENDING_ADMISSION,
+} from '@/types/multiplayer/Protocol';
 import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
@@ -23,6 +26,7 @@ import type {
   ShadowComparisonRecord,
 } from './matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from './matchRollbackReaderSelection';
+import type { MatchViewerHead } from './matchViewerHead';
 import type { AcceptedIntentTracker } from './reconnection/AcceptedIntentTracker';
 import type { IntentRateLimiter } from './reconnection/IntentRateLimiter';
 import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
@@ -47,6 +51,7 @@ import {
 } from './journalAuthorityShadow';
 import { isSpectatorPlayer } from './lobby/spectatorSeats';
 import { markMatchCompleted } from './matchCompletion';
+import { admitMatchIntent } from './matchIntentIdentity';
 import { isLobbyIntentKind } from './matchIntentKinds';
 import { preflightMatchPublications } from './MatchPublicationReadability';
 import {
@@ -60,7 +65,10 @@ import {
   commandRequestFromIntent,
   readActorUnitId,
 } from './ServerMatchHostIntentClaims';
-import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
+import {
+  commitJournalAuthorityCommand,
+  resumeCommittedCommand,
+} from './ServerMatchHostJournalAuthority';
 import {
   commitThenPublish,
   outboxCommitDeps,
@@ -70,11 +78,13 @@ import { sideOfPlayer } from './sideAssignments';
 /** Per-host journal-authority handle. Absent / disabled = live dispatch. */
 export interface IJournalAuthorityHostHandle {
   readonly enabled: boolean;
+  /** A committed batch still awaiting verified adoption and publication. */
+  readonly pendingCommandId?: string;
   readonly shadow: boolean;
   readonly decideDeps: IDecideCommandBatchDeps;
   readonly d6: () => number;
   replaceSession(session: InteractiveSession): void;
-  markDivergence(): void;
+  markDivergence(commandId: string): void;
   setLastBroadcastSeq(sequence: number): void;
   publishDurableCombatOutcome(): Promise<void>;
   recordRecovery(recovery: JournalAuthorityRecovery | null): void;
@@ -152,6 +162,15 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly journalAuthority?: IJournalAuthorityHostHandle;
   /** Branch this host serves (null = root/baseline); the admission admits it. */
   readonly servedBranchId: string | null;
+  /** Required for admitted sockets on a generation-aware match. */
+  readonly viewerHead?: MatchViewerHead;
+  readonly privateHead?: boolean;
+}
+
+/** Only a committed event can carry the sender's correlation id. Throw
+ * inside the decision so both paths restore dice and refuse a no-op. */
+function requireIntentProgress(events: readonly IGameEvent[]): void {
+  if (events.length === 0) throw new Error('command-produced-no-events');
 }
 
 /**
@@ -256,16 +275,6 @@ export async function handleIntent(
   // SERVER-derived actor on its audit row without resolving twice.
   const viewer = authorization.viewer;
 
-  const foreignUnitRefusal = await refuseForeignUnitCommand(
-    ctx,
-    envelope,
-    verifiedPrincipalId,
-    viewer,
-  );
-  if (foreignUnitRefusal) {
-    return foreignUnitRefusal;
-  }
-
   // Design D6 — per-connection intent rate-limiting. An over-budget
   // intent is rejected with a non-fatal RATE_LIMITED error; the
   // connection stays open and no event is appended.
@@ -278,6 +287,36 @@ export async function handleIntent(
       'Intent rate limit exceeded',
     );
   }
+
+  const admission = await admitMatchIntent(ctx, envelope);
+  if (admission.kind === 'refused') {
+    return rejectCommand(
+      ctx,
+      envelope,
+      viewer,
+      admission.code,
+      admission.diagnostic,
+    );
+  }
+  if (admission.kind === 'committed' && ctx.journalAuthority?.enabled) {
+    const result = await resumeCommittedCommand(
+      ctx,
+      ctx.journalAuthority,
+      envelope,
+      admission.receipt,
+    );
+    return result.messages;
+  }
+
+  // Only a new decision depends on whose unit or initiative choice it is
+  // now. An exact receipt may be retried after that choice was consumed.
+  const foreignUnitRefusal = await refuseForeignUnitCommand(
+    ctx,
+    envelope,
+    verifiedPrincipalId,
+    viewer,
+  );
+  if (foreignUnitRefusal) return foreignUnitRefusal;
 
   // Design D7 — replay-attack protection. An intent whose id the
   // server has already accepted for this match is a replayed envelope;
@@ -347,9 +386,18 @@ export async function handleIntent(
     );
   }
 
+  const intentFingerprint =
+    admission.kind === 'fresh' ? admission.intentFingerprint : undefined;
   if (ctx.journalAuthority?.enabled) {
-    const result = await commitJournalAuthorityCommand(ctx, envelope, (deps) =>
-      decideCommandBatch(ctx.session, envelope.intent, deps),
+    const result = await commitJournalAuthorityCommand(
+      ctx,
+      envelope,
+      (deps) => {
+        const decision = decideCommandBatch(ctx.session, envelope.intent, deps);
+        requireIntentProgress(decision.events);
+        return decision;
+      },
+      intentFingerprint,
     );
     return result.messages;
   }
@@ -361,7 +409,8 @@ export async function handleIntent(
   try {
     await ctx.session.withValidatedCommand(
       () => dispatchToEngine(ctx.session, envelope.intent),
-      async () => {
+      async (produced) => {
+        requireIntentProgress(produced);
         // Include facts appended before this dispatch, such as domain lock
         // events. Validation must cover the same batch the cursor drains.
         shadowEvents = ctx.stampRollsOnNewEvents(ctx.peekNewEvents());
@@ -417,7 +466,13 @@ export async function handleIntent(
     ...(ctx.broadcastUndeliveredEvent != null
       ? { broadcastUndeliveredEvent: ctx.broadcastUndeliveredEvent }
       : {}),
-    ...outboxCommitDeps(ctx.store, ctx.matchId, envelope, newEvents),
+    ...outboxCommitDeps(
+      ctx.store,
+      ctx.matchId,
+      envelope,
+      newEvents,
+      intentFingerprint,
+    ),
   });
   if (!published.committed) return published.messages;
   if (envelope.intentId != null && newEvents.length > 0)
@@ -489,12 +544,19 @@ async function refuseUnauthorizedCommand(
     return { viewer };
   } catch (error) {
     if (error instanceof MembershipSourceUnavailableError) {
-      const infra = errorMessage(
-        ctx.matchId,
-        'INTERNAL_ERROR',
-        error.message,
-        envelope.intentId,
-      );
+      // Do not look up or disclose a receipt before authorization. A client
+      // that already knows its order committed can retry on a later heartbeat.
+      const infra = {
+        ...errorMessage(
+          ctx.matchId,
+          'INTERNAL_ERROR',
+          error.message,
+          envelope.intentId,
+        ),
+        ...(ctx.journalAuthority?.enabled
+          ? { recoveryAction: RETRY_PENDING_ADMISSION }
+          : {}),
+      };
       ctx.sendRefusal(infra);
       return { refusal: [infra] };
     }

@@ -1,0 +1,58 @@
+// Duplicate acknowledgement on unchanged history. One order, one loss.
+// @spec openspec/specs/multiplayer-server/spec.md
+// The loss is a lost write, a lost reply or a filtered receipt (fog hides the
+// stamped event from this viewer). Connectivity is stable after reconnection.
+// useReplayStamp: a visible replayed stamp settles the order.
+// answerDuplicate: the server explicitly answers a verified duplicate.
+const useReplayStamp = false;
+const answerDuplicate = false;
+let loss = 'undecided';
+let pending = true;
+let ready = false;
+let retry = false;
+let answered = false;
+let commits = 0;
+let pulse = false;
+
+/** @fair */
+export function replay(kind: 'lostWrite' | 'lostReply' | 'filteredReply') {
+  if (loss !== 'undecided') return;
+  loss = kind;
+  if (kind !== 'lostWrite') commits = 1;
+  if (useReplayStamp && kind === 'lostReply') {
+    pending = false;
+    answered = true;
+  }
+}
+
+/** @fair */
+export function finishReplay() {
+  if (loss === 'undecided' || ready) return;
+  ready = true;
+  retry = pending;
+}
+
+/** @fair */
+export function serve() {
+  if (!retry) return;
+  retry = false;
+  if (commits === 0) {
+    commits = 1;
+    answered = true;
+    pending = false;
+  } else if (answerDuplicate) {
+    answered = true;
+    pending = false;
+  }
+}
+
+/** @fair */
+export function heartbeat() {
+  pulse = !pulse;
+}
+
+export const once = () => commits <= 1;
+export const noEarlyClear = () => pending || (answered && commits === 1);
+
+/** @eventually */
+export const settles = () => ready && !pending;
