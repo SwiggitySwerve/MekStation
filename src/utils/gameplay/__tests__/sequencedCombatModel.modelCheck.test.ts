@@ -186,36 +186,51 @@ type Mutation =
       ) => Partial<OperabilityModule>;
     };
 
-const MODULES = {
-  order: '@/utils/gameplay/alternatingOrder',
-  timing: '@/utils/gameplay/physicalTiming',
-  operability: '@/utils/gameplay/unitOperability',
-} as const;
-
 /** Explores NEXT_TURN with one production module patched in isolation. */
 function exploreMutated(
   mutation: Mutation,
   options: ICombatModelOptions = {},
 ): Exploration {
-  const target = Object.keys(mutation)[0] as keyof typeof MODULES;
-  const path = MODULES[target];
-  const patch = (
-    mutation as unknown as Record<string, (actual: never) => object>
-  )[target];
   let explored: Exploration | undefined;
   try {
+    // Use literal module specifiers in jest.doMock so static mock-path guards
+    // can inspect every mocked target without evaluating variables.
     jest.isolateModules(() => {
-      jest.doMock(path, () => {
-        const actual = jest.requireActual<object>(path);
-        return { ...actual, ...patch(actual as never) };
-      });
+      if ('order' in mutation) {
+        jest.doMock('@/utils/gameplay/alternatingOrder', () => {
+          const actual = jest.requireActual<OrderModule>(
+            '@/utils/gameplay/alternatingOrder',
+          );
+          return { ...actual, ...mutation.order(actual) };
+        });
+      } else if ('timing' in mutation) {
+        jest.doMock('@/utils/gameplay/physicalTiming', () => {
+          const actual = jest.requireActual<TimingModule>(
+            '@/utils/gameplay/physicalTiming',
+          );
+          return { ...actual, ...mutation.timing(actual) };
+        });
+      } else {
+        jest.doMock('@/utils/gameplay/unitOperability', () => {
+          const actual = jest.requireActual<OperabilityModule>(
+            '@/utils/gameplay/unitOperability',
+          );
+          return { ...actual, ...mutation.operability(actual) };
+        });
+      }
       const isolated = jest.requireActual<
         typeof import('./sequencedCombatModel.test-helpers')
       >('./sequencedCombatModel.test-helpers');
       explored = isolated.exploreCombatModel(NEXT_TURN, options);
     });
   } finally {
-    jest.dontMock(path);
+    if ('order' in mutation) {
+      jest.dontMock('@/utils/gameplay/alternatingOrder');
+    } else if ('timing' in mutation) {
+      jest.dontMock('@/utils/gameplay/physicalTiming');
+    } else {
+      jest.dontMock('@/utils/gameplay/unitOperability');
+    }
   }
   return explored!;
 }
