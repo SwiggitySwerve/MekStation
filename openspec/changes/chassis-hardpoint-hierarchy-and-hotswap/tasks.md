@@ -36,6 +36,6 @@ The contract, the file ownership and the merge order are in [design.md](design.m
 
 ## 6. Rulings and archive
 
-- [ ] 6.1 Coordinator's dated ruling on assembling the nine pilot appearances (design decision 10) and on hiding the downloads (decision 9). Evidence: the ruling recorded in this change's design.
-- [ ] 6.2 Before `roll-out-prepared-weapon-mounts` archives, amend its Prepared Weapon Mount Delivery and Split Equivalence requirements as listed in design.md, or add MODIFIED or REMOVED deltas here once they are canonical. Evidence: strict validation of both changes.
+- [x] 6.1 Coordinator's dated ruling on assembling the nine pilot appearances (design decision 10) and on hiding the downloads (decision 9). Done: ruled on 19 December 2026 (swarm board message 14): assemble all 42, and hide the downloads. Both are recorded in design.md decisions 9 and 10, and in the MODIFIED deltas of `specs/unit-sprite-system/spec.md`.
+- [ ] 6.2 Archive in the order `render-battle-miniatures`, `roll-out-prepared-weapon-mounts`, then this change, so that the MODIFIED deltas apply to canonical text. Evidence: strict validation and the archive logs.
 - [ ] 6.3 Pack-3 and the pin move happen only with the owner's word, in a separate step. Evidence: the owner's dated approval.

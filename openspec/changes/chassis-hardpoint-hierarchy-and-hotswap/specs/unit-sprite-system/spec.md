@@ -168,3 +168,58 @@ A model-gated parity test SHALL assemble every approved mount at both levels. It
 
 - **WHEN** the verifier finds zero assembled mounts in a version 2 manifest
 - **THEN** it SHALL exit with failure
+
+## MODIFIED Requirements
+
+### Requirement: Prepared Weapon Mount Delivery
+
+A prepared weapon mount SHALL be delivered either as a complete board and studio pair, or assembled at run time from one prepared body shared by its designs plus that body's piece library at each level, as the Prepared Weapon Mount Assembly From Shared Parts requirement defines. Every approved mount MAY be assembled, including the nine pilot appearances (coordinator ruling, 19 December 2026). Each downloaded body, library or complete file SHALL match its pinned digest, level and identity before it is decoded. Assembly SHALL involve no seat solving, fitting or geometric search at run time. A piece library SHALL contain only pose groups present in its body and no cockpit glass. The prepared body revision SHALL be pinned by the body's file digest and bare surface hash in the manifest. Any mismatch SHALL reject the mount. Every assembled part SHALL report the mount's own asset identity. Designs that share a body SHALL fetch that body's file and library once per level while they are cached.
+
+#### Scenario: Assemble a mount
+
+- **GIVEN** an assembled mount whose body and library match their pinned digests
+- **WHEN** the board loads it
+- **THEN** the drawn parts SHALL be the merged body and approved pieces, and their surface digest SHALL equal the approved surface hash
+- **AND** every part SHALL report the mount's asset ID
+
+#### Scenario: Stale body
+
+- **GIVEN** a body file whose digest or bare surface hash differs from the manifest
+- **WHEN** the board loads a mount on that body
+- **THEN** the mount SHALL be rejected and the board SHALL draw the Automatic appearance
+
+#### Scenario: Invalid library
+
+- **WHEN** a piece library contains cockpit glass, a pose group its body lacks, or fails its digest
+- **THEN** the mount SHALL be rejected and nothing from that library SHALL be drawn
+
+#### Scenario: Shared body
+
+- **GIVEN** two designs in one battle are assembled on the same prepared body
+- **WHEN** both load at board level
+- **THEN** the body file and the library file SHALL each be requested once
+
+#### Scenario: Pilot appearances assembled exactly
+
+- **WHEN** a pilot appearance is assembled at either level
+- **THEN** its assembled surface digest SHALL equal its approved surface hash
+- **AND** its assembled encoding SHALL equal the board or studio digest recorded before this change
+
+### Requirement: Prepared Weapon Mount Split Equivalence
+
+A body SHALL use assembled delivery only after a recorded proof shows, for every design on that body and at both levels, that the assembled surfaces are bitwise equal to the approved build. The surface digest SHALL equal the approved surface hash, and the encoding of the assembled surfaces SHALL equal the recorded board or studio SHA-256, byte count and triangle count. No tolerance SHALL apply. The proof SHALL run under the Node version that CI uses. It SHALL fail when one piece triangle is removed, one vertex is moved by 1e-3, or one piece is assigned to the wrong pose group. A body whose proof fails SHALL keep complete pairs.
+
+#### Scenario: Prove every installed mount
+
+- **WHEN** the proof runs on every approved mount at both levels
+- **THEN** every comparison SHALL be bitwise equal and the result SHALL be recorded with the inputs' digests
+
+#### Scenario: Broken inputs fail
+
+- **WHEN** the proof runs with a removed piece triangle, a vertex moved by 1e-3, or a piece in the wrong pose group
+- **THEN** each run SHALL fail and name the failing design, level and check
+
+#### Scenario: A body fails the proof
+
+- **WHEN** any design on a body fails a comparison
+- **THEN** that body's designs SHALL ship as complete pairs until the cause is found and the proof passes

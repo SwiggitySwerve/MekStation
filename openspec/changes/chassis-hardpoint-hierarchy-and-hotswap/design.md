@@ -106,11 +106,11 @@ Known limitation: if the procedural path itself fails, the views draw their buil
 
 ### 9. Workshop downloads for assembled mounts
 
-`ModelSource` hides the Board GLB and Studio GLB links for an assembled mount and says the model is assembled in the app from shared parts. Credits stay. Generating a GLB in the browser would need `encode.ts` and `srgbLinear.ts` moved into `src`, which is not justified yet. This is the default unless the coordinator rules otherwise.
+`ModelSource` hides the Board GLB and Studio GLB links for an assembled mount and says the model is assembled in the app from shared parts. Credits stay. Generating a GLB in the browser would need `encode.ts` and `srgbLinear.ts` moved into `src`, which is not justified yet. **Ruled by the coordinator on 19 December 2026 (board message 14): hide.** Browser-side GLB generation is a later follow-up.
 
 ### 10. Pilot pairs
 
-`roll-out-prepared-weapon-mounts` keeps the nine pilot appearances as complete pairs and proves split delivery to a 1e-4 tolerance. This change proposes assembling all 42 mounts, pilots included, under a stricter proof: bitwise digest equality plus re-encoded GLB equality with the recorded `board` and `studio` digests. This needs the coordinator's dated ruling (task 6.1). Without it, the nine pilots stay complete pairs and only the other 33 assemble.
+`roll-out-prepared-weapon-mounts` keeps the nine pilot appearances as complete pairs and proves split delivery to a 1e-4 tolerance. **Ruled by the coordinator on 19 December 2026 (board message 14): assemble all 42, pilots included.** The proof is stricter than the roll-out's: bitwise digest equality, plus re-encoded GLB equality with the recorded `board` and `studio` digests under Node 22. It is recorded as MODIFIED deltas of Prepared Weapon Mount Delivery and Prepared Weapon Mount Split Equivalence. Pack-3 members are written only to a local staging folder. Publishing, the pin move and any release upload need the owner's word.
 
 ## Contract (frozen)
 
@@ -563,16 +563,16 @@ Before that, WS3 codes against the frozen signatures above. Its tests that impor
 
 | Text in `roll-out-prepared-weapon-mounts/specs/unit-sprite-system` | This change |
 | --- | --- |
-| Prepared Weapon Mount Delivery: "The nine pilot appearances SHALL stay complete pairs" | Pending ruling (decision 10). The proposal is that every approved mount assembles. |
+| Prepared Weapon Mount Delivery: "The nine pilot appearances SHALL stay complete pairs" | MODIFIED: every approved mount may assemble, pilots included (ruling of 19 December 2026) |
 | same: "a per-design additions file at each level … SHALL name the exact prepared body revision" | One piece library per body and level, plus piece keys. The body revision is pinned by `mountBodies[].{board,studio}.sha256` and `surfaceHash`. |
 | Prepared Weapon Mount Split Equivalence: the 1e-4 and 1e-3 tolerances, pixel and silhouette thresholds | Replaced by bitwise `surfaceDigest` equality and re-encoded GLB equality |
 | Tasks 2.1–2.3 and 8.1–8.3 there | Delivered by this change's tasks 3.x and 4.x |
 
-Archive order:
+The two MODIFIED deltas name requirements that become canonical only when `roll-out-prepared-weapon-mounts` archives. The archive order is therefore strict:
 
 1. Archive `render-battle-miniatures`.
-2. Before `roll-out-prepared-weapon-mounts` archives, amend its two requirements above, or remove them in a MODIFIED or REMOVED delta here once they are canonical.
-3. Archive this change.
+2. Archive `roll-out-prepared-weapon-mounts`.
+3. Archive this change. Its MODIFIED deltas then apply to canonical text.
 
 ## Stop conditions
 

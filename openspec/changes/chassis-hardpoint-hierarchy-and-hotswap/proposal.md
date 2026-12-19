@@ -34,7 +34,7 @@ None.
 - `unit-sprite-system`: adds the chassis section hierarchy, chassis hardpoint tables, section-tagged miniature parts, prepared mount assembly from shared parts, delivery of those parts under manifest version 2, and verification of assembled mounts.
 - `tactical-map-interface`: adds disclosed section loss on battle miniatures.
 
-These deltas add requirements only. The prepared-mount delivery rules they supersede are still deltas in the active change `roll-out-prepared-weapon-mounts`. `design.md` lists the superseded text and the archive order.
+The `unit-sprite-system` delta also modifies Prepared Weapon Mount Delivery and Prepared Weapon Mount Split Equivalence. The coordinator ruled on 19 December 2026 that every approved mount assembles, pilots included, under exact digest equality. Those two requirements are still deltas in the active change `roll-out-prepared-weapon-mounts`, so that change must archive first. `design.md` gives the archive order.
 
 ## Impact
 
