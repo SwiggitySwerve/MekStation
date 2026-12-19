@@ -68,7 +68,7 @@ A hardpoint SHALL count as omitted when its effective section is omitted. The ef
 
 ### Requirement: Section-Tagged Miniature Parts
 
-Every part of a procedural miniature built for a biped recipe SHALL carry its section. A part that spans sections of one location SHALL take the most proximal of them. A part that spans sections of more than one location SHALL take the section of its most distal location, unless it includes pelvis or center torso geometry, in which case it SHALL take the center torso. For every biped recipe, the loss of each location other than the center torso SHALL remove at least one body part wherever the recipe has a section of that location. Every fitted equipment part, including supports, SHALL carry its hardpoint ID and its effective section. Tagging SHALL NOT change any geometry field, part order or part ID. Removing parts by section SHALL return the same list reference when nothing is removed. Converted print and mount parts carry no section.
+Every part of a procedural miniature built for a biped recipe SHALL carry its section. A part that spans sections of one location SHALL take the most proximal of them. A part that spans sections of more than one location SHALL take the section of its most distal location, unless it includes pelvis or center torso geometry, in which case it SHALL take the center torso. For every biped recipe, the loss of each location other than the center torso SHALL remove at least one sculpture part wherever the recipe has a section of that location. Every fitted equipment part, including supports, SHALL carry its hardpoint ID and its effective section. Tagging SHALL NOT change any geometry field, part order or part ID. Removing parts by section SHALL return the same list reference when nothing is removed. Converted print and mount parts carry no section.
 
 #### Scenario: Full coverage
 
@@ -85,7 +85,7 @@ Every part of a procedural miniature built for a biped recipe SHALL carry its se
 #### Scenario: Every location loss is visible
 
 - **WHEN** each of the head, side torsos, arms and legs is destroyed in turn on every biped recipe that has a section of that location
-- **THEN** each loss SHALL remove at least one body part
+- **THEN** each loss SHALL remove at least one sculpture part
 - **AND** with a weapon fitted in each arm and leg, each arm or leg loss SHALL remove at least one fitted part, including on armless recipes
 
 #### Scenario: Tagging changes no geometry

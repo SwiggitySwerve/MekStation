@@ -338,7 +338,7 @@ export function surfaceDigest(input: readonly IMiniatureSurface[]): string;
 
 `scripts/miniatures/mounts/geometry.ts` imports and re-exports both names. Its callers (`assemble.ts:39`, `moduleSheet.ts:26` and the two tests) keep their imports. The hex output equals the old `node:crypto` output, which a test pins on a fixture with a nonzero `byteOffset`.
 
-### E. Part tags (workstream 2)
+### E. Part tags (workstream 2a, `runtime-dev`)
 
 ```ts
 // tabletop/mechKitParts.ts — IMechPart gains:
@@ -356,11 +356,11 @@ export function tagSections<T extends IMechPart>(recipeId: string, parts: readon
 - **Geometry is unchanged.** Tagging only adds `section`. Geometry fields, order and IDs stay the same.
 - **Coverage.** Every part returned by `buildSculpture(recipe, loadout)` for every biped recipe in the registry SHALL have a `section`. A coverage test lists any untagged part by recipe and ID.
 - **Spanning parts.** A part that spans sections of one location takes the most proximal of them. A part that spans sections of more than one location takes `BIPED_LOCATION_SECTION` of its most distal location, so that location's loss removes it. Examples: shoulder plus arm → `LEFT_UPPER_ARM`; hip plus leg → `LEFT_THIGH`; side torso plus arm → the arm's section. The one exception: a part that includes `PELVIS` or `CENTER_TORSO` geometry takes `CENTER_TORSO`, because a non-fatal loss never removes the core. The coverage test lists every part tagged under that exception, by recipe and ID.
-- **Location-loss control.** For every biped recipe, each of Head, Left Torso, Right Torso, Left Arm, Right Arm, Left Leg and Right Leg SHALL remove at least one body part wherever the recipe has a section of that location. With a loadout that places a weapon in each arm and leg, each arm and leg loss SHALL also remove at least one fitted part, including on armless recipes. A test with a "most proximal across locations" mutant SHALL fail.
+- **Location-loss control.** For every biped recipe, each of Head, Left Torso, Right Torso, Left Arm, Right Arm, Left Leg and Right Leg SHALL remove at least one sculpture part wherever the recipe has a section of that location. With a loadout that places a weapon in each arm and leg, each arm and leg loss SHALL also remove at least one fitted part, including on armless recipes. A test with a "most proximal across locations" mutant SHALL fail.
 - **Fitted parts.** `buildFittings` looks up `proceduralHardpointTable(recipe.referenceId)` for each (location, side). It stamps `hardpointId` and `section = effectiveSection(host.section, mount.location)` on every fitted part, including supports.
 - **Preserved downstream.** `boardScale` and every spread on the procedural path must preserve both fields.
 
-### F. Battle disclosure plumbing (workstream 2)
+### F. Battle disclosure plumbing (workstream 2a, `runtime-dev`)
 
 ```ts
 // battleMiniatures/requests.ts
@@ -389,7 +389,7 @@ export interface IDisplayModel {
 - **New `battleMiniatures/omittedParts.ts`.** It exports `omittedParts(parts, omitted)`, a memo over `omitSectionParts` held in a `WeakMap<parts, Map<omitted.join(','), parts>>`. `BattleMiniatures.tsx` passes `omittedParts(loaded, omitted)` into `IBattleMiniature.parts`.
 - **Loader.** In `loadBattleParts.ts`, when `request.sectionLoss` is set, the print and mount block is skipped and the procedural path runs.
 
-### G. Runtime assembly (workstream 2)
+### G. Runtime assembly (workstream 2b, `mount-runtime-dev`)
 
 ```ts
 // miniatureAssets/decode.ts
@@ -554,7 +554,8 @@ Each file has exactly one owner. An author edits only its own files. A request f
 | Owner | Files (new = N, changed = C) |
 | --- | --- |
 | **hierarchy-dev** (WS1) | N `src/components/gameplay/miniatureHierarchy/{sectionHierarchy,frames,hardpoints,hardpointRegistry}.ts` and `miniatureHierarchy/__tests__/{sectionHierarchy,frames,hardpoints,hardpointRegistry}.test.ts`; N `src/components/gameplay/miniatureAssets/surfaces.ts`, `miniatureAssets/__tests__/surfaces.test.ts`; C `scripts/miniatures/mounts/geometry.ts` (re-export only); C `scripts/miniatures/mounts/contract.ts` (frame math replaced by re-exports only) |
-| **runtime-dev** (WS2) | C `src/components/gameplay/tabletop/mechKitParts.ts` (optional field); N `src/components/gameplay/miniatureWorkshop/sectionTags.ts`; C `miniatureWorkshop/sculpture/buildSculpture.ts`, `miniatureWorkshop/loadout/equippedModel.ts`, plus any workshop builder file that needs a tag hook; C `battleMiniatures/{requests,BattleMiniatures,loadBattleParts,mapEquipment,boardScale}.ts(x)`; N `battleMiniatures/omittedParts.ts`; C `soloBattle/SoloBattleBoard.tsx`; N `miniatureAssets/{pieceLibrary,assembleMount}.ts`; C `miniatureAssets/{decode,load,pack,catalog}.ts`, `ModelSource.tsx`; all tests under those folders' `__tests__/` except `surfaces.test.ts` and `modelFiles.test-support.ts` |
+| **runtime-dev** (WS2a) | C `src/components/gameplay/tabletop/mechKitParts.ts` (optional field); N `src/components/gameplay/miniatureWorkshop/sectionTags.ts`; C `miniatureWorkshop/sculpture/buildSculpture.ts`, `miniatureWorkshop/loadout/equippedModel.ts`, plus any workshop builder file that needs a tag hook; C `battleMiniatures/{requests,BattleMiniatures,loadBattleParts,mapEquipment,boardScale}.ts(x)`; N `battleMiniatures/omittedParts.ts`; C `soloBattle/SoloBattleBoard.tsx`; all tests under `tabletop/__tests__/`, `miniatureWorkshop/__tests__/`, `battleMiniatures/__tests__/` and `soloBattle/__tests__/` |
+| **mount-runtime-dev** (WS2b) | N `src/components/gameplay/miniatureAssets/{pieceLibrary,assembleMount}.ts`; C `miniatureAssets/{decode,load,pack,catalog}.ts`, `ModelSource.tsx`; all tests under `miniatureAssets/__tests__/` except `surfaces.test.ts` (WS1) and `modelFiles.test-support.ts` (WS3) |
 | **pipeline-dev** (WS3) | C `scripts/miniatures/mounts/{build,assemble}.ts`; N `scripts/miniatures/mounts/{hardpoints.ts,seatSections.json}`; N `src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json`, `miniatureHierarchy/preparedHardpointRegistry.ts`, `miniatureHierarchy/__tests__/preparedHardpointRegistry.test.ts`; C `scripts/miniatures/fetch/{manifests,bundle,types,cleanup}.ts`, `scripts/miniatures/output.ts`, `scripts/miniatures/verify.ts`; C `src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts`; N `scripts/miniatures/__tests__/mountParts.test.ts` and fetch/verify test updates; C `package.json` (script only); C `config/jest/test-durations.json` (sole editor) |
 
 Never edited by anyone in this change:
@@ -567,11 +568,11 @@ Never edited by anyone in this change:
 
 **Merge order.**
 
-1. WS1 merges first, because it is small and both other workstreams import it.
-2. WS2 merges next.
-3. WS3 runs `git fetch origin` and `git merge origin/main` after WS1 and WS2 land.
+1. WS1 (`hierarchy-dev`) merges first, because both WS2a, WS2b and WS3 import it.
+2. WS2a (`runtime-dev`) and WS2b (`mount-runtime-dev`) have zero file overlap and merge next in either order (`loadBattleParts.ts` calls `loadModel` with its unchanged signature).
+3. WS3 (`pipeline-dev`) runs `git fetch origin` and `git merge origin/main` after WS1 and WS2b land.
 
-Before that, WS3 codes against the frozen signatures above. Its tests that import WS2 code wait for the merge.
+Before that, WS2a, WS2b and WS3 code against the frozen signatures above. Tests that import another workstream's new exports wait for that workstream's merge.
 
 ## Supersession and archive order
 
