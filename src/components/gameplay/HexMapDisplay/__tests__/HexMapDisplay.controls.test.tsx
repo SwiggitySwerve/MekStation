@@ -6,6 +6,8 @@
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -316,6 +318,36 @@ describe('Map camera toolbar colours', () => {
     expect(panel.className).toMatch(/\bborder-tactical-border\b/);
     expect(screen.getByTestId('isometric-rotation-heading').className).toMatch(
       /\btext-tactical-text-muted\b/,
+    );
+  });
+
+  it('keeps idle projection-toggle clear on the palette-tinted tactical surface panel', () => {
+    renderMap();
+    const panel = screen.getByTestId('zoom-controls');
+    const projection = screen.getByTestId('projection-toggle');
+
+    expect(panel.className).toMatch(/\bbg-tactical-surface\/92\b/);
+    expect(projection).toHaveAttribute('data-control-tone', 'idle');
+    expect(
+      projection.className.split(/\s+/).filter((cls) => cls.startsWith('bg-')),
+    ).toEqual([]);
+
+    fireEvent.click(projection);
+    expect(projection).toHaveAttribute('data-control-tone', 'view-active');
+    expect(projection.className).toMatch(/\bbg-tactical-allied\/15\b/);
+
+    const globalsCss = fs.readFileSync(
+      path.resolve(__dirname, '../../../../styles/globals.css'),
+      'utf8',
+    );
+    expect(globalsCss).toMatch(
+      /:root:where\(\[class\*='theme-'\]\):not\(\.theme-gunmetal\)\s*\{[^}]*--tactical-surface:\s*color-mix\(in oklab,\s*var\(--surface-deep\)\s*45%,\s*#10191f\);/,
+    );
+    expect(globalsCss).toMatch(
+      /\.theme-cobalt\s*\{[^}]*--surface-deep:\s*#060e23;/,
+    );
+    expect(globalsCss).toMatch(
+      /\.theme-petrol\s*\{[^}]*--surface-deep:\s*#071d22;/,
     );
   });
 

@@ -1,19 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const palettes = [
-  { name: 'Gunmetal', id: 'gunmetal', base: '#14181a' },
-  { name: 'Cobalt', id: 'cobalt', base: '#091737' },
-  { name: 'Hangar', id: 'hangar', base: '#1a1713' },
-  { name: 'Olive steel', id: 'olive-steel', base: '#161812' },
-  { name: 'Petrol teal', id: 'petrol', base: '#0e353d' },
-  { name: 'Field olive', id: 'field', base: '#2a381e' },
-  { name: 'Classic slate', id: 'slate', base: '#1e293b' },
-  { name: 'Royal violet', id: 'violet', base: '#2c1c47' },
-  { name: 'Burgundy', id: 'burgundy', base: '#3e1d30' },
-  { name: 'Copper', id: 'copper', base: '#3f2a1b' },
-  { name: 'Neon', id: 'neon', base: '#0f172a' },
-  { name: 'Tactical', id: 'tactical', base: '#0c1220' },
-  { name: 'Obsidian', id: 'minimal', base: '#161b22' },
+  { name: 'Gunmetal', id: 'gunmetal', base: '#14181a', deep: '#0c0f11' },
+  { name: 'Cobalt', id: 'cobalt', base: '#091737', deep: '#060e23' },
+  { name: 'Hangar', id: 'hangar', base: '#1a1713', deep: '#100e0b' },
+  { name: 'Olive steel', id: 'olive-steel', base: '#161812', deep: '#0e0f0a' },
+  { name: 'Petrol teal', id: 'petrol', base: '#0e353d', deep: '#071d22' },
+  { name: 'Field olive', id: 'field', base: '#2a381e', deep: '#141c0d' },
+  { name: 'Classic slate', id: 'slate', base: '#1e293b', deep: '#0f172a' },
+  { name: 'Royal violet', id: 'violet', base: '#2c1c47', deep: '#170e29' },
+  { name: 'Burgundy', id: 'burgundy', base: '#3e1d30', deep: '#230f1c' },
+  { name: 'Copper', id: 'copper', base: '#3f2a1b', deep: '#23160e' },
+  { name: 'Neon', id: 'neon', base: '#0f172a', deep: '#0a0a1a' },
+  { name: 'Tactical', id: 'tactical', base: '#0c1220', deep: '#0a1628' },
+  { name: 'Obsidian', id: 'minimal', base: '#161b22', deep: '#0c1015' },
 ] as const;
 
 const routes = [
@@ -394,15 +394,50 @@ for (const palette of [palettes[1], palettes[4]]) {
       animations: 'disabled',
     });
     await page.goto('/e2e/tactical-map');
-    await expect(page.getByTestId('tactical-map-e2e-harness')).toBeVisible();
+    const harness = page.getByTestId('tactical-map-e2e-harness');
+    await expect(harness).toBeVisible();
+    const deep = `rgb(${[1, 3, 5].map((i) => parseInt(palette.deep.slice(i, i + 2), 16)).join(', ')})`;
+    await expect(harness).toHaveCSS('background-color', deep);
+    const controls = page.getByTestId('zoom-controls');
+    await expect(controls).toBeVisible();
+    // Tactical map controls sit inside one steel panel tinted 45% toward the
+    // active palette's --surface-deep (globals.css); idle buttons stay clear
+    // until hovered or active.
+    const expectedPanelBackground = await page.evaluate((paletteDeep) => {
+      const resolve = (value: string): string => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = value;
+        document.body.appendChild(probe);
+        const computed = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return computed;
+      };
+      return {
+        tinted: resolve(
+          `color-mix(in oklab, color-mix(in oklab, ${paletteDeep} 45%, #10191f) 92%, transparent)`,
+        ),
+        defaultSteel: resolve('color-mix(in oklab, #10191f 92%, transparent)'),
+      };
+    }, palette.deep);
+    expect(expectedPanelBackground.tinted).not.toBe(
+      expectedPanelBackground.defaultSteel,
+    );
+    await expect(controls).toHaveCSS(
+      'background-color',
+      expectedPanelBackground.tinted,
+    );
     const projection = page.getByTestId('projection-toggle');
     await expect(projection).toBeVisible();
-    await expect(projection).toHaveCSS('background-color', base);
+    await expect(projection).toHaveAttribute('data-control-tone', 'idle');
     const oldBackground = await projection.evaluate(
       (el) => getComputedStyle(el).backgroundColor,
     );
     await projection.click();
     await expect(page.getByTestId('projection-rotate-left')).toBeVisible();
+    await expect(projection).toHaveAttribute(
+      'data-control-tone',
+      'view-active',
+    );
     await expect
       .poll(() =>
         projection.evaluate((el) => getComputedStyle(el).backgroundColor),
