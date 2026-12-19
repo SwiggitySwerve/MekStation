@@ -5,29 +5,14 @@
 // observations.json, branch-identity, branch-existing and branch-always
 // correspond to generation, generation-never-reset and generation-always-reset.
 // The keep-stale, recommit and premature controls extend that experiment.
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModel, replaceOnce } from '../model-source.mjs';
 
-function readModel(name) {
-  return readFileSync(
-    new URL('./models/' + name + '.tla.ts.txt', import.meta.url),
-    'utf8',
-  ).replaceAll('\r\n', '\n');
-}
+export { replaceOnce };
 
-export function replaceOnce(source, before, after) {
-  assert.equal(
-    source.split(before).length,
-    2,
-    'Expected one occurrence of ' + before,
-  );
-  return source.replace(before, after);
-}
-
-const generation = readModel('generation');
-const settlement = readModel('settlement');
-const committedRetry = readModel('committed-retry');
-const rebuiltPublication = readModel('rebuilt-publication');
+const generation = readModel(import.meta.url, 'generation');
+const settlement = readModel(import.meta.url, 'settlement');
+const committedRetry = readModel(import.meta.url, 'committed-retry');
+const rebuiltPublication = readModel(import.meta.url, 'rebuilt-publication');
 const dropOnError = replaceOnce(
   committedRetry,
   'retainCommitted = true',

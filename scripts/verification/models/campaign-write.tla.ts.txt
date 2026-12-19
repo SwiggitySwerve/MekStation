@@ -1,0 +1,66 @@
+// @spec openspec/specs/campaign-persistence/spec.md
+// A discarded document sent edit 1. A later edit can reach the cached
+// copy before adoption, while the old flush marker still names edit 1.
+// One campaign on a known server, one best-effort request, one reload.
+// Sequence numbers still match and this document has made no edit.
+// Comparing the cached payload is the remaining adoption guard.
+let server = 'unknown';
+let local = 'first';
+let latest = 'first';
+let outcome = 'loading';
+let lostRace = false;
+
+/** @fair */
+export function settleFlush(result: 'lost' | 'applied' | 'otherWriter') {
+  if (server !== 'unknown') return;
+  server = result;
+}
+
+export function editBeforeAdoption() {
+  if (outcome !== 'loading' || local !== 'first') return;
+  local = 'second';
+  latest = 'second';
+}
+
+// Both applied and otherWriter advance the revision. Only one carries
+// the payload of our flush. A failed read may delay this step.
+/** @fair */
+export function adopt() {
+  if (server === 'unknown' || outcome !== 'loading') return;
+  if (server === 'otherWriter') {
+    outcome = 'conflict';
+  } else if (server === 'applied' && local === 'first') {
+    local = 'first'; // Adoption replaces the browser copy with the server row.
+    outcome = 'saved';
+  } else {
+    outcome = 'pending';
+  }
+}
+
+/** @fair */
+export function retry(result: 'ok' | 'moved') {
+  if (outcome !== 'pending') return;
+  // Another writer can win after the read and before our conditional PUT.
+  lostRace = result === 'moved';
+  if (lostRace) {
+    server = 'otherWriter';
+    outcome = 'conflict';
+    return;
+  }
+  server = local === 'second' ? 'newer' : 'applied';
+  outcome = 'saved';
+}
+
+export const preserveEdit = () => local === latest;
+export const protectOtherWriter = () =>
+  server !== 'otherWriter' || outcome === 'loading' || outcome === 'conflict';
+export const respectRevision = () =>
+  !lostRace || (outcome === 'conflict' && server === 'otherWriter');
+export const savedMatchesRow = () =>
+  outcome !== 'saved' ||
+  (server === 'applied' && latest === 'first') ||
+  (server === 'newer' && latest === 'second');
+
+/** @eventually */
+export const resolved = () =>
+  outcome === 'saved' || (outcome === 'conflict' && server === 'otherWriter');

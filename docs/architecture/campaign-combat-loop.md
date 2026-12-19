@@ -137,16 +137,19 @@ Each processor's output campaign feeds the next.
 
 ### 6. Contract Fulfillment
 
-Wave 5 §9 added a narrow in-process bus (`contractFulfillmentBus`) for downstream observers. The flow:
+When a battle first moves a contract to SUCCESS, PARTIAL or FAILED,
+[`planBattleOutcome`](../../src/lib/campaign/processors/planBattleOutcome.ts)
+posts the final payment and records the ID in `processedFulfilledContractIds`.
+The plan includes `contract_fulfilled` and `contract_payment` day events.
+The post-battle processor publishes the fulfillment to in-process observers.
 
-- `postBattleProcessor.applyContractDelta` flips `mission.status` to a terminal value (SUCCESS / PARTIAL / FAILED) when the outcome's `endReason` is terminal.
-- If the flip is from a non-terminal status, the processor:
-  - Appends the contractId to `pendingFulfilledContractIds`.
-  - Calls `publishContractFulfilled` so any external listener (multiplayer sync, future faction-standing system) can react.
-  - Emits a `contract_fulfilled` day event for the audit feed.
-- `contractProcessor` walks `pendingFulfilledContractIds`, resolves the mission, computes `calculateTotalPayout` from its `IPaymentTerms`, records an `Income` transaction, emits a `contract_closed` day event, and moves the id from `pending` to `processedFulfilledContractIds`.
-
-The pipeline phase ordering guarantees `contractProcessor` runs in the same `processDay` invocation as the post-battle flip.
+[`contractProcessor`](../../src/lib/campaign/processors/contractProcessor.ts)
+also accepts a legacy in-memory queue of pending contract IDs. It pays each
+readable, unpaid contract once, emits one `contract_closed` event and drains
+every occurrence of that ID. It carries unreadable contracts forward.
+Both paths use `applyContractClosure` for payment terms and ledger entries.
+The [payout model check](../../src/lib/campaign/processors/__tests__/contractPayout.modelCheck.test.ts)
+exercises both paths, including redelivery before and after day advance.
 
 ### 7. Daily Battle Audit Card
 

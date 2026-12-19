@@ -1,0 +1,55 @@
+// @spec openspec/specs/markets-system/spec.md
+// @spec openspec/specs/contract-types/spec.md
+// Two offers cost four and three credits. Only a queued payout makes
+// both affordable. A later reader can process the old contract. The user
+// can retry either offer before or after that credit, in either order.
+let balance = 6;
+let readable = false;
+// The legacy queue lists one contract twice. The first visit posts the
+// single payout; the second visit drains the repeated ID with no second
+// credit. Purchases may occur before, between or after those visits.
+let queued = 2;
+let posted = false;
+let payouts = 0;
+let paidA = 0;
+let paidB = 0;
+let unitsA = 0;
+let unitsB = 0;
+
+/** @fair */
+export function upgradeReader() {
+  if (!readable) readable = true;
+}
+
+/** @fair */
+export function advanceDay() {
+  if (queued === 0 || !readable) return;
+  queued = queued - 1;
+  if (posted) return;
+  posted = true;
+  payouts = payouts + 1;
+  balance = balance + 1;
+}
+
+export function buy(id: 'A' | 'B') {
+  const cost = id === 'A' ? 4 : 3;
+  if (balance < cost) return;
+  if (id === 'A') {
+    if (paidA > 0) return;
+    paidA = paidA + 1;
+    unitsA = unitsA + 1;
+  } else {
+    if (paidB > 0) return;
+    paidB = paidB + 1;
+    unitsB = unitsB + 1;
+  }
+  balance = balance - cost;
+}
+
+export const once = () => payouts <= 1 && paidA <= 1 && paidB <= 1;
+export const paidStock = () => paidA === unitsA && paidB === unitsB;
+export const covered = () => balance >= 0;
+export const reconciled = () => balance === 6 + payouts - 4 * paidA - 3 * paidB;
+
+/** @eventually */
+export const legacySettled = () => queued === 0 && payouts === 1;

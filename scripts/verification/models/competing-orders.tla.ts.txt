@@ -1,0 +1,73 @@
+// @spec openspec/specs/multiplayer-server/spec.md
+// Two seats submit distinct legal orders A and B at cursor zero on the
+// same generation. Both observe the first commit. Its author's reply
+// is lost, so that seat retries its original envelope after reconnect.
+// The other seat plans a fresh legal order C against its updated view,
+// or against an outdated view and then replans on the current view.
+let orderA = 'queued';
+let orderB = 'queued';
+let receipt = '';
+let writes = 0;
+let next = 'unplanned';
+let cursor = -1;
+
+/** @fair */
+export function serve(id: 'A' | 'B' | 'C') {
+  if (id === 'C') {
+    if (next !== 'queued') return;
+    if (cursor !== writes) {
+      next = 'stale';
+      return;
+    }
+    writes = writes + 1;
+    next = 'ack';
+    return;
+  }
+  const status = id === 'A' ? orderA : orderB;
+  if (status !== 'queued') return;
+  let result = 'stale';
+  if (receipt === id) {
+    result = 'ack';
+  } else if (writes === 0) {
+    receipt = id;
+    writes = writes + 1;
+    result = 'offline';
+  }
+  if (id === 'A') orderA = result;
+  else orderB = result;
+}
+
+// The original envelope keeps its original cursor after replay.
+/** @fair */
+export function reconnect() {
+  if (orderA === 'offline') orderA = 'queued';
+  if (orderB === 'offline') orderB = 'queued';
+}
+
+/** @fair */
+export function replan(view: 'current' | 'old') {
+  if (orderA !== 'stale' && orderB !== 'stale') return;
+  if (next === 'unplanned') {
+    cursor = view === 'old' ? writes - 1 : writes;
+    next = 'queued';
+  } else if (next === 'stale' && view === 'current') {
+    cursor = writes;
+    next = 'queued';
+  }
+}
+
+export const onePerCursor = () => writes <= (next === 'ack' ? 2 : 1);
+export const nextMatchesCursor = () => next !== 'ack' || writes === cursor + 1;
+export const freshAccepted = () => next !== 'stale' || cursor !== writes;
+export const onlyWinnerAcknowledged = () =>
+  (orderA !== 'ack' || receipt === 'A') &&
+  (orderB !== 'ack' || receipt === 'B');
+export const winnerNeverStale = () =>
+  (orderA !== 'stale' || receipt !== 'A') &&
+  (orderB !== 'stale' || receipt !== 'B');
+
+/** @eventually */
+export const bothSettled = () =>
+  writes === 2 && next === 'ack' &&
+  ((orderA === 'ack' && orderB === 'stale') ||
+    (orderB === 'ack' && orderA === 'stale'));
