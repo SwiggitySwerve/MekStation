@@ -11,10 +11,10 @@
         "facing": "front",
         "group": "upper",
         "rest": {
-          "origin": [-16.476, 3.303, 32.227],
+          "origin": [-14.2, 3.303, 32.227],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
-          "scale": 1.7302
+          "scale": 1.45
         }
       },
       {
@@ -82,13 +82,13 @@
         "section": "left-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [-3.2, 0, 36], "normal": [-1, 0, 0] }
+        "plane": { "point": [-4.5, 0, 36], "normal": [-1, 0, 0] }
       },
       {
         "section": "right-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [3.2, 0, 36], "normal": [1, 0, 0] }
+        "plane": { "point": [4.5, 0, 36], "normal": [1, 0, 0] }
       },
       {
         "section": "left-upper-arm",
@@ -175,9 +175,9 @@
   "wasp-wsp-1l": {
     "emptyCovers": {
       "right-elbow": {
-        "width": 2.2,
-        "height": 2.2,
-        "depth": 0.9,
+        "width": 1.4,
+        "height": 1.4,
+        "depth": 0.5,
         "material": "frame"
       }
     },

@@ -179,7 +179,7 @@
           "seatId": "custom-left-forearm",
           "rest": {
             "origin": [
-              -16.476,
+              -14.2,
               3.303,
               32.227
             ],
@@ -193,7 +193,7 @@
               0,
               1
             ],
-            "scale": 1.7302
+            "scale": 1.45
           }
         },
         "role": "primary",
@@ -360,7 +360,7 @@
         "mode": "clip-and-cap",
         "plane": {
           "point": [
-            -3.2,
+            -4.5,
             0,
             36
           ],
@@ -377,7 +377,7 @@
         "mode": "clip-and-cap",
         "plane": {
           "point": [
-            3.2,
+            4.5,
             0,
             36
           ],
@@ -759,9 +759,9 @@
           "laser.er.s3"
         ],
         "emptyCover": {
-          "width": 2.2,
-          "height": 2.2,
-          "depth": 0.9,
+          "width": 1.4,
+          "height": 1.4,
+          "depth": 0.5,
           "material": "frame"
         }
       },
