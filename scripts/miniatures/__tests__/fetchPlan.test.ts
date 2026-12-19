@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 
+import { describedFilesForManifests } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   assetPath,
   type IMiniatureAsset,
@@ -603,9 +604,6 @@ describe('manifest version 2 assembled mounts', () => {
   });
 
   it('checks modelFiles.test-support firstMissingFile against v2 body and library files', () => {
-    const {
-      describedFilesForManifests,
-    } = require('@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support');
     const fixture = makeV2Fixture();
     const gallery = readJson(
       join(fixture.manifestRoot, 'miniatures', 'manifest.json'),
@@ -614,7 +612,7 @@ describe('manifest version 2 assembled mounts', () => {
       join(fixture.manifestRoot, 'miniature-mounts', 'manifest.json'),
     );
     const paths = describedFilesForManifests(gallery, mounts)
-      .map((f: { path: string }) => f.path.slice(1))
+      .map((f) => f.path.slice(1))
       .sort();
     expect(paths).toEqual(fixture.files.map((f) => f.path).sort());
   });
