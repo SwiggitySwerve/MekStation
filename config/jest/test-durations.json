@@ -74,6 +74,7 @@
   "scripts/__tests__/validate-multiplayer-packaged-socket.test.ts": 3180,
   "scripts/__tests__/wave4-bv-report-output.test.ts": 9780,
   "scripts/__tests__/wave4-scope-recovery-qc.test.ts": 1310,
+  "scripts/miniatures/__tests__/bodySegmentation.test.ts": 35000,
   "scripts/miniatures/__tests__/mountAttachment.test.ts": 2850,
   "scripts/miniatures/__tests__/mountDepicted.test.ts": 2710,
   "scripts/miniatures/__tests__/mountKeptBare.test.ts": 1800,
