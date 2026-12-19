@@ -1,6 +1,7 @@
 /** Loader for our closed, static GLB profile. No scene scripts, textures,
  * skinning, arbitrary transforms or external buffers are interpreted.
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { z } from 'zod';
 
@@ -11,7 +12,7 @@ import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../tabletop/mechKitParts';
-import { GLB, type IMiniatureIdentity } from './format';
+import { GLB, type IMiniatureIdentity, type IMiniatureSurface } from './format';
 
 const index = z.int().nonnegative();
 const primitive = z.strictObject({
@@ -81,14 +82,38 @@ const documentSchema = z.strictObject({
   ),
 });
 
-function readDocument(bytes: ArrayBuffer) {
-  const view = new DataView(bytes);
+function toAlignedView(bytes: ArrayBuffer | Uint8Array): {
+  readonly buffer: ArrayBuffer;
+  readonly byteOffset: number;
+  readonly byteLength: number;
+} {
+  if (bytes instanceof ArrayBuffer) {
+    return { buffer: bytes, byteOffset: 0, byteLength: bytes.byteLength };
+  }
+  if (bytes.buffer instanceof ArrayBuffer && bytes.byteOffset % 4 === 0) {
+    return {
+      buffer: bytes.buffer,
+      byteOffset: bytes.byteOffset,
+      byteLength: bytes.byteLength,
+    };
+  }
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return { buffer: copy.buffer, byteOffset: 0, byteLength: copy.byteLength };
+}
+
+function readDocument(
+  buffer: ArrayBuffer,
+  byteOffset: number,
+  byteLength: number,
+) {
+  const view = new DataView(buffer, byteOffset, byteLength);
   const numberAt = (pos: number) => view.getUint32(pos, true);
   if (
-    bytes.byteLength < 28 ||
+    byteLength < 28 ||
     numberAt(0) !== GLB.magic ||
     numberAt(4) !== GLB.version ||
-    numberAt(8) !== bytes.byteLength ||
+    numberAt(8) !== byteLength ||
     numberAt(16) !== GLB.json
   ) {
     throw Error('Invalid miniature GLB header');
@@ -97,17 +122,17 @@ function readDocument(bytes: ArrayBuffer) {
   const offset = length + 28;
   if (
     length % 4 ||
-    offset > bytes.byteLength ||
+    offset > byteLength ||
     numberAt(offset - 4) !== GLB.binary ||
-    numberAt(offset - 8) !== bytes.byteLength - offset
+    numberAt(offset - 8) !== byteLength - offset
   ) {
     throw Error('Invalid miniature chunk lengths');
   }
   const decoded = new TextDecoder('utf-8', { fatal: true }).decode(
-    new Uint8Array(bytes, 20, length),
+    new Uint8Array(buffer, byteOffset + 20, length),
   );
   const doc = documentSchema.parse(JSON.parse(decoded));
-  if (doc.buffers[0].byteLength !== bytes.byteLength - offset)
+  if (doc.buffers[0].byteLength !== byteLength - offset)
     throw Error('Missing miniature buffer');
   return { doc, offset };
 }
@@ -127,17 +152,17 @@ function buildPart(
   id: string,
   group: G,
   material: M,
-  positions: Float32Array,
-  normals: Float32Array,
+  sourcePositions: Float32Array,
+  sourceNormals: Float32Array,
   source: Uint16Array | Uint32Array,
 ): IAuthoredPart {
-  if (positions.length !== normals.length || source.length % 3)
+  if (sourcePositions.length !== sourceNormals.length || source.length % 3)
     throw Error('Incomplete miniature triangles');
   const lo: V3 = [Infinity, Infinity, Infinity],
     hi: V3 = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i += 3) {
+  for (let i = 0; i < sourcePositions.length; i += 3) {
     for (let j = 0; j < 3; j++) {
-      const v = positions[i + j];
+      const v = sourcePositions[i + j];
       if (!Number.isFinite(v) || Math.abs(v) > 100)
         throw Error('Vertex outside the miniature coordinate system');
       lo[j] = Math.min(lo[j], v);
@@ -146,7 +171,10 @@ function buildPart(
     if (
       !(
         Math.abs(
-          normals[i] ** 2 + normals[i + 1] ** 2 + normals[i + 2] ** 2 - 1,
+          sourceNormals[i] ** 2 +
+            sourceNormals[i + 1] ** 2 +
+            sourceNormals[i + 2] ** 2 -
+            1,
         ) < 0.001
       )
     )
@@ -158,8 +186,10 @@ function buildPart(
     center[j] = (hi[j] + lo[j]) / 2;
     size[j] = Math.max(1e-5, hi[j] - lo[j]);
   }
+  const positions = new Float32Array(sourcePositions.length);
   for (let k = 0; k < positions.length; k++)
-    positions[k] = (positions[k] - center[k % 3]) / size[k % 3];
+    positions[k] = (sourcePositions[k] - center[k % 3]) / size[k % 3];
+  const normals = new Float32Array(sourceNormals);
   const indices = new Uint32Array(source.length);
   // Ground placement reflects Y, so reverse once here for both paint and Orbit.
   for (let i = 0; i < source.length; i += 3) {
@@ -184,11 +214,14 @@ function buildPart(
   };
 }
 
-export function decodeMiniature(
-  bytes: ArrayBuffer,
+/** Raw surfaces in the builder's pre-encode model frame: file order, Uint32
+ * indices, no normalisation, no winding reversal. Identity checked as today. */
+export function decodeSurfaces(
+  bytes: ArrayBuffer | Uint8Array,
   expected: IMiniatureIdentity,
-): readonly IAuthoredPart[] {
-  const { doc, offset } = readDocument(bytes);
+): IMiniatureSurface[] {
+  const { buffer, byteOffset, byteLength } = toAlignedView(bytes);
+  const { doc, offset } = readDocument(buffer, byteOffset, byteLength);
   const meta = doc.asset.extras;
   if (
     meta.id !== expected.id ||
@@ -210,18 +243,27 @@ export function decodeMiniature(
       v.target !== (vertex ? GLB.vertex : GLB.element) ||
       v.byteOffset % 4 ||
       v.byteLength !== a.count * (vertex ? 12 : stride) ||
-      offset + v.byteOffset + v.byteLength > bytes.byteLength
+      offset + v.byteOffset + v.byteLength > byteLength
     )
       throw Error('Invalid miniature buffer range');
-    return [bytes, offset + v.byteOffset, v.byteLength / stride] as const;
+    return [
+      buffer,
+      byteOffset + offset + v.byteOffset,
+      v.byteLength / stride,
+    ] as const;
   }
   const values = (idx: number) =>
     fromGltf(new Float32Array(...range(idx, true)));
-  const elements = (idx: number) =>
-    doc.accessors[idx]?.componentType === GLB.ushort
-      ? new Uint16Array(...range(idx, false))
-      : new Uint32Array(...range(idx, false));
-  const parts: IAuthoredPart[] = [];
+  const elements = (idx: number): Uint32Array => {
+    if (doc.accessors[idx]?.componentType === GLB.ushort) {
+      const compact = new Uint16Array(...range(idx, false));
+      const wide = new Uint32Array(compact.length);
+      for (let i = 0; i < compact.length; i++) wide[i] = compact[i];
+      return wide;
+    }
+    return new Uint32Array(new Uint32Array(...range(idx, false)));
+  };
+  const surfaces: IMiniatureSurface[] = [];
   const seen = new Set<string>();
   if (
     doc.nodes.length !== doc.scenes[0].nodes.length ||
@@ -235,22 +277,53 @@ export function decodeMiniature(
       throw Error('Invalid miniature articulation');
     for (const p of mesh.primitives) {
       const material = doc.materials[p.material]?.name;
-      const id = 'model/' + meta.id + '/' + node.name + '/' + material;
-      if (!material || seen.has(id))
+      const key = node.name + '/' + material;
+      if (!material || seen.has(key))
         throw Error('Missing or duplicate surface paint');
-      seen.add(id);
-      parts.push(
-        buildPart(
-          meta.id,
-          id,
-          node.name,
-          material,
-          values(p.attributes.POSITION),
-          values(p.attributes.NORMAL),
-          elements(p.indices),
-        ),
-      );
+      seen.add(key);
+      const positions = values(p.attributes.POSITION);
+      const normals = values(p.attributes.NORMAL);
+      const indices = elements(p.indices);
+      if (positions.length !== normals.length || indices.length % 3)
+        throw Error('Incomplete miniature triangles');
+      const vertexCount = positions.length / 3;
+      for (let i = 0; i < indices.length; i++) {
+        if (indices[i] >= vertexCount)
+          throw Error('Miniature index out of bounds');
+      }
+      surfaces.push({
+        group: node.name,
+        material,
+        positions,
+        normals,
+        indices,
+      });
     }
   }
-  return parts;
+  return surfaces;
+}
+
+/** Copies before normalising; never mutates its input. */
+export function partsFromSurfaces(
+  id: string,
+  surfaces: readonly IMiniatureSurface[],
+): IAuthoredPart[] {
+  return surfaces.map((s) =>
+    buildPart(
+      id,
+      'model/' + id + '/' + s.group + '/' + s.material,
+      s.group,
+      s.material,
+      s.positions,
+      s.normals,
+      s.indices,
+    ),
+  );
+}
+
+export function decodeMiniature(
+  bytes: ArrayBuffer | Uint8Array,
+  expected: IMiniatureIdentity,
+): readonly IAuthoredPart[] {
+  return partsFromSurfaces(expected.id, decodeSurfaces(bytes, expected));
 }

@@ -1,12 +1,15 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+/**
+ * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ */
 import { logger } from '@/utils/logger';
 
-import type { IMiniatureAsset } from './pack';
+import type { IMiniatureAsset, IMountBodyFiles } from './pack';
 
 import trials from '../../../../public/miniature-mounts/manifest.json';
 import { isDepictedList } from './depicted';
 import { galleryPrintIds, modelBody } from './gallery';
-import { assetFile } from './pack';
+import { assetFile, isValidMountBodyFiles, isValidMountParts } from './pack';
 
 export { modelBody, modelCredit } from './gallery';
 
@@ -30,6 +33,8 @@ export enum MountRejection {
   NameCollision = 'name-collision',
   DuplicateId = 'duplicate-id',
   DuplicateDesign = 'duplicate-design',
+  UnknownBody = 'unknown-body',
+  BodyBaseMismatch = 'body-base-mismatch',
 }
 export interface IRejectedAssembly {
   readonly id: string;
@@ -38,6 +43,7 @@ export interface IRejectedAssembly {
 }
 export interface IMountCatalog {
   readonly byDesign: ReadonlyMap<string, IMiniatureAsset>;
+  readonly bodiesById: ReadonlyMap<string, IMountBodyFiles>;
   readonly rejected: readonly IRejectedAssembly[];
 }
 interface IAcceptedMount {
@@ -68,8 +74,12 @@ function servable(id: string): boolean {
   }
 }
 
-/** Manifest version 1: one complete prepared print per stock design. */
-function readV1Entry(entry: unknown): Checked {
+/** Manifest version 1 or 2 entry validation. */
+function readEntry(
+  entry: unknown,
+  version: 1 | 2,
+  bodiesById: ReadonlyMap<string, IMountBodyFiles>,
+): Checked {
   const id = isFields(entry) && typeof entry.id === 'string' ? entry.id : '?';
   const trial = isFields(entry) ? entry.mountTrial : undefined;
   const stockId =
@@ -93,6 +103,10 @@ function readV1Entry(entry: unknown): Checked {
     !servable(id)
   )
     return reject(MountRejection.Malformed);
+  if (trial.parts !== undefined) {
+    if (version === 1 || !isValidMountParts(trial.parts))
+      return reject(MountRejection.Malformed);
+  }
   // The shape is checked field by field above.
   const asset = entry as unknown as IMiniatureAsset;
   const body = stockId === undefined ? undefined : modelBody(stockId);
@@ -101,14 +115,60 @@ function readV1Entry(entry: unknown): Checked {
   if (!base) return reject(MountRejection.UnknownBase);
   if (base.sourceHash !== asset.sourceHash || base.source !== asset.source)
     return reject(MountRejection.SourceMismatch);
-  if (takenIds.has(asset.id)) return reject(MountRejection.NameCollision);
+  if (takenIds.has(asset.id) || bodiesById.has(asset.id))
+    return reject(MountRejection.NameCollision);
+  if (asset.mountTrial?.parts) {
+    const bodyFiles = bodiesById.get(asset.mountTrial.parts.body);
+    if (!bodyFiles) return reject(MountRejection.UnknownBody);
+    if (bodyFiles.baseId !== asset.mountTrial.baseId)
+      return reject(MountRejection.BodyBaseMismatch);
+  }
   return { asset, stockId };
 }
 
-function readEntries(manifest: unknown): readonly Checked[] | undefined {
-  if (!isFields(manifest)) return;
-  if (manifest.version === 1 && Array.isArray(manifest.models))
-    return manifest.models.map(readV1Entry);
+function readMountBodies(
+  raw: unknown,
+): ReadonlyMap<string, IMountBodyFiles> | undefined {
+  if (raw === undefined) return new Map();
+  if (!Array.isArray(raw)) return undefined;
+  const counts = new Map<string, number>();
+  for (const entry of raw) {
+    if (isFields(entry) && typeof entry.id === 'string') {
+      counts.set(entry.id, (counts.get(entry.id) ?? 0) + 1);
+    }
+  }
+  const bodiesById = new Map<string, IMountBodyFiles>();
+  for (const entry of raw) {
+    if (!isValidMountBodyFiles(entry)) continue;
+    if ((counts.get(entry.id) ?? 0) > 1) continue;
+    if (takenIds.has(entry.id)) continue;
+    bodiesById.set(entry.id, entry);
+  }
+  return bodiesById;
+}
+
+function readEntries(manifest: unknown):
+  | {
+      readonly entries: readonly Checked[];
+      readonly bodiesById: ReadonlyMap<string, IMountBodyFiles>;
+    }
+  | undefined {
+  if (!isFields(manifest) || !Array.isArray(manifest.models)) return;
+  if (manifest.version === 1) {
+    const bodiesById = new Map<string, IMountBodyFiles>();
+    return {
+      entries: manifest.models.map((entry) => readEntry(entry, 1, bodiesById)),
+      bodiesById,
+    };
+  }
+  if (manifest.version === 2) {
+    const bodiesById = readMountBodies(manifest.mountBodies);
+    if (!bodiesById) return;
+    return {
+      entries: manifest.models.map((entry) => readEntry(entry, 2, bodiesById)),
+      bodiesById,
+    };
+  }
   return;
 }
 
@@ -116,14 +176,16 @@ function readEntries(manifest: unknown): readonly Checked[] | undefined {
  * one generated entry is stale. A design or asset id claimed twice is
  * ambiguous, so every claimant is dropped. */
 export function readMountManifest(manifest: unknown): IMountCatalog {
-  const entries = readEntries(manifest);
-  if (!entries)
+  const parsed = readEntries(manifest);
+  if (!parsed)
     return {
       byDesign: new Map(),
+      bodiesById: new Map(),
       rejected: [
         { id: 'manifest', reason: MountRejection.UnsupportedManifest },
       ],
     };
+  const { entries, bodiesById } = parsed;
   const rejected: IRejectedAssembly[] = [];
   const accepted: IAcceptedMount[] = [];
   for (const entry of entries)
@@ -151,7 +213,7 @@ export function readMountManifest(manifest: unknown): IMountCatalog {
       });
     else byDesign.set(stockId, asset);
   }
-  return { byDesign, rejected };
+  return { byDesign, bodiesById, rejected };
 }
 
 // A base print may serve many designs. A mount belongs to just one.
@@ -167,6 +229,11 @@ export function rejectedAssemblies(): readonly IRejectedAssembly[] {
 /** Approved weapon mounts by stock design id. */
 export function weaponMounts(): ReadonlyMap<string, IMiniatureAsset> {
   return mounts.byDesign;
+}
+
+/** Prepared body files by body id (manifest version 2). */
+export function mountBody(bodyId: string): IMountBodyFiles | undefined {
+  return mounts.bodiesById.get(bodyId);
 }
 
 export function armMountTrial(designId: string): IMiniatureAsset | undefined {
