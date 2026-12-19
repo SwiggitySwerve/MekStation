@@ -17,6 +17,11 @@ import {
 
 import { digestOf, list, text } from './contract';
 import {
+  galleryBundleName,
+  mountsBundleName,
+  THUMBNAILS_BUNDLE,
+} from './names';
+import {
   BundleKind,
   PackCheckError,
   type IExpectedBundle,
@@ -31,7 +36,7 @@ export const GALLERY_FOLDER = 'miniatures';
 export const MOUNTS_FOLDER = 'miniature-mounts';
 export const PACK_FOLDERS: readonly string[] = [GALLERY_FOLDER, MOUNTS_FOLDER];
 export const MANIFEST_NAME = 'manifest.json';
-export const THUMBNAILS_BUNDLE = 'thumbnails.bin';
+export { galleryBundleName, mountsBundleName, THUMBNAILS_BUNDLE };
 
 const MESHES: readonly MiniatureFile[] = ['board', 'studio'];
 
@@ -179,12 +184,6 @@ export const namedPaths = (manifests: IPackManifests): Set<string> =>
 export const mountBases = (manifests: IPackManifests): string[] => [
   ...new Set(manifests.mounts.map((m) => m.mountTrial.baseId)),
 ];
-
-export const galleryBundleName = (referenceId: string): string =>
-  `gallery-${referenceId}.bin`;
-
-export const mountsBundleName = (baseId: string): string =>
-  `mounts-${baseId}.bin`;
 
 /** Every bundle of the pack, in contract order: gallery, mounts, thumbnails. */
 export function expectedBundles(manifests: IPackManifests): IExpectedBundle[] {

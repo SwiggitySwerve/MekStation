@@ -83,9 +83,9 @@ function bundleErrors(
       );
   }
   const total = bundle.files.reduce((n, f) => n + f.bytes, 0);
-  if (total !== bundle.bytes)
+  if (total !== bundle.rawBytes)
     errors.push(
-      `${bundle.name} records ${bundle.bytes} bytes, but its members add up to ${total}`,
+      `${bundle.name} records ${bundle.rawBytes} raw bytes, but its members add up to ${total}`,
     );
   return errors;
 }

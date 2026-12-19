@@ -1,6 +1,6 @@
 /**
- * Cut a bundle into its members and check each one. A bundle is its member
- * files joined end to end in index order, with nothing between them.
+ * Cut a bundle into its members and check each one. A decoded bundle is its
+ * member files joined end to end in index order, with nothing between them.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { relative, resolve, sep } from 'node:path';
@@ -11,6 +11,7 @@ import {
 } from '@/components/gameplay/miniatureAssets/pack';
 
 import { sha256Hex } from './contract';
+import { decodeBundle } from './encoding';
 import { GALLERY_FOLDER, MOUNTS_FOLDER, PACK_FOLDERS } from './manifests';
 import {
   PackCheckError,
@@ -70,24 +71,25 @@ export function memberProblem(
 }
 
 /**
- * Check a downloaded bundle against its index entry, cut it at the manifest
- * sizes and check every member. Throws before returning anything on any
- * mismatch, so a failed bundle yields no files.
+ * Check a downloaded bundle against its index entry, decode it, cut it at the
+ * manifest sizes and check every member. Throws before returning anything on
+ * any mismatch, so a failed bundle yields no files.
  */
 export function openBundle(
   bundle: IExpectedBundle,
   entry: IIndexBundle,
-  data: Buffer,
+  asset: Buffer,
 ): IPackFile[] {
-  if (data.length !== entry.bytes)
+  if (asset.length !== entry.bytes)
     throw new PackCheckError(
-      `${bundle.name} is ${data.length} bytes; the index records ${entry.bytes}`,
+      `${bundle.name} is ${asset.length} bytes; the index records ${entry.bytes}`,
     );
-  const actual = sha256Hex(data);
+  const actual = sha256Hex(asset);
   if (actual !== entry.sha256)
     throw new PackCheckError(
       `${bundle.name} has SHA-256 ${actual}; the index records ${entry.sha256}`,
     );
+  const data = decodeBundle(bundle.name, asset, entry.rawBytes);
   const files: IPackFile[] = [];
   let offset = 0;
   for (const file of bundle.files) {

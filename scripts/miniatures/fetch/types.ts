@@ -27,14 +27,22 @@ export interface IPackMember extends IFileDigest {
   readonly path: string;
 }
 
+/**
+ * One bundle as the index lists it. `sha256` and `bytes` describe the
+ * published (encoded) asset; `rawBytes` is its decoded size, which is its
+ * members joined end to end.
+ */
 export interface IIndexBundle extends IFileDigest {
   readonly name: string;
+  readonly rawBytes: number;
   readonly files: readonly IPackMember[];
 }
 
+/** A pack-2 index, its gallery, mount and thumbnail entries in that order. */
 export interface IPackIndex {
-  readonly version: 1;
+  readonly version: 2;
   readonly tag: string;
+  readonly encoding: 'br';
   readonly bundles: readonly IIndexBundle[];
 }
 
