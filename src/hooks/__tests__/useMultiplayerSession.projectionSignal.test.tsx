@@ -178,6 +178,61 @@ describe('useMultiplayerSession projection signal', () => {
     unmount();
   });
 
+  it.each([false, true])(
+    'unblocks after a stale order and an empty resync (replacement already seen = %s)',
+    async (replaced) => {
+      const sockets: MockSocket[] = [];
+      const { result, unmount } = mountSession(sockets);
+      await waitFor(() => expect(sockets).toHaveLength(1));
+      const socket = sockets[0];
+      const replay = (streamGeneration: string, replacement = false) => {
+        socket.emit({
+          kind: 'ReplayStart',
+          matchId: 'match-1',
+          ts,
+          streamGeneration,
+          totalEvents: 0,
+          ...(replacement ? { replacesStream: true as const } : {}),
+        });
+        socket.emit({ kind: 'ReplayEnd', matchId: 'match-1', ts });
+      };
+      const active = (replaced ? 'b' : 'a').repeat(32);
+      act(() => {
+        socket.onopen?.({});
+        replay('a'.repeat(32));
+        result.current.sendIntent({ kind: 'AdvancePhase' });
+        const { intentId } = JSON.parse(socket.sent.at(-1)!);
+        if (replaced) replay(active, true);
+        socket.sent.length = 0;
+        socket.emit({
+          kind: 'Error',
+          matchId: 'match-1',
+          ts,
+          code: 'STALE_BRANCH',
+          intentId,
+          reason: 'resync-to-active-head',
+          recoveryAction: 'resync-to-active-head',
+        });
+      });
+      expect(result.current.projectionSignal).toMatchObject({
+        code: 'STALE_BRANCH',
+      });
+      expect(socket.sent.map((raw) => JSON.parse(raw))).toEqual([
+        expect.objectContaining({
+          kind: 'SessionJoin',
+          streamGeneration: active,
+        }),
+      ]);
+      act(() => replay(active));
+      expect(result.current.projectionSignal).toBeNull();
+      expect(result.current.clientLifecycle).toMatchObject({
+        ready: true,
+        pendingIntentCount: 0,
+      });
+      unmount();
+    },
+  );
+
   it('lights the blocked branch-refusal signal from a server STALE_BRANCH refusal', async () => {
     const sockets: MockSocket[] = [];
     const { result, unmount } = mountSession(sockets);

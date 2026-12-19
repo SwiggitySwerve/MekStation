@@ -46,8 +46,12 @@ import {
   firstNonContiguousSequence,
   matchCommandFingerprint,
   matchesCommandFingerprint,
+  commandRequestFields,
+  matchesCommandRequest,
+  reusesSupersededCommand,
 } from './matchCommandBatch';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
+import { hasCommittedGameEnded } from './matchTerminalEvent';
 
 // =============================================================================
 // Store
@@ -109,8 +113,10 @@ export class InMemoryMatchStore
       events: [...initialEvents],
       sequences,
       receipts: new Map(),
+      supersededReceipts: [],
       publications: new Map(),
       combatOutcome: null,
+      supersededOutcomes: [],
       started: null,
       baseline: null,
       importedLegacy: false,
@@ -181,9 +187,25 @@ export class InMemoryMatchStore
     // caller off to rebuild state it already has.
     const prior = rec.receipts.get(batch.commandId);
     if (prior) {
-      return matchesCommandFingerprint(prior.fingerprint, batch)
+      return matchesCommandFingerprint(prior.fingerprint, batch) &&
+        matchesCommandRequest(prior, batch)
         ? { kind: 'duplicate-command', receipt: prior }
         : { kind: 'integrity-conflict', commandId: batch.commandId };
+    }
+    // Before the head check, like identity above: an archived command
+    // cannot commit on the replacement branch at any revision.
+    if (
+      rec.supersededReceipts.some(
+        (receipt) =>
+          receipt.commandId === batch.commandId &&
+          reusesSupersededCommand(receipt, batch),
+      )
+    ) {
+      return {
+        kind: 'integrity-conflict',
+        commandId: batch.commandId,
+        superseded: true,
+      };
     }
 
     const head = liveHeadSequence(rec.events);
@@ -214,6 +236,7 @@ export class InMemoryMatchStore
       fingerprint,
       expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
       committedAt,
+      ...commandRequestFields(batch),
     };
     for (const event of batch.events) {
       rec.events.push(event);
@@ -285,10 +308,23 @@ export class InMemoryMatchStore
   supersedeFrom = async (
     matchId: string,
     fromSequence: number,
-    _at: string,
+    at: string,
   ): Promise<void> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
+    if (
+      rec.combatOutcome &&
+      hasCommittedGameEnded(
+        rec.events.filter((event) => event.sequence >= fromSequence),
+      )
+    ) {
+      rec.supersededOutcomes.push({
+        ...rec.combatOutcome,
+        supersededAt: at,
+        supersededFromSequence: fromSequence,
+      });
+      rec.combatOutcome = null;
+    }
     rec.events = rec.events.filter((event) => event.sequence < fromSequence);
     for (const sequence of Array.from(rec.sequences)) {
       if (sequence >= fromSequence) rec.sequences.delete(sequence);
@@ -298,9 +334,21 @@ export class InMemoryMatchStore
     }
     for (const [commandId, receipt] of Array.from(rec.receipts.entries())) {
       if (receipt.lastRevision >= fromSequence) {
+        rec.supersededReceipts.push(receipt);
         rec.receipts.delete(commandId);
       }
     }
+  };
+
+  hasSupersededCommand = async (
+    matchId: string,
+    commandId: string,
+  ): Promise<boolean> => {
+    const rec = this.records.get(matchId);
+    if (!rec) throw new MatchNotFoundError(matchId);
+    return rec.supersededReceipts.some(
+      (receipt) => receipt.commandId === commandId,
+    );
   };
 
   getJournalAuthorityStarted = async (

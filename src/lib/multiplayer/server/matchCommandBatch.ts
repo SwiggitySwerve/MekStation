@@ -22,7 +22,7 @@
  * different work is not a retry, and treating it as one would let one
  * player's command be silently attributed to another's.
  *
- * @spec openspec/changes/adopt-combat-event-journal-authority/tasks.md (1.1-1.3)
+ * @spec openspec/specs/multiplayer-server/spec.md (Combat Command Retry Is Idempotent)
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (3)
  */
 
@@ -43,8 +43,17 @@ export interface IMatchCombatOutcomeOutboxInput {
   readonly outcome: ICombatOutcome;
 }
 
+/** Server-only receipt metadata. Neither field enters the event log or its digests. */
+interface IMatchRequestIdentity {
+  /** Canonical client request, absent for generated commands and old receipts. */
+  readonly intentFingerprint?: string;
+  /** The activated branch this host served when a command committed.
+   * Absence cannot authorize extending a replacement after a crash. */
+  readonly servedBranchId?: string;
+}
+
 /** One command's worth of events, offered as a single unit. */
-export interface IMatchCommandBatch {
+export interface IMatchCommandBatch extends IMatchRequestIdentity {
   /** Stable identity — the same command retried carries the same id. */
   readonly commandId: string;
   /** Who issued it. Part of the identity fingerprint. */
@@ -68,7 +77,7 @@ export interface IMatchCommandBatch {
 }
 
 /** What the store recorded about a committed command. */
-export interface IMatchCommandReceipt {
+export interface IMatchCommandReceipt extends IMatchRequestIdentity {
   readonly commandId: string;
   readonly actorId: string;
   readonly matchId: string;
@@ -80,6 +89,29 @@ export interface IMatchCommandReceipt {
   readonly fingerprint: string;
   readonly expectedPostStateDigest: string | null;
   readonly committedAt: string;
+}
+
+/** Only the second database can raise this, after the match transaction
+ * has committed. A failed transaction must never trigger automatic replay. */
+export class CommittedMatchMirrorError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = 'CommittedMatchMirrorError';
+  }
+}
+
+/** Preserve the shape of earlier receipts that carry neither field. */
+export function commandRequestFields({
+  intentFingerprint,
+  servedBranchId,
+}: IMatchRequestIdentity): IMatchRequestIdentity {
+  return {
+    ...(intentFingerprint === undefined ? {} : { intentFingerprint }),
+    ...(servedBranchId === undefined ? {} : { servedBranchId }),
+  };
 }
 
 export type MatchBatchAppendResult =
@@ -99,6 +131,13 @@ export type MatchBatchAppendResult =
       /** Same identity, different work. Never a silent overwrite. */
       readonly kind: 'integrity-conflict';
       readonly commandId: string;
+      /**
+       * Set when the id belongs to a command a rewind archived. The
+       * command's history no longer exists, so a retry can never succeed.
+       */
+      readonly superseded?: true;
+      /** The shared journal id is occupied outside the live match receipt. */
+      readonly journalIdTaken?: true;
     }
   | {
       /** The offered events skip or repeat a revision. */
@@ -144,6 +183,66 @@ export function matchesCommandFingerprint(
   return (
     storedFingerprint === matchCommandFingerprint(batch) ||
     storedFingerprint === legacyMatchCommandFingerprint(batch)
+  );
+}
+
+/** Verify the event range read during recovery against its saved receipt. */
+export function matchesReceiptEvents(
+  receipt: IMatchCommandReceipt,
+  events: IMatchCommandBatch['events'],
+): boolean {
+  const batch = {
+    commandId: receipt.commandId,
+    actorId: receipt.actorId,
+    expectedRevision: receipt.firstRevision,
+    events,
+  };
+  return (
+    events.length === receipt.eventCount &&
+    firstNonContiguousSequence(batch) === null &&
+    matchesCommandFingerprint(receipt.fingerprint, batch)
+  );
+}
+
+/**
+ * Whether a live receipt and a retry describe the same client request.
+ *
+ * Only compared when both sides carry a request fingerprint. A receipt
+ * written before the field existed, or a caller that does not compute
+ * one, keeps the pre-existing batch-fingerprint identity so an identical
+ * retry stays idempotent across the upgrade.
+ */
+export function matchesCommandRequest(
+  stored: IMatchRequestIdentity,
+  batch: IMatchCommandBatch,
+): boolean {
+  return (
+    stored.servedBranchId === batch.servedBranchId &&
+    (stored.intentFingerprint === undefined ||
+      batch.intentFingerprint === undefined ||
+      stored.intentFingerprint === batch.intentFingerprint)
+  );
+}
+
+/**
+ * Whether appending `batch` would reuse the id of a command a rewind
+ * archived. Such a command belongs to a history that no longer exists,
+ * so committing it again would write a second, different batch under an
+ * id the journal already holds (the audit's 3/2 store/journal split).
+ *
+ * External commands are recognised by a request fingerprint on either
+ * side. Generated ids that carry none (for example `evt:<first event id>`)
+ * keep their old behaviour, because a rebuild may legitimately mint the
+ * same id again on the replacement branch.
+ */
+export function reusesSupersededCommand(
+  archived: Pick<IMatchCommandReceipt, 'intentFingerprint'> | undefined,
+  batch: IMatchCommandBatch,
+): boolean {
+  return (
+    archived !== undefined &&
+    (batch.intentFingerprint !== undefined ||
+      archived.intentFingerprint !== undefined)
   );
 }
 

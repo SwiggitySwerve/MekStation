@@ -36,8 +36,8 @@ import {
   REPLAY_LIBRARY_CENSUS_PROJECTOR,
   type IReplayLibraryCensusState,
 } from '@/lib/events/replay/ReplaySurfaceGate';
+import { rewindMatchReaders } from '@/lib/multiplayer/server/history/CombatRewindBoundary';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
-import { hasCombatOutcomeOutbox } from '@/lib/multiplayer/server/IMatchStore';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
@@ -131,7 +131,7 @@ const REWIND_COMMIT_VERIFICATION: IGmCombatRewindCommitDeps<IReplayLibraryCensus
  * The deps the commit module runs on: the API SQLite handle's branch,
  * lease and manifest stores, the journal reader over that same handle,
  * the fog-off combat probe for this match's audience, and the route's
- * clock. The match store is read only for the combat outcome id.
+ * clock. Re-read the match status and outcome at admission and activation.
  */
 export function buildGmCombatRewindCommitDeps(
   input: IBuildGmCombatRewindCommitDepsInput,
@@ -155,11 +155,7 @@ export function buildGmCombatRewindCommitDeps(
         sideAssignments: input.meta.sideAssignments,
       },
     }),
-    readOutcomeId: async (matchId) =>
-      hasCombatOutcomeOutbox(input.store)
-        ? ((await input.store.getCombatOutcomeOutbox(matchId))?.outcomeId ??
-          null)
-        : null,
+    ...rewindMatchReaders(input.store),
     priorHeadRevision: input.priorHeadRevision,
     viewerIds: viewerIdsFor(input.meta),
     verification: REWIND_COMMIT_VERIFICATION,

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ICommandCommitResult } from '@/types/command-screen';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -213,6 +214,24 @@ describe('ServerMatchHost command-result publication', () => {
     expect(JSON.stringify(getCapturedDiagnostics())).not.toContain(
       'privateMetadata',
     );
+  });
+
+  it('includes a newly persisted GM command result in a previously bounded replay', async () => {
+    const { host } = await makeHost();
+    const replay = makeSocket();
+    host.boundReplayToEffectiveHead(host.highestSeq());
+    const message = await host.publishHostCommandResult({
+      actorId: 'host-player',
+      source: 'host-gm-intervention',
+      result: makeGmCorrectionResult(),
+      timestamp: '2026-06-30T12:00:01.000Z',
+    });
+    const event = message.event as IGameEvent;
+    await host.sendReplay(replay, event.sequence, 'guest-player');
+    const events = replay.sent.flatMap(({ parsed }) =>
+      parsed.kind === 'ReplayChunk' ? parsed.events : [],
+    );
+    expect(events).toEqual([expect.objectContaining({ id: event.id })]);
   });
 
   it('advances the host cursor so later engine intents do not re-broadcast the GM result', async () => {

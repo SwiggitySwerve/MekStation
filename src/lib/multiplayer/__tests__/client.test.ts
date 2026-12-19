@@ -189,7 +189,10 @@ function finishReplay(f: {
 function injectReplay(
   f: { lastSocket: () => { inject: (m: unknown) => void } },
   ids: readonly string[],
-  marker: { readonly replacesStream?: true } = {},
+  marker: {
+    readonly replacesStream?: true;
+    readonly streamGeneration?: string;
+  } = {},
 ): void {
   const ts = new Date().toISOString();
   f.lastSocket().inject({
@@ -1655,6 +1658,261 @@ describe('multiplayer client', () => {
 
     expect(intentIdsOn(f.lastSocket())).toEqual([sentId]);
     expect(client.lifecycle().pendingIntentCount).toBe(1);
+  });
+
+  it.each([undefined, 'a'.repeat(32)])(
+    'discards the old stream on a changed generation even without the push marker (previous %s)',
+    (previous) => {
+      const f = makeMockSocketFactory();
+      const cleared: unknown[] = [];
+      const applied: unknown[] = [];
+      const client = connect(
+        'ws://localhost/x',
+        'm1',
+        { playerId: 'p1', token: 'tok' },
+        { socketFactory: f.factory },
+      );
+      client.on('streamReplaced', (notice) => cleared.push(notice));
+      client.on('event', (event) => applied.push(event));
+      f.lastSocket().fireOpen();
+      injectReplay(f, ['a0', 'a1'], { streamGeneration: previous });
+      client.send({ kind: 'AdvancePhase' });
+      f.lastSocket().sentRaw.length = 0;
+      injectReplay(f, ['b0'], { streamGeneration: 'b'.repeat(32) });
+      expect(cleared).toEqual([
+        { matchId: 'm1', clearedPendingIntentCount: 1 },
+      ]);
+      expect(applied.at(-1)).toMatchObject({ id: 'b0' });
+      expect(intentIdsOn(f.lastSocket())).toEqual([]);
+      expect(client.lifecycle().pendingIntentCount).toBe(0);
+      client.close();
+    },
+  );
+
+  it('quotes the original viewer head on retry and settles only the private, matching receipt', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    const errors: unknown[] = [];
+    client.on('error', (error) => errors.push(error));
+    client.on('event', () => undefined);
+    f.lastSocket().fireOpen();
+    const streamGeneration = 'a'.repeat(32);
+    injectReplay(f, ['a0', 'a1'], { streamGeneration });
+    client.send({ kind: 'AdvancePhase' });
+    const first = JSON.parse(f.lastSocket().sentRaw.at(-1)!);
+    expect(first.expectedHead).toEqual({ streamGeneration, deliveryCursor: 1 });
+    f.lastSocket().fireClose();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    const socket = f.lastSocket();
+    socket.fireOpen();
+    expect(JSON.parse(socket.sentRaw[0])).toMatchObject({
+      kind: 'SessionJoin',
+      streamGeneration,
+      deliveryCursor: 1,
+    });
+    injectReplay(f, ['a0', 'a1', 'a2'], { streamGeneration });
+    expect(JSON.parse(socket.sentRaw.at(-1)!)).toEqual(first);
+    const ack = {
+      kind: 'IntentAck',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      intentId: first.intentId,
+    };
+    socket.inject({ ...ack, matchId: 'other' });
+    socket.inject({ ...ack, intentId: 'other' });
+    expect(client.lifecycle().pendingIntentCount).toBe(1);
+    socket.inject(ack);
+    expect(client.lifecycle().pendingIntentCount).toBe(0);
+    expect(errors).toEqual([]);
+    client.close();
+  });
+
+  it('never infers a commit from an admission outage or retries a terminal internal error', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    const socket = f.lastSocket();
+    socket.fireOpen();
+    injectReplay(f, ['a0'], { streamGeneration: 'a'.repeat(32) });
+    const common = { matchId: 'm1', ts: nowIsoForTest() };
+    const errors: unknown[] = [];
+    client.on('error', (error) => errors.push(error));
+    for (const confirmed of [false, true]) {
+      client.send({ kind: 'AdvancePhase' });
+      const { intentId } = JSON.parse(socket.sentRaw.at(-1)!);
+      const failure = {
+        ...common,
+        kind: 'Error',
+        code: 'INTERNAL_ERROR',
+        intentId,
+      };
+      if (confirmed) {
+        socket.inject({
+          ...failure,
+          code: 'STORE_FAILURE',
+          recoveryAction: 'retry-committed-order',
+        });
+        socket.inject(failure);
+      } else {
+        socket.inject({
+          ...failure,
+          recoveryAction: 'retry-pending-admission',
+        });
+      }
+      socket.sentRaw.length = 0;
+      socket.inject({ ...common, kind: 'Heartbeat' });
+      expect(intentIdsOn(socket)).toEqual([]);
+      expect(client.lifecycle().pendingIntentCount).toBe(0);
+    }
+    expect(errors).toHaveLength(2);
+    client.close();
+  });
+
+  it.each(['ack', 'terminal refusal', 'replacement'])(
+    'retries only a confirmed pending commit on the heartbeat until %s',
+    (finish) => {
+      const f = makeMockSocketFactory();
+      const client = connect(
+        'ws://localhost/x',
+        'm1',
+        { playerId: 'p1', token: 'tok' },
+        { socketFactory: f.factory },
+      );
+      const socket = f.lastSocket();
+      const errors: unknown[] = [];
+      client.on('error', (error) => errors.push(error));
+      socket.fireOpen();
+      const streamGeneration = 'a'.repeat(32);
+      injectReplay(f, ['a0'], { streamGeneration });
+      client.send({ kind: 'AdvancePhase' });
+      const original = JSON.parse(socket.sentRaw.at(-1)!);
+      client.send({ kind: 'AdvancePhase' });
+      const { intentId } = original;
+      const common = { matchId: 'm1', ts: nowIsoForTest() };
+      const heartbeat = () => socket.inject({ ...common, kind: 'Heartbeat' });
+      const failed = {
+        ...common,
+        kind: 'Error',
+        code: 'STORE_FAILURE',
+        intentId,
+      };
+      const retry = { ...failed, recoveryAction: 'retry-committed-order' };
+      socket.sentRaw.length = 0;
+      socket.inject({ ...retry, intentId: 'unknown' });
+      heartbeat();
+      expect(intentIdsOn(socket)).toEqual([]);
+      socket.inject(retry);
+      expect(client.lifecycle().pendingIntentCount).toBe(2);
+      expect(intentIdsOn(socket)).toEqual([]);
+      for (const code of [
+        'RATE_LIMITED',
+        'PROJECTION_REBUILDING',
+        'MATCH_PAUSED',
+      ]) {
+        socket.inject({ ...failed, code });
+        expect(client.lifecycle().pendingIntentCount).toBe(2);
+      }
+      heartbeat();
+      expect(socket.sentRaw.map((wire) => JSON.parse(wire))).toEqual([
+        original,
+      ]);
+      expect(errors).toEqual([]);
+      if (finish === 'ack')
+        socket.inject({ ...common, kind: 'IntentAck', intentId });
+      else if (finish === 'terminal refusal') socket.inject(failed);
+      else injectReplay(f, ['b0'], { streamGeneration: 'b'.repeat(32) });
+      socket.inject(retry);
+      heartbeat();
+      expect(intentIdsOn(socket)).toEqual([intentId]);
+      expect(client.lifecycle().pendingIntentCount).toBe(
+        finish === 'replacement' ? 0 : 1,
+      );
+      expect(errors).toHaveLength(finish === 'terminal refusal' ? 1 : 0);
+      client.close();
+    },
+  );
+
+  it('settles a stale order before requesting the current projection', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    f.lastSocket().fireOpen();
+    const streamGeneration = 'a'.repeat(32);
+    injectReplay(f, ['a0'], { streamGeneration });
+    client.send({ kind: 'AdvancePhase' });
+    const socket = f.lastSocket();
+    const [intentId] = intentIdsOn(socket);
+    socket.sentRaw.length = 0;
+    const stale = {
+      kind: 'Error',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      intentId,
+      code: 'STALE_BRANCH',
+      reason: 'resync-to-active-head',
+      recoveryAction: 'resync-to-active-head',
+    };
+    socket.inject(stale);
+    socket.inject(stale);
+    expect(client.lifecycle().pendingIntentCount).toBe(0);
+    expect(socket.sentRaw.map((s) => JSON.parse(s))).toEqual([
+      expect.objectContaining({ kind: 'SessionJoin', streamGeneration }),
+    ]);
+    client.close();
+  });
+
+  it('resyncs once for two stale orders received together and sends neither again', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    const socket = f.lastSocket();
+    socket.fireOpen();
+    const streamGeneration = 'a'.repeat(32);
+    injectReplay(f, ['a0'], { streamGeneration });
+    client.send({ kind: 'AdvancePhase' });
+    client.send({ kind: 'AdvancePhase' });
+    const ids = intentIdsOn(socket);
+    expect(ids).toHaveLength(2);
+    socket.sentRaw.length = 0;
+    for (const intentId of ids)
+      socket.inject({
+        kind: 'Error',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        code: 'STALE_BRANCH',
+        intentId,
+        reason: 'resync-to-active-head',
+        recoveryAction: 'resync-to-active-head',
+      });
+    injectReplay(f, ['a0', 'a1'], { streamGeneration });
+    expect(
+      socket.sentRaw
+        .map((raw) => JSON.parse(raw))
+        .filter((frame) => frame.kind === 'SessionJoin'),
+    ).toHaveLength(1);
+    expect(intentIdsOn(socket)).toEqual([]);
+    expect(client.lifecycle()).toMatchObject({
+      ready: true,
+      pendingIntentCount: 0,
+    });
+    client.close();
   });
 
   it('a replace-stream replay with nothing pending reports zero cleared intents', () => {

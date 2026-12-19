@@ -45,6 +45,7 @@ import {
   previewGmCombatRewind,
   type IGmCombatRewindPreviewDeps,
 } from '../GmCombatRewindPreview';
+import { recordCampaignReceipt } from './rewindReceipt.test-helpers';
 
 const MATCH_ID = 'stream-1';
 const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
@@ -259,6 +260,7 @@ describe('previewGmCombatRewind', () => {
       viewerIds: [...VIEWERS],
       probe: probe(),
       readOutcomeId: async () => null,
+      isMatchCompleted: async () => false,
       ...overrides,
     };
   }
@@ -389,30 +391,24 @@ describe('previewGmCombatRewind', () => {
     expect(preview.entries).toEqual(sealed.entries);
   });
 
-  it('refuses a rewind past a campaign that already took delivery', async () => {
-    const before = census();
-    db.prepare(
-      `INSERT INTO campaign_combat_outcome_inbox
-         (outcome_id, outcome_version, campaign_id, command_id, command_digest,
-          first_stream_revision, last_stream_revision, first_commit_position,
-          last_commit_position, received_at)
-       VALUES ('outcome-1', 1, 'campaign-1', 'cmd-1', ?, 1, 1, 1, 1, ?)`,
-    ).run('a'.repeat(64), AT);
+  it.each(['outcome-1', null])(
+    'refuses a delivered result with outbox ID %s before any write',
+    async (outcomeId) => {
+      recordCampaignReceipt(db, outcomeId ?? MATCH_ID, AT);
+      const before = census();
+      const result = await previewGmCombatRewind(
+        deps({ readOutcomeId: async () => outcomeId }),
+        gmAuthority(),
+        request(),
+      );
 
-    const result = await previewGmCombatRewind(
-      deps({ readOutcomeId: async () => 'outcome-1' }),
-      gmAuthority(),
-      request(),
-    );
-
-    expect(result.kind).toBe('refused');
-    if (result.kind !== 'refused') return;
-    // Receipt presence IS the rule: the outcome was derived from the
-    // match's final state, so no revision of this match survives the
-    // campaign having spent against it.
-    expect(result.reason).toBe('campaign-receipt-delivered');
-    expect(census()).toEqual({ ...before, checkpoints: before.checkpoints });
-  });
+      expect(result).toMatchObject({
+        kind: 'refused',
+        reason: 'campaign-receipt-delivered',
+      });
+      expect(census()).toStrictEqual(before);
+    },
+  );
 
   it('tells a non-GM nothing, and does not even ask the probe', async () => {
     const result = await previewGmCombatRewind(

@@ -183,16 +183,17 @@ import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
 import {
   advancePhase,
-  advanceToMovement,
+  type IMatchToken,
   deleteIdentities,
   e2eRunId,
-  markReady,
+  launchOneVersusOne,
   openContextPage,
   pass,
   passActivation,
   passActivations,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import {
   aimWheelAtFirstTarget,
   battleAdvance,
@@ -235,8 +236,6 @@ const DEFAULT_MAP_RADIUS = 4;
 const MOVE_MAP_RADIUS = 6;
 
 type WireFrame = Record<string, unknown>;
-type Token = { readonly token: string; readonly playerId: string };
-type Match = { readonly matchId: string; readonly roomCode: string };
 type Side = 'player' | 'opponent';
 /** Which seat the initiative winner puts first. */
 type Seat = 'host' | 'guest';
@@ -279,8 +278,8 @@ interface IFixture {
   readonly mapRadius: number;
   /** The seat that acts first in movement and shooting. */
   readonly first: Seat;
-  readonly hostToken: Token;
-  readonly guestToken: Token;
+  readonly hostToken: IMatchToken;
+  readonly guestToken: IMatchToken;
   readonly cleanup: () => Promise<void>;
 }
 
@@ -362,15 +361,17 @@ test.describe('tactical pre-serialization privacy', () => {
       // refused preview is a product blocker and there is nothing further
       // down this row worth measuring past it.
       expect(preview.status(), await preview.text()).toBe(200);
-      const committedResponse = fixture.hostPage.waitForResponse(
-        (response) =>
-          response
-            .url()
-            .endsWith(`/api/matches/${fixture.matchId}/rewind-commit`) &&
-          response.request().method() === 'POST',
-      );
-      await fixture.hostPage.getByTestId('networked-gm-approve-btn').click();
-      const committed = await committedResponse;
+      const [committed] = await Promise.all([
+        fixture.hostPage.waitForResponse(
+          (response) =>
+            response
+              .url()
+              .endsWith(`/api/matches/${fixture.matchId}/rewind-commit`) &&
+            response.request().method() === 'POST',
+          { timeout: 60_000 },
+        ),
+        fixture.hostPage.getByTestId('networked-gm-approve-btn').click(),
+      ]);
       expect(committed.request().postDataJSON().reason).toBe(reason);
       expect(committed.status(), await committed.text()).toBe(200);
       const result = await committed.json();
@@ -828,27 +829,31 @@ test.describe('tactical pre-serialization privacy', () => {
 async function previewCorrection(fixture: IFixture) {
   // Host GM controls live in the shared battle's Match details panel.
   await openBattleDetails(fixture.hostPage, 'Match details');
-  const response = fixture.hostPage.waitForResponse(
-    (candidate) =>
-      candidate
-        .url()
-        .endsWith(`/api/matches/${fixture.matchId}/rewind-preview`) &&
-      candidate.request().method() === 'POST',
-  );
-  await fixture.hostPage.getByTestId('networked-gm-preview-btn').click();
+  const [response] = await Promise.all([
+    fixture.hostPage.waitForResponse(
+      (candidate) =>
+        candidate
+          .url()
+          .endsWith(`/api/matches/${fixture.matchId}/rewind-preview`) &&
+        candidate.request().method() === 'POST',
+      { timeout: 60_000 },
+    ),
+    fixture.hostPage.getByTestId('networked-gm-preview-btn').click(),
+  ]);
   return response;
 }
 
 async function privateView(
   request: APIRequestContext,
   fixture: IFixture,
-  token: Token,
+  token: IMatchToken,
   leaf: string,
 ) {
   const response = await request.get(
     `/api/matches/${fixture.matchId}/${leaf}`,
     {
       headers: { Authorization: `Bearer ${token.token}` },
+      timeout: 60_000,
     },
   );
   expect(response.status(), await response.text()).toBe(200);
@@ -1280,6 +1285,7 @@ function declareMove(tap: IWireTap, unitId: string, plan: IMovePlan): void {
     ts: new Date().toISOString(),
     playerId: identity.playerId,
     intentId: `privacy-pack-${crypto.randomUUID()}`,
+    expectedHead: viewerHeadFromFrames(tap.frames),
     intent: {
       kind: 'Move',
       unitId,
@@ -1587,82 +1593,24 @@ async function openPrivacyFixture(
   mapRadius: number = DEFAULT_MAP_RADIUS,
   first: Seat = 'host',
 ): Promise<IFixture> {
-  const identities: string[] = [];
-  let match: Match | null = null;
-  let hostToken: Token | null = null;
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
   const hostTap = await tapWire(hostPage);
   const guestTap = await tapWire(guestPage);
   try {
-    const hostName = `${label} Host`;
-    const guestName = `${label} Guest`;
-    const host = await seedIdentity(request, hostName, HOST_PASSWORD);
-    identities.push(host.id);
-    await hostPage.goto('/multiplayer');
-    await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
-    await hostPage.getByLabel('Display name').fill(hostName);
-    await hostPage.getByLabel('Map radius').fill(String(mapRadius));
-    await hostPage.getByLabel('Turn limit').fill('5');
-    const created = hostPage.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/multiplayer/matches') &&
-        response.request().method() === 'POST' &&
-        response.status() === 201,
-      { timeout: 30_000 },
-    );
-    const token = hostPage.waitForResponse(
-      (response) =>
-        response.url().includes('/api/multiplayer/auth/token') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-      { timeout: 30_000 },
-    );
-    await Promise.all([
-      hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-        timeout: 30_000,
-      }),
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
-    ]);
-    hostToken = await readToken(token);
-    match = await readMatch(created);
-    await connectLobby(hostPage, HOST_PASSWORD);
-
-    const guest = await seedIdentity(request, guestName, GUEST_PASSWORD);
-    identities.push(guest.id);
-    await guestPage.goto('/multiplayer');
-    await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
-    await guestPage.getByLabel('Room code').fill(match.roomCode);
-    await Promise.all([
-      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-        timeout: 30_000,
-      }),
-      guestPage.getByRole('button', { name: 'Join match' }).click(),
-    ]);
-    const guestBearer = guestPage.waitForResponse(
-      (response) =>
-        response.url().includes('/api/multiplayer/auth/token') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-    );
-    await connectLobby(guestPage, GUEST_PASSWORD);
-    const guestToken = await readToken(guestBearer);
-    await markReady(hostPage, 'alpha-1');
-    await markReady(guestPage, 'bravo-1');
-    await hostPage.getByRole('button', { name: 'Launch match' }).click();
-    await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
-    // The initiative winner puts `first` first; the helper's first page
-    // parameter is the seat it puts first.
-    if (first === 'host') await advanceToMovement(hostPage, guestPage);
-    else await advanceToMovement(guestPage, hostPage);
-    if (!match || !hostToken) {
-      throw new Error('Privacy fixture launched without a seated match token');
-    }
+    const { match, hostToken, guestToken, identityIds } =
+      await launchOneVersusOne({
+        browser,
+        request,
+        hostPage,
+        guestPage,
+        hostName: `${label} Host`,
+        guestName: `${label} Guest`,
+        hostPassword: HOST_PASSWORD,
+        guestPassword: GUEST_PASSWORD,
+        mapRadius,
+        first,
+      });
     return {
       hostPage,
       guestPage,
@@ -1674,20 +1622,25 @@ async function openPrivacyFixture(
       hostToken,
       guestToken,
       cleanup: async () => {
-        if (match && hostToken) {
+        try {
           await request.delete(`/api/multiplayer/matches/${match.matchId}`, {
             headers: { Authorization: `Bearer ${hostToken.token}` },
+            timeout: 60_000,
           });
+        } finally {
+          await Promise.all([
+            deleteIdentities(request, identityIds),
+            hostPage.context().close(),
+            guestPage.context().close(),
+          ]);
         }
-        await deleteIdentities(request, identities);
-        await hostPage.context().close();
-        await guestPage.context().close();
       },
     };
   } catch (error) {
-    await hostPage.context().close();
-    await guestPage.context().close();
-    await deleteIdentities(request, identities);
+    await Promise.all([
+      hostPage.context().close(),
+      guestPage.context().close(),
+    ]);
     throw error;
   }
 }
@@ -1735,44 +1688,6 @@ async function tapWire(page: Page): Promise<IWireTap> {
       upstream.send(JSON.stringify(envelope));
     },
   };
-}
-
-async function connectLobby(page: Page, password: string): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
-    {
-      timeout: 20_000,
-    },
-  );
-  await page.getByPlaceholder('Vault password').fill(password);
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/multiplayer/auth/token') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-      { timeout: 30_000 },
-    ),
-    page.getByRole('button', { name: 'Connect to lobby' }).click(),
-  ]);
-}
-
-async function readToken(
-  response: Promise<import('@playwright/test').Response>,
-): Promise<Token> {
-  return (await (await response).json()) as Token;
-}
-
-async function readMatch(
-  response: Promise<import('@playwright/test').Response>,
-): Promise<Match> {
-  const body = (await (await response).json()) as {
-    readonly matchId: string;
-    readonly roomCode?: string;
-    readonly meta: { readonly roomCode?: string };
-  };
-  const roomCode = body.roomCode ?? body.meta.roomCode;
-  if (!roomCode) throw new Error('Match response lacked a room code');
-  return { matchId: body.matchId, roomCode };
 }
 
 function parseFrame(message: string | Buffer): WireFrame | null {

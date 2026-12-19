@@ -1,12 +1,12 @@
 import type { IIntent } from '@/types/multiplayer/Protocol';
 /** Hosted intent refusal wording and server-only diagnostics.
- * @spec openspec/changes/fix-mp-refusals-sender-only/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md (Private intent refusals)
  */
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
-import { nowIso } from '@/types/multiplayer/Protocol';
+import { nowIso, RETRY_COMMITTED_ORDER } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
@@ -34,6 +34,34 @@ export const INTENT_REFUSAL_REASONS = {
 
 export type IntentRefusal = Extract<IServerMessage, { kind: 'Error' }>;
 
+/** The match already owns this command. Keep its receipt private and
+ * distinguish pending publication from a request the store rejected. */
+export function committedOrderPendingMessage(
+  matchId: string,
+  intentId: string,
+  diagnostic: string,
+  retryable: boolean,
+): IntentRefusal {
+  logger.warn('[multiplayer] committed order awaiting publication', {
+    matchId,
+    intentId,
+    diagnostic,
+  });
+  return {
+    kind: 'Error',
+    matchId,
+    ts: nowIso(),
+    code: 'STORE_FAILURE',
+    intentId,
+    ...(retryable
+      ? {
+          reason: 'Command saved. Waiting for the match to synchronize.',
+          recoveryAction: RETRY_COMMITTED_ORDER,
+        }
+      : { reason: 'Command saved. Match history needs verification.' }),
+  };
+}
+
 export function intentRefusalMessage(
   matchId: string,
   code: IErrorCode,
@@ -52,6 +80,9 @@ export function intentRefusalMessage(
     ts: nowIso(),
     code,
     reason: INTENT_REFUSAL_REASONS[code],
+    ...(code === 'STALE_BRANCH'
+      ? { recoveryAction: EXPECTED_HEAD_RESYNC_ACTION }
+      : {}),
     ...(intentId != null ? { intentId } : {}),
   };
 }

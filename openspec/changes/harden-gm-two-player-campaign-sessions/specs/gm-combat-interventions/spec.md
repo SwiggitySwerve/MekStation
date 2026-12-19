@@ -47,8 +47,18 @@ While a replacement combat branch is rebuilding, client commands SHALL reject wi
 - **THEN** the authority SHALL return `PROJECTION_REBUILDING` with current branch and revision and SHALL not queue or append the command
 
 ### Requirement: Applied Campaign Outcome Requires Coordinated Correction
-Combat-only rewind SHALL not cross an accepted campaign outcome receipt.
+Combat-only rewind SHALL not cross an accepted campaign outcome receipt. Preview and commit SHALL check the campaign inbox by the recorded outcome id, falling back to the match id for legacy deliveries without an outbox row. A local publication timestamp SHALL NOT count as campaign delivery.
 
 #### Scenario: GM attempts post-receipt rewind
 - **WHEN** the affected outcome version already has a campaign receipt
 - **THEN** combat rewind SHALL reject with a typed closed-boundary response and offer the coordinated retroactive-outcome correction flow
+
+#### Scenario: The match is already complete
+- **WHEN** an authorized GM asks to preview or commit a rewind after completion and no campaign receipt exists
+- **THEN** the request SHALL return HTTP 409 with `match-completed` without creating a private record or changing history
+- **AND** unauthorized callers SHALL receive the original authority refusal without learning the match status
+
+#### Scenario: The boundary closes while the candidate is being checked
+- **WHEN** a campaign accepts the outcome or the match completes before activation
+- **THEN** the server SHALL block the candidate, release the lease and preserve the prior effective history
+- **AND** a delivery receipt SHALL take precedence over a completion refusal

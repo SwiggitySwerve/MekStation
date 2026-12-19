@@ -300,7 +300,11 @@ async function dispatchEnvelope({
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the
       // frame deliberately carries no player field to spoof.
-      await host.handleDeliveryAck(verifiedPlayerId, envelope.deliverySequence);
+      await host.handleDeliveryAck(
+        verifiedPlayerId,
+        envelope.deliverySequence,
+        envelope.streamGeneration,
+      );
       return;
     case 'SessionJoin':
       if (envelope.playerId !== verifiedPlayerId) {
@@ -320,6 +324,7 @@ async function dispatchEnvelope({
         envelope.matchId,
         envelope.deliveryCursor,
         envelope.replayFidelityReaderMaxVersion,
+        envelope.streamGeneration,
       );
       finishJoin();
       logger.log(
@@ -339,7 +344,12 @@ async function dispatchEnvelope({
       }
       // Bind the command path to this connection's admitted principal,
       // never the envelope's client-supplied playerId.
-      await host.handleIntent(envelope, connectionKey, verifiedPlayerId);
+      await host.handleIntent(
+        envelope,
+        connectionKey,
+        verifiedPlayerId,
+        'socket',
+      );
       logger.log(
         `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId} intent=${envelope.intent.kind}`,
       );

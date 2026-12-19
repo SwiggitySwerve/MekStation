@@ -76,10 +76,12 @@ export interface IServerMatchHostReplayContext {
   readonly deliveryCursors: ViewerDeliveryCursors;
   /** Only on a participant's cursor resume, scoped to this specific join. */
   readonly heldAuthorities?: ReadonlySet<number>;
+  /** Scoped to the authorized join. Never included in the recorded events. */
+  readonly streamGeneration?: string;
+  readonly replacesStream?: boolean;
   /**
-   * Last authority sequence still on the activated branch. Null when
-   * no rewind rebuilt this host — ReplayChunk then reads the store
-   * exactly as before.
+   * Last applied authority sequence on journal-backed or rewound hosts.
+   * A legacy host with no rewind reads the store without a ceiling.
    */
   readonly rewindReplayCeiling: number | null;
 }
@@ -156,7 +158,19 @@ export async function sendReplay(
             guarded.frames,
           )
         : guarded.frames;
-    ctx.safeSend(socket, outbound.start);
+    const start = outbound.start;
+    ctx.safeSend(
+      socket,
+      start.kind === 'ReplayStart'
+        ? {
+            ...start,
+            ...(ctx.streamGeneration
+              ? { streamGeneration: ctx.streamGeneration }
+              : {}),
+            ...(ctx.replacesStream ? { replacesStream: true as const } : {}),
+          }
+        : start,
+    );
     for (const chunk of outbound.chunks) {
       ctx.safeSend(socket, chunk);
     }
@@ -252,9 +266,8 @@ function authoritySequenceForReplayItem(
 /**
  * The single ReplayChunk gather. Activation does not delete
  * mp_match_events rows past the cut, so a raw store read would
- * resurface superseded facts. When a rewind set a ceiling, drop
- * those rows here. When it did not, return the store promise
- * unchanged so the no-rebuild path stays byte-identical.
+ * resurface superseded facts. The match file can also temporarily lead
+ * the applied journal. Omit either kind of unserved tail before delivery.
  */
 export function getEventsFromSeq(
   ctx: Pick<

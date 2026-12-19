@@ -28,15 +28,17 @@
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
 import type { IMatchStore } from './IMatchStore';
 
+import {
+  readActivatedRewindPath,
+  sameStoredEvents,
+} from './history/activatedRewindPath';
 import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { readMatchSupersessionChain } from './matchSupersessionChain';
-import { readActivatedRewindPath } from './ServerMatchHostRewindRebuild';
 
 export type RewoundGenerationProof =
   | { readonly kind: 'proven'; readonly effectiveGeneration: number }
@@ -53,22 +55,6 @@ function hasCapabilityDatabase(
   return (
     typeof (store as Partial<ICapabilityDatabaseHandle>).capabilityDatabase ===
     'function'
-  );
-}
-
-/** As stored: a JSON round trip, then the journal's canonical form. */
-const canonicalEvent = (event: IGameEvent): string =>
-  canonicalizeJsonV1(JSON.parse(JSON.stringify(event)) as unknown);
-
-function sameEvents(
-  left: readonly IGameEvent[],
-  right: readonly IGameEvent[],
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every(
-      (event, at) => canonicalEvent(event) === canonicalEvent(right[at]),
-    )
   );
 }
 
@@ -102,9 +88,9 @@ export async function proveRewoundEffectiveGeneration(
       path,
     );
     if (chain.kind === 'gap') return unproven(chain.reason);
-    if (!sameEvents(events, path.events))
+    if (!sameStoredEvents(events, path.events))
       return unproven('the recovered session is not the effective path');
-    if (!sameEvents(await store.getEvents(matchId), path.events))
+    if (!sameStoredEvents(await store.getEvents(matchId), path.events))
       return unproven('the match log is not the effective path');
     return { kind: 'proven', effectiveGeneration: path.effectiveGeneration };
   } catch (error) {

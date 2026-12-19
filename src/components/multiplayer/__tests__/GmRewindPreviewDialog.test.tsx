@@ -68,6 +68,7 @@ function Harness({
   onRetryPreview = jest.fn(),
   openerPresent = true,
   open = true,
+  onSurfaceEvent,
 }: {
   readonly outcome: GmRewindPreviewOutcome | null;
   readonly onConfirmRewind?: () => Promise<GmCombatRewindCommitResult>;
@@ -75,6 +76,8 @@ function Harness({
   readonly onRetryPreview?: () => void;
   readonly openerPresent?: boolean;
   readonly open?: boolean;
+  /** Stands in for the panel and board handlers behind the dialog. */
+  readonly onSurfaceEvent?: () => void;
 }): React.ReactElement {
   const fallbackRef = useRef<HTMLElement | null>(null);
   return (
@@ -82,6 +85,9 @@ function Harness({
       ref={fallbackRef as React.RefObject<HTMLElement>}
       tabIndex={-1}
       data-testid="surface"
+      onPointerDown={onSurfaceEvent}
+      onClick={onSurfaceEvent}
+      onKeyDown={onSurfaceEvent}
     >
       {openerPresent && (
         <button type="button" data-testid="opener">
@@ -132,6 +138,102 @@ describe('GmRewindPreviewDialog — the preview body', () => {
 });
 
 describe('GmRewindPreviewDialog — keyboard completeness', () => {
+  it('moves initial focus from Cancel to Confirm when the preview arrives', () => {
+    const onConfirmRewind = jest.fn();
+    const { rerender } = render(
+      <Harness outcome={null} onConfirmRewind={onConfirmRewind} />,
+    );
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveFocus();
+    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('keeps keyboard focus in the dialog through a retry', () => {
+    const onConfirmRewind = jest.fn();
+    const { rerender } = render(
+      <Harness outcome={REFUSED} onConfirmRewind={onConfirmRewind} />,
+    );
+    const retry = screen.getByTestId('gm-rewind-recovery');
+    retry.focus();
+    fireEvent.click(retry);
+    rerender(<Harness outcome={null} onConfirmRewind={onConfirmRewind} />);
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveFocus();
+    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('shows the arrived preview with focus really on Confirm inside the dialog', () => {
+    const onConfirmRewind = jest.fn();
+    const { rerender } = render(
+      <Harness outcome={null} onConfirmRewind={onConfirmRewind} />,
+    );
+    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    expect(screen.getByTestId('gm-rewind-preview-blast-radius')).toBeVisible();
+    const confirm = screen.getByTestId('gm-rewind-confirm');
+    expect(confirm).toBeEnabled();
+    expect(document.activeElement).toBe(confirm);
+    expect(screen.getByRole('dialog')).toContainElement(confirm);
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('leaves a control the GM chose alone when the arm changes', () => {
+    const onConfirmRewind = jest.fn();
+    const { rerender } = render(
+      <Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />,
+    );
+    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
+    const cancel = screen.getByTestId('gm-rewind-cancel');
+    cancel.focus();
+    rerender(<Harness outcome={PREVIEW} />);
+    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    expect(cancel).toHaveFocus();
+  });
+
+  it('does not let a held key that opened the dialog press Confirm', () => {
+    const onConfirmRewind = jest.fn();
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    const confirm = screen.getByTestId('gm-rewind-confirm');
+    // fireEvent returns false when the default action was prevented; an
+    // auto-repeated Enter must not activate the button it landed on.
+    expect(fireEvent.keyDown(confirm, { key: 'Enter', repeat: true })).toBe(
+      false,
+    );
+    expect(fireEvent.keyDown(confirm, { key: ' ', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(true);
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('holds focus on the dialog while a commit is in flight, then on Close', async () => {
+    let resolveCommit: (value: GmCombatRewindCommitResult) => void = () =>
+      undefined;
+    const onConfirmRewind = jest.fn(
+      () =>
+        new Promise<GmCombatRewindCommitResult>((resolve) => {
+          resolveCommit = resolve;
+        }),
+    );
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    fireEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    // No live control under focus, so a second Enter presses nothing.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    resolveCommit(COMMITTED);
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-cancel')).toHaveFocus(),
+    );
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+  });
+
+  it('moves focus to a commit refusal', async () => {
+    const onConfirmRewind = jest.fn().mockResolvedValue(COMMIT_REFUSED);
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    fireEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-refusal')).toHaveFocus(),
+    );
+  });
+
   it('puts focus on the primary action when it can be taken', () => {
     render(<Harness outcome={PREVIEW} onConfirmRewind={jest.fn()} />);
     expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
@@ -164,6 +266,126 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('cancels once on Escape from a focused control and keeps the key from the board', () => {
+    const onCancel = jest.fn();
+    const onSurfaceEvent = jest.fn();
+    const windowKey = jest.fn();
+    window.addEventListener('keydown', windowKey);
+    try {
+      render(
+        <Harness
+          outcome={PREVIEW}
+          onCancel={onCancel}
+          onConfirmRewind={jest.fn()}
+          onSurfaceEvent={onSurfaceEvent}
+        />,
+      );
+      const confirm = screen.getByTestId('gm-rewind-confirm');
+      fireEvent.keyDown(confirm, { key: 'Enter' });
+      fireEvent.keyDown(confirm, { key: 'Escape' });
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(windowKey).not.toHaveBeenCalled();
+      expect(onSurfaceEvent).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', windowKey);
+    }
+  });
+
+  it('returns focus to the opener on Escape after the preview arrived', () => {
+    const onConfirmRewind = jest.fn();
+    let open = true;
+    const onCancel = jest.fn(() => {
+      open = false;
+    });
+    const { rerender } = render(
+      <Harness outcome={null} open={false} onCancel={onCancel} />,
+    );
+    const opener = screen.getByTestId('opener');
+    opener.focus();
+    rerender(
+      <Harness
+        outcome={null}
+        open={open}
+        onCancel={onCancel}
+        onConfirmRewind={onConfirmRewind}
+      />,
+    );
+    rerender(
+      <Harness
+        outcome={PREVIEW}
+        open={open}
+        onCancel={onCancel}
+        onConfirmRewind={onConfirmRewind}
+      />,
+    );
+    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId('gm-rewind-confirm'), {
+      key: 'Escape',
+    });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    rerender(
+      <Harness
+        outcome={PREVIEW}
+        open={open}
+        onCancel={onCancel}
+        onConfirmRewind={onConfirmRewind}
+      />,
+    );
+    expect(opener).toHaveFocus();
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+});
+
+describe('GmRewindPreviewDialog — the overlay', () => {
+  it('covers the viewport from <body>, outside the panel that opened it', () => {
+    render(<Harness outcome={PREVIEW} />);
+    const overlay = screen.getByTestId('gm-rewind-preview-overlay');
+    // A transformed panel ancestor would make `fixed` relative to the panel;
+    // the overlay must not be inside it.
+    expect(overlay.parentElement).toBe(document.body);
+    expect(screen.getByTestId('surface')).not.toContainElement(overlay);
+    expect(overlay.className).toMatch(/\bfixed\b/);
+    expect(overlay.className).toMatch(/\binset-0\b/);
+    expect(overlay).toContainElement(screen.getByRole('dialog'));
+  });
+
+  it('scrolls when the dialog is taller than the viewport', () => {
+    render(<Harness outcome={PREVIEW} />);
+    expect(screen.getByTestId('gm-rewind-preview-overlay').className).toMatch(
+      /\boverflow-y-auto\b/,
+    );
+    // `m-auto` keeps the top reachable; `items-center` clips it on overflow.
+    expect(screen.getByRole('dialog').className).toMatch(/\bm-auto\b/);
+  });
+
+  it('a press on the backdrop neither closes the dialog nor reaches the board', () => {
+    const onCancel = jest.fn();
+    const onSurfaceEvent = jest.fn();
+    const documentPointer = jest.fn();
+    document.addEventListener('pointerdown', documentPointer);
+    document.addEventListener('click', documentPointer);
+    try {
+      render(
+        <Harness
+          outcome={PREVIEW}
+          onCancel={onCancel}
+          onSurfaceEvent={onSurfaceEvent}
+        />,
+      );
+      const overlay = screen.getByTestId('gm-rewind-preview-overlay');
+      fireEvent.pointerDown(overlay);
+      expect(fireEvent.mouseDown(overlay)).toBe(false);
+      fireEvent.click(overlay);
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(onSurfaceEvent).not.toHaveBeenCalled();
+      expect(documentPointer).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    } finally {
+      document.removeEventListener('pointerdown', documentPointer);
+      document.removeEventListener('click', documentPointer);
+    }
   });
 });
 

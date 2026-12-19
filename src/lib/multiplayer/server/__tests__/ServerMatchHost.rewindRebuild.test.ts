@@ -486,6 +486,25 @@ describe('ServerMatchHost rewind rebuild', () => {
       socket.sent.some((frame) => frame.parsed.kind === 'Event') ||
         broadcasts.some((frame) => frame.kind === 'Event'),
     ).toBe(true);
+    // A legacy-compatible host still bounds its replay after a rewind.
+    // Advancing that bound only in the journal driver loses this new tail.
+    expect(host.isJournalAuthorityEnabled()).toBe(false);
+    const returning = makeSocket();
+    host.attachSocket(returning, 'gm-1');
+    await host.handleSessionJoin(
+      returning,
+      'gm-1',
+      undefined,
+      MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const replayed = returning.sent.flatMap(({ parsed }) =>
+      parsed.kind === 'ReplayChunk' ? parsed.events : [],
+    );
+    expect(replayed.map((event) => (event as { id: string }).id)).toEqual(
+      after.map((event) => event.id),
+    );
   });
 
   async function standUpCommittedRewind(): Promise<{

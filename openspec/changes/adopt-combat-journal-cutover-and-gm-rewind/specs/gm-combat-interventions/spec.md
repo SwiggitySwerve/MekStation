@@ -29,7 +29,7 @@ Combat intervention preview SHALL be non-mutating and GM-private. Finalization S
 - **THEN** finalization SHALL return a typed stale-preview conflict and SHALL append nothing
 
 ### Requirement: Superseded Combat Commands Are Rejected
-Commands SHALL name their expected combat branch and revision. Staleness and persisted corruption SHALL be answered differently: a command refused because the stream has moved on SHALL carry the active branch and a resync action, while a command on a stream whose stored effective head does not name an effective branch SHALL be refused with a typed history-integrity block that names no head.
+Combat orders on journal-authoritative or replaced histories SHALL name the viewer's expected generation and delivery cursor. A stale player SHALL receive a resync action and learn the active viewer head through an authorized replay. The server SHALL keep branch identifiers and authority revisions private. A stored effective head that fails to name an effective branch SHALL cause a typed history-integrity block with no head or resync action.
 
 <!--
 The second clause is not a new decision: `add-authoritative-history-branches`'s event-store delta
@@ -44,7 +44,7 @@ Grounding and the removal of the second `STALE_BRANCH` arm: PR #1674, evidence
 
 #### Scenario: Old branch command arrives
 - **WHEN** a client sends a command for a superseded branch
-- **THEN** the authority SHALL return `STALE_BRANCH` with the active branch and resync action and SHALL append nothing
+- **THEN** the authority SHALL return `STALE_BRANCH` with the resync action, disclose no internal branch or revision to the socket and append nothing
 
 #### Scenario: Persisted effective head does not name an effective branch
 - **WHEN** a command arrives on a stream whose stored effective head names a branch that is not effective
@@ -60,6 +60,7 @@ Rebuild SHALL restore fog-of-war, sealed choices, private GM records, owned-unit
 #### Scenario: Offline player rejoins after rewind
 - **WHEN** a player reconnects after branch activation
 - **THEN** the baseline and tail SHALL hydrate the active branch without exposing superseded hidden facts
+- **AND** the rejoining client SHALL drop orders issued before the replacement and retain unanswered orders issued after it saw the replacement
 
 ## MODIFIED Requirements
 
@@ -75,8 +76,10 @@ Only the authenticated non-playing GM SHALL commit combat rewind. A player MAY s
 - **THEN** the authority SHALL reject it before append
 
 #### Scenario: GM commits rewind
-- **WHEN** the GM confirms a rewind impact preview before the campaign-outcome receipt boundary
+- **WHEN** the GM confirms a rewind impact preview for an active match before campaign delivery
 - **THEN** the authority SHALL create a building replacement branch and SHALL preserve prior combat history
+- **AND** the authority SHALL recheck completion and delivery before activating the candidate
+- **AND** removing an undelivered ending SHALL archive its outcome without occupying the replacement branch's outcome slot
 
 ### Requirement: Combat Rebuild Gates Commands and Activation
 While a replacement combat branch is rebuilding, client commands SHALL reject with retryable `PROJECTION_REBUILDING`. The branch SHALL activate only after deterministic replay and all required viewer projections verify.

@@ -1,3 +1,8 @@
+/**
+ * Enabled journal authority: a mirror failure after the store commits a
+ * command fails closed, and an exact retry heals the journal AND the host.
+ * @spec openspec/specs/multiplayer-server/spec.md
+ */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,6 +22,10 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import * as matchJournalAuthority from '../matchJournalAuthority';
 import * as mirrorModule from '../MatchStreamJournalMirror';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { stampIntentIdOnNewEvents } from '../ServerMatchHostEvents';
+import { nextRecoveryTurnStep } from './interactiveRecoveryTurn.test-helpers';
+import { installWarmReconnectEnvironment } from './warmReconnectEnvironment.test-helpers';
 
 jest.mock('../MatchStreamJournalMirror', () => {
   const actual = jest.requireActual('../MatchStreamJournalMirror');
@@ -25,6 +34,8 @@ jest.mock('../MatchStreamJournalMirror', () => {
     mirrorMatchBatchToJournal: jest.fn(actual.mirrorMatchBatchToJournal),
   };
 });
+
+installWarmReconnectEnvironment();
 
 const OPENING_HEAD = 2;
 
@@ -150,6 +161,21 @@ function storeFailure(
   );
 }
 
+/** The host projection must be the committed stream, event for event. */
+async function expectHostAtStoredHead(
+  host: ServerMatchHost,
+  store: DurableMatchStore,
+  matchId: string,
+) {
+  const stored = await store.getEvents(matchId);
+  const live = host.getSessionForTests().events;
+  expect(live.map((event) => [event.sequence, event.id])).toEqual(
+    stored.map((event) => [event.sequence, event.id]),
+  );
+  expect(host.highestSeq()).toBe(stored[stored.length - 1].sequence);
+  expect(journalHead(matchId)).toBe(stored.length);
+}
+
 const faultRows: readonly {
   readonly label: string;
   readonly reason: string;
@@ -231,9 +257,17 @@ describe('enabled journal mirror failures fail commands closed', () => {
 
       const failed = await host.handleIntent(intent('lock-1', matchId));
 
-      expect(storeFailure(failed)).toEqual(
-        expect.objectContaining({ reason: 'Unable to save the command.' }),
-      );
+      if (reason === 'revision-conflict' || reason === 'integrity-conflict') {
+        expect(storeFailure(failed)).toMatchObject({
+          reason: 'Command saved. Match history needs verification.',
+        });
+        expect(storeFailure(failed)).not.toHaveProperty('recoveryAction');
+      } else {
+        expect(storeFailure(failed)).toMatchObject({
+          reason: 'Command saved. Waiting for the match to synchronize.',
+          recoveryAction: 'retry-committed-order',
+        });
+      }
       expect(await store.getCommandReceipt(matchId, 'lock-1')).not.toBeNull();
       const storedAfterFailure = (await store.getEvents(matchId)).length;
       expect(journalHead(matchId)).toBe(
@@ -252,6 +286,256 @@ describe('enabled journal mirror failures fail commands closed', () => {
     },
   );
 
+  it.each(faultRows)(
+    '$label heals the same live host and preserves seeded continuation',
+    async ({ fault }) => {
+      const matchId = 'match-heal';
+      const control = await createHost(store, 'match-control');
+      const host = await createHost(store, matchId);
+      const command = intent('lock-1', matchId);
+      const step = async (target: ServerMatchHost, id: string) => {
+        const { side, intent: action } = nextRecoveryTurnStep(
+          target.getSessionForTests(),
+        );
+        const result = await target.handleIntent({
+          ...intent(id, target.matchId),
+          playerId: side === GameSide.Opponent ? 'guest-player' : 'host-player',
+          intent: action,
+        });
+        expect(result.filter((message) => message.kind === 'Error')).toEqual(
+          [],
+        );
+        expect(result.some((message) => message.kind === 'Event')).toBe(true);
+      };
+      // Journal command ids are global. Use distinct ids on the control.
+      await step(control, 'control-1');
+      mirrorMock.mockImplementationOnce((...args) =>
+        fault(actualMirror, ...args),
+      );
+      expect(storeFailure(await host.handleIntent(command))).toBeDefined();
+      expect(await store.getCommandReceipt(matchId, 'lock-1')).not.toBeNull();
+      expect(host.getSessionForTests().events).toHaveLength(OPENING_HEAD);
+      expect(storeFailure(await host.handleIntent(command))).toBeUndefined();
+      await expectHostAtStoredHead(host, store, matchId);
+      const afterHeal = host.getSessionForTests();
+      expect(digestCommandPostState(afterHeal)).toBe(
+        digestCommandPostState(control.getSessionForTests()),
+      );
+
+      await step(control, 'control-2');
+      await step(host, 'lock-2');
+      const played = host.getSessionForTests();
+      expect(played.events.length).toBeGreaterThan(afterHeal.events.length);
+      expect(digestCommandPostState(played)).toBe(
+        digestCommandPostState(control.getSessionForTests()),
+      );
+      await expectHostAtStoredHead(host, store, matchId);
+
+      // Repeating the older request cannot roll back the newer command.
+      expect(await host.handleIntent(command)).toEqual([]);
+      expect(host.getSessionForTests()).toBe(played);
+      await expectHostAtStoredHead(host, store, matchId);
+      const nextDice = (target: ServerMatchHost) =>
+        Array.from({ length: 8 }, () => target.d6ForTests());
+      expect(nextDice(host)).toEqual(nextDice(control));
+    },
+  );
+
+  it.each([
+    { outage: true, retry: false },
+    { outage: true, retry: true },
+    { outage: false, retry: false },
+    { outage: false, retry: true },
+  ])(
+    'verifies and publishes a rebuilt projection before the next order (prior outage $outage, explicit retry $retry)',
+    async ({ outage, retry }) => {
+      const matchId = 'divergence-recovery';
+      const host = await createHost(store, matchId);
+      const original = intent('roll', matchId);
+      if (outage) {
+        mirrorMock.mockRejectedValueOnce(new Error('journal offline'));
+        expect(storeFailure(await host.handleIntent(original))).toMatchObject({
+          recoveryAction: 'retry-committed-order',
+        });
+        expect(journalHead(matchId)).toBe(OPENING_HEAD);
+      }
+
+      // Lose the apply pass only. The durable events and digest are intact.
+      matchJournalAuthority._setApplyCommittedForTests((live) => live);
+      try {
+        expect(await host.handleIntent(original)).toEqual([
+          expect.objectContaining({ kind: 'Error', code: 'INTERNAL_ERROR' }),
+        ]);
+      } finally {
+        matchJournalAuthority._setApplyCommittedForTests(null);
+      }
+      const committed = await store.getEvents(matchId);
+      expect(host.getLastJournalRecovery()).toMatchObject({
+        kind: 'digest-divergence',
+        rebuilt: true,
+      });
+      expect(host.getSessionForTests().events).toHaveLength(committed.length);
+      expect(host.highestSeq()).toBe(OPENING_HEAD - 1);
+      const batch = committed.slice(OPENING_HEAD);
+      expect(batch.length).toBeGreaterThan(0);
+      expect(
+        (await store.listPendingPublications(matchId)).map((p) => [
+          p.commandId,
+          p.sequence,
+        ]),
+      ).toEqual(batch.map((event) => ['roll', event.sequence]));
+
+      if (retry) {
+        const published = await host.handleIntent(original);
+        expect(published.map((message) => message.kind)).toEqual(
+          batch.map(() => 'Event'),
+        );
+        expect(await store.getEvents(matchId)).toEqual(committed);
+        await expectHostAtStoredHead(host, store, matchId);
+      }
+      const next = await host.handleIntent({
+        ...intent('after-rebuild', matchId),
+        intent: { kind: 'Concede', side: 'player' },
+      });
+      expect(next.filter((message) => message.kind === 'Error')).toEqual([]);
+      expect(next.some((message) => message.kind === 'Event')).toBe(true);
+      await expectHostAtStoredHead(host, store, matchId);
+      expect(await store.listPendingPublications(matchId)).toEqual([]);
+      const after = await store.getEvents(matchId);
+      expect(after.slice(0, committed.length)).toEqual(committed);
+      expect(await host.handleIntent(original)).toEqual([]);
+      expect(await store.getEvents(matchId)).toEqual(after);
+    },
+  );
+
+  it.each(['short read', 'different intent stamp'] as const)(
+    'keeps the previous live head on a bad rebuild (%s)',
+    async (fault) => {
+      const matchId = 'bad-projection-rebuild';
+      const host = await createHost(store, matchId);
+      const original = intent('roll', matchId);
+      const opening = await store.getEvents(matchId);
+      const read = jest.spyOn(store, 'getEvents');
+      matchJournalAuthority._setApplyCommittedForTests((live, batch) => {
+        // The order stamp changes the payload without changing the state digest.
+        read.mockResolvedValueOnce(
+          fault === 'short read'
+            ? opening
+            : [
+                ...opening,
+                ...stampIntentIdOnNewEvents('different-order', batch),
+              ],
+        );
+        return live;
+      });
+      try {
+        expect(await host.handleIntent(original)).toEqual([
+          expect.objectContaining({ kind: 'Error', code: 'INTERNAL_ERROR' }),
+        ]);
+      } finally {
+        matchJournalAuthority._setApplyCommittedForTests(null);
+        read.mockRestore();
+      }
+      expect(host.getLastJournalRecovery()).toMatchObject({
+        kind: 'digest-divergence',
+        rebuilt: false,
+      });
+      expect(host.getSessionForTests().events).toHaveLength(OPENING_HEAD);
+      expect(await host.getEventsFromSeq(OPENING_HEAD)).toEqual([]);
+      const stored = await store.getEvents(matchId);
+      expect(stored.length).toBeGreaterThan(OPENING_HEAD);
+      expect((await host.handleIntent(original)).length).toBe(
+        stored.length - OPENING_HEAD,
+      );
+      expect(await store.getEvents(matchId)).toEqual(stored);
+      await expectHostAtStoredHead(host, store, matchId);
+    },
+  );
+
+  it('refuses a command id already journaled by another match before changing the second store', async () => {
+    const other = await createHost(store, 'first-match');
+    const host = await createHost(store, 'second-match');
+    const first = await other.handleIntent(intent('shared-id', other.matchId));
+    expect(first.some((message) => message.kind === 'Event')).toBe(true);
+    expect(journalHead(other.matchId)).toBeGreaterThan(OPENING_HEAD);
+    const result = await host.handleIntent(intent('shared-id', host.matchId));
+    expect(await store.getCommandReceipt(host.matchId, 'shared-id')).toBeNull();
+    expect(result).toEqual([
+      expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
+    ]);
+    expect(await store.getEvents(host.matchId)).toHaveLength(OPENING_HEAD);
+    expect(journalHead(host.matchId)).toBe(OPENING_HEAD);
+    await expectHostAtStoredHead(host, store, host.matchId);
+    const valid = await host.handleIntent(intent('fresh-id', host.matchId));
+    expect(valid.some((message) => message.kind === 'Event')).toBe(true);
+    await expectHostAtStoredHead(host, store, host.matchId);
+  });
+
+  it('rechecks global identity in the store even when two hosts admitted the same id', async () => {
+    const first = await createHost(store, 'first-admitted');
+    const second = await createHost(store, 'second-admitted');
+    const id = 'concurrent-id';
+    const request = intent(id, first.matchId);
+    expect(
+      (await first.handleIntent(request)).some((row) => row.kind === 'Event'),
+    ).toBe(true);
+    const otherHandle = new DurableMatchStore({ path: matchPath });
+    try {
+      const batch = (await store.getEvents(first.matchId)).slice(OPENING_HEAD);
+      const result = await otherHandle.appendCommandBatch(second.matchId, {
+        commandId: id,
+        actorId: request.playerId,
+        expectedRevision: OPENING_HEAD,
+        events: batch.map((event) => ({ ...event, gameId: second.matchId })),
+        intentFingerprint: 'second-request',
+        journalAuthorityCommand: true,
+      });
+      expect(result).toMatchObject({
+        kind: 'integrity-conflict',
+        commandId: id,
+      });
+      expect(
+        await otherHandle.getCommandReceipt(second.matchId, id),
+      ).toBeNull();
+      expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(0);
+      await expectHostAtStoredHead(second, store, second.matchId);
+    } finally {
+      otherHandle.close();
+    }
+  });
+
+  it('reserves an id between the durable commit and the journal write for a different match', async () => {
+    const first = await createHost(store, 'first-pending');
+    const second = await createHost(store, 'second-pending');
+    const command = intent('shared-before-mirror', first.matchId);
+    mirrorMock.mockRejectedValueOnce(new Error('temporary mirror loss'));
+    expect(storeFailure(await first.handleIntent(command))).toBeDefined();
+    expect(journalHead(first.matchId)).toBe(OPENING_HEAD);
+    const result = await second.handleIntent(
+      intent('shared-before-mirror', second.matchId),
+    );
+    expect(result).toEqual([
+      expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
+    ]);
+    expect(
+      await store.getCommandReceipt(second.matchId, 'shared-before-mirror'),
+    ).toBeNull();
+    await expectHostAtStoredHead(second, store, second.matchId);
+    expect(storeFailure(await first.handleIntent(command))).toBeUndefined();
+    await expectHostAtStoredHead(first, store, first.matchId);
+  });
+
+  it('keeps a player from claiming the opening command of a future match', async () => {
+    const host = await createHost(store, 'earlier-match');
+    const reserved = 'create:later-match';
+    expect(await host.handleIntent(intent(reserved, host.matchId))).toEqual([
+      expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
+    ]);
+    expect(await store.getCommandReceipt(host.matchId, reserved)).toBeNull();
+    const next = await createHost(store, 'later-match');
+    await expectHostAtStoredHead(next, store, next.matchId);
+  });
+
   it('an unavailable capability DB records its tripwire, fails closed, and heals on retry', async () => {
     const matchId = 'match-capability-unavailable';
     const host = await createHost(store, matchId);
@@ -262,11 +546,17 @@ describe('enabled journal mirror failures fail commands closed', () => {
 
     expect(storeFailure(failed)).toEqual(
       expect.objectContaining({
-        reason: 'Unable to save the command.',
+        reason: 'Command saved. Waiting for the match to synchronize.',
+        recoveryAction: 'retry-committed-order',
       }),
     );
     expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(1);
     const storedAfterFailure = (await store.getEvents(matchId)).length;
+
+    const stillOffline = await host.handleIntent(intent('lock-1', matchId));
+    expect(storeFailure(stillOffline)).toBeDefined();
+    expect(host.getSessionForTests().events).toHaveLength(OPENING_HEAD);
+    expect(journalHead(matchId)).toBe(OPENING_HEAD);
 
     store.isCapabilityDbAvailable = readiness;
     const retry = await host.handleIntent(intent('lock-1', matchId));
@@ -294,6 +584,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     expect(storeFailure(divergent)).toEqual(
       expect.objectContaining({ reason: 'Unable to save the command.' }),
     );
+    expect(storeFailure(divergent)).not.toHaveProperty('recoveryAction');
     expect(mirrorMock).not.toHaveBeenCalled();
     expect(journalHead(matchId)).toBe(OPENING_HEAD);
 
@@ -327,6 +618,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     expect(storeFailure(retry)).toEqual(
       expect.objectContaining({ reason: 'Unable to save the command.' }),
     );
+    expect(storeFailure(retry)).not.toHaveProperty('recoveryAction');
     expect(mirrorMock).not.toHaveBeenCalled();
     expect(journalHead(matchId)).toBe(OPENING_HEAD);
   });

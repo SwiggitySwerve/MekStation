@@ -136,6 +136,7 @@ import {
   recoverServerInteractiveSession,
   resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
+import { matchViewerHead } from './matchViewerHead';
 import { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
 import { publishDurableCombatOutcome } from './publishDurableCombatOutcome';
 import { AcceptedIntentTracker } from './reconnection/AcceptedIntentTracker';
@@ -174,6 +175,7 @@ import {
   persistInitialEvents,
 } from './ServerMatchHostEvents';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
+import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
 import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
 import { ServerMatchHostOutcomePublisher } from './ServerMatchHostOutcomePublisher';
 import { resumePendingPublications } from './ServerMatchHostPublication';
@@ -255,6 +257,7 @@ export class ServerMatchHost {
   private closed = false;
   private divergenceDetected = false;
   private lastJournalRecovery: JournalAuthorityRecovery | null = null;
+  private pendingJournalCommandId?: string;
   private lastShadowComparison: ShadowComparisonRecord | null = null;
   private shadowComparisons = 0;
   private shadowMismatches = 0;
@@ -654,9 +657,15 @@ export class ServerMatchHost {
    * session is authoritative, and folding it again would drop every
    * event appended since.
    */
-  private async runRewindRebuild(input: IRewindRebuildRequest): Promise<void> {
+  private async runRewindRebuild(
+    input: IRewindRebuildRequest,
+    joining?: IMatchSocket,
+  ): Promise<void> {
     try {
-      await rebuildHostFromActivatedBranch(this.rewindRebuildPort(), input);
+      await rebuildHostFromActivatedBranch(
+        this.rewindRebuildPort(joining),
+        input,
+      );
       this.pendingRewindRebuild = null;
     } catch (error) {
       this.pendingRewindRebuild =
@@ -671,7 +680,9 @@ export class ServerMatchHost {
    * left is dropped (that correction's own rebuild owns it). A failed
    * retry stays pending and the admission keeps answering STALE_BRANCH.
    */
-  private async retryPendingRewindRebuild(): Promise<void> {
+  private async retryPendingRewindRebuild(
+    joining?: IMatchSocket,
+  ): Promise<void> {
     const pending = this.pendingRewindRebuild;
     if (pending === null || this.closed) return;
     try {
@@ -680,7 +691,7 @@ export class ServerMatchHost {
         return;
       }
       this.opponentEpoch += 1;
-      await this.runRewindRebuild(pending);
+      await this.runRewindRebuild(pending, joining);
     } catch (error) {
       logger.warn(
         '[ServerMatchHost] pending rewind rebuild retry failed; commands stay refused until it succeeds',
@@ -698,6 +709,16 @@ export class ServerMatchHost {
   boundReplayToEffectiveHead = (sequence: number): void => {
     this.rewindReplayCeiling = sequence;
   };
+
+  /** Only committed work can extend a rebuilt branch. The legacy drain
+   * cursor can advance before storage accepts a batch. */
+  private extendRewindReplay(sequence: number): void {
+    if (
+      this.rewindReplayCeiling !== null &&
+      sequence > this.rewindReplayCeiling
+    )
+      this.rewindReplayCeiling = sequence;
+  }
 
   /**
    * Make these viewers' next join replay from the rebuilt head, ignoring
@@ -719,11 +740,23 @@ export class ServerMatchHost {
    */
   servedBranchId = (): string | null => this.liveServedBranchId;
 
+  private viewerHead(playerId: string) {
+    return matchViewerHead(
+      this.matchId,
+      playerId,
+      this.liveServedBranchId,
+      this.journalAuthorityEnabled,
+      this.deliveryCursors,
+    );
+  }
+
   /**
    * After replaceSession (or a recovered fold) the host serves this
    * activated branch. A failed rebuild must not call this.
    */
   adoptServedBranch = (branchId: string): void => {
+    if (this.liveServedBranchId !== branchId)
+      this.pendingJournalCommandId = undefined;
     this.liveServedBranchId = branchId;
   };
 
@@ -739,7 +772,7 @@ export class ServerMatchHost {
    * deliveries, resync marks and replay ceiling, and the replay of the
    * rebuilt stream to the sockets attached now.
    */
-  private rewindRebuildPort(): IRewindRebuildHost {
+  private rewindRebuildPort(joining?: IMatchSocket): IRewindRebuildHost {
     return {
       matchId: this.matchId,
       store: this.store,
@@ -782,7 +815,7 @@ export class ServerMatchHost {
         this.boundReplayToEffectiveHead(sequence);
       },
       replayToAttachedViewers: () =>
-        this.replayRebuiltStreamToAttachedViewers(),
+        this.replayRebuiltStreamToAttachedViewers(joining),
     };
   }
 
@@ -797,20 +830,20 @@ export class ServerMatchHost {
    * next SessionJoin still resumes from the rebuilt head. A replay that
    * throws is logged; the rebuild itself has already completed.
    */
-  private replayRebuiltStreamToAttachedViewers = async (): Promise<void> => {
+  private replayRebuiltStreamToAttachedViewers = async (
+    joining?: IMatchSocket,
+  ): Promise<void> => {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
+      // A join which healed this rebuild will send its own replacement,
+      // after checking the reader version supplied in that same request.
+      if (socket === joining) continue;
       const context = buildReplayContext(this.internals());
       try {
         const replayed = await handleSessionJoin(
           {
             ...context,
-            safeSend: (target, message) =>
-              context.safeSend(
-                target,
-                message.kind === 'ReplayStart'
-                  ? { ...message, replacesStream: true }
-                  : message,
-              ),
+            streamGeneration: this.viewerHead(playerId)?.streamGeneration,
+            replacesStream: true,
           },
           socket,
           playerId,
@@ -1149,15 +1182,71 @@ export class ServerMatchHost {
     socket: IMatchSocket,
     fromSeq = 0,
     playerId?: string,
-  ): Promise<void> => {
-    const delivered = await sendReplay(
-      buildReplayContext(this.internals()),
-      socket,
-      fromSeq,
-      playerId,
-    );
-    if (!delivered) this.lifecycle.detach(socket);
-  };
+  ): Promise<void> =>
+    this.queueCommand(async () => {
+      const delivered = await sendReplay(
+        {
+          ...buildReplayContext(this.internals()),
+          streamGeneration:
+            playerId === undefined
+              ? undefined
+              : this.viewerHead(playerId)?.streamGeneration,
+        },
+        socket,
+        fromSeq,
+        playerId,
+      );
+      if (!delivered) this.lifecycle.detach(socket);
+    });
+
+  /** A committed command can outlive its author. Resume in the match queue
+   * before building the next viewer's context. No connection key is bound,
+   * so a private reply can never reach the seat that triggered recovery. */
+  private async retryPendingPublication(
+    submittedId?: string,
+  ): Promise<boolean> {
+    const id = this.pendingJournalCommandId;
+    if (
+      id === undefined ||
+      id === submittedId ||
+      this.closed ||
+      this.pendingRewindRebuild
+    )
+      return false;
+    const ctx = buildIntentContext(this.internals());
+    const journal = ctx.journalAuthority;
+    if (!journal?.enabled) return false;
+    try {
+      const receipt = await this.store.getCommandReceipt?.(this.matchId, id);
+      if (
+        !receipt ||
+        receipt.matchId !== this.matchId ||
+        receipt.commandId !== id ||
+        receipt.servedBranchId !== (this.liveServedBranchId ?? undefined)
+      ) {
+        logger.warn('[ServerMatchHost] missing or mismatched pending receipt', {
+          matchId: this.matchId,
+          commandId: id,
+        });
+        return false;
+      }
+      const result = await resumeCommittedCommand(
+        ctx,
+        journal,
+        { playerId: receipt.actorId, intentId: id },
+        receipt,
+      );
+      return (
+        result.recovery === null && this.pendingJournalCommandId === undefined
+      );
+    } catch (error) {
+      logger.warn(
+        '[ServerMatchHost] committed batch still awaiting publication',
+        error,
+      );
+      return false;
+    }
+  }
 
   /** Read the raw event history >= `seq` (delegates to replay module). */
   getEventsFromSeq = async (seq: number): Promise<readonly IGameEvent[]> => {
@@ -1216,53 +1305,83 @@ export class ServerMatchHost {
     requestedMatchId = this.matchId,
     deliveryCursor?: number,
     replayFidelityReaderMaxVersion?: number,
-  ): Promise<void> => {
-    // A legacy lastSeq names the last event held. A delivery cursor is
-    // viewer-local, so walk its missing suffix for the inclusive authority
-    // start and omit any held events interleaved with a late reveal.
-    // A rewind invalidates both cursors and the entire old receipt set.
-    const rewound = this.rewindResyncViewers.delete(playerId);
-    const cursor = rewound ? undefined : deliveryCursor;
-    const firstMissed =
-      cursor === undefined
-        ? null
-        : this.deliveryCursors.firstMissedAuthoritySequence(playerId, cursor);
-    const resumeFrom = rewound
-      ? 0
-      : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
-    const joined = await handleSessionJoin(
-      {
-        ...buildReplayContext(this.internals()),
-        heldAuthorities:
-          cursor === undefined
-            ? undefined
-            : this.deliveryCursors.heldThrough(playerId, cursor),
-      },
-      socket,
-      playerId,
-      resumeFrom,
-      requestedMatchId,
-      replayFidelityReaderMaxVersion,
-      () => {
-        // Record the reader before the socket can see a re-replay: a
-        // rewind or isolation recovery may run before this join returns.
-        if (replayFidelityReaderMaxVersion !== undefined)
-          this.socketReaderMaxVersions.set(
-            socket,
-            replayFidelityReaderMaxVersion,
-          );
-        if (
-          !this.lifecycle
-            .attachedSockets()
-            .some((entry) => entry.socket === socket)
-        )
-          this.attachSocket(socket, playerId);
-      },
-    );
-    if (!joined) this.tearDownRefusedJoin(socket);
-    if (joined) {
-      await this.queueCommand(async () => {
-        await this.retryPendingRewindRebuild();
+    heldGeneration?: string,
+  ): Promise<void> =>
+    this.queueCommand(async () => {
+      // A replay and the assignment of its delivery numbers must belong to
+      // one branch, even if a rewind is queued while authorization awaits.
+      const previousBranch = this.liveServedBranchId;
+      await this.retryPendingRewindRebuild(socket);
+      await this.retryPendingPublication();
+      const view = this.viewerHead(playerId);
+      const streamGeneration = view?.streamGeneration;
+      // A restart may have lost the best-effort delivery map. The client
+      // must then admit a new numbering from zero, even on the same branch.
+      const missingDeliveries =
+        view !== undefined &&
+        heldGeneration === view.streamGeneration &&
+        deliveryCursor !== undefined &&
+        deliveryCursor > view.deliveryCursor;
+      // A cursor from an older host has no generation. Its delivery
+      // numbers cannot be interpreted as positions on this branch.
+      const unmarkedResume =
+        view !== undefined &&
+        heldGeneration === undefined &&
+        (deliveryCursor !== undefined ||
+          (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
+      const replacesStream =
+        unmarkedResume ||
+        missingDeliveries ||
+        previousBranch !== this.liveServedBranchId ||
+        (heldGeneration !== undefined && heldGeneration !== streamGeneration);
+      // A legacy lastSeq names the last event held. A delivery cursor is
+      // viewer-local, so walk its missing suffix for the inclusive authority
+      // start and omit any held events interleaved with a late reveal.
+      // A rewind invalidates both cursors and the entire old receipt set.
+      const fullReplay =
+        this.rewindResyncViewers.has(playerId) || replacesStream;
+      const cursor = fullReplay ? undefined : deliveryCursor;
+      const firstMissed =
+        cursor === undefined
+          ? null
+          : this.deliveryCursors.firstMissedAuthoritySequence(playerId, cursor);
+      const resumeFrom = fullReplay
+        ? 0
+        : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
+      const joined = await handleSessionJoin(
+        {
+          ...buildReplayContext(this.internals()),
+          streamGeneration,
+          replacesStream,
+          heldAuthorities:
+            cursor === undefined
+              ? undefined
+              : this.deliveryCursors.heldThrough(playerId, cursor),
+        },
+        socket,
+        playerId,
+        resumeFrom,
+        requestedMatchId,
+        replayFidelityReaderMaxVersion,
+        () => {
+          // Record the reader before the socket can see a re-replay: a
+          // rewind or isolation recovery may run before this join returns.
+          if (replayFidelityReaderMaxVersion !== undefined)
+            this.socketReaderMaxVersions.set(
+              socket,
+              replayFidelityReaderMaxVersion,
+            );
+          if (
+            !this.lifecycle
+              .attachedSockets()
+              .some((entry) => entry.socket === socket)
+          )
+            this.attachSocket(socket, playerId);
+        },
+      );
+      if (!joined) this.tearDownRefusedJoin(socket);
+      if (joined) {
+        this.rewindResyncViewers.delete(playerId);
         if (socket.readyState !== 1) return;
         // M-H3 fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
@@ -1271,9 +1390,8 @@ export class ServerMatchHost {
         if (retry) this.opponentFaulted = false;
         await this.driveOpponent();
         if (retry && !this.opponentFaulted) this.broadcastPauseState();
-      });
-    }
-  };
+      }
+    });
 
   // ---------------------------------------------------------------------------
   // Intent dispatch
@@ -1351,11 +1469,29 @@ export class ServerMatchHost {
     envelope: IIntent,
     connectionKey?: string,
     verifiedPrincipalId?: string,
+    source?: 'socket',
   ): Promise<readonly IServerMessage[]> => {
+    // Capture wire provenance before enqueueing. A disconnected socket may
+    // disappear from the registry before its already queued command runs.
+    const fromSocket =
+      source === 'socket' ||
+      (connectionKey !== undefined &&
+        this.intentConnections.has(connectionKey));
     return this.queueCommand(async () => {
       await this.retryPendingRewindRebuild();
+      // A recovered order may start an automated activation even when the
+      // arriving command will be refused for naming the previous view.
+      if (await this.retryPendingPublication(envelope.intentId))
+        await this.driveOpponent();
       const messages = await handleIntentWithContext(
-        buildIntentContext(this.internals(false, connectionKey)),
+        {
+          ...buildIntentContext(this.internals(false, connectionKey)),
+          privateHead: fromSocket,
+          viewerHead:
+            fromSocket || envelope.expectedHead !== undefined
+              ? this.viewerHead(envelope.playerId)
+              : undefined,
+        },
         envelope,
         connectionKey,
         verifiedPrincipalId,
@@ -1617,6 +1753,7 @@ export class ServerMatchHost {
         this.journalAuthorityShadow
           ? {
               enabled: internalCommand || this.journalAuthorityEnabled,
+              pendingCommandId: this.pendingJournalCommandId,
               shadow: this.journalAuthorityShadow,
               decideDeps: {
                 randomSeed: this.journalRandomSeed,
@@ -1629,15 +1766,20 @@ export class ServerMatchHost {
               replaceSession: (session) => {
                 this.session = session;
               },
-              markDivergence: () => {
+              markDivergence: (commandId) => {
                 this.divergenceDetected = true;
+                this.pendingJournalCommandId = commandId;
               },
               setLastBroadcastSeq: (sequence) => {
+                this.pendingJournalCommandId = undefined;
                 this.lastBroadcastSeq = sequence;
+                this.extendRewindReplay(sequence);
               },
               publishDurableCombatOutcome: () =>
                 this.publishDurableCombatOutcome(),
               recordRecovery: (recovery) => {
+                if (recovery?.kind === 'mirror-pending')
+                  this.pendingJournalCommandId = recovery.commandId;
                 this.lastJournalRecovery = recovery;
               },
               recordShadowComparison: (record) => {
@@ -1712,6 +1854,8 @@ export class ServerMatchHost {
    * module when enabled.
    */
   private async broadcastEvent(message: IEventMessage): Promise<void> {
+    // Legacy, outbox and host-command publishers all persist before send.
+    this.extendRewindReplay((message.event as IGameEvent).sequence);
     await broadcastEventWithContext(this.broadcastEventContext(message));
   }
 
@@ -1757,7 +1901,13 @@ export class ServerMatchHost {
   handleDeliveryAck = async (
     playerId: string,
     deliverySequence: number,
+    streamGeneration?: string,
   ): Promise<void> => {
+    if (
+      streamGeneration !== this.viewerHead(playerId)?.streamGeneration ||
+      deliverySequence >= this.deliveryCursors.issued(playerId)
+    )
+      return;
     const wasIsolated = this.deliveryCursors.isIsolated(playerId);
     this.deliveryCursors.acknowledge(playerId, deliverySequence);
     if (hasViewerDeliveryAcknowledgementStore(this.store)) {
@@ -1788,6 +1938,7 @@ export class ServerMatchHost {
         this.matchId,
         deliverySequence,
         this.socketReaderMaxVersions.get(attached.socket),
+        streamGeneration,
       );
     }
   };

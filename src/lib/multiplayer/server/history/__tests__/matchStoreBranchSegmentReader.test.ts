@@ -468,6 +468,7 @@ describe('a rewind preview over a real match', () => {
           audience,
         }),
         readOutcomeId: async () => null,
+        isMatchCompleted: async () => false,
       },
       {
         actorId: 'gm-1',

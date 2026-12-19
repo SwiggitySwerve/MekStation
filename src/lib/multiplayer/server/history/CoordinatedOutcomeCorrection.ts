@@ -30,7 +30,10 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 import { validateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmInterventionAuthority';
 
+import { readDeliveredOutcomeReceipt } from './CombatOutcomeDelivery';
 import { matchStreamRef } from './GmCombatRewindPreview';
+
+export { readDeliveredOutcomeReceipt } from './CombatOutcomeDelivery';
 
 export const COORDINATED_OUTCOME_CORRECTION_KIND =
   'CoordinatedOutcomeCorrection' as const;
@@ -134,35 +137,6 @@ function refuse(
   detail: string,
 ): CoordinatedOutcomeCorrectionResult {
   return Object.freeze({ kind: 'refused', reason, detail });
-}
-
-/**
- * Highest inbox receipt for this outcome, or null when no campaign has
- * taken delivery. WHAT: version plus the persisted command_digest.
- * WHY: presence is the 13.4 fact, the number is the next-command
- * discriminator, and commandDigest is the binding expectedDigest must
- * name so a caller cannot advertise a digest it did not observe.
- */
-export function readDeliveredOutcomeReceipt(
-  db: Database.Database,
-  outcomeId: string,
-): {
-  readonly outcomeVersion: number;
-  readonly commandDigest: string;
-} | null {
-  const row = db
-    .prepare(
-      `SELECT outcome_version AS outcomeVersion,
-              command_digest AS commandDigest
-         FROM campaign_combat_outcome_inbox
-        WHERE outcome_id = ?
-        ORDER BY outcome_version DESC
-        LIMIT 1`,
-    )
-    .get(outcomeId) as
-    | { readonly outcomeVersion: number; readonly commandDigest: string }
-    | undefined;
-  return row === undefined ? null : row;
 }
 
 /**
