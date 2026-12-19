@@ -57,10 +57,12 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   await retry.click();
   await expect(painted).toHaveCount(1, { timeout: 15_000 });
   await page.getByRole('button', { name: '3D models', exact: true }).click();
+  // next/image rewrites `src` to an absolute URL after mount when the image
+  // has an error handler, so match the path rather than a prefix.
   await expect(
     page
       .getByRole('region', { name: 'Miniature catalog' })
-      .locator('img[src^="/miniatures"]'),
+      .locator('img[src*="/miniatures/"]'),
   ).toHaveCount(12);
   expect([...files]).toEqual(['/miniatures/atlas-r3.studio.glb']);
   await expect(
@@ -456,7 +458,11 @@ async function checkDraftMarks(page: Page, facing: number) {
     const chips = [
       ...board.querySelectorAll('[data-testid^="hex-movement-badge-"]'),
     ];
-    const price = badge.querySelector('rect')!.getBoundingClientRect();
+    // With the same mode and cost beside a direct Lock In, the destination
+    // keeps only its heading arrow; otherwise the price plate is painted.
+    const price = (
+      badge.querySelector('rect') ?? badge.querySelector('[data-route-facing]')!
+    ).getBoundingClientRect();
     const pivots = [
       ...board.querySelectorAll('[data-pivot-facing-change] rect'),
     ];
@@ -633,7 +639,16 @@ async function checkOrbitRouteTotal(page: Page, info: TestInfo) {
   const tabletopTotal = page.getByTestId('waypoint-route-total');
   const label = await tabletopTotal.getAttribute('aria-label');
   expect(label).toMatch(/^Run total \d+ MP, facing \w+$/);
+  // A drafted route flows in Orbit, so the view draws every frame. Under
+  // software WebGL that starves screenshots and clicks. With reduced motion
+  // the route is drawn once, as in battle-view-3d.spec.ts. The draft stays
+  // for the rest of the test, so the setting does too.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterOrbit(page);
+  await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
+    'data-reduced-motion',
+    'true',
+  );
   const status = page.getByTestId('battle-view-3d-route-total');
   await expect(status).toHaveText(label!);
   await expect(status).toBeInViewport({ ratio: 1 });
