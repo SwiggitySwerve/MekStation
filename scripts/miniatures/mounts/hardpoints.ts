@@ -1,0 +1,225 @@
+/**
+ * Generate per-chassis hardpoint tables for prepared weapon-mount bodies from
+ * `bodies/*.json` and the reviewed `seatSections.json` map. Changes no recipe,
+ * approval or digest.
+ *
+ *   hardpoints.ts          write `preparedHardpoints.json`
+ *   hardpoints.ts --check  verify `preparedHardpoints.json` is up to date
+ *
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import {
+  ChassisSource,
+  HardpointAnchorKind,
+  HardpointFacing,
+  hardpointTableErrors,
+  type IChassisHardpointTable,
+  type IHardpoint,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  SECTION_TREE,
+  SectionId,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
+import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
+import { readBodyRecipes } from './bodies';
+import { MountFacing, type IMountRecipe } from './contract';
+
+export const SEAT_SECTIONS_FILE = join(__dirname, 'seatSections.json');
+export const PREPARED_HARDPOINTS_FILE = join(
+  __dirname,
+  '../../../src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json',
+);
+
+export type SeatSectionMap = Readonly<
+  Record<string, Readonly<Record<string, string>>>
+>;
+
+const VALID_SECTIONS: ReadonlySet<string> = new Set(Object.values(SectionId));
+
+export function readSeatSections(file = SEAT_SECTIONS_FILE): SeatSectionMap {
+  return JSON.parse(readFileSync(file, 'utf8')) as SeatSectionMap;
+}
+
+function hasActuator(
+  slots: readonly (string | null)[] | undefined,
+  actuator: string,
+): boolean {
+  return Boolean(slots?.some((slot) => slot === actuator));
+}
+
+/** Physically present sections for a prepared biped body, in canonical order,
+ * derived from the canonical reference unit's arm actuators. */
+function physicalSectionsForBody(recipe: IMountRecipe): SectionId[] {
+  const service = getNodeCanonicalUnitService();
+  const unit = service.getByIdSync(recipe.body.referenceId, {
+    family: 'battlemechs',
+    strict: true,
+  });
+  const absent = new Set<SectionId>();
+  if (unit && isMechUnit(unit) && unit.criticalSlots) {
+    const slots = unit.criticalSlots as Readonly<
+      Record<string, readonly (string | null)[] | undefined>
+    >;
+    if (!hasActuator(slots.LEFT_ARM, 'Lower Arm Actuator'))
+      absent.add(SectionId.LEFT_FOREARM);
+    if (!hasActuator(slots.LEFT_ARM, 'Hand Actuator'))
+      absent.add(SectionId.LEFT_HAND);
+    if (!hasActuator(slots.RIGHT_ARM, 'Lower Arm Actuator'))
+      absent.add(SectionId.RIGHT_FOREARM);
+    if (!hasActuator(slots.RIGHT_ARM, 'Hand Actuator'))
+      absent.add(SectionId.RIGHT_HAND);
+  }
+  return SECTION_TREE.map((node) => node.id).filter((id) => !absent.has(id));
+}
+
+function mapFacing(facing: MountFacing): HardpointFacing {
+  return facing === MountFacing.Rear
+    ? HardpointFacing.REAR
+    : HardpointFacing.FRONT;
+}
+
+/** Build validated `IChassisHardpointTable` records for every prepared body
+ * recipe. Throws with body and seat names if any seat lacks a valid section. */
+export function buildPreparedHardpointTables(
+  recipes: readonly IMountRecipe[],
+  seatSections: SeatSectionMap,
+): IChassisHardpointTable[] {
+  const recipeById = new Map(recipes.map((r) => [r.body.id, r]));
+  for (const bodyId of Object.keys(seatSections)) {
+    const recipe = recipeById.get(bodyId);
+    if (!recipe)
+      throw Error(
+        `seatSections.json names unknown body "${bodyId}" (no matching recipe)`,
+      );
+    const knownSeats = new Set(recipe.seats.map((s) => s.id));
+    for (const seatId of Object.keys(seatSections[bodyId])) {
+      if (!knownSeats.has(seatId))
+        throw Error(
+          `seatSections.json names unknown seat "${seatId}" on body "${bodyId}"`,
+        );
+    }
+  }
+
+  const tables: IChassisHardpointTable[] = [];
+  for (const recipe of recipes) {
+    const bodyId = recipe.body.id;
+    const sectionMap = seatSections[bodyId];
+    if (!sectionMap)
+      throw Error(
+        `Missing seatSections.json entry for body "${bodyId}" (first seat: "${recipe.seats[0]?.id ?? 'none'}")`,
+      );
+    const hardpoints: IHardpoint[] = recipe.seats.map((seat) => {
+      const rawSection = sectionMap[seat.id];
+      if (!rawSection)
+        throw Error(
+          `Missing section mapping for body "${bodyId}" seat "${seat.id}" in seatSections.json`,
+        );
+      if (!VALID_SECTIONS.has(rawSection))
+        throw Error(
+          `Invalid section "${rawSection}" for body "${bodyId}" seat "${seat.id}"`,
+        );
+      const location = mapMechLocation(seat.location);
+      if (!location)
+        throw Error(
+          `Unknown location "${seat.location}" for body "${bodyId}" seat "${seat.id}"`,
+        );
+      return {
+        id: seat.id,
+        section: rawSection as SectionId,
+        location,
+        facing: mapFacing(seat.facing),
+        group: seat.parent,
+        anchor: {
+          kind: HardpointAnchorKind.SEAT,
+          seatId: seat.id,
+          rest: seat.rest,
+        },
+        allowed: [...seat.allowed],
+      };
+    });
+
+    const table: IChassisHardpointTable = {
+      version: 1,
+      chassisId: bodyId,
+      source: ChassisSource.PREPARED_BODY,
+      configuration: MechConfiguration.BIPED,
+      sections: physicalSectionsForBody(recipe),
+      joints: [],
+      hardpoints,
+    };
+    const errors = hardpointTableErrors(table);
+    if (errors.length)
+      throw Error(
+        `Generated hardpoint table for "${bodyId}" is invalid:\n` +
+          errors.join('\n'),
+      );
+    tables.push(table);
+  }
+  return tables;
+}
+
+export function serializeHardpointTables(
+  tables: readonly IChassisHardpointTable[],
+): string {
+  return JSON.stringify(tables, null, 2) + '\n';
+}
+
+export function checkPreparedHardpoints(
+  outputFile = PREPARED_HARDPOINTS_FILE,
+  recipes: readonly IMountRecipe[] = readBodyRecipes(),
+  seatSections: SeatSectionMap = readSeatSections(),
+): {
+  readonly tables: readonly IChassisHardpointTable[];
+  readonly expected: string;
+  readonly upToDate: boolean;
+} {
+  const tables = buildPreparedHardpointTables(recipes, seatSections);
+  const expected = serializeHardpointTables(tables);
+  const actual = existsSync(outputFile)
+    ? readFileSync(outputFile, 'utf8')
+    : undefined;
+  return { tables, expected, upToDate: actual === expected };
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: {
+      check: { type: 'boolean', default: false },
+    },
+  });
+  const result = checkPreparedHardpoints();
+  if (values.check) {
+    if (!result.upToDate)
+      throw Error(
+        `Prepared hardpoint tables are out of date at ${PREPARED_HARDPOINTS_FILE}. Run \`npm run miniatures:hardpoints\`.`,
+      );
+    process.stdout.write(
+      `Verified ${result.tables.length} prepared hardpoint tables in ${PREPARED_HARDPOINTS_FILE}.\n`,
+    );
+    return;
+  }
+  mkdirSync(dirname(PREPARED_HARDPOINTS_FILE), { recursive: true });
+  writeFileSync(PREPARED_HARDPOINTS_FILE, result.expected, 'utf8');
+  process.stdout.write(
+    `Wrote ${result.tables.length} prepared hardpoint tables to ${PREPARED_HARDPOINTS_FILE}.\n`,
+  );
+}
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(
+      String(error instanceof Error ? error.stack : error) + '\n',
+    );
+    process.exitCode = 1;
+  }
+}

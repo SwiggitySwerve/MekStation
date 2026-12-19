@@ -47,9 +47,13 @@ const GALLERY = [
   { referenceId: 'bravo-b2', models: ['bravo-b2'] },
 ];
 const MOUNTS = [
-  { id: 'trial-alpha-x', baseId: 'alpha-a1-pose' },
-  { id: 'trial-alpha-y', baseId: 'alpha-a1-pose' },
-  { id: 'trial-bravo-z', baseId: 'bravo-b2' },
+  { id: 'trial-alpha-x', baseId: 'alpha-a1-pose', bodyId: 'trial-alpha-bare' },
+  { id: 'trial-alpha-y', baseId: 'alpha-a1-pose', bodyId: 'trial-alpha-bare' },
+  { id: 'trial-bravo-z', baseId: 'bravo-b2', bodyId: 'trial-bravo-bare' },
+];
+const MOUNT_BODIES = [
+  { id: 'trial-alpha-bare', baseId: 'alpha-a1-pose' },
+  { id: 'trial-bravo-bare', baseId: 'bravo-b2' },
 ];
 
 /** Every file of the made-up pack, keyed by its path under `public/`. */
@@ -248,5 +252,151 @@ export function makeFixture(): IFixture {
     dest: join(root, 'dest'),
     files: [...files].map(([path, data]) => ({ path, data })),
     bundles: contractBundles(files),
+  };
+}
+
+/** A version 2 fixture whose mounts assemble from shared prepared bodies and
+ * piece libraries instead of baked mount GLB pairs. */
+export function makeV2Fixture(): IFixture {
+  const root = mkdtempSync(join(tmpdir(), 'minis-fetch-v2-'));
+  const files = new Map<string, Buffer>();
+  let size = 40;
+  const add = (path: string) => files.set(path, content(path, (size += 7)));
+  for (const body of GALLERY)
+    for (const id of body.models)
+      for (const kind of ['board.glb', 'studio.glb', 'webp'])
+        add(`miniatures/${id}.${kind}`);
+  for (const body of MOUNT_BODIES)
+    for (const kind of [
+      'board.glb',
+      'studio.glb',
+      'board.pieces.bin',
+      'studio.pieces.bin',
+    ])
+      add(`miniature-mounts/${body.id}.${kind}`);
+  for (const mount of MOUNTS) add(`miniature-mounts/${mount.id}.webp`);
+
+  const file = (path: string) => digest(files.get(path)!);
+  const gallery = {
+    version: 1,
+    sources: {},
+    bodies: GALLERY.map((body) => ({
+      referenceId: body.referenceId,
+      chassis: body.referenceId,
+      tonnage: 20,
+      variantIds: [body.referenceId],
+      defaultModel: body.models[0],
+      models: body.models.map((id) => ({
+        id,
+        name: id,
+        source: id,
+        original: `${id}.stl`,
+        sourceHash: sha(Buffer.from(id)),
+        board: { ...file(`miniatures/${id}.board.glb`), triangles: 10 },
+        studio: { ...file(`miniatures/${id}.studio.glb`), triangles: 20 },
+        thumbnail: file(`miniatures/${id}.webp`),
+      })),
+    })),
+  };
+  const mounts = {
+    version: 2,
+    mountBodies: MOUNT_BODIES.map((body) => ({
+      id: body.id,
+      baseId: body.baseId,
+      board: {
+        ...file(`miniature-mounts/${body.id}.board.glb`),
+        surfaceHash: sha(Buffer.from('bare-board ' + body.id)),
+      },
+      studio: {
+        ...file(`miniature-mounts/${body.id}.studio.glb`),
+        surfaceHash: sha(Buffer.from('bare-studio ' + body.id)),
+      },
+      boardPieces: file(`miniature-mounts/${body.id}.board.pieces.bin`),
+      studioPieces: file(`miniature-mounts/${body.id}.studio.pieces.bin`),
+    })),
+    models: MOUNTS.map((mount) => ({
+      id: mount.id,
+      name: mount.id,
+      source: mount.id,
+      original: `${mount.id}.stl`,
+      sourceHash: sha(Buffer.from(mount.id)),
+      mountTrial: {
+        stockId: mount.id,
+        baseId: mount.baseId,
+        rosterHash: sha(Buffer.from('roster ' + mount.id)),
+        surfaceHashes: {
+          board: sha(Buffer.from('board ' + mount.id)),
+          studio: sha(Buffer.from('studio ' + mount.id)),
+        },
+        parts: {
+          body: mount.bodyId,
+          pieces: [`right-arm|laser.s2@1`],
+        },
+      },
+      // Virtual digests of the assembled mount GLBs (not separate files).
+      board: {
+        sha256: sha(Buffer.from('virtual-board ' + mount.id)),
+        bytes: 120,
+        triangles: 10,
+      },
+      studio: {
+        sha256: sha(Buffer.from('virtual-studio ' + mount.id)),
+        bytes: 240,
+        triangles: 20,
+      },
+      thumbnail: file(`miniature-mounts/${mount.id}.webp`),
+    })),
+  };
+  const manifestRoot = join(root, 'public');
+  mkdirSync(join(manifestRoot, 'miniatures'), { recursive: true });
+  mkdirSync(join(manifestRoot, 'miniature-mounts'), { recursive: true });
+  writeFileSync(
+    join(manifestRoot, 'miniatures', 'manifest.json'),
+    JSON.stringify(gallery),
+  );
+  writeFileSync(
+    join(manifestRoot, 'miniature-mounts', 'manifest.json'),
+    JSON.stringify(mounts),
+  );
+
+  const pick = (paths: string[]) =>
+    paths.map((path) => ({ path, data: files.get(path)! }));
+  const bundles: IFixtureBundle[] = GALLERY.map((body) => ({
+    name: `gallery.${body.referenceId}.bin.br`,
+    key: { referenceId: body.referenceId },
+    files: pick(
+      body.models.flatMap((id) => [
+        `miniatures/${id}.board.glb`,
+        `miniatures/${id}.studio.glb`,
+      ]),
+    ),
+  }));
+  for (const body of MOUNT_BODIES)
+    bundles.push({
+      name: `mounts.${body.baseId}.bin.br`,
+      key: { baseId: body.baseId },
+      files: pick([
+        `miniature-mounts/${body.id}.board.glb`,
+        `miniature-mounts/${body.id}.studio.glb`,
+        `miniature-mounts/${body.id}.board.pieces.bin`,
+        `miniature-mounts/${body.id}.studio.pieces.bin`,
+      ]),
+    });
+  bundles.push({
+    name: 'thumbnails.bin.br',
+    key: {},
+    files: pick([
+      ...GALLERY.flatMap((b) => b.models.map((id) => `miniatures/${id}.webp`)),
+      ...MOUNTS.map((m) => `miniature-mounts/${m.id}.webp`),
+    ]),
+  });
+
+  return {
+    root,
+    manifestRoot,
+    pack: join(root, 'pack'),
+    dest: join(root, 'dest'),
+    files: [...files].map(([path, data]) => ({ path, data })),
+    bundles,
   };
 }

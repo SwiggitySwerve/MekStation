@@ -1,0 +1,921 @@
+[
+  {
+    "version": 1,
+    "chassisId": "panther-alley-cat-1",
+    "source": "prepared-body",
+    "configuration": "Biped",
+    "sections": [
+      "pelvis",
+      "center-torso",
+      "head",
+      "left-torso",
+      "right-torso",
+      "left-shoulder",
+      "left-upper-arm",
+      "left-forearm",
+      "left-hand",
+      "right-shoulder",
+      "right-upper-arm",
+      "right-forearm",
+      "right-hand",
+      "left-hip",
+      "left-thigh",
+      "left-shin",
+      "left-foot",
+      "right-hip",
+      "right-thigh",
+      "right-shin",
+      "right-foot"
+    ],
+    "joints": [],
+    "hardpoints": [
+      {
+        "id": "right-forearm",
+        "section": "right-forearm",
+        "location": "Right Arm",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-forearm",
+          "rest": {
+            "origin": [
+              16.4760330093565,
+              3.303071056768367,
+              32.22722542984064
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 1.730180077354859
+          }
+        },
+        "allowed": [
+          "forearm-bed-ppc",
+          "forearm-bed-plasma"
+        ]
+      },
+      {
+        "id": "right-forearm-turned",
+        "section": "right-forearm",
+        "location": "Right Arm",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-forearm-turned",
+          "rest": {
+            "origin": [
+              16.4760330093565,
+              3.303071056768367,
+              32.22722542984064
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 1.730180077354859
+          }
+        },
+        "allowed": [
+          "forearm-bed-laser-turned",
+          "forearm-bed-laser-er-turned"
+        ]
+      },
+      {
+        "id": "centre-face",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "centre-face",
+          "rest": {
+            "origin": [
+              0.03932227448533965,
+              4.259913069244918,
+              34.36373567687732
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 1.3107424828445902
+          }
+        },
+        "allowed": [
+          "centre-blank",
+          "centre-srm4x2-face",
+          "centre-streak4-face",
+          "centre-streak4x2-plate",
+          "centre-mrm10-face",
+          "centre-laser-plate",
+          "centre-pulse-streak-plate"
+        ]
+      },
+      {
+        "id": "left-chest",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-chest",
+          "rest": {
+            "origin": [
+              -4.246805644416472,
+              5.439581303805049,
+              38.68918587026447
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 0.7864454897067541
+          }
+        },
+        "allowed": [
+          "left-chest-pod-srm4",
+          "left-chest-pod-mrm10",
+          "left-chest-pair"
+        ]
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "chassisId": "wasp-wsp-1l",
+    "source": "prepared-body",
+    "configuration": "Biped",
+    "sections": [
+      "pelvis",
+      "center-torso",
+      "head",
+      "left-torso",
+      "right-torso",
+      "left-shoulder",
+      "left-upper-arm",
+      "left-forearm",
+      "left-hand",
+      "right-shoulder",
+      "right-upper-arm",
+      "right-forearm",
+      "right-hand",
+      "left-hip",
+      "left-thigh",
+      "left-shin",
+      "left-foot",
+      "right-hip",
+      "right-thigh",
+      "right-shin",
+      "right-foot"
+    ],
+    "joints": [],
+    "hardpoints": [
+      {
+        "id": "right-elbow",
+        "section": "right-forearm",
+        "location": "Right Arm",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-elbow",
+          "rest": {
+            "origin": [
+              13.206910637865178,
+              2.394305662355073,
+              29.227245499575073
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              -0.24192189559966773,
+              0,
+              0.9702957262759965
+            ],
+            "scale": 1.6292127923725628
+          }
+        },
+        "allowed": [
+          "laser.s2",
+          "pulse.s2",
+          "missile.srm.s1.r4",
+          "twin-yoke",
+          "laser.er.s2",
+          "ppc.light.s1",
+          "twin-cradle",
+          "laser.er.s3"
+        ]
+      },
+      {
+        "id": "right-chest",
+        "section": "right-torso",
+        "location": "Right Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-chest",
+          "rest": {
+            "origin": [
+              5.32697306838196,
+              4.419462599487499,
+              36.05565927477801
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 0.9087242666619872
+          }
+        },
+        "allowed": [
+          "rchest-sink-rl10",
+          "rchest-sink-mrm10",
+          "rchest-sink-srm2",
+          "rchest-sink-mml3",
+          "rchest-twin-sunk"
+        ]
+      },
+      {
+        "id": "left-chest",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-chest",
+          "rest": {
+            "origin": [
+              -3.7602695982378975,
+              4.9387336090086364,
+              36.315294779538576
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 0.9087242666619872
+          }
+        },
+        "allowed": [
+          "lchest-flamer-sunk",
+          "lchest-twin-sunk",
+          "lchest-er-sunk",
+          "mg-jacket-short",
+          "pod-bed-deep"
+        ]
+      },
+      {
+        "id": "left-shin",
+        "section": "left-shin",
+        "location": "Left Leg",
+        "facing": "front",
+        "group": "lower",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-shin",
+          "rest": {
+            "origin": [
+              -7.524984417266154,
+              3.6405560852057945,
+              10.741197560622647
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              -1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.9736331428521292
+          }
+        },
+        "allowed": [
+          "shin-rack",
+          "shin-srm",
+          "shin-flamer",
+          "shin-laser",
+          "shin-twin",
+          "shin-twin-pulse",
+          "shin-thunder"
+        ]
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "chassisId": "catapult-cplt-c1",
+    "source": "prepared-body",
+    "configuration": "Biped",
+    "sections": [
+      "pelvis",
+      "center-torso",
+      "head",
+      "left-torso",
+      "right-torso",
+      "left-shoulder",
+      "left-upper-arm",
+      "right-shoulder",
+      "right-upper-arm",
+      "left-hip",
+      "left-thigh",
+      "left-shin",
+      "left-foot",
+      "right-hip",
+      "right-thigh",
+      "right-shin",
+      "right-foot"
+    ],
+    "joints": [],
+    "hardpoints": [
+      {
+        "id": "left-pod",
+        "section": "left-upper-arm",
+        "location": "Left Arm",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-pod",
+          "rest": {
+            "origin": [
+              -15.911470376201885,
+              7.542277184571288,
+              36.88472486117855
+            ],
+            "forward": [
+              0,
+              0.9721249238675687,
+              0.2344634990685624
+            ],
+            "up": [
+              0,
+              -0.2344634990685624,
+              0.9721249238675687
+            ],
+            "scale": 0.9944668985126178
+          }
+        },
+        "allowed": [
+          "lrm15-face",
+          "srm6-split-face"
+        ]
+      },
+      {
+        "id": "right-pod",
+        "section": "right-upper-arm",
+        "location": "Right Arm",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-pod",
+          "rest": {
+            "origin": [
+              15.911470376201885,
+              7.542277184571288,
+              36.88472486117855
+            ],
+            "forward": [
+              0,
+              0.9721249238675687,
+              0.2344634990685624
+            ],
+            "up": [
+              0,
+              -0.2344634990685624,
+              0.9721249238675687
+            ],
+            "scale": 0.9944668985126178
+          }
+        },
+        "allowed": [
+          "lrm15-face",
+          "srm6-split-face"
+        ]
+      },
+      {
+        "id": "left-torso-laser",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-torso-laser",
+          "rest": {
+            "origin": [
+              -5.56901463167066,
+              13.341013669798363,
+              27.403477450759247
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s2",
+          "laser.er.s1"
+        ]
+      },
+      {
+        "id": "right-torso-laser",
+        "section": "right-torso",
+        "location": "Right Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-torso-laser",
+          "rest": {
+            "origin": [
+              5.56901463167066,
+              13.341013669798363,
+              27.403477450759247
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s2",
+          "laser.er.s1"
+        ]
+      },
+      {
+        "id": "center-torso-left-laser",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "center-torso-left-laser",
+          "rest": {
+            "origin": [
+              -3.0828473853891154,
+              17.816114713105144,
+              25.41454365373401
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      },
+      {
+        "id": "center-torso-right-laser",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "center-torso-right-laser",
+          "rest": {
+            "origin": [
+              3.0828473853891154,
+              17.816114713105144,
+              25.41454365373401
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      },
+      {
+        "id": "left-torso-lower-laser",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-torso-lower-laser",
+          "rest": {
+            "origin": [
+              -5.56901463167066,
+              12.346546771285745,
+              25.016756894328967
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s1"
+        ]
+      },
+      {
+        "id": "right-torso-lower-laser",
+        "section": "right-torso",
+        "location": "Right Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-torso-lower-laser",
+          "rest": {
+            "origin": [
+              5.56901463167066,
+              12.346546771285745,
+              25.016756894328967
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s1"
+        ]
+      },
+      {
+        "id": "center-torso-housings",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "center-torso-housings",
+          "rest": {
+            "origin": [
+              0,
+              17.816114713105144,
+              25.41454365373401
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 0.7160161669290848
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "chassisId": "catapult-cplt-c3",
+    "source": "prepared-body",
+    "configuration": "Biped",
+    "sections": [
+      "pelvis",
+      "center-torso",
+      "head",
+      "left-torso",
+      "right-torso",
+      "left-shoulder",
+      "left-upper-arm",
+      "right-shoulder",
+      "right-upper-arm",
+      "left-hip",
+      "left-thigh",
+      "left-shin",
+      "left-foot",
+      "right-hip",
+      "right-thigh",
+      "right-shin",
+      "right-foot"
+    ],
+    "joints": [],
+    "hardpoints": [
+      {
+        "id": "left-torso-laser",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-torso-laser",
+          "rest": {
+            "origin": [
+              -5.65286648498116,
+              13.43163356555464,
+              27.744042339696936
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7267971194975777
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      },
+      {
+        "id": "right-torso-laser",
+        "section": "right-torso",
+        "location": "Right Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-torso-laser",
+          "rest": {
+            "origin": [
+              5.65286648498116,
+              13.43163356555464,
+              27.744042339696936
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7267971194975777
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      },
+      {
+        "id": "center-torso-left-laser",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "center-torso-left-laser",
+          "rest": {
+            "origin": [
+              -3.129265375614571,
+              17.9741155624145,
+              25.725161452203665
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7267971194975777
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      },
+      {
+        "id": "center-torso-right-laser",
+        "section": "center-torso",
+        "location": "Center Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "center-torso-right-laser",
+          "rest": {
+            "origin": [
+              3.129265375614571,
+              17.9741155624145,
+              25.725161452203665
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              1,
+              0,
+              6.123233995736766e-17
+            ],
+            "scale": 0.7267971194975777
+          }
+        },
+        "allowed": [
+          "laser.er.s2"
+        ]
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "chassisId": "catapult-cplt-k3",
+    "source": "prepared-body",
+    "configuration": "Biped",
+    "sections": [
+      "pelvis",
+      "center-torso",
+      "head",
+      "left-torso",
+      "right-torso",
+      "left-shoulder",
+      "left-upper-arm",
+      "right-shoulder",
+      "right-upper-arm",
+      "left-hip",
+      "left-thigh",
+      "left-shin",
+      "left-foot",
+      "right-hip",
+      "right-thigh",
+      "right-shin",
+      "right-foot"
+    ],
+    "joints": [],
+    "hardpoints": [
+      {
+        "id": "left-torso-mg",
+        "section": "left-torso",
+        "location": "Left Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "left-torso-mg",
+          "rest": {
+            "origin": [
+              -5.862258289538177,
+              6.8550735433900485,
+              27.071013273376177
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 1.028466366585645
+          }
+        },
+        "allowed": [
+          "machine-gun.s1"
+        ]
+      },
+      {
+        "id": "right-torso-mg",
+        "section": "right-torso",
+        "location": "Right Torso",
+        "facing": "front",
+        "group": "upper",
+        "anchor": {
+          "kind": "seat",
+          "seatId": "right-torso-mg",
+          "rest": {
+            "origin": [
+              5.656565016221048,
+              6.957920180048613,
+              27.071013273376177
+            ],
+            "forward": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "scale": 1.028466366585645
+          }
+        },
+        "allowed": [
+          "machine-gun.s1"
+        ]
+      }
+    ]
+  }
+]

@@ -2,9 +2,11 @@
  * Shapes shared by `npm run miniatures:fetch`. The pin lives in
  * `config/miniature-packs.json`; the index is the pack's `index.json`.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import type {
   IMiniatureAsset,
+  IMountBodyFiles,
   IMountTrial,
 } from '@/components/gameplay/miniatureAssets/pack';
 
@@ -73,6 +75,8 @@ export interface IMountAsset extends IMiniatureAsset {
 export interface IPackManifests {
   readonly bodies: readonly IGalleryBody[];
   readonly mounts: readonly IMountAsset[];
+  /** Prepared body GLBs and piece libraries for manifest v2 assembled mounts. */
+  readonly mountBodies: readonly IMountBodyFiles[];
 }
 
 /** No bodies and no thumbnails means everything. */

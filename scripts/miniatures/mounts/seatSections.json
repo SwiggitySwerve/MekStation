@@ -1,0 +1,35 @@
+{
+  "panther-alley-cat-1": {
+    "right-forearm": "right-forearm",
+    "right-forearm-turned": "right-forearm",
+    "centre-face": "center-torso",
+    "left-chest": "left-torso"
+  },
+  "wasp-wsp-1l": {
+    "right-elbow": "right-forearm",
+    "right-chest": "right-torso",
+    "left-chest": "left-torso",
+    "left-shin": "left-shin"
+  },
+  "catapult-cplt-c1": {
+    "left-pod": "left-upper-arm",
+    "right-pod": "right-upper-arm",
+    "left-torso-laser": "left-torso",
+    "right-torso-laser": "right-torso",
+    "center-torso-left-laser": "center-torso",
+    "center-torso-right-laser": "center-torso",
+    "left-torso-lower-laser": "left-torso",
+    "right-torso-lower-laser": "right-torso",
+    "center-torso-housings": "center-torso"
+  },
+  "catapult-cplt-c3": {
+    "left-torso-laser": "left-torso",
+    "right-torso-laser": "right-torso",
+    "center-torso-left-laser": "center-torso",
+    "center-torso-right-laser": "center-torso"
+  },
+  "catapult-cplt-k3": {
+    "left-torso-mg": "left-torso",
+    "right-torso-mg": "right-torso"
+  }
+}

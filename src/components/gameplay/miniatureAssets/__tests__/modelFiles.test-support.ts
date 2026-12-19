@@ -6,47 +6,119 @@
  * MEKSTATION_REQUIRE_MODELS=1, which turns a missing file into a load error.
  *
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { IMiniatureAsset, MiniatureFile } from '../pack';
+import type {
+  IMiniatureAsset,
+  IMountBodyFiles,
+  MiniatureFile,
+  MountPartFile,
+} from '../pack';
 
-import { assetPath } from '../pack';
+import { assetPath, mountPartPath } from '../pack';
 
 const publicDir = join(__dirname, '../../../../../public');
 const kinds: readonly MiniatureFile[] = ['board', 'studio', 'thumbnail'];
+const bodyPartKinds: readonly MountPartFile[] = [
+  'board',
+  'studio',
+  'boardPieces',
+  'studioPieces',
+];
 
 function readJson(path: string): unknown {
   return JSON.parse(readFileSync(join(publicDir, path), 'utf8'));
 }
 
-/** Every asset both manifests describe, read from disk so module mocks of a
- * manifest never change the answer. */
-function describedAssets(): readonly IMiniatureAsset[] {
-  const gallery = readJson('miniatures/manifest.json') as {
+interface IDescribedFile {
+  readonly path: string;
+  readonly bytes: number;
+}
+
+/** Every file both manifests describe (gallery GLBs/WebPs, complete mount
+ * GLBs/WebPs, and for v2 assembled mounts, prepared body GLBs, piece libraries
+ * and thumbnails), read from disk so module mocks of a manifest never change
+ * the answer. */
+export function describedFilesForManifests(
+  gallery: {
     readonly bodies: readonly { readonly models: readonly IMiniatureAsset[] }[];
-  };
-  const mounts = readJson('miniature-mounts/manifest.json') as {
+  },
+  mounts: {
     readonly models: readonly IMiniatureAsset[];
-  };
-  return [...gallery.bodies.flatMap((b) => b.models), ...mounts.models];
+    readonly mountBodies?: readonly IMountBodyFiles[];
+  },
+): IDescribedFile[] {
+  const files: IDescribedFile[] = [];
+  for (const body of gallery.bodies)
+    for (const asset of body.models)
+      for (const kind of kinds)
+        files.push({
+          path: assetPath(asset, kind),
+          bytes: asset[kind].bytes,
+        });
+  const bodyById = new Map(
+    (mounts.mountBodies ?? []).map((b) => [b.id, b] as const),
+  );
+  const seenBodies = new Set<string>();
+  for (const asset of mounts.models) {
+    if (asset.mountTrial?.parts) {
+      files.push({
+        path: assetPath(asset, 'thumbnail'),
+        bytes: asset.thumbnail.bytes,
+      });
+      const bodyId = asset.mountTrial.parts.body;
+      if (!seenBodies.has(bodyId)) {
+        seenBodies.add(bodyId);
+        const body = bodyById.get(bodyId);
+        if (!body) {
+          files.push({
+            path: mountPartPath(bodyId, 'board'),
+            bytes: -1,
+          });
+        } else {
+          for (const kind of bodyPartKinds)
+            files.push({
+              path: mountPartPath(body.id, kind),
+              bytes: body[kind].bytes,
+            });
+        }
+      }
+    } else {
+      for (const kind of kinds)
+        files.push({
+          path: assetPath(asset, kind),
+          bytes: asset[kind].bytes,
+        });
+    }
+  }
+  return files;
 }
 
 /** The first described file that is absent or has another size, or
  * undefined when every one is installed. */
-function firstMissingFile(): string | undefined {
-  for (const asset of describedAssets())
-    for (const kind of kinds) {
-      const file = join(publicDir, assetPath(asset, kind));
-      let size: number | undefined;
-      try {
-        size = statSync(file).size;
-      } catch {
-        size = undefined;
-      }
-      if (size !== asset[kind].bytes) return 'public' + assetPath(asset, kind);
+export function firstMissingFile(
+  root = publicDir,
+  gallery = readJson('miniatures/manifest.json') as {
+    readonly bodies: readonly { readonly models: readonly IMiniatureAsset[] }[];
+  },
+  mounts = readJson('miniature-mounts/manifest.json') as {
+    readonly models: readonly IMiniatureAsset[];
+    readonly mountBodies?: readonly IMountBodyFiles[];
+  },
+): string | undefined {
+  for (const entry of describedFilesForManifests(gallery, mounts)) {
+    const file = join(root, entry.path);
+    let size: number | undefined;
+    try {
+      size = statSync(file).size;
+    } catch {
+      size = undefined;
     }
+    if (size !== entry.bytes) return 'public' + entry.path;
+  }
   return undefined;
 }
 

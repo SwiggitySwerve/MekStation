@@ -20,6 +20,7 @@ import {
 } from '../fetch/types';
 import {
   makeFixture,
+  makeV2Fixture,
   writePack,
   type IFixture,
   type IIndexShape,
@@ -551,4 +552,47 @@ it('stops with the file named when a present file cannot be checked', async () =
   );
   expect(reads).toEqual(['index.json']);
   expect(written(fixture)).toEqual([]);
+});
+
+describe('version 2 assembled pack fetch', () => {
+  it('installs body GLBs and piece libraries from a v2 pack and downloads nothing on the second run', async () => {
+    const fixture = makeV2Fixture();
+    writePack(fixture);
+    const first = await run(fixture);
+    expect(first.summary.ok).toBe(true);
+    expect(first.summary.failures).toEqual([]);
+    expect(written(fixture)).toEqual(allPaths(fixture));
+    expect(written(fixture)).toContain(
+      'miniature-mounts/trial-alpha-bare.board.pieces.bin',
+    );
+    expect(written(fixture)).toContain(
+      'miniature-mounts/trial-alpha-bare.studio.pieces.bin',
+    );
+    for (const file of fixture.files)
+      expect(
+        readFileSync(join(fixture.dest, file.path)).equals(file.data),
+      ).toBe(true);
+
+    const second = await run(fixture);
+    expect(second.summary.ok).toBe(true);
+    expect(second.summary.bundlesFetched).toBe(0);
+    expect(second.summary.filesWritten).toBe(0);
+    expect(second.summary.filesPresent).toBe(fixture.files.length);
+    expect(second.reads).toEqual(['index.json']);
+  });
+
+  it('rejects a v2 bundle containing an unknown member extension and writes nothing from it', async () => {
+    const fixture = makeV2Fixture();
+    writePack(fixture, {
+      index: (index) => {
+        index.mounts[0].files[0].path =
+          'miniature-mounts/trial-alpha-bare.board.pieces.evil';
+        return index;
+      },
+    });
+    const { summary } = await run(fixture);
+    expect(summary.ok).toBe(false);
+    expect(summary.failures.join('\n')).toMatch(/pieces\.evil/);
+    expect(written(fixture)).toEqual([]);
+  });
 });
