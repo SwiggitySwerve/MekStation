@@ -25,17 +25,35 @@ function refusedOption(
   return { ...base, available: false, blockedReason };
 }
 
+const HORIZONTAL_COVER_HEX_PATTERN =
+  /^Target behind .+ partial cover at \((-?\d+), (-?\d+)\)(?: \(\+1\))?$/;
+
+function withHorizontalCoverHex(expected: ICombatRangeHex): ICombatRangeHex {
+  if (!expected.targetPartialCover || !expected.targetCoverReason) {
+    return expected;
+  }
+  const match = HORIZONTAL_COVER_HEX_PATTERN.exec(expected.targetCoverReason);
+  if (!match) return expected;
+  return {
+    ...expected,
+    targetCoverHex: { q: Number(match[1]), r: Number(match[2]) },
+  };
+}
+
 /**
  * Keep the pre-P5 implementation intact. Two fixture volleys have different
- * trajectory rules and the live ECM suite now explains its refusal. Derive their
- * full expected records from the frozen results before consulting either
- * current implementation. Every other hex is compared verbatim.
+ * trajectory rules, the live ECM suite now explains its refusal, and
+ * horizontal partial cover now exposes its provider hex. Derive their full
+ * expected records from the frozen results before consulting either current
+ * implementation. Every other hex is compared verbatim.
  */
 export function referenceWithTrajectoryRules(
   input: ICombatProjectionInput,
 ): readonly ICombatRangeHex[] {
   return referenceDeriveCombatRangeHexes(input).map((frozen) => {
-    const expected = trajectoryExpectation(input, frozen);
+    const expected = withHorizontalCoverHex(
+      trajectoryExpectation(input, frozen),
+    );
     if (expected !== frozen) {
       // Check the uncached result independently of the cache hit/miss loops.
       expect(

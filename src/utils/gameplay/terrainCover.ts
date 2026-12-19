@@ -237,7 +237,7 @@ function horizontalCoverInfoFromLOS(
       ? 'building'
       : `elevation ${formatElevation(hex.elevation)}`;
   return {
-    providerHex: coord,
+    providerHex: { q: hex.coord.q + 0, r: hex.coord.r + 0 },
     terrain: building ? TerrainType.Building : undefined,
     coverLevel: CoverLevel.Partial,
     partialCover: true,

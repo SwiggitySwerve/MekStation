@@ -357,7 +357,10 @@ function buildCombatRangeHex(
     targetPartialCover: targetCoverState.targetCover.partialCover,
     targetCoverModifier: targetCoverState.targetCover.modifier,
     targetCoverReason: targetCoverState.targetCover.reason,
-    targetCoverHex: targetCoverState.targetCover.providerHex,
+    ...(targetCoverState.targetCover.partialCover &&
+    targetCoverState.targetCover.providerHex !== undefined
+      ? { targetCoverHex: targetCoverState.targetCover.providerHex }
+      : {}),
     targetHullDown: targetCoverState.targetHullDown,
     targetHullDownModifier: targetCoverState.targetHullDownModifier?.value,
     targetHullDownReason: targetCoverState.targetHullDownReason,
