@@ -13,6 +13,7 @@ import { battleRuleEnabled } from '@/lib/events/replay/RecordedBattleOpening';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
@@ -55,6 +56,18 @@ export function isMatchWireSealedDeclaration(
     typeof event.type === 'string' &&
     MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)
   );
+}
+
+/** The campaign opening assigns seats. Adapted profiles never grant access. */
+export function soloPlayerEvents(
+  session: Pick<IGameSession, 'units' | 'events'>,
+): readonly IGameEvent[] {
+  const playerIds = new Set(
+    session.units
+      .filter((unit) => unit.side === GameSide.Player)
+      .map((unit) => unit.id),
+  );
+  return filterSealedChoices(session, playerIds);
 }
 
 /** Filter declarations only. The source separately removes private dice,

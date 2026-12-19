@@ -39,14 +39,13 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
     mockPersistInteractiveLaunchRecoveryLog(session),
 }));
 
+import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 import {
   EncounterStatus,
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
-
-import { usePreBattleSkirmish } from '../usePreBattleSkirmish';
 
 function makeWeapon(id: string): IWeapon {
   return {

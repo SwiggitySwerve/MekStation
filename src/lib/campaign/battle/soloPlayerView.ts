@@ -13,8 +13,8 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
-import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
-import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
+import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { ICampaignBattle } from './campaignBattle';
@@ -50,12 +50,7 @@ function withoutDiceRecord(event: IGameEvent): IGameEvent {
 export function soloPlayerView(battle: ICampaignBattle): ISoloPlayerView {
   const { session, deployment } = battle;
   const { events, currentState } = session;
-  const player = new Set(
-    session.units
-      .filter((unit) => unit.side === GameSide.Player)
-      .map((unit) => unit.id),
-  );
-  const visible = filterSealedChoices(session, player).map(withoutDiceRecord);
+  const visible = soloPlayerEvents(session).map(withoutDiceRecord);
   // The event-log owner folds from the verified opening, keeps the gaps
   // and serves the opening without its seed.
   return {

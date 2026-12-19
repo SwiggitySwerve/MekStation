@@ -58,6 +58,10 @@ The physical subsystem also enforces rules that this file does not list, such as
 
 `InteractiveSession.phases.ts` owns the command boundary. Solo automation shares the campaign action resolver. The multiplayer host validates seats and owns dice, adjudication and audience filtering. An opposing order remains private until its applicable lock. Each physical window reveals only its own orders. Historical review may inspect an intermediate event without advancing the game.
 
+The campaign server filters orders by the player's side in the opening and folds the visible log before sending it. The board keeps that log with its state. If the log still contains a sealed enemy order, the board asks for a reload because removing the order locally could leave its effects in the state.
+
+A hosted player's broadcast can deliver a declaration after the lock that released it. Only mirror hydration applies `gameSessionBroadcast.ts` to preserve the visible lock and current phase. A gap in delivery also requires the seedless display mode. The board uses the hydrated session's own events. Authoritative replay and continuation use the original event fold.
+
 ## Movement and displacement
 
 [Movement consequences](../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) are selected by the same opening. The [movement rules](movement/README.md) explain legal transit, landing, moving footprints and the preview. A forced displacement uses the live board after earlier resolutions. A hosted preview is advisory and consumes no dice. A refusal due to a hidden occupant must not identify the unit.

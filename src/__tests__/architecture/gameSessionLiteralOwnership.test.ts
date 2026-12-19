@@ -68,7 +68,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
     kind: 'test-or-fixture',
     reason: 'Storybook fixture: a hand-built state with an empty log',
     shapes: [
-      "{id:'storybook-combat-session',createdAt:'2026-04-29T03:00:00.000Z',updatedAt:'2026-04-29T03:14:00.000Z',config:{mapRadius:5,turnLimit:12,victoryConditions:['destroy_opponent'],optionalRules:[],},units,events:[],currentState:{gameId:'storybook-combat-session',status:GameStatus.Active,turn:2,phase,activationIndex:0,initiativeWinner:GameSide.Player,firstMover:GameSide.Opponent,units:{atlas:createUnitState('atlas',GameSide.Player,{q:0,r:0},playerLockState,),hunchback:createUnitState('hunchback',GameSide.Opponent,{q:3,r:-1},LockState.Pending,),},turnEvents:[],},}",
+      "{id:'storybook-combat-session',createdAt:'2026-04-29T03:00:00.000Z',updatedAt:'2026-04-29T03:14:00.000Z',config:{mapRadius:5,turnLimit:12,victoryConditions:['destroy_opponent'],optionalRules:[],},units,events:[],currentState:{gameId:'storybook-combat-session',status:GameStatus.Active,turn:2,phase,activationIndex:0,initiativeWinner:GameSide.Player,firstMover:GameSide.Opponent,units:{atlas:createUnitState('atlas',GameSide.Player,{q:0,r:0},LockState.Planning,),hunchback:createUnitState('hunchback',GameSide.Opponent,phase===GamePhase.PhysicalAttack?{q:0,r:-1}:{q:3,r:-1},LockState.Pending,),},turnEvents:[],},}",
     ],
   },
   'src/pages/e2e/intel-tier-projection.tsx#buildSyntheticSession': {

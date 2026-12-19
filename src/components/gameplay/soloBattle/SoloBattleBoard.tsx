@@ -11,6 +11,7 @@ import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
+import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
 import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
@@ -126,17 +127,26 @@ function LiveCampaignBattle({
 }: ISoloBattleBoardProps) {
   const board = useArrivalScroll();
   const visible = useMemo(() => {
-    const { playerIds, tonnageByUnit } = projectSoloRoster(playerAdapted);
+    // The server already folded the visible log. Removing an order here
+    // would leave its effects in currentState, so refuse a mismatched view.
+    if (soloPlayerEvents(session).length !== session.events.length) return null;
+    const { tonnageByUnit } = projectSoloRoster(playerAdapted);
     const names = unitNames(session, tonnageByUnit);
     return {
       ...session,
-      events: publicEvents(session, playerIds),
       units: session.units.map((unit) => ({
         ...unit,
         name: names[unit.id] ?? unit.name,
       })),
     };
   }, [session, playerAdapted]);
+  if (!visible) {
+    return (
+      <p role="alert">
+        This battle view is out of sync. Reload to get the latest orders.
+      </p>
+    );
+  }
   return (
     <section
       ref={board}
