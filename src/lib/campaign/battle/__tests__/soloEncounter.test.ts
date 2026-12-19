@@ -20,6 +20,7 @@ import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { campaignActivation } from '../campaignAction';
 import {
@@ -53,10 +54,11 @@ function campaign(id: string) {
   return stored.record;
 }
 
-function firstShot(session: IGameSession, attackerId: string) {
+function shotOnTurn(session: IGameSession, attackerId: string, turn: number) {
   const fromPlayer = (type: GameEventType) =>
     session.events.find(
       (event) =>
+        event.turn === turn &&
         event.type === type &&
         (event.payload as IAttackDeclaredPayload).attackerId === attackerId,
     );
@@ -137,7 +139,11 @@ describe.each(['snapshot', 'journal'] as const)(
       };
       expect(session.events[0]).toMatchObject({
         type: GameEventType.GameCreated,
-        payload: { replayFidelityVersion: 3, config },
+        payload: {
+          replayFidelityVersion: 4,
+          turnSequence: 'alternating',
+          config,
+        },
       });
       expect(session.config).toMatchObject(config);
       expect(getEncounterService().getEncounter(encounterId)).toMatchObject({
@@ -169,7 +175,12 @@ describe.each(['snapshot', 'journal'] as const)(
         const action = chooseCampaignAction(live);
         const count = live.session.events.length;
         const expected = resolveCampaignAction(live, action);
-        if (
+        if (pendingInitiativeWinner(live.session) === GameSide.Opponent) {
+          expect(() => commitSoloAction(access, id, count, action)).toThrow(
+            'Only the initiative winner can choose the order',
+          );
+          live = stepSoloOpponent(access, id, count);
+        } else if (
           active &&
           live.session.currentState.units[active].side === GameSide.Opponent
         ) {
@@ -241,13 +252,20 @@ describe.each(['snapshot', 'journal'] as const)(
       expect(second.session.id).not.toBe(id);
       const reloaded = loadSoloBattle(access, id);
       expect(reloaded.session.config).toMatchObject(config);
-      const changed = firstShot(reloaded.session, player.id);
+      // The first two player volleys exercise both sides of the wound penalty.
+      // The initiative choice is its own command in the alternating sequence,
+      // so the seeded movement and first shot differ from six-phase battles.
+      const volleys = [
+        { turn: 2, roll: 9, target: 7, woundedHit: true },
+        { turn: 6, roll: 7, target: 6, woundedHit: false },
+      ];
       let replay = second;
       for (const command of final.commands) {
         replay = resolveCampaignAction(replay, command.action);
         if (
           replay.session.events.some(
             (event) =>
+              event.turn === volleys[1].turn &&
               event.type === GameEventType.AttackResolved &&
               (event.payload as IAttackResolvedPayload).attackerId ===
                 player.id,
@@ -255,26 +273,29 @@ describe.each(['snapshot', 'journal'] as const)(
         )
           break;
       }
-      const inherited = firstShot(replay.session, player.id);
-      expect(changed.declared.modifiers).not.toContainEqual(
-        expect.objectContaining({ name: 'Pilot Wounds' }),
-      );
-      expect(inherited.declared.modifiers).toContainEqual(
-        expect.objectContaining({ name: 'Pilot Wounds', value: 2 }),
-      );
-      expect(inherited.declared.toHitNumber).toBe(
-        changed.declared.toHitNumber + 2,
-      );
-      expect(inherited.resolved).toMatchObject({
-        roll: changed.resolved.roll,
-        toHitNumber: changed.resolved.toHitNumber + 2,
-        hit: false,
-      });
-      expect(changed.resolved).toMatchObject({
-        roll: 6,
-        toHitNumber: 6,
-        hit: true,
-      });
+      for (const { turn, roll, target, woundedHit } of volleys) {
+        const changed = shotOnTurn(reloaded.session, player.id, turn);
+        const inherited = shotOnTurn(replay.session, player.id, turn);
+        expect(changed.declared.modifiers).not.toContainEqual(
+          expect.objectContaining({ name: 'Pilot Wounds' }),
+        );
+        expect(inherited.declared.modifiers).toContainEqual(
+          expect.objectContaining({ name: 'Pilot Wounds', value: 2 }),
+        );
+        expect(changed.declared.toHitNumber).toBe(target);
+        expect(inherited.declared.toHitNumber).toBe(target + 2);
+        expect(changed.resolved).toMatchObject({
+          roll,
+          toHitNumber: target,
+          hit: true,
+        });
+        expect(inherited.resolved).toMatchObject({
+          weaponId: changed.resolved.weaponId,
+          roll,
+          toHitNumber: target + 2,
+          hit: woundedHit,
+        });
+      }
     }, 60000);
 
     it('rechecks the selection after asynchronous preparation and never links a stale or patched request', async () => {

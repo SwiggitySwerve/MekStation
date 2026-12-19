@@ -333,7 +333,8 @@ it('freezes the reviewed selection through creation, recovery and an authenticat
   expect(log[0]).toMatchObject({
     gameId: matchId,
     payload: {
-      replayFidelityVersion: 3,
+      replayFidelityVersion: 4,
+      turnSequence: 'alternating',
       config: {
         houseRules: recorded,
         optionalRules: request.config.optionalRules,
@@ -461,7 +462,11 @@ it('requires the GM and both players to review each change and retains both open
     const recorded = reviewHouseRules(gm.selection).recorded;
     const log = await store.getEvents(matchId);
     expect(log[0]).toMatchObject({
-      payload: { replayFidelityVersion: 3, config: { houseRules: recorded } },
+      payload: {
+        replayFidelityVersion: 4,
+        turnSequence: 'alternating',
+        config: { houseRules: recorded },
+      },
     });
     return { matchId, recorded, log, request };
   };

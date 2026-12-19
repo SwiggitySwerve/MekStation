@@ -37,6 +37,11 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { GameEventType } from '@/types/gameplay';
 import { advancePhase, rollInitiative } from '@/utils/gameplay/gameSessionCore';
+import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
+import {
+  chooseFirstMover,
+  pendingInitiativeWinner,
+} from '@/utils/gameplay/turnSequence';
 
 import { AT, type IHistoryStorePaths } from './historyStores';
 
@@ -100,16 +105,19 @@ export interface IRewoundStores {
   readonly cutEventCount: number;
 }
 
-/** Each command's events, as the live host batched them. */
+/** Version 4 rolls first, then records the winner's choice and enters Movement. */
 function commandBatches(events: readonly IGameEvent[]): IGameEvent[][] {
-  const batches: IGameEvent[][] = [];
-  for (const event of events) {
-    const startsCommand =
-      batches.length === 0 || event.type !== GameEventType.InitiativeOrderSet;
-    if (startsCommand) batches.push([event]);
-    else batches[batches.length - 1].push(event);
-  }
-  return batches;
+  const [roll, choice, advance] = events;
+  if (
+    events.length !== 3 ||
+    roll.type !== GameEventType.InitiativeRolled ||
+    choice.type !== GameEventType.InitiativeOrderSet ||
+    advance.type !== GameEventType.PhaseChanged
+  )
+    throw new Error(
+      'Expected a roll followed by a first-mover choice and phase change',
+    );
+  return [[roll], [choice, advance]];
 }
 
 /**
@@ -233,8 +241,14 @@ export async function buildRewoundStores(
       if (committed.kind !== 'committed')
         throw new Error(`${commandId}: ${JSON.stringify(committed)}`);
     };
-    const advance = (kept: readonly IGameEvent[]) =>
-      advancePhase(foldMatchSession(matchId, kept)).events as IGameEvent[];
+    const advance = (kept: readonly IGameEvent[]) => {
+      const session = foldMatchSession(matchId, kept);
+      const winner = pendingInitiativeWinner(session);
+      if (!winner) throw new Error('Expected a pending initiative choice');
+      return advancePhase(
+        chooseFirstMover(session, winner, opposingSide(winner)),
+      ).events as IGameEvent[];
+    };
 
     const result = await rewind(scenario.targetRevision);
     let cutEventCount = 0;
