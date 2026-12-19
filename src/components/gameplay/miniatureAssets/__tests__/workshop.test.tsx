@@ -1,5 +1,6 @@
 /**
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import {
   act,
@@ -333,7 +334,7 @@ it('applies and clears a mount from the keyboard and shows a switch-on design fo
   );
 });
 itWithModels(
-  'returns to the previewed mount when its card is chosen again after inspecting internals',
+  'keeps the artist mount while inspecting internals and exits inspection on reselect',
   async () => {
     const { container } = render(<MiniatureWorkshopPage entries={entries} />);
     const card = await findMountCard('PNT-9R', /^Preview Panther PNT-9R /);
@@ -344,7 +345,11 @@ itWithModels(
     await act(async () => fireEvent.click(card));
     expect(model()).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Internals' }));
-    expect(model()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Internals' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(model()).toBeTruthy();
     await act(async () => fireEvent.click(card));
     expect(model()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Internals' })).toHaveAttribute(
@@ -447,12 +452,13 @@ itWithModels(
     fireEvent.click(screen.getByRole('button', { name: 'Internals' }));
     expect(
       container.querySelector(
-        '[data-sculpt="candidate"][data-miniature-asset]',
+        '[data-sculpt="candidate"][data-miniature-asset="atlas-r3"] image',
       ),
-    ).toBeNull();
+    ).toBeTruthy();
     expect(
-      screen.getByRole('radiogroup', { name: 'Voxel detail' }),
-    ).toBeVisible();
+      screen.queryByRole('radiogroup', { name: 'Voxel detail' }),
+    ).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Reset view' })),
     );
