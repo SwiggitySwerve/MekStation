@@ -454,7 +454,7 @@ The decoder throws on any of the following:
 - bad magic or version;
 - invalid JSON;
 - a body ID or level that differs from the expected one;
-- an unknown group or material, or a `Glint` material;
+- an unknown group or material, `Helmet` (head/cockpit shell) at either level, or `Glint` at `board` level (`Glint` is permitted at `studio` level because `scripts/miniatures/mounts/weapons/guns.ts:18-19,118-121` sculpts weapon optic lens specular highlights at `SCULPT_DETAIL.studio`; coordinator ruling, 19 December 2026, board message 35);
 - an index at or above vertexCount;
 - a misaligned offset, or a range past the end;
 - a duplicate key;
@@ -467,6 +467,7 @@ export enum AssemblyCheck {
   BODY_ORDER = 'body-order',
   UNKNOWN_PIECE = 'unknown-piece',
   MISSING_GROUP = 'missing-group',
+  HELMET = 'helmet',
   GLINT = 'glint',
   DIGEST = 'digest',
 }
@@ -495,7 +496,7 @@ export function assembleMount(input: IMountAssemblyInput): IAuthoredPart[]; // p
 1. Check the level.
 2. Reorder the body to `bodyOrder`, which must be an exact permutation of the body's bucket keys.
 3. Resolve each key: an unknown key fails.
-4. Check each piece surface: a group the body lacks fails, and so does glint.
+4. Check each piece surface: a group the body lacks fails, `Helmet` fails at either level, and `Glint` fails at `board` level (`Glint` is permitted at `studio` level for weapon optic lens specular highlights per `scripts/miniatures/mounts/weapons/guns.ts:18-19,118-121`).
 5. Merge the body followed by the pieces in order.
 6. Compare digests: a mismatch fails.
 

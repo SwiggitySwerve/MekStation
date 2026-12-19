@@ -103,7 +103,7 @@ Every part of a procedural miniature built for a biped recipe SHALL carry its se
 
 A prepared weapon mount SHALL be able to load as one prepared body shared by its designs plus that body's piece library at the same level, joined at run time without seat solving, fitting, trigonometry or any other floating-point operation. The assembler SHALL reorder the body surfaces into the library's recorded body order. It SHALL then append each approved piece in the approved placement order and merge surfaces per pose group and material in first-seen order, adding integer index offsets. It SHALL accept the result only when its surface digest equals the mount's approved surface hash for that level.
 
-The assembler SHALL reject a level mismatch, a body order that is not an exact permutation of the body's surfaces, an unknown piece key, a piece surface in a pose group the body lacks, cockpit glass in a piece, and a digest mismatch, each naming the mount, level and check. A rejected or unavailable assembly SHALL take the existing fallback, which draws the Automatic appearance. The mount gate SHALL be unchanged and SHALL run before any body or library is requested. Every assembled part SHALL report the mount's own asset ID. Designs that share a body SHALL fetch that body and its library once per level while they are cached, in caches with explicit count bounds.
+The assembler SHALL reject a level mismatch, a body order that is not an exact permutation of the body's surfaces, an unknown piece key, a piece surface in a pose group the body lacks, a head/cockpit shell (`Helmet`) material at either level, a `Glint` material at `board` level, and a digest mismatch, each naming the mount, level and check. `Glint` SHALL be permitted in `studio`-level weapon pieces for weapon optic lens specular highlights (`scripts/miniatures/mounts/weapons/guns.ts:18-19,118-121`; coordinator ruling, 19 December 2026). A rejected or unavailable assembly SHALL take the existing fallback, which draws the Automatic appearance. The mount gate SHALL be unchanged and SHALL run before any body or library is requested. Every assembled part SHALL report the mount's own asset ID. Designs that share a body SHALL fetch that body and its library once per level while they are cached, in caches with explicit count bounds.
 
 `merge` and the surface digest SHALL each have exactly one owner in the client source. The build tooling SHALL import them from there. The digest SHALL hash indices as 32-bit values and SHALL honour each array's byte offset, so its hex output equals the build's previous output.
 
@@ -121,8 +121,14 @@ The assembler SHALL reject a level mismatch, a body order that is not an exact p
 
 #### Scenario: Invalid pieces
 
-- **WHEN** a requested piece key is missing, a piece uses a pose group the body lacks, or a piece contains cockpit glass
+- **WHEN** a requested piece key is missing, a piece uses a pose group the body lacks, a piece contains `Helmet` at either level, or a `board`-level piece contains `Glint`
 - **THEN** assembly SHALL fail, name the check, and draw nothing from the library
+
+#### Scenario: Studio weapon optic glint permitted
+
+- **GIVEN** an approved `studio`-level mount whose weapon pieces include `Glint` optic reflections and whose merged surface digest matches `surfaceHashes.studio`
+- **WHEN** the assembler joins it
+- **THEN** assembly SHALL succeed and every part SHALL report the mount's asset ID
 
 #### Scenario: Shared body
 
@@ -139,7 +145,7 @@ The assembler SHALL reject a level mismatch, a body order that is not an exact p
 
 Mount manifest version 2 SHALL keep every version 1 asset field unchanged. An assembled mount SHALL add its body ID and ordered piece keys. The manifest SHALL list each prepared body with its board and studio file digest, its bare surface hash, and the digest of each level's piece library. For an assembled mount, the version 1 board and studio digests SHALL describe the encoding of the assembled surfaces. The catalog SHALL read versions 1 and 2. It SHALL drop an assembled mount whose body is missing, belongs to another base appearance, or has malformed digests or an empty piece list, logging the mount's ID and the reason.
 
-The piece library SHALL be a closed little-endian binary format with exactly one owner for its encoder and decoder. Its header names the body, the level, the body order and each piece's surfaces. Its decoder SHALL reject a wrong body or level, an unknown pose group or material, cockpit glass, an out-of-range index, a misaligned or out-of-bounds range and a duplicate key. The fetch command SHALL accept only the body and library file names that the shared naming owner produces. It SHALL list those files instead of mesh pairs for assembled mounts and SHALL check each against the manifest. The committed mount manifest and the pack pin SHALL change only with the owner's approval of a new pack.
+The piece library SHALL be a closed little-endian binary format with exactly one owner for its encoder and decoder. Its header names the body, the level, the body order and each piece's surfaces. Its decoder SHALL reject a wrong body or level, an unknown pose group or material, `Helmet` at either level, `Glint` at `board` level (permitting `Glint` at `studio` level for weapon optic reflections), an out-of-range index, a misaligned or out-of-bounds range and a duplicate key. The fetch command SHALL accept only the body and library file names that the shared naming owner produces. It SHALL list those files instead of mesh pairs for assembled mounts and SHALL check each against the manifest. The committed mount manifest and the pack pin SHALL change only with the owner's approval of a new pack.
 
 #### Scenario: Version 2 manifest
 
@@ -185,7 +191,7 @@ A model-gated parity test SHALL assemble every approved mount at both levels. It
 
 ### Requirement: Prepared Weapon Mount Delivery
 
-A prepared weapon mount SHALL be delivered either as a complete board and studio pair, or assembled at run time from one prepared body shared by its designs plus that body's piece library at each level, as the Prepared Weapon Mount Assembly From Shared Parts requirement defines. Every approved mount MAY be assembled, including the nine pilot appearances (coordinator ruling, 19 December 2026). Each downloaded body, library or complete file SHALL match its pinned digest, level and identity before it is decoded. Assembly SHALL involve no seat solving, fitting or geometric search at run time. A piece library SHALL contain only pose groups present in its body and no cockpit glass. The prepared body revision SHALL be pinned by the body's file digest and bare surface hash in the manifest. Any mismatch SHALL reject the mount. Every assembled part SHALL report the mount's own asset identity. Designs that share a body SHALL fetch that body's file and library once per level while they are cached.
+A prepared weapon mount SHALL be delivered either as a complete board and studio pair, or assembled at run time from one prepared body shared by its designs plus that body's piece library at each level, as the Prepared Weapon Mount Assembly From Shared Parts requirement defines. Every approved mount MAY be assembled, including the nine pilot appearances (coordinator ruling, 19 December 2026). Each downloaded body, library or complete file SHALL match its pinned digest, level and identity before it is decoded. Assembly SHALL involve no seat solving, fitting or geometric search at run time. A piece library SHALL contain only pose groups present in its body, SHALL NOT contain `Helmet` (head/cockpit shell) at either level, and SHALL NOT contain `Glint` at `board` level (`Glint` is permitted at `studio` level for weapon optic reflections per `scripts/miniatures/mounts/weapons/guns.ts:18-19,118-121`; coordinator ruling, 19 December 2026). The prepared body revision SHALL be pinned by the body's file digest and bare surface hash in the manifest. Any mismatch SHALL reject the mount. Every assembled part SHALL report the mount's own asset identity. Designs that share a body SHALL fetch that body's file and library once per level while they are cached.
 
 #### Scenario: Assemble a mount
 
@@ -202,7 +208,7 @@ A prepared weapon mount SHALL be delivered either as a complete board and studio
 
 #### Scenario: Invalid library
 
-- **WHEN** a piece library contains cockpit glass, a pose group its body lacks, or fails its digest
+- **WHEN** a piece library contains `Helmet` at either level, contains `Glint` at `board` level, uses a pose group its body lacks, or fails its digest
 - **THEN** the mount SHALL be rejected and nothing from that library SHALL be drawn
 
 #### Scenario: Shared body
