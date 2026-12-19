@@ -7,11 +7,14 @@
 import { ShapeUtils, Vector2 } from 'three';
 
 import {
-  normalize,
-  type V3,
-} from '@/components/gameplay/tabletop/mechMeshGround';
+  liveEdges,
+  loopArea,
+  planeFrame as sharedPlaneFrame,
+  type ILiveEdges,
+  type IPlaneFrame,
+  type Uv2 as Uv,
+} from '@/components/gameplay/miniatureHierarchy/planarClip';
 
-import { cross } from './contract';
 import {
   TrimError,
   TrimFailure,
@@ -19,48 +22,20 @@ import {
   type TrimVec,
 } from './trimTypes';
 
-export interface IPlaneFrame {
-  readonly origin: TrimVec;
-  readonly normal: TrimVec;
-  readonly u: TrimVec;
-  readonly v: TrimVec;
-}
+export { liveEdges, loopArea, type ILiveEdges, type IPlaneFrame, type Uv };
 
-/** A right-handed frame on the plane: `u × v = normal`. `u` is the world
- * axis least aligned with the normal, made perpendicular (lowest axis on a
- * tie), so an axis-aligned cut measures its cap along world axes. */
+/** A right-handed frame on the plane: `u × v = normal`. Delegates math to the
+ * single owner in `miniatureHierarchy/planarClip.ts` while preserving
+ * `TrimError(TrimFailure.Input)` for offline trim callers. */
 export function planeFrame(point: TrimVec, normal: TrimVec): IPlaneFrame {
-  const length = Math.hypot(normal[0], normal[1], normal[2]);
-  if (!(length > 0) || !Number.isFinite(length))
-    throw new TrimError(TrimFailure.Input, 'Cut plane needs a non-zero normal');
-  if (!point.every(Number.isFinite))
-    throw new TrimError(TrimFailure.Input, 'Cut plane point must be finite');
-  const n = normalize([normal[0], normal[1], normal[2]]);
-  let k = 0;
-  for (const a of [1, 2]) if (Math.abs(n[a]) < Math.abs(n[k])) k = a;
-  const u = normalize([
-    (k === 0 ? 1 : 0) - n[k] * n[0],
-    (k === 1 ? 1 : 0) - n[k] * n[1],
-    (k === 2 ? 1 : 0) - n[k] * n[2],
-  ]);
-  return { origin: [...point], normal: n, u, v: cross(n, u) as V3 };
-}
-
-export type Uv = readonly [number, number];
-
-/** Signed area in the plane frame: positive is counter-clockwise about the
- * normal. */
-export function loopArea(
-  loop: readonly number[],
-  uv: (n: number) => Uv,
-): number {
-  let s = 0;
-  for (let i = 0; i < loop.length; i++) {
-    const [ax, ay] = uv(loop[i]),
-      [bx, by] = uv(loop[(i + 1) % loop.length]);
-    s += ax * by - bx * ay;
+  try {
+    return sharedPlaneFrame(point, normal);
+  } catch (error) {
+    throw new TrimError(
+      TrimFailure.Input,
+      error instanceof Error ? error.message : String(error),
+    );
   }
-  return s / 2;
 }
 
 function inside(point: Uv, loop: readonly number[], uv: (n: number) => Uv) {
@@ -78,42 +53,6 @@ function inside(point: Uv, loop: readonly number[], uv: (n: number) => Uv) {
 }
 
 const fmt = (p: TrimVec) => '[' + p.map((v) => v.toFixed(3)).join(', ') + ']';
-
-/** Boundary edges in order, with a doubled edge used once and an opposite
- * pair cancelled; both are counted. */
-export interface ILiveEdges {
-  readonly edges: readonly (readonly [number, number])[];
-  readonly duplicate: number;
-  readonly cancelled: number;
-}
-
-export function liveEdges(
-  boundary: readonly (readonly [number, number])[],
-): ILiveEdges {
-  const alive = new Map<string, number>();
-  let duplicate = 0,
-    cancelled = 0;
-  const live: (readonly [number, number] | undefined)[] = [];
-  for (const [a, b] of boundary) {
-    if (alive.has(a + '>' + b)) {
-      duplicate++;
-      continue;
-    }
-    const back = alive.get(b + '>' + a);
-    if (back !== undefined) {
-      alive.delete(b + '>' + a);
-      live[back] = undefined;
-      cancelled++;
-      continue;
-    }
-    alive.set(a + '>' + b, live.length);
-    live.push([a, b]);
-  }
-  const edges = live.filter(
-    (e): e is readonly [number, number] => e !== undefined,
-  );
-  return { edges, duplicate, cancelled };
-}
 
 /**
  * Trace directed edges into closed loops. Every node must have as many
