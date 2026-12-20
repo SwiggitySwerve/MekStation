@@ -22,3 +22,10 @@ The aerospace, Battle Armor, infantry and ProtoMech editors SHALL show a Build S
 - **WHEN** Build Status lists it
 - **THEN** it SHALL be counted as a warning on the squad size control
 - **AND** a legal suit SHALL report no issues
+
+#### Scenario: Check a personnel design on a phone
+
+- **WHEN** an Infantry or Battle Armor editor shows its section picker
+- **THEN** a separate Build Status button of at least 44 × 44 CSS pixels SHALL share that row
+- **AND** the five statistics SHALL stay together at 390 px and reflow into groups of three and two at 320 px without splitting words
+- **AND** the checks panel SHALL fit the viewport and return focus to the button on Escape

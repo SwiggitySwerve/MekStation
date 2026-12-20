@@ -90,9 +90,12 @@ describe('Infantry build guidance', () => {
         <InfantryCustomizer store={store} initialTab="platoon" />
       </CustomizerConfirmationProvider>,
     );
-    expect(
-      screen.getByRole('button', { name: /Review infantry checks, OK/ }),
-    ).toBeInTheDocument();
+    const stats = screen.getByRole('group', { name: 'Unit statistics' });
+    const checks = screen.getByRole('button', {
+      name: /Review infantry checks, OK/,
+    });
+    expect(stats).not.toContainElement(checks);
+    expect(stats.children).toHaveLength(5);
     act(() =>
       store.setState({
         infantryMotive: InfantryMotive.MOTORIZED,

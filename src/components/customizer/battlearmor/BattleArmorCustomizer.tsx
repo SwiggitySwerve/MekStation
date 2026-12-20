@@ -18,7 +18,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   BattleArmorStoreContext,
@@ -29,8 +29,6 @@ import {
   validateTrooperMass,
 } from '@/utils/construction/battlearmor/mass';
 
-import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
-import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import {
   getBattleArmorBuildGuidance,
@@ -167,18 +165,14 @@ export function BattleArmorCustomizer({
             value={bv ?? 'Unavailable'}
             status={bv === undefined ? 'warning' : 'success'}
           />
-          <FamilyBuildStatus
-            familyLabel="Battle Armor"
-            unitName={unitName}
-            issues={guidance}
-            onNavigate={(field) => {
-              tabBarProps.onTabChange(field.tabId);
-              focusFamilyBuildField(field);
-            }}
-          />
         </UnitStatusBar>
-        {/* Tab Bar */}
-        <CustomizerTabs {...tabBarProps} readOnly={readOnly} />
+        <PersonnelTabs
+          {...tabBarProps}
+          readOnly={readOnly}
+          familyLabel="Battle Armor"
+          unitName={unitName}
+          issues={guidance}
+        />
 
         {/* Main Content Area */}
         <div className="flex min-h-0 flex-1 overflow-hidden">

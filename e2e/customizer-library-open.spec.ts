@@ -390,6 +390,38 @@ async function expectPersonnelStats(page: Page, expectedRows: number[]) {
     return { rows, split };
   });
   expect(layout).toEqual({ rows: expectedRows, split: [] });
+  const checks = page.getByRole('button', {
+    name: /^Review (infantry|Battle Armor) checks,/,
+  });
+  await expect(checks).toBeVisible();
+  const section = page.getByRole('button', { name: /^Section:/ });
+  const [trigger, picker] = await Promise.all([
+    checks.boundingBox(),
+    section.boundingBox(),
+  ]);
+  expect(trigger!.height).toBeGreaterThanOrEqual(44);
+  expect(trigger!.width).toBeGreaterThanOrEqual(44);
+  expect(trigger!.x).toBeGreaterThanOrEqual(picker!.x + picker!.width - 0.5);
+  expect(trigger!.x + trigger!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width + 0.5,
+  );
+  expect(Math.abs(trigger!.y - picker!.y)).toBeLessThanOrEqual(1);
+  await checks.click();
+  const panel = page.getByRole('dialog', { name: /Legal/ });
+  await expect(panel).toBeVisible();
+  expect(
+    await panel.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return (
+        box.left >= 0 &&
+        box.right <= innerWidth &&
+        node.scrollWidth <= node.clientWidth
+      );
+    }),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(checks).toBeFocused();
 }
 
 /** The Gulltoppr OmniMonitor (Prime) Turret section figures. */

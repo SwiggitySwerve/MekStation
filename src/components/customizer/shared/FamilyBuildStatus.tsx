@@ -10,7 +10,7 @@
 import React, { useMemo } from 'react';
 
 import { StatusItem } from '../tabs/StatusItem';
-import { BuildStateIcon } from './BuildStatusLabel';
+import { BuildStateIcon, BuildStatusLabel } from './BuildStatusLabel';
 import { getBuildStatusSummary } from './buildStatusSummary';
 import {
   familyBuildStatus,
@@ -37,13 +37,6 @@ interface IFamilyBuildStatusProps {
   readonly className?: string;
 }
 
-const COMPACT_CLASS = {
-  error: 'text-red-400',
-  warning: 'text-warning',
-  success: 'text-text-theme-secondary',
-  normal: 'text-text-theme-secondary',
-} as const;
-
 export function FamilyBuildStatus({
   familyLabel,
   unitName,
@@ -54,6 +47,15 @@ export function FamilyBuildStatus({
 }: IFamilyBuildStatusProps): React.ReactElement {
   const panel = useBuildStatusPanel();
   const status = familyBuildStatus(issues);
+  const summary = getBuildStatusSummary(
+    {
+      errorCount: status.errorCount,
+      warningCount: status.warningCount,
+      infoCount: 0,
+    },
+    [],
+  );
+  const label = summary.state === 'ready' ? status.text : summary.headline;
   const entries = useMemo(
     () =>
       issues.map((issue) => ({
@@ -83,7 +85,7 @@ export function FamilyBuildStatus({
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={`Review ${familyLabel} checks, ${status.text}`}
+        aria-label={`Review ${familyLabel} checks, ${label}`}
         title={first}
         data-family-checks
         ref={panel.trigger}
@@ -93,19 +95,16 @@ export function FamilyBuildStatus({
         className={`hover:bg-surface-hover focus-visible:outline-accent-theme min-h-11 rounded !p-0 focus-visible:outline-2 ${className}`}
       >
         {compact ? (
-          <span
-            className={`inline-flex items-center gap-1 ${COMPACT_CLASS[status.status]}`}
-          >
-            <BuildStateIcon
-              state={
-                status.status === 'error'
-                  ? 'error'
-                  : status.status === 'warning'
-                    ? 'warning'
-                    : 'ready'
-              }
-            />
-            Checks · {status.text}
+          <span className="text-text-theme-secondary inline-flex items-center gap-1">
+            <span className="hidden sm:inline">Checks</span>
+            {summary.state === 'ready' ? (
+              <>
+                <BuildStateIcon state="ready" />
+                {status.text}
+              </>
+            ) : (
+              <BuildStatusLabel compact summary={summary} />
+            )}
           </span>
         ) : (
           <StatusItem
@@ -119,14 +118,7 @@ export function FamilyBuildStatus({
       {panel.open && (
         <ValidationSummaryPanel
           {...panel.panelProps}
-          summary={getBuildStatusSummary(
-            {
-              errorCount: status.errorCount,
-              warningCount: status.warningCount,
-              infoCount: 0,
-            },
-            [],
-          )}
+          summary={summary}
           unitName={unitName}
           notes={[]}
           shown={panel.showAll ? shown : shown.slice(0, 5)}

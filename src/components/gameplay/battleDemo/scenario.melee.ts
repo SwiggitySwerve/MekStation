@@ -1,7 +1,7 @@
 // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import { FiringArc } from '@/types/gameplay';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/physicalDamage';
 import { splitPhysicalDamageIntoClusters } from '@/utils/gameplay/physicalAttacks/physicalHitTable';

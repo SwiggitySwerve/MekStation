@@ -19,7 +19,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
 import {
   calculatePlatoonStrength,
@@ -32,8 +32,6 @@ import {
 } from '@/stores/useInfantryStore';
 import { formatTons } from '@/utils/formatting';
 
-import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
-import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import { getInfantryBuildGuidance } from './infantryBuildGuidance';
 
@@ -131,18 +129,11 @@ function InfantryCustomizerInner({
           status={state.bvBreakdown ? 'success' : 'warning'}
           title={state.bvUnavailableReason}
         />
-        <FamilyBuildStatus
-          familyLabel="infantry"
-          unitName={state.chassis}
-          issues={guidance}
-          onNavigate={(field) => {
-            setActiveTab(field.tabId);
-            focusFamilyBuildField(field);
-          }}
-        />
       </UnitStatusBar>
-      {/* Tab Bar */}
-      <CustomizerTabs
+      <PersonnelTabs
+        familyLabel="infantry"
+        unitName={state.chassis}
+        issues={guidance}
         tabs={tabConfigs}
         activeTab={activeTab}
         onTabChange={setActiveTab}

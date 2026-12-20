@@ -41,9 +41,18 @@ The [editor test](../../e2e/customizer-header-icons.spec.ts) caught 26 px of tra
 - Untouched Battle Armor, infantry and ProtoMech saves now pass through the same editor conversions as their originals. Tests distinguish a squad's size from tonnage and zero armor from missing armor. They also check infantry weapons and ProtoMech armor by location.
 - A raw or wrapped BLK backup with an explicitly blank model now reopens under a new id. The download preview warns about moved secondary slots on split and spread weapons and ignores changes in slot order alone.
 
-## Reproduction and limits
+## Findings from PR #3675
 
-The final Jest trial passed **2,405 tests in 113 suites** with no skips or pending tests. All 77 changed suites and 36 neighboring suites had a passing result line and at least one executed test. Guided Battle, board and navigation accounted for 676 tests in 49 suites. Designer accounted for 1,729 tests in 64 suites.
+The first hosted run on `f9537b2850` caught two gaps in the original trial.
+
+- The [domain ownership check](../../scripts/__tests__/check-domain-ownership.test.ts) caught a dependency from the lesson on live game initialization. The [component damage helper](../../src/utils/gameplay/componentDamage.ts) now owns the empty state. The session and attack modules retain their exports. Simulation keeps its own instance. All 13 fields matched the three previous definitions in value and order. A deliberate shallow copy passed value comparison but failed the check for shared nested state. The simulation file was restored byte for byte before repeating the trial.
+- Both phone editors had put the checks button in the five-item statistics group. It took a second row at 390 px and split the infantry BV value across lines. The button now shares the section picker row. The [save and reopen tests](../../e2e/customizer-library-open.spec.ts) check the five statistics, the three-and-two layout at 320 px, intact words, a 44 px touch target, the panel bounds and focus return on Escape. All eight cases passed without retries across Chromium, WebKit and Firefox, including both 1440 px Chromium cases.
+
+The expanded trial passed **2,790 tests in 131 suites** and **44 browser cases** (30 Chromium, seven WebKit, seven Firefox). Every selected suite ran tests. No browser case was skipped or retried. The first isolated API route process exited on Windows with code `-1073740791` before writing results. A fresh run with `--no-cache --logHeapUsage` passed all 748 tests. The cause of the exit remains unknown.
+
+## Original trial and limits
+
+The original Jest trial passed **2,405 tests in 113 suites** with no skips or pending tests. All 77 changed suites and 36 neighboring suites had a passing result line and at least one executed test. Guided Battle, board and navigation accounted for 676 tests in 49 suites. Designer accounted for 1,729 tests in 64 suites.
 
 Three Windows runs exited with code `-1073740791` after the equipment identity suite reported a pass. They produced no final result file. The cause remains unknown. The final trial ran four serial Jest processes with one worker each. The equipment identity suite passed 89 tests on its own and the API route suite passed 748. The other 62 Designer suites passed 892 tests together. Guided Battle ran separately.
 
@@ -60,6 +69,7 @@ Run the Chromium cases with the repository's [browser checklist](../../e2e/TESTI
 ```sh
 node scripts/playwright/run-playwright.mjs test guided-battle.spec.ts designer-journey.spec.ts --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts customizer-sheet-accessibility.spec.ts --grep "fighter: edit, save|phone sheet accessibility" --project=chromium --workers=1 --retries=0
+node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts --grep "focused editor sections for" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-header-icons.spec.ts mobile-navigation.spec.ts combat-turn-rail-regression.spec.ts --grep "keeps one unboxed MekStation mark|turn order and wordmark|customizer header symbols|separates duplicate allies|keeps touch targets usable in a roster|fits three touch cells" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-layout-workbench.spec.ts --grep "workbench preserves readable metrics|critical locations fit below pinned tools|active section remains visible after viewport resize|heat explanations reconcile and phone navigation" --project=chromium --workers=1 --retries=0
 ```

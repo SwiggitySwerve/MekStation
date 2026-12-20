@@ -6,8 +6,8 @@ import {
   MovementType,
   type IHexCoordinate,
 } from '@/types/gameplay';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/physicalDamage';
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks/resolution';
 import { type PhysicalHitTable } from '@/utils/gameplay/physicalAttacks/types';

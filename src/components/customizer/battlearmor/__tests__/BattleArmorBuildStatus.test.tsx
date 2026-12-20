@@ -73,9 +73,12 @@ describe('Battle Armor build guidance', () => {
 
   it('reports a legal suit as ready', () => {
     renderEditor(lightStore());
-    expect(
-      screen.getByRole('button', { name: /Review Battle Armor checks, OK/ }),
-    ).toBeInTheDocument();
+    const stats = screen.getByRole('group', { name: 'Unit statistics' });
+    const checks = screen.getByRole('button', {
+      name: /Review Battle Armor checks, OK/,
+    });
+    expect(stats).not.toContainElement(checks);
+    expect(stats.children).toHaveLength(5);
   });
 
   it('takes the user from the Build Status issue to the focused armor control', async () => {
