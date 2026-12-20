@@ -1,4 +1,7 @@
-/** @spec openspec/specs/unit-services/spec.md */
+/**
+ * @spec openspec/specs/unit-services/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
+ */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 /**
@@ -134,6 +137,61 @@ describe('/api/catalog', () => {
       expect(data.data).toEqual(mockIndex);
       expect(data.count).toBe(1);
     });
+  });
+
+  describe('comparison index', () => {
+    it.each(['false', '0'])(
+      'skips BV work for includeBV=%s and keeps the same family search',
+      async (includeBV) => {
+        const carrier = {
+          id: 'ac-2-carrier',
+          name: 'AC/2 Carrier',
+          chassis: 'Carrier',
+          variant: 'AC/2',
+        };
+        const index = [
+          { ...carrier, bv: 416 },
+          { id: 'other', name: 'Tank', chassis: 'Tank', variant: 'A' },
+        ];
+        mockGetIndex.mockResolvedValue(index);
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query: { family: 'vehicles', search: 'ac/2', includeBV },
+        });
+        await handler(req, res);
+        expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+        expect(mockGetIndex).toHaveBeenCalledWith({ family: 'vehicles' });
+        expect(res._getStatusCode()).toBe(200);
+        expect(res._getJSONData()).toEqual({
+          success: true,
+          count: 1,
+          data: [carrier],
+        });
+        expect(index[0]).toEqual({ ...carrier, bv: 416 });
+      },
+    );
+
+    it.each([
+      { includeBV: 'yes' },
+      { includeBV: '' },
+      { includeBV: ['true', 'false'] },
+    ])(
+      'rejects invalid includeBV=$includeBV before reading the catalog',
+      async ({ includeBV }) => {
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query: { includeBV },
+        });
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(400);
+        expect(res._getJSONData()).toEqual({
+          success: false,
+          error: 'Invalid includeBV parameter',
+        });
+        expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+        expect(mockGetIndex).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('GET with search', () => {
@@ -294,7 +352,7 @@ describe('/api/catalog', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { countOnly: '1', family: 'vehicles' },
+        query: { countOnly: '1', family: 'vehicles', includeBV: 'true' },
       });
 
       await handler(req, res);
@@ -337,39 +395,41 @@ describe('/api/catalog', () => {
       });
     });
 
-    it.each(['false', '0'] as const)(
-      'keeps full catalog response when countOnly=%s',
-      async (countOnly) => {
-        const mockIndex = [
-          {
-            id: '1',
-            name: 'Atlas AS7-D',
-            chassis: 'Atlas',
-            variant: 'AS7-D',
-            bv: 1897,
-          },
-        ];
-        mockGetIndexWithBV.mockResolvedValue(mockIndex);
+    it.each([
+      { countOnly: 'false' },
+      { countOnly: '0' },
+      { includeBV: '1' },
+      { includeBV: 'true' },
+    ])('keeps full catalog response for %j', async (query) => {
+      const mockIndex = [
+        {
+          id: '1',
+          name: 'Atlas AS7-D',
+          chassis: 'Atlas',
+          variant: 'AS7-D',
+          bv: 1897,
+        },
+      ];
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
-        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-          method: 'GET',
-          query: { countOnly },
-        });
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query,
+      });
 
-        await handler(req, res);
+      await handler(req, res);
 
-        expect(res._getStatusCode()).toBe(200);
-        expect(mockGetIndexWithBV).toHaveBeenCalledWith({
-          family: 'battlemechs',
-        });
-        expect(mockGetIndex).not.toHaveBeenCalled();
-        expect(JSON.parse(res._getData() as string)).toEqual({
-          success: true,
-          data: mockIndex,
-          count: 1,
-        });
-      },
-    );
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndexWithBV).toHaveBeenCalledWith({
+        family: 'battlemechs',
+      });
+      expect(mockGetIndex).not.toHaveBeenCalled();
+      expect(JSON.parse(res._getData() as string)).toEqual({
+        success: true,
+        data: mockIndex,
+        count: 1,
+      });
+    });
 
     it.each(['yes', '', ['true', 'false']] as const)(
       'rejects invalid countOnly=%j with 400',

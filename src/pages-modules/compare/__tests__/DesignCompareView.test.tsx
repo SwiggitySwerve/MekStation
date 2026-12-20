@@ -14,6 +14,7 @@ import {
 import type { CompareFetch } from '@/pages-modules/compare/designCompareLoader';
 
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
+import { TechBase } from '@/types/enums/TechBase';
 
 jest.mock('@/services/equipment/EquipmentLookupService', () => ({
   getEquipmentLookupService: () => ({
@@ -56,12 +57,18 @@ function makeFetch(parsedData: Record<string, unknown>) {
       success: true,
       data: stock,
     },
-    '/api/catalog?search=atl&family=battlemechs': {
+    '/api/catalog?includeBV=false&search=none&family=battlemechs': {
+      success: true,
+      data: [],
+    },
+    '/api/catalog?includeBV=false&search=atl&family=battlemechs': {
       success: true,
       data: [
         {
           id: 'Atlas AS7-K',
           name: 'Atlas AS7-K',
+          chassis: 'Atlas',
+          techBase: TechBase.INNER_SPHERE,
           tonnage: 100,
           family: 'battlemechs',
         },
@@ -132,6 +139,28 @@ describe('DesignCompareView', () => {
     expect(onNavigate).toHaveBeenCalledWith(
       '/compare?design=custom-1&base=stock%3AAtlas%20AS7-K',
     );
+  });
+
+  it('distinguishes no stock matches from a failed base search', async () => {
+    render(
+      <DesignCompareView
+        design={{ id: 'custom-1' }}
+        base={{ kind: 'lineage' }}
+        onNavigate={jest.fn()}
+        fetchImpl={makeFetch(stock)}
+      />,
+    );
+    await screen.findByText('No Original Recorded');
+    fireEvent.click(screen.getByRole('button', { name: 'Stock' }));
+    const search = screen.getByLabelText('Search Stock Units');
+    fireEvent.change(search, { target: { value: 'none' } });
+    const notice = await screen.findByText('No units found');
+    expect(notice).toHaveAttribute('role', 'status');
+    fireEvent.change(search, { target: { value: 'error' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Stock search failed',
+    );
+    expect(notice).not.toBeInTheDocument();
   });
 
   it('navigates when a saved design or version is chosen', async () => {
@@ -495,12 +524,15 @@ describe('DesignCompareView', () => {
                 currentVersion: 1,
                 parsedData: { chassis: 'Atlas', model: 'AS7-X' },
               },
-              '/api/catalog?search=spr&family=aerospace': {
+              '/api/catalog?includeBV=false&search=spr&family=aerospace': {
                 success: true,
                 data: [
                   {
                     id: 'Sparrowhawk SPR-H5',
                     name: 'Sparrowhawk SPR-H5',
+                    chassis: 'Sparrowhawk',
+                    family: 'aerospace',
+                    techBase: TechBase.INNER_SPHERE,
                     tonnage: 30,
                   },
                 ],
@@ -536,7 +568,9 @@ describe('DesignCompareView', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: /Sparrowhawk SPR-H5/ }),
       );
-      expect(calls).toContain('/api/catalog?search=spr&family=aerospace');
+      expect(calls).toContain(
+        '/api/catalog?includeBV=false&search=spr&family=aerospace',
+      );
       expect(onNavigate).toHaveBeenLastCalledWith(
         '/compare?design=custom-1&base=stock%3ASparrowhawk%20SPR-H5&baseFamily=aerospace',
       );

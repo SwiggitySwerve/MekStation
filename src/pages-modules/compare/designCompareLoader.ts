@@ -18,6 +18,8 @@ import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 
+import { getJson, type CompareFetch } from './compareFetch';
+import { asDict, text, type Dict } from './compareRecord';
 import {
   resolveDesignLineage,
   type DesignCompareBase,
@@ -32,13 +34,7 @@ import {
 } from './designDiff';
 import { recordFamily } from './recordFamily';
 
-export interface IFetchReply {
-  readonly ok: boolean;
-  readonly status: number;
-  json(): Promise<unknown>;
-}
-
-export type CompareFetch = (url: string) => Promise<IFetchReply>;
+export type { CompareFetch, IFetchReply } from './compareFetch';
 
 export type CompareLoadErrorKind =
   | 'not-found'
@@ -106,37 +102,11 @@ type Loaded<T> =
       readonly message: string;
     };
 
-type Dict = Readonly<Record<string, unknown>>;
-
-function asDict(value: unknown): Dict | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Dict)
-    : undefined;
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
-}
-
 function designName(raw: Dict, fallback?: Dict): string | undefined {
   const chassis = text(raw.chassis) ?? text(fallback?.chassis);
   const model = text(raw.model) ?? text(raw.variant) ?? text(fallback?.variant);
   const name = [chassis, model].filter(Boolean).join(' ');
   return name || text(raw.name);
-}
-
-async function getJson(
-  fetchImpl: CompareFetch,
-  url: string,
-): Promise<{ status: number; ok: boolean; body: Dict | undefined }> {
-  const reply = await fetchImpl(url);
-  let body: Dict | undefined;
-  try {
-    body = asDict(await reply.json());
-  } catch {
-    body = undefined;
-  }
-  return { status: reply.status, ok: reply.ok, body };
 }
 
 function failed(error: unknown, what: string): Loaded<never> {

@@ -32,9 +32,9 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import { recordFamily } from './recordFamily';
+import type { Dict } from './compareRecord';
 
-type Dict = Readonly<Record<string, unknown>>;
+import { recordFamily } from './recordFamily';
 
 /**
  * The library save of `record` opened in its family's editor. Undefined when

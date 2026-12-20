@@ -282,8 +282,11 @@
       "owner": "C3",
       "paths": [
         "src/components/compare/**",
+        "src/components/pages/compare/**",
         "src/components/units/{SavedDesignEligibility,UnitDesignDownloads}.tsx",
         "src/pages/{compare/index,compendium/units/?id?,units/*}.tsx",
+        "src/pages/api/catalog.ts",
+        "src/pages-modules/api/catalogRoute.ts",
         "src/pages/api/units/{import,custom/index,custom/?id?,custom/?id?/{eligibility,versions/?version?}}.ts",
         "src/pages-modules/{compare/**,api/customDesignEligibilityRoute.ts,units/{OpenDesignButton,UnitComparisonLink,UnitImportDialog,useUnitImport}.*}",
         "src/hooks/units/useSavedDesignEligibility.ts",

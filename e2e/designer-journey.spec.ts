@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 import imports from './fixtures/unit-library-import.pinned.json';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import {
   expectContentFits,
   expectNoAxeViolations,
@@ -40,6 +41,13 @@ async function capture(page: Page, info: TestInfo, name: string) {
       () => document.documentElement.scrollWidth - innerWidth,
     ),
   ).toBeLessThanOrEqual(1);
+}
+
+async function enlargeText(page: Page) {
+  const style = await page.addStyleTag({
+    content: 'html{font-size:200% !important;}',
+  });
+  return () => style.evaluate((el) => el.parentNode?.removeChild(el));
 }
 
 async function download(page: Page, format: 'MTF' | 'BLK'): Promise<IUnitFile> {
@@ -141,6 +149,75 @@ async function verifyAtlasComparison(page: Page) {
   await expect(comparison.getByRole('status')).toHaveCount(0);
 }
 
+test('stock comparison opens and refreshes cleanly @customizer', async ({
+  page,
+}, info) => {
+  await withBrowserDiagnostics(page, info, async () => {
+    const search = page.getByRole('textbox', {
+      name: 'Search units to compare',
+    });
+    const atlas = page.getByRole('button', {
+      name: 'Add Atlas AS7-D to comparison',
+      exact: true,
+    });
+    const catalog = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/catalog',
+      { timeout: 60_000 },
+    );
+    await page.goto('/compare');
+    await search.fill('Atlas AS7-D');
+    const response = await catalog;
+    expect(response.ok()).toBe(true);
+    expect(new URL(response.url()).searchParams.get('includeBV')).toBe('false');
+    await response.finished();
+    await info.attach('initial-catalog-timing', {
+      body: JSON.stringify(response.request().timing()),
+      contentType: 'application/json',
+    });
+    await expect(atlas).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 568 });
+    // Stock results can beat the app-wide equipment reads. Finish those
+    // requests before discarding the document so WebKit can report real errors.
+    await page.waitForLoadState('networkidle');
+    await page.reload();
+    await search.fill('Atlas AS7-D');
+    await expect(atlas).toBeVisible();
+    await expectContentFits(atlas);
+    await atlas.click();
+    const remove = page.getByRole('button', {
+      name: /^Remove Atlas.* from comparison$/,
+    });
+    await expect(remove).toBeVisible();
+    await capture(page, info, 'stock-atlas-320');
+    const main = page.getByRole('main');
+    await expectContentFits(main);
+    const restoreText = await enlargeText(page);
+    await expectContentFits(main);
+    await expectTouchTargets(main);
+    // A clipped placeholder does not change the input's scrollWidth.
+    const hintFits = await search.evaluate((field: HTMLInputElement) => {
+      const style = getComputedStyle(field);
+      const font = getComputedStyle(field, '::placeholder');
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.font = [font.fontWeight, font.fontSize, font.fontFamily].join(' ');
+      const available =
+        field.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      return ctx.measureText(field.placeholder).width <= available;
+    });
+    expect(hintFits, 'stock search placeholder fits at 200%').toBe(true);
+    await capture(page, info, 'stock-atlas-large-320');
+    await restoreText();
+    await remove.click();
+    await search.fill('NoSuchUnit'.repeat(6));
+    const empty = page.getByText(/^No units found/);
+    await expect(empty).toBeVisible();
+    await expectContentFits(empty);
+    await capture(page, info, 'stock-empty-320');
+  });
+});
+
 test('customize stock, compare one change, download and reimport without overwriting @customizer', async ({
   page,
   request,
@@ -182,8 +259,10 @@ test('customize stock, compare one change, download and reimport without overwri
     await capture(page, info, 'atlas-comparison');
     // A direct reload starts with a cold equipment registry.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
-    await verifyAtlasComparison(page);
+    await withBrowserDiagnostics(page, info, async () => {
+      await page.reload();
+      await verifyAtlasComparison(page);
+    });
     const main = page.getByRole('main');
     const result = page.getByTestId('design-comparison');
     const pickers = page.getByTestId('design-compare-pickers');
@@ -240,10 +319,13 @@ test('customize stock, compare one change, download and reimport without overwri
       pickers.getByRole('button', { name: 'Original', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(result).toContainText('Recorded original');
-    // The first search on a fresh server reads the family catalog from disk.
     const search = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/catalog?search=atlas&family=battlemechs'),
+        response
+          .url()
+          .includes(
+            '/api/catalog?includeBV=false&search=atlas&family=battlemechs',
+          ),
       { timeout: 60_000 },
     );
     await pickers
@@ -256,9 +338,7 @@ test('customize stock, compare one change, download and reimport without overwri
     await capture(page, info, 'atlas-320-pickers');
     await pickers.locator('summary').click();
     await verifyAtlasComparison(page);
-    const largeType = await page.addStyleTag({
-      content: 'html{font-size:200% !important;}',
-    });
+    const restoreText = await enlargeText(page);
     await main.evaluate((el) => (el.scrollTop = 0));
     await capture(page, info, 'atlas-320-large-type');
     const dock = page.getByRole('navigation', { name: 'Mobile navigation' });
@@ -284,7 +364,7 @@ test('customize stock, compare one change, download and reimport without overwri
     await pickers.locator('summary').click();
     await expectContentFits(main);
     await expectTouchTargets(pickers);
-    await largeType.evaluate((el) => el.parentNode?.removeChild(el));
+    await restoreText();
     await page.setViewportSize({ width: 390, height: 844 });
     const copy = await importDesign(page, file, ids, variant + 'R');
     expect(copy).not.toBe(saved.id);

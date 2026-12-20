@@ -50,6 +50,16 @@ The first hosted run on `f9537b2850` caught two gaps in the original trial.
 
 The expanded trial passed **2,790 tests in 131 suites** and **44 browser cases** (30 Chromium, seven WebKit, seven Firefox). Every selected suite ran tests. No browser case was skipped or retried. The first isolated API route process exited on Windows with code `-1073740791` before writing results. A fresh run with `--no-cache --logHeapUsage` passed all 748 tests. The cause of the exit remains unknown.
 
+### Comparison refresh, search and phone layout
+
+The [full Chromium run](https://github.com/SwiggitySwerve/MekStation/actions/runs/50602148369/job/156139517104) reported React hydration error 418 on opening and refreshing `/compare`. The failure stopped the 12 following cases in that serial group. The two required PR checks passed on `6abc58e203`, but the local production build still reproduced the error. The static page had no query and the first browser render could already show stock controls. Both modes now start with the same heading. The [page tests](../../src/pages-modules/compare/__tests__/comparePage.test.tsx) also caught a change that showed the stock picker on mount while a saved link was still resolving.
+
+The first Atlas search exposed a separate delay. Both stock pickers requested Battle Value calculations for units they only needed to list. They now request the [catalog index](../../src/pages-modules/api/catalogRoute.ts) with `includeBV=false`. One first request on each of two fresh local servers took 11,805 ms before the change and 60 ms on the revised build, measured through the end of the response in Chromium. These observations are advisory. The [real-service tests](../../src/__tests__/api/catalog.countEquivalence.test.ts) compare the rows and order, check for unit-file reads and distinguish an unavailable family from a search with no matches. The full catalog and count-only requests retain their previous behavior. Returning an old BV from the index deliberately failed both opt-out cases.
+
+At 320 px the old empty result repeated a long query and exceeded its box by 270 px. At 200% text size the heading extended 78 px past the screen, the search hint was cut off and Firefox measured 4 px of overflow inside Remove. The two modes now share a compact heading and a single empty-search message. The [Designer journey](../../e2e/designer-journey.spec.ts) checks the hint width, the selected Atlas, touch targets and removal. It waits for background equipment reads before refreshing because WebKit cancelled those reads on immediate reload. The separate [Chromium route test](../../e2e/app-shell-route-proof.spec.ts) still reloads as soon as the controls appear. Changes to the stock presentation or either catalog route file now select the Designer journey on PRs.
+
+The revised trial passed **2,850 tests in 137 suites** and **81 browser cases** (65 Chromium, eight WebKit and eight Firefox). All 34 app-shell cases ran, including the 12 that the earlier failure blocked. No browser case was retried or skipped. The isolated Windows API route process again exited with code `-1073740791` before producing results. A fresh run with `--no-cache --logHeapUsage --verbose` passed all 748 tests. The cause of the exit remains unknown.
+
 ## Original trial and limits
 
 The original Jest trial passed **2,405 tests in 113 suites** with no skips or pending tests. All 77 changed suites and 36 neighboring suites had a passing result line and at least one executed test. Guided Battle, board and navigation accounted for 676 tests in 49 suites. Designer accounted for 1,729 tests in 64 suites.
@@ -68,6 +78,7 @@ Run the Chromium cases with the repository's [browser checklist](../../e2e/TESTI
 
 ```sh
 node scripts/playwright/run-playwright.mjs test guided-battle.spec.ts designer-journey.spec.ts --project=chromium --workers=1 --retries=0
+node scripts/playwright/run-playwright.mjs test app-shell-route-proof.spec.ts --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts customizer-sheet-accessibility.spec.ts --grep "fighter: edit, save|phone sheet accessibility" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts --grep "focused editor sections for" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-header-icons.spec.ts mobile-navigation.spec.ts combat-turn-rail-regression.spec.ts --grep "keeps one unboxed MekStation mark|turn order and wordmark|customizer header symbols|separates duplicate allies|keeps touch targets usable in a roster|fits three touch cells" --project=chromium --workers=1 --retries=0

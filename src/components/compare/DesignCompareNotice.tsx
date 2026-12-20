@@ -23,6 +23,15 @@ type LoadError = Extract<DesignComparisonResult, { status: 'error' }>;
 
 const NOTICE = 'p-3!';
 
+/** The search input already shows the query, which may be arbitrarily long. */
+export function NoStockMatches(): React.ReactElement {
+  return (
+    <p role="status" className="text-text-theme-secondary mt-1 text-sm">
+      No units found
+    </p>
+  );
+}
+
 export interface IStockBaseNoticeProps {
   readonly base: StockBaseRef;
   readonly preview: StockBasePreview | 'loading';

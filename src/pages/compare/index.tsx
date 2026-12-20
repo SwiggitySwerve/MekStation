@@ -9,28 +9,24 @@
  * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
 
 import { CompareModeSwitch } from '@/components/compare/CompareModeSwitch';
 import { InvalidLinkNotice } from '@/components/compare/DesignCompareNotice';
-import { PageLayout } from '@/components/ui';
 import { parseCompareRoute } from '@/pages-modules/compare/designCompareRoute';
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
-import {
-  MAX_STOCK_COMPARE,
-  StockCompareView,
-} from '@/pages-modules/compare/StockCompareView';
+import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
 
-const TITLE = 'Unit Comparison';
+export default function ComparePage(): React.ReactElement {
+  const router = useRouter();
+  // The static page has no query. A bare /compare can be ready on the first
+  // browser render, while a saved link may still be waiting for its query.
+  const [queryReady, setQueryReady] = useState(false);
+  useEffect(() => {
+    setQueryReady(router.isReady);
+  }, [router.isReady]);
+  const route = queryReady ? parseCompareRoute(router.query) : null;
 
-/**
- * Saved-design mode is phone-first: narrow gutters, no subtitle, and the mode
- * switch beside the title instead of below it.
- */
-function DesignModeShell({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement {
   return (
     <div className="bg-surface-deep min-h-full px-[12px] py-3 sm:p-6">
       <div className="mx-auto max-w-7xl space-y-3">
@@ -39,47 +35,27 @@ function DesignModeShell({
             className="text-text-theme-primary text-xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl"
             data-testid="page-title"
           >
-            {TITLE}
+            Unit Comparison
           </h1>
-          <CompareModeSwitch mode="design" className="w-full" />
+          {route && (
+            <CompareModeSwitch
+              mode={route.mode === 'catalog' ? 'catalog' : 'design'}
+              className="w-full"
+            />
+          )}
         </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-export default function ComparePage(): React.ReactElement {
-  const router = useRouter();
-  const route = router.isReady ? parseCompareRoute(router.query) : null;
-
-  if (route !== null && route.mode !== 'catalog') {
-    return (
-      <DesignModeShell>
-        {route.mode === 'invalid' ? (
+        {route?.mode === 'catalog' && <StockCompareView />}
+        {route?.mode === 'invalid' && (
           <InvalidLinkNotice message={route.message} />
-        ) : (
+        )}
+        {route?.mode === 'design' && (
           <DesignCompareView
             design={route.design}
             base={route.base}
             onNavigate={(href) => void router.push(href)}
           />
         )}
-      </DesignModeShell>
-    );
-  }
-
-  return (
-    <PageLayout
-      title={TITLE}
-      subtitle={`Compare up to ${MAX_STOCK_COMPARE} units side-by-side`}
-    >
-      {route !== null && (
-        <>
-          <CompareModeSwitch mode="catalog" />
-          <StockCompareView />
-        </>
-      )}
-    </PageLayout>
+      </div>
+    </div>
   );
 }

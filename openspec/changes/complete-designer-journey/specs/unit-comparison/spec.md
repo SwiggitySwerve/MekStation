@@ -21,6 +21,29 @@ The BattleMech, vehicle, aerospace, Battle Armor, infantry and ProtoMech editors
 
 `/compare` SHALL keep the stock catalog comparison when no saved design is named. `/compare?design=<id>[&designVersion=<n>]` SHALL compare that saved design, current or at the named saved version, against a base. With no `base` the base SHALL be the original the design recorded, resolved by its exact recorded id. `base=stock:<id>[&baseFamily=<family>]` SHALL choose a stock unit in that family, and `base=custom:<id>[&baseVersion=<n>]` SHALL choose another saved design at an exact version. The comparison SHALL NOT guess a base from chassis or model names. When no original is recorded, or the record is unreadable, the page SHALL ask the player to choose a base. A malformed link SHALL name the offending parameter instead of opening a guessed comparison. A missing design, a missing saved version and a recorded original no longer in the catalog SHALL each be reported distinctly.
 
+#### Scenario: Open or refresh a comparison link
+
+- **WHEN** a player opens or reloads the comparison page
+- **THEN** the first browser render SHALL match the static page
+- **AND** the stock search SHALL appear on `/compare` and stay hidden while a saved design link resolves
+
+#### Scenario: Search the stock index
+
+- **WHEN** a player searches stock units or chooses a stock base for a saved design
+- **THEN** both pickers SHALL request `/api/catalog?includeBV=false` and preserve the family, search rules and result order
+- **AND** the catalog SHALL skip unit-file reads and omit Battle Value for this request while preserving the enriched default and count-only responses
+- **AND** the pickers SHALL distinguish loading from failure and report an error if the requested family has no usable index entries before filtering
+- **AND** a search with no matching entries in an available family SHALL return an empty list
+
+#### Scenario: Search and select a stock unit on a phone
+
+- **GIVEN** a 320 px wide display
+- **WHEN** the player opens either comparison mode
+- **THEN** both modes SHALL use the same compact heading and two mode controls
+- **AND** the initial stock prompt SHALL state the four-unit limit and give way to search results
+- **AND** both searches SHALL announce an empty result without repeating the query
+- **AND** the stock heading, search hint, selected unit and its statistics SHALL fit without horizontal scrolling at 200% text size
+
 #### Scenario: Compare with the recorded original
 
 - **GIVEN** a saved design that recorded a stock original

@@ -21,6 +21,7 @@ import {
 } from '@/pages-modules/units/detail.parse';
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 
+import { asDict, text, type Dict } from './compareRecord';
 import { projectEditorSave } from './designEditorProjection';
 import { recordFamily } from './recordFamily';
 
@@ -93,22 +94,10 @@ export interface IDesignDiff {
   readonly warnings: readonly string[];
 }
 
-type Dict = Readonly<Record<string, unknown>>;
-
-function asDict(value: unknown): Dict | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Dict)
-    : undefined;
-}
-
 function finite(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : undefined;
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
 }
 
 /**

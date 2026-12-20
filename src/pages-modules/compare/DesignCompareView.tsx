@@ -8,7 +8,6 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
-import type { IUnitEntry } from '@/types/pages';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import {
@@ -27,6 +26,8 @@ import { logger } from '@/utils/logger';
 
 import type { DesignCompareBase, ISavedDesignRef } from './designCompareRoute';
 
+import { loadComparisonCatalog } from './compareFetch';
+import { asDict } from './compareRecord';
 import {
   loadDesignComparison,
   loadStockBasePreview,
@@ -41,14 +42,6 @@ export interface DesignCompareViewProps {
   readonly base: DesignCompareBase;
   readonly onNavigate: (href: string) => void;
   readonly fetchImpl?: CompareFetch;
-}
-
-type Dict = Readonly<Record<string, unknown>>;
-
-function asDict(value: unknown): Dict | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Dict)
-    : undefined;
 }
 
 const defaultFetch: CompareFetch = (url) => fetch(url);
@@ -226,19 +219,8 @@ export function DesignCompareView({
   );
 
   const searchStock = useCallback(
-    async (
-      term: string,
-      family: UnitFamily,
-    ): Promise<readonly IUnitEntry[]> => {
-      const reply = await fetchImpl(
-        `/api/catalog?search=${encodeURIComponent(term)}&family=${encodeURIComponent(family)}`,
-      );
-      const body = asDict(await reply.json());
-      if (!reply.ok || body?.success !== true || !Array.isArray(body.data)) {
-        throw new Error(`Stock search failed: ${reply.status}`);
-      }
-      return body.data as IUnitEntry[];
-    },
+    (term: string, family: UnitFamily) =>
+      loadComparisonCatalog(fetchImpl, { term, family }),
     [fetchImpl],
   );
 

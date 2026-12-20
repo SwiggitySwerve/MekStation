@@ -12,8 +12,9 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import type { IUnitEntry } from '@/types/pages';
+import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
+import { NoStockMatches } from '@/components/compare/DesignCompareNotice';
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { Button, Input, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -52,7 +53,7 @@ export interface DesignComparePickersProps {
   readonly searchStock: (
     term: string,
     family: UnitFamily,
-  ) => Promise<readonly IUnitEntry[]>;
+  ) => Promise<readonly ComparisonUnit[]>;
   readonly onNavigate: (href: string) => void;
 }
 
@@ -84,7 +85,7 @@ function StockSearch({
 }: IStockSearchProps): React.ReactElement {
   const [family, setFamily] = useState<UnitFamily>(initialFamily);
   const [term, setTerm] = useState('');
-  const [state, setState] = useState<Listing<IUnitEntry> | null>(null);
+  const [state, setState] = useState<Listing<ComparisonUnit> | null>(null);
 
   useEffect(() => {
     const query = term.trim();
@@ -139,9 +140,7 @@ function StockSearch({
       )}
       {state?.status === 'ready' &&
         (state.items.length === 0 ? (
-          <p className="text-text-theme-secondary text-sm break-words">
-            No match for &quot;{term.trim()}&quot;.
-          </p>
+          <NoStockMatches />
         ) : (
           <ul
             aria-label="Stock units"

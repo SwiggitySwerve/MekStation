@@ -1,7 +1,9 @@
 /**
  * @spec openspec/specs/unit-comparison/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server.node';
 
 import ComparePage from '@/pages/compare';
 
@@ -33,6 +35,19 @@ beforeEach(() => {
 });
 
 describe('ComparePage', () => {
+  it('hydrates the static shell when the browser already knows the stock route', () => {
+    router.isReady = false;
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(<ComparePage />);
+    router.isReady = true;
+    const onRecoverableError = jest.fn();
+    render(<ComparePage />, { container, hydrate: true, onRecoverableError });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('textbox', { name: 'Search units to compare' }),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the stock comparison at /compare', () => {
     render(<ComparePage />);
     expect(
@@ -118,11 +133,15 @@ describe('ComparePage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders no mode until the router query is ready', () => {
+  it('waits for the saved design query without showing stock controls', () => {
     router.isReady = false;
-    router.query = { design: 'custom-1' };
-    render(<ComparePage />);
+    const { rerender } = render(<ComparePage />);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByTestId('design-view')).not.toBeInTheDocument();
+    router.query = { design: 'custom-1' };
+    router.isReady = true;
+    rerender(<ComparePage />);
+    expect(screen.getByTestId('design-view')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

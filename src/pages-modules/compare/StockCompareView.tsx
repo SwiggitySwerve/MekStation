@@ -1,10 +1,12 @@
 /**
  * Stock catalog comparison: up to four catalog units side by side.
- * Moved unchanged from `src/pages/compare/index.tsx`.
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  *
  * @spec openspec/specs/unit-comparison/spec.md
  */
 import { useEffect, useState, useCallback } from 'react';
+
+import type { IUnitDetails } from '@/types/pages';
 
 import {
   ComparisonGrid,
@@ -12,8 +14,9 @@ import {
   CompareSlotsHint,
 } from '@/components/pages/compare/ComparePage.components';
 import { Input } from '@/components/ui';
-import { IUnitEntry, IUnitDetails } from '@/types/pages';
 import { logger } from '@/utils/logger';
+
+import { loadComparisonCatalog, type ComparisonUnit } from './compareFetch';
 
 const MAX_COMPARE = 4;
 
@@ -24,11 +27,12 @@ function isAbortError(err: unknown): boolean {
 export const MAX_STOCK_COMPARE = MAX_COMPARE;
 
 export function StockCompareView(): React.ReactElement {
-  const [catalog, setCatalog] = useState<IUnitEntry[]>([]);
+  const [catalog, setCatalog] = useState<
+    readonly ComparisonUnit[] | 'loading' | 'error'
+  >('loading');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<IUnitDetails[]>([]);
   const [loadingUnits, setLoadingUnits] = useState<Set<string>>(new Set());
-  const [catalogLoading, setCatalogLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,22 +48,14 @@ export function StockCompareView(): React.ReactElement {
 
     async function fetchCatalog() {
       try {
-        const response = await fetch('/api/catalog', {
-          signal: controller.signal,
-        });
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: IUnitEntry[];
-        };
-        if (data.success) {
-          setCatalog(data.data || []);
-        }
+        const entries = await loadComparisonCatalog((url) =>
+          fetch(url, { signal: controller.signal }),
+        );
+        if (!disposed) setCatalog(entries);
       } catch (err) {
         if (disposed || controller.signal.aborted || isAbortError(err)) return;
         logger.error('Failed to fetch catalog:', err);
-      } finally {
-        if (disposed || controller.signal.aborted) return;
-        setCatalogLoading(false);
+        setCatalog('error');
       }
     }
     fetchCatalog();
@@ -71,19 +67,20 @@ export function StockCompareView(): React.ReactElement {
     };
   }, []);
 
-  const filteredCatalog = catalog
-    .filter((unit) => {
-      if (!searchTerm) return false;
-      const search = searchTerm.toLowerCase();
-      return (
-        unit.name.toLowerCase().includes(search) ||
-        unit.chassis.toLowerCase().includes(search)
-      );
-    })
-    .slice(0, 10);
+  const search = searchTerm.toLowerCase();
+  const filteredCatalog =
+    typeof catalog === 'string' || !search
+      ? []
+      : catalog
+          .filter(
+            (unit) =>
+              unit.name.toLowerCase().includes(search) ||
+              unit.chassis.toLowerCase().includes(search),
+          )
+          .slice(0, 10);
 
   const addUnit = useCallback(
-    async (entry: IUnitEntry) => {
+    async (entry: ComparisonUnit) => {
       if (selectedUnits.length >= MAX_COMPARE) return;
       if (selectedUnits.some((u) => u.id === entry.id)) return;
 
@@ -122,10 +119,10 @@ export function StockCompareView(): React.ReactElement {
 
   return (
     <>
-      <div className="relative mb-6">
+      <div>
         <Input
           type="text"
-          placeholder="Search for a unit to add..."
+          placeholder="Search units"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           disabled={selectedUnits.length >= MAX_COMPARE}
@@ -134,7 +131,7 @@ export function StockCompareView(): React.ReactElement {
         />
 
         <CompareSearchResults
-          catalogLoading={catalogLoading}
+          catalogStatus={typeof catalog === 'string' ? catalog : 'ready'}
           filteredCatalog={filteredCatalog}
           loadingUnits={loadingUnits}
           onAddUnit={addUnit}
@@ -143,7 +140,14 @@ export function StockCompareView(): React.ReactElement {
         />
       </div>
 
-      <ComparisonGrid selectedUnits={selectedUnits} onRemoveUnit={removeUnit} />
+      {(selectedUnits.length > 0 ||
+        (!search && typeof catalog !== 'string')) && (
+        <ComparisonGrid
+          maxCompare={MAX_COMPARE}
+          selectedUnits={selectedUnits}
+          onRemoveUnit={removeUnit}
+        />
+      )}
       <CompareSlotsHint
         maxCompare={MAX_COMPARE}
         selectedCount={selectedUnits.length}
