@@ -405,6 +405,145 @@ test('record-sheet view helpers select their PR-tier sheet journeys', () => {
   assert.ok(specs.includes('e2e/customizer-sheet-accessibility.spec.ts'));
 });
 
+// @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
+// @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
+test('saved-design comparison, files, eligibility and fighter guidance select the designer journey', () => {
+  const journey = 'e2e/designer-journey.spec.ts';
+  const only = (file) => ({
+    flows: [{ id: 'designer-journey', file }],
+    specs: [journey],
+    dropped: [],
+  });
+  // Owners no other flow lists select the journey alone.
+  for (const file of [
+    'src/components/compare/DesignDiffView.tsx',
+    'src/components/compare/DesignDiffView.module.css',
+    'src/components/compare/DesignComparePickers.tsx',
+    'src/components/units/UnitDesignDownloads.tsx',
+    'src/components/units/SavedDesignEligibility.tsx',
+    'src/pages/compare/index.tsx',
+    'src/pages/compendium/units/[id].tsx',
+    'src/pages-modules/api/customDesignEligibilityRoute.ts',
+    'src/pages-modules/compare/designCompareLoader.ts',
+    'src/pages-modules/units/OpenDesignButton.tsx',
+    'src/pages-modules/units/UnitComparisonLink.tsx',
+    'src/hooks/units/useSavedDesignEligibility.ts',
+    'src/components/common/MobileBottomNav.tsx',
+    'e2e/fixtures/unit-library-import.pinned.json',
+  ])
+    assert.deepEqual(flowSpecsForChanges(map, [file]), only(file), file);
+  for (const file of [
+    'src/pages-modules/units/UnitImportDialog.tsx',
+    'src/pages-modules/units/useUnitImport.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]).specs,
+      specsOf('unit-import', 'designer-journey'),
+    );
+  }
+  // Shared owners keep their flows and add the journey.
+  for (const file of [
+    'src/pages/units/[id].tsx',
+    'src/pages/units/index.tsx',
+    'src/pages/api/units/import.ts',
+    'src/pages/api/units/custom/index.ts',
+    'src/pages/api/units/custom/[id].ts',
+    'src/pages/api/units/custom/[id]/eligibility.ts',
+    'src/pages/api/units/custom/[id]/versions/[version].ts',
+    'src/services/units/savedDesignEligibility.ts',
+    'src/services/units/unitDesignExport.ts',
+    'src/services/units/unitDesignExportReadBack.ts',
+    'src/services/conversion/MTFExportService.ts',
+    'src/services/conversion/BlkExportVehicle.ts',
+    'src/services/conversion/BlkExportServiceCore.writers.ts',
+    'src/types/unit/SavedDesignEligibility.ts',
+    'src/stores/unitSaveLineage.ts',
+    'src/lib/campaign/authority/soloEnrollment.ts',
+    'src/components/customizer/aerospace/AerospaceArmorTab.tsx',
+    'src/components/customizer/aerospace/AerospaceArmorTabSections.tsx',
+    'src/components/customizer/aerospace/AerospaceStatusBar.tsx',
+    'src/components/customizer/aerospace/aerospaceBuildGuidance.ts',
+    'src/components/customizer/aerospace/useAerospaceValidationErrors.ts',
+    'src/components/customizer/shared/FamilyBuildStatus.tsx',
+    'src/components/customizer/shared/familyBuildGuidance.ts',
+    'src/components/customizer/shared/ValidationSummaryRows.tsx',
+    'e2e/helpers/soloCustomJourney.ts',
+  ]) {
+    const { flows, specs } = flowSpecsForChanges(map, [file]);
+    assert.ok(
+      flows.some(({ id }) => id === 'designer-journey'),
+      file + ' should hit designer-journey',
+    );
+    assert.ok(specs.includes(journey), file + ' should select ' + journey);
+  }
+  // Neighbours the journey never opens, and files the app never loads.
+  for (const file of [
+    'src/components/units/UnitQuirkSummary.tsx',
+    'src/components/units/SavedDesignPicker.tsx',
+    'src/pages/compendium/units/index.tsx',
+    'src/pages/api/units/custom/combat-catalog.ts',
+    'src/pages/api/units/custom/suggest-name.ts',
+    'src/pages/api/units/custom/[id]/export.ts',
+    'src/pages-modules/units/list.filter.ts',
+    'src/services/units/CustomUnitApiService.ts',
+    'src/services/conversion/BlkExportInfantry.ts',
+    'src/services/conversion/BlkExportAerospace.ts',
+    'src/components/customizer/protomech/protoMechBuildGuidance.ts',
+    'src/components/compare/__tests__/DesignDiffView.test.tsx',
+    'src/pages-modules/compare/__tests__/designDiff.test.ts',
+    'e2e/helpers/guideLayout.ts',
+  ])
+    assert.ok(
+      !flowSpecsForChanges(map, [file]).specs.includes(journey),
+      file + ' should not select ' + journey,
+    );
+  assert.deepEqual(flowSpecsForChanges(map, [journey]), {
+    flows: [],
+    specs: [journey],
+    dropped: [],
+  });
+});
+
+// @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
+test('guided battle and shared layout helpers select their browser journeys', () => {
+  for (const file of [
+    'src/components/gameplay/battleDemo/DemoDamageTable.tsx',
+    'src/pages/gameplay/demo.tsx',
+    'src/pages-modules/gameplay/GuidedBattlePage.tsx',
+    'src/utils/equipmentNameAbbreviations.ts',
+    'e2e/helpers/guideLayout.ts',
+  ])
+    assert.ok(
+      flowSpecsForChanges(map, [file]).specs.includes(
+        'e2e/guided-battle.spec.ts',
+      ),
+      file,
+    );
+  assert.deepEqual(
+    flowSpecsForChanges(map, ['e2e/helpers/compactLayout.ts']).specs,
+    specsOf('guided-battle', 'designer-journey', 'print-record-sheet'),
+  );
+});
+
+// @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
+test('shared mark changes exercise the editor and live battle headers', () => {
+  for (const file of [
+    'src/components/common/CustomizerAppMenu.tsx',
+    'src/components/common/MekStationBrand.tsx',
+    'src/components/common/TopBar.tsx',
+    'src/components/common/icons/NavigationIcons.tsx',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]).specs,
+      [
+        'e2e/combat-turn-rail-regression.spec.ts',
+        'e2e/customizer-header-icons.spec.ts',
+      ],
+      file,
+    );
+  }
+});
+
 test('turn rail changes select only the turn rail regression', () => {
   for (const file of [
     'src/components/gameplay/TacticalTurnRail/TacticalTurnRail.tsx',

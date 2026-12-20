@@ -3,7 +3,7 @@
  *
  * Configuration of squad size, armor, and per-trooper equipment.
  *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1.3
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useCallback } from 'react';
@@ -112,6 +112,7 @@ export function BattleArmorSquadTab({
             </label>
             <input
               id={squadId}
+              data-build-field="ba-squad-size"
               type="number"
               value={squadSize}
               onChange={(e) =>

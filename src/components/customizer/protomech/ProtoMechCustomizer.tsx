@@ -7,13 +7,14 @@
  * ProtoMechs are Clan-tech mini-mechs operating in points of five.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.3
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React from 'react';
 import { StoreApi } from 'zustand';
 
 import { ProtoMechStatusBar } from '@/components/customizer/protomech/ProtoMechStatusBar';
+import { focusFamilyBuildField } from '@/components/customizer/shared/familyBuildGuidance';
 import { PROTOMECH_TABS } from '@/components/customizer/shared/tabRegistry';
 import {
   editorStatsClass,
@@ -78,7 +79,13 @@ function ProtoMechCustomizerInner({
   return (
     <div className="flex h-full flex-col">
       {/* BV + point-aggregate status banner (Task 8 §ProtoMech Status Bar) */}
-      <ProtoMechStatusBar className={editorStatsClass(activeTab)} />
+      <ProtoMechStatusBar
+        className={editorStatsClass(activeTab)}
+        onNavigate={(field) => {
+          tabBarProps.onTabChange(field.tabId);
+          focusFamilyBuildField(field);
+        }}
+      />
 
       {/* Tab Bar */}
       <CustomizerTabs {...tabBarProps} readOnly={readOnly} />

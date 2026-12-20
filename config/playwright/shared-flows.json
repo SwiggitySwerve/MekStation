@@ -44,6 +44,7 @@
       "paths": [
         "src/services/conversion/**",
         "src/pages/api/units/import*",
+        "src/pages-modules/units/{UnitImportDialog.tsx,useUnitImport.ts}",
         "scripts/megameklab-conversion/**",
         "src/components/**/*Import*",
         "src/services/units/unitLoaderService/**",
@@ -96,6 +97,7 @@
         "src/services/construction/**",
         "src/types/unit/**",
         "e2e/helpers/recordSheetViews.ts",
+        "e2e/helpers/compactLayout.ts",
         "e2e/helpers/keyboardNavigation.ts"
       ],
       "specs": [
@@ -246,6 +248,56 @@
       ],
       "tier": "nightly",
       "notes": "Exercise alternating activations, touch controls, fullscreen fallback and route consequences together on branch Nightly while collecting measured shard timings. The turn rail, tactical command and movement rules retain their existing PR journeys."
+    },
+    {
+      "id": "guided-battle",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/battleDemo/**",
+        "src/components/common/gameplayNavItems.tsx",
+        "src/utils/equipmentNameAbbreviations.ts",
+        "src/pages/gameplay/{index,demo,games/index}.tsx",
+        "src/pages-modules/gameplay/{GuidedBattle*,guidedBattle*}",
+        "e2e/helpers/{compactLayout,guideLayout}.ts"
+      ],
+      "specs": ["e2e/guided-battle.spec.ts"],
+      "tier": "pr",
+      "notes": "Exercise the scripted viewer, reversible playback, damage narration and isolation from live matches."
+    },
+    {
+      "id": "shared-brand",
+      "owner": "C4",
+      "paths": [
+        "src/components/common/{CustomizerAppMenu,MekStationBrand,TopBar,icons/NavigationIcons}.tsx"
+      ],
+      "specs": [
+        "e2e/combat-turn-rail-regression.spec.ts",
+        "e2e/customizer-header-icons.spec.ts"
+      ],
+      "tier": "pr",
+      "notes": "Check the shared brand in live battle navigation and in the editor command row at phone, tablet and desktop widths."
+    },
+    {
+      "id": "designer-journey",
+      "owner": "C3",
+      "paths": [
+        "src/components/compare/**",
+        "src/components/units/{SavedDesignEligibility,UnitDesignDownloads}.tsx",
+        "src/pages/{compare/index,compendium/units/?id?,units/*}.tsx",
+        "src/pages/api/units/{import,custom/index,custom/?id?,custom/?id?/{eligibility,versions/?version?}}.ts",
+        "src/pages-modules/{compare/**,api/customDesignEligibilityRoute.ts,units/{OpenDesignButton,UnitComparisonLink,UnitImportDialog,useUnitImport}.*}",
+        "src/hooks/units/useSavedDesignEligibility.ts",
+        "src/services/units/{savedDesignEligibility,unitDesignExport*}.ts",
+        "src/services/conversion/{MTFExport*,BlkExportService*,BlkExportCommon.ts,BlkExportVehicle*}",
+        "src/{types/unit/SavedDesignEligibility,stores/unitSaveLineage,lib/campaign/authority/soloEnrollment}.ts",
+        "src/components/customizer/aerospace/{AerospaceArmorTab.tsx,AerospaceArmorTabSections.tsx,AerospaceStatusBar.tsx,aerospaceBuildGuidance.ts,useAerospaceValidationErrors.ts}",
+        "src/components/customizer/shared/{FamilyBuildStatus.tsx,familyBuildGuidance.ts,ValidationSummaryRows.tsx}",
+        "src/components/common/MobileBottomNav.tsx",
+        "e2e/{helpers/compactLayout.ts,helpers/soloCustomJourney.ts,fixtures/unit-library-import.pinned.json}"
+      ],
+      "specs": ["e2e/designer-journey.spec.ts"],
+      "tier": "pr",
+      "notes": "C3 shares the saved-unit page with C4's Solo enrollment. Customize a stock Atlas, compare one change at desktop and phone widths, download MTF and BLK and reimport without overwriting, show Combat and Solo eligibility, and follow a fighter armor issue to its control. Dynamic route segments use ?id? and ?version? because Node's matcher ignores escaped brackets."
     },
     {
       "id": "battle-miniatures",

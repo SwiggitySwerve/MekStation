@@ -6,6 +6,10 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import {
+  expectNoAxeViolations,
+  expectTouchTargets,
+} from './helpers/compactLayout';
 import { tabTo } from './helpers/keyboardNavigation';
 import {
   expectPreviewControlsFit,
@@ -22,38 +26,6 @@ test.beforeEach(async ({ page }) => {
     Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
   );
 });
-
-const WCAG_TAGS = [
-  'wcag2a',
-  'wcag2aa',
-  'wcag21a',
-  'wcag21aa',
-  'wcag22a',
-  'wcag22aa',
-];
-
-/** Local axe-core, scoped to one surface so unrelated page chrome is not judged here. */
-async function expectNoAxeViolations(page: Page, scope: Locator) {
-  if (!(await page.evaluate(() => 'axe' in window)))
-    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
-  const violations = await scope.evaluate(async (element, tags) => {
-    const axe = (
-      window as typeof window & {
-        axe: {
-          run(
-            context: Element,
-            options: { runOnly: { type: string; values: string[] } },
-          ): Promise<{ violations: { id: string; nodes: unknown[] }[] }>;
-        };
-      }
-    ).axe;
-    const result = await axe.run(element, {
-      runOnly: { type: 'tag', values: tags },
-    });
-    return result.violations.map((v) => `${v.id} (${v.nodes.length})`);
-  }, WCAG_TAGS);
-  expect(violations).toEqual([]);
-}
 
 async function fontSize(target: Locator) {
   return target.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
@@ -75,29 +47,6 @@ async function expectNoPageOverflow(page: Page) {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-}
-
-/** Every visible control in the surface is at least 44 px and fully on screen. */
-async function expectTouchTargets(surface: Locator) {
-  const failures = await surface.evaluate((root) =>
-    Array.from(
-      root.querySelectorAll<HTMLElement>(
-        'button, a[href], select, input, summary',
-      ),
-    )
-      .filter((node) => node.getClientRects().length)
-      .flatMap((node) => {
-        const box = node.getBoundingClientRect();
-        const name = node.getAttribute('aria-label') ?? node.textContent;
-        return box.width < 43.5 ||
-          box.height < 43.5 ||
-          box.left < -0.5 ||
-          box.right > innerWidth + 0.5
-          ? [`${name}: ${box.width} × ${box.height} at ${box.left}`]
-          : [];
-      }),
-  );
-  expect(failures).toEqual([]);
 }
 
 async function expectPhoneActions(page: Page) {

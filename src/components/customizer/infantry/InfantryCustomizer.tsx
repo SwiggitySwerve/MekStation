@@ -7,10 +7,10 @@
  * predicate that reads infantryMotive from the store.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.2
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StoreApi } from 'zustand';
 
 import { INFANTRY_TABS } from '@/components/customizer/shared/tabRegistry';
@@ -32,7 +32,10 @@ import {
 } from '@/stores/useInfantryStore';
 import { formatTons } from '@/utils/formatting';
 
+import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
+import { getInfantryBuildGuidance } from './infantryBuildGuidance';
 
 // =============================================================================
 // Types
@@ -95,6 +98,13 @@ function InfantryCustomizerInner({
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
   const carryingWeight = computeInfantryStateCarryingWeight(state);
+  const fieldGunsTabVisible = visibleSpecs.some(
+    (spec) => spec.id === 'fieldGuns',
+  );
+  const guidance = useMemo(
+    () => getInfantryBuildGuidance(state, { fieldGunsTabVisible }),
+    [state, fieldGunsTabVisible],
+  );
 
   return (
     <div data-testid="infantry-customizer" className="flex h-full flex-col">
@@ -120,6 +130,15 @@ function InfantryCustomizerInner({
           value={state.bvBreakdown?.final ?? 'Unavailable'}
           status={state.bvBreakdown ? 'success' : 'warning'}
           title={state.bvUnavailableReason}
+        />
+        <FamilyBuildStatus
+          familyLabel="infantry"
+          unitName={state.chassis}
+          issues={guidance}
+          onNavigate={(field) => {
+            setActiveTab(field.tabId);
+            focusFamilyBuildField(field);
+          }}
         />
       </UnitStatusBar>
       {/* Tab Bar */}

@@ -81,13 +81,38 @@ parsing, construction, equipment, legality or BV rule. Structural admission does
 not establish construction validity. No new construction-validity gate applies.
 
 `POST /api/units/import` accepts `{ sourceFormat: 'mtf' | 'blk', sourceText: string }`
-alongside existing raw JSON and versioned JSON envelopes. Failed parsing and
-unsupported contract fields return client diagnostics, retaining parser warnings.
+alongside existing raw JSON and versioned JSON envelopes (`formatVersion` `1.0.0`).
+Failed parsing and unsupported contract fields return client diagnostics, retaining
+parser warnings. A source request may carry `variant` to rename the design; it
+replaces both `model` and `variant` before saving.
+
+Raw JSON and envelope units pass the same `loadUnitDefinition` admission that
+reopens a saved row: their own data with the allocated id, chassis and variant
+laid over it, in their saved `family` (default BattleMechs). A unit that would
+not reopen returns 400 `Validation failed` with the contract field issues and is
+neither name-checked nor saved. Legacy JSON that names the design only by
+`variant` (no `model` key) has `model` copied from `variant` before admission, so
+it saves with the field the contract requires. A present `model` that is not a
+string, including `null`, is refused. A BLK family's raw or envelope backup
+can carry an explicit empty `model` just as the original file did. A missing
+model and variant still fail admission. JSON admission checks structure only.
+
+A successful import returns parser `warnings` and, separately,
+`constructionWarnings`: the deduplicated errors and warnings in the saved
+`blkSource.diagnostics`. Only BLK imports, or JSON that already carries a saved
+`blkSource`, have these; they are retained handler verdicts, not a new check, and
+never refuse the import. MTF and other JSON imports report no construction
+diagnostics because none are computed. The import dialog states this before a
+file is chosen; when diagnostics exist it labels them construction issues and
+links to the saved unit for review.
+
 The mounted unit-library import entry reaches this API through `useUnitImport`
 and `CustomUnitApiService.importUnit`; source parsing remains owned by the API.
 Accepted definitions retain source text and parser metadata through repository
 persistence; the repository allocates a distinct custom identity. Existing name
-conflicts return 409 without overwriting saved units.
+conflicts return 409 without overwriting saved units. The suggested name is the
+alternate variant for source imports and `chassis variant` for JSON; the dialog
+offers the variant in either case.
 
 The API does not authenticate caller-declared provenance as a pinned source.
 The source text is provenance of this import, not proof of upstream equivalence.

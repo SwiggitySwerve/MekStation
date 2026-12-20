@@ -225,17 +225,25 @@ export function pickPersistedAerospaceState(
   };
 }
 
-/** Append confirmed metadata only when present; legacy drafts keep their exact field set. */
+/**
+ * Append confirmed metadata (the library receipt and the recorded original)
+ * only when present; legacy drafts keep their exact field set.
+ */
 export function withUnitLibraryReceipt<
   TState extends IUnitSaveMetadata,
   TPersisted extends object,
 >(
   partialize: (state: TState) => TPersisted,
-): (state: TState) => TPersisted & Pick<IUnitSaveMetadata, 'librarySave'> {
-  return (state) => {
-    const persisted = partialize(state);
-    return state.librarySave === undefined
-      ? persisted
-      : { ...persisted, librarySave: state.librarySave };
-  };
+): (
+  state: TState,
+) => TPersisted & Pick<IUnitSaveMetadata, 'librarySave' | 'sourceDefinition'> {
+  return (state) => ({
+    ...partialize(state),
+    ...(state.librarySave === undefined
+      ? {}
+      : { librarySave: state.librarySave }),
+    ...(state.sourceDefinition === undefined
+      ? {}
+      : { sourceDefinition: state.sourceDefinition }),
+  });
 }

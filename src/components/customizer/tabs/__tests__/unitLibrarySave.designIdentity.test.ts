@@ -344,10 +344,8 @@ describe('a player-created design', () => {
     expect(placements(reopened)).toEqual(ARM_PAIR);
     expect(new Set(reopened.equipment.map((m) => m.instanceId)).size).toBe(3);
     expect(reopened.librarySave).toMatchObject({ id: libraryId, version: 1 });
-    expect(reopened.sourceDefinition).toMatchObject({
-      source: 'custom',
-      id: libraryId,
-    });
+    // The receipt is the library identity; the unit is never its own original.
+    expect(reopened.sourceDefinition).toBeUndefined();
     expect(reopened.isModified).toBe(false);
   });
 
@@ -600,10 +598,8 @@ describe('a player-created design', () => {
     const final = editor(await reopen(libraryId)).getState();
     expect(placements(final)).toEqual(remaining);
     expect(final.librarySave).toMatchObject({ id: libraryId, version: 3 });
-    expect(final.sourceDefinition).toMatchObject({
-      source: 'custom',
-      id: libraryId,
-    });
+    expect(final.sourceDefinition).toBeUndefined();
+    expect(stored?.sourceDefinition).toBeUndefined();
     for (const editorId of [createdId, tabId, againId, final.id])
       expect(JSON.stringify(stored)).not.toContain(editorId);
   });

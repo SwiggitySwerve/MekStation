@@ -212,9 +212,10 @@ function KnownUnitToken({
   const isSpotter =
     visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);
 
-  // BA passengers are rendered by their host token group, so suppress their
-  // standalone wrapper when the host is present.
+  // Only visible passengers ride on the host. A stale contact belongs at
+  // its recorded hex, with no link to the live carrier.
   if (
+    visibleToViewer &&
     isBattleArmorPassengerToken(token) &&
     findBattleArmorPassengerHost(token, allTokens)
   ) {

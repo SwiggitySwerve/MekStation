@@ -1,3 +1,4 @@
+/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -13,6 +14,7 @@ describe('GameplayHubPage', () => {
 
     const expectedLinks = [
       ['Quick Game', '/gameplay/quick'],
+      ['Guided Battle', '/gameplay/demo'],
       ['Miniature workshop', '/gameplay/miniatures'],
       ['Pilots', '/gameplay/pilots'],
       ['Forces', '/gameplay/forces'],

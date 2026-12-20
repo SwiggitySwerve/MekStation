@@ -4,13 +4,16 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 
+import { MekStationBrand } from './MekStationBrand';
 import { type NavItemConfig, useClickOutside } from './TopBarMenu';
 
 interface CustomizerAppMenuProps {
   groups: { label: string; items: NavItemConfig[] }[];
 }
 
-/** Application navigation within the customizer's single command row. */
+/** Application navigation within the customizer's single command row.
+ * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
+ */
 export function CustomizerAppMenu({
   groups,
 }: CustomizerAppMenuProps): React.ReactElement {
@@ -46,7 +49,7 @@ export function CustomizerAppMenu({
         className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-2 rounded !px-2 !py-0 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <AppIcon name="menu" size="toolbar" />
-        <span className="hidden lg:inline">MekStation</span>
+        <MekStationBrand editor />
       </button>
       {open && (
         <div

@@ -6,11 +6,12 @@
  * proposals wire real content by updating the registry, not this file.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StoreApi, useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import { BATTLE_ARMOR_TABS } from '@/components/customizer/shared/tabRegistry';
 import {
@@ -28,7 +29,13 @@ import {
   validateTrooperMass,
 } from '@/utils/construction/battlearmor/mass';
 
+import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
+import {
+  getBattleArmorBuildGuidance,
+  type BattleArmorGuidanceInput,
+} from './battleArmorBuildGuidance';
 import { BattleArmorDiagram } from './BattleArmorDiagram';
 
 // =============================================================================
@@ -85,6 +92,27 @@ export function BattleArmorCustomizer({
   const jumpMP = useStore(store, (s) => s.jumpMP);
   const umuMP = useStore(store, (s) => s.umuMP);
   const bv = useStore(store, (s) => s.bvBreakdown?.final);
+  const unitName = useStore(store, (s) => s.chassis);
+  const guidanceInput = useStore(
+    store,
+    useShallow(
+      (s): BattleArmorGuidanceInput => ({
+        squadSize: s.squadSize,
+        techBase: s.techBase,
+        weightClass: s.weightClass,
+        baArmorType: s.baArmorType,
+        armorPerTrooper: s.armorPerTrooper,
+        groundMP: s.groundMP,
+        jumpMP: s.jumpMP,
+        umuMP: s.umuMP,
+        weightPerTrooper: s.weightPerTrooper,
+      }),
+    ),
+  );
+  const guidance = useMemo(
+    () => getBattleArmorBuildGuidance(guidanceInput),
+    [guidanceInput],
+  );
   const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
   const trooperMassValidation = validateTrooperMass(
     weightPerTrooper,
@@ -138,6 +166,15 @@ export function BattleArmorCustomizer({
             label="BV"
             value={bv ?? 'Unavailable'}
             status={bv === undefined ? 'warning' : 'success'}
+          />
+          <FamilyBuildStatus
+            familyLabel="Battle Armor"
+            unitName={unitName}
+            issues={guidance}
+            onNavigate={(field) => {
+              tabBarProps.onTabChange(field.tabId);
+              focusFamilyBuildField(field);
+            }}
           />
         </UnitStatusBar>
         {/* Tab Bar */}

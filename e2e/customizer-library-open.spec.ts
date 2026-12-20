@@ -1250,7 +1250,6 @@ test.describe('library persistence and printing', () => {
       model: 'SL-17',
       section: 'Armor',
       total: 184,
-      edit: 17,
       sheet: 'textArmor_NOS',
     },
     {
@@ -1937,8 +1936,10 @@ test.describe('library persistence and printing', () => {
             const initialValue = await input.inputValue();
             const original = Number(initialValue);
             expect(original).toBeGreaterThan(0);
-            // Aerospace source armor exceeds the current editor cap. Exercise a
-            // concrete legal edit; the cap discrepancy is recorded in HANDBACK.
+            // mm-data 50f7efef Shilone SL-17.blk:91-96. A change from 60
+            // to 59 detects an obsolete per-arc clamp (MegaMek 48fcb2f64
+            // TestAero.java:604-626, MegaMekLab 62bf1936 UnitUtil.java:900-916).
+            if (unit.family === 'fighter') expect(original).toBe(60);
             const edited = 'edit' in unit ? unit.edit : original - 1;
             await fill(page, input, String(edited), keyboard, initialValue);
             await expect(input).toHaveValue(String(edited));

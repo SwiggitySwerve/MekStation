@@ -1,0 +1,69 @@
+/* @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+.table {
+  width: 100%;
+  text-align: left;
+  font-size: min(0.875rem, max(13px, 4.9cqi));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: normal;
+}
+.table :is(th, td) {
+  font-weight: 500;
+  white-space: nowrap;
+  padding-block: 4px;
+}
+.table :is(th, td):not(:last-child) {
+  padding-right: 6px;
+}
+.table :is(th, td):last-child,
+.shot td {
+  text-align: right;
+}
+.table tbody :is(th, td):last-child {
+  font-weight: 700;
+}
+.cause {
+  width: 1%;
+  vertical-align: middle;
+}
+.shot thead {
+  font-size: 0.9em;
+}
+.locations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.94em;
+}
+.hit abbr {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+.shot {
+  font-size: min(1rem, 5.6cqi);
+}
+.shot thead th:not(:first-child) {
+  text-align: right;
+}
+.shot :is(th, td) {
+  padding-block: 2px;
+}
+@container (width < 340px) {
+  .table :is(th, td) {
+    padding-block: 3px;
+  }
+  .table :is(th, td):not(:last-child) {
+    padding-right: 4px;
+  }
+  .hit {
+    gap: 3px;
+    padding: 1px 3px;
+  }
+}

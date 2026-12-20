@@ -83,7 +83,7 @@ export function MobileBottomNav(): ReactElement {
       aria-label="Mobile navigation"
     >
       <div
-        className="flex items-stretch justify-around"
+        className="grid grid-cols-5 items-stretch"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         {navItems.map((item) => {
@@ -92,7 +92,7 @@ export function MobileBottomNav(): ReactElement {
             <Link
               key={item.href}
               href={item.href}
-              className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center px-1 py-2 transition-colors duration-150 ${
+              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center py-[6px] transition-colors duration-150 ${
                 active
                   ? 'text-accent'
                   : 'text-text-theme-secondary active:text-text-theme-primary'
@@ -102,11 +102,13 @@ export function MobileBottomNav(): ReactElement {
               {active && (
                 <div className="bg-accent absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full" />
               )}
-              <div className="mb-1 h-6 w-6">{item.icon}</div>
-              <span className="max-w-full text-center text-[10px] leading-tight font-medium whitespace-normal">
+              <div className="mb-[4px] grid size-[24px] place-items-center">
+                {item.icon}
+              </div>
+              <span className="flex max-w-full flex-col items-center text-center text-[10px] leading-tight font-medium [overflow-wrap:anywhere] whitespace-normal">
                 {item.label}
                 {item.href === '/multiplayer' && (
-                  <ModeAvailabilityNotice mode="hosted" compact />
+                  <ModeAvailabilityNotice mode="hosted" compact inlineBadge />
                 )}
               </span>
             </Link>

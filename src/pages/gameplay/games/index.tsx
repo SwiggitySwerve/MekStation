@@ -13,6 +13,7 @@ import { useCallback, useId, useState } from 'react';
 
 import type { MatchLogSummary } from '@/services/matchLog/MatchLogService';
 
+import { guidedBattleLink } from '@/components/common/gameplayNavItems';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { PageLayout, Card, Button, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
@@ -253,13 +254,19 @@ export default function GamesListPage({
       maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/gameplay/games/demo/replay"
-            prefetch={false}
-            className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium focus-visible:ring-2"
-          >
-            Watch demo replay
-          </Link>
+          {[
+            guidedBattleLink,
+            { href: '/gameplay/games/demo/replay', label: 'Watch demo replay' },
+          ].map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              prefetch={false}
+              className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium focus-visible:ring-2"
+            >
+              {label}
+            </Link>
+          ))}
           <Button
             variant="primary"
             onClick={handleNewGame}
