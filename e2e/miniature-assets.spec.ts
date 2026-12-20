@@ -1,6 +1,7 @@
 /**
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
@@ -73,16 +74,21 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   await expect(painted).toHaveCount(2);
   await viewer.getByRole('button', { name: 'Rotate right' }).click();
   await viewer.getByRole('combobox', { name: 'Pose' }).selectOption('prone');
+  const proneAtlas = viewer.locator(
+    'svg[data-miniature-asset="atlas-r3"][data-posture="prone"]',
+  );
+  await expect(proneAtlas).toHaveCount(2);
+  // Inspection keeps the selected artist model and pose in the studio pane.
+  const internals = viewer.getByRole('button', { name: 'Internals' });
+  await internals.click();
+  await expect(internals).toHaveAttribute('aria-pressed', 'true');
   await expect(
-    viewer.locator(
-      'svg[data-miniature-asset="atlas-r3"][data-posture="prone"]',
-    ),
-  ).toHaveCount(2);
-  await viewer.getByRole('button', { name: 'Internals' }).click();
-  await expect(
-    viewer.locator('[data-sculpt=candidate][data-miniature-asset]'),
-  ).toHaveCount(0);
+    proneAtlas
+      .and(viewer.locator('[data-sculpt="candidate"]'))
+      .locator('image[data-miniature-render="smooth"]'),
+  ).toBeVisible();
   await viewer.getByRole('button', { name: 'Reset view' }).click();
+  await expect(internals).toHaveAttribute('aria-pressed', 'false');
   await expect(painted).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole('searchbox').fill('MAD-3D');
