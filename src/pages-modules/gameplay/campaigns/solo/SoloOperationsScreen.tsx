@@ -12,6 +12,7 @@ import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRu
 import { SoloBattleBoard } from '@/components/gameplay/soloBattle/SoloBattleBoard';
 import { SoloAssignmentPanel } from '@/components/gameplay/soloDesk/assignment/SoloAssignmentPanel';
 import { SoloDeploymentPanel } from '@/components/gameplay/soloDesk/deployment/SoloDeploymentPanel';
+import { SoloRecoveryPanel } from '@/components/gameplay/soloDesk/recovery/SoloRecoveryPanel';
 import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRosterPanel';
 import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaignHistory';
 import { SoloRulesPanel } from '@/components/gameplay/soloDesk/SoloRulesPanel';
@@ -221,6 +222,13 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
               onOpen={onOpen}
             />
           )}
+          <SoloRecoveryPanel
+            desk={desk}
+            busy={busy}
+            onRecover={(quoteId) =>
+              submit({ kind: 'Recover', expected: desk.head, quoteId })
+            }
+          />
           {desk.rules && (
             <SoloAssignmentPanel
               desk={desk}

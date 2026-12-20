@@ -22,6 +22,18 @@ import {
 
 const DEFAULT_DAILY_REPAIR_HOURS = 8;
 
+/** Subtracting tenths of an hour can leave a fraction of a machine unit at
+ * the end of a shift. For example 1.4 + 2.6 + 4 hours must finish today.
+ * Bound the subtraction error by the shift and the number of tickets.
+ * @spec openspec/specs/repair-maintenance/spec.md
+ */
+function hoursLeft(hours: number, work: number, ticketCount: number): number {
+  const remaining = hours - work;
+  return remaining <= Number.EPSILON * DEFAULT_DAILY_REPAIR_HOURS * ticketCount
+    ? 0
+    : remaining;
+}
+
 type ICampaignWithRepairProgress = ICampaign & {
   readonly partsInventory?: IPartsInventory;
   readonly repairQueue?: readonly IRepairTicket[];
@@ -71,8 +83,8 @@ export const repairProgressProcessor: IDayProcessor = {
 
       const ticketRemaining = ticket.remainingHours ?? ticket.expectedHours;
       const work = Math.min(ticketRemaining, remainingHours);
-      remainingHours -= work;
-      const nextRemaining = Math.max(0, ticketRemaining - work);
+      remainingHours = hoursLeft(remainingHours, work, queue.length);
+      const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
       changed = true;
 
       if (nextRemaining > 0) {

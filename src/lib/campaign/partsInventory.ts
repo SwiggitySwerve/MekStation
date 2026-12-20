@@ -51,7 +51,7 @@ export function consumeRequiredParts(
   return next;
 }
 
-function countParts(
+export function countParts(
   inventory: IPartsInventory | undefined,
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();

@@ -40,8 +40,12 @@ const nightlyOnly = tracked.filter(
 );
 
 // @spec openspec/specs/campaign-combat-loop/spec.md
-test('solo campaign changes select the real operation and converted-copy journeys', () => {
-  const spec = 'e2e/campaign-solo-operations.spec.ts';
+test('Solo campaign changes select the operations, custom design and recovery journeys', () => {
+  const journeys = [
+    'e2e/campaign-solo-operations.spec.ts',
+    'e2e/campaign-solo-custom-journey.spec.ts',
+    'e2e/campaign-solo-recovery.spec.ts',
+  ];
   for (const file of [
     'src/pages/gameplay/campaigns/[id]/operations.tsx',
     'src/pages/api/campaigns/[id]/solo.ts',
@@ -54,20 +58,28 @@ test('solo campaign changes select the real operation and converted-copy journey
     'src/components/gameplay/soloReview/SoloBattleReview.tsx',
     'src/lib/campaign/authority/soloCampaign.ts',
     'src/lib/campaign/battle/soloSettlement.ts',
+    'src/lib/campaign/recovery/soloWorkshop.ts',
+    'src/lib/campaign/repair/repairQueueBuilder.ts',
+    'src/lib/campaign/processors/repairProgressProcessor.ts',
     'src/services/campaignPersistence/SoloOperationStore.ts',
     'src/types/campaign/SoloOperations.ts',
     'scripts/phase4/convertedSoloCopy.stdin.ts',
     'e2e/helpers/convertedSoloCompany.ts',
     'e2e/helpers/soloCampaignSettlement.ts',
-    spec,
+    'e2e/helpers/soloCustomJourney.ts',
   ]) {
-    assert.ok(flowSpecsForChanges(map, [file]).specs.includes(spec), file);
+    const selected = flowSpecsForChanges(map, [file]).specs;
+    for (const journey of journeys) {
+      assert.ok(selected.includes(journey), file + ' should select ' + journey);
+    }
   }
-  assert.ok(
-    !flowSpecsForChanges(map, [
-      'src/lib/campaign/battle/__tests__/soloSettlement.test.ts',
-    ]).specs.includes(spec),
-  );
+  for (const journey of journeys) {
+    assert.deepEqual(flowSpecsForChanges(map, [journey]).specs, [journey]);
+  }
+  const testOnly = flowSpecsForChanges(map, [
+    'src/lib/campaign/battle/__tests__/soloSettlement.test.ts',
+  ]);
+  assert.ok(!testOnly.specs.some((spec) => journeys.includes(spec)));
 });
 
 // @spec openspec/specs/campaign-combat-loop/spec.md
@@ -87,7 +99,7 @@ test('solo modules moved out of the solo folders select the journey from either 
       flowSpecsForChanges(map, [file]),
       {
         flows: [{ id: 'campaign-solo-operations', file }],
-        specs: [spec],
+        specs: specsOf('campaign-solo-operations'),
         dropped: [],
       },
       file,

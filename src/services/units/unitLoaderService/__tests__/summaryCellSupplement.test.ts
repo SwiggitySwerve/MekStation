@@ -3,6 +3,7 @@
  * that relies on cells for placement (RULES.md, "Shared callable recovery
  * dispatcher"). An editor document lists every installation with its slots,
  * so a source-only heat sink it writes back must not reopen as a mount.
+ * @spec openspec/specs/unit-services/spec.md
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { Era } from '@/types/temporal/Era';
 import { HEAT_SINK_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
+import { logger } from '@/utils/logger';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { parseUnit } from '../unitContractAdapter';
@@ -85,6 +87,50 @@ const EMPTY_SUMMARY_SINK_DESIGNS = (
     );
   })
   .sort();
+
+it('reopens a custom Atlas with every installed heat sink and warns only about real unknowns', () => {
+  const stock = load('2-star-league/standard/Atlas AS7-D');
+  const warn = jest.spyOn(logger, 'warn');
+  try {
+    const { saved, reopened } = saveAndReopen(stock);
+    expect(sinkMounts(stock)).toHaveLength(8);
+    expect(sinkMounts(reopened)).toEqual(sinkMounts(stock));
+    expect(reopened.heatSinkCount).toBe(stock.heatSinkCount);
+    expect(
+      reopened.equipment
+        .filter((m) => m.equipmentId === 'single-heat-sink')
+        .map((m) => m.weight),
+    ).toEqual(
+      stock.equipment
+        .filter((m) => m.equipmentId === 'single-heat-sink')
+        .map((m) => m.weight),
+    );
+    expect(ids(reopened)).toEqual(ids(stock));
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Equipment not found in database: single-heat-sink',
+      ),
+    );
+    const document = parseUnit(JSON.parse(JSON.stringify(saved)));
+    const unknown = 'unrecognized-test-mount';
+    const broken = loader.mapToUnitState(
+      {
+        ...document,
+        equipment: [
+          ...(document.equipment ?? []),
+          { id: unknown, location: 'Unallocated' },
+        ],
+      },
+      false,
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`Equipment not found in database: ${unknown}`),
+    );
+    expect(broken.failedEquipment).toContain(unknown);
+  } finally {
+    warn.mockRestore();
+  }
+});
 
 it('pins the empty-summary heat sink census: 17 designs', () => {
   expect(EMPTY_SUMMARY_SINK_DESIGNS).toHaveLength(17);

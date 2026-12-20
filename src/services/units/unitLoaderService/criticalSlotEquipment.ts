@@ -248,12 +248,25 @@ function takeTechTwinSlots(
   return twin.length === count ? twin : [];
 }
 
+/** Configuration mounts have their own definitions even when the general
+ * equipment lookup has no row for an editor-saved heat sink.
+ * @spec openspec/specs/unit-services/spec.md
+ */
+export function serializedHeatSinkType(
+  sourceId: string,
+  mountedId = sourceId,
+): HeatSinkType | undefined {
+  const id = resolveRegistryEquipmentId(sourceId) ?? mountedId;
+  return Object.hasOwn(HEAT_SINK_TYPE_BY_ID, id)
+    ? HEAT_SINK_TYPE_BY_ID[id]
+    : undefined;
+}
+
 function restoreSerializedHeatSink(
   source: ISerializedEquipmentPlacement,
   item: IMountedEquipmentInstance,
 ): IMountedEquipmentInstance {
-  const equipmentId = resolveRegistryEquipmentId(source.id) ?? item.equipmentId;
-  const heatSinkType = HEAT_SINK_TYPE_BY_ID[equipmentId];
+  const heatSinkType = serializedHeatSinkType(source.id, item.equipmentId);
   if (!heatSinkType) return item;
 
   const heatSink = createHeatSinkEquipmentList(heatSinkType, 1)[0];

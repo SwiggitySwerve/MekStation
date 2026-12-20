@@ -233,7 +233,7 @@ function sameValues(
   );
 }
 
-function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
+export function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
   return (
     sameValues(a.maxArmorPerLocation, b.maxArmorPerLocation) &&
     sameValues(a.maxStructurePerLocation, b.maxStructurePerLocation) &&

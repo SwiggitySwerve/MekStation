@@ -19,11 +19,11 @@
 
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
-  IDestroyedComponent,
   IUnitCombatState,
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { withoutReplacedComponent } from './repairQueueBuilder';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 type PointField =
@@ -68,9 +68,9 @@ export function subtractOutstandingRepairWork(
       maxState.maxAmmoPerBin,
       committed,
     ),
-    destroyedComponents: removeCommittedComponents(
+    destroyedComponents: committed.reduce(
+      withoutReplacedComponent,
       state.destroyedComponents,
-      committed,
     ),
   };
 }
@@ -106,28 +106,4 @@ function addCommittedPoints(
     next[key] = Math.min(max, next[key] + points);
   }
   return next ?? current;
-}
-
-function removeCommittedComponents(
-  destroyed: readonly IDestroyedComponent[],
-  committed: readonly IRepairTicket[],
-): readonly IDestroyedComponent[] {
-  const pending = new Map<string, number>();
-  for (const ticket of committed) {
-    if (ticket.kind !== 'component' || !ticket.componentName) continue;
-    const key = componentKey(ticket.location ?? '', ticket.componentName);
-    pending.set(key, (pending.get(key) ?? 0) + 1);
-  }
-  if (pending.size === 0) return destroyed;
-  return destroyed.filter((component) => {
-    const key = componentKey(component.location, component.name);
-    const remaining = pending.get(key) ?? 0;
-    if (remaining === 0) return true;
-    pending.set(key, remaining - 1);
-    return false;
-  });
-}
-
-function componentKey(location: string, name: string): string {
-  return `${location}\u0000${name}`;
 }

@@ -23,6 +23,7 @@ import { HealedPersonEvent } from './dayReportTypes';
 import { getBestAvailableDoctor } from './medical/doctorCapacity';
 import { MedicalSystem } from './medical/medicalTypes';
 import { performMedicalCheck } from './medical/performMedicalCheck';
+import { canReturnToDuty } from './personnel/statusRules';
 
 /**
  * Process healing for all wounded roster entries.
@@ -110,8 +111,7 @@ export function processHealing(
     const newRecoveryTime = Math.max(0, oldRecoveryTime - 1);
 
     // Check if entry should return to active duty
-    const hasHealableInjuries = updatedInjuries.some((i) => !i.permanent);
-    const returnedToActive = !hasHealableInjuries && newRecoveryTime === 0;
+    const returnedToActive = canReturnToDuty(updatedInjuries, newRecoveryTime);
 
     // Commit a patch when ANY field changes — recoveryTime decrements
     // even when no injury cleared, so the early-return must consider

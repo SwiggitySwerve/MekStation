@@ -21,6 +21,8 @@ Therefore GM completion bypasses elapsed work time but blocks an atomic ticket w
 
 A second settlement with no additional damage creates no duplicate work. Cancelled and completed tickets reserve nothing. A physically Ready unit can still have an ammunition ticket. The [readiness rules](../readiness/selectUnitReadiness.RULES.md) distinguish queued warnings from blocking work.
 
+The [Solo workshop](../recovery/RULES.md) uses the same ticket completion and stock rules. A generated component ticket identifies a single destroyed slot. Manual tickets without a slot replace one matching component. Reconciliation and completion use the same matcher. The [shift processor](../processors/repairProgressProcessor.ts) absorbs only subtraction noise at a shift boundary. For example, two armor jobs of 14 and 26 points plus one replacement finish in eight hours. One additional point needs another shift.
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

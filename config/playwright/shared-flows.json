@@ -23,6 +23,7 @@
       ],
       "specs": [
         "e2e/campaign-customizer-handoff.spec.ts",
+        "e2e/campaign-solo-custom-journey.spec.ts",
         "e2e/customizer-data-flow.spec.ts",
         "e2e/customizer-mech-crew-roster.spec.ts",
         "e2e/saved-custom-combat-launch.spec.ts",
@@ -160,6 +161,10 @@
         "src/hooks/replay/solo*.ts",
         "src/lib/campaign/authority/solo*.ts",
         "src/lib/campaign/battle/solo*.ts",
+        "src/lib/campaign/recovery/**",
+        "src/lib/campaign/repair/**",
+        "src/lib/campaign/processors/repairProgressProcessor.ts",
+        "src/lib/campaign/partsInventory.ts",
         "src/lib/gameplay/solo*.ts",
         "src/services/campaignPersistence/Solo*.ts",
         "src/types/campaign/Solo*.ts",
@@ -167,11 +172,16 @@
         "src/utils/gameplay/combatProjection.committedAttack.ts",
         "scripts/phase4/**",
         "e2e/helpers/convertedSoloCompany.ts",
-        "e2e/helpers/soloCampaign*.ts"
+        "e2e/helpers/soloCampaign*.ts",
+        "e2e/helpers/soloCustomJourney.ts"
       ],
-      "specs": ["e2e/campaign-solo-operations.spec.ts"],
+      "specs": [
+        "e2e/campaign-solo-operations.spec.ts",
+        "e2e/campaign-solo-custom-journey.spec.ts",
+        "e2e/campaign-solo-recovery.spec.ts"
+      ],
       "tier": "pr",
-      "notes": "C4 solo creation, launch, recovery, settlement and stale-review refusal. Includes rehearsal on a converted copy. The solo board's forecast and roster in src/lib/gameplay and the solo replay opening in src/hooks/replay are matched by their solo prefix. The initial file weight comes from the three passing Chromium cases on the 2026-12-14 integrated build."
+      "notes": "C4 covers Solo creation, saved custom designs across two missions, recovery orders and lost replies, settlement, stale review and a converted copy. Initial file weights come from passing Chromium runs."
     },
     {
       "id": "campaign-customizer-refit",

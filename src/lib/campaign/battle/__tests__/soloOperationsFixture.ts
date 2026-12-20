@@ -2,14 +2,19 @@
 import { randomBytes } from 'node:crypto';
 
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type {
   ISoloCampaignAccess,
   SoloHead,
 } from '@/types/campaign/SoloCampaign';
 
-import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
+import {
+  readSoloSource,
+  soloDatabase,
+} from '@/lib/campaign/authority/soloAuthority';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
+import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { registerSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -23,6 +28,23 @@ import { hashState } from '@/utils/events/hashUtils';
 import type { ICampaignBattle } from '../campaignBattle';
 
 import { inSoloDatabase, nondefault } from './soloFixture';
+
+/** The owner's own progress write, through the writer a settlement uses. */
+export function saveProgress(
+  access: ISoloCampaignAccess,
+  edit: (body: SerializedCampaignBody) => SerializedCampaignBody,
+) {
+  const db = soloDatabase();
+  db.transaction(() => {
+    const source = readSoloSource(db, access);
+    saveSoloProgress(db, access, source, {
+      ...edit(source.record.body),
+      updatedAt: new Date(
+        Date.parse(source.record.body.updatedAt) + 60_000,
+      ).toISOString(),
+    });
+  }).immediate();
+}
 
 export function soloHeadPosition(head: SoloHead): number {
   return head.kind === 'head' ? head.revision : head.version;
@@ -102,10 +124,24 @@ export function enrollSeededPair(
       { ...bravo, unitRef: 'atlas-as7-d', name: 'Atlas AS7-D', tonnage: 100 },
     ],
   });
+  enrollSeededCompany(access, mode, enrollment, { currentDate, rngSeed });
+}
+
+export function enrollSeededCompany(
+  access: ISoloCampaignAccess,
+  mode: SoloMode,
+  enrollment: SoloEnrollment,
+  { currentDate, rngSeed }: { currentDate: string; rngSeed: number },
+) {
   soloDatabase()
     .transaction(() => {
       const envelope = buildSoloEnrollment(access.campaignId, enrollment);
-      const body = { ...envelope.body, currentDate, rngSeed };
+      const body = {
+        ...envelope.body,
+        currentDate,
+        campaignStartDate: currentDate,
+        rngSeed,
+      };
       createSoloCampaign(
         { ...envelope, body },
         mode,

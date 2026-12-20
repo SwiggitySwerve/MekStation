@@ -14,6 +14,8 @@ import {
   hasRequiredParts,
 } from '@/lib/campaign/partsInventory';
 
+import { withoutReplacedComponent } from './repairQueueBuilder';
+
 /**
  * Canonical transition table for repair ticket statuses.
  * `completed` and `cancelled` are terminal absorbing states.
@@ -71,9 +73,16 @@ export function applyCompletedRepair(
     case 'ammo':
       return restockAmmo(state, ticket, maxState, updatedAt);
     case 'component':
-      return replaceComponent(state, ticket, updatedAt);
+      return {
+        ...state,
+        destroyedComponents: withoutReplacedComponent(
+          state.destroyedComponents,
+          ticket,
+        ),
+        lastUpdated: updatedAt,
+      };
     case 'heat-recovery':
-      return { ...state, heatEnd: 0, lastUpdated: updatedAt };
+      return coolUnit(state, updatedAt);
     default: {
       const unreachable: never = ticket.kind;
       throw new Error(`Unhandled repair ticket kind: ${String(unreachable)}`);
@@ -156,22 +165,11 @@ function restockAmmo(
   };
 }
 
-function replaceComponent(
+export function coolUnit(
   state: IUnitCombatState,
-  ticket: IRepairTicket,
   updatedAt: string,
 ): IUnitCombatState {
-  if (!ticket.componentName) return { ...state, lastUpdated: updatedAt };
-  return {
-    ...state,
-    destroyedComponents: state.destroyedComponents.filter((component) => {
-      if (component.name !== ticket.componentName) return true;
-      if (ticket.location && component.location !== ticket.location)
-        return true;
-      return false;
-    }),
-    lastUpdated: updatedAt,
-  };
+  return { ...state, heatEnd: 0, lastUpdated: updatedAt };
 }
 
 /** Shared by canonical tickets and old projected bay rows. */

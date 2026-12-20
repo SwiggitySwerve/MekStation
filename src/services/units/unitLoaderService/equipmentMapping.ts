@@ -19,6 +19,7 @@ import { mapMechLocation } from './componentMappers';
 import {
   getCriticalSlotsForLocation,
   restoreCriticalSlotEquipmentWithDiagnostics,
+  serializedHeatSinkType,
   type ICriticalSlotEquipmentResult,
   type CriticalSlotSystemContext,
 } from './criticalSlotEquipment';
@@ -137,12 +138,15 @@ export function mapEquipmentWithDiagnostics(
       );
     } else {
       const instanceId = nextMountId(location, item.id);
-      // Not found - create placeholder with unknown equipment
-      logger.warn(
-        `Equipment not found in database: ${item.id} (tried: ${resolvedId})`,
-      );
+      // The slot restorer supplies configuration heat sinks below, including
+      // their real mass and critical count. Keep the placement for that pass.
+      if (!serializedHeatSinkType(item.id)) {
+        logger.warn(
+          `Equipment not found in database: ${item.id} (tried: ${resolvedId})`,
+        );
+        unresolvedEquipmentIds.push(item.id);
+      }
       keptSerialized.push(item);
-      unresolvedEquipmentIds.push(item.id);
       mapped.push({
         instanceId,
         equipmentId: item.id,

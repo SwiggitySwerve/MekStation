@@ -51,13 +51,30 @@ interface IRules {
 export interface IDesk {
   campaignId: string;
   name: string;
+  currentDate: string;
+  recovery?: {
+    id: string;
+    kind: string;
+    pilotId?: string;
+    unitId?: string;
+    title: string;
+    details: string[];
+    training?: { skill: string; xpCost: number };
+    cost: number;
+    days: number;
+    endsOn: string;
+    balanceAfter: number;
+    blocked?: string;
+  }[];
   head: { kind: string };
   units: ISeat[];
   pilots: {
     pilotId: string;
     pilotName: string;
+    status: string;
     wounds: number;
     xp: number;
+    campaignXpEarned: number;
     campaignMissions: number;
     assignedUnitId?: string;
   }[];
@@ -79,7 +96,23 @@ export interface IDesk {
   transactions: unknown[];
   rules: { recorded: IRules };
 }
+export function pilotOf(desk: IDesk, pilotId: string): IDesk['pilots'][number] {
+  const pilot = desk.pilots.find((row) => row.pilotId === pilotId);
+  expect(pilot, 'roster pilot ' + pilotId).toBeDefined();
+  return pilot!;
+}
+
 export interface IBattle {
+  playerAdapted: {
+    id: string;
+    heatSinks: number;
+    heatSinkType: string;
+    weapons: { ammoWeaponType: string; location: string }[];
+    criticalSlotManifest: Record<
+      string,
+      { slotIndex: number; componentType: string }[]
+    >;
+  }[];
   expectedEvents: number;
   activeUnitId: string | null;
   session: {
@@ -98,6 +131,8 @@ export interface IBattle {
     units: {
       id: string;
       name: string;
+      unitRef: string;
+      customUnitDefinition?: { id: string; model: string };
       pilotRef?: string;
       campaignCondition?: {
         armor: Amounts;
@@ -115,6 +150,7 @@ type DeskRequest =
   | 'Prepare'
   | 'Cancel'
   | 'SetHouseRules'
+  | 'Recover'
   | 'AssignPilot';
 type BattleRequest =
   | 'Battle'

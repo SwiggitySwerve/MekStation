@@ -22,6 +22,7 @@ import type {
   SerializedTransaction,
 } from './SerializedCampaign';
 import type { SoloLaunch } from './SoloEncounter';
+import type { ISoloRecoveryQuote } from './SoloRecovery';
 import type { SoloSettlementReceipt } from './SoloSettlement';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
 
@@ -98,6 +99,9 @@ export interface ISoloOperationDesk {
   }[];
   readonly missions: readonly SerializedCampaignRosterMissionRecord[];
   readonly repairs: readonly IRepairTicket[];
+  /** Only available between deployments on a source that supports recovery. */
+  readonly recovery?: readonly ISoloRecoveryQuote[];
+  readonly recoveryUnavailable?: string;
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

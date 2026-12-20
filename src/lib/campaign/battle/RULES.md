@@ -34,6 +34,8 @@ An event prefix is sufficient for review. Resumable points are the start and the
 
 Rear armor stays distinct from front armor. Where the engine mirrors structure into a rear armor arc, the campaign retains only the construction's structure locations. The next deployment uses the remaining values. [Outstanding repair work](../repair/RULES.md) covers only its original deficit. The desk shows combat condition, missions, payments, salvage and outstanding work without advancing a day.
 
+Between operations, the owner can accept [recovery orders](../recovery/RULES.md) or redeploy an eligible machine as it stands. The [custom design journey](__tests__/soloCustomRedeployment.test.ts) reopens the same assigned revision after a later library edit. [Field care](__tests__/soloFieldCare.test.ts) follows a wounded pilot through a second settlement.
+
 See [the reviewed journey](__tests__/soloOperations.test.ts), [cancellation](__tests__/soloOperationCancel.test.ts), [a casualty](__tests__/soloCasualty.test.ts), [two deployments with damage](__tests__/soloDamagedRedeployment.test.ts), [locked resolution](__tests__/soloResolution.test.ts) and [retries](__tests__/soloSettlement.test.ts).
 
 See [event and command checks](__tests__/campaignBattle.test.ts), [deployment races](__tests__/soloEncounterAuthority.test.ts), [pilot identity](__tests__/soloPilotIdentity.test.ts), [starting condition](../../../utils/gameplay/__tests__/campaignCondition.test.ts) and [play through a restart](__tests__/soloEncounter.test.ts).
