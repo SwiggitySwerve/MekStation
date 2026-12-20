@@ -61,6 +61,14 @@ the same coverage owner. `sourceWeapon` is already grouped evidence from
 listed-weapon binding stays in the loader; newly discovered weapon creation
 goes through the dispatcher. The final o1 pod projection is unchanged.
 
+An editor save can explicitly list a heat sink whose definition comes from
+the configuration system. The [mapper](equipmentMapping.ts) and
+[slot restorer](criticalSlotEquipment.ts) use the same identity check.
+Reopening an Atlas AS7-D retains its eight external sinks and twenty total
+sinks without reporting missing equipment. The
+[round-trip test](__tests__/summaryCellSupplement.test.ts) also checks that
+a genuinely unknown mount still produces both a warning and a failed item.
+
 ## Unrecovered critical-slot diagnostics
 
 `criticalSlotEquipment.ts` owns both the recovered mounts and the remaining
