@@ -228,6 +228,11 @@ __pycache__/
 *.pyc
 data/
 
+# Let the hooks restage the generated miniature table and only that table.
+!/src/components/gameplay/miniatureHierarchy/data/
+/src/components/gameplay/miniatureHierarchy/data/*
+!/src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
+
 # Keep the provenance command guide available to staging and commit hooks.
 !/docs/data/
 /docs/data/*

@@ -1,5 +1,8 @@
 {
   "panther-alley-cat-1": {
+    "collarFronts": {
+      "custom-head": 1.2
+    },
     "seatRoles": {
       "right-forearm-turned": "alternate"
     },
@@ -13,7 +16,7 @@
         "rest": {
           "origin": [-14.2, 3.303, 32.227],
           "forward": [0, 1, 0],
-          "up": [0, 0, 1],
+          "up": [1, 0, 0],
           "scale": 1.45
         }
       },
@@ -173,6 +176,13 @@
     ]
   },
   "wasp-wsp-1l": {
+    "collarFronts": {
+      "left-shin": 0.8,
+      "custom-center-torso": 2.2,
+      "custom-left-forearm": 1.1,
+      "custom-right-shin": 2.5,
+      "right-elbow": 2.15
+    },
     "emptyCovers": {
       "right-elbow": {
         "width": 1.4,
@@ -336,6 +346,15 @@
     ]
   },
   "catapult-cplt-c1": {
+    "collarFronts": {
+      "left-torso-laser": 5.1,
+      "right-torso-laser": 5.1,
+      "center-torso-left-laser": 5.1,
+      "center-torso-right-laser": 5.1,
+      "custom-head": 1.1,
+      "custom-left-shin": 9.25,
+      "custom-right-shin": 4.8
+    },
     "seatRoles": {
       "center-torso-housings": "clear-only"
     },

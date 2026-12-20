@@ -44,8 +44,22 @@ A deterministic total mapper SHALL classify any BattleTech equipment mount throu
 
 1. When omitted sections are non-empty, it SHALL segment and cap the bare body surfaces first.
 2. It SHALL mount only non-omitted exterior weapons onto non-omitted `PRIMARY` seat hardpoints matching location and facing (falling back to front seats in the same location when no rear seat exists), skipping `ALTERNATE` and `CLEAR_ONLY` seats so co-located seats never double-stack.
-3. When a location carries more weapons than eligible seats, overflow weapons SHALL fan out deterministically along seat-local `±right` (`cross(forward, up)`) at a fixed spacing derived from `seat.rest.scale`.
+3. A shared seat SHALL divide the available span among its weapons in loadout order. Each module SHALL fit its own part of the span, with separate bores and a physical connection to the correct pose group, either directly or through a mounting plate or saddle. Recessed seats SHALL keep their muzzles outside the retained housing.
 4. Any unoccupied seat carrying an `emptyCover` specification SHALL receive a flush cover plate so stripped artist bodies leave no open holes when weapons are removed.
+5. A retained launcher housing SHALL use its own reviewed opening, forward depth and rest frame. Missile swaps SHALL replace the face with the correct number of bores. A gun or an empty port SHALL use a backing plate that reaches the housing. All hardware SHALL disappear with its seat.
+
+#### Scenario: The same launcher fits different artist housings
+
+- **GIVEN** the Catapult C1 arm pods and the Panther center torso housing
+- **WHEN** a custom loadout puts an LRM on either model at board or studio detail
+- **THEN** the face SHALL fill that seat's opening and remain flush with the housing
+- **AND** a Catapult with one LRM-15 in each pod SHALL reproduce the positions, normals and indices of the reviewed C1 launcher faces
+
+#### Scenario: A pair of weapons shares a recessed seat
+
+- **GIVEN** a Catapult torso laser housing with two custom lasers on one plug
+- **WHEN** the assembler fits the pair
+- **THEN** both muzzles SHALL clear the original collar and the two guns SHALL remain separate and connected to the torso
 
 #### Scenario: Custom non-stock loadout mounts on real artist bare body
 
@@ -57,7 +71,7 @@ A deterministic total mapper SHALL classify any BattleTech equipment mount throu
 
 - **GIVEN** a chassis hardpoint table with `PRIMARY` and `ALTERNATE` seats sharing one coordinate (such as Panther `right-forearm` and `right-forearm-turned`)
 - **WHEN** `assembleCustomMount` mounts two Right Arm weapons
-- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot and the second weapon SHALL fan out cleanly along seat-local `±right`
+- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot and the two weapons SHALL share the forearm saddle vertically
 
 #### Scenario: Removing weapons caps stripped required seats
 

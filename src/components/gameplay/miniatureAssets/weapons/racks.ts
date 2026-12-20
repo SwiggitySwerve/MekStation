@@ -159,6 +159,7 @@ export function face(
   h: number,
   front: number,
   split: boolean,
+  minimumDepth = 0,
 ): void {
   const perimeter = 0.14;
   const width = w - 2 * perimeter,
@@ -169,7 +170,7 @@ export function face(
     f,
     'core',
     graphite,
-    shoulder - 0.33,
+    Math.min(shoulder - 0.33, front - minimumDepth),
     shoulder,
     w - 0.102,
     h - 0.102,

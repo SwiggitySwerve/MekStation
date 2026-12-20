@@ -8,6 +8,7 @@ import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';
 
+import { groupBounds } from '../miniatureAssets/surfaces';
 import {
   applyClipAndCapCut,
   inBounds,
@@ -31,28 +32,6 @@ export interface ISegmentationResult {
 const SECTION_ORDER: ReadonlyMap<SectionId, number> = new Map(
   SECTION_TREE.map((node, index) => [node.id, index]),
 );
-
-function groupBounds(
-  surfaces: readonly IMiniatureSurface[],
-  group: MechPartGroup,
-) {
-  const lo: [number, number, number] = [Infinity, Infinity, Infinity];
-  const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  let has = false;
-  for (const s of surfaces) {
-    if (s.group !== group || s.indices.length === 0) continue;
-    for (let i = 0; i < s.indices.length; i++) {
-      const v = s.indices[i];
-      for (let d = 0; d < 3; d++) {
-        const c = s.positions[3 * v + d];
-        if (c < lo[d]) lo[d] = c;
-        if (c > hi[d]) hi[d] = c;
-      }
-      has = true;
-    }
-  }
-  return { lo, hi, has };
-}
 
 const clipCut = (
   section: SectionId,

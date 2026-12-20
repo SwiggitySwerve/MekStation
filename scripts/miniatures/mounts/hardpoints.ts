@@ -26,6 +26,7 @@ import {
   type IChassisHardpointTable,
   type IEmptyCoverSpec,
   type IHardpoint,
+  type IPodFace,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
@@ -38,7 +39,13 @@ import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { readBodyRecipes } from './bodies';
-import { MountFacing, type IMountRecipe } from './contract';
+import {
+  CarrierKind,
+  MountFacing,
+  PrimitiveKind,
+  type IMountRecipe,
+  type ISeat,
+} from './contract';
 
 export const SEAT_SECTIONS_FILE = join(__dirname, 'seatSections.json');
 export const BODY_CUTS_FILE = join(__dirname, 'bodyCuts.json');
@@ -62,6 +69,7 @@ export interface ICustomSeatDef {
 
 export interface IBodyCutConfig {
   readonly seatRoles?: Readonly<Record<string, SeatRole>>;
+  readonly collarFronts?: Readonly<Record<string, number>>;
   readonly emptyCovers?: Readonly<Record<string, IEmptyCoverSpec>>;
   readonly customSeats?: readonly ICustomSeatDef[];
   readonly sectionCuts: readonly ISectionCut[];
@@ -117,6 +125,50 @@ function mapFacing(facing: MountFacing): HardpointFacing {
     : HardpointFacing.FRONT;
 }
 
+/** Only a housing mounted directly on this seat defines its opening. A
+ * sub-rack on a bracket has its own frame. Prefer the largest reviewed
+ * plate as a whole, so width and height always come from the same fit. */
+function podFaceForSeat(
+  recipe: IMountRecipe,
+  seat: ISeat,
+): IPodFace | undefined {
+  if (seat.profile.id !== 'pod-face') return;
+  let face: IPodFace | undefined;
+  for (const carrier of recipe.carriers) {
+    if (
+      carrier.kind !== CarrierKind.Housing ||
+      !seat.allowed.includes(carrier.id)
+    )
+      continue;
+    const plate = carrier.primitives.find((p) => p.kind === PrimitiveKind.Face);
+    if (
+      plate &&
+      (!face || plate.width * plate.height > face.width * face.height)
+    ) {
+      const { width, height, front } = plate;
+      face = { width, height, front };
+    }
+  }
+  if (!face)
+    throw Error(`Missing launcher face for ${recipe.body.id} seat ${seat.id}`);
+  return face;
+}
+
+/** Some original prints keep a moulded launcher behind the replacement
+ * face. The reviewed blank gives the plate that hides it when unequipped. */
+function podCover(
+  recipe: IMountRecipe,
+  seat: ISeat,
+): IEmptyCoverSpec | undefined {
+  const blank = recipe.carriers.find(
+    (c) => c.kind === CarrierKind.Cover && seat.allowed.includes(c.id),
+  );
+  const plate = blank?.primitives.find((p) => p.kind === PrimitiveKind.Block);
+  if (!plate) return;
+  const [width, depth, height] = plate.size;
+  return { width, height, depth, material: plate.material };
+}
+
 /** Build validated `IChassisHardpointTable` records for every prepared body
  * recipe. Throws with body and seat names if any seat lacks a valid section,
  * or if an approved body lacks calibrated `sectionCuts` in `bodyCuts.json`. */
@@ -148,6 +200,15 @@ export function buildPreparedHardpointTables(
       );
     const knownSeats = new Set(recipe.seats.map((s) => s.id));
     const cfg = bodyCuts[bodyId];
+    for (const seatId of Object.keys(cfg.collarFronts ?? {})) {
+      if (
+        !knownSeats.has(seatId) &&
+        !cfg.customSeats?.some((s) => s.id === seatId)
+      )
+        throw Error(
+          `bodyCuts.json collarFronts names unknown seat "${seatId}" on body "${bodyId}"`,
+        );
+    }
     for (const seatId of Object.keys(cfg.seatRoles ?? {})) {
       if (!knownSeats.has(seatId))
         throw Error(
@@ -204,7 +265,14 @@ export function buildPreparedHardpointTables(
           `Unknown location "${seat.location}" for body "${bodyId}" seat "${seat.id}"`,
         );
       const role = cutConfig?.seatRoles?.[seat.id];
-      const emptyCover = cutConfig?.emptyCovers?.[seat.id];
+      const podFace = podFaceForSeat(recipe, seat);
+      const saddle = recipe.carriers
+        .filter((c) => seat.fixtures.includes(c.id))
+        .flatMap((c) => c.primitives)
+        .find((p) => p.kind === PrimitiveKind.Block && p.name === 'saddle');
+      const emptyCover =
+        cutConfig?.emptyCovers?.[seat.id] ??
+        (podFace ? podCover(recipe, seat) : undefined);
       return {
         id: seat.id,
         section: rawSection as SectionId,
@@ -219,6 +287,10 @@ export function buildPreparedHardpointTables(
         allowed: [...seat.allowed],
         ...(role ? { role } : {}),
         ...(emptyCover ? { emptyCover } : {}),
+        ...(podFace ? { podFace } : {}),
+        ...(saddle?.kind === PrimitiveKind.Block && role !== SeatRole.ALTERNATE
+          ? { saddle: { center: saddle.center, size: saddle.size } }
+          : {}),
       };
     });
 
@@ -255,7 +327,10 @@ export function buildPreparedHardpointTables(
       configuration: MechConfiguration.BIPED,
       sections,
       joints: [],
-      hardpoints,
+      hardpoints: hardpoints.map((seat) => {
+        const collarFront = cutConfig?.collarFronts?.[seat.id];
+        return collarFront === undefined ? seat : { ...seat, collarFront };
+      }),
       ...(cutConfig?.sectionCuts.length
         ? { sectionCuts: cutConfig.sectionCuts }
         : {}),
