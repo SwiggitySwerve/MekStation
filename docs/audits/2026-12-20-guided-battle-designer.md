@@ -60,6 +60,12 @@ At 320 px the old empty result repeated a long query and exceeded its box by 270
 
 The revised trial passed **2,850 tests in 137 suites** and **81 browser cases** (65 Chromium, eight WebKit and eight Firefox). All 34 app-shell cases ran, including the 12 that the earlier failure blocked. No browser case was retried or skipped. The isolated Windows API route process again exited with code `-1073740791` before producing results. A fresh run with `--no-cache --logHeapUsage --verbose` passed all 748 tests. The cause of the exit remains unknown.
 
+### Guided Battle in the viewport sweep
+
+The [second full Chromium run](https://github.com/SwiggitySwerve/MekStation/actions/runs/50605430351/job/156149747458) caught a missing screen classification for `/gameplay/demo`. The [inventory guard](../../e2e/layout-sweep/screenInventory.guard.spec.ts) reproduced it locally. The lesson now opens directly in the [viewport sweep](../../e2e/layout-sweep/screenInventory.standalone-primary.ts). At 375, 768, 1024 and 1280 px, the sweep checks for horizontal overflow, a painted hex map, an enabled playback control and space between Previous, Play or Pause, and Next. Moving the middle button 16 px to the right on phones passed all six structural checks but failed the overlap check at 375 px. Restoring the original layout passed all seven cases.
+
+The combined trial passed **2,889 tests in 141 Jest suites** and **124 Playwright cases** (108 Chromium, eight WebKit and eight Firefox). The additional cases cover the six inventory checks and 37 directly accessible screens. Guided Battle and comparison used no layout exceptions. Six other screens retained existing exceptions for individual checks. The separate Workshop Internals failure in that hosted run concerns the artist preview and is outside these local layout checks.
+
 ## Original trial and limits
 
 The original Jest trial passed **2,405 tests in 113 suites** with no skips or pending tests. All 77 changed suites and 36 neighboring suites had a passing result line and at least one executed test. Guided Battle, board and navigation accounted for 676 tests in 49 suites. Designer accounted for 1,729 tests in 64 suites.
@@ -79,6 +85,7 @@ Run the Chromium cases with the repository's [browser checklist](../../e2e/TESTI
 ```sh
 node scripts/playwright/run-playwright.mjs test guided-battle.spec.ts designer-journey.spec.ts --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test app-shell-route-proof.spec.ts --project=chromium --workers=1 --retries=0
+node scripts/playwright/run-playwright.mjs test e2e/layout-sweep/screenInventory.guard.spec.ts e2e/layout-sweep/viewport-layout-sweep.spec.ts --grep-invert "pack-seeded" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts customizer-sheet-accessibility.spec.ts --grep "fighter: edit, save|phone sheet accessibility" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-library-open.spec.ts --grep "focused editor sections for" --project=chromium --workers=1 --retries=0
 node scripts/playwright/run-playwright.mjs test customizer-header-icons.spec.ts mobile-navigation.spec.ts combat-turn-rail-regression.spec.ts --grep "keeps one unboxed MekStation mark|turn order and wordmark|customizer header symbols|separates duplicate allies|keeps touch targets usable in a roster|fits three touch cells" --project=chromium --workers=1 --retries=0
