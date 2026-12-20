@@ -18,15 +18,21 @@ import { join } from 'node:path';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { decodeSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import {
   assetIdentity,
   type IMiniatureAsset,
   type IMountTrial,
 } from '@/components/gameplay/miniatureAssets/pack';
+import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  HardpointAnchorKind,
+  SeatRole,
+  SectionCutMode,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import {
   omittedSectionsForLocations,
@@ -42,6 +48,7 @@ import type { IMountRecipe } from '../mounts/contract';
 import { encodeMiniature } from '../encode';
 import { assetId, readBodyRecipes } from '../mounts/bodies';
 import { preparedBodyId } from '../mounts/build';
+import { crosses, meshTree } from '../mounts/checks';
 import { LEVELS, MountLevel } from '../mounts/geometry';
 import { hash } from '../preview';
 import { readGlbCopyright } from '../verify';
@@ -224,6 +231,99 @@ describeWithModels(
           expect(res.capTriangles).toBe(0);
         }
       }
+    });
+
+    it.each([
+      ['catapult-cplt-c1', 'left-pod', ['LRM 15', 'LRM 20', 'Gauss Rifle', '']],
+      ['catapult-cplt-c1', 'right-pod', ['LRM 5', 'SRM 6', '']],
+      ['panther-alley-cat-1', 'centre-face', ['LRM 10', 'LRM 20', '']],
+      [
+        'panther-alley-cat-1',
+        'right-forearm',
+        ['Medium Laser', 'PPC', 'Flamer'],
+      ],
+      ['wasp-wsp-1l', 'left-shin', ['SRM 2', 'LRM 5']],
+    ] as const)(
+      'seats custom hardware on the actual %s %s mesh',
+      (id, seatId, names) => {
+        const table = PREPARED_HARDPOINTS.table(id)!;
+        const seat = table.hardpoints.find((h) => h.id === seatId)!;
+        const missing: string[] = [];
+        for (const level of LEVELS) {
+          const body = bareByBody.get(id)![level];
+          const support = meshTree(body.filter((s) => s.group === seat.group));
+          for (const name of names) {
+            // Isolate this seat's triangles so neither the hull nor a second
+            // weapon can falsely count as contact with the moving support.
+            const result = assembleCustomMount({
+              assetId: id,
+              level,
+              bodySurfaces: [],
+              table: { ...table, hardpoints: [seat] },
+              loadout: name
+                ? [
+                    {
+                      instanceId: 'test',
+                      equipmentId: name,
+                      name,
+                      location: seat.location,
+                    },
+                  ]
+                : [],
+            });
+            expect(result.surfaces.length).toBeGreaterThan(0);
+            expect(result.placements).toHaveLength(name ? 1 : 0);
+            if (!crosses(support, meshTree(result.surfaces))) {
+              missing.push(level + ' ' + (name || 'cover'));
+            }
+          }
+        }
+        expect(missing).toEqual([]);
+      },
+    );
+
+    it('keeps each weapon on a shared seat attached to its moving body and clear of its neighbor', () => {
+      const failures: string[] = [];
+      let checked = 0;
+      for (const [id, levels] of bareByBody) {
+        const table = PREPARED_HARDPOINTS.table(id)!;
+        for (const level of LEVELS) {
+          const trees = new Map(
+            [G.Upper, G.Lower].map((g) => [
+              g,
+              meshTree(levels[level].filter((s) => s.group === g)),
+            ]),
+          );
+          for (const seat of table.hardpoints) {
+            if (
+              seat.anchor.kind !== HardpointAnchorKind.SEAT ||
+              (seat.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
+            )
+              continue;
+            const hull = trees.get(seat.group)!;
+            const { supports, weapons } = seatHardware(
+              { ...seat, anchor: seat.anchor },
+              ['laser.s2', 'laser.s2'],
+              level,
+            );
+            const where = [id, level, seat.id].join(' ');
+            const braces = supports.map((s) => meshTree([s]));
+            if (braces.some((b) => !crosses(hull, b)))
+              failures.push(where + ' support');
+            expect(weapons).toHaveLength(2);
+            const guns = weapons.map(meshTree);
+            if (crosses(guns[0], guns[1])) failures.push(where + ' overlap');
+            for (const [i, gun] of guns.entries()) {
+              if (!crosses(hull, gun) && !braces.some((b) => crosses(b, gun))) {
+                failures.push(where + ' gun ' + i);
+              }
+              checked++;
+            }
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+      expect(failures).toEqual([]);
     });
 
     it('every calibrated cut removes >0 triangles, leaves >0 surviving triangles, and caps CLIP_AND_CAP cuts with M.Frame', () => {

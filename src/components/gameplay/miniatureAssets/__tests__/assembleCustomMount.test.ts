@@ -334,7 +334,8 @@ describe('assembleCustomMount', () => {
       true,
     );
 
-    // Compare single vs overflow RA placement to confirm fan-out shifts X (+right)
+    // The original 0.22 centre shift hid most of one gun inside the other.
+    // They must occupy disjoint spans within the original seat's width.
     const singleRa = assembleCustomMount({
       assetId: 'custom-panther',
       level: 'board',
@@ -381,11 +382,15 @@ describe('assembleCustomMount', () => {
     expect(weaponSurfaceDouble.positions.length).toBe(
       weaponSurfaceSingle.positions.length * 2,
     );
-    // Second weapon's first vertex X shifted by +0.22 * rest.scale (+0.33)
-    const firstX = weaponSurfaceDouble.positions[0];
-    const secondX =
-      weaponSurfaceDouble.positions[weaponSurfaceSingle.positions.length];
-    expect(secondX - firstX).toBeCloseTo(0.22 * 1.5, 4);
+    const x = (positions: Float32Array) =>
+      positions.filter((_, i) => i % 3 === 0);
+    const single = x(weaponSurfaceSingle.positions);
+    const pair = x(weaponSurfaceDouble.positions);
+    const first = pair.subarray(0, single.length);
+    const second = pair.subarray(single.length);
+    expect(Math.max(...first)).toBeLessThan(Math.min(...second));
+    expect(Math.min(...first)).toBeGreaterThanOrEqual(Math.min(...single));
+    expect(Math.max(...second)).toBeLessThanOrEqual(Math.max(...single));
   });
 
   it('caps unoccupied emptyCover seats when all weapons are removed', () => {

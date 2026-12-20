@@ -58,7 +58,9 @@ All 12 files under `scripts/miniatures/mounts/weapons/` move verbatim into `src/
 - Segments bare body surfaces first when `omittedSections` is non-empty.
 - Considers only `anchor.kind === SEAT`, `(role ?? PRIMARY) === PRIMARY`, and `!hardpointOmitted(hp, omittedSections)` seats.
 - Skips weapons whose `effectiveSection(undefined, location)` is omitted or whose `weaponStyle` is `undefined`.
-- Assigns weapons to eligible seats by `(location, facing)` (falling back to front seats in the same location if no rear seat exists). When a location carries `M > N` weapons for `N` eligible seats, extras fan out deterministically along seat-local `±right` (`cross(forward, up)`) in `0.22 * rest.scale` increments so zero weapons overlap on the same origin.
+- Assigns weapons by location and facing, preferring the least occupied seat in table order. A rear weapon may use a front seat in the same location when there is no rear seat.
+- Fits the hardware in seat coordinates before applying the rest frame. The generator takes a pod's largest directly compatible face from its reviewed carriers and the forearm saddle from the seat fixture. Missile racks replace the existing pod face. A backing plate connects other weapons to the recessed wall. These changes affect custom assemblies only.
+- Divides the pod opening or measured module span between occupants in loadout order. Plugs share the local right axis, except on a side saddle where they stack vertically. A shared plate bridges narrower breeches on curved armor. The `collarFronts` entries in `bodyCuts.json` place it at the measured collar depth when the original plug is recessed. The real-mesh tests check separate weapons against their support and the correct moving group at both detail levels.
 - For any unoccupied seat with `emptyCover`, sculpts a flush cover plate at `seat.rest` so stripped bodies (`wasp` `right-elbow`, `catapult` `left-pod`/`right-pod`) never display open holes on weapon removal.
 
 ### 4. Routing damaged & custom units on pack-2 (v1) AND pack-3 (v2) with zero blocky fallbacks
@@ -284,7 +286,7 @@ export interface ICustomMountResult {
  * real artist bare body. Zero floating-point work on intact bare surfaces;
  * clips & caps bare body via `segmentBodySurfaces` when `omittedSections` is
  * non-empty; mounts all non-omitted exterior weapons onto eligible `PRIMARY`
- * seats with deterministic `±right` fan-out (`0.22 * rest.scale`) on overflow
+ * seats with separate spans and a physical support for shared weapons
  * and flush `emptyCover` plates on unoccupied required seats. */
 export function assembleCustomMount(input: ICustomMountInput): ICustomMountResult;
 ```

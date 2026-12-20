@@ -45,3 +45,6 @@ config/reference/reference-full.jsonl.provenance.json
 # The miniature builders write these manifests; keep their committed bytes as written.
 public/miniatures/manifest.json
 public/miniature-mounts/manifest.json
+
+# miniatures:hardpoints --check compares this generated table byte for byte.
+src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json

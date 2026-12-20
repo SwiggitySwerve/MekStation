@@ -1,6 +1,7 @@
 /**
  * Tests for hardpoint table validation and omission predicates.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,
@@ -79,6 +80,57 @@ function validPreparedTable(): IChassisHardpointTable {
 }
 
 describe('hardpoints', () => {
+  it('rejects non-finite mounting depths', () => {
+    const table = validPreparedTable();
+    const hardpoints = [{ ...table.hardpoints[0], collarFront: Infinity }];
+    expect(hardpointTableErrors({ ...table, hardpoints }).join(' ')).toMatch(
+      /right-elbow.*collarFront/,
+    );
+  });
+
+  it('rejects malformed saddle dimensions', () => {
+    const table = validPreparedTable();
+    for (const saddle of [
+      { center: [0, 1, 0], size: [1, 1, 1] },
+      { center: [1, 2, 3], size: [1, 0, 1] },
+      { center: [0, Infinity, 0], size: [1, 1, 1] },
+      { center: [0, 0, 0], size: [1, 1] },
+    ]) {
+      const hardpoints = [{ ...table.hardpoints[0], saddle }];
+      expect(hardpointTableErrors({ ...table, hardpoints }).join(' ')).toMatch(
+        /right-elbow.*saddle/,
+      );
+    }
+  });
+
+  it.each([
+    null,
+    { width: 0, height: 2, front: 0 },
+    { width: 3, height: -1, front: 0 },
+    { width: 3, height: 2, front: NaN },
+    { width: Infinity, height: 2, front: 0 },
+  ])('rejects an invalid pod face %p at the registry boundary', (podFace) => {
+    const table = validPreparedTable();
+    const hardpoints = [{ ...table.hardpoints[0], podFace }];
+    expect(hardpointTableErrors({ ...table, hardpoints }).join(' ')).toMatch(
+      /right-elbow.*podFace/,
+    );
+  });
+
+  it('requires a backing plate deep enough to reach behind the pod face', () => {
+    const table = validPreparedTable();
+    const seat = {
+      ...table.hardpoints[0],
+      podFace: { width: 2, height: 2, front: 0.4 },
+    };
+    for (const emptyCover of [undefined, { width: 2, height: 2, depth: 0.1 }]) {
+      const hardpoints = [{ ...seat, emptyCover }];
+      expect(hardpointTableErrors({ ...table, hardpoints }).join(' ')).toMatch(
+        /right-elbow.*backing/,
+      );
+    }
+  });
+
   it('accepts a valid prepared-body hardpoint table', () => {
     const table = validPreparedTable();
     expect(hardpointTableErrors(table)).toEqual([]);

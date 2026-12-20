@@ -2,22 +2,25 @@
  * Single-owner per-chassis hardpoint table schema, validator, and omission
  * predicate unifying procedural recipes and prepared mount bodies.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,
-  MechPartMaterial,
+  type MechPartMaterial,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { isBipedLocation } from '@/types/construction/MechConfigTypes';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { isUntwistedLegWeaponLocation } from '@/utils/gameplay/weaponMountFiringArc';
 
+import type { FrameVec3, IFrame, ISectionJoint } from './frames';
+
 import {
-  frameErrors,
-  type FrameVec3,
-  type IFrame,
-  type ISectionJoint,
-} from './frames';
+  isFiniteVec3,
+  isRecord,
+  validateFrame,
+  validateSeatGeometry,
+} from './hardpointGeometry';
 import { SectionId, effectiveSection, sectionParent } from './sectionHierarchy';
 
 export enum ChassisSource {
@@ -72,6 +75,19 @@ export interface IEmptyCoverSpec {
   readonly material?: MechPartMaterial;
 }
 
+/** Opening of an existing launcher housing, in the seat's own coordinates. */
+export interface IPodFace {
+  readonly width: number;
+  readonly height: number;
+  readonly front: number;
+}
+
+/** Bearing block of a side-mounted weapon, in seat coordinates. */
+export interface ISeatSaddle {
+  readonly center: FrameVec3;
+  readonly size: FrameVec3;
+}
+
 export interface ISeatAnchor {
   readonly kind: HardpointAnchorKind.SEAT;
   readonly seatId: string;
@@ -101,6 +117,14 @@ export interface IHardpoint {
   readonly customOnly?: boolean;
   /** Flush cover plate rendered when a stripped required seat is empty. */
   readonly emptyCover?: IEmptyCoverSpec;
+  readonly podFace?: IPodFace;
+  readonly saddle?: ISeatSaddle;
+  /** Local Y of the armor or collar in front of a recessed plug. */
+  readonly collarFront?: number;
+}
+
+export interface ISeatHardpoint extends IHardpoint {
+  readonly anchor: ISeatAnchor;
 }
 
 export interface IChassisHardpointTable {
@@ -126,17 +150,10 @@ const FACING_VALUES: ReadonlySet<string> = new Set(
   Object.values(HardpointFacing),
 );
 const GROUP_VALUES: ReadonlySet<string> = new Set(Object.values(MechPartGroup));
-const MATERIAL_VALUES: ReadonlySet<string> = new Set(
-  Object.values(MechPartMaterial),
-);
 const SEAT_ROLE_VALUES: ReadonlySet<string> = new Set(Object.values(SeatRole));
 const CUT_MODE_VALUES: ReadonlySet<string> = new Set(
   Object.values(SectionCutMode),
 );
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -144,26 +161,6 @@ function isNonEmptyString(value: unknown): value is string {
 
 function isSectionId(value: unknown): value is SectionId {
   return typeof value === 'string' && SECTION_VALUES.has(value);
-}
-
-function isVec3Shape(value: unknown): boolean {
-  return (
-    Array.isArray(value) &&
-    value.length === 3 &&
-    value.every((n) => typeof n === 'number')
-  );
-}
-
-function isFiniteVec3(value: unknown): value is FrameVec3 {
-  return (
-    Array.isArray(value) &&
-    value.length === 3 &&
-    value.every((n) => typeof n === 'number' && Number.isFinite(n))
-  );
-}
-
-function isPositiveFinite(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 function validateSectionCuts(cuts: unknown, errors: string[]): void {
@@ -219,25 +216,6 @@ function validateSectionCuts(cuts: unknown, errors: string[]): void {
         }
       }
     }
-  }
-}
-
-function validateFrame(value: unknown, where: string, errors: string[]): void {
-  if (!isRecord(value)) {
-    errors.push(`${where}: frame must be an object`);
-    return;
-  }
-  if (
-    !isVec3Shape(value.origin) ||
-    !isVec3Shape(value.forward) ||
-    !isVec3Shape(value.up) ||
-    typeof value.scale !== 'number'
-  ) {
-    errors.push(`${where}: malformed frame`);
-    return;
-  }
-  for (const err of frameErrors(value as unknown as IFrame)) {
-    errors.push(`${where}: ${err}`);
   }
 }
 
@@ -383,30 +361,7 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (hp.customOnly !== undefined && typeof hp.customOnly !== 'boolean') {
         errors.push(`${where}: customOnly must be a boolean`);
       }
-      if (hp.emptyCover !== undefined) {
-        if (!isRecord(hp.emptyCover)) {
-          errors.push(`${where}: emptyCover must be an object`);
-        } else {
-          if (
-            !isPositiveFinite(hp.emptyCover.width) ||
-            !isPositiveFinite(hp.emptyCover.height) ||
-            !isPositiveFinite(hp.emptyCover.depth)
-          ) {
-            errors.push(
-              `${where}: emptyCover width, height, and depth must be positive finite numbers`,
-            );
-          }
-          if (
-            hp.emptyCover.material !== undefined &&
-            (typeof hp.emptyCover.material !== 'string' ||
-              !MATERIAL_VALUES.has(hp.emptyCover.material))
-          ) {
-            errors.push(
-              `${where}: invalid emptyCover material ${String(hp.emptyCover.material)}`,
-            );
-          }
-        }
-      }
+      validateSeatGeometry(hp, where, errors);
     }
   }
 

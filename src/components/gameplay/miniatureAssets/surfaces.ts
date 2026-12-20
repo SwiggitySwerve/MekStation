@@ -2,10 +2,36 @@
  * Shared surface merging and SHA-256 surface digesting for runtime mount
  * assembly and offline miniature build scripts. Browser-safe (js-sha256).
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { sha256 } from 'js-sha256';
 
+import type { FrameVec3 } from '../miniatureHierarchy/frames';
+import type { MechPartGroup } from '../tabletop/mechKitParts';
 import type { IMiniatureSurface } from './format';
+
+/** Bounds of the vertices actually used by one pose group. */
+export function groupBounds(
+  surfaces: readonly IMiniatureSurface[],
+  group: MechPartGroup,
+): { readonly lo: FrameVec3; readonly hi: FrameVec3; readonly has: boolean } {
+  const lo: [number, number, number] = [Infinity, Infinity, Infinity];
+  const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  let has = false;
+  for (const s of surfaces) {
+    if (s.group !== group || s.indices.length === 0) continue;
+    for (let i = 0; i < s.indices.length; i++) {
+      const v = s.indices[i];
+      for (let d = 0; d < 3; d++) {
+        const c = s.positions[3 * v + d];
+        if (c < lo[d]) lo[d] = c;
+        if (c > hi[d]) hi[d] = c;
+      }
+      has = true;
+    }
+  }
+  return { lo, hi, has };
+}
 
 /** Surface shape accepted by `surfaceDigest` (allows Uint16 or Uint32 indices). */
 export type DigestableSurface = Omit<IMiniatureSurface, 'indices'> & {

@@ -1,7 +1,7 @@
 /**
  * The launcher layout rule: how a launcher's openings are laid out, and how
  * far it stands off, on the surface it mounts to. This file is the rule's one
- * owner. It is pure and read-only; nothing in the builder calls it yet.
+ * owner. The custom assembler also uses it for fixed-size pod openings.
  *
  * The owner's words (18 December 2026): every weapon as flush against the
  * unit as possible; an oblong weapon is turned so it juts out least; a
@@ -26,6 +26,7 @@ import {
   OWNER_EXAMPLES,
   RoomDimension,
   SurfaceKind,
+  type BodyRegion,
   type ILauncherLayout,
   type ILayoutMisfit,
   type ILayoutPoint,
@@ -323,9 +324,11 @@ function proposal(request: ILayoutRequest, n: number): LayoutResult {
   return misfit(ranked[0].c, request, LayoutBasis.Proposal);
 }
 
-function ownerExample(request: ILayoutRequest): IOwnerExample | undefined {
-  const { family, variant, rating } = parseStyle(request.style);
-  const { kind, region } = request.surface;
+function ownerExample(
+  style: ModuleStyle,
+  { kind, region }: Pick<ILayoutRequest['surface'], 'kind' | 'region'>,
+): IOwnerExample | undefined {
+  const { family, variant, rating } = parseStyle(style);
   return OWNER_EXAMPLES.find(
     (e) =>
       e.family === family &&
@@ -334,6 +337,27 @@ function ownerExample(request: ILayoutRequest): IOwnerExample | undefined {
       e.region === region &&
       e.kinds.includes(kind),
   );
+}
+
+/** A retained housing fixes the plate dimensions instead of the tube
+ * pitch. Use the widest round bores that fit a complete rectangular grid,
+ * respecting the same location-specific layouts as free-standing racks. */
+export function podFaceGrid(
+  style: ModuleStyle,
+  region: BodyRegion,
+  width: number,
+  height: number,
+): { readonly openings: number; readonly columns: number } {
+  const openings = launcherOpenings(style);
+  const example = ownerExample(style, { kind: SurfaceKind.Face, region });
+  if (example) return { openings, columns: example.columns };
+  const grids = candidates(openings, SurfaceKind.Face).filter(
+    (grid) => grid.pattern === GridPattern.Full,
+  );
+  const pitch = (grid: ICandidate) =>
+    Math.min(width / grid.columns, height / grid.rows);
+  const best = grids.reduce((a, b) => (pitch(b) > pitch(a) ? b : a));
+  return { openings, columns: best.columns };
 }
 
 function validate(request: ILayoutRequest): void {
@@ -371,7 +395,7 @@ function freeze<T>(value: T): T {
 export function resolveLauncherLayout(request: ILayoutRequest): LayoutResult {
   validate(request);
   const n = launcherOpenings(request.style);
-  const example = ownerExample(request);
+  const example = ownerExample(request.style, request.surface);
   if (!example) return freeze(proposal(request, n));
   const c: ICandidate = {
     columns: example.columns,

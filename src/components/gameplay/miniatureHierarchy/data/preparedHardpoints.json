@@ -60,7 +60,19 @@
         "allowed": [
           "forearm-bed-ppc",
           "forearm-bed-plasma"
-        ]
+        ],
+        "saddle": {
+          "center": [
+            -1.7967,
+            1.2275,
+            -0.038
+          ],
+          "size": [
+            0.5035,
+            1.945,
+            1.58
+          ]
+        }
       },
       {
         "id": "right-forearm-turned",
@@ -132,7 +144,18 @@
           "centre-mrm10-face",
           "centre-laser-plate",
           "centre-pulse-streak-plate"
-        ]
+        ],
+        "emptyCover": {
+          "width": 2.5,
+          "height": 2.1,
+          "depth": 0.6,
+          "material": "armor"
+        },
+        "podFace": {
+          "width": 2.8,
+          "height": 2.1,
+          "front": 0.42
+        }
       },
       {
         "id": "left-chest",
@@ -189,9 +212,9 @@
               0
             ],
             "up": [
+              1,
               0,
-              0,
-              1
+              0
             ],
             "scale": 1.45
           }
@@ -259,7 +282,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 1.2
       },
       {
         "id": "custom-left-shin",
@@ -763,7 +787,8 @@
           "height": 1.4,
           "depth": 0.5,
           "material": "frame"
-        }
+        },
+        "collarFront": 2.15
       },
       {
         "id": "right-chest",
@@ -873,7 +898,8 @@
           "shin-twin",
           "shin-twin-pulse",
           "shin-thunder"
-        ]
+        ],
+        "collarFront": 0.8
       },
       {
         "id": "custom-left-forearm",
@@ -904,7 +930,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 1.1
       },
       {
         "id": "custom-center-torso",
@@ -935,7 +962,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 2.2
       },
       {
         "id": "custom-head",
@@ -997,7 +1025,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 2.5
       }
     ],
     "sectionCuts": [
@@ -1405,6 +1434,11 @@
           "height": 5.5,
           "depth": 0.8,
           "material": "armor"
+        },
+        "podFace": {
+          "width": 7.92,
+          "height": 5.9,
+          "front": 0.032
         }
       },
       {
@@ -1444,6 +1478,11 @@
           "height": 5.5,
           "depth": 0.8,
           "material": "armor"
+        },
+        "podFace": {
+          "width": 7.92,
+          "height": 5.9,
+          "front": 0.032
         }
       },
       {
@@ -1477,7 +1516,8 @@
         "allowed": [
           "laser.er.s2",
           "laser.er.s1"
-        ]
+        ],
+        "collarFront": 5.1
       },
       {
         "id": "right-torso-laser",
@@ -1510,7 +1550,8 @@
         "allowed": [
           "laser.er.s2",
           "laser.er.s1"
-        ]
+        ],
+        "collarFront": 5.1
       },
       {
         "id": "center-torso-left-laser",
@@ -1542,7 +1583,8 @@
         },
         "allowed": [
           "laser.er.s2"
-        ]
+        ],
+        "collarFront": 5.1
       },
       {
         "id": "center-torso-right-laser",
@@ -1574,7 +1616,8 @@
         },
         "allowed": [
           "laser.er.s2"
-        ]
+        ],
+        "collarFront": 5.1
       },
       {
         "id": "left-torso-lower-laser",
@@ -1702,7 +1745,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 1.1
       },
       {
         "id": "custom-left-shin",
@@ -1733,7 +1777,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 9.25
       },
       {
         "id": "custom-right-shin",
@@ -1764,7 +1809,8 @@
           }
         },
         "role": "primary",
-        "customOnly": true
+        "customOnly": true,
+        "collarFront": 4.8
       }
     ],
     "sectionCuts": [

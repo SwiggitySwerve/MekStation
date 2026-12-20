@@ -15,6 +15,34 @@ import {
 } from '../mounts/hardpoints';
 
 describe('prepared hardpoint generator', () => {
+  it('rejects a mounting depth for an unknown seat', () => {
+    const cuts = readBodyCuts();
+    const body = 'catapult-cplt-c1';
+    const bad = {
+      ...cuts,
+      [body]: { ...cuts[body], collarFronts: { phantom: 1 } },
+    };
+    expect(() =>
+      buildPreparedHardpointTables(readBodyRecipes(), readSeatSections(), bad),
+    ).toThrow(/collarFronts.*phantom.*catapult-cplt-c1/);
+  });
+
+  it('refuses a pod whose own reviewed launcher carrier is missing', () => {
+    const recipes = readBodyRecipes().map((recipe) =>
+      recipe.body.id !== 'catapult-cplt-c1'
+        ? recipe
+        : {
+            ...recipe,
+            seats: recipe.seats.map((seat) =>
+              seat.id === 'left-pod' ? { ...seat, allowed: [] } : seat,
+            ),
+          },
+    );
+    expect(() =>
+      buildPreparedHardpointTables(recipes, readSeatSections()),
+    ).toThrow(/launcher face.*catapult-cplt-c1.*left-pod/);
+  });
+
   it('committed preparedHardpoints.json is up to date with recipes, seatSections.json and bodyCuts.json', () => {
     const result = checkPreparedHardpoints();
     expect(result.upToDate).toBe(true);
