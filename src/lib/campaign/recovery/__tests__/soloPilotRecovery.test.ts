@@ -1,0 +1,528 @@
+/**
+ * Solo pilot orders and passive recovery. Prices are provisional Solo prices,
+ * not upstream parity values. Skill costs come from the campaign skill owner.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/personnel-progression/spec.md
+ */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type { IInjury } from '@/types/campaign/Person';
+import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
+
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
+
+import {
+  SOLO_PILOT_DAY_PRICE,
+  recoverPilotOverTime,
+  soloPilotOrders,
+} from '../soloPilotRecovery';
+
+const entry: SerializedCampaignRosterEntry = {
+  pilotId: 'p1',
+  pilotName: 'Mara Voss',
+  status: CampaignPilotStatus.Active,
+  wounds: 0,
+  recoveryTime: 0,
+  xp: 30,
+  campaignXpEarned: 10,
+  campaignKills: 0,
+  campaignMissions: 1,
+  hireDate: '3025-01-01T00:00:00.000Z',
+  primaryRole: CampaignPersonnelRole.PILOT,
+  rankIndex: 0,
+  assignedUnitId: 'alpha',
+};
+
+const pilot: IPilot = {
+  id: 'p1',
+  name: 'Mara Voss',
+  type: PilotType.Persistent,
+  status: PilotStatus.Active,
+  skills: { gunnery: 4, piloting: 5 },
+  wounds: 0,
+  abilities: [],
+  createdAt: '3025-01-01T00:00:00.000Z',
+  updatedAt: '3025-01-01T00:00:00.000Z',
+};
+
+const options: ICampaignOptions = {
+  ...createDefaultCampaignOptions(),
+  vocationalXP: 2,
+  xpCostMultiplier: 1,
+};
+
+const injury: IInjury = {
+  id: 'burn',
+  type: 'Burn',
+  location: 'Left Arm',
+  severity: 1,
+  daysToHeal: 3,
+  permanent: false,
+  acquired: new Date('3025-06-01T00:00:00Z'),
+};
+
+function wounded(
+  patch: Partial<SerializedCampaignRosterEntry> = {},
+): SerializedCampaignRosterEntry {
+  return {
+    ...entry,
+    status: CampaignPilotStatus.Wounded,
+    wounds: 2,
+    recoveryTime: 14,
+    ...patch,
+  };
+}
+
+const order = (
+  orders: ReturnType<typeof soloPilotOrders>,
+  kind: string,
+  skill?: string,
+) =>
+  orders.find(
+    (o) =>
+      o.kind === kind &&
+      (skill === undefined || o.title.toLowerCase().includes(skill)),
+  );
+
+describe('recoverPilotOverTime', () => {
+  it('lowers the recovery counter by the elapsed days and keeps the wounds', () => {
+    const out = recoverPilotOverTime(wounded(), 5);
+    expect(out).toEqual(wounded({ recoveryTime: 9 }));
+  });
+
+  it('clears wounds and restores Active once the counter reaches 0', () => {
+    expect(recoverPilotOverTime(wounded(), 14)).toEqual({
+      ...wounded(),
+      wounds: 0,
+      recoveryTime: 0,
+      status: CampaignPilotStatus.Active,
+    });
+    expect(recoverPilotOverTime(wounded(), 40).recoveryTime).toBe(0);
+  });
+
+  it('heals Critical pilots the same way', () => {
+    const critical = wounded({
+      status: CampaignPilotStatus.Critical,
+      wounds: 5,
+      recoveryTime: 35,
+    });
+    expect(recoverPilotOverTime(critical, 34)).toEqual({
+      ...critical,
+      recoveryTime: 1,
+    });
+    expect(recoverPilotOverTime(critical, 35)).toMatchObject({
+      status: CampaignPilotStatus.Active,
+      wounds: 0,
+      recoveryTime: 0,
+    });
+  });
+
+  it('keeps a healable injury from being bypassed by rest or a clinic order', () => {
+    for (const status of [
+      CampaignPilotStatus.Wounded,
+      CampaignPilotStatus.Critical,
+    ]) {
+      const patient = wounded({ status, injuries: [injury] });
+      const out = recoverPilotOverTime(patient, 14);
+      expect(out.status).toBe(status);
+      expect(out.injuries).toEqual([injury]);
+      expect(out.wounds).toBe(patient.wounds);
+      const [care] = soloPilotOrders(patient, pilot, options);
+      expect(care.blocked).toMatch(/injur/i);
+      expect(care.pilot).toBeUndefined();
+    }
+  });
+
+  it('clears residual wounds after a completed recovery clock, preserving permanent injuries', () => {
+    const prior = {
+      ...entry,
+      wounds: 1,
+      injuries: [{ ...injury, permanent: true }],
+    };
+    const out = recoverPilotOverTime(prior, 1);
+    expect(out).toEqual({ ...prior, wounds: 0 });
+    expect(soloPilotOrders(out, pilot, options)[0].kind).toBe('practice');
+  });
+
+  it.each([
+    CampaignPilotStatus.KIA,
+    CampaignPilotStatus.MIA,
+    CampaignPilotStatus.Retired,
+    CampaignPilotStatus.Deserted,
+    CampaignPilotStatus.Active,
+  ])('never changes a %s pilot', (status) => {
+    const pilotEntry = wounded({ status });
+    expect(recoverPilotOverTime(pilotEntry, 30)).toBe(pilotEntry);
+  });
+
+  it('never resurrects a wounded pilot whose departure is recorded', () => {
+    const gone = wounded({ departureReason: 'retired' });
+    expect(recoverPilotOverTime(gone, 30)).toBe(gone);
+  });
+
+  it('changes nothing when no day passed', () => {
+    const pilotEntry = wounded({ recoveryTime: 0 });
+    expect(recoverPilotOverTime(pilotEntry, 0)).toBe(pilotEntry);
+  });
+
+  it('never grants clearance from missing or invalid recovery data', () => {
+    for (const recoveryTime of [Number.NaN, -3, undefined, 1.5]) {
+      const legacy = wounded({ recoveryTime: recoveryTime as number });
+      expect(recoverPilotOverTime(legacy, 1)).toBe(legacy);
+      expect(soloPilotOrders(legacy, pilot, options)[0].blocked).toMatch(
+        /record/i,
+      );
+    }
+  });
+
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects %p elapsed days',
+    (days) => {
+      expect(() => recoverPilotOverTime(wounded(), days)).toThrow(RangeError);
+    },
+  );
+});
+
+describe('soloPilotOrders: care', () => {
+  it('offers paid clinic care at one day per wound that returns the pilot to duty', () => {
+    const patient = wounded({ injuries: [{ ...injury, permanent: true }] });
+    const orders = soloPilotOrders(patient, pilot, options);
+    expect(orders.map((o) => o.kind)).toEqual(['care']);
+    const care = orders[0];
+    expect(care).toMatchObject({
+      kind: 'care',
+      pilotId: 'p1',
+      days: 2,
+      cost: 2 * SOLO_PILOT_DAY_PRICE,
+      stock: [],
+    });
+    expect(SOLO_PILOT_DAY_PRICE).toBe(1000);
+    expect(care.blocked).toBeUndefined();
+    expect(care.skills).toBeUndefined();
+    expect(care.title).toContain('Mara Voss');
+    expect(care.details.join('\n')).toMatch(/1,000 C-Bills/);
+    expect(care.details).toContain('Tracked injury unchanged (1)');
+    expect(care.pilot).toEqual({
+      ...patient,
+      wounds: 0,
+      recoveryTime: 0,
+      status: CampaignPilotStatus.Active,
+    });
+  });
+
+  it('charges at least one day for a wounded pilot without wounds', () => {
+    const care = soloPilotOrders(wounded({ wounds: 0 }), pilot, options)[0];
+    expect(care).toMatchObject({ days: 1, cost: SOLO_PILOT_DAY_PRICE });
+  });
+
+  it('treats a Critical pilot', () => {
+    const critical = wounded({
+      status: CampaignPilotStatus.Critical,
+      wounds: 5,
+      recoveryTime: 35,
+    });
+    const care = soloPilotOrders(critical, pilot, options)[0];
+    expect(care).toMatchObject({ kind: 'care', days: 5, cost: 5000 });
+    expect(care.pilot?.status).toBe(CampaignPilotStatus.Active);
+  });
+
+  it('blocks care that would not be faster than rest', () => {
+    const care = soloPilotOrders(
+      wounded({ recoveryTime: 2 }),
+      pilot,
+      options,
+    )[0];
+    expect(care.blocked).toMatch(/2 days/);
+    expect(care.pilot).toBeUndefined();
+  });
+
+  it('offers no practice or training while wounded', () => {
+    const kinds = soloPilotOrders(wounded(), pilot, options).map((o) => o.kind);
+    expect(kinds).not.toContain('practice');
+    expect(kinds).not.toContain('train');
+  });
+});
+
+describe('soloPilotOrders: who gets orders', () => {
+  it.each([
+    CampaignPilotStatus.KIA,
+    CampaignPilotStatus.MIA,
+    CampaignPilotStatus.Retired,
+    CampaignPilotStatus.Deserted,
+  ])('offers nothing to a %s pilot', (status) => {
+    expect(soloPilotOrders({ ...entry, status }, pilot, options)).toEqual([]);
+  });
+
+  it('offers nothing to a departed pilot whose status stayed Active', () => {
+    expect(
+      soloPilotOrders(
+        { ...entry, departureReason: 'deserted' },
+        pilot,
+        options,
+      ),
+    ).toEqual([]);
+  });
+
+  it('offers nothing when the vault pilot is a different person', () => {
+    expect(soloPilotOrders(entry, { ...pilot, id: 'p2' }, options)).toEqual([]);
+  });
+
+  it('offers nothing to an Active pilot who still carries wounds', () => {
+    expect(soloPilotOrders({ ...entry, wounds: 1 }, pilot, options)).toEqual(
+      [],
+    );
+  });
+
+  it('does not train an active pilot with an unresolved recovery clock or injury', () => {
+    for (const patch of [{ recoveryTime: 1 }, { injuries: [injury] }]) {
+      expect(soloPilotOrders({ ...entry, ...patch }, pilot, options)).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('lists an uninjured pilot practice, then gunnery, then piloting', () => {
+    const orders = soloPilotOrders(entry, pilot, options);
+    expect(orders.map((o) => o.kind)).toEqual(['practice', 'train', 'train']);
+    expect(orders[1].title).toMatch(/gunnery/i);
+    expect(orders[2].title).toMatch(/piloting/i);
+  });
+
+  it('does not change its inputs', () => {
+    const before = JSON.stringify([entry, pilot]);
+    soloPilotOrders(entry, pilot, options);
+    soloPilotOrders(wounded(), pilot, options);
+    expect(JSON.stringify([entry, pilot])).toBe(before);
+  });
+});
+
+describe('soloPilotOrders: practice', () => {
+  it('does not charge for an award that cannot be recorded exactly', () => {
+    for (const patch of [
+      { xp: Number.MAX_SAFE_INTEGER },
+      { campaignXpEarned: Number.MAX_SAFE_INTEGER },
+    ]) {
+      const practice = soloPilotOrders(
+        { ...entry, ...patch },
+        pilot,
+        options,
+      )[0];
+      expect(practice.blocked).toMatch(/XP/);
+      expect(practice.pilot).toBeUndefined();
+    }
+  });
+
+  it('offers the fewest whole practice days to reach the next skill, with a separate training decision', () => {
+    const novice = { ...entry, xp: 1, campaignXpEarned: 1 };
+    const courses = soloPilotOrders(novice, pilot, options).filter(
+      (row) => row.kind === 'practice',
+    );
+    expect(courses.map((row) => row.days)).toEqual([1, 4]);
+    const course = courses[1];
+    expect(course.cost).toBe(4 * SOLO_PILOT_DAY_PRICE);
+    expect(course.pilot).toMatchObject({ xp: 9, campaignXpEarned: 9 });
+    expect(course.skills).toBeUndefined();
+    expect(course.details.join(' ')).toContain('Piloting');
+    const ready = soloPilotOrders(course.pilot!, pilot, options);
+    expect(order(ready, 'train', 'piloting')?.pilot?.xp).toBe(1);
+    expect(order(ready, 'train', 'gunnery')?.blocked).toBeTruthy();
+  });
+
+  it('does not duplicate a one-day practice order or bypass disabled simulator XP', () => {
+    const novice = { ...entry, xp: 6 };
+    for (const vocationalXP of [2, 0]) {
+      const choices = soloPilotOrders(novice, pilot, {
+        ...options,
+        vocationalXP,
+      });
+      expect(
+        choices.filter((row) => row.kind === 'practice').map((row) => row.days),
+      ).toEqual([1]);
+    }
+  });
+
+  it('credits campaign XP from the vocational owner for one paid day', () => {
+    const practice = order(soloPilotOrders(entry, pilot, options), 'practice')!;
+    expect(practice).toMatchObject({
+      pilotId: 'p1',
+      days: 1,
+      cost: SOLO_PILOT_DAY_PRICE,
+      stock: [],
+    });
+    expect(practice.blocked).toBeUndefined();
+    expect(practice.skills).toBeUndefined();
+    expect(practice.pilot).toEqual({
+      ...entry,
+      xp: 32,
+      campaignXpEarned: 12,
+    });
+    expect(practice.title).toContain('Mara Voss');
+    expect(practice.details.join('\n')).toMatch(/30 → 32/);
+  });
+
+  it('uses the vocational default when the option is unset', () => {
+    const { vocationalXP: _unset, ...rest } = options;
+    const practice = order(soloPilotOrders(entry, pilot, rest), 'practice')!;
+    expect(practice.pilot).toMatchObject({ xp: 31, campaignXpEarned: 11 });
+  });
+
+  it('is blocked when simulator XP is off', () => {
+    const practice = order(
+      soloPilotOrders(entry, pilot, { ...options, vocationalXP: 0 }),
+      'practice',
+    )!;
+    expect(practice.blocked).toMatch(/off/i);
+    expect(practice.pilot).toBeUndefined();
+  });
+
+  it('is blocked when the XP record is missing', () => {
+    const practice = order(
+      soloPilotOrders({ ...entry, xp: Number.NaN }, pilot, options),
+      'practice',
+    )!;
+    expect(practice.blocked).toMatch(/XP record/);
+    expect(practice.pilot).toBeUndefined();
+  });
+});
+
+describe('soloPilotOrders: train', () => {
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE])(
+    'disables training when the XP multiplier cannot produce a safe price (%s)',
+    (xpCostMultiplier) => {
+      const orders = soloPilotOrders(entry, pilot, {
+        ...options,
+        xpCostMultiplier,
+      });
+      const skill = order(orders, 'train', 'gunnery')!;
+      expect(skill.blocked).toMatch(/cost/i);
+      expect(skill.training).toBeUndefined();
+      expect(skill.skills).toBeUndefined();
+    },
+  );
+
+  it('spends roster XP from the campaign skill table and lowers the vault TN', () => {
+    const orders = soloPilotOrders(entry, pilot, options);
+    // Campaign level = catalog TN 7 - vault TN. Gunnery 4 is level 3
+    // (costs[3] = 12); piloting 5 is level 2 (costs[2] = 8).
+    const gunnery = order(orders, 'train', 'gunnery')!;
+    expect(gunnery).toMatchObject({
+      kind: 'train',
+      pilotId: 'p1',
+      days: 1,
+      cost: SOLO_PILOT_DAY_PRICE,
+      stock: [],
+      pilot: { ...entry, xp: 18 },
+      skills: { gunnery: 3, piloting: 5 },
+    });
+    expect(gunnery.blocked).toBeUndefined();
+    expect(gunnery.title).toContain('Mara Voss');
+    expect(gunnery.title).toContain('4 → 3');
+    expect(gunnery.details.join('\n')).toMatch(/30 → 18/);
+    expect(gunnery.details.join('\n')).toMatch(/lower is better/i);
+
+    const piloting = order(orders, 'train', 'piloting')!;
+    expect(piloting.pilot).toEqual({ ...entry, xp: 22 });
+    expect(piloting.skills).toEqual({ gunnery: 4, piloting: 4 });
+  });
+
+  it('never credits campaign XP earned or changes other roster fields', () => {
+    const gunnery = order(
+      soloPilotOrders(entry, pilot, options),
+      'train',
+      'gunnery',
+    )!;
+    expect(gunnery.pilot?.campaignXpEarned).toBe(entry.campaignXpEarned);
+  });
+
+  it('applies trait modifiers through the skill owner', () => {
+    const slow = { ...entry, traits: { slowLearner: true } };
+    const gunnery = order(
+      soloPilotOrders(slow, pilot, options),
+      'train',
+      'gunnery',
+    )!;
+    // round(12 × 1.2) = 14
+    expect(gunnery.pilot?.xp).toBe(16);
+  });
+
+  it('applies the campaign XP cost multiplier', () => {
+    const gunnery = order(
+      soloPilotOrders(entry, pilot, { ...options, xpCostMultiplier: 1.5 }),
+      'train',
+      'gunnery',
+    )!;
+    // round(12 × 1.5) = 18
+    expect(gunnery.pilot?.xp).toBe(12);
+  });
+
+  it('never makes training free under a zero multiplier', () => {
+    const gunnery = order(
+      soloPilotOrders(entry, pilot, { ...options, xpCostMultiplier: 0 }),
+      'train',
+      'gunnery',
+    )!;
+    expect(gunnery.pilot?.xp).toBe(29);
+  });
+
+  it('is blocked when XP is too low and shows what is needed', () => {
+    const poor = { ...entry, xp: 11 };
+    const gunnery = order(
+      soloPilotOrders(poor, pilot, options),
+      'train',
+      'gunnery',
+    )!;
+    expect(gunnery.blocked).toMatch(/12 XP/);
+    expect(gunnery.blocked).toMatch(/11/);
+    expect(gunnery.details.join(' ')).not.toContain('→ -1');
+    expect(gunnery.pilot).toBeUndefined();
+    expect(gunnery.skills).toBeUndefined();
+    // Exactly enough XP is enough.
+    const exact = order(
+      soloPilotOrders({ ...entry, xp: 12 }, pilot, options),
+      'train',
+      'gunnery',
+    )!;
+    expect(exact.blocked).toBeUndefined();
+    expect(exact.pilot?.xp).toBe(0);
+  });
+
+  it('is blocked with no XP at all', () => {
+    const broke = { ...entry, xp: 0 };
+    const orders = soloPilotOrders(broke, pilot, options);
+    expect(order(orders, 'train', 'gunnery')?.blocked).toBeDefined();
+    expect(order(orders, 'train', 'piloting')?.blocked).toBeDefined();
+  });
+
+  it('is blocked at the best rating', () => {
+    const ace = { ...pilot, skills: { gunnery: 1, piloting: 2 } };
+    const orders = soloPilotOrders({ ...entry, xp: 500 }, ace, options);
+    const gunnery = order(orders, 'train', 'gunnery')!;
+    expect(gunnery.blocked).toMatch(/best/i);
+    expect(gunnery.skills).toBeUndefined();
+    // Piloting 2 is campaign level 5: costs[5] = 24.
+    const piloting = order(orders, 'train', 'piloting')!;
+    expect(piloting.skills).toEqual({ gunnery: 1, piloting: 1 });
+    expect(piloting.pilot?.xp).toBe(476);
+  });
+
+  it('is blocked for a rating outside the campaign skill table', () => {
+    const green = { ...pilot, skills: { gunnery: 8, piloting: 7 } };
+    const orders = soloPilotOrders({ ...entry, xp: 500 }, green, options);
+    expect(order(orders, 'train', 'gunnery')?.blocked).toMatch(/table/i);
+    // Piloting 7 is campaign level 0: costs[0] = 0, raised to the 1 XP floor.
+    expect(order(orders, 'train', 'piloting')?.pilot?.xp).toBe(499);
+  });
+
+  it('is blocked when the vault skill is missing or invalid', () => {
+    const broken = {
+      ...pilot,
+      skills: { gunnery: Number.NaN, piloting: 4.5 },
+    } as IPilot;
+    const orders = soloPilotOrders({ ...entry, xp: 500 }, broken, options);
+    expect(order(orders, 'train', 'gunnery')?.blocked).toMatch(/record/i);
+    expect(order(orders, 'train', 'piloting')?.blocked).toMatch(/record/i);
+  });
+});

@@ -40,6 +40,7 @@ import {
 import { getBestAvailableDoctor } from '../medical/doctorCapacity';
 import { MedicalSystem } from '../medical/medicalTypes';
 import { performMedicalCheck } from '../medical/performMedicalCheck';
+import { canReturnToDuty } from '../personnel/statusRules';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 // =============================================================================
@@ -130,8 +131,7 @@ function processEntryHealing(context: IEntryHealingContext): {
   const newRecoveryTime = Math.max(0, (entry.recoveryTime ?? 0) - 1);
 
   // Return to active if all healable injuries cleared and recovery complete
-  const hasHealableInjuries = updatedInjuries.some((i) => !i.permanent);
-  const returnedToActive = !hasHealableInjuries && newRecoveryTime === 0;
+  const returnedToActive = canReturnToDuty(updatedInjuries, newRecoveryTime);
 
   return {
     updatedInjuries,

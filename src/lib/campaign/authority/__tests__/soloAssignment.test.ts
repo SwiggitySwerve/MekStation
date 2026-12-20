@@ -40,6 +40,7 @@ import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
 import { GameSide } from '@/types/gameplay';
 
 import { assignSoloPilot } from '../soloAssignment';
+import { recoverSoloCampaign } from '../soloRecovery';
 
 withSoloDatabase();
 
@@ -290,6 +291,10 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
 
   it('refuses a reserve whose vault career belongs to another campaign or is missing', () => {
     const { access, desk, reserve } = enroll(mode);
+    const practice = desk.recovery!.find(
+      (q) => q.pilotId === reserve && q.kind === 'practice',
+    )!;
+    expect(practice.blocked).toBeUndefined();
     const vault = getPilotRepository();
     const record = {
       matchId: 'elsewhere-match',
@@ -307,6 +312,19 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       true,
     );
     expect(() => assign(access, 'alpha', reserve)).toThrow(/another campaign/i);
+    const otherCareer = soloOperationDesk(access);
+    expect(otherCareer.recovery?.some((q) => q.pilotId === reserve)).toBe(
+      false,
+    );
+    expect(() =>
+      recoverSoloCampaign(access, {
+        kind: 'Recover',
+        expected: desk.head,
+        quoteId: practice.id,
+      }),
+    ).toThrow();
+    expect(soloOperationDesk(access)).toEqual(otherCareer);
+    expect(vault.getById(reserve)?.battleRecords).toEqual([record]);
     expect(vault.update(reserve, { battleRecords: [] }).success).toBe(true);
     expect(vault.delete(reserve).success).toBe(true);
     expect(() => assign(access, 'alpha', reserve)).toThrow(/missing/i);

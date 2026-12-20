@@ -2,6 +2,8 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
+import { buildTicketsFromUnitState } from '../repairQueueBuilder';
+import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { applyCompletedRepair } from '../repairTicketLifecycle';
 
 const updatedAt = '3025-03-01T00:00:00.000Z';
@@ -98,6 +100,32 @@ describe('applyCompletedRepair characterization', () => {
         updatedAt,
       ).destroyedComponents,
     ).toEqual([state.destroyedComponents[1]]);
+  });
+  it('one purchased replacement removes only the selected damaged slot', () => {
+    const first = state.destroyedComponents[0];
+    const second = { ...first, slot: 4 };
+    const damaged = {
+      ...state,
+      combatReady: true,
+      destroyedComponents: [first, second],
+    };
+    const replacements = buildTicketsFromUnitState({
+      state: damaged,
+      maxState,
+      matchId: 'match-1',
+      createdAt: updatedAt,
+    }).filter((row) => row.kind === 'component');
+    expect(replacements).toHaveLength(2);
+    const selected = replacements[1];
+    expect(
+      applyCompletedRepair(damaged, selected, maxState, updatedAt)
+        .destroyedComponents,
+    ).toEqual([first]);
+    expect(
+      subtractOutstandingRepairWork(damaged, maxState, [selected])
+        .destroyedComponents,
+    ).toEqual([first]);
+    expect(damaged.destroyedComponents).toEqual([first, second]);
   });
   it('clears heat without changing other damage', () => {
     expect(

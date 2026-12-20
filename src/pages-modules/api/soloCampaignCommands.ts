@@ -10,6 +10,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
+import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
 import {
@@ -41,6 +42,7 @@ import {
   soloOperationSchema,
   type ISoloOperationDesk,
 } from '@/types/campaign/SoloOperations';
+import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
 
 const position = {
   matchId: soloRequestIdSchema,
@@ -54,6 +56,7 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   }),
   setHouseRulesSchema,
   soloAssignmentSchema,
+  soloRecoverySchema,
   z.strictObject({ kind: z.literal('Prepare'), input: soloOperationSchema }),
   z.strictObject({ kind: z.literal('Cancel'), launchId: soloRequestIdSchema }),
   z.strictObject({ kind: z.literal('Launch'), request: soloLaunchSchema }),
@@ -89,6 +92,9 @@ export async function executeSoloRequest(
       break;
     case 'AssignPilot':
       assignSoloPilot(access, command);
+      break;
+    case 'Recover':
+      recoverSoloCampaign(access, command);
       break;
     case 'Prepare':
       prepareSoloOperation(access, command.input);

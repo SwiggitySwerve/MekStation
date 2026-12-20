@@ -87,7 +87,7 @@ export function authoritativeStateFromSerializedCampaign(
   };
 }
 
-function projectRosterUnits(
+export function projectRosterUnits(
   envelope: SerializedCampaign,
 ): Readonly<Record<string, ICampaignRosterUnit>> {
   const units: Record<string, ICampaignRosterUnit> = {};

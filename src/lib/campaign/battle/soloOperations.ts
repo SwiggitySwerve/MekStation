@@ -22,6 +22,8 @@ import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
 import { SoloOperationConflict } from '../authority/soloOperationConflict';
+import { soloRecoveryQuotes } from '../authority/soloRecovery';
+import { betweenSoloMissions } from '../authority/soloRoster';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
 import { projectReadinessAuthority } from '../readiness/selectUnitReadiness';
@@ -149,6 +151,9 @@ export function soloOperationDesk(
           limits: body.unitMaxStates?.[unit.unitId],
         })),
         repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
+        ...(rules &&
+          betweenSoloMissions(body, !!stage) &&
+          soloRecoveryQuotes(source)),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
         receipts,

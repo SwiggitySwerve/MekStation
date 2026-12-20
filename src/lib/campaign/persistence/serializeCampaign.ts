@@ -45,7 +45,7 @@ import {
  * Flatten `IFinances` into a JSON-safe shape — `Money` instances become
  * C-bill scalars and transaction `Date`s become ISO strings.
  */
-function serializeFinances(finances: IFinances): SerializedFinances {
+export function serializeFinances(finances: IFinances): SerializedFinances {
   return {
     transactions: finances.transactions.map(
       (t): SerializedTransaction => ({

@@ -22,6 +22,7 @@ import type {
   RepairTicketKind,
 } from '@/types/campaign/RepairTicket';
 import type {
+  IDestroyedComponent,
   IUnitCombatState,
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
@@ -98,6 +99,42 @@ function buildTicketId(
 ): string {
   const match = matchId ?? 'manual';
   return `ticket-${match}-${unitId}-${kind}-${discriminator}`;
+}
+
+function componentTicketId(
+  matchId: string | null,
+  unitId: string,
+  component: IDestroyedComponent,
+): string {
+  return buildTicketId(
+    matchId,
+    unitId,
+    'component',
+    `${component.location}-${component.name}-${component.slot ?? 0}`,
+  );
+}
+
+/** One slot per order. Existing generated IDs already carry the exact slot.
+ * A manual ticket with no slot identifies one matching component by name.
+ * @spec openspec/specs/repair-maintenance/spec.md
+ */
+export function withoutReplacedComponent(
+  destroyed: readonly IDestroyedComponent[],
+  ticket: IRepairTicket,
+): readonly IDestroyedComponent[] {
+  if (ticket.kind !== 'component' || !ticket.componentName) return destroyed;
+  const generated = ticket.ticketId.startsWith(
+    buildTicketId(ticket.matchId, ticket.unitId, 'component', ''),
+  );
+  const index = destroyed.findIndex(
+    (component) =>
+      component.name === ticket.componentName &&
+      (!ticket.location || component.location === ticket.location) &&
+      (!generated ||
+        ticket.ticketId ===
+          componentTicketId(ticket.matchId, ticket.unitId, component)),
+  );
+  return index < 0 ? destroyed : destroyed.filter((_, i) => i !== index);
 }
 
 // =============================================================================
@@ -209,14 +246,8 @@ export function buildTicketsFromUnitState(
 
   // 3. Component tickets — one per destroyed component
   for (const component of state.destroyedComponents) {
-    const discriminator = `${component.location}-${component.name}-${component.slot ?? 0}`;
     tickets.push({
-      ticketId: buildTicketId(
-        matchId,
-        state.unitId,
-        'component',
-        discriminator,
-      ),
+      ticketId: componentTicketId(matchId, state.unitId, component),
       unitId: state.unitId,
       kind: 'component',
       location: component.location,

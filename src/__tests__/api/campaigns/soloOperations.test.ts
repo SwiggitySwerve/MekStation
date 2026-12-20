@@ -6,6 +6,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
+import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
+
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import {
   withSoloDatabase,
@@ -490,6 +492,45 @@ it('accepts only owner proposals to seat a reserve, refreshes both mirrors and r
   restart();
   expect((await call(proposal, credential)).body.desk).toEqual(next);
 });
+it('accepts only the owner’s current quote and authenticates retries after a lost reply', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const reserve = desk.pilots[2].pilotId;
+  const choices = desk.recovery!.filter((row) => row.pilotId === reserve);
+  const practice = choices.find(
+    (row) => row.kind === 'practice' && row.days === 1,
+  )!;
+  const training = choices.find((row) => row.kind === 'train')!;
+  const proposal = {
+    kind: 'Recover',
+    expected: desk.head,
+    quoteId: practice.id,
+  };
+  const refused = { ...proposal, quoteId: training.id };
+  expect(
+    await call({ ...proposal, cost: 0, days: 0 }, credential),
+  ).toMatchObject({ status: 400 });
+  expect(await call(refused, credential)).toMatchObject({
+    status: 422,
+    body: { code: 'RECOVERY_REFUSED' },
+    cache: 'private, no-store',
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
+  const paid = await call(proposal, credential);
+  expect(paid).toMatchObject({ status: 200, cache: 'private, no-store' });
+  expect(paid.body.desk.balance).toBe(desk.balance - practice.cost);
+  expect(paid.body.desk.currentDate).toBe(practice.endsOn);
+  restart();
+  expect(await call(proposal, 'a'.repeat(64))).toMatchObject({
+    status: 403,
+    body: { code: 'OWNER_REQUIRED' },
+  });
+  expect(await call(refused, credential)).toMatchObject({ status: 409 });
+  expect((await call(proposal, credential)).body).toEqual(paid.body);
+  expect((await call(undefined, credential)).body.desk).toEqual(paid.body.desk);
+});
+
 it('can withdraw an unlaunched order and continue with the same roster', async () => {
   const credential = await create();
   const desk = (await call(undefined, credential)).body.desk;

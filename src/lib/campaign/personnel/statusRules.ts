@@ -1,9 +1,20 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { PersonnelStatus } from '@/types/campaign/enums/PersonnelStatus';
 
 type RosterStatus = Pick<ICampaignRosterEntry, 'status' | 'departureReason'>;
+
+/** Permanent injuries persist after a pilot is cleared for duty.
+ * @spec openspec/specs/medical-system/spec.md
+ */
+export function canReturnToDuty(
+  injuries: readonly Pick<IInjury, 'permanent'>[] | undefined,
+  recoveryTime: number,
+): boolean {
+  return recoveryTime === 0 && !injuries?.some((injury) => !injury.permanent);
+}
 
 /** Employment departure, including legacy markers whose status stayed Active. */
 export function isRosterPilotDeparted(entry: RosterStatus): boolean {

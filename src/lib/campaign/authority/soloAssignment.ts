@@ -21,6 +21,11 @@ import {
 } from './soloAuthority';
 import { SoloOperationConflict } from './soloOperationConflict';
 import { saveSoloProgress } from './soloProgress';
+import {
+  betweenSoloMissions,
+  hasForeignCareer,
+  soloRoster,
+} from './soloRoster';
 import { assertSoloWorkspace } from './soloWorkspace';
 
 /** Assignment is the unit's pilotId mirrored by the entry's assignedUnitId;
@@ -42,15 +47,8 @@ export function assignSoloPilot(
     assertSoloWorkspace(access);
     const source = readSoloSource(db, access);
     const { body, campaignId } = source.record;
-    const roster = body.rosterProjection;
-    if (!roster || roster.campaignId !== campaignId)
-      throw new Error('Missing campaign roster');
+    const roster = soloRoster(body);
     const { units, pilots } = roster;
-    if (
-      new Set(units.map((u) => u.unitId)).size !== units.length ||
-      new Set(pilots.map((p) => p.pilotId)).size !== pilots.length
-    )
-      throw new Error('Ambiguous campaign roster');
     const unit = units.find((u) => u.unitId === unitId);
     const pilot = pilots.find((p) => p.pilotId === pilotId);
     if (!unit || !pilot)
@@ -72,11 +70,7 @@ export function assignSoloPilot(
       return;
     }
     assertSoloOperationHead(source.head, expected);
-    if (
-      readSoloOperation(db, campaignId) ||
-      roster.activeMissionId !== null ||
-      roster.missions.some((m) => m.result === 'pending')
-    )
+    if (!betweenSoloMissions(body, !!readSoloOperation(db, campaignId)))
       throw new SoloOperationConflict('pending');
     if (seats.length > 0 || pilot.assignedUnitId !== undefined)
       throw new SoloOperationConflict('reserve');
@@ -86,7 +80,7 @@ export function assignSoloPilot(
       throw new Error('Unit is missing from the authoritative roster');
     const career = getPilotRepository().getById(pilotId);
     if (!career) throw new Error('Pilot vault record is missing');
-    if (career.battleRecords?.some((row) => row.campaignId !== campaignId))
+    if (hasForeignCareer(career, campaignId))
       throw new Error('Pilot belongs to another campaign');
     saveSoloProgress(db, access, source, {
       ...body,

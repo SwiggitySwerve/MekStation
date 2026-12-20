@@ -1,0 +1,6 @@
+{
+  "name": "recover-between-solo-missions",
+  "status": "implemented",
+  "reason": "The local Solo desk supports quoted recovery and a second deployment of the same saved custom design. The campaign writer remains development-only.",
+  "lastReviewed": "2026-12-19"
+}

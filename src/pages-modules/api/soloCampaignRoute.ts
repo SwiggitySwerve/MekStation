@@ -15,6 +15,7 @@ import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -61,6 +62,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(409)
       .json({ code: 'CAMPAIGN_CHANGED', error: error.message });
+  if (error instanceof SoloRecoveryRefused)
+    return res
+      .status(422)
+      .json({ code: 'RECOVERY_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)
