@@ -67,7 +67,7 @@ itWithModels(
       removals: true,
       paired: 5,
       requested: 5,
-      geometry: false,
+      geometry: true,
       sections: true,
       custom: true,
       registration: true,
