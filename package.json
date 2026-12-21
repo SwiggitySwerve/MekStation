@@ -18,6 +18,8 @@
     "miniatures:build": "node --import tsx scripts/miniatures/build.ts",
     "miniatures:fetch": "node --import tsx scripts/miniatures/fetch.ts",
     "miniatures:hardpoints": "node --import tsx scripts/miniatures/mounts/hardpoints.ts",
+    "miniatures:prepare-gallery": "node --import tsx scripts/miniatures/prepareGallery.ts",
+    "miniatures:review-stock": "node --import tsx scripts/miniatures/reviewStock.ts",
     "miniatures:mounts:build": "node --import tsx scripts/miniatures/mounts/build.ts",
     "miniatures:verify": "node --import tsx scripts/miniatures/verify.ts",
     "lint": "oxlint",

@@ -13,6 +13,10 @@ import { muzzle, plate, shaft, type IModuleOptions } from './guns';
 
 const { Armor: blue, Frame: graphite, Weapon: steel, Eye: glass } = M;
 
+// The steel hider and pipes are capped solids. End them inside the
+// muzzle crown, behind the graphite bore face.
+const CAP_INSET = 0.33;
+
 /** Receiver shoe, shroud, spine and flange, scaled about the plug. */
 function receiver(f: Sculpt, k: number, length: number): void {
   plate(f, 'shoe', graphite, 0, length, 1.71 * k, 1.53 * k, 0.26 * k, 0.095);
@@ -55,6 +59,7 @@ function receiver(f: Sculpt, k: number, length: number): void {
 /** Light machine gun: a slim, short barrel with a flared flash hider and a
  * box magazine on top. */
 function light(f: Sculpt): void {
+  const reach = 5.4;
   receiver(f, 0.86, 1.5);
   shaft(f, 'sleeve', steel, 1.8, 2.55, 0.4, 0.04, 12);
   shaft(f, 'barrel', graphite, 2.3, 4.95, 0.22, 0.03, f.close ? 16 : 10);
@@ -73,7 +78,7 @@ function light(f: Sculpt): void {
     'hider',
     steel,
     [0, 4.55, 0],
-    [0, 5.12, 0],
+    [0, reach - CAP_INSET, 0],
     [
       [0, 0.24],
       [0.7, 0.36],
@@ -81,7 +86,7 @@ function light(f: Sculpt): void {
     ],
     f.close ? 16 : 10,
   );
-  muzzle(f, 5.4, 0.38, 0, 'machine');
+  muzzle(f, reach, 0.38, 0, 'machine');
   f.block('magazine', steel, [0, 0.95, 0.88], [0.62, 0.78, 0.5], 0.05, 0.12);
 }
 
@@ -172,6 +177,7 @@ export function amsSensor(f: Sculpt): void {
 }
 
 function ams(f: Sculpt): void {
+  const reach = 4.85;
   amsMount(f);
   shaft(f, 'hub', graphite, 2.2, 4.5, 0.2, 0.02, 10);
   for (const [i, y] of [2.7, 3.95].entries())
@@ -183,8 +189,17 @@ function ams(f: Sculpt): void {
       0,
       Math.sin(phi) * 0.26,
     ]);
-    shaft(sub, 'pipe', steel, 2.3, 4.6, 0.12, 0.015, f.close ? 10 : 6);
-    muzzle(sub, 4.85, 0.15, 0, 'rotary');
+    shaft(
+      sub,
+      'pipe',
+      steel,
+      2.3,
+      reach - CAP_INSET,
+      0.12,
+      0.015,
+      f.close ? 10 : 6,
+    );
+    muzzle(sub, reach, 0.15, 0, 'rotary');
   }
   amsSensor(f);
 }

@@ -1,0 +1,338 @@
+/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import {
+  customMountSeats,
+  seatHardware,
+} from '@/components/gameplay/miniatureAssets/seatHardware';
+import {
+  surfaceDigest,
+  groupBounds,
+} from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  LEVELS,
+  sculpt,
+  surfaces,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  sculptModule,
+  type ModuleStyle,
+} from '@/components/gameplay/miniatureAssets/weapons';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  HardpointAnchorKind,
+  type ISeatHardpoint,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
+import { readBodyRecipes } from '../mounts/bodies';
+import { sculptPrimitives } from '../mounts/carriers';
+import { crosses, meshTree } from '../mounts/checks';
+import { PrimitiveKind, resolvePlacements } from '../mounts/contract';
+import {
+  buildPreparedHardpointTables,
+  readSeatSections,
+} from '../mounts/hardpoints';
+
+const recipes = readBodyRecipes();
+const tables = buildPreparedHardpointTables(recipes, readSeatSections());
+function fixture(base: string, id: string) {
+  const seat = tables
+    .find((t) => t.chassisId === base)!
+    .hardpoints.find((h) => h.id === id)!;
+  if (seat.anchor.kind !== HardpointAnchorKind.SEAT)
+    throw Error('No seat ' + id);
+  return { ...seat, anchor: seat.anchor } as ISeatHardpoint;
+}
+const wasp = 'wasp-wsp-1l',
+  panther = 'panther-alley-cat-1';
+
+describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
+  it.each([
+    ['Rocket Launcher 20', 'rocket.s3.r20'],
+    ['LRM 20', 'missile.lrm.s3.r20'],
+    ['MRM 30', 'missile.mrm.s3.r30'],
+  ] as const)(
+    'keeps three %s racks and their bridge clear on the rolled Catapult plugs',
+    (name, style) => {
+      const base = 'catapult-cplt-c1';
+      const table = tables.find((t) => t.chassisId === base)!;
+      for (const side of ['left', 'right']) {
+        const [upper, lower] = customMountSeats(table).filter((s) =>
+          s.id.startsWith(side + '-torso-'),
+        );
+        expect(upper.plugWidth).toBeDefined();
+        const fitted = assembleCustomMount({
+          assetId: base,
+          level,
+          table,
+          bodySurfaces: [],
+          loadout: [0, 1, 2].map((i) => ({
+            instanceId: String(i),
+            name,
+            equipmentId: name.toLowerCase().replaceAll(' ', '-'),
+            location: upper.location,
+          })),
+        });
+        expect(fitted.placements.map((p) => [p.hardpointId, p.style])).toEqual([
+          [upper.id, style],
+          [lower.id, style],
+          [upper.id, style],
+        ]);
+        const pair = seatHardware(upper, [style, style], level);
+        const single = seatHardware(lower, [style], level);
+        const adjacent = meshTree(single.weapons[0]);
+        const bridge = meshTree(pair.supports);
+        expect(crosses(bridge, adjacent)).toBe(false);
+        const free = seatHardware(
+          { ...upper, plugWidth: undefined },
+          [style, style],
+          level,
+        );
+        for (const [i, gun] of pair.weapons.entries()) {
+          const tree = meshTree(gun);
+          expect(crosses(tree, adjacent)).toBe(false);
+          expect(crosses(tree, bridge)).toBe(true);
+          const before = groupBounds(free.weapons[i], upper.group);
+          const after = groupBounds(gun, upper.group);
+          expect(after.hi[1]).toBeCloseTo(before.hi[1], 4);
+          expect(after.lo[1]).toBeCloseTo(before.lo[1], 4);
+        }
+        expect(
+          crosses(meshTree(pair.weapons[0]), meshTree(pair.weapons[1])),
+        ).toBe(false);
+      }
+    },
+  );
+  it('keeps the shared support within a plug that is narrower than the usual bridge', () => {
+    const snap = fixture('catapult-cplt-c1', 'left-torso-laser');
+    const constrained = { ...snap, plugWidth: 2.25 };
+    const pair = seatHardware(constrained, ['laser.s2', 'laser.s2'], level);
+    const local = transformByFrame(
+      [...pair.supports, ...pair.weapons.flat()],
+      invertFrame(snap.anchor.rest),
+    );
+    const { lo, hi } = groupBounds(local, snap.group);
+    expect(Math.max(-lo[0], hi[0])).toBeLessThanOrEqual(
+      constrained.plugWidth / 2 + 1e-5,
+    );
+  });
+  it.each([
+    ['Arrow IV', 'Medium Laser', 'artillery.arrow-iv.s3', 'laser.s2'],
+    ['Arrow IV', 'ER Medium Laser', 'artillery.arrow-iv.s3', 'laser.er.s2'],
+    [
+      'Rocket Launcher 20',
+      'Rocket Launcher 20',
+      'rocket.s3.r20',
+      'rocket.s3.r20',
+    ],
+  ] as const)(
+    'fits %s above %s between the Catapult torso sockets without shortening either',
+    (top, bottom, first, second) => {
+      const base = 'catapult-cplt-c1';
+      const table = tables.find((t) => t.chassisId === base)!;
+      for (const side of ['left', 'right']) {
+        const a = fixture(base, side + '-torso-laser'),
+          b = fixture(base, side + '-torso-lower-laser');
+        const build = (names: string[]) =>
+          assembleCustomMount({
+            assetId: base,
+            level,
+            bodySurfaces: [],
+            table: { ...table, hardpoints: [a, b] },
+            loadout: names.map((name, i) => ({
+              instanceId: String(i),
+              name,
+              equipmentId: name.toLowerCase().replaceAll(' ', '-'),
+              location: a.location,
+              isRearMounted: false,
+            })),
+          });
+        const pair = build([top, bottom]);
+        expect(pair.placements.map((p) => p.style)).toEqual([first, second]);
+        const actual = groupBounds(pair.surfaces, a.group);
+        const source = [a, b].map((s, i) =>
+          groupBounds(
+            seatHardware(s, [i ? second : first], level).weapons[0],
+            s.group,
+          ),
+        );
+        expect(actual.hi[1]).toBeCloseTo(
+          Math.max(...source.map((s) => s.hi[1])),
+          4,
+        );
+        const [upper, lower] = [a, b].map((s) => s.anchor.rest.origin[2]);
+        const half = (upper - lower) / 2;
+        expect(actual.hi[2] - upper).toBeLessThan(half);
+        expect(lower - actual.lo[2]).toBeLessThan(half);
+        expect(actual.hi[2] - upper).toBeGreaterThan(half * 0.9);
+        expect(lower - actual.lo[2]).toBeGreaterThan(half * 0.9);
+        const laser = build(['Medium Laser']);
+        expect(surfaceDigest(laser.surfaces)).toBe(
+          surfaceDigest(seatHardware(a, ['laser.s2'], level).weapons[0]),
+        );
+      }
+    },
+  );
+  it.each([
+    [wasp, 'wsp-1k', 'left-chest', ['machine-gun.s1']],
+    [wasp, 'wsp-3s', 'right-elbow', ['laser.er.s2', 'laser.er.s2']],
+    [wasp, 'wsp-1a', 'left-shin', ['missile.srm.s1.r2']],
+    [wasp, 'wsp-1w', 'right-elbow', ['laser.s1', 'laser.s1']],
+    [panther, 'pnt-12kc', 'centre-face', ['laser.s2']],
+    [panther, 'pnt-13k', 'right-forearm', ['ppc.plasma.s2']],
+  ] as const)(
+    'matches the reviewed position, direction and depth of %s %s',
+    (base, assembly, id, styles) => {
+      const recipe = recipes.find((r) => r.body.id === base)!;
+      const layout = resolvePlacements(
+        recipe,
+        recipe.assemblies.find((a) => a.id === assembly)!,
+      ).filter((p) => p.mountIds.length && p.path.startsWith(id + '/'));
+      expect(layout).toHaveLength(styles.length);
+      const seat = fixture(base, id);
+      const actual = seatHardware(seat, styles, level);
+      expect(actual.weapons).toHaveLength(styles.length);
+      for (const [i, p] of layout.entries()) {
+        const ref = surfaces(
+          sculpt(level, (f) => sculptModule(f, styles[i])),
+          seat.group,
+        );
+        const expected = transformByFrame(ref, p.frame);
+        for (const [j, s] of expected.entries()) {
+          const observed = actual.weapons[i][j];
+          expect(observed.indices).toEqual(s.indices);
+          expect(observed.positions).toHaveLength(s.positions.length);
+          const max = (key: 'positions' | 'normals') =>
+            s[key].reduce(
+              (d, n, k) => Math.max(d, Math.abs(observed[key][k] - n)),
+              0,
+            );
+          expect(max('positions')).toBeLessThan(0.00001);
+          expect(max('normals')).toBeLessThan(0.00001);
+        }
+      }
+    },
+  );
+  it('places a mixed Panther launcher and laser in their own halves regardless of incoming order', () => {
+    const seat = fixture(panther, 'centre-face');
+    const styles: ModuleStyle[] = ['pulse.s2', 'streak.srm.s1.r4'];
+    const a = seatHardware(seat, styles, level);
+    const b = seatHardware(seat, styles.slice().reverse(), level);
+    expect(a.weapons.map(surfaceDigest)).toEqual(
+      b.weapons.map(surfaceDigest).reverse(),
+    );
+    const bounds = a.weapons.map((g) =>
+      groupBounds(
+        transformByFrame(g, invertFrame(seat.anchor.rest)),
+        seat.group,
+      ),
+    );
+    expect(bounds[0].hi[0]).toBeLessThan(0);
+    expect(bounds[1].lo[0]).toBeGreaterThan(bounds[0].hi[0]);
+    expect(bounds[1].hi[0]).toBeCloseTo(0.6 + 1.55 / 2, 2);
+    // The screws and lintels sit proud of the tube mouths. Compare the
+    // actual face and emitter vertices to the stock recipe, including depth.
+    const recipe = recipes.find((r) => r.body.id === panther)!;
+    const placements = resolvePlacements(
+      recipe,
+      recipe.assemblies.find((p) => p.id === 'pnt-12a')!,
+    );
+    for (const [i, style] of styles.entries()) {
+      const p = placements.find((p) => p.module === style)!;
+      const ref = surfaces(
+        sculpt(level, (f) => {
+          if (!p.carrier) return sculptModule(f, style);
+          const housing = recipe.carriers.find((c) => c.id === p.carrier)!;
+          sculptPrimitives(
+            f,
+            housing.primitives.filter((t) => t.kind === PrimitiveKind.Face),
+          );
+        }),
+        seat.group,
+      );
+      const expected = transformByFrame(ref, p.frame);
+      expect(a.weapons[i]).toHaveLength(expected.length);
+      for (const [j, s] of expected.entries()) {
+        const observed = a.weapons[i][j];
+        expect(observed.indices).toEqual(s.indices);
+        expect(observed.positions).toHaveLength(s.positions.length);
+        expect(
+          s.positions.reduce(
+            (d, n, k) => Math.max(d, Math.abs(observed.positions[k] - n)),
+            0,
+          ),
+        ).toBeLessThan(0.00001);
+      }
+    }
+  });
+  it('keeps both Streak launchers below the paired seeker heads on the PNT-16K', () => {
+    const seat = fixture(panther, 'centre-face');
+    const { weapons, supports } = seatHardware(
+      seat,
+      ['streak.srm.s1.r4', 'streak.srm.s1.r4'],
+      level,
+    );
+    expect(weapons).toHaveLength(2);
+    expect(crosses(meshTree(weapons[0]), meshTree(weapons[1]))).toBe(false);
+    for (const [i, mesh] of weapons.entries()) {
+      const { lo, hi } = groupBounds(
+        transformByFrame(mesh, invertFrame(seat.anchor.rest)),
+        seat.group,
+      );
+      expect((hi[0] + lo[0]) / 2).toBeCloseTo(i ? 0.7 : -0.7, 4);
+      expect((hi[2] + lo[2]) / 2).toBeCloseTo(-0.35, 3);
+      expect(hi[2] - lo[2]).toBeCloseTo(1.4, 2);
+    }
+    const plate = groupBounds(
+      transformByFrame(supports, invertFrame(seat.anchor.rest)),
+      seat.group,
+    );
+    expect(plate.hi[2]).toBeCloseTo(1.05, 3);
+    expect(plate.lo[2]).toBeCloseTo(0.35, 3);
+  });
+  it('bridges twin elbow guns to the bearing and separates every Wasp pair while preserving stock depth', () => {
+    const row = tables.find((t) => t.chassisId === wasp)!;
+    let tested = 0;
+    const problems: string[] = [];
+    for (const hp of row.hardpoints) {
+      for (const layout of hp.weaponLayouts ?? []) {
+        if (layout.slots.length !== 2) continue;
+        const seat = fixture(wasp, hp.id);
+        const styles = layout.slots.map((s) => s.style);
+        const { supports, weapons } = seatHardware(seat, styles, level);
+        const pair = weapons.map((w) => meshTree(w));
+        const key = hp.id + ' ' + styles.join('+');
+        if (crosses(pair[0], pair[1])) problems.push(key + ' collided');
+        for (const [i, slot] of layout.slots.entries()) {
+          if (!crosses(pair[i], meshTree(supports)))
+            problems.push(key + ' unsupported ' + i);
+          const gun = transformByFrame(
+            weapons[i],
+            invertFrame(seat.anchor.rest),
+          );
+          const ref = surfaces(
+            sculpt(level, (f) => sculptModule(f, slot.style)),
+            seat.group,
+          );
+          const stock = groupBounds(
+            transformByFrame(ref, slot.frame),
+            seat.group,
+          );
+          const actual = groupBounds(gun, seat.group);
+          expect(actual.hi[1]).toBeCloseTo(stock.hi[1], 4);
+          expect(actual.lo[1]).toBeCloseTo(stock.lo[1], 4);
+        }
+        tested++;
+      }
+    }
+    expect(tested).toBe(8);
+    expect(problems).toEqual([]);
+  });
+  it('uses the normal shared mount if there is no exact reviewed equipment match', () => {
+    const seat = fixture(wasp, 'right-elbow');
+    const styles = ['laser.er.s2', 'ppc.s2'] as const;
+    const lookup = (s: ISeatHardpoint) =>
+      seatHardware(s, styles, level).weapons.map(surfaceDigest);
+    expect(lookup(seat)).toEqual(lookup({ ...seat, weaponLayouts: undefined }));
+  });
+});

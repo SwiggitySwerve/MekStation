@@ -3,12 +3,14 @@
  * offline builder. The isolated hardware makes depth errors visible even
  * when a front view would hide them.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   applyFrame,
+  IDENTITY_FRAME,
   invertFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import { HardpointAnchorKind } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -18,11 +20,56 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { placeSeatPiecesAtRest } from '../mounts/assemble';
 import { readBodyRecipes } from '../mounts/bodies';
 import { LEVELS } from '../mounts/geometry';
+import {
+  buildPreparedHardpointTables,
+  readBodyCuts,
+  readSeatSections,
+} from '../mounts/hardpoints';
 
 const recipes = readBodyRecipes();
 const catapult = recipes.find((r) => r.body.id === 'catapult-cplt-c1')!;
 const pod = PREPARED_HARDPOINTS.table(catapult.body.id)!;
 const panther = PREPARED_HARDPOINTS.table('panther-alley-cat-1')!;
+const lrm20 = 'missile.lrm.s3.r20';
+const tallHeight = 6.37;
+
+it('limits the taller C1 plate to its two measured pods and one LRM-20', () => {
+  const table = buildPreparedHardpointTables(recipes, readSeatSections()).find(
+    (t) => t.chassisId === catapult.body.id,
+  )!;
+  const pods = table.hardpoints.filter((s) => s.podFace);
+  expect(pods.map((s) => s.id).sort()).toEqual(['left-pod', 'right-pod']);
+  for (const seat of pods) {
+    expect(seat.weaponLayouts).toEqual([
+      {
+        slots: [
+          {
+            style: lrm20,
+            frame: IDENTITY_FRAME,
+            plate: { ...seat.podFace, height: tallHeight, columns: 5 },
+          },
+        ],
+      },
+    ]);
+  }
+});
+
+it('rejects a custom launcher height on a seat without a pod', () => {
+  const cuts = readBodyCuts();
+  const id = catapult.body.id;
+  const bad = {
+    ...cuts,
+    [id]: {
+      ...cuts[id],
+      podHeights: [
+        { seats: ['left-torso-laser'], style: lrm20, height: tallHeight },
+      ] as const,
+    },
+  };
+  expect(() =>
+    buildPreparedHardpointTables(recipes, readSeatSections(), bad),
+  ).toThrow(/podHeights.*left-torso-laser.*catapult-cplt-c1/);
+});
 
 function weapon(location: L, name: string, index = 0) {
   return { location, name, equipmentId: name, instanceId: location + index };
@@ -98,7 +145,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
     { table: pod, id: 'right-pod', location: L.RIGHT_ARM },
     { table: panther, id: 'centre-face', location: L.CENTER_TORSO },
   ])(
-    'fits launcher swaps inside the reviewed $id opening',
+    'fits launcher swaps to the measured $id plate',
     ({ table, id, location }) => {
       const seat = table.hardpoints.find((h) => h.id === id)!;
       const recipe = recipes.find((r) => r.body.id === table.chassisId)!;
@@ -126,7 +173,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
         );
         for (const [axis, span] of [
           [0, width],
-          [2, height],
+          [2, table === pod && name === 'LRM 20' ? tallHeight : height],
         ] as const) {
           const coords = points.map((p) => p[axis]);
           expect(Math.min(...coords)).toBeCloseTo(-span / 2, 2);
@@ -140,6 +187,37 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       }
     },
   );
+
+  it('gives the C1 LRM-20 four rows of five full-size bores and preserves shared plugs', () => {
+    for (const seat of pod.hardpoints.filter((h) => h.podFace)) {
+      if (seat.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(seat.id);
+      const hp = { ...seat, anchor: seat.anchor };
+      const local = invertFrame(hp.anchor.rest);
+      const { front } = hp.podFace!;
+      const gun = seatHardware(hp, [lrm20], level).weapons[0];
+      const rim = gun.flatMap(({ positions: v }) =>
+        Array.from({ length: v.length / 3 }, (_, i) =>
+          applyFrame(local, [v[3 * i], v[3 * i + 1], v[3 * i + 2]]),
+        ).filter((p) => Math.abs(p[1] - front) < 1e-5),
+      );
+      // The printed C1 mouth is 1.1924 model units across. Check each
+      // recessed lip at its measured center, including the outer rows.
+      for (let x = -2; x <= 2; x++) {
+        for (let z = -1.5; z <= 1.5; z++) {
+          const radius = Math.min(
+            ...rim.map(([u, , v]) =>
+              Math.hypot(u - x * 1.5225, v - z * 1.5225),
+            ),
+          );
+          expect(2 * radius * hp.anchor.rest.scale).toBeCloseTo(1.1924, 2);
+        }
+      }
+      const mixed = [lrm20, 'missile.srm.s1.r6'] as const;
+      expect(seatHardware(hp, mixed, level)).toEqual(
+        seatHardware({ ...hp, weaponLayouts: undefined }, mixed, level),
+      );
+    }
+  });
 
   it('keeps separate launchers on a shared pod and drops both with the arm', () => {
     const left = pod.hardpoints.find((h) => h.id === 'left-pod')!;

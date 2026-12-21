@@ -9,19 +9,31 @@
  *
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons/styles';
 import type { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import {
+  isLauncherStyle,
+  podFaceGrid,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { launcherRegion } from '@/components/gameplay/miniatureAssets/weapons/podCellGeometry';
+import {
+  IDENTITY_FRAME,
+  type IFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
   hardpointTableErrors,
+  isGalleryConfiguration,
   SeatRole,
   type IChassisHardpointTable,
   type IEmptyCoverSpec,
@@ -30,7 +42,7 @@ import {
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
-  SECTION_TREE,
+  sectionTreeForConfiguration,
   SectionId,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -46,6 +58,7 @@ import {
   type IMountRecipe,
   type ISeat,
 } from './contract';
+import { reviewedWeaponLayouts } from './weaponFrames';
 
 export const SEAT_SECTIONS_FILE = join(__dirname, 'seatSections.json');
 export const BODY_CUTS_FILE = join(__dirname, 'bodyCuts.json');
@@ -70,6 +83,12 @@ export interface ICustomSeatDef {
 export interface IBodyCutConfig {
   readonly seatRoles?: Readonly<Record<string, SeatRole>>;
   readonly collarFronts?: Readonly<Record<string, number>>;
+  /** Usable height measured on the bare housing for one replacement rack. */
+  readonly podHeights?: readonly {
+    readonly seats: readonly string[];
+    readonly style: ModuleStyle;
+    readonly height: number;
+  }[];
   readonly emptyCovers?: Readonly<Record<string, IEmptyCoverSpec>>;
   readonly customSeats?: readonly ICustomSeatDef[];
   readonly sectionCuts: readonly ISectionCut[];
@@ -94,16 +113,47 @@ function hasActuator(
   return Boolean(slots?.some((slot) => slot === actuator));
 }
 
-/** Physically present sections for a prepared biped body, in canonical order,
- * derived from the canonical reference unit's arm actuators. */
-function physicalSectionsForBody(recipe: IMountRecipe): SectionId[] {
+interface IGalleryUnit extends IFullUnit {
+  readonly configuration: Exclude<MechConfiguration, MechConfiguration.LAM>;
+}
+
+function isGalleryUnit(unit: IFullUnit): unit is IGalleryUnit {
+  return isMechUnit(unit) && isGalleryConfiguration(unit.configuration);
+}
+
+/** Resolve only the exact BattleMech record used by the gallery. */
+export function checkedGalleryUnit(
+  referenceId: string,
+  configuration?: MechConfiguration,
+): IGalleryUnit {
   const service = getNodeCanonicalUnitService();
-  const unit = service.getByIdSync(recipe.body.referenceId, {
+  const unit = service.getByIdSync(referenceId, {
     family: 'battlemechs',
     strict: true,
   });
+  if (!unit || unit.id !== referenceId || !isGalleryUnit(unit))
+    throw Error('Missing or unsupported BattleMech reference ' + referenceId);
+  if (configuration !== undefined && unit.configuration !== configuration)
+    throw Error(
+      'Expected ' +
+        configuration +
+        ' configuration for ' +
+        referenceId +
+        ', found ' +
+        String(unit.configuration),
+    );
+  return unit;
+}
+
+/** Physically present sections in canonical order, derived from configuration
+ * and the reference unit's arm actuators. */
+export function physicalSectionsForBody(
+  referenceId: string,
+  configuration: MechConfiguration = MechConfiguration.BIPED,
+): SectionId[] {
+  const unit = checkedGalleryUnit(referenceId, configuration);
   const absent = new Set<SectionId>();
-  if (unit && isMechUnit(unit) && unit.criticalSlots) {
+  if (unit.criticalSlots) {
     const slots = unit.criticalSlots as Readonly<
       Record<string, readonly (string | null)[] | undefined>
     >;
@@ -116,7 +166,9 @@ function physicalSectionsForBody(recipe: IMountRecipe): SectionId[] {
     if (!hasActuator(slots.RIGHT_ARM, 'Hand Actuator'))
       absent.add(SectionId.RIGHT_HAND);
   }
-  return SECTION_TREE.map((node) => node.id).filter((id) => !absent.has(id));
+  return sectionTreeForConfiguration(configuration)
+    .map((node) => node.id)
+    .filter((id) => !absent.has(id));
 }
 
 function mapFacing(facing: MountFacing): HardpointFacing {
@@ -237,7 +289,7 @@ export function buildPreparedHardpointTables(
         `Missing calibrated sectionCuts in bodyCuts.json for approved body "${bodyId}"`,
       );
 
-    const sections = physicalSectionsForBody(recipe);
+    const sections = physicalSectionsForBody(recipe.body.referenceId);
     const presentSections = new Set(sections);
 
     if (cutConfig) {
@@ -270,6 +322,15 @@ export function buildPreparedHardpointTables(
         .filter((c) => seat.fixtures.includes(c.id))
         .flatMap((c) => c.primitives)
         .find((p) => p.kind === PrimitiveKind.Block && p.name === 'saddle');
+      const weaponLayouts =
+        (role ?? SeatRole.PRIMARY) === SeatRole.PRIMARY
+          ? reviewedWeaponLayouts(
+              recipe,
+              seat,
+              sectionMap,
+              cutConfig?.seatRoles ?? {},
+            )
+          : undefined;
       const emptyCover =
         cutConfig?.emptyCovers?.[seat.id] ??
         (podFace ? podCover(recipe, seat) : undefined);
@@ -291,8 +352,39 @@ export function buildPreparedHardpointTables(
         ...(saddle?.kind === PrimitiveKind.Block && role !== SeatRole.ALTERNATE
           ? { saddle: { center: saddle.center, size: saddle.size } }
           : {}),
+        ...(weaponLayouts ? { weaponLayouts } : {}),
       };
     });
+
+    // A taller single rack may use spare armor above and below the stock
+    // plate. Preserve its width, depth and aim, and leave shared pods alone.
+    for (const { seats, style, height } of cutConfig?.podHeights ?? []) {
+      if (!Array.isArray(seats) || !seats.length || !isLauncherStyle(style))
+        throw Error(`Invalid bodyCuts.json podHeights for "${bodyId}"`);
+      for (const id of seats) {
+        const index = hardpoints.findIndex((h) => h.id === id);
+        const seat = hardpoints[index];
+        if (!seat?.podFace)
+          throw Error(
+            `bodyCuts.json podHeights requires a pod at "${id}" on body "${bodyId}"`,
+          );
+        const { width, front } = seat.podFace;
+        const { columns } = podFaceGrid(
+          style,
+          launcherRegion(seat.location),
+          width,
+          height,
+        );
+        const plate = { width, height, front, columns };
+        hardpoints[index] = {
+          ...seat,
+          weaponLayouts: [
+            ...(seat.weaponLayouts ?? []),
+            { slots: [{ style, frame: IDENTITY_FRAME, plate }] },
+          ],
+        };
+      }
+    }
 
     for (const custom of cutConfig?.customSeats ?? []) {
       if (!VALID_SECTIONS.has(custom.section))

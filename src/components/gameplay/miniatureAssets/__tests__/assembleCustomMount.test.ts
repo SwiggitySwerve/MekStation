@@ -1,5 +1,6 @@
 /**
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
@@ -262,7 +263,292 @@ function testTable(): IChassisHardpointTable {
   };
 }
 
+/** Bore id, barrel width and height, and a multiple of the limb's seat scale. */
+type Bore = readonly [
+  id: string,
+  width: number,
+  height: number,
+  scale?: number,
+];
+
+const GUN_PAIR = [
+  ['laser', 'medium-laser', 'Medium Laser'],
+  ['mg', 'machine-gun', 'Machine Gun'],
+] as const;
+const RACK_PAIR = [
+  ['rack', 'lrm-15', 'LRM 15'],
+  ['gun', 'ac-2', 'AC/2'],
+] as const;
+
+/** Mount two weapons on two plain measured bores of the test limb and
+ * return each weapon's bore. The weapons never share a bore. */
+function tiedBoreSeats(
+  weapons: typeof GUN_PAIR | typeof RACK_PAIR,
+  bores: readonly [Bore, Bore],
+): Record<string, string> {
+  const template = testTable();
+  const limb = template.hardpoints[0];
+  const { anchor } = limb;
+  if (anchor.kind !== HardpointAnchorKind.SEAT) throw Error('Expected a seat');
+  const hardpoints = bores.map(([id, width, height, scale = 1]) => ({
+    ...limb,
+    id,
+    customOnly: true as const,
+    emptyCover: undefined,
+    anchor: {
+      ...anchor,
+      seatId: id,
+      rest: { ...anchor.rest, scale: anchor.rest.scale * scale },
+    },
+    barrelFit: { width, height, front: 1 },
+  }));
+  const { placements } = assembleCustomMount({
+    assetId: 'bores',
+    level: 'board',
+    bodySurfaces: testBodySurfaces(),
+    table: { ...template, hardpoints },
+    loadout: weapons.map(([instanceId, equipmentId, name]) => ({
+      instanceId,
+      location: limb.location,
+      equipmentId,
+      name,
+    })),
+  });
+  const seats = Object.fromEntries(
+    placements.map((p) => [p.instanceId, p.hardpointId]),
+  );
+  expect(Object.keys(seats).sort()).toEqual(weapons.map(([id]) => id).sort());
+  expect(new Set(Object.values(seats)).size).toBe(2);
+  return seats;
+}
+
 describe('assembleCustomMount', () => {
+  it('separates two large replacement racks on the outer measured arm sockets before damage', () => {
+    const template = testTable();
+    const hardpoints = [0.885, 0.528, 0.437].map((scale, i) => ({
+      id: 'plug-' + i,
+      location: MechLocation.RIGHT_ARM,
+      facing: HardpointFacing.FRONT,
+      section: SectionId.RIGHT_FOREARM,
+      group: G.Upper,
+      role: SeatRole.PRIMARY,
+      customOnly: true as const,
+      anchor: {
+        kind: HardpointAnchorKind.SEAT as const,
+        seatId: 'plug-' + i,
+        rest: {
+          origin: [12, 2, 26 + i * 2.27] as const,
+          forward: [0, 1, 0] as const,
+          up: [0, 0, 1] as const,
+          scale,
+        },
+      },
+      barrelFit: { width: 1.8 / scale, height: 1.8 / scale, front: 1 },
+    }));
+    const loadout = ['a', 'b'].map((instanceId) => ({
+      instanceId,
+      location: MechLocation.RIGHT_ARM,
+      equipmentId: 'mml-9',
+      name: 'MML 9',
+    }));
+    for (const level of ['board', 'studio'] as const) {
+      const input = {
+        assetId: 'triple',
+        level,
+        bodySurfaces: testBodySurfaces(),
+        table: { ...template, hardpoints },
+        loadout,
+      };
+      expect(
+        assembleCustomMount(input).placements.map((p) => p.hardpointId),
+      ).toEqual(['plug-0', 'plug-2']);
+      expect(
+        assembleCustomMount({
+          ...input,
+          omittedSections: [SectionId.RIGHT_FOREARM],
+        }).placements,
+      ).toEqual([]);
+      expect(
+        assembleCustomMount({
+          ...input,
+          loadout: [...loadout, { ...loadout[0], instanceId: 'c' }],
+        }).placements.map((p) => p.hardpointId),
+      ).toEqual(['plug-0', 'plug-1', 'plug-2']);
+    }
+  });
+  it('reserves the printed launcher and barrel for their matching weapons in either order even across damage', () => {
+    const template = testTable();
+    const limb = template.hardpoints[0];
+    const rack = {
+      ...limb,
+      id: 'rack',
+      podFace: { width: 5, height: 4, front: 0.2 },
+      emptyCover: { width: 5, height: 4, depth: 1 },
+    };
+    const barrel = {
+      ...limb,
+      id: 'barrel',
+      section: SectionId.RIGHT_UPPER_ARM,
+      emptyCover: undefined,
+      barrelFit: { width: 2, height: 2, front: 5 },
+    };
+    const gun = {
+      instanceId: 'gun',
+      location: limb.location,
+      equipmentId: 'ac-10',
+      name: 'AC/10',
+    };
+    const missiles = {
+      instanceId: 'rack',
+      location: limb.location,
+      equipmentId: 'lrm-10',
+      name: 'LRM 10',
+    };
+    for (const loadout of [
+      [gun, missiles],
+      [missiles, gun],
+    ]) {
+      for (const hardpoints of [
+        [rack, barrel],
+        [barrel, rack],
+      ]) {
+        const input = {
+          assetId: 'mixed',
+          level: 'board' as const,
+          bodySurfaces: testBodySurfaces(),
+          table: {
+            ...template,
+            source: ChassisSource.GALLERY_CANDIDATE,
+            hardpoints,
+          },
+          loadout,
+        };
+        const intact = assembleCustomMount(input);
+        expect(intact.placements.map((p) => p.instanceId)).toEqual(
+          loadout.map((m) => m.instanceId),
+        );
+        expect(intact.placements.map((p) => p.hardpointId)).toEqual(
+          loadout.map((m) => (m === gun ? 'barrel' : 'rack')),
+        );
+        const damaged = assembleCustomMount({
+          ...input,
+          omittedSections: [SectionId.RIGHT_FOREARM],
+        });
+        expect(damaged.placements).toEqual(
+          intact.placements.filter((p) => p.instanceId === 'gun'),
+        );
+        expect(damaged.emptyCovers).toEqual([]);
+        const gunOnly = assembleCustomMount({ ...input, loadout: [gun] });
+        expect(gunOnly.emptyCovers).toEqual(['rack']);
+      }
+    }
+  });
+  it('keeps the matching number of printed wells available for later launchers', () => {
+    const template = testTable();
+    const limb = template.hardpoints[0];
+    const pod = (n: number) => ({
+      ...limb,
+      id: 'rack-' + n,
+      emptyCover: { width: 12, height: 4, depth: 1 },
+      podFace: {
+        width: 12,
+        height: 4,
+        front: 0.2,
+        profile: {
+          outline: [
+            [-6, -2],
+            [6, -2],
+            [6, 2],
+            [-6, 2],
+          ] as const,
+          wells: Array.from({ length: n }, (_, i) => ({
+            x: i - (n - 1) / 2,
+            z: 0,
+            radius: 0.35,
+          })),
+        },
+      },
+    });
+    const input = {
+      assetId: 'mixed',
+      level: 'board' as const,
+      bodySurfaces: testBodySurfaces(),
+      table: {
+        ...template,
+        source: ChassisSource.GALLERY_CANDIDATE,
+        hardpoints: [pod(10), pod(5)],
+      },
+    };
+    const missile = (n: number) => ({
+      instanceId: String(n),
+      location: limb.location,
+      equipmentId: 'lrm-' + n,
+      name: 'LRM ' + n,
+    });
+    for (const ratings of [
+      [5, 10],
+      [15, 10],
+      [10, 15],
+    ]) {
+      const result = assembleCustomMount({
+        ...input,
+        loadout: ratings.map(missile),
+      });
+      expect(result.placements.map((p) => p.hardpointId)).toEqual(
+        ratings.map((n) => (n === 10 ? 'rack-10' : 'rack-5')),
+      );
+    }
+  });
+  it('keeps each gun on its original socket when a distal section is lost', () => {
+    const template = testTable();
+    const distal = template.hardpoints[0];
+    const upper = {
+      ...distal,
+      id: 'right-upper',
+      section: SectionId.RIGHT_UPPER_ARM,
+    };
+    const base = {
+      assetId: 'twin',
+      level: 'board' as const,
+      bodySurfaces: testBodySurfaces(),
+      table: { ...template, hardpoints: [distal, upper] },
+      loadout: ['gun-a', 'gun-b', 'gun-c'].map((instanceId) => ({
+        instanceId,
+        location: MechLocation.RIGHT_ARM,
+        equipmentId: 'medium-laser',
+        name: 'Medium Laser',
+      })),
+    };
+    const intact = assembleCustomMount(base);
+    expect(intact.placements.map((p) => p.hardpointId)).toEqual([
+      'right-forearm',
+      'right-upper',
+      'right-forearm',
+    ]);
+    const loss = {
+      omittedSections: [SectionId.RIGHT_FOREARM, SectionId.RIGHT_HAND],
+    };
+    const after = assembleCustomMount({ ...base, ...loss });
+    expect(after.placements).toEqual([intact.placements[1]]);
+    expect(after.emptyCovers).toEqual([]);
+    const onlyDistal = assembleCustomMount({
+      ...base,
+      ...loss,
+      loadout: base.loadout.slice(0, 1),
+    });
+    expect(onlyDistal.placements).toEqual([]);
+    expect(onlyDistal.emptyCovers).toEqual(['right-upper']);
+    const rear = assembleCustomMount({
+      ...base,
+      ...loss,
+      table: {
+        ...template,
+        hardpoints: [{ ...distal, facing: HardpointFacing.REAR }, upper],
+      },
+      loadout: [{ ...base.loadout[0], isRearMounted: true }],
+    });
+    expect(rear.placements).toEqual([]);
+  });
   it('mounts mixed custom weapons on PRIMARY seats only, skips internal gear and ALTERNATE/CLEAR_ONLY seats, and fans out overflow', () => {
     const body = testBodySurfaces();
     const table = testTable();
@@ -467,5 +753,84 @@ describe('assembleCustomMount', () => {
     const tris = (list: readonly IMiniatureSurface[]) =>
       list.reduce((sum, s) => sum + s.indices.length / 3, 0);
     expect(tris(damaged.surfaces)).toBeLessThan(tris(intact.surfaces));
+  });
+  it('moves a larger gun only into a clearly larger tied bore, never across bores equal to measuring noise', () => {
+    const template = testTable();
+    const limb = template.hardpoints[0];
+    const bore = (id: string, width: number, height: number) => ({
+      ...limb,
+      id,
+      customOnly: true as const,
+      emptyCover: undefined,
+      anchor: { ...limb.anchor, seatId: id },
+      barrelFit: { width, height, front: 1 },
+    });
+    const laser = {
+      instanceId: 'laser',
+      location: limb.location,
+      equipmentId: 'medium-laser',
+      name: 'Medium Laser',
+    };
+    const mg = {
+      instanceId: 'mg',
+      location: limb.location,
+      equipmentId: 'machine-gun',
+      name: 'Machine Gun',
+    };
+    const seated = (hardpoints: ReturnType<typeof bore>[]) =>
+      assembleCustomMount({
+        assetId: 'bores',
+        level: 'board',
+        bodySurfaces: testBodySurfaces(),
+        table: { ...template, hardpoints },
+        loadout: [laser, mg],
+      }).placements.map((p) => [p.instanceId, p.hardpointId]);
+    // Catapult K3 right-torso bores measured from the artist's print.
+    expect(
+      seated([
+        bore('laser-bore', 1.6455472908, 1.6455470148),
+        bore('mg-bore', 1.6455479934, 1.6455532605),
+      ]),
+    ).toEqual([
+      ['laser', 'laser-bore'],
+      ['mg', 'mg-bore'],
+    ]);
+    // JagerMech-like arm: the second bore is more than twice the first.
+    expect(
+      seated([bore('small-bore', 0.8, 0.8), bore('large-bore', 1.8, 1.8)]),
+    ).toEqual([
+      ['laser', 'large-bore'],
+      ['mg', 'small-bore'],
+    ]);
+  });
+  it('needs a quarter more width and height in body units before a larger gun leaves loadout order', () => {
+    const laser = (...second: Bore) =>
+      tiedBoreSeats(GUN_PAIR, [['first', 1, 1], second]).laser;
+    // The threshold lies between 1.24 and 1.26.
+    expect(laser('second', 1.24, 1.24)).toBe('first');
+    expect(laser('second', 1.26, 1.26)).toBe('second');
+    // Both dimensions must clear it, like the CPLT-H2 board chin pair
+    // that is wider by 1.1678 but no taller.
+    expect(laser('second', 1.5, 1)).toBe('first');
+    expect(laser('second', 1, 1.5)).toBe('first');
+    // Each barrel envelope is local to its seat. Compare in body units.
+    expect(laser('second', 1, 1, 1.5)).toBe('second');
+    expect(laser('second', 1.5, 1.5, 0.5)).toBe('first');
+  });
+  it('gives a larger rack the main gun bore by the same clearly-larger rule, never across measuring noise', () => {
+    // The gun ranks first and takes the first bore. The rack may then
+    // claim it only if that bore is clearly larger than its own.
+    const rack = (...first: Bore) =>
+      tiedBoreSeats(RACK_PAIR, [first, ['second', 1, 1]]).rack;
+    // A Catapult-like pair one part in ten million apart, on a seat
+    // scale one part in ten million larger.
+    expect(rack('first', 1 + 1e-7, 1 + 1e-7, 1 + 1e-7)).toBe('second');
+    expect(rack('first', 1, 1, 1.2)).toBe('second');
+    expect(rack('first', 1.24, 1.24)).toBe('second');
+    expect(rack('first', 1.26, 1.26)).toBe('first');
+    expect(rack('first', 1.5, 1)).toBe('second');
+    expect(rack('first', 1, 1, 1.5)).toBe('first');
+    // JagerMech arm: the rack bore is 2.22 times the gun bore.
+    expect(rack('first', 1, 1, 2.22)).toBe('first');
   });
 });

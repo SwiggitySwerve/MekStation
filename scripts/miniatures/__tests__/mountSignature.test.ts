@@ -23,19 +23,9 @@ import { readBodyRecipes } from '../mounts/bodies';
 import { stockMounts, stockRoster } from '../mounts/checks';
 
 // jsdom has `window`, so the equipment reader would fetch. Read the files.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync(
-          jest
-            .requireActual<typeof import('node:path')>('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
 // The game's own loader, with only its network read swapped for the disk.
 jest.mock('@/services/units/CanonicalUnitService', () => {
   const actual = jest.requireActual<

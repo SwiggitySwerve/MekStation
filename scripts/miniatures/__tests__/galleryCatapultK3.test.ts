@@ -1,0 +1,134 @@
+/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+
+import { prepareCatapultK3 } from '../gallery/catapultK3';
+import { detailComparison } from '../gallery/registration';
+import { stripMesh } from '../gallery/stripMesh';
+import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { vertices } from './catapult.test-support';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
+
+const id = 'catapult-cplt-k3';
+const art = stockModel(id)!;
+
+it('rejects a substituted K3 print or mismatched stock identity', async () => {
+  await expect(prepareCatapultK3(art, 'other')).rejects.toThrow(/identity/i);
+  for (const level of ['board', 'studio'] as const) {
+    const changed = {
+      ...art,
+      [level]: { ...art[level], sha256: '0'.repeat(64) },
+    };
+    await expect(prepareCatapultK3(changed, id)).rejects.toThrow(/identity/i);
+  }
+});
+
+itWithModels(
+  'restores the K3 print with level ER PPCs and removes each gun box with its own arm',
+  async () => {
+    const candidate = await prepareCatapultK3(art, id);
+    expect(candidate).toMatchObject({
+      stockId: id,
+      modelId: id,
+      approved: false,
+    });
+    const { studio, board } = candidate.levels;
+    const registration = detailComparison(
+      studio.table.hardpoints,
+      board.table.hardpoints,
+    );
+    expect(registration).toHaveLength(6);
+    expect(registration.filter((c) => c.issue)).toEqual([]);
+    for (const level of [studio, board]) {
+      const { original, stock, empty, body, pieces, assemble } = level;
+      expect(level.stockIssues).toEqual([]);
+      expect(level.sectionIssues).toEqual([]);
+      expect(stock.placements).toHaveLength(6);
+      expect(pieces).toHaveLength(6);
+      expect(empty.placements).toEqual([]);
+      expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
+      const print = stripMesh(original, G.Upper);
+      const restored = stripMesh(stock.surfaces, G.Upper);
+      const bare = stripMesh(body, G.Upper);
+      expect(restored.shells).toHaveLength(print.shells.length);
+      const hardware = pieces.map((p) => ({
+        section: p.seat.section,
+        shells: stripMesh(p.surfaces, G.Upper).shells.map(shellWitness),
+      }));
+      const detached = new Set(
+        hardware.flatMap((p) =>
+          p.shells.map((marker) => witnessedShell(print, marker)),
+        ),
+      );
+      expect(detached.has(undefined)).toBe(false);
+      expect(detached.size).toBe(10);
+      expect(bare.shells.length + detached.size).toBe(print.shells.length);
+      for (const shell of print.shells) {
+        const marker = shellWitness(shell);
+        expect(witnessedShell(restored, marker)).toBeDefined();
+        expect(!!witnessedShell(bare, marker)).toBe(!detached.has(shell));
+      }
+      const headless = vertices(
+        stripMesh(assemble([S.HEAD]).surfaces, G.Upper),
+      );
+      for (const [side, arm, torso, box, other, collars] of [
+        [-1, S.LEFT_UPPER_ARM, S.LEFT_TORSO, 7, 9, [2, 4]],
+        [1, S.RIGHT_UPPER_ARM, S.RIGHT_TORSO, 9, 7, [1, 3]],
+      ] as const) {
+        const gun = pieces.find((p) => p.seat.section === arm)!;
+        expect(gun.style).toBe('ppc.er.s2');
+        const {
+          anchor: { rest },
+          barrelFit,
+        } = gun.seat;
+        const muzzle = applyFrame(rest, [0, barrelFit!.front, 0]);
+        // K3 has long, level barrels. A K2 pitch or a C1 launcher face
+        // would still be a valid frame but miss the printed muzzle.
+        expect(rest.forward[2]).toBeCloseTo(0, 4);
+        expect(rest.forward[0]).toBeCloseTo(-0.00898, 4);
+        expect(barrelFit!.front).toBeCloseTo(12.28, 1);
+        expect(barrelFit!.width).toBeCloseTo(5.24, 1);
+        expect(barrelFit!.height).toBeCloseTo(3.94, 1);
+        expect(muzzle[0]).toBeCloseTo(side < 0 ? -16.65 : 16.28, 1);
+        expect(muzzle[1]).toBeCloseTo(side < 0 ? 20.6 : 20.9, 1);
+        expect(muzzle[2]).toBeCloseTo(37.36, 1);
+        const housing = shellWitness(print.shells[box]);
+        const opposite = shellWitness(print.shells[other]);
+        expect(witnessedShell(bare, housing)).toBeDefined();
+        const armLoss = assemble([arm]);
+        const torsoLoss = assemble([torso]);
+        expect(armLoss.placements).toHaveLength(5);
+        expect(torsoLoss.placements).toHaveLength(3);
+        const armMesh = stripMesh(armLoss.surfaces, G.Upper);
+        const torsoMesh = stripMesh(torsoLoss.surfaces, G.Upper);
+        for (const damaged of [armMesh, torsoMesh]) {
+          expect(witnessedShell(damaged, housing)).toBeUndefined();
+          expect(witnessedShell(damaged, opposite)).toBeDefined();
+          for (const p of hardware) {
+            const kept =
+              p.section !== arm && (damaged === armMesh || p.section !== torso);
+            for (const marker of p.shells)
+              expect(!!witnessedShell(damaged, marker)).toBe(kept);
+          }
+        }
+        const armPoints = vertices(armMesh);
+        const torsoPoints = vertices(torsoMesh);
+        for (const n of collars) {
+          const rim = [...vertices(print, print.shells[n].triangles)];
+          expect(rim.every((p) => headless.has(p) && armPoints.has(p))).toBe(
+            true,
+          );
+          expect(rim.some((p) => torsoPoints.has(p))).toBe(false);
+        }
+      }
+    }
+  },
+  90000,
+);

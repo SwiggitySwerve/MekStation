@@ -23,6 +23,8 @@ export interface IModuleOptions {
   readonly size: number;
   readonly rating?: number;
   readonly variant?: string;
+  /** Fitted gallery nozzles need a visible recess inside the lip. */
+  readonly recessedNozzle?: boolean;
 }
 
 export const polygon = (w: number, h: number, b: number, z = 0): XY[] => [

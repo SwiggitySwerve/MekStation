@@ -14,12 +14,28 @@ import { cells, rack, rackShape, roundedSection } from './racks';
 
 const { Frame: dark, Armor: blue, Weapon: steel } = M;
 
-export function flamer(f: Sculpt, { variant }: IModuleOptions): void {
+export function flamer(
+  f: Sculpt,
+  { variant, recessedNozzle }: IModuleOptions,
+): void {
   // Extended range: the duct, bell and pilot reach further forward.
   const reach = variant === 'er' ? 1.1 : 0;
   breech(f, 2.26, 2.66, 2.15);
   shaft(f, 'root', steel, 2.33, 3.13, 0.927, 0.103);
-  shaft(f, 'duct', dark, 2.61, 5.32 + reach, 0.662, 0.029);
+  // The duct and bell are capped solids. On a refitted gun end both
+  // inside the retaining band, behind the hollow portion of the crown.
+  // Keep the original positions when reproducing published assemblies.
+  const bandEnd = 4.94 + reach;
+  const throat = bandEnd - 0.06;
+  shaft(
+    f,
+    'duct',
+    dark,
+    2.61,
+    recessedNozzle ? throat : 5.32 + reach,
+    0.662,
+    0.029,
+  );
   for (let j = 0; j < 6; j++) {
     const frame = f.frame('guard-' + j, [0, 0, 0], { roll: j * 60 });
     frame.rail(
@@ -37,7 +53,7 @@ export function flamer(f: Sculpt, { variant }: IModuleOptions): void {
     'bell',
     dark,
     [0, 4.05 + reach, 0],
-    [0, 5.44 + reach, 0],
+    [0, recessedNozzle ? throat : 5.44 + reach, 0],
     [
       [0, 0.633],
       [0.29, 0.93],
@@ -46,7 +62,7 @@ export function flamer(f: Sculpt, { variant }: IModuleOptions): void {
     ],
     f.close ? 20 : 12,
   );
-  shaft(f, 'band', steel, 4.64 + reach, 4.94 + reach, 1.19, 0.038);
+  shaft(f, 'band', steel, 4.64 + reach, bandEnd, 1.19, 0.038);
   muzzle(f, 5.56 + reach, 1.139, 0, 'flamer');
   const pilot = f.frame('pilot', [0, 0, -1.172]);
   shaft(pilot, 'line', steel, 2.05, 5.85 + reach, 0.211, 0.017, 10);

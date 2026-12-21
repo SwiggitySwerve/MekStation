@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { Mesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -67,6 +67,7 @@ import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { encodeMiniature } from './encode';
 import { depictedErrors, stockRoster } from './mounts/checks';
 import { hash } from './preview';
+import { readVerifiedAsset } from './readAsset';
 import {
   readRecipes,
   checkRecipes,
@@ -79,11 +80,8 @@ function read(
   kind: MiniatureFile,
   publicRoot = 'public',
 ) {
-  const name = assetPath(asset, kind);
-  const data = readFileSync(join(publicRoot, name));
-  assert.equal(data.length, asset[kind].bytes, name);
-  assert.equal(hash(data), asset[kind].sha256, name);
-  return data;
+  const directory = dirname(join(publicRoot, assetPath(asset, kind)));
+  return readVerifiedAsset(directory, asset, kind);
 }
 
 function readMountPart(

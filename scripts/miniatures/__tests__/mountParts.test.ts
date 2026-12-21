@@ -80,19 +80,9 @@ import {
 } from '../verify';
 
 // jsdom has `window`, so the equipment reader would fetch. Read the files.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync(
-          jest
-            .requireActual<typeof import('node:path')>('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
 // Three's JSM GLTFLoader is ESM under node_modules (fine in `tsx`, untransformed in Jest).
 // Parse the GLB JSON chunk directly so triangle counts are still verified from the binary.
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({

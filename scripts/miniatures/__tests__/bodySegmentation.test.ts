@@ -11,22 +11,19 @@
  *   without gouging the torso shell, and leg cuts never clip hanging arms.
  *
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { decodeSurfaces } from '@/components/gameplay/miniatureAssets/decode';
-import {
-  assetIdentity,
-  type IMiniatureAsset,
-  type IMountTrial,
-} from '@/components/gameplay/miniatureAssets/pack';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointAnchorKind,
@@ -37,156 +34,58 @@ import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/pr
 import {
   omittedSectionsForLocations,
   SectionId,
+  sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import type { IMountRecipe } from '../mounts/contract';
-
-import { encodeMiniature } from '../encode';
-import { assetId, readBodyRecipes } from '../mounts/bodies';
-import { preparedBodyId } from '../mounts/build';
+import { selectsExactly } from '../gallery/cutsShell';
+import { matchesWaistRims } from '../gallery/moveShells';
+import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { countOpenSeams } from '../gallery/verifySeams';
+import { readBodyRecipes } from '../mounts/bodies';
 import { crosses, meshTree } from '../mounts/checks';
 import { LEVELS, MountLevel } from '../mounts/geometry';
-import { hash } from '../preview';
-import { readGlbCopyright } from '../verify';
+import {
+  extractBareBody,
+  type IMountManifestAsset,
+} from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
 }));
 jest.setTimeout(120_000);
 
-type IMountManifestAsset = IMiniatureAsset & { mountTrial: IMountTrial };
-
-function* interleave<T>(
-  a: readonly T[],
-  b: readonly T[],
-  acc: T[] = [],
-): Generator<T[]> {
-  if (!a.length && !b.length) {
-    yield acc;
-    return;
-  }
-  if (a.length) yield* interleave(a.slice(1), b, [...acc, a[0]]);
-  if (b.length) yield* interleave(a, b.slice(1), [...acc, b[0]]);
-}
-
-const bucketKey = (s: IMiniatureSurface): string => `${s.group}/${s.material}`;
 const triCount = (surfs: readonly IMiniatureSurface[]): number =>
   surfs.reduce((n, s) => n + s.indices.length / 3, 0);
 
-function extractBareBody(
-  recipe: IMountRecipe,
-  level: MountLevel,
-  models: readonly IMountManifestAsset[],
-): { readonly surfaces: IMiniatureSurface[]; readonly glbSha256: string } {
-  const ordered: {
-    readonly model: IMountManifestAsset;
-    readonly surfaces: IMiniatureSurface[];
-    readonly copyright: string;
-  }[] = [];
-  for (const model of models) {
-    const file = join('public/miniature-mounts', `${model.id}.${level}.glb`);
-    const glb = readFileSync(file);
-    const raw = decodeSurfaces(
-      new Uint8Array(glb).buffer,
-      assetIdentity(model, level),
-    );
-    const lower = raw.filter((s) => s.group === G.Lower);
-    const upper = raw.filter((s) => s.group === G.Upper);
-    let found: IMiniatureSurface[] | undefined;
-    for (const candidate of interleave(lower, upper)) {
-      if (surfaceDigest(candidate) === model.mountTrial.surfaceHashes[level]) {
-        found = candidate;
-        break;
-      }
+/** Area of the artist skin, leaving out the M.Frame caps a cut adds. */
+const skinArea = (surfs: readonly IMiniatureSurface[]): number => {
+  let area = 0;
+  for (const { material, positions: p, indices } of surfs) {
+    if (material === M.Frame) continue;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+      const u = [0, 1, 2].map((k) => p[3 * b + k] - p[3 * a + k]);
+      const v = [0, 1, 2].map((k) => p[3 * c + k] - p[3 * a + k]);
+      area +=
+        Math.hypot(
+          u[1] * v[2] - u[2] * v[1],
+          u[2] * v[0] - u[0] * v[2],
+          u[0] * v[1] - u[1] * v[0],
+        ) / 2;
     }
-    if (!found) throw Error(`Missing surface order for ${model.id} ${level}`);
-    ordered.push({ model, surfaces: found, copyright: readGlbCopyright(glb) });
   }
+  return area;
+};
 
-  const keys = ordered[0].surfaces.map(bucketKey);
-  const base: IMiniatureSurface[] = [];
-  for (const key of keys) {
-    const surfs = ordered.map((o) =>
-      o.surfaces.find((s) => bucketKey(s) === key),
-    );
-    if (surfs.some((s) => !s)) continue;
-    const present = surfs as IMiniatureSurface[];
-    const [first] = present;
-    let triangles = first.indices.length / 3;
-    for (const other of present.slice(1)) {
-      let k = 0;
-      const limit = Math.min(triangles * 3, other.indices.length);
-      while (k < limit && other.indices[k] === first.indices[k]) k += 1;
-      triangles = Math.min(triangles, Math.floor(k / 3));
-    }
-    let vertexCount = 0;
-    for (;;) {
-      vertexCount = 0;
-      for (let i = 0; i < triangles * 3; i += 1)
-        vertexCount = Math.max(vertexCount, first.indices[i] + 1);
-      const same = present.every(
-        (s) =>
-          Buffer.compare(
-            Buffer.from(
-              s.positions.buffer,
-              s.positions.byteOffset,
-              vertexCount * 12,
-            ),
-            Buffer.from(
-              first.positions.buffer,
-              first.positions.byteOffset,
-              vertexCount * 12,
-            ),
-          ) === 0 &&
-          Buffer.compare(
-            Buffer.from(
-              s.normals.buffer,
-              s.normals.byteOffset,
-              vertexCount * 12,
-            ),
-            Buffer.from(
-              first.normals.buffer,
-              first.normals.byteOffset,
-              vertexCount * 12,
-            ),
-          ) === 0,
-      );
-      const closed = present.every((s) => {
-        for (let i = triangles * 3; i < s.indices.length; i += 1)
-          if (s.indices[i] < vertexCount) return false;
-        return true;
-      });
-      if ((same && closed) || triangles === 0) break;
-      triangles -= 1;
-    }
-    if (triangles > 0) {
-      base.push({
-        group: first.group,
-        material: first.material,
-        positions: first.positions.slice(0, vertexCount * 3),
-        normals: first.normals.slice(0, vertexCount * 3),
-        indices: first.indices.slice(0, triangles * 3),
-      });
-    }
-  }
-  const ref = ordered[0];
-  const approval = recipe.approvals.find(
-    (p) => assetId(recipe, p.label) === ref.model.id,
-  )!;
-  const bareCopyright =
-    ref.copyright.slice(0, -(approval.label.length + 1)) + 'bare.';
-  const glb = encodeMiniature(base, {
-    id: preparedBodyId(recipe.body.assetPrefix, ''),
-    level,
-    sourceHash: surfaceDigest(base),
-    credit: bareCopyright,
-  });
-  return { surfaces: base, glbSha256: hash(glb) };
-}
+/** Head cuts that stop above the CT chin collars (top z 26.8) and below the
+ * visor (bottom z 30.15), so head loss keeps both CT lasers seated (Wes,
+ * 2026-12-20: "Fix damage, keep intact"). The canopy is part of the main hull
+ * shell, so its rim lies on the box walls; the cut caps those walls too. */
+const CAPPED_RIM_CUTS = new Set(['catapult-cplt-c1:head']);
 
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',
@@ -342,7 +241,31 @@ describeWithModels(
             const afterTris = triCount(res.surfaces);
             expect(res.removedTriangles).toBeGreaterThan(0);
             expect(afterTris).toBeGreaterThan(0);
-            expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
+            if (cut.clipBounds) {
+              // Box walls split the faces they cross, so the kept triangle
+              // count can grow; the artist skin still shrinks.
+              expect(skinArea(res.surfaces)).toBeLessThan(skinArea(bare));
+            } else {
+              expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
+            }
+            if (CAPPED_RIM_CUTS.has(`${recipe.body.id}:${cut.section}`)) {
+              // The removed canopy leaves a closed, capped rim and no glass.
+              expect(cut.clipBounds).toBe(true);
+              expect(
+                countOpenSeams(
+                  bare,
+                  res.surfaces,
+                  cuts.filter((c) => c.section === cut.section),
+                ),
+              ).toBe(0);
+              expect(
+                triCount(
+                  res.surfaces.filter(
+                    (s) => s.material === M.Eye || s.material === M.Glint,
+                  ),
+                ),
+              ).toBe(0);
+            }
             if (cut.mode === SectionCutMode.CLIP_AND_CAP) {
               expect(res.capTriangles).toBeGreaterThan(0);
               const afterFrameTris = triCount(
@@ -367,23 +290,96 @@ describeWithModels(
       }
     });
 
-    it('group-scopes leg cuts so hanging arms in upper are completely untouched, and omits full BattleTech location cascades cleanly', () => {
+    it.each(['wasp-wsp-1l', 'catapult-cplt-c1'])(
+      'removes only the upper caps sharing the lost thigh rim on %s',
+      (id) => {
+        const cuts = PREPARED_HARDPOINTS.table(id)!.sectionCuts!;
+        for (const level of LEVELS) {
+          const bare = bareByBody.get(id)![level];
+          const waist = groupBounds(bare, G.Lower).hi[2];
+          const lower = stripMesh(bare, G.Lower);
+          const upper = stripMesh(bare, G.Upper);
+          // These conversions split the hip at the waist. Match complete,
+          // oppositely wound edge loops, independent of the authored bounds.
+          const rims = upper.shells.filter(
+            (s) =>
+              s.lo[2] === waist &&
+              matchesWaistRims(upper, new Set([s.id]), lower, waist),
+          );
+          for (const leg of [SectionId.LEFT_THIGH, SectionId.RIGHT_THIGH]) {
+            const { surfaces } = segmentBodySurfaces(
+              bare,
+              sectionSubtree(leg),
+              cuts,
+            );
+            const kept = stripMesh(surfaces, G.Lower);
+            const caps = rims.filter(
+              (s) => !matchesWaistRims(upper, new Set([s.id]), kept, waist),
+            );
+            expect(caps.length).toBeGreaterThan(0);
+            expect(caps.length).toBeLessThan(rims.length);
+            expect(
+              caps.every((s) =>
+                leg === SectionId.LEFT_THIGH ? s.hi[0] < 0 : s.lo[0] > 0,
+              ),
+            ).toBe(true);
+            const expected = new StripEdits(upper);
+            expect(expected.remove(caps.flatMap((s) => s.triangles))).toBe(
+              true,
+            );
+            // Include every surviving arm, eye, opposite cap and pelvis face.
+            expect(
+              surfaceDigest(surfaces.filter((s) => s.group === G.Upper)),
+            ).toBe(
+              surfaceDigest(
+                expected.apply(bare).filter((s) => s.group === G.Upper),
+              ),
+            );
+          }
+        }
+      },
+    );
+
+    it('removes every Catapult right toe with the foot, shin or thigh', () => {
+      const id = 'catapult-cplt-c1';
+      const cuts = PREPARED_HARDPOINTS.table(id)!.sectionCuts!;
+      const foot = cuts.find((c) => c.section === SectionId.RIGHT_FOOT)!;
+      // The shin reaches the ankle but extends above the entire shoe.
+      const toeShells = (mesh: ReturnType<typeof stripMesh>) =>
+        mesh.shells.filter((s) => s.lo[0] > 0 && s.hi[2] < 6);
+      for (const level of LEVELS) {
+        const bare = bareByBody.get(id)![level];
+        const lower = stripMesh(bare, G.Lower);
+        const shoe = toeShells(lower);
+        expect(shoe).toHaveLength(14);
+        expect(selectsExactly(bare, lower, foot, shoe)).toBe(true);
+        for (const section of [SectionId.RIGHT_SHIN, SectionId.RIGHT_THIGH]) {
+          const { surfaces } = segmentBodySurfaces(
+            bare,
+            sectionSubtree(section),
+            cuts,
+          );
+          const kept = stripMesh(surfaces, G.Lower);
+          expect(toeShells(kept)).toHaveLength(0);
+        }
+      }
+    });
+
+    it('omits full BattleTech location cascades cleanly', () => {
       for (const recipe of recipes) {
         const table = PREPARED_HARDPOINTS.table(recipe.body.id)!;
         const bare = bareByBody.get(recipe.body.id)![MountLevel.Studio];
-        const upperDigestBefore = surfaceDigest(
-          bare.filter((s) => s.group === G.Upper),
-        );
-        const legLoss = segmentBodySurfaces(
-          bare,
-          omittedSectionsForLocations(['left_leg']),
-          table.sectionCuts,
-        );
-        const upperDigestAfter = surfaceDigest(
-          legLoss.surfaces.filter((s) => s.group === G.Upper),
-        );
-        expect(upperDigestAfter).toBe(upperDigestBefore);
-        expect(legLoss.removedTriangles).toBeGreaterThan(0);
+        // The Panther has no split thigh caps. Its upper mesh stays intact.
+        if (recipe.body.id === 'panther-alley-cat-1') {
+          const legLoss = segmentBodySurfaces(
+            bare,
+            omittedSectionsForLocations(['left_leg']),
+            table.sectionCuts,
+          );
+          expect(
+            surfaceDigest(legLoss.surfaces.filter((s) => s.group === G.Upper)),
+          ).toBe(surfaceDigest(bare.filter((s) => s.group === G.Upper)));
+        }
 
         // Full side-torso and arm cascades must remove substantial mesh while leaving torso/legs intact.
         for (const loc of [

@@ -17,12 +17,12 @@ import { flamer } from './special';
 
 const { Armor: blue, Frame: graphite, Weapon: steel } = M;
 
-function heavy(f: Sculpt): void {
+function heavy(f: Sculpt, { recessedNozzle }: IModuleOptions): void {
   const big = f.map(
     'heavy',
     (p: P): V3 => [p[0] * 1.2, p[1] * 1.12, p[2] * 1.2],
   );
-  flamer(big, { size: 2 });
+  flamer(big, { size: 2, recessedNozzle });
   for (const s of [-1, 1]) {
     const tank = f.frame('tank' + s, [s * 1.58, 0, -0.35]);
     shaft(tank, 'body', blue, 0.45, 3.5, 0.4, 0.18, f.close ? 16 : 10);

@@ -4,17 +4,68 @@
  * entries fail naming body and seat, and unknown seats/sections are refused.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
 import { readBodyRecipes } from '../mounts/bodies';
 import {
   buildPreparedHardpointTables,
+  checkedGalleryUnit,
   checkPreparedHardpoints,
+  physicalSectionsForBody,
   readBodyCuts,
   readSeatSections,
   type IBodyCutConfig,
 } from '../mounts/hardpoints';
 
 describe('prepared hardpoint generator', () => {
+  it('reads a supported configuration directly from a specific canonical unit', () => {
+    expect(checkedGalleryUnit('antlion-lk-3d').configuration).toBe(
+      MechConfiguration.QUAD,
+    );
+    expect(checkedGalleryUnit('ares-ars-v1-zeus').configuration).toBe(
+      MechConfiguration.TRIPOD,
+    );
+    expect(() =>
+      checkedGalleryUnit('boreas-prime', MechConfiguration.BIPED),
+    ).toThrow(/boreas-prime/);
+  });
+
+  it('reads real biped actuators and keeps each gallery configuration’s leg chains', () => {
+    const cat = physicalSectionsForBody('catapult-cplt-c1');
+    expect(cat).toContain(SectionId.LEFT_UPPER_ARM);
+    expect(cat).not.toContain(SectionId.LEFT_HAND);
+    expect(cat).not.toContain(SectionId.RIGHT_FOREARM);
+    const wasp = physicalSectionsForBody('wasp-wsp-1a');
+    expect(wasp).toContain(SectionId.LEFT_HAND);
+    for (const [id, configuration] of [
+      ['antlion-lk-3d', MechConfiguration.QUAD],
+      ['boreas-prime', MechConfiguration.QUADVEE],
+    ] as const) {
+      const quad = physicalSectionsForBody(id, configuration);
+      expect(quad).toContain(SectionId.FRONT_LEFT_SHIN);
+      expect(quad).toContain(SectionId.REAR_RIGHT_FOOT);
+      expect(quad).not.toContain(SectionId.LEFT_UPPER_ARM);
+      expect(quad).not.toContain(SectionId.RIGHT_SHOULDER);
+      expect(quad).not.toContain(SectionId.LEFT_THIGH);
+    }
+    const tripod = physicalSectionsForBody(
+      'ares-ars-v1-zeus',
+      MechConfiguration.TRIPOD,
+    );
+    expect(tripod).toContain(SectionId.CENTER_SHIN);
+    expect(tripod).toContain(SectionId.LEFT_FOOT);
+  });
+
+  it('rejects an absent or misidentified reference rather than guessing a body', () => {
+    expect(() => physicalSectionsForBody('absent-unit')).toThrow(/absent-unit/);
+    expect(() =>
+      physicalSectionsForBody('catapult-cplt-c1', MechConfiguration.QUAD),
+    ).toThrow(/catapult-cplt-c1/);
+  });
+
   it('rejects a mounting depth for an unknown seat', () => {
     const cuts = readBodyCuts();
     const body = 'catapult-cplt-c1';

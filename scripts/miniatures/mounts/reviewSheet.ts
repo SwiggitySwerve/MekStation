@@ -6,7 +6,6 @@
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -17,7 +16,6 @@ import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/table
 import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
 import { modelBody } from '@/components/gameplay/miniatureAssets/gallery';
 import {
-  assetFile,
   assetIdentity,
   type IMiniatureAsset,
   type IMiniaturePack,
@@ -43,6 +41,7 @@ import { paintMiniature } from '@/components/gameplay/tabletop/miniatureRenderin
 import { studioCamera } from '@/components/gameplay/tabletop/miniatureRendering/studioCamera';
 import { GameSide } from '@/types/gameplay';
 
+import { readVerifiedAsset } from '../readAsset';
 import {
   resizeRgba,
   SHEET_INK,
@@ -200,9 +199,6 @@ export interface IReviewRegion {
   readonly hi: Triple;
 }
 
-const sha256 = (data: Uint8Array) =>
-  createHash('sha256').update(data).digest('hex');
-
 /** Read `<pack dir>/<id>` through the game decoder after checking both
  * files against the pack manifest. */
 export function loadPackModel(spec: string, tonnage?: number): IReviewModel {
@@ -224,17 +220,15 @@ export function loadPackModel(spec: string, tonnage?: number): IReviewModel {
   >;
   const parts = {} as Record<'board' | 'studio', readonly IMechPart[]>;
   for (const level of ['board', 'studio'] as const) {
-    const file = join(dir, assetFile(id, level));
-    if (!existsSync(file)) throw Error('Missing ' + file);
-    const bytes = readFileSync(file);
-    const digest = sha256(bytes);
-    if (bytes.length !== asset[level].bytes || digest !== asset[level].sha256)
-      throw Error(`${file} does not match its manifest digest`);
+    const bytes = readVerifiedAsset(dir, asset, level);
     parts[level] = decodeMiniature(
       new Uint8Array(bytes).buffer,
       assetIdentity(asset, level),
     );
-    files[level] = { sha256: digest, triangles: asset[level].triangles };
+    files[level] = {
+      sha256: asset[level].sha256,
+      triangles: asset[level].triangles,
+    };
   }
   const tons =
     tonnage ??

@@ -3,7 +3,7 @@
  * projections have a right-handed basis, so positive signed areas face us.
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
-import type { IRoundedSurface } from './roundedSurface';
+import type { IPartMesh } from '../mechKitParts';
 
 import { normalize, type V3 } from '../mechMeshGround';
 import { TABLETOP_LIGHT as SUN } from '../sceneryPalette';
@@ -87,16 +87,16 @@ function triangle(
 }
 
 export function rasterize(
-  surfaces: readonly IRoundedSurface[],
+  surfaces: readonly IPartMesh[],
   density: number,
   camera: V3,
 ): IEyeBuffer;
 export function rasterize(
-  surfaces: readonly IRoundedSurface[],
+  surfaces: readonly IPartMesh[],
   density: number,
 ): IDepthBuffer;
 export function rasterize(
-  surfaces: readonly IRoundedSurface[],
+  surfaces: readonly IPartMesh[],
   density: number,
   camera?: V3,
 ): IDepthBuffer {

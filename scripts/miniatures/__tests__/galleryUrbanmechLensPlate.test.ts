@@ -1,0 +1,244 @@
+/**
+ * Owner ruling 2026-12-21 ("Armour plate cap"): below the seated laser, the
+ * trimmed UrbanMech twin-lens socket is covered by an armour plate flush
+ * with the old lens faces, and the plate leaves with the left arm.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
+import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import {
+  SectionId as S,
+  sectionSubtree,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
+
+import { pairedArmCradle } from '../gallery/armCradle';
+import { readGalleryJobs } from '../gallery/inputs';
+import { measureLevel } from '../gallery/measure';
+import { pairedArmOptics } from '../gallery/pairedArmOptics';
+import { prepareBody } from '../gallery/prepare';
+import { readGalleryRoster } from '../gallery/rosters';
+import { galleryPrints } from '../gallery/selection';
+import { frontFace } from '../gallery/stripCandidates';
+import { stripMesh } from '../gallery/stripMesh';
+import {
+  urbanmechLensPlate,
+  urbanmechUpperLens,
+} from '../gallery/urbanmechUpperLens';
+import { countOpenSeams } from '../gallery/verifySeams';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
+
+const variants = ['r60', 'r60l', 'r63', 'r68', 'r69', 'r70', 'r80'].map(
+  (v) => 'urbanmech-um-' + v,
+);
+const modelId = 'urbanmech-metro-1';
+// The trim leaves one flat Frame cap at y 7.056, x -13.71 to -11.844 and
+// z 33.615 to 38.149 on both meshes. The upper lens apex is at
+// (-12.778, 8.011, 36.651) and the lower one at (-12.778, 7.828, 34.789).
+const CAP = { y: 7.056, x: [-13.71, -11.844], z: [33.615, 38.149] };
+const LOWER_APEX = { x: -12.778, y: 7.828, z: 34.789 };
+
+async function measure() {
+  const {
+    jobs: [job],
+    recipes,
+    directory,
+  } = readGalleryJobs([], variants);
+  const rosters = new Map();
+  for (const id of job.body.variantIds)
+    rosters.set(id, await readGalleryRoster(id, C.BIPED));
+  let print;
+  for (const p of galleryPrints(job, recipes, rosters, directory))
+    if (p.asset.id === modelId) {
+      print = p;
+      break;
+    }
+  if (!print) throw Error('Missing print ' + modelId);
+  const { asset, geometry, stockId, stock } = print;
+  const bare = pairedArmOptics(print) ?? pairedArmCradle(print);
+  const arm = urbanmechLensPlate(asset.id, bare);
+  if (!bare || !arm) throw Error('Missing arm optic preview');
+  const input = {
+    asset,
+    body: job.body,
+    geometry,
+    stockId,
+    loadouts: stock.map(({ roster }) => roster.loadout),
+    heldInstances: stock.map(({ roster }) => roster.heldTool),
+    secondInstances: stock.map(({ roster }) => roster.secondTool),
+    alternateTools: stock.map(({ alternate }) => alternate),
+    views: false,
+    armOptic: urbanmechUpperLens(asset.id, arm.optic),
+  };
+  const studio = await measureLevel(input, MountLevel.Studio, arm.studio);
+  const board = await measureLevel(
+    input,
+    MountLevel.Board,
+    arm.board,
+    studio.record.table.hardpoints,
+  );
+  return { job, recipes, directory, input, bare, studio, board };
+}
+let source: ReturnType<typeof measure> | undefined;
+
+type Point = readonly [number, number, number];
+
+/** Upper-group Armor vertices in front of the cap, inside its outline. */
+function plateVertices(surfaces: readonly IMiniatureSurface[]): Point[] {
+  const out: Point[] = [];
+  for (const { group, material, positions: p } of surfaces)
+    if (group === G.Upper && material === M.Armor)
+      for (let i = 0; i < p.length; i += 3)
+        if (
+          p[i] > CAP.x[0] - 0.05 &&
+          p[i] < CAP.x[1] + 0.05 &&
+          p[i + 1] > CAP.y - 0.05 &&
+          p[i + 2] > CAP.z[0] - 0.2 &&
+          p[i + 2] < CAP.z[1]
+        )
+          out.push([p[i], p[i + 1], p[i + 2]]);
+  return out;
+}
+
+for (const level of ['studio', 'board'] as const)
+  itWithModels(
+    'plates the UrbanMech lens socket below the laser on ' + level,
+    async () => {
+      const { bare, input, ...measured } = await (source ??= measure());
+      const { surfaces: body, record, stockIssues } = measured[level];
+      const { table, sectionIssues, customIssues, armOptic } = record;
+      expect(sectionIssues).toEqual([]);
+      expect(customIssues).toEqual([]);
+      expect(stockIssues).toEqual(variants.map(() => []));
+      // The laser stays on the upper lens.
+      expect(armOptic!.frame.origin[2]).toBeCloseTo(36.651, 2);
+      const [, uy, uz] = armOptic!.frame.origin;
+      const [, fy, fz] = armOptic!.frame.forward;
+      const [, vy, vz] = armOptic!.frame.up;
+      const up = ([, y, z]: Point) => (y - uy) * vy + (z - uz) * vz;
+      const ahead = ([, y, z]: Point) => (y - uy) * fy + (z - uz) * fz;
+
+      // Without the plate the socket is bare; with it, one chamfered
+      // octagonal plate, eight corners on its face and eight on its back.
+      expect(plateVertices(bare[level].strip.surfaces)).toEqual([]);
+      const plate = plateVertices(body);
+      const keys = new Set(plate.map((p) => p.map((v) => v.toFixed(4)).join()));
+      expect(keys.size).toBe(16);
+      expect(plate.filter((p) => Math.abs(ahead(p)) < 1e-3)).toHaveLength(
+        plate.length / 2,
+      );
+
+      // Flush: the front face is the plane through both old lens apices,
+      // the plane the laser's muzzle sits on.
+      const mesh = stripMesh(body, G.Upper);
+      const apex = frontFace(mesh, undefined, LOWER_APEX.x, LOWER_APEX.z, 1);
+      expect(mesh.materialByTriangle[apex.triangle!]).toBe(M.Armor);
+      expect(apex.depth).toBeCloseTo(LOWER_APEX.y, 2);
+      expect(Math.max(...plate.map(ahead))).toBeCloseTo(0, 3);
+
+      // No Frame cap shows anywhere below the laser: the plate covers the
+      // middle and the full lower bezel width, and the housing shows at the
+      // chamfered corners.
+      const top = Math.max(...plate.map(up));
+      const topZ = uz + top * vz;
+      expect(topZ).toBeGreaterThan(CAP.z[0] + 2.2);
+      const seen = (x: number, z: number) =>
+        mesh.materialByTriangle[frontFace(mesh, undefined, x, z, 1).triangle!];
+      for (let x = CAP.x[0] + 0.02; x < CAP.x[1]; x += 0.1)
+        for (let z = CAP.z[0] + 0.02; z < topZ - 0.02; z += 0.05)
+          expect([x, z, seen(x, z)]).not.toEqual([x, z, M.Frame]);
+      for (let z = CAP.z[0] + 0.02; z < topZ - 0.02; z += 0.05)
+        expect([z, seen(LOWER_APEX.x, z)]).toEqual([z, M.Armor]);
+      for (let x = CAP.x[0] + 0.02; x < CAP.x[1]; x += 0.1)
+        expect([x, seen(x, LOWER_APEX.z)]).toEqual([x, M.Armor]);
+
+      // The plate sits under the barrel with a visible gap, for every stock
+      // laser, and never reaches the muzzle.
+      const intact = new Set(
+        body.flatMap(({ positions: p }) =>
+          Array.from({ length: p.length / 3 }, (_, i) =>
+            [p[3 * i], p[3 * i + 1], p[3 * i + 2]]
+              .map((v) => v.toFixed(4))
+              .join(),
+          ),
+        ),
+      );
+      for (const loadout of input.loadouts) {
+        const mount = assembleCustomMount({
+          assetId: modelId,
+          level,
+          bodySurfaces: body,
+          table,
+          loadout,
+        });
+        expect(
+          mount.placements.filter((p) => p.hardpointId === 'la-front'),
+        ).toHaveLength(1);
+        const gun: Point[] = [];
+        for (const { positions: p } of mount.surfaces)
+          for (let i = 0; i < p.length; i += 3) {
+            const v: Point = [p[i], p[i + 1], p[i + 2]];
+            if (
+              Math.abs(v[0] - LOWER_APEX.x) < 1.5 &&
+              v[2] > CAP.z[0] - 1 &&
+              v[2] < CAP.z[1] + 2 &&
+              !intact.has(v.map((n) => n.toFixed(4)).join())
+            )
+              gun.push(v);
+          }
+        expect(gun.length).toBeGreaterThan(100);
+        const bottom = Math.min(...gun.map(up));
+        expect(top).toBeLessThan(bottom - 0.05);
+        expect(top).toBeGreaterThan(bottom - 0.2);
+      }
+
+      // The plate goes with the left arm and stays for every other loss.
+      const roots = [...new Set(table.sectionCuts!.map((c) => c.section))];
+      expect(roots).toContain(S.LEFT_UPPER_ARM);
+      for (const root of roots) {
+        const gone = sectionSubtree(root, C.BIPED);
+        const lost = segmentBodySurfaces(body, gone, table.sectionCuts!);
+        const kept = plateVertices(lost.surfaces).length;
+        if (gone.includes(S.LEFT_UPPER_ARM))
+          expect([root, kept]).toEqual([root, 0]);
+        else expect([root, kept]).toEqual([root, plate.length]);
+        expect([
+          root,
+          countOpenSeams(
+            body,
+            lost.surfaces,
+            table.sectionCuts!.filter((c) => gone.includes(c.section)),
+          ),
+        ]).toEqual([root, 0]);
+      }
+    },
+    240000,
+  );
+
+itWithModels(
+  'gallery preparation draws the plated socket',
+  async () => {
+    const { job, recipes, directory, studio, board } = await (source ??=
+      measure());
+    const { record } = await prepareBody(job, recipes, directory, false);
+    expect(record.modelId).toBe(modelId);
+    expect(record.levels.studio.surfaceHash).toBe(
+      surfaceDigest(studio.surfaces),
+    );
+    expect(record.levels.board.surfaceHash).toBe(surfaceDigest(board.surfaces));
+    expect(record.variants.every((v) => v.clear)).toBe(true);
+  },
+  240000,
+);

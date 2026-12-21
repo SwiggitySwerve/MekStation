@@ -1,3 +1,18 @@
+import {
+  GridPattern,
+  LayoutBasis,
+  LayoutDirection,
+  OWNER_EXAMPLES,
+  RoomDimension,
+  SurfaceKind,
+  type BodyRegion,
+  type ILauncherLayout,
+  type ILayoutMisfit,
+  type ILayoutPoint,
+  type ILayoutRequest,
+  type IOwnerExample,
+  type LayoutResult,
+} from './layoutTypes';
 /**
  * The launcher layout rule: how a launcher's openings are laid out, and how
  * far it stands off, on the surface it mounts to. This file is the rule's one
@@ -18,22 +33,7 @@
  * layout is symmetric across its mid-line, so that mirror is exact.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
-import { isModuleStyle, parseStyle, type ModuleStyle } from './index';
-import {
-  GridPattern,
-  LayoutBasis,
-  LayoutDirection,
-  OWNER_EXAMPLES,
-  RoomDimension,
-  SurfaceKind,
-  type BodyRegion,
-  type ILauncherLayout,
-  type ILayoutMisfit,
-  type ILayoutPoint,
-  type ILayoutRequest,
-  type IOwnerExample,
-  type LayoutResult,
-} from './layoutTypes';
+import { isModuleStyle, parseStyle, type ModuleStyle } from './styles';
 export * from './layoutTypes';
 
 const LAUNCHER_FAMILIES = new Set(['missile', 'streak', 'rocket']);
@@ -41,6 +41,10 @@ const SINGLE_ROUND = new Set(['thunderbolt', 'narc', 'grenade']);
 /** Full lines of a centred-short-line pattern hold at least this many. */
 const SHORT_LINE_MIN = 3;
 const EPS = 1e-9;
+
+/** Space reserved by the frame around a launcher face in native units. */
+export const FACE_RIM = 0.14;
+export const FACE_CHEEK_INSET = 0.287;
 
 export function isLauncherStyle(value: unknown): value is ModuleStyle {
   return (
@@ -339,6 +343,24 @@ function ownerExample(
   );
 }
 
+/** An explicit row or column rule also governs nonrectangular plates. */
+export function prescribedPodGrid(
+  style: ModuleStyle,
+  region: BodyRegion,
+): Pick<IOwnerExample, 'columns' | 'rows'> | undefined {
+  return ownerExample(style, { kind: SurfaceKind.Face, region });
+}
+
+/** A measured bank fixes the columns. Include the centered short row. */
+export function shortPodRows(
+  openings: number,
+  columns: number,
+): number | undefined {
+  return candidates(openings, SurfaceKind.Face).find(
+    (g) => g.pattern === GridPattern.CentredShortLine && g.columns === columns,
+  )?.rows;
+}
+
 /** A retained housing fixes the plate dimensions instead of the tube
  * pitch. Use the widest round bores that fit a complete rectangular grid,
  * respecting the same location-specific layouts as free-standing racks. */
@@ -349,7 +371,7 @@ export function podFaceGrid(
   height: number,
 ): { readonly openings: number; readonly columns: number } {
   const openings = launcherOpenings(style);
-  const example = ownerExample(style, { kind: SurfaceKind.Face, region });
+  const example = prescribedPodGrid(style, region);
   if (example) return { openings, columns: example.columns };
   const grids = candidates(openings, SurfaceKind.Face).filter(
     (grid) => grid.pattern === GridPattern.Full,

@@ -20,7 +20,7 @@ export interface IFrame {
 }
 
 const EPS = 1e-9;
-const dot = (a: FrameVec3, b: FrameVec3) =>
+export const dot = (a: FrameVec3, b: FrameVec3): number =>
   a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: FrameVec3, b: FrameVec3): FrameVec3 => [
   a[1] * b[2] - a[2] * b[1],
