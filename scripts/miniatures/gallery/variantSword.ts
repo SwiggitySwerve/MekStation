@@ -32,6 +32,7 @@ import type { IGalleryPrint } from './selection';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { heldAssembly } from './heldAssembly';
 import { galleryDir, readGalleryLevel } from './inputs';
+import { isSurfaceHash } from './stockHash';
 import { galleryBounds } from './stripMesh';
 import { registerSwordHand, replaceSwordHand, swordPoses } from './swordHand';
 import { pairedGrip } from './toolGrip';
@@ -307,7 +308,7 @@ export function verifiedVariantSword(
   ];
   if (
     new Set(hashes).size !== hashes.length ||
-    hashes.some((s) => typeof s !== 'string' || !/^[a-f0-9]{64}$/.test(s))
+    hashes.some((s) => !isSurfaceHash(s))
   )
     return false;
   const table = swordTable(carrier.table, proof.handCut);

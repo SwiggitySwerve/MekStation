@@ -3,19 +3,12 @@
  * pinned source conversion for that design and its own shell measurements.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { isDeepStrictEqual } from 'node:util';
 import { Box3, Ray, Triangle, Vector3 } from 'three';
 
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
-import {
-  merge,
-  surfaceDigest,
-} from '@/components/gameplay/miniatureAssets/surfaces';
+import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   applyFrame,
@@ -26,34 +19,31 @@ import {
   HardpointAnchorKind,
   HardpointFacing,
   HEEL_INSET,
-  hardpointTableErrors,
   type ISeatHardpoint,
   type ISectionCut,
   SectionCutMode,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   effectiveSection,
-  resolveOmittedSections,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import type { IOwnPrintCandidate, IOwnPrintLevel } from './ownPrint';
 import type { GalleryTable } from './refine';
 import type { IMeasuredMouth } from './stockPieces';
 import type { IGalleryGeometry } from './types';
 
 import { physicalSectionsForBody } from '../mounts/hardpoints';
-import { readRecipes } from '../recipes';
 import { barrelFaces, firstHit, type IBarrelAxis } from './barrelAxis';
 import { galleryCutPlan } from './cuts';
-import { galleryDir, inspectPrint, readGalleryLevel } from './inputs';
+import { galleryDir, readGalleryLevel } from './inputs';
+import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';
 import { readGalleryRoster, rosterStatus } from './rosters';
-import { candidateLibrary, stockPieceHardware } from './stockPieces';
 import { stripMesh, StripEdits, type IStripMesh } from './stripMesh';
 import { ShellContacts } from './stripSupports';
-import { createGalleryVerifier } from './verify';
 
 export const CATAPULT_K2 = 'catapult-cplt-k2';
 export const CATAPULT_K3 = 'catapult-cplt-k3';
@@ -92,31 +82,7 @@ export interface ICatapultCarrier {
     level: MountLevel,
   ): readonly ISectionCut[];
 }
-interface ICatapultLevel {
-  readonly original: readonly IMiniatureSurface[];
-  readonly body: readonly IMiniatureSurface[];
-  readonly table: GalleryTable;
-  readonly pieces: readonly {
-    key: string;
-    style: ModuleStyle;
-    seat: ISeatHardpoint;
-    surfaces: readonly IMiniatureSurface[];
-  }[];
-  readonly hardware: ReturnType<typeof stockPieceHardware>;
-  readonly stock: ReturnType<typeof assembleCustomMount>;
-  readonly empty: ReturnType<typeof assembleCustomMount>;
-  assemble(
-    omittedSections?: readonly S[],
-  ): ReturnType<typeof assembleCustomMount>;
-  readonly stockIssues: readonly string[];
-  readonly sectionIssues: readonly string[];
-}
-export interface ICatapultCandidate {
-  readonly modelId: string;
-  readonly stockId: string;
-  readonly approved: false;
-  readonly levels: Readonly<Record<MountLevel, ICatapultLevel>>;
-}
+export type { IOwnPrintCandidate as ICatapultCandidate } from './ownPrint';
 
 /** The K2 and K3 share a gun layout. Their housings, weapon style and shell
  * ordinals vary by conversion. Paired torso collars stay on the hull. */
@@ -373,8 +339,8 @@ function prepareLevel(
   directory: string,
   geometry: IGalleryGeometry,
   roster: Awaited<ReturnType<typeof readGalleryRoster>>,
-  reference?: ICatapultLevel,
-): ICatapultLevel {
+  reference?: IOwnPrintLevel,
+): IOwnPrintLevel {
   const original = readGalleryLevel(asset, level, directory);
   const mesh = stripMesh(original, G.Upper);
   const contacts = new ShellContacts(mesh),
@@ -435,80 +401,10 @@ function prepareLevel(
     hardpoints: selected.map((p) => p.seat),
     sectionCuts,
   };
-  const errors = hardpointTableErrors(table);
-  if (errors.length) throw Error('Catapult invalid seats ' + errors.join(', '));
-  const library = candidateLibrary({ bodyId: asset.id, level }, body, selected);
-  const hardware = stockPieceHardware(
-    library,
-    new Map(
-      selected.map(({ key, style, seat, surfaces, mouths }) => [
-        seat,
-        {
-          instanceId: key,
-          style,
-          surfaceHash: surfaceDigest(surfaces),
-          mouths,
-        },
-      ]),
-    ),
+  return assembleOwnPrint(
+    { name: 'Catapult', scope: asset.id + ' ' + level },
+    { original, body, table, level, selected, loadout: roster.loadout },
   );
-  const pieces = selected.map(({ key, style, seat }) => ({
-    key,
-    style,
-    seat,
-    surfaces: library.pieces.get(key)!,
-  }));
-  const input = { assetId: asset.id, bodySurfaces: body, table, level };
-  const assemble = (omittedSections: readonly S[] = []) =>
-    assembleCustomMount(
-      {
-        ...input,
-        loadout: roster.loadout,
-        omittedSections: resolveOmittedSections(omittedSections, configuration),
-      },
-      hardware,
-    );
-  const stock = assemble(),
-    empty = assembleCustomMount({ ...input, loadout: [] }, hardware);
-  // A valid placement list can still conceal a generic replacement if an
-  // assembler copies a socket or the resolver fails to return its MKPL part.
-  const expected = merge([...body, ...pieces.flatMap((p) => p.surfaces)]);
-  if (
-    !isDeepStrictEqual(stock.surfaces, expected) ||
-    !isDeepStrictEqual(empty.surfaces, body)
-  )
-    throw Error('Catapult stock geometry mismatch ' + asset.id + ' ' + level);
-  for (const p of pieces)
-    if (
-      !stock.placements.some(
-        (w) =>
-          w.instanceId === p.key &&
-          w.hardpointId === p.seat.id &&
-          w.style === p.style,
-      )
-    )
-      throw Error('Catapult unmatched hardpoint ' + p.key);
-  const verifier = createGalleryVerifier(body, table, level, hardware);
-  const stockIssues = verifier.checkLoadout(roster.loadout);
-  // Damage probes mount the generic exercise loadout. Inspect the same
-  // hardware they assemble, even when a probe style also exists in stock.
-  const sectionIssues = createGalleryVerifier(
-    body,
-    table,
-    level,
-  ).checkSections();
-  return {
-    original,
-    body,
-    table,
-    pieces,
-    hardware,
-    stock,
-    empty,
-    assemble,
-    stockIssues,
-    sectionIssues,
-  };
 }
 
 /** Only an exact artist match can enter this offline review, even when the
@@ -518,23 +414,16 @@ export async function prepareCatapultCarrier(
   asset: IMiniatureAsset,
   stockId: string,
   directory = galleryDir,
-): Promise<ICatapultCandidate> {
-  const { id, reviewed } = spec;
-  if (
-    !supported.includes(id) ||
-    stockId !== id ||
-    asset.id !== id ||
-    asset.designId !== id ||
-    asset.board.sha256 !== reviewed.board ||
-    asset.studio.sha256 !== reviewed.studio ||
-    !isDeepStrictEqual(stockModel(id), asset)
-  )
+): Promise<IOwnPrintCandidate> {
+  const { id } = spec;
+  if (!supported.includes(id))
     throw Error('Catapult print or stock identity mismatch ' + stockId);
-  const recipe = readRecipes().find((r) => r.models.some((m) => m.id === id));
-  const entry = recipe?.models.find((m) => m.id === id);
-  if (!recipe || !entry) throw Error('Missing Catapult source identity ' + id);
-  inspectPrint(asset, entry, recipe.sourceId);
-  const { waist, cockpit, rigid } = { ...recipe.treatment, ...entry.alignment };
+  const { waist, cockpit, rigid } = ownPrintTreatment(
+    'Catapult',
+    spec,
+    asset,
+    stockId,
+  );
   const configuration = C.BIPED;
   const geometry = {
     configuration,

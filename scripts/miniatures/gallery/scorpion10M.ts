@@ -14,12 +14,9 @@ import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import {
   groupBounds,
   merge,
-  surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MountLevel,
@@ -38,36 +35,32 @@ import {
   HardpointAnchorKind,
   HardpointFacing,
   HEEL_INSET,
-  hardpointTableErrors,
   type ISeatHardpoint,
   type ISectionCut,
   SectionCutMode,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   effectiveSection,
-  resolveOmittedSections,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import type { ICatapultCandidate } from './catapultCarrier';
+import type { IOwnPrintCandidate, IOwnPrintLevel } from './ownPrint';
 import type { GalleryTable } from './refine';
 import type { IGalleryGeometry, IRemoval } from './types';
 
 import { connectedVertices } from '../articulation';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
-import { readRecipes } from '../recipes';
 import { galleryCutPlan } from './cuts';
-import { galleryDir, inspectPrint, readGalleryLevel } from './inputs';
+import { galleryDir, readGalleryLevel } from './inputs';
+import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';
 import { flankWallCut, roofCannon } from './quadRoof';
 import { readGalleryRoster, rosterStatus } from './rosters';
 import { receiverCut } from './scorpionReceiver';
 import { applyScorpionThighs, pairedScorpionThighs } from './scorpionThighs';
-import { candidateLibrary, stockPieceHardware } from './stockPieces';
 import { galleryBounds, galleryEyes, stripMesh, StripEdits } from './stripMesh';
-import { createGalleryVerifier } from './verify';
 import { countOpenSeams } from './verifySeams';
 import { closedCascade, createSectionGeometryCheck } from './verifySections';
 
@@ -350,7 +343,7 @@ function finishLevel(
   roster: Awaited<ReturnType<typeof readGalleryRoster>>,
   { original, body, pieces: selected }: IScorpionLevel,
   sectionCuts: readonly ISectionCut[],
-): ICatapultCandidate['levels'][MountLevel] {
+): IOwnPrintLevel {
   const { configuration, sections } = geometry;
   const table: GalleryTable = {
     version: 1,
@@ -363,76 +356,10 @@ function finishLevel(
     hardpoints: selected.map((p) => p.seat),
     sectionCuts,
   };
-  const errors = hardpointTableErrors(table);
-  if (errors.length)
-    throw Error('Scorpion SCP-10M invalid seats ' + errors.join(', '));
-  const library = candidateLibrary({ bodyId: asset.id, level }, body, selected);
-  const hardware = stockPieceHardware(
-    library,
-    new Map(
-      selected.map(({ key, style, seat, surfaces }) => [
-        seat,
-        { instanceId: key, style, surfaceHash: surfaceDigest(surfaces) },
-      ]),
-    ),
+  return assembleOwnPrint(
+    { name: 'Scorpion SCP-10M', scope: level },
+    { original, body, table, level, selected, loadout: roster.loadout },
   );
-  const pieces = selected.map(({ key, style, seat }) => ({
-    key,
-    style,
-    seat,
-    surfaces: library.pieces.get(key)!,
-  }));
-  const input = { assetId: asset.id, bodySurfaces: body, table, level };
-  const assemble = (omittedSections: readonly S[] = []) =>
-    assembleCustomMount(
-      {
-        ...input,
-        loadout: roster.loadout,
-        omittedSections: resolveOmittedSections(omittedSections, configuration),
-      },
-      hardware,
-    );
-  const stock = assemble(),
-    empty = assembleCustomMount({ ...input, loadout: [] }, hardware);
-  const expected = merge([...body, ...pieces.flatMap((p) => p.surfaces)]);
-  if (
-    !isDeepStrictEqual(stock.surfaces, expected) ||
-    !isDeepStrictEqual(empty.surfaces, body)
-  )
-    throw Error('Scorpion SCP-10M stock geometry mismatch ' + level);
-  for (const p of pieces)
-    if (
-      !stock.placements.some(
-        (w) =>
-          w.instanceId === p.key &&
-          w.hardpointId === p.seat.id &&
-          w.style === p.style,
-      )
-    )
-      throw Error('Scorpion SCP-10M unmatched hardpoint ' + p.key);
-  const stockIssues = createGalleryVerifier(
-    body,
-    table,
-    level,
-    hardware,
-  ).checkLoadout(roster.loadout);
-  const sectionIssues = createGalleryVerifier(
-    body,
-    table,
-    level,
-  ).checkSections();
-  return {
-    original,
-    body,
-    table,
-    pieces,
-    hardware,
-    stock,
-    empty,
-    assemble,
-    stockIssues,
-    sectionIssues,
-  };
 }
 
 /**
@@ -504,22 +431,14 @@ export async function prepareScorpion10M(
   asset: IMiniatureAsset,
   stockId: string,
   directory = galleryDir,
-): Promise<ICatapultCandidate> {
+): Promise<IOwnPrintCandidate> {
   const id = SCORPION_10M;
-  if (
-    stockId !== id ||
-    asset.id !== id ||
-    asset.designId !== id ||
-    asset.board.sha256 !== reviewed.board ||
-    asset.studio.sha256 !== reviewed.studio ||
-    !isDeepStrictEqual(stockModel(id), asset)
-  )
-    throw Error('Scorpion print or stock identity mismatch ' + stockId);
-  const recipe = readRecipes().find((r) => r.models.some((m) => m.id === id));
-  const entry = recipe?.models.find((m) => m.id === id);
-  if (!recipe || !entry) throw Error('Missing Scorpion source identity ' + id);
-  inspectPrint(asset, entry, recipe.sourceId);
-  const { waist, cockpit, rigid } = { ...recipe.treatment, ...entry.alignment };
+  const { waist, cockpit, rigid } = ownPrintTreatment(
+    'Scorpion',
+    { id, reviewed },
+    asset,
+    stockId,
+  );
   const configuration = C.QUAD;
   if (!rigid) throw Error('Scorpion SCP-10M print must be rigid');
   const geometry: IGalleryGeometry = {

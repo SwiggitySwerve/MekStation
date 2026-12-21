@@ -47,6 +47,7 @@ import {
 import { fitGallerySeats } from './seats';
 import { replaceShoulderPod } from './shoulderRail';
 import { replaceBarePod } from './slidingForearm';
+import { isSurfaceHash } from './stockHash';
 import { replaceSwordPod, swordForearmPlan } from './swordForearm';
 import { rosterWithGrip } from './toolPrint';
 import { createGalleryVerifier } from './verify';
@@ -295,7 +296,7 @@ export function verifiedVariantRail(
   ];
   if (
     new Set(hashes).size !== hashes.length ||
-    hashes.some((s) => typeof s !== 'string' || !/^[a-f0-9]{64}$/.test(s))
+    hashes.some((s) => !isSurfaceHash(s))
   )
     return false;
   if (!LEVELS.every((l) => rail[l]?.source?.instanceId === instance))

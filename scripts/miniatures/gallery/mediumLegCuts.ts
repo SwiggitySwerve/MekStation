@@ -5,21 +5,14 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import {
-  type ISectionCut,
-  SectionCutMode as Mode,
-} from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { legChainsForConfiguration } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { bipedLegs, solePelvis } from './bipedLegCuts';
 import { nestedLeg } from './cutsLegSeams';
 import { matchesWaistRims } from './moveShells';
 import { stripMesh, type IStripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
 import { createSectionGeometryCheck } from './verifySections';
 
 // The broad face under the pelvis can have no vertices near its center.
@@ -70,36 +63,10 @@ export function mediumLegCuts(
 ): readonly ISectionCut[] {
   const clint = modelId === 'clint-clnt-2-3t';
   if (!clint && modelId !== 'dervish-dv-6m') return cuts;
-  const lower = groupBounds(surfaces, G.Lower);
-  if (!lower.has || !surfaces.some((s) => s.group === G.Upper)) return cuts;
-  const waist = lower.hi[2];
-  const legs = [];
-  for (const { thigh, shin, foot } of legChainsForConfiguration(C.BIPED)) {
-    const chain = [thigh, shin, foot].map((id) =>
-      cuts.filter((c) => c.section === id),
-    );
-    if (chain.some((row) => row.length !== 1)) return cuts;
-    const [root, knee, ankle] = chain.map((row) => row[0]);
-    if (
-      [root, knee, ankle].some(
-        (c) =>
-          c.group !== G.Lower ||
-          c.mode !== Mode.CLIP_AND_CAP ||
-          !c.clipBounds ||
-          !c.bounds ||
-          c.plane.normal[2] !== -1,
-      ) ||
-      !root.bounds ||
-      root.bounds.lo[2] !== lower.lo[2] ||
-      root.bounds.hi[2] !== waist ||
-      ankle.plane.point[2] >= knee.plane.point[2] ||
-      knee.plane.point[2] >= root.plane.point[2]
-    )
-      return cuts;
-    legs.push({ root, bounds: root.bounds, knee, ankle });
-  }
-  const center = legs[0].bounds.hi[0];
-  if (center !== legs[1].bounds.lo[0]) return cuts;
+  const found = bipedLegs(surfaces, cuts);
+  if (!found) return cuts;
+  const { floor, waist, center, legs } = found;
+  if (legs.some((l) => l.bounds.lo[2] !== floor)) return cuts;
   const mesh = stripMesh(surfaces, G.Lower);
   const gap = jointGap(
     mesh,
@@ -144,17 +111,8 @@ export function mediumLegCuts(
   // The two cuts must leave one continuous bridge. A closed seam alone
   // can hide a loose rear bracket or part of a shoe beside the pelvis.
   const selected = [...changes.values()];
-  const result = segmentBodySurfaces(
-    surfaces,
-    selected.map((c) => c.section),
-    selected,
-  );
-  const bridge = stripMesh(result.surfaces, G.Lower);
-  if (
-    bridge.shells.length !== 1 ||
-    countOpenSeams(surfaces, result.surfaces, selected)
-  )
-    return cuts;
+  const bridge = solePelvis(surfaces, selected);
+  if (!bridge) return cuts;
   const upper = stripMesh(surfaces, G.Upper);
   for (const side of [-1, 1]) {
     const crowns = upper.shells.filter(

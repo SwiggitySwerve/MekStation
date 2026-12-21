@@ -42,6 +42,7 @@ import {
   type IRackPlacement,
 } from './jennerBackRack';
 import { rosterStatus } from './rosters';
+import { fitsCarrier } from './stockHash';
 import { matchesStockWeapons } from './stockWeapons';
 import { createGalleryVerifier } from './verify';
 import { attached } from './verifyFragments';
@@ -305,11 +306,8 @@ export function verifiedBackRack(
     return (
       !!seat &&
       validPlacement(seat, fit) &&
-      fit.carrierHash === row.surfaceHash &&
-      fit.hardwareHash === hardwareHash(seat, fit, level) &&
-      typeof fit.stockHash === 'string' &&
-      fit.stockHash !== fit.carrierHash &&
-      /^[a-f0-9]{64}$/.test(fit.stockHash)
+      fitsCarrier(fit, row.surfaceHash) &&
+      fit.hardwareHash === hardwareHash(seat, fit, level)
     );
   });
 }
