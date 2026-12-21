@@ -69,9 +69,16 @@ const arms = [
   [L.LEFT_ARM, S.LEFT_FOREARM, 'la-pod'],
   [L.RIGHT_ARM, S.RIGHT_FOREARM, 'ra-pod'],
 ] as const;
-/** The printed torso LRM-15 sets the tube scale for every arm rack. */
-const torsoRack = 'missile.lrm.s2.r15';
-const torsoWells = 15;
+/** The artist's printed torso racks. Like weapons size alike, so an arm rack
+ * takes its tube scale from the printed rack of its own missile family. */
+const printedRacks: readonly {
+  readonly family: string;
+  readonly style: ModuleStyle;
+  readonly wells: number;
+}[] = [
+  { family: 'missile.lrm.', style: 'missile.lrm.s2.r15', wells: 15 },
+  { family: 'missile.srm.', style: 'missile.srm.s1.r4', wells: 4 },
+];
 /** Press the pod this far into the forearm crown so it bears on the armor. */
 const EMBED = 0.1;
 /** The bracket reaches this far past the rack into the forearm. */
@@ -157,26 +164,36 @@ function oneSeat(
   return found.length === 1 ? found[0] : undefined;
 }
 
+/** The scale at which a module's face covers its family's printed rack. */
+function tubeScale(
+  table: GalleryTable,
+  style: ModuleStyle,
+): number | undefined {
+  const printed = printedRacks.find((r) => style.startsWith(r.family));
+  if (!printed) return;
+  const torso = oneSeat(
+    table,
+    (s) =>
+      s.location === L.LEFT_TORSO &&
+      s.podFace?.profile?.wells?.length === printed.wells,
+  );
+  if (!torso?.podFace) return;
+  const native = nativeBounds(printed.style);
+  const face = (b: typeof native) => (b.hi[0] - b.lo[0]) * (b.hi[2] - b.lo[2]);
+  const { width, height } = torso.podFace;
+  return torso.anchor.rest.scale * Math.sqrt((width * height) / face(native));
+}
+
 /** Derive every pod from the measured table and the artist's studio print. */
 function podSeats(
   table: GalleryTable,
   print: readonly IMiniatureSurface[],
   racks: readonly IRack[],
 ): ISeatHardpoint[] | undefined {
-  const torso = oneSeat(
-    table,
-    (s) =>
-      s.location === L.LEFT_TORSO &&
-      s.podFace?.profile?.wells?.length === torsoWells,
-  );
-  if (!torso?.podFace) return;
-  const native = nativeBounds(torsoRack);
-  const face = (b: typeof native) => (b.hi[0] - b.lo[0]) * (b.hi[2] - b.lo[2]);
-  const { width, height } = torso.podFace;
-  const scale =
-    torso.anchor.rest.scale * Math.sqrt((width * height) / face(native));
   const seats: ISeatHardpoint[] = [];
   for (const rack of racks) {
+    const scale = tubeScale(table, rack.style);
+    if (!scale) return;
     const wrist = oneSeat(
       table,
       (s) => s.location === rack.location && s.barrelFit !== undefined,
