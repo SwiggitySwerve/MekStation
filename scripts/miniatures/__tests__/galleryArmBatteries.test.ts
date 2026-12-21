@@ -170,9 +170,9 @@ for (const sample of cases) {
               2,
             );
             expect(fit.housingStyles).toEqual([
-              'autocannon.lb-x.s1.r2',
               'autocannon.s1.r5',
               'autocannon.ultra.s1.r5',
+              'laser.s3',
             ]);
             expect(fittedBarrelSize(fit, 'gauss.s2').width).toBe(fit.width);
             const yaw = location === L.LEFT_ARM ? -2.5 : 1.5;
