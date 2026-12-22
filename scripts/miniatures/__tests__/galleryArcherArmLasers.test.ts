@@ -12,6 +12,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { capArcherArms } from '../gallery/archerArmCaps';
 import { matchesBarrel } from '../gallery/barrels';
 import { galleryCutPlan } from '../gallery/cuts';
 import { pairPrint } from '../gallery/pairedPrint';
@@ -19,29 +20,33 @@ import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster } from '../gallery/rosters';
 import { completeRemoval, selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
+import { ARCHER, archerId } from './archerBody.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+jest.mock('../gallery/archerArmCaps', () => {
+  const actual = jest.requireActual<typeof import('../gallery/archerArmCaps')>(
+    '../gallery/archerArmCaps',
+  );
+  return { ...actual, capArcherArms: jest.fn(actual.capArcherArms) };
+});
 
-const id = 'archer-arc-2r',
-  model = 'archer-primitive';
-const variants = ['2d', '2k', '2l', '2r', '2s', '2w'].map(
-  (suffix) => 'archer-arc-' + suffix,
-);
+const model = 'archer-primitive';
+const variants = ['2d', '2k', '2l', '2r', '2s', '2w'].map(archerId);
 const rear = 'strip-unresolved:Center Torso:rear:0/2';
 const arms = [
   [L.LEFT_ARM, S.LEFT_FOREARM, 'la-front', -1],
   [L.RIGHT_ARM, S.RIGHT_FOREARM, 'ra-front', 1],
 ] as const;
 async function source() {
-  const { job, recipes, directory } = exactGalleryPrint(id, model);
-  const roster = await readGalleryRoster(id, C.BIPED);
+  const { job, recipes, directory } = exactGalleryPrint(ARCHER, model);
+  const roster = await readGalleryRoster(ARCHER, C.BIPED);
   const print = selectGalleryPrint(
     job,
     recipes,
-    new Map([[id, roster]]),
+    new Map([[ARCHER, roster]]),
     directory,
   );
   const { status } = print.stock[0];
@@ -124,7 +129,7 @@ itWithModels(
       expect(count).toBeGreaterThan(0);
       const scenario = { ...input, [level]: damaged };
       const before = pairPrint(scenario),
-        after = pairPrint({ ...scenario, stockId: id });
+        after = pairPrint({ ...scenario, stockId: ARCHER });
       for (const side of LEVELS) {
         expect(after[side].strip.warnings).toEqual(before[side].strip.warnings);
         expect(after[side].paired).toEqual(before[side].paired);
@@ -138,12 +143,35 @@ itWithModels(
     );
     const other = pairPrint({
       ...input,
-      stockId: id,
+      stockId: ARCHER,
       status: { ...input.status, weapons },
     });
     expect(other.studio.paired.some((r) => r.location === L.RIGHT_ARM)).toBe(
       false,
     );
+  },
+  90000,
+);
+
+itWithModels(
+  'stops when a confirmed Archer arm cannot be capped on either mesh',
+  async () => {
+    const { input } = await source();
+    const caps = jest.mocked(capArcherArms);
+    const real = jest.requireActual<typeof import('../gallery/archerArmCaps')>(
+      '../gallery/archerArmCaps',
+    ).capArcherArms;
+    const stock = { ...input, stockId: ARCHER };
+    // No known damage passes the strip and then fails the cap, so stub it.
+    // The studio mesh is capped first, then the board mesh.
+    caps.mockClear();
+    caps.mockReturnValueOnce(undefined);
+    expect(() => pairPrint(stock)).toThrow('Archer arm caps');
+    expect(caps).toHaveBeenCalledTimes(1);
+    caps.mockClear();
+    caps.mockImplementationOnce(real).mockReturnValueOnce(undefined);
+    expect(() => pairPrint(stock)).toThrow('Archer arm caps');
+    expect(caps).toHaveBeenCalledTimes(2);
   },
   90000,
 );

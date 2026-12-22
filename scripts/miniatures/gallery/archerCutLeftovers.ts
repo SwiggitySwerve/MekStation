@@ -20,20 +20,15 @@ import {
   SectionCutMode as Mode,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { BODY_SIDES } from './bodySides';
 import { selectsExactly } from './cutsShell';
 import { stripMesh } from './stripMesh';
 import { closedCascade, createSectionGeometryCheck } from './verifySections';
-
-const SIDES = [
-  [S.LEFT_TORSO, -1],
-  [S.RIGHT_TORSO, 1],
-] as const;
 
 export function archerCutLeftovers(
   modelId: string,
@@ -46,7 +41,7 @@ export function archerCutLeftovers(
   const check = createSectionGeometryCheck(surfaces);
   const plan = [...cuts];
   const plates: ISectionCut[] = [];
-  for (const [section, sign] of SIDES) {
+  for (const { torso: section, sign } of BODY_SIDES) {
     const index = cuts.findIndex(
       (c) =>
         c.section === section &&

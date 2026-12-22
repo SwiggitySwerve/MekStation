@@ -5,6 +5,7 @@ import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
+import { ARCHER_VARIANTS, archerId } from './archerBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -13,31 +14,11 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 itWithModels(
   'seats the Archer secondary weapons below the matched bays on each mesh, including all fourteen ARC-6W weapons',
   async () => {
-    const variants = [
-      '2k',
-      '2r',
-      '2rb',
-      '2s',
-      '2w',
-      '4m',
-      '4m2',
-      '5r',
-      '5s',
-      '5w',
-      '6s',
-      '6w',
-      '7l',
-      '7s',
-      '8m',
-      '9k',
-      '9m',
-      '9r',
-    ].map((suffix) => 'archer-arc-' + suffix);
     const {
       jobs: [job],
       recipes,
       directory,
-    } = readGalleryJobs([], variants);
+    } = readGalleryJobs([], ARCHER_VARIANTS);
     const { record } = await prepareBody(job, recipes, directory, false);
     expect(record.approved).toBe(false);
     expect(record.checks).toMatchObject({
@@ -50,9 +31,9 @@ itWithModels(
     });
     expect(
       record.variants.filter((v) => v.clear).map((v) => v.stockId),
-    ).toEqual(variants);
+    ).toEqual(ARCHER_VARIANTS);
     expect(
-      record.variants.find((v) => v.stockId === 'archer-arc-6w')?.weapons,
+      record.variants.find((v) => v.stockId === archerId('6w'))?.weapons,
     ).toHaveLength(14);
     for (const level of LEVELS) {
       const { table, warnings, stockPlacements } = record.levels[level];

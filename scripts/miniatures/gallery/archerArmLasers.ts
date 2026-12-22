@@ -322,7 +322,10 @@ export function pairedArcherArmLasers(
     return;
   const high = capArcherArms(studio.strip, studio.lugs),
     low = high && capArcherArms(board.strip, board.lugs);
-  if (!high || !low) return;
+  // Both strips are confirmed. A quiet return would let another strip, or
+  // the bare base, take the place of the whole arm correction.
+  if (!high || !low)
+    throw Error('Archer arm caps: a confirmed stripped lug does not close');
   // The two sleeves set this print's full width. Keep the old section
   // planes so removing them cannot move a shoulder or a neighboring seat.
   return {
