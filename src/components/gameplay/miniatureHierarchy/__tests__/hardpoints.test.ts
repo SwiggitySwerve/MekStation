@@ -234,6 +234,17 @@ describe('hardpoints', () => {
       expect(
         isChassisHardpointTable({ ...base, sectionCuts: [trim, wall] }),
       ).toBe(true);
+      // A wall and trim that both face inward are allowed too.
+      const inward = { ...trim.plane, normal: [-sign, 0, 0] };
+      expect(
+        hardpointTableErrors({
+          ...base,
+          sectionCuts: [
+            { ...wall, plane: inward },
+            { ...trim, plane: inward },
+          ],
+        }),
+      ).toEqual([]);
       for (const sectionCuts of [
         [trim],
         [wall, { ...trim, section: SectionId.CENTER_TORSO }],
@@ -249,12 +260,102 @@ describe('hardpoints', () => {
           { bounds: { lo: [-12, -8, 32], hi: [12, 8, 28.5] } },
           { plane: null },
           { plane: { ...trim.plane, point: [sign * 4.2, 2, 31] } },
+          { plane: { ...trim.plane, point: [sign * 4.101, 2, 31] } },
           { plane: { ...trim.plane, normal: [-sign, 0, 0] } },
           { plane: { ...trim.plane, normal: [sign, 0, -0.1] } },
           { plane: { ...trim.plane, normal: [sign, 0.1, 0] } },
         ].map((change) => [wall, { ...trim, ...change }]),
       ])
         expect(isChassisHardpointTable({ ...base, sectionCuts })).toBe(false);
+      expect(
+        isChassisHardpointTable({
+          ...base,
+          rigid: true,
+          sectionCuts: [wall, trim],
+        }),
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    [SectionId.LEFT_TORSO, -1, SectionId.RIGHT_TORSO],
+    [SectionId.RIGHT_TORSO, 1, SectionId.LEFT_TORSO],
+  ] as const)(
+    'lets %s trim the waist on a level plane only outboard of an upright wall',
+    (section, sign, other) => {
+      const base = {
+        ...validPreparedTable(),
+        source: ChassisSource.GALLERY_CANDIDATE,
+        hardpoints: [],
+      };
+      const wall = {
+        section,
+        group: MechPartGroup.Upper,
+        mode: SectionCutMode.CLIP_AND_CAP,
+        plane: { point: [sign * 4, 0, 30], normal: [sign, 0, 0] },
+      };
+      // A box on this torso's side, ending at x = inner.
+      const box = (inner: number) => ({
+        lo: [sign < 0 ? -12 : inner, -8, 0],
+        hi: [sign < 0 ? inner : 12, 8, 32],
+      });
+      const trim = {
+        section,
+        group: MechPartGroup.Lower,
+        mode: SectionCutMode.CLIP_AND_CAP,
+        clipBounds: true,
+        plane: { point: [sign * 4, 2, 28], normal: [0, 0, 1] },
+        bounds: box(sign * 4),
+      };
+      for (const sectionCuts of [
+        [wall, trim],
+        [trim, wall],
+      ])
+        expect(hardpointTableErrors({ ...base, sectionCuts })).toEqual([]);
+
+      const at = (x: number) => ({ ...trim.plane, point: [x, 2, 28] });
+      const facing = (normal: readonly number[]) => ({
+        plane: { ...trim.plane, normal },
+      });
+      // Each wall still passes through the trim's plane point.
+      const walled = (normal: readonly number[]) => ({
+        ...wall,
+        plane: { point: trim.plane.point, normal },
+      });
+      for (const sectionCuts of [
+        ...[
+          // Across the wall.
+          { bounds: box(sign * 3.5) },
+          { bounds: { lo: [-12, -8, 0], hi: [12, 8, 32] } },
+          // Short of the wall.
+          { bounds: box(sign * 4.5) },
+          { bounds: box(sign * 4.001) },
+          // The plane point alone, then with the box face, off the wall.
+          { plane: at(sign * 4.1) },
+          { plane: at(sign * 4.1), bounds: box(sign * 4.1) },
+          { plane: at(sign * 3.9), bounds: box(sign * 3.9) },
+          { plane: at(sign * 4.001), bounds: box(sign * 4.001) },
+          facing([0, 0, -1]),
+          facing([0, 0, 0.5]),
+          facing([0, 0.5, 0.866]),
+          facing([0, 0.1, 1]),
+          facing([0.1, 0, 1]),
+          facing([sign, 0, 1]),
+          { clipBounds: false },
+          { clipBounds: undefined },
+          { bounds: undefined },
+        ].map((change) => [wall, { ...trim, ...change }]),
+        // A leaning, turned or inward wall meets the inner face in a line
+        // or looks the wrong way.
+        [walled([sign, 0, -0.1]), trim],
+        [walled([sign, 0.1, 0]), trim],
+        [walled([-sign, 0, 0]), trim],
+        [{ ...wall, section: other }, trim],
+        [trim],
+      ])
+        expect(hardpointTableErrors({ ...base, sectionCuts })).toContainEqual(
+          expect.stringContaining('wrong motion group for ' + section),
+        );
       expect(
         isChassisHardpointTable({
           ...base,

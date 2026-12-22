@@ -1,0 +1,168 @@
+/**
+ * Read a damaged miniature the way a player sees it: gaps in the skin, visor
+ * glass and helmet armor left standing over the stump. Shared by the tests
+ * that prove what a head loss removes.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISectionCutBounds } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
+
+import type { ILooseRule } from '../gallery/loosePieces';
+
+type Mesh = readonly IMiniatureSurface[];
+
+/** How the body tests read loose pieces: the upper group alone, held up only
+ * by its long shells. */
+export const UPPER_HULL: ILooseRule = { group: G.Upper, longShellsOnly: true };
+
+type Point = readonly number[];
+
+const minus = (a: Point, b: Point): number[] => a.map((n, k) => n - b[k]);
+const dot = (a: Point, b: Point): number =>
+  a.reduce((sum, n, k) => sum + n * b[k], 0);
+
+interface IRim {
+  readonly from: Point;
+  readonly to: Point;
+  /** Faces running from `from` to `to`, beyond those running back. */
+  readonly surplus: number;
+}
+
+/** A text key per vertex, kept with its array: a cut hands most surfaces on
+ * unchanged, and making the keys is most of the cost of reading the rims. */
+const keyed = new WeakMap<Float32Array, readonly string[]>();
+
+function vertexKeys(positions: Float32Array): readonly string[] {
+  let keys = keyed.get(positions);
+  if (!keys) {
+    keys = Array.from({ length: positions.length / 3 }, (_, v) =>
+      [0, 1, 2].map((k) => positions[3 * v + k].toFixed(4)).join(),
+    );
+    keyed.set(positions, keys);
+  }
+  return keys;
+}
+
+/** Edges whose faces do not run both ways equally often: the rims of holes.
+ * Two faces running the same way cannot close each other's opening. */
+function rims(mesh: Mesh, group: G): Map<string, IRim> {
+  const edges = new Map<
+    string,
+    { net: number; positions: Float32Array; low: number; high: number }
+  >();
+  for (const { group: owner, positions, indices } of mesh) {
+    if (owner !== group) continue;
+    const keys = vertexKeys(positions);
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2];
+      if (keys[a] === keys[b] || keys[b] === keys[c] || keys[c] === keys[a])
+        continue;
+      for (let side = 0; side < 3; side += 1) {
+        const from = side === 0 ? a : side === 1 ? b : c;
+        const to = side === 0 ? b : side === 1 ? c : a;
+        const forward = keys[from] < keys[to];
+        const low = forward ? from : to;
+        const high = forward ? to : from;
+        const key = keys[low] + '|' + keys[high];
+        const net = (edges.get(key)?.net ?? 0) + (forward ? 1 : -1);
+        edges.set(key, { net, positions, low, high });
+      }
+    }
+  }
+  const out = new Map<string, IRim>();
+  for (const [key, { net, positions, low, high }] of edges) {
+    if (!net) continue;
+    const [from, to] = (net > 0 ? [low, high] : [high, low]).map((v) =>
+      Array.from(positions.subarray(3 * v, 3 * v + 3)),
+    );
+    out.set(key, { from, to, surplus: Math.abs(net) });
+  }
+  return out;
+}
+
+const sameWay = (a: IRim, b: IRim): boolean =>
+  dot(minus(a.to, a.from), minus(b.to, b.from)) > 0;
+
+/** Rims of `mesh` that `before` did not have. A cut can split one long edge
+ * into pieces that still meet it, or shorten the rim of a hole that was
+ * already there; neither opens a gap. So a rim counts only where no earlier
+ * rim runs along it the same way, and no new one the other way. Returns each
+ * gap by its two ends. */
+export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
+  const old = rims(before, group);
+  const fresh = [...rims(mesh, group)].filter(([key, rim]) => {
+    const prior = old.get(key);
+    return !prior || !sameWay(prior, rim) || prior.surplus < rim.surplus;
+  });
+  const gaps: string[] = [];
+  for (const [key, rim] of fresh) {
+    const { from, to } = rim;
+    const along = minus(to, from);
+    const length = Math.hypot(...along);
+    const unit = along.map((n) => n / length);
+    const at = (p: Point) => dot(minus(p, from), unit);
+    const beside = (p: Point) =>
+      Math.hypot(
+        ...minus(
+          minus(p, from),
+          unit.map((n) => n * at(p)),
+        ),
+      ) < 0.004;
+    const spans = [
+      ...[...old].filter(([, other]) => sameWay(other, rim)),
+      ...fresh.filter(([, other]) => !sameWay(other, rim)),
+    ]
+      .filter(
+        ([id, other]) => id !== key && beside(other.from) && beside(other.to),
+      )
+      .map(([, other]) => [at(other.from), at(other.to)].sort((a, b) => a - b))
+      .sort((a, b) => a[0] - b[0]);
+    let reached = 0;
+    for (const [start, end] of spans)
+      if (start <= reached + 0.004) reached = Math.max(reached, end);
+    if (length - reached > 0.004) gaps.push(key);
+  }
+  return gaps;
+}
+
+/** Triangles of the cockpit glass around the head. A released model has its
+ * weapons fused in, and their lenses use the same material as the visor. */
+export function visorTriangles(mesh: Mesh, head: ISectionCutBounds): number {
+  const near = (x: number, k: number) =>
+    x > head.lo[k] - 1 && x < head.hi[k] + 1;
+  let count = 0;
+  for (const { material, positions, indices } of mesh) {
+    if (material !== M.Eye) continue;
+    for (let i = 0; i < indices.length; i += 3)
+      if ([0, 1, 2].every((k) => near(positions[3 * indices[i] + k], k)))
+        count += 1;
+  }
+  return count;
+}
+
+/** How far the highest surface inside a column stands above a ceiling that
+ * depends only on depth. Negative when everything stays below it. */
+export function heightOver(
+  mesh: Mesh,
+  group: G,
+  column: ISectionCutBounds,
+  ceiling: (y: number) => number,
+): number {
+  let over = -Infinity;
+  for (const s of mesh) {
+    if (s.group !== group) continue;
+    for (const v of s.indices) {
+      const p = [0, 1, 2].map((k) => s.positions[3 * v + k]);
+      if (p.every((x, k) => x > column.lo[k] && x < column.hi[k]))
+        over = Math.max(over, p[2] - ceiling(p[1]));
+    }
+  }
+  return over;
+}

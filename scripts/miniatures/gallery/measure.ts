@@ -68,6 +68,7 @@ import {
 } from './measureStock';
 import { OBSERVED_SWORD_WARNING } from './observedSword';
 import { fitOffsetLauncher } from './offsetLauncher';
+import { closeOrionFlanks } from './orionFlankFaces';
 import { placeArmOptic, type IArmOptic } from './pairedArmOptics';
 import { registerPodShoulders } from './podBounds';
 import { fitPodFaces, podContactAlternatives } from './pods';
@@ -556,12 +557,19 @@ export async function measureLevel(
     )
       issues.push('seat-missing:' + mount.instanceId);
   }
-  const base = { ...source, table };
+  // Only now close the Orion's flank windows, so that no seat or socket is
+  // fitted against a face the artist did not sculpt. The stock, custom and
+  // damaged assemblies, the sheet and the recorded hash use the closed body.
+  // The probe, custom, stock and section checks above ran on the open one;
+  // galleryOrionFlankFaces.test.ts repeats them all on the closed
+  // body. Every other model gets back the array it gave.
+  const closed = closeOrionFlanks(asset.id, surfaces, table.sectionCuts ?? []);
+  const base = { ...source, bodySurfaces: closed, table };
   const { stockFit, artistStock, grip, evidence } = measureStock(input, {
     level,
     table,
     original,
-    surfaces,
+    surfaces: closed,
     paired,
     heldTool,
     secondTool,
@@ -607,7 +615,7 @@ export async function measureLevel(
           : stockId,
         loss: L.LEFT_TORSO,
         original: partsFromSurfaces(asset.id, original),
-        stripped: partsFromSurfaces(asset.id, surfaces),
+        stripped: partsFromSurfaces(asset.id, closed),
         stock: stockFit.parts,
         custom: fitted.parts,
         damaged: damaged.parts,
@@ -615,10 +623,10 @@ export async function measureLevel(
     : undefined;
   const frame = sheet && frameGalleryViews(sheet);
   return {
-    surfaces,
+    surfaces: closed,
     record: {
       input: asset[level],
-      surfaceHash: surfaceDigest(surfaces),
+      surfaceHash: surfaceDigest(closed),
       table,
       removals,
       ...(input.armOptic ? { armOptic: input.armOptic } : {}),

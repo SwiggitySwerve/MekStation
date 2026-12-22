@@ -391,7 +391,7 @@ describe('calibrating clearance on real support planes', () => {
       expect(s.barrelFit!.housingScale).toBeGreaterThan(0.93748);
     }
   });
-  it('fits a raised gun housing on tilted, separated bores only for the colliding style', () => {
+  it('fits a raised gun housing on tilted, separated bores for the stock guns of that tied pair', () => {
     const small = {
       ...neighbor(0, 0, 1.48),
       barrelFit: { width: 0.9, height: 0.9, front: 1 },
@@ -440,7 +440,8 @@ describe('calibrating clearance on real support planes', () => {
     expect(lower.anchor).toBe(seat.anchor);
     expect(lower.barrelFit).toMatchObject({
       ...seat.barrelFit,
-      housingStyles: ['autocannon.s1.r5'],
+      // The AC/2 sits in the small bore; the bore rule could move it here.
+      housingStyles: ['autocannon.s1.r2', 'autocannon.s1.r5'],
     });
     expect(lower.barrelFit!.housingScale).toBeGreaterThan(0.98);
     expect(lower.barrelFit!.housingScale).toBeLessThan(0.99);

@@ -169,7 +169,12 @@ for (const sample of cases) {
               sample.mainWidth,
               2,
             );
+            // Every gun of a stock variant that fills both arm bores. The
+            // lone Gauss Rifle of the JM6-DG keeps its size.
             expect(fit.housingStyles).toEqual([
+              'autocannon.lb-x.s1.r2',
+              'autocannon.light.s1.r2',
+              'autocannon.s1.r2',
               'autocannon.s1.r5',
               'autocannon.ultra.s1.r5',
               'laser.s3',

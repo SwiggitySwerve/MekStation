@@ -208,6 +208,46 @@ describe('recessed launchers on measured rims', () => {
       expect(recess(safe)).toBeLessThan(0.1);
     },
   );
+  // The plate takes the armor color when it sits back less than a third of
+  // a tube's clear width, whatever limited the depth. The last case has wide
+  // printed wells: 0.29 of their width, 0.35 of the default radius's width.
+  const wide = wells.map((well) => ({ ...well, radius: 1.15 }));
+  it.each([
+    ['little room behind it', { front: 0.7 }, 'MML 3', M.Armor],
+    ['little room behind it', { front: 0.52 }, 'LRM 20', M.Armor],
+    ['a shield', { shieldClearance: 0.1 }, 'LRM 20', M.Armor],
+    ['a shield it does not reach', { shieldClearance: 0.1 }, 'MML 3', M.Frame],
+    ['a sleeve limit at 0.36', { maxSleeveDepth: 0.6084 }, 'MML 3', M.Frame],
+    ['a sleeve limit at 0.36', { maxSleeveDepth: 0.2891 }, 'LRM 20', M.Frame],
+    ['a sleeve limit at 0.30', { maxSleeveDepth: 0.507 }, 'MML 3', M.Armor],
+    ['a sleeve limit at 0.30', { maxSleeveDepth: 0.2409 }, 'LRM 20', M.Armor],
+    ['nothing', {}, 'MML 3', M.Frame],
+    ['nothing', {}, 'LRM 20', M.Frame],
+    [
+      'a sleeve limit on wide printed wells',
+      { wells: wide, maxSleeveDepth: 0.881 },
+      'MML 3',
+      M.Armor,
+    ],
+  ])(
+    'colors the plate by its recess against the tube width: %s %j %s',
+    (_, { front = podFace.front, ...measured }, name, expected) => {
+      const shaped = {
+        ...seat,
+        podFace: {
+          ...podFace,
+          front,
+          profile: { ...profile, ...measured },
+        },
+      };
+      for (const level of LEVELS) {
+        const [rack] = seatHardware(shaped, [style(name)], level).weapons;
+        expect(
+          rack.some((p) => p.material === M.Armor) ? M.Armor : M.Frame,
+        ).toBe(expected);
+      }
+    },
+  );
   it.each(LEVELS)(
     'uses more of a measured flat bay for a larger rack only at %s',
     (level) => {
