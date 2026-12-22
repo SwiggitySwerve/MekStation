@@ -20,6 +20,12 @@ import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
 import { whitworthLegCuts } from './whitworthLegCuts';
 
+interface IFinalLimbCuts {
+  readonly table: GalleryTable;
+  readonly sectionIssues: string[];
+  readonly adjustedCuts: readonly SectionId[];
+}
+
 /** Refine damage only after the final socket has been measured on the
  * intact print. Recheck the complete cut set, including both arm and leg
  * corrections on the same body, without changing an attachment frame. */
@@ -29,7 +35,7 @@ export function finalizeLimbCuts(
   sectionIssues: string[],
   adjustedCuts: readonly SectionId[],
   checkSections: (table: GalleryTable) => string[],
-) {
+): IFinalLimbCuts {
   const original = table.sectionCuts;
   if (!original?.length) return { table, sectionIssues, adjustedCuts };
   let cuts = original;

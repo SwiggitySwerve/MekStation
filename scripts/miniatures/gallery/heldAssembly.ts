@@ -121,12 +121,24 @@ export function heldAssembly(
   };
 }
 
+interface IHeldEvidence extends Omit<
+  IHeldTool,
+  'body' | 'tool' | 'originalTool'
+> {
+  readonly surfaceHash: string;
+  readonly originalSurfaceHash?: string;
+  readonly continuousGap: number;
+  readonly lostWith: readonly SectionId[];
+  readonly emptyHash: string;
+  readonly stockHash: string;
+}
+
 export function heldEvidence(
   held: IHeldTool,
   assembly: IHeldAssembly,
   empty: Mesh,
   stock: Mesh,
-) {
+): IHeldEvidence {
   const { body: _body, tool, originalTool, ...metadata } = held;
   return {
     ...metadata,

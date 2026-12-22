@@ -276,11 +276,11 @@ function rackSeat(
       x1 = Math.max(x1, v.x);
       back = Math.min(back, v.dot(f));
     }
-  const module = sculptedSurfaces(
+  const sculpted = sculptedSurfaces(
     sculpt(MountLevel.Studio, (s) => sculptModule(s, style)),
     G.Lower,
   );
-  const half = -groupBounds(module, G.Lower).lo[2];
+  const half = -groupBounds(sculpted, G.Lower).lo[2];
   // Solve for the rear point on the axis: its bottom edge lies at
   // deck - HEEL_INSET, and it lies on the rack's rear plane.
   const z = deck - HEEL_INSET + half * up[2];

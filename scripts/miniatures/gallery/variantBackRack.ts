@@ -9,7 +9,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
-import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
