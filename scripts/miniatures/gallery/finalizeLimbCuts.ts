@@ -5,6 +5,7 @@ import type { SectionId } from '@/components/gameplay/miniatureHierarchy/section
 import type { GalleryTable } from './refine';
 
 import { atlasDishCuts } from './atlasDishCuts';
+import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jennerArmCuts } from './jennerArmCuts';
 import { jumpArmCuts } from './jumpArmCuts';
 import { jumpLegCuts } from './jumpLegCuts';
@@ -57,6 +58,7 @@ export function finalizeLimbCuts(
     warhammerShoulderCuts,
     waistTrimCuts,
     orionCuts,
+    jagermechTorsoCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
