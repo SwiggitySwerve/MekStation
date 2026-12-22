@@ -51,22 +51,39 @@ interface IHeadCase {
   readonly head: ISectionCutBounds;
   /** The stump: height of its face at depth 0 and its rise towards the back. */
   readonly stump: { readonly height: number; readonly rise: number };
+  /** Losses whose own cuts are closed, so that any fault is the head's. */
+  readonly losses: readonly ILoss[];
 }
+
+type ILoss = readonly [string, readonly S[]];
+
+const HEAD_OR_ARMS: readonly ILoss[] = [
+  ['the head alone', []],
+  ['both arms', [S.LEFT_UPPER_ARM, S.RIGHT_UPPER_ARM]],
+];
+const ALL_LOSSES: readonly ILoss[] = [
+  ...HEAD_OR_ARMS,
+  ['the left torso', [S.LEFT_TORSO]],
+  ['the right torso', [S.RIGHT_TORSO]],
+  ['both side torsos', [S.LEFT_TORSO, S.RIGHT_TORSO]],
+];
 
 const CASES: readonly IHeadCase[] = [
   {
     id: 'panther-alley-cat-1',
     head: { lo: [-3.75, -6.5, 39], hi: [3.75, 7, 50] },
     stump: { height: 42.6, rise: 0.31 },
+    losses: ALL_LOSSES,
   },
-];
-
-const LOSSES: readonly (readonly [string, readonly S[]])[] = [
-  ['the head alone', []],
-  ['the left torso', [S.LEFT_TORSO]],
-  ['the right torso', [S.RIGHT_TORSO]],
-  ['both side torsos', [S.LEFT_TORSO, S.RIGHT_TORSO]],
-  ['both arms', [S.LEFT_UPPER_ARM, S.RIGHT_UPPER_ARM]],
+  {
+    // The face ends on a ledge over the CT chin housings (top z 26.8), so
+    // look above that ledge. A side-torso loss leaves an open wall and loose
+    // laser housings of its own here, with the head still on.
+    id: 'catapult-cplt-c1',
+    head: { lo: [-4.4, 6.9, 27], hi: [4.4, 21.5, 51] },
+    stump: { height: 48, rise: 1.235 },
+    losses: HEAD_OR_ARMS,
+  },
 ];
 
 function readMount(
@@ -83,7 +100,7 @@ function readMount(
 }
 
 describeWithModels('head loss on the released prepared bodies', () => {
-  describe.each(CASES)('$id', ({ id, head, stump }) => {
+  describe.each(CASES)('$id', ({ id, head, stump, losses }) => {
     const table = PREPARED_HARDPOINTS.table(id)!;
     const cuts = table.sectionCuts!;
     const headCut = cuts.find((c) => c.section === S.HEAD)!;
@@ -116,7 +133,7 @@ describeWithModels('head loss on the released prepared bodies', () => {
       expect((Math.atan2(y, z) * 180) / Math.PI).toBeLessThanOrEqual(75);
     });
 
-    it.each(LOSSES)(
+    it.each(losses)(
       'closes the stump on every model with %s lost',
       (_, roots) => {
         const others = sections(roots);
@@ -166,7 +183,7 @@ describeWithModels('head loss on the released prepared bodies', () => {
       ).toBeGreaterThan(0);
     });
 
-    it.each(LOSSES)('leaves no loose piece with %s lost', (_, roots) => {
+    it.each(losses)('leaves no loose piece with %s lost', (_, roots) => {
       const others = sections(roots);
       const faults: string[] = [];
       for (const level of LEVELS) {
