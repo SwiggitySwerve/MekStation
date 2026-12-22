@@ -35,6 +35,7 @@ import { countOpenSeams } from './verifySeams';
 /** Bodies that opt in. Every other body passes through untouched. */
 export const HAND_OVER_BODIES: ReadonlySet<string> = new Set([
   'catapult-cplt-k2',
+  'catapult-cplt-k3',
 ]);
 
 type Surfaces = readonly IMiniatureSurface[];
