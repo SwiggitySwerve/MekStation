@@ -5,8 +5,14 @@
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import {
+  assembleCustomMount,
+  tiedBores,
+} from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import {
+  customMountSeats,
+  seatHardware,
+} from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   transformByFrame,
@@ -20,7 +26,13 @@ import {
 import { MIN_HOUSING_SCALE } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 
 import { belowBeltRack } from './beltSeats';
-import { mentions, type ISeatFit, type Loadout } from './refine';
+import {
+  isExerciseLoadout,
+  mentions,
+  type GalleryTable,
+  type ISeatFit,
+  type Loadout,
+} from './refine';
 import { HEEL_INSET } from './seats';
 import { staggeredWaist } from './turnedBaySeats';
 
@@ -91,9 +103,51 @@ export function clusterScale(
   return scale;
 }
 
+/** The bore rule swaps guns between a tied pair only when each bore holds
+ * one weapon, so list the guns of every stock variant that seats them so. A
+ * lone gun or one that shares its bore cannot be swapped, so it keeps its
+ * size. Other seats list none.
+ * The fit covers only stock pairs, seated by known tonnage. As before, a
+ * custom Gauss Rifle with Medium Laser on the JagerMech arm still collides,
+ * and so does its Light AC/2 when it sits below an AC/5. */
+function swappableGuns(
+  table: GalleryTable,
+  seat: ISeatHardpoint,
+  loadouts: readonly Loadout[],
+  level: MountLevel,
+): ModuleStyle[] {
+  const bores = tiedBores(
+    customMountSeats(table).filter(
+      (s) => s.location === seat.location && s.facing === seat.facing,
+    ),
+  );
+  if (!bores?.some((s) => s.id === seat.id)) return [];
+  return loadouts
+    .filter((loadout) => !isExerciseLoadout(loadout))
+    .flatMap((loadout) => {
+      const { placements } = assembleCustomMount({
+        assetId: table.chassisId,
+        level,
+        table,
+        bodySurfaces: [],
+        loadout,
+      });
+      const swappable = bores.every(
+        (s) => placements.filter((p) => p.hardpointId === s.id).length === 1,
+      );
+      return swappable ? placements : [];
+    })
+    .filter(
+      (p) =>
+        bores.some((s) => s.id === p.hardpointId) && !isLauncherStyle(p.style),
+    )
+    .map((p) => p.style);
+}
+
 /** A replacement can have a raised sight or thicker upper receiver.
  * If the nominal bores already clear, use the actual replacement vertices
- * in the lower gun's frame. Keep other styles and the upper gun unchanged. */
+ * in the lower gun's frame. Narrow only guns that reach the upper one, and
+ * keep the upper gun unchanged. */
 export function raisedHousingChanges(
   fit: ISeatFit,
   loadouts: readonly Loadout[],
@@ -122,38 +176,45 @@ export function raisedHousingChanges(
       const { placements } = hardware;
       const inverse =
         lower === a ? distance.inverse : invertFrame(lower.anchor.rest);
-      const extent = (s: ISeatHardpoint) => {
+      const seated = (s: ISeatHardpoint): ModuleStyle | undefined => {
         const guns = placements.filter((p) => p.hardpointId === s.id);
-        if (guns.length !== 1 || isLauncherStyle(guns[0].style)) return;
-        const style = guns[0].style;
+        if (guns.length === 1 && !isLauncherStyle(guns[0].style))
+          return guns[0].style;
+      };
+      const measure = (s: ISeatHardpoint, style: ModuleStyle) => {
         const mesh = seatHardware(s, [style], level).weapons[0];
         const bounds = groupBounds(transformByFrame(mesh, inverse), s.group);
-        if (bounds.has) return { style, bounds };
+        if (bounds.has) return bounds;
       };
-      const bottom = extent(lower);
-      const top = extent(upper);
-      if (!bottom || !top) continue;
-      const reach = bottom.bounds.hi[2];
-      const limit = top.bounds.lo[2];
-      if (!(reach > barrel.height / 2 && reach > limit)) continue;
+      const own = seated(lower);
+      const other = seated(upper);
+      const top = other && measure(upper, other);
+      if (!own || !top) continue;
+      const limit = top.lo[2];
       const { origin, scale } = lower.anchor.rest;
-      const margin =
-        4 *
-        2 ** -23 *
-        Math.max(reach, ...origin.map((v) => Math.abs(v) / scale));
-      const factor = (limit - margin) / reach;
-      if (factor < MIN_HOUSING_SCALE) continue;
-      const previous = changes.get(lower)?.barrelFit;
-      const styles = new Set<ModuleStyle>(previous?.housingStyles);
-      styles.add(bottom.style);
-      changes.set(lower, {
-        ...lower,
-        barrelFit: {
-          ...barrel,
-          housingScale: Math.min(previous?.housingScale ?? 1, factor),
-          housingStyles: [...styles].sort(),
-        },
-      });
+      const guns = [own, ...swappableGuns(fit.table, lower, loadouts, level)];
+      for (const style of new Set(guns)) {
+        const reach = measure(lower, style)?.hi[2];
+        if (reach === undefined) continue;
+        if (!(reach > barrel.height / 2 && reach > limit)) continue;
+        const margin =
+          4 *
+          2 ** -23 *
+          Math.max(reach, ...origin.map((v) => Math.abs(v) / scale));
+        const factor = (limit - margin) / reach;
+        if (factor < MIN_HOUSING_SCALE) continue;
+        const previous = changes.get(lower)?.barrelFit;
+        const styles = new Set<ModuleStyle>(previous?.housingStyles);
+        styles.add(style);
+        changes.set(lower, {
+          ...lower,
+          barrelFit: {
+            ...barrel,
+            housingScale: Math.min(previous?.housingScale ?? 1, factor),
+            housingStyles: [...styles].sort(),
+          },
+        });
+      }
     }
   }
   return changes;

@@ -107,30 +107,43 @@ function outranks(request: ISeatRequest, partner: ISeatRequest): boolean {
 }
 
 /**
- * The request's seat and the other of its two equally ranked plain bores
- * on one section, with that bore's single occupant. Only a weapon that
- * outranks the occupant may take its bore.
+ * The smaller and the larger bore of a tied pair: the only two seats that
+ * can take a weapon of one location and facing, both plain measured bores on
+ * one section and motion group, of which one is clearly larger.
+ */
+export function tiedBores(
+  seats: readonly ISeatHardpoint[],
+): readonly [small: ISeatHardpoint, large: ISeatHardpoint] | undefined {
+  if (seats.length !== 2) return;
+  const [first, second] = seats;
+  if (
+    first.section !== second.section ||
+    first.group !== second.group ||
+    first.customOnly !== second.customOnly ||
+    !isMeasuredBore(first) ||
+    !isMeasuredBore(second) ||
+    first.barrelFit.sleeveWells ||
+    second.barrelFit.sleeveWells
+  )
+    return;
+  if (clearlyLargerBore(first, second)) return [first, second];
+  if (clearlyLargerBore(second, first)) return [second, first];
+}
+
+/**
+ * The request's tied pair while it sits in the smaller bore and each bore has
+ * a single occupant. Only a weapon that outranks the occupant of the larger
+ * bore may take it.
  */
 function tiedBorePair(
   request: ISeatRequest,
   requests: readonly ISeatRequest[],
   used: ReadonlyMap<ISeatHardpoint, number>,
 ) {
-  if (request.ranked.length !== 2) return;
-  const small = request.seat;
-  const large = request.ranked.find(({ seat }) => seat !== small)?.seat;
-  if (
-    !large ||
-    used.get(small) !== 1 ||
-    used.get(large) !== 1 ||
-    small.section !== large.section ||
-    small.group !== large.group ||
-    small.customOnly !== large.customOnly ||
-    !isMeasuredBore(small) ||
-    !isMeasuredBore(large) ||
-    small.barrelFit.sleeveWells ||
-    large.barrelFit.sleeveWells
-  )
+  const bores = tiedBores(request.ranked.map(({ seat }) => seat));
+  if (!bores) return;
+  const [small, large] = bores;
+  if (request.seat !== small || used.get(small) !== 1 || used.get(large) !== 1)
     return;
   const partner = requests.find((r) => r.seat === large);
   if (!partner || !outranks(request, partner)) return;
@@ -155,7 +168,7 @@ function takeLargerBore(
   used: ReadonlyMap<ISeatHardpoint, number>,
 ) {
   const pair = tiedBorePair(request, requests, used);
-  if (!pair || !clearlyLargerBore(pair.small, pair.large)) return;
+  if (!pair) return;
   request.seat = pair.large;
   pair.partner.seat = pair.small;
 }
