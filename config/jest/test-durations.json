@@ -224,6 +224,7 @@
   "scripts/miniatures/__tests__/mountTrim.test.ts": 1280,
   "scripts/miniatures/__tests__/mountWeaponFrames.test.ts": 1550,
   "scripts/miniatures/__tests__/pack.test.ts": 1650,
+  "scripts/miniatures/__tests__/preparedHeadLoss.test.ts": 28000,
   "scripts/miniatures/__tests__/reviewStock.test.ts": 2710,
   "src/__tests__/api/campaigns/campaignAuthorityBlocked.test.ts": 1330,
   "src/__tests__/api/campaigns/campaignCommandsRoute.staleHead.test.ts": 1190,
