@@ -16,20 +16,19 @@ import type {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { newlyLoose } from '../gallery/loosePieces';
+import { loseSections } from '../gallery/sectionLoss';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { LEVELS } from '../mounts/geometry';
 import {
   heightOver,
-  loosePieces,
   newGaps,
+  UPPER_HULL,
   visorTriangles,
 } from './headLoss.test-support';
 import { releasedModels } from './preparedBody.test-support';
@@ -88,14 +87,117 @@ describeWithModels('head loss on the released prepared bodies', () => {
     const ceiling = (y: number) => stump.height - stump.rise * y;
     const models = releasedModels(id);
 
-    const sections = (roots: readonly S[]) => [
-      ...new Set(roots.flatMap((r) => sectionSubtree(r, table.configuration))),
-    ];
     const lose = (
       body: readonly IMiniatureSurface[],
-      omitted: readonly S[],
+      lost: readonly S[],
       using: readonly ISectionCut[] = cuts,
-    ) => segmentBodySurfaces(body, omitted, using).surfaces;
+    ) => loseSections(body, lost, using, table.configuration).after;
+
+    const [middleX, middleY] = [0, 1].map((k) => (head.lo[k] + head.hi[k]) / 2);
+    const quarters = (
+      [
+        ['left', head.lo[0], middleX],
+        ['right', middleX, head.hi[0]],
+      ] as const
+    ).flatMap(([side, x0, x1]) =>
+      (
+        [
+          ['back', head.lo[1], middleY],
+          ['front', middleY, head.hi[1]],
+        ] as const
+      ).map(([end, y0, y1]) => ({
+        name: `${end} ${side}`,
+        column: {
+          lo: [x0, y0, head.lo[2]],
+          hi: [x1, y1, head.hi[2]],
+        } satisfies ISectionCutBounds,
+      })),
+    );
+
+    /** What every check finds on one mesh, under the check's own name. */
+    function read(
+      body: readonly IMiniatureSurface[],
+    ): ReadonlyMap<string, readonly string[]> {
+      const found = new Map<string, readonly string[]>();
+      const headless = lose(body, [S.HEAD]);
+
+      const open = countOpenSeams(body, headless, [headCut]);
+      found.set(
+        'open seams',
+        open ? [`the head alone: ${open} open seams`] : [],
+      );
+
+      const stump: string[] = [];
+      if (!visorTriangles(body, head)) stump.push('intact: no visor to lose');
+      if (!(heightOver(body, G.Upper, head, ceiling) > 1))
+        stump.push('intact: no helmet over the stump');
+      const visor = visorTriangles(headless, head);
+      const over = heightOver(headless, G.Upper, head, ceiling);
+      if (visor || over > 0.05)
+        stump.push(`the head alone: visor ${visor}, over ${over.toFixed(2)}`);
+      found.set('stump', stump);
+
+      found.set(
+        'taken',
+        quarters.flatMap(({ name, column }) => {
+          const top = heightOver(headless, G.Upper, column, ceiling);
+          return top < -0.1
+            ? [`the head alone: ${name} below the face by ${top.toFixed(2)}`]
+            : [];
+        }),
+      );
+
+      // Another loss can leave a hole or a loose piece of its own, so compare
+      // each with the same losses and the head still on.
+      for (const [loss, roots] of losses) {
+        const before = lose(body, roots);
+        const after = roots.length ? lose(body, [S.HEAD, ...roots]) : headless;
+        const gaps = newGaps(before, after, G.Upper).length;
+        found.set(
+          `gaps with ${loss}`,
+          gaps ? [`${loss}: ${gaps} new gaps`] : [],
+        );
+        const loose = newlyLoose(before, UPPER_HULL)(after).length;
+        found.set(
+          `loose pieces with ${loss}`,
+          loose ? [`${loss}: ${loose} new loose pieces`] : [],
+        );
+      }
+      return found;
+    }
+
+    // Decoding and cutting a mesh cost far more than any assertion, so each
+    // model level is decoded once, cut once per loss, judged by every check
+    // and dropped before the next one is read.
+    const judged = new Map<string, { checked: number; faults: string[] }>();
+    // A check that never ran has no entry, so it cannot pass for a clean one.
+    const clean = { checked: models.length * LEVELS.length, faults: [] };
+    let sample: readonly IMiniatureSurface[];
+
+    beforeAll(() => {
+      // Several mounts carry byte-identical meshes, which read the same. The
+      // digest leaves out group and material, and the checks read both.
+      const readings = new Map<string, ReturnType<typeof read>>();
+      for (const model of models)
+        for (const level of LEVELS) {
+          const body = model.mesh(level);
+          sample ??= body;
+          const key =
+            surfaceDigest(body) +
+            body.map((s) => `${s.group}/${s.material}`).join();
+          const reading = readings.get(key) ?? read(body);
+          readings.set(key, reading);
+          for (const [check, faults] of reading) {
+            const so = judged.get(check) ?? { checked: 0, faults: [] };
+            so.checked += 1;
+            so.faults.push(
+              ...faults.map((f) => `${model.name} ${level}, ${f}`),
+            );
+            judged.set(check, so);
+          }
+        }
+    }, 600_000);
+
     it('slopes from the back of the head down to the front', () => {
       const [x, y, z] = headCut.plane.normal;
       expect(Math.hypot(x, y, z)).toBeCloseTo(1, 5);
@@ -105,52 +207,16 @@ describeWithModels('head loss on the released prepared bodies', () => {
     });
 
     it('leaves no open seam on any model with the head alone lost', () => {
-      const faults: string[] = [];
-      for (const model of models)
-        for (const level of LEVELS) {
-          const body = model.mesh(level);
-          const open = countOpenSeams(body, lose(body, [S.HEAD]), [headCut]);
-          if (open) faults.push(`${model.name} ${level}: ${open}`);
-        }
       expect(models.length).toBeGreaterThan(1);
-      expect(faults).toEqual([]);
+      expect(judged.get('open seams')).toEqual(clean);
     });
 
-    // Another loss can leave a hole of its own, so compare each model with
-    // the same losses and its head still on.
-    it.each(losses)('opens no gap on any model with %s lost', (_, roots) => {
-      const others = sections(roots);
-      const faults: string[] = [];
-      for (const model of models)
-        for (const level of LEVELS) {
-          const body = model.mesh(level);
-          const gaps = newGaps(
-            others.length ? lose(body, others) : body,
-            lose(body, [S.HEAD, ...others]),
-            G.Upper,
-          );
-          if (gaps.length)
-            faults.push(`${model.name} ${level}: ${gaps.length}`);
-        }
-      expect(faults).toEqual([]);
+    it.each(losses)('opens no gap on any model with %s lost', (loss) => {
+      expect(judged.get(`gaps with ${loss}`)).toEqual(clean);
     });
 
     it('leaves no visor and no helmet over the stump on any model', () => {
-      const faults: string[] = [];
-      for (const model of models)
-        for (const level of LEVELS) {
-          const body = model.mesh(level);
-          expect(visorTriangles(body, head)).toBeGreaterThan(0);
-          expect(heightOver(body, G.Upper, head, ceiling)).toBeGreaterThan(1);
-          const kept = lose(body, [S.HEAD]);
-          const visor = visorTriangles(kept, head);
-          const over = heightOver(kept, G.Upper, head, ceiling);
-          if (visor || over > 0.05)
-            faults.push(
-              `${model.name} ${level}: visor ${visor}, over ${over.toFixed(2)}`,
-            );
-        }
-      expect(faults).toEqual([]);
+      expect(judged.get('stump')).toEqual(clean);
     });
 
     it('takes no more than the head from any model', () => {
@@ -162,39 +228,7 @@ describeWithModels('head loss on the released prepared bodies', () => {
         expect(lo[k]).toBeGreaterThan(head.lo[k] - 0.2);
         expect(hi[k]).toBeLessThan(head.hi[k] + 0.2);
       }
-      const [middleX, middleY] = [0, 1].map(
-        (k) => (head.lo[k] + head.hi[k]) / 2,
-      );
-      const quarters = (
-        [
-          ['left', head.lo[0], middleX],
-          ['right', middleX, head.hi[0]],
-        ] as const
-      ).flatMap(([side, x0, x1]) =>
-        (
-          [
-            ['back', head.lo[1], middleY],
-            ['front', middleY, head.hi[1]],
-          ] as const
-        ).map(([end, y0, y1]) => ({
-          name: `${end} ${side}`,
-          column: {
-            lo: [x0, y0, head.lo[2]],
-            hi: [x1, y1, head.hi[2]],
-          } satisfies ISectionCutBounds,
-        })),
-      );
-      const faults: string[] = [];
-      for (const model of models)
-        for (const level of LEVELS) {
-          const kept = lose(model.mesh(level), [S.HEAD]);
-          for (const { name, column } of quarters) {
-            const top = heightOver(kept, G.Upper, column, ceiling);
-            if (top < -0.1)
-              faults.push(`${model.name} ${level} ${name}: ${top.toFixed(2)}`);
-          }
-        }
-      expect(faults).toEqual([]);
+      expect(judged.get('taken')).toEqual(clean);
     });
 
     it('sees the visor when the cut is raised above it', () => {
@@ -204,30 +238,15 @@ describeWithModels('head loss on the released prepared bodies', () => {
           ? { ...c, plane: { ...c.plane, point: [x, y, z + 6] as const } }
           : c,
       );
-      const body = models[0].mesh(LEVELS[0]);
       expect(
-        visorTriangles(lose(body, [S.HEAD], raised), head),
+        visorTriangles(lose(sample, [S.HEAD], raised), head),
       ).toBeGreaterThan(0);
     });
 
     it.each(losses)(
       'leaves no loose piece on any model with %s lost',
-      (_, roots) => {
-        const others = sections(roots);
-        const faults: string[] = [];
-        for (const model of models)
-          for (const level of LEVELS) {
-            const body = model.mesh(level);
-            const before = loosePieces(
-              others.length ? lose(body, others) : body,
-              G.Upper,
-            );
-            const after = loosePieces(lose(body, [S.HEAD, ...others]), G.Upper);
-            for (const piece of after)
-              if (!before.has(piece))
-                faults.push(`${model.name} ${level}: ${piece}`);
-          }
-        expect(faults).toEqual([]);
+      (loss) => {
+        expect(judged.get(`loose pieces with ${loss}`)).toEqual(clean);
       },
     );
   });

@@ -1,26 +1,24 @@
 /**
- * Read a damaged miniature the way a player sees it: gaps in the skin, loose
- * pieces, visor glass and helmet armor left standing over the stump. Shared by
- * the tests that prove what a head loss removes.
+ * Read a damaged miniature the way a player sees it: gaps in the skin, visor
+ * glass and helmet armor left standing over the stump. Shared by the tests
+ * that prove what a head loss removes.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCutBounds } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import {
-  type MechPartGroup,
+  MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { type IStripMesh, stripMesh } from '../gallery/stripMesh';
-import { StripSupports } from '../gallery/stripSupports';
+import type { ILooseRule } from '../gallery/loosePieces';
 
 type Mesh = readonly IMiniatureSurface[];
-type Shell = IStripMesh['shells'][number];
 
-const span = (s: Shell): number => Math.max(...s.hi.map((h, k) => h - s.lo[k]));
-const shellKey = (s: Shell): string =>
-  [s.triangles.length, ...s.lo, ...s.hi].map((n) => n.toFixed(2)).join();
+/** How the body tests read loose pieces: the upper group alone, held up only
+ * by its long shells. */
+export const UPPER_HULL: ILooseRule = { group: G.Upper, longShellsOnly: true };
 
 type Point = readonly number[];
 
@@ -35,37 +33,56 @@ interface IRim {
   readonly surplus: number;
 }
 
+/** A text key per vertex, kept with its array: a cut hands most surfaces on
+ * unchanged, and making the keys is most of the cost of reading the rims. */
+const keyed = new WeakMap<Float32Array, readonly string[]>();
+
+function vertexKeys(positions: Float32Array): readonly string[] {
+  let keys = keyed.get(positions);
+  if (!keys) {
+    keys = Array.from({ length: positions.length / 3 }, (_, v) =>
+      [0, 1, 2].map((k) => positions[3 * v + k].toFixed(4)).join(),
+    );
+    keyed.set(positions, keys);
+  }
+  return keys;
+}
+
 /** Edges whose faces do not run both ways equally often: the rims of holes.
  * Two faces running the same way cannot close each other's opening. */
-function rims(mesh: Mesh, group: MechPartGroup): Map<string, IRim> {
-  const balance = new Map<string, number>();
-  const ends = new Map<string, readonly [Point, Point]>();
+function rims(mesh: Mesh, group: G): Map<string, IRim> {
+  const edges = new Map<
+    string,
+    { net: number; positions: Float32Array; low: number; high: number }
+  >();
   for (const { group: owner, positions, indices } of mesh) {
     if (owner !== group) continue;
+    const keys = vertexKeys(positions);
     for (let i = 0; i < indices.length; i += 3) {
-      const corners = [0, 1, 2].map((e) =>
-        [0, 1, 2].map((k) => positions[3 * indices[i + e] + k]),
-      );
-      const keys = corners.map((p) => p.map((n) => n.toFixed(4)).join());
-      if (new Set(keys).size < 3) continue;
-      for (const [a, b] of [
-        [0, 1],
-        [1, 2],
-        [2, 0],
-      ]) {
-        const forward = keys[a] < keys[b];
-        const [low, high] = forward ? [a, b] : [b, a];
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2];
+      if (keys[a] === keys[b] || keys[b] === keys[c] || keys[c] === keys[a])
+        continue;
+      for (let side = 0; side < 3; side += 1) {
+        const from = side === 0 ? a : side === 1 ? b : c;
+        const to = side === 0 ? b : side === 1 ? c : a;
+        const forward = keys[from] < keys[to];
+        const low = forward ? from : to;
+        const high = forward ? to : from;
         const key = keys[low] + '|' + keys[high];
-        balance.set(key, (balance.get(key) ?? 0) + (forward ? 1 : -1));
-        ends.set(key, [corners[low], corners[high]]);
+        const net = (edges.get(key)?.net ?? 0) + (forward ? 1 : -1);
+        edges.set(key, { net, positions, low, high });
       }
     }
   }
   const out = new Map<string, IRim>();
-  for (const [key, [low, high]] of ends) {
-    const net = balance.get(key)!;
-    if (net > 0) out.set(key, { from: low, to: high, surplus: net });
-    if (net < 0) out.set(key, { from: high, to: low, surplus: -net });
+  for (const [key, { net, positions, low, high }] of edges) {
+    if (!net) continue;
+    const [from, to] = (net > 0 ? [low, high] : [high, low]).map((v) =>
+      Array.from(positions.subarray(3 * v, 3 * v + 3)),
+    );
+    out.set(key, { from, to, surplus: Math.abs(net) });
   }
   return out;
 }
@@ -78,11 +95,7 @@ const sameWay = (a: IRim, b: IRim): boolean =>
  * already there; neither opens a gap. So faces are counted along each stretch
  * of a new rim, those running back against those running with it, and only
  * more open faces than before make a gap. Returns each gap by its two ends. */
-export function newGaps(
-  before: Mesh,
-  mesh: Mesh,
-  group: MechPartGroup,
-): string[] {
+export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
   const [old, now] = [rims(before, group), rims(mesh, group)];
   const gaps: string[] = [];
   for (const [key, rim] of now) {
@@ -131,26 +144,6 @@ export function newGaps(
   return gaps;
 }
 
-/** Connected pieces that reach no large part of the hull through touching or
- * nested pieces. Some prints already carry a few, so compare two states. */
-export function loosePieces(mesh: Mesh, group: MechPartGroup): Set<string> {
-  const parts = stripMesh(mesh, group);
-  const contacts = new StripSupports(parts);
-  const widest = Math.max(...parts.shells.map(span));
-  const held = new Set(
-    parts.shells.filter((s) => span(s) > 0.3 * widest).map((s) => s.id),
-  );
-  for (const id of held) {
-    for (const next of contacts.neighbors(id)) held.add(next);
-    for (const { id: other } of parts.shells) {
-      if (held.has(other)) continue;
-      if (contacts.embedded(other, id) || contacts.embedded(id, other))
-        held.add(other);
-    }
-  }
-  return new Set(parts.shells.filter((s) => !held.has(s.id)).map(shellKey));
-}
-
 /** Triangles of the cockpit glass around the head. A released model has its
  * weapons fused in, and their lenses use the same material as the visor. */
 export function visorTriangles(mesh: Mesh, head: ISectionCutBounds): number {
@@ -170,7 +163,7 @@ export function visorTriangles(mesh: Mesh, head: ISectionCutBounds): number {
  * depends only on depth. Negative when everything stays below it. */
 export function heightOver(
   mesh: Mesh,
-  group: MechPartGroup,
+  group: G,
   column: ISectionCutBounds,
   ceiling: (y: number) => number,
 ): number {

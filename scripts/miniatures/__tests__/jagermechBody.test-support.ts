@@ -8,11 +8,6 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import {
-  sectionSubtree,
-  type SectionId,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
@@ -46,6 +41,7 @@ export interface IJagermechBody {
   readonly body: readonly IMiniatureSurface[];
   readonly info: Loaded['record']['levels'][MountLevel];
   readonly cuts: readonly ISectionCut[];
+  readonly configuration: Loaded['record']['levels'][MountLevel]['table']['configuration'];
 }
 
 export async function loadJagermech(
@@ -61,21 +57,6 @@ export async function loadJagermech(
     body,
     info,
     cuts: info.table.sectionCuts!,
-  };
-}
-
-/** The body after these sections leave, with the cuts that made them leave. */
-export function lose(
-  body: readonly IMiniatureSurface[],
-  sections: SectionId | readonly SectionId[],
-  cuts: readonly ISectionCut[],
-): {
-  readonly after: readonly IMiniatureSurface[];
-  readonly own: readonly ISectionCut[];
-} {
-  const lost = [sections].flat().flatMap((s) => sectionSubtree(s, C.BIPED));
-  return {
-    after: segmentBodySurfaces(body, lost, cuts).surfaces,
-    own: cuts.filter((c) => lost.includes(c.section)),
+    configuration: info.table.configuration,
   };
 }

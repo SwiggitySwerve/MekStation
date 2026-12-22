@@ -8,24 +8,38 @@ import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentat
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { stripMesh, type IStripMesh } from './stripMesh';
-import { StripSupports } from './stripSupports';
+import { boxesMeet, StripSupports } from './stripSupports';
+
+/** How a test or a gallery check reads a body. */
+export interface ILooseRule {
+  /** Read this motion group alone. Without it both groups count together, so
+   * a hip resting on the lower half is supported. */
+  readonly group?: G;
+  /** Let only shells longer than three tenths of the longest hold others up.
+   * Without it the shell with the most triangles counts as main body too. */
+  readonly longShellsOnly?: boolean;
+}
 
 /** After damage to this body, the loose pieces that it did not already have. */
 export function newlyLoose(
   body: readonly IMiniatureSurface[],
+  rule: ILooseRule = {},
 ): (after: readonly IMiniatureSurface[]) => readonly string[] {
-  const before = loosePieces(body);
-  return (after) => [...loosePieces(after)].filter((p) => !before.has(p));
+  const before = loosePieces(body, rule);
+  return (after) => [...loosePieces(after, rule)].filter((p) => !before.has(p));
 }
 
 /** Shells that neither touch nor sit inside the main body, directly or through
- * others. Both motion groups count together, so a hip resting on the lower
- * half is supported. The main body is the shell with the most triangles and
- * every shell longer than three tenths of the longest one. Each is named by
- * its corner points, which no other shell can share: they would be welded. */
-function loosePieces(surfaces: readonly IMiniatureSurface[]): Set<string> {
+ * others. Each is named by its exact corner points, which no other shell can
+ * share: they would be welded. */
+function loosePieces(
+  surfaces: readonly IMiniatureSurface[],
+  { group, longShellsOnly }: ILooseRule,
+): Set<string> {
   const mesh = stripMesh(
-    surfaces.map((s) => ({ ...s, group: G.Upper })),
+    surfaces
+      .filter((s) => group === undefined || s.group === group)
+      .map((s) => ({ ...s, group: G.Upper })),
     G.Upper,
   );
   const { positions: p, indices } = mesh;
@@ -42,11 +56,18 @@ function loosePieces(surfaces: readonly IMiniatureSurface[]): Set<string> {
   const most = Math.max(...shells.map((s) => s.triangles.length));
   const held = new Set(
     shells
-      .filter((s) => s.triangles.length === most || span(s) > 0.3 * widest)
+      .filter(
+        (s) =>
+          span(s) > 0.3 * widest ||
+          (!longShellsOnly && s.triangles.length === most),
+      )
       .map((s) => s.id),
   );
   for (const id of held) {
-    for (const next of supports.neighbors(id)) held.add(next);
+    // Search trees cost far more than comparing boxes, so ask what touches
+    // this shell only while an unheld one reaches its box.
+    if (shells.some((o) => !held.has(o.id) && boxesMeet(o, shells[id])))
+      for (const next of supports.neighbors(id)) held.add(next);
     for (const other of shells)
       if (
         !held.has(other.id) &&
