@@ -160,7 +160,7 @@ export function applyClipAndCapCut(
   if (cut.clipBounds && cut.bounds) {
     return clipBoundedVolume(surfaces, cut, cut.bounds, clipPlane);
   }
-  // A plain plane that closes stays exactly as it always was. Where the print
+  // A plain plane that caps its whole outline stays as it always was. Where the print
   // itself has a hole, the repair can close one part and open a longer one.
   const plain = clipPlane(surfaces, cut);
   if (!plain.open) return plain;

@@ -75,21 +75,19 @@ const sameWay = (a: IRim, b: IRim): boolean =>
 
 /** Rims of `mesh` that `before` did not have. A cut can split one long edge
  * into pieces that still meet it, or shorten the rim of a hole that was
- * already there; neither opens a gap. So a rim counts only where too few
- * earlier rims run along it the same way, and new ones the other way: one for
- * each of its faces. Returns each gap by its two ends. */
+ * already there; neither opens a gap. So faces are counted along each stretch
+ * of a new rim, those running back against those running with it, and only
+ * more open faces than before make a gap. Returns each gap by its two ends. */
 export function newGaps(
   before: Mesh,
   mesh: Mesh,
   group: MechPartGroup,
 ): string[] {
-  const old = rims(before, group);
-  const fresh = [...rims(mesh, group)].filter(([key, rim]) => {
-    const prior = old.get(key);
-    return !prior || !sameWay(prior, rim) || prior.surplus < rim.surplus;
-  });
+  const [old, now] = [rims(before, group), rims(mesh, group)];
   const gaps: string[] = [];
-  for (const [key, rim] of fresh) {
+  for (const [key, rim] of now) {
+    const prior = old.get(key);
+    if (prior && sameWay(prior, rim) && prior.surplus >= rim.surplus) continue;
     const { from, to } = rim;
     const along = minus(to, from);
     const length = Math.hypot(...along);
@@ -102,29 +100,31 @@ export function newGaps(
           unit.map((n) => n * at(p)),
         ),
       ) < 0.004;
-    const covers = [
-      ...[...old].filter(([, other]) => sameWay(other, rim)),
-      ...fresh.filter(([, other]) => !sameWay(other, rim)),
-    ]
-      .filter(([, other]) => beside(other.from) && beside(other.to))
-      .map(([, other]) => {
-        const [start, end] = [at(other.from), at(other.to)];
-        return {
-          start: Math.min(start, end),
-          end: Math.max(start, end),
-          faces: other.surplus,
-        };
-      });
-    const stops = [0, length, ...covers.flatMap((c) => [c.start, c.end])]
+    const runs = (all: Map<string, IRim>) =>
+      [...all.values()]
+        .filter((other) => beside(other.from) && beside(other.to))
+        .map((other) => {
+          const [start, end] = [at(other.from), at(other.to)];
+          return {
+            start: Math.min(start, end),
+            end: Math.max(start, end),
+            faces: sameWay(other, rim) ? other.surplus : -other.surplus,
+          };
+        });
+    const [had, has] = [runs(old), runs(now)];
+    const openAt = (all: typeof has, x: number) =>
+      all
+        .filter(({ start, end }) => start <= x && x <= end)
+        .reduce((sum, { faces }) => sum + faces, 0);
+    const stops = [...had, ...has]
+      .flatMap(({ start, end }) => [start, end])
       .filter((x) => x >= 0 && x <= length)
       .sort((a, b) => a - b);
     let bare = 0;
     for (let i = 1; i < stops.length && bare <= 0.004; i++) {
       const middle = (stops[i - 1] + stops[i]) / 2;
-      const faces = covers
-        .filter(({ start, end }) => start <= middle && middle <= end)
-        .reduce((sum, cover) => sum + cover.faces, 0);
-      bare = faces < rim.surplus ? bare + stops[i] - stops[i - 1] : 0;
+      const opened = openAt(has, middle) > Math.max(0, openAt(had, middle));
+      bare = opened ? bare + stops[i] - stops[i - 1] : 0;
     }
     if (bare > 0.004) gaps.push(key);
   }

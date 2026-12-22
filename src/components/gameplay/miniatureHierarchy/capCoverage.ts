@@ -55,7 +55,8 @@ export function uncappedLength(
   const loose = segments(border, wanted);
   type Segment = (typeof open)[number];
   // A cap drops points on a straight line, and a repair shifts points by one
-  // rounding step. Such an edge still runs along its partner.
+  // rounding step. Such an edge still runs along its partner. Only its middle is
+  // looked at, so the length is a close estimate.
   const follows = (s: Segment, t: Segment) => {
     if (s.along[0] * t.along[0] + s.along[1] * t.along[1] <= 0) return false;
     const x = s.from[0] + s.along[0] / 2 - t.from[0];

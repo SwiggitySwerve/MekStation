@@ -35,6 +35,11 @@ const onAxis = (gaps: readonly string[]) =>
     gap.split('|').every((p) => /,0\.0000,0\.0000$/.test(p)),
   );
 const skin = (y: number): readonly [P, P, P] => [A, B, [1, y, 0]];
+/** The same skin in two pieces, so that its rims end elsewhere. */
+const halves: readonly (readonly [P, P, P])[] = [
+  [A, MIDDLE, [0.5, 2, 0]],
+  [MIDDLE, B, [1.5, 2, 0]],
+];
 const whole: readonly [P, P, P] = [B, A, [1, 0, 1]];
 const split: readonly (readonly [P, P, P])[] = [
   [B, MIDDLE, [1.5, 0, 1]],
@@ -60,6 +65,16 @@ it.each([
   expect(onAxis(newGaps([], doubled, G.Upper))).not.toEqual([]);
 });
 
+it('finds two skins that share one return when all are divided differently', () => {
+  const third: P = [0.5, 0, 0];
+  const back: readonly (readonly [P, P, P])[] = [
+    [B, third, [1.5, 0, 1]],
+    [third, A, [0.2, 0, 1]],
+  ];
+  const doubled = mesh(skin(1), ...halves, ...back);
+  expect(onAxis(newGaps([], doubled, G.Upper))).not.toEqual([]);
+});
+
 it('accepts two skins that are each closed in two pieces', () => {
   const closed = mesh(skin(1), skin(2), ...split, ...split);
   expect(onAxis(newGaps([], closed, G.Upper))).toEqual([]);
@@ -73,6 +88,9 @@ it('ignores a rim that was open before, also after a cut shortens it', () => {
 });
 
 it('finds a second skin left open along a rim that was already open', () => {
-  const gaps = newGaps(mesh(skin(1)), mesh(skin(1), skin(2)), G.Upper);
+  const before = mesh(skin(1));
+  const gaps = newGaps(before, mesh(skin(1), skin(2)), G.Upper);
   expect(onAxis(gaps)).toHaveLength(1);
+  const divided = newGaps(before, mesh(skin(1), ...halves), G.Upper);
+  expect(onAxis(divided)).toHaveLength(2);
 });

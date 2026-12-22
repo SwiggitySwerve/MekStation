@@ -484,6 +484,24 @@ it.each([0, 1])(
   },
 );
 
+// Without a box only an open outline is repaired. The shell beside the panel
+// needs that, and the panel must then get the same shared vertices.
+it.each([0, 1])(
+  'subdivides reversed contours in a repaired cut without a box (shear %s)',
+  (shear) => {
+    const beside = shiftedBack(2 ** -24).map((s) => ({
+      ...s,
+      positions: s.positions.map((v, i) => (i % 3 === 0 ? v - 4 : v)),
+    }));
+    const result = applyClipAndCapCut([foldedPanel(0, shear), ...beside], {
+      ...plainCut,
+      plane: { ...cut.plane, point: [0, 0, 0] },
+    });
+    assertClosedPlane(result.surfaces, 0);
+    expect(capArea(result.surfaces)).toBeCloseTo(3.625 + 4, 5);
+  },
+);
+
 it('keeps the area and separate edges of a narrow turn that does not retrace', () => {
   const gap = 1 / 256;
   const result = applyClipAndCapCut([foldedPanel(gap, 0)], {
