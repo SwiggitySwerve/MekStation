@@ -33,6 +33,7 @@ import {
   damage,
   drawnTriangles,
   mirrored,
+  sideShellsOnWaist,
   surface,
   type V,
 } from './catapult.test-support';
@@ -61,6 +62,13 @@ function cuts(wall: number, arm: number, knee = 4.5): ISectionCut[] {
     ];
   });
 }
+
+/** A hand-over whose planned cuts are also the ones that ship. */
+const over = (
+  body: readonly IMiniatureSurface[],
+  plan: readonly ISectionCut[],
+  label: string,
+) => handOver(body, plan, label, () => plan);
 
 const hull = box([-8, 8], [-2, 2], [14, 20]);
 const centre = {
@@ -172,21 +180,24 @@ it('refuses to judge a loss without any section cuts', () => {
   );
 });
 
-itWithModels(
-  'hands over the tops of every body on the list',
-  async () => {
-    for (const id of HAND_OVER_BODIES) {
-      // The same preparation the stock review runs for this body.
-      const { fit } = await exactStockFit(id);
-      for (const level of LEVELS) {
-        const { original, stock } = fit.levels[level];
-        const printed = new Set(shapes(original, G.Lower));
-        const legs = new Set(shapes(stock.surfaces, G.Lower));
-        const handed = shapes(original, G.Upper).some(
-          (s) => legs.has(s) && !printed.has(s),
-        );
-        expect({ id, level, handed }).toEqual({ id, level, handed: true });
-      }
+itWithModels.each([...HAND_OVER_BODIES])(
+  'hands over the tops of every body on the list: %s',
+  async (id) => {
+    // The same preparation the stock review runs for this body.
+    const { fit } = await exactStockFit(id);
+    for (const level of LEVELS) {
+      const { original, stock } = fit.levels[level];
+      const printed = new Set(shapes(original, G.Lower));
+      const legs = new Set(shapes(stock.surfaces, G.Lower));
+      const handed = shapes(original, G.Upper).some(
+        (s) => legs.has(s) && !printed.has(s),
+      );
+      expect({ level, handed }).toEqual({ level, handed: true });
+      const left = sideShellsOnWaist(
+        original,
+        stripMesh(stock.surfaces, G.Upper),
+      );
+      expect({ level, left: left.length }).toEqual({ level, left: 0 });
     }
   },
   240000,
@@ -198,7 +209,7 @@ describe('handing the hip tops to the legs', () => {
   it('slices the hip tops with the side torso until they are handed over', () => {
     const body = hips();
     expect(upperReach(lose(body, plan, S.RIGHT_TORSO).surfaces, 1)).toBe(4);
-    const moved = handOver(body, plan, 'test studio').body;
+    const moved = over(body, plan, 'test studio').body;
     const handed = surface(G.Lower, top(-1), top(1));
     expect(shapes(moved, G.Lower)).toEqual(
       [...shapes(body, G.Lower), ...shapes([handed])].sort(),
@@ -221,7 +232,7 @@ describe('handing the hip tops to the legs', () => {
   });
 
   it('keeps the drum and its top when the leg below it goes', () => {
-    const moved = handOver(hips(), plan, 'test studio').body;
+    const moved = over(hips(), plan, 'test studio').body;
     const { surfaces } = lose(moved, plan, S.RIGHT_THIGH);
     expect(shapes(surfaces)).toEqual(
       shapes(moved).filter(
@@ -238,7 +249,7 @@ describe('handing the hip tops to the legs', () => {
       [top(-1), top(1), onCasting(-1), onCasting(1), centre.plate, hull],
       [centre.pelvis, drum(-1), drum(1), casting(-1), casting(1)],
     );
-    const moved = handOver(body, cuts(4, 8, 7), 'test studio').body;
+    const moved = over(body, cuts(4, 8, 7), 'test studio').body;
     const { surfaces } = lose(moved, cuts(4, 8, 7), S.RIGHT_THIGH);
     const gone = shapes([surface(G.Lower, casting(1), onCasting(1))]);
     expect(shapes(surfaces)).toEqual(
@@ -271,21 +282,21 @@ describe('handing the hip tops to the legs', () => {
       ),
     );
     expect(() =>
-      handOver(hips([top(-1), moved, centre.plate, hull]), plan, 'test studio'),
+      over(hips([top(-1), moved, centre.plate, hull]), plan, 'test studio'),
     ).toThrow(/test studio right: .*rim/);
   });
 
   it('refuses a side with no hip top starting on the waist', () => {
     const fused = box([3, 5], [-1, 1], [10.5, 12]);
     expect(() =>
-      handOver(hips([top(-1), fused, centre.plate, hull]), plan, 'test board'),
+      over(hips([top(-1), fused, centre.plate, hull]), plan, 'test board'),
     ).toThrow(/test board right: no hip top/);
   });
 
   it('refuses to hand a centre casting to the legs', () => {
     const wide = box([-5, 5], [-1, 1], [10, 11]);
     expect(() =>
-      handOver(
+      over(
         hips([wide, hull], [drum(-1), drum(1), box([-1, 1], [-1, 1], [6, 10])]),
         plan,
         'test board',
@@ -365,9 +376,9 @@ describe('handing the hip tops to the legs', () => {
   });
 
   // Pieces beside the tops, starting a hundredth above the waist.
-  const beside = (y: readonly [number, number]) =>
+  const beside = (y: readonly [number, number], height = 12) =>
     BODY_SIDES.map(({ sign }) =>
-      box(mirrored(sign, [5.2, 5.8]), y, [10.01, 12]),
+      box(mirrored(sign, [5.2, 5.8]), y, [10.01, height]),
     );
 
   it('refuses a hip piece just off the waist that a torso would slice', () => {
@@ -378,14 +389,33 @@ describe('handing the hip tops to the legs', () => {
       centre.plate,
       hull,
     ]);
-    expect(() => handOver(body, cuts(4, 7), 'test studio')).toThrow(
+    expect(() => over(body, cuts(4, 7), 'test studio')).toThrow(
       /test studio left: .*hip piece/,
     );
   });
 
   it('lets a torso take a piece that sits in front of the hip tops', () => {
     const body = hips([top(-1), top(1), ...beside([3, 4]), centre.plate, hull]);
-    expect(() => handOver(body, cuts(4, 7), 'test studio')).not.toThrow();
+    expect(() => over(body, cuts(4, 7), 'test studio')).not.toThrow();
+  });
+
+  it.each([
+    ['wholly below the tops', 10.6],
+    ['mostly below the tops', 13],
+  ])('refuses a sliced hip piece that is %s', (_, height) => {
+    // The tops span z 10 to 12. A torso loss would slice these pieces.
+    const low = beside([-1, 1], height);
+    const body = hips([top(-1), top(1), ...low, centre.plate, hull]);
+    expect(() => over(body, cuts(4, 7), 'test studio')).toThrow(
+      /test studio left: .*hip piece/,
+    );
+  });
+
+  it('lets a torso take a piece that stands mostly above the hip tops', () => {
+    // Like the H2's rear plates: from just off the waist to far above the tops.
+    const tall = beside([-1, 1], 20);
+    const body = hips([top(-1), top(1), ...tall, centre.plate, hull]);
+    expect(() => over(body, cuts(4, 7), 'test studio')).not.toThrow();
   });
 
   /** Clips each thigh's legs outboard of x=4, which slices a top once it
@@ -405,7 +435,7 @@ describe('handing the hip tops to the legs', () => {
 
   it('refuses a leg cut that slices a hip top', () => {
     expect(() =>
-      handOver(hips([top(-1), top(1), hull]), slicing, 'test studio'),
+      over(hips([top(-1), top(1), hull]), slicing, 'test studio'),
     ).toThrow(/test studio left: .*hip top/);
   });
 
@@ -478,6 +508,37 @@ describe('handing the hip tops to the legs', () => {
     );
   });
 
+  it.each([
+    // In both, the casting vanishes when it is cut by itself. A far foot makes
+    // the whole body's tolerance wide enough to keep some of it.
+    ['two of its own faces', [[S.RIGHT_SHIN, 4.99984, 1, 4.5, 15]]],
+    [
+      'a band with none of its own faces',
+      [
+        [S.RIGHT_SHIN, 11, 1, 12.00016, 15],
+        [S.RIGHT_SHIN, 9, 1, 11.5, 15],
+        [S.RIGHT_FOOT, 10.25, -1, 0, 10.25],
+      ],
+    ],
+  ] as const)('refuses clips that leave %s of a hip casting', (_, clips) => {
+    const body = hips(undefined, [
+      ...[centre.pelvis, drum(-1), drum(1), leg(-1), leg(1)],
+      box([-20, -19], [-1, 1], [0, 2]),
+    ]);
+    const shipped = clips.map(
+      ([section, z, up, from, to]): ISectionCut => ({
+        section,
+        group: G.Lower,
+        mode: Mode.CLIP_AND_CAP,
+        plane: { point: [0, 0, z], normal: [0, 0, up] },
+        bounds: { lo: [2, -5, from], hi: [20, 5, to] },
+      }),
+    );
+    expect(() =>
+      handOver(body, plan, 'test studio', () => [...plan, ...shipped]),
+    ).toThrow(/test studio right: losing right-thigh .*hip top/);
+  });
+
   it('refuses a leg loss that shortens the casting under a whole top', () => {
     // The drum has a ring of corners at 9, so a cut at 8 misses its rim.
     const ringed = [
@@ -497,6 +558,18 @@ describe('handing the hip tops to the legs', () => {
         level(S.RIGHT_SHIN, 8, -1),
       ]),
     ).toThrow(/test studio right: losing right-thigh .*hip top/);
+  });
+
+  it('refuses a leg loss that slices a hip piece left on the torso', () => {
+    const piece = box([4.8, 5.8], [-1, 1], [10.01, 13]);
+    const body = hips([top(-1), top(1), piece, centre.plate, hull]);
+    const shipped = [
+      ...plan,
+      { ...level(S.RIGHT_SHIN, 12.5, 1), group: G.Upper },
+    ];
+    expect(() => handOver(body, plan, 'test studio', () => shipped)).toThrow(
+      /test studio right: losing right-thigh cuts a hip piece/,
+    );
   });
 
   it('refuses a loss that takes the only support of a hip piece', () => {
@@ -578,6 +651,60 @@ describe('handing the hip tops to the legs', () => {
     ).toThrow(/test studio left: .*hip top/);
   });
 
+  it('hands over a top that no arm or torso loss cuts', () => {
+    // Both walls stand outboard of the tops, as on the H2.
+    const body = hips();
+    const moved = over(body, cuts(6, 8), 'test studio').body;
+    expect(shapes(moved, G.Lower)).toEqual(
+      [
+        ...shapes(body, G.Lower),
+        ...shapes([surface(G.Lower, top(-1), top(1))]),
+      ].sort(),
+    );
+    expect(shapes(moved, G.Upper)).toEqual(
+      shapes([surface(G.Upper, centre.plate, hull)]),
+    );
+  });
+
+  it('refuses a body whose legs do not carry a side hip top', () => {
+    const casting = outboard(1, [2, 10]);
+    const second = outboard(1, [10, 11]);
+    const lower = [centre.pelvis, drum(-1), drum(1), casting];
+    const print = hips([top(-1), top(1), second, hull], lower);
+    const body = hips([second, hull], [...lower, top(-1), top(1)]);
+    const plan = cuts(8, 9);
+    expect(() => checkHipTops(print, body, plan, 'test studio')).toThrow(
+      /test studio right: a hip top is left on the torso/,
+    );
+  });
+
+  it('refuses a waist piece that barely crosses the centre', () => {
+    // Neither a pelvis piece, which straddles the centre, nor one side's top.
+    const lopsided = box([-0.2, 2.5], [2, 3], [10, 11]);
+    expect(() =>
+      over(hips([top(-1), top(1), lopsided, hull]), cuts(6, 8), 'test board'),
+    ).toThrow(/test board centre: cannot tell/);
+  });
+
+  it('names the body that has too many vertices to number', () => {
+    const count = 2 ** 17 + 1;
+    const many: IMiniatureSurface = {
+      ...surface(G.Lower),
+      positions: Float32Array.from({ length: 3 * count }, (_, i) =>
+        i % 3 ? 0 : 1 + i / 3,
+      ),
+      normals: new Float32Array(3 * count),
+      indices: Uint32Array.from({ length: count - (count % 3) + 3 }, (_, i) =>
+        Math.min(i, count - 1),
+      ),
+    };
+    const body = [...hips(), many];
+    const plan = cuts(4, 6);
+    expect(() => checkHipTops(body, body, plan, 'test studio')).toThrow(
+      /test studio: too many vertices/,
+    );
+  });
+
   // A hull whose roof is missing over one thin strip on the right wall.
   const slotted = [
     ...box([-8, 3.995], [-2, 2], [14, 20]).slice(0, 10),
@@ -591,7 +718,7 @@ describe('handing the hip tops to the legs', () => {
 
   it('refuses a hand-over that leaves a loss open', () => {
     expect(() =>
-      handOver(hips([top(-1), top(1), slotted]), plan, 'test studio'),
+      over(hips([top(-1), top(1), slotted]), plan, 'test studio'),
     ).toThrow(/test studio right-torso: \d+ open edges/);
   });
 
