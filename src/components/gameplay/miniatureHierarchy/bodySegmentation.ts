@@ -2,6 +2,7 @@
  * Pure, browser-safe (zero Node, zero Three.js) anatomical section
  * segmentation and cross-section capping on real artist miniature meshes.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 
@@ -21,7 +22,7 @@ import {
   type ISectionCutBounds,
 } from './hardpoints';
 import { planeFrame } from './planarClip';
-import { SECTION_TREE, SectionId } from './sectionHierarchy';
+import { SectionId } from './sectionHierarchy';
 
 export interface ISegmentationResult {
   readonly surfaces: readonly IMiniatureSurface[];
@@ -29,8 +30,9 @@ export interface ISegmentationResult {
   readonly capTriangles: number;
 }
 
+// The enum orders parents before their descendants across all body layouts.
 const SECTION_ORDER: ReadonlyMap<SectionId, number> = new Map(
-  SECTION_TREE.map((node, index) => [node.id, index]),
+  Object.values(SectionId).map((id, index) => [id, index]),
 );
 
 const clipCut = (

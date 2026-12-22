@@ -4,6 +4,7 @@ import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
  * Hardpoint table registry factory and canonical procedural hardpoint table
  * builder (derived from BIPED_LOCATIONS, isBipedLocation, and hasRearArmor).
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import {
@@ -62,6 +63,11 @@ export function createHardpointRegistry(
 
   for (const entry of tables) {
     const errors = hardpointTableErrors(entry);
+    // Offline measurements must never shadow a reviewed table, even if
+    // someone includes a candidate in the registry input by mistake.
+    const table = entry as IChassisHardpointTable;
+    if (!errors.length && table.source === ChassisSource.GALLERY_CANDIDATE)
+      errors.push('Gallery candidate is for offline review only');
     if (errors.length > 0) {
       const chassisId = extractChassisId(entry);
       const reason = errors.join('; ');
@@ -69,7 +75,6 @@ export function createHardpointRegistry(
       logger.warn(`Hardpoint table skipped: ${chassisId}`, { reason });
       continue;
     }
-    const table = entry as IChassisHardpointTable;
     valid.push(table);
     counts.set(table.chassisId, (counts.get(table.chassisId) ?? 0) + 1);
   }

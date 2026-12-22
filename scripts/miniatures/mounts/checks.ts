@@ -101,7 +101,9 @@ export function meshTree(mesh: readonly IMeshLike[]): INode {
 
 const ray = new Ray(),
   hit = new Vector3();
-function pierces(abc: IItem['pts'], other: IItem['pts']) {
+type Visitor = (point: Vector3) => boolean;
+
+function pierces(abc: IItem['pts'], other: IItem['pts'], visit: Visitor) {
   for (let i = 0; i < 3; i++) {
     ray.origin.copy(abc[i]);
     ray.direction.subVectors(abc[(i + 1) % 3], abc[i]);
@@ -109,31 +111,52 @@ function pierces(abc: IItem['pts'], other: IItem['pts']) {
     if (length < 1e-18) continue;
     if (
       ray.intersectTriangle(other[0], other[1], other[2], false, hit) &&
-      hit.distanceToSquared(ray.origin) <= length + 1e-12
+      hit.distanceToSquared(ray.origin) <= length + 1e-12 &&
+      visit(hit)
     )
       return true;
   }
   return false;
 }
 
-export function crosses(a: INode, b: INode): boolean {
+/** A true return from the visitor ends the search at the current hit. */
+function visitContacts(a: INode, b: INode, visit: Visitor): boolean {
   if (!a.box.intersectsBox(b.box)) return false;
-  if (!a.items) return crosses(a.l!, b) || crosses(a.r!, b);
-  if (!b.items) return crosses(a, b.l!) || crosses(a, b.r!);
+  if (!a.items)
+    return visitContacts(a.l!, b, visit) || visitContacts(a.r!, b, visit);
+  if (!b.items)
+    return visitContacts(a, b.l!, visit) || visitContacts(a, b.r!, visit);
   for (const x of a.items)
     for (const y of b.items)
       if (
         x.box.intersectsBox(y.box) &&
-        (pierces(x.pts, y.pts) || pierces(y.pts, x.pts))
+        (pierces(x.pts, y.pts, visit) || pierces(y.pts, x.pts, visit))
       )
         return true;
   return false;
 }
 
+const firstContact = () => true;
+
+export function crosses(a: INode, b: INode): boolean {
+  return visitContacts(a, b, firstContact);
+}
+
+/** All edge hits in both directions. Adjacent triangles can share a hit.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+export function contactPoints(a: INode, b: INode): Vector3[] {
+  const points: Vector3[] = [];
+  visitContacts(a, b, (point) => {
+    points.push(point.clone());
+    return false;
+  });
+  return points;
+}
+
 /** A per-prepared-level cache, so each tree is built once per level. */
-function cached<K, T>(
-  store: WeakMap<IPreparedLevel, Map<K, T>>,
-  prepared: IPreparedLevel,
+function cached<P extends object, K, T>(
+  store: WeakMap<P, Map<K, T>>,
+  prepared: P,
   key: K,
   make: () => T,
 ): T {
@@ -145,7 +168,12 @@ function cached<K, T>(
 
 const groupTrees = new WeakMap<IPreparedLevel, Map<MechPartGroup, INode>>();
 const supportTrees = new WeakMap<IPreparedLevel, Map<number, INode>>();
-const turnedTrees = new WeakMap<IPreparedLevel, Map<number, INode>>();
+type SweepBody = Pick<IPreparedLevel, 'base'>;
+interface ISweepPlacement {
+  readonly seat: Pick<IPlacedSeat['seat'], 'id' | 'parent'>;
+  readonly mesh: IPlacedSeat['mesh'];
+}
+const turnedTrees = new WeakMap<SweepBody, Map<number, INode>>();
 
 /** The simplified body surfaces of one pose group. */
 const groupTree = (prepared: IPreparedLevel, group: MechPartGroup) =>
@@ -229,8 +257,8 @@ export interface ISweptSeat {
  * through it once the torso turns. Upper seats move with the torso and are
  * not swept here. */
 export function sweptSeats(
-  prepared: IPreparedLevel,
-  placed: readonly IPlacedSeat[],
+  prepared: SweepBody,
+  placed: readonly ISweepPlacement[],
 ): ISweptSeat[] {
   const legs = placed
     .filter((p) => p.seat.parent === G.Lower)

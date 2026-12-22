@@ -3,6 +3,7 @@
 @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
 @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
 @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
+@spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
 
 ## Model files live outside git
 
@@ -29,7 +30,7 @@ The command reads the pack index, checks it against the pin and the manifests, a
 
 Pass flags after `--`, as in `npm run miniatures:fetch -- --bodies atlas-as7-d`. In PowerShell call `node --import tsx scripts/miniatures/fetch.ts --bodies atlas-as7-d` directly, because PowerShell drops the `--`.
 
-A missing model never breaks the game. The board draws the built-in model in its place. Tests that need model bytes are skipped until the files are fetched.
+When no authorized artist model can be loaded, the board uses a tactical token. Tests that need model bytes are skipped until the files are fetched. Set `MEKSTATION_REQUIRE_MODELS=1` to require those files for a local proof.
 
 ## Use the pack
 
@@ -37,14 +38,58 @@ Keep the contents of [public/miniatures](../../public/miniatures) together. The 
 
 - In Quick Game choose **Browse 3D models**. In the skirmish picker turn on **3D models only**. Add the actual stock design and choose its **Battle miniature**. Selecting a different print changes the appearance of copies of that design on this device.
 - In the [Miniature Workshop](../../src/pages/gameplay/miniatures.tsx) choose **3D models**. Search for a chassis or model code. **Compare current map** loads the board mesh alongside the studio mesh. The maker, terms and both downloads appear under the model.
-- **Automatic** prefers a maker model code match, then the reviewed default for that chassis and tonnage. **Fitted equipment** uses the construction renderer. An appearance has fixed hardware and supplies no weapons, firing arcs, battle value or damage data.
-- A game must disclose the unit and weapon roster before a print can appear. Missing or incompatible facts, custom equipment, hidden units and last-known contacts cannot authorize a print. An explicitly empty list matches only a stock profile with no combat weapons. See the [viewer boundary](../../src/components/gameplay/battleMiniatures/requests.ts).
+- **Automatic** prefers a maker model code match, then the reviewed default for that chassis and tonnage. An appearance supplies no weapons, firing arcs, battle value or damage data.
+- A game must disclose the unit and its weapon roster before a stock print can appear. Hidden units and last-known contacts cannot authorize a print. An explicitly empty list matches only a stock profile with no combat weapons. See the [viewer boundary](../../src/components/gameplay/battleMiniatures/requests.ts).
 
 ### Try the prepared weapon mounts
 
 In **Miniature Workshop → Weapon mounts**, choose a card to preview that appearance on the named stock design. The cards are paged; the search box finds one by chassis or model code. **Use in Battle** applies it on this device, and **Show Fitted Weapon Mounts** turns mounts on for every design that has one. **Compare original** shows the source sculpt and the trial at the same angle. **Compare current map** shows the board and studio versions. The choice also appears under **Battle miniature** in Quick Game and the skirmish picker. Choose **Automatic** to restore the normal gallery selection for that design.
 
-The [pilot](../../docs/audits/2026-12-17-arm-mount-pilot.md) covered three Panther, four Wasp and two Catapult configurations. The [installed manifest](../../public/miniature-mounts/manifest.json) lists every mount in the pack today. Each is a complete, preassembled model with the weapon or launcher face it replaces removed. There is no runtime attachment step. Keep the [trial pack](../../public/miniature-mounts) separate from the [artist gallery](../../public/miniatures). The client requests trial geometry only for a selected appearance. The board also requires the exact stock design and its full disclosed weapon list, including mount identity, location and facing. A partial or changed list uses the existing fitted or bare model.
+The [pilot](../../docs/audits/2026-12-17-arm-mount-pilot.md) covered three Panther, four Wasp and two Catapult configurations. The [installed manifest](../../public/miniature-mounts/manifest.json) lists the reviewed appearances. Pack 2 supplies complete stock models. The board requires the exact stock design and its disclosed weapon signature, including mount identity, location and facing. Live custom assembly needs a prepared bare body in the installed pack and a matching hardpoint table. A local candidate cannot supply either to the game.
+
+### Check a chassis for hot-swap
+
+Use an installed gallery and an empty output folder outside `public`. The [preparation command](prepareGallery.ts) reads local GLBs, manifests, recipes and canonical unit records. It never fetches prints, writes a model pack, changes the pin or approves a chassis.
+
+```sh
+npm run miniatures:prepare-gallery -- --out ../gallery-review --variants jenner-jr7-d,jenner-jr7-f,locust-lct-1v --workers 3 --views
+npm run miniatures:prepare-gallery -- --out ../gallery-review --variants jenner-jr7-d,jenner-jr7-f,locust-lct-1v --workers 3 --views --check
+```
+
+Use `--variants` for a fixed list of stock IDs. The command checks both full manifests, recipes and approvals first, then limits the loadouts and possible source prints to the selection. Include the design of each group's default print, or its Workshop reference ID when the print has no design label. A missing default, unknown ID, repeated option or duplicate stock ID stops the run. The command never silently adds another design.
+
+For whole Workshop groups, use `--bodies` with comma-separated reference IDs instead of `--variants`. Omitting both selectors processes every unprepared group. The batch command skips entire groups with reviewed mounts, including their other variants. For the classic roster, keep the exact selection in the [dated checklist](../../docs/audits/2026-12-20-classic-miniatures.md).
+
+Use one, two or three workers. The default is one. Each worker handles one chassis at a time. Results appear in gallery order even when a later chassis finishes first. Omit `--views` for a report without images. The second command repeats the measurements and compares the entire output byte for byte. It fails on missing, changed or extra files. A failed preparation returns a nonzero status. A measured fit with a warning stays visible in the report.
+
+Open `review.html` locally, keeping its `candidates` and `sheets` folders alongside it. Choose **Alignment problems** to see uncertain measurements or **Turned weapons** to find measured rotations of at least one degree. Search by chassis, variant, weapon, seat or issue. **Chassis link** reopens a selection.
+
+Use **Side by side** to keep the artist model visible. **A** flips between the artist and the selected stage. Use **Zoom** beside an individual weapon to compare the same spot on each image. **Whole unit** resets the crop and **Full sheet** shows both cameras at all five stages. The left and right arrow keys step through the filtered set. Switch between the front and three-quarter cameras and between studio and board detail. If armor hides a muzzle, inspect the mesh from another angle before judging the fit.
+
+- The image shows one identified stock fit or the indicated reference choice, a mixed custom build and the same build after left torso loss. The first two columns show the original print and the result of removal.
+- **Open JSON evidence** shows every tested variant, each detail level's attachment frames, section cuts, removal records and fit warnings. The stock table shows yaw, pitch and roll in degrees and size and depth in model units. Estimated directions and adjusted housings remain flagged.
+- `report.json` separates placement, removal, registration, custom assembly and damage. A clear stock fit can still have an old barrel embedded in the print. **Ready for visual review** additionally requires complete measurements for each depicted weapon on both meshes. Inspect the result for leftover parts, clipping and damage seams before considering any approval.
+
+Run `npm run miniatures:hardpoints -- --check` to compare the prepared tables with their recipe sources. The generator derives known multi-weapon and alternate bracket positions from reviewed assemblies. Unreviewed gallery measurements stay in the output folder.
+
+### Check a separate stock print
+
+The Catapult K2 and K3 have their own gun housings. The H2 carries several separate rocket racks and the K5 uses two large missile bays. Fitting those designs onto the reviewed C1 can pass a placement check while losing the original silhouette. The Scorpion SCP-10M print carries its LRM 10 as a roof rack owned by the left torso and its Heavy PPC as the right roof barrel. Use the [single-print command](reviewStock.ts) with one of `catapult-cplt-k2`, `catapult-cplt-k3`, `catapult-cplt-h2`, `catapult-cplt-k5` or `scorpion-scp-10m`. Give each run its own output folder.
+
+```sh
+npm run miniatures:review-stock -- --variant catapult-cplt-k2 --out ../k2-review
+npm run miniatures:review-stock -- --variant catapult-cplt-k2 --out ../k2-review --check
+```
+
+The two sheets compare the artist print, empty sockets, restored stock weapons, an arm swap and the same swap after left torso loss. The K5 probe puts an LRM-20 in the left bay and a large laser in the right. The SCP-10M probe puts an LRM-15 on the roof rack and a large laser on the barrel seat. The JSON in `candidates/` records each socket's origin, forward and up directions, dimensions, section owner, detached pieces, stock placements and surviving placements after each cut. The command rejects a missing recipe, a default substituted for a different design or an already approved stock variant. The game still uses the installed pack and its existing approvals.
+
+#### Read a fit
+
+Each seat has an origin, forward and up vectors and a scale in the [model frame](../../src/components/gameplay/miniatureHierarchy/frames.ts). Positive X goes right, Y forward and Z up. The report measures yaw relative to the intended front or rear, pitch above horizontal and roll around the firing axis. A vertical barrel has no independent yaw or roll. Width and height span the actual fitted mesh. Depth measures how far it projects from the contact plane along the seat. Keep a pilot or heel inside the backing when checking the visible reach.
+
+A launcher's face can slope even when its bores point straight ahead. Compare each opening with the corresponding opening on the print, including the corners behind lips or tabs. The stock insert uses the measured positions where available. A different rack may rearrange its tubes within the same housing. The [layout rules](../../src/components/gameplay/miniatureAssets/weapons/layout.ts) still govern prescribed rows and columns.
+
+An artist tool needs its own support and damage chain. A hand-held sword leaves with the hand. A wrist blade stays on its forearm if the hand is lost. A pair of claws or lances has two independently checked owners. A borrowed bracket is recorded only on the variant that needs it, with the donor identities, fitted transform, support, blade and loss evidence. The displayed carrier's removal count stays unchanged. A missing style, ambiguous source or unsupported grip remains visible in the report.
 
 ### What changes between variants
 

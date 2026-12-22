@@ -1,0 +1,79 @@
+/**
+ * Shared dimensions for the emitted launcher and its carrier clearance check.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
+import {
+  isArmLocation,
+  isLegLocation,
+} from '@/types/construction/mechConfigHelpers';
+
+import type { ModuleStyle } from './styles';
+
+import { HEEL_INSET, type IPodFace } from '../../miniatureHierarchy/hardpoints';
+import { BodyRegion } from './layout';
+import { profileLayout } from './podProfile';
+import { CELL_DEPTH } from './racks';
+
+type Layout = ReturnType<typeof profileLayout>;
+
+interface IPodCellGeometry {
+  readonly diameter: number;
+  readonly depthScale: number;
+  readonly grid: Layout['cells'];
+  readonly plate: Layout['plate'];
+  readonly measured: Layout['plate']['wells'];
+  readonly clearance: number;
+  readonly recess: number;
+}
+
+export function launcherRegion(location: MechLocation): BodyRegion {
+  return isArmLocation(location)
+    ? BodyRegion.Arm
+    : isLegLocation(location)
+      ? BodyRegion.Leg
+      : BodyRegion.Torso;
+}
+
+export function podCellGeometry(
+  pod: IPodFace,
+  coverDepth: number,
+  style: ModuleStyle,
+  region: BodyRegion,
+): IPodCellGeometry | undefined {
+  if (!pod.profile) return;
+  const { plate, cells: grid } = profileLayout(pod.profile, style, region);
+  if (!grid.length) return;
+  const measured =
+    plate.wells?.length === grid.length ? plate.wells : undefined;
+  const flat = !plate.ramp && !grid.some((well) => well.extension);
+  const span = grid[0].radius * 2;
+  const depthLimit = Math.min(span, coverDepth * 1.9);
+  // A shallow, flat insert may still span full-size printed bores. Shorten
+  // its sleeves along the axis while preserving the lip and support plane.
+  const diameter = measured && flat ? span : depthLimit;
+  const recessRatio = 0.4;
+  const nominal = depthLimit * recessRatio;
+  const sleeveDepth = diameter * recessRatio;
+  // Leave room behind the dark ends when the supporting cap is uneven.
+  const room = pod.front - HEEL_INSET;
+  const available =
+    flat && room > 0 && room < nominal
+      ? room * Math.max(0.5, room / nominal)
+      : nominal;
+  // Original mouths avoid the shield. A replacement grid can put a
+  // tube directly above it even when the entire front rim is clear.
+  const clearance =
+    !measured && plate.shieldClearance !== undefined
+      ? Math.min(available, plate.shieldClearance)
+      : available;
+  // The sleeve's heel extends behind its backing. Limit its entire
+  // length for a converging socket, including a matching stock bank.
+  const recess =
+    plate.maxSleeveDepth === undefined
+      ? clearance
+      : Math.min(clearance, (plate.maxSleeveDepth * recessRatio) / CELL_DEPTH);
+  const depthScale = Math.min(1, recess / sleeveDepth);
+  return { diameter, depthScale, grid, plate, measured, clearance, recess };
+}

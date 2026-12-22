@@ -30,9 +30,9 @@ function runnerSlot(raw: string): string | undefined {
   const mount = normalizeWeaponMountLocation(
     raw.replace(/([a-z])([A-Z])/g, '$1_$2'),
   );
-  return mount === undefined
-    ? undefined
-    : CATALOG_TO_RUNNER_LOC[mount.toUpperCase()];
+  return typeof mount === 'string'
+    ? CATALOG_TO_RUNNER_LOC[mount.toUpperCase()]
+    : undefined;
 }
 
 const QUAD_LEG_BY_RUNNER_SLOT: ReadonlyMap<string, QuadLegLocation> = new Map(

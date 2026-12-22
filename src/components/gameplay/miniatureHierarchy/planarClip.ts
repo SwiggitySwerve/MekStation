@@ -3,8 +3,13 @@
  * cancellation, loop tracing, and 2D ear-clipping cap triangulation.
  * Shared by runtime artist-mesh segmentation and offline trim capping.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { IContourOptions } from './clipEdgeSplits';
+
 import { cross, type FrameVec3 } from './frames';
+
+export { liveEdges, type ILiveEdges } from './clipEdgeSplits';
 
 export interface IPlaneFrame {
   readonly origin: FrameVec3;
@@ -14,12 +19,6 @@ export interface IPlaneFrame {
 }
 
 export type Uv2 = readonly [number, number];
-
-export interface ILiveEdges {
-  readonly edges: readonly (readonly [number, number])[];
-  readonly duplicate: number;
-  readonly cancelled: number;
-}
 
 function normalize3(v: FrameVec3): FrameVec3 {
   const len = Math.hypot(v[0], v[1], v[2]);
@@ -66,38 +65,6 @@ export function loopArea(
     s += ax * by - bx * ay;
   }
   return s / 2;
-}
-
-export function liveEdges(
-  boundary: readonly (readonly [number, number])[],
-): ILiveEdges {
-  const alive = new Map<string, number>();
-  let duplicate = 0;
-  let cancelled = 0;
-  const live: (readonly [number, number] | undefined)[] = [];
-  for (const [a, b] of boundary) {
-    if (a === b) continue;
-    const fwd = `${a}>${b}`;
-    if (alive.has(fwd)) {
-      duplicate++;
-      continue;
-    }
-    const rev = `${b}>${a}`;
-    const back = alive.get(rev);
-    if (back !== undefined) {
-      alive.delete(rev);
-      live[back] = undefined;
-      cancelled++;
-      continue;
-    }
-    alive.set(fwd, live.length);
-    live.push([a, b]);
-  }
-  return {
-    edges: live.filter((e): e is readonly [number, number] => e !== undefined),
-    duplicate,
-    cancelled,
-  };
 }
 
 /** Traces directed edges into closed vertex loops. When `strict` is false,
@@ -216,7 +183,11 @@ const pointInTri = (p: Uv2, a: Uv2, b: Uv2, c: Uv2) =>
   cross2d(b, c, p) >= -1e-10 &&
   cross2d(c, a, p) >= -1e-10;
 
-function pointInLoop(p: Uv2, loop: readonly number[], uv: (n: number) => Uv2) {
+export function pointInLoop(
+  p: Uv2,
+  loop: readonly number[],
+  uv: (n: number) => Uv2,
+): boolean {
   let hit = false;
   for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
     const [xi, yi] = uv(loop[i]);
@@ -390,11 +361,18 @@ function earClipSimple(
   return tris;
 }
 
+function sameRing(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  const start = b.indexOf(a[0]);
+  return start >= 0 && a.every((v, i) => v === b[(start + i) % b.length]);
+}
+
 /** Ear-clipping triangulation of 2D simple polygons (with optional clockwise
  * holes), returning CCW triples of vertex IDs from the supplied loops. */
 export function capLoops2D(
   loops: readonly (readonly number[])[],
   uv: (n: number) => Uv2,
+  options?: IContourOptions,
 ): readonly (readonly [number, number, number])[] {
   if (loops.length === 0) return [];
   const areas = loops.map((l) => (l.length >= 3 ? loopArea(l, uv) : 0));
@@ -412,6 +390,13 @@ export function capLoops2D(
     let parent = -1;
     const probe = uv(loops[i][0]);
     for (const o of outlines) {
+      // A through-hole can occur once on each of two overlapping layers.
+      // Assign each identical ring to its own enclosing outline.
+      if (
+        options?.preserveMultiplicity &&
+        holesByOutline.get(o)!.some((h) => sameRing(loops[h], loops[i]))
+      )
+        continue;
       if (
         pointInLoop(probe, loops[o], uv) &&
         (parent < 0 || areas[o] < areas[parent])

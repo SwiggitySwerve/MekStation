@@ -176,6 +176,13 @@
     ]
   },
   "wasp-wsp-1l": {
+    "slotClearances": [
+      {
+        "seat": "left-shin",
+        "style": "missile.srm.s1.r2",
+        "z": 0.2
+      }
+    ],
     "collarFronts": {
       "left-shin": 0.8,
       "custom-center-torso": 2.2,
@@ -256,14 +263,14 @@
         "section": "left-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [-2.8, 0, 35], "normal": [-1, 0, 0] },
+        "plane": { "point": [-2.8004, 0, 35], "normal": [-1, 0, 0] },
         "bounds": { "lo": [-17, -13, 23], "hi": [-2.6, 8, 44] }
       },
       {
         "section": "right-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [3.6, 0, 35], "normal": [1, 0, 0] },
+        "plane": { "point": [3.601, 0, 35], "normal": [1, 0, 0] },
         "bounds": { "lo": [3.4, -10, 27], "hi": [17, 8, 44] }
       },
       {
@@ -316,6 +323,20 @@
         "plane": { "point": [4.2, 0, 15], "normal": [1, 0, 0] }
       },
       {
+        "section": "left-thigh",
+        "group": "upper",
+        "mode": "remove-shells",
+        "plane": { "point": [-3.6, 0, 28.29], "normal": [-1, 0, 0] },
+        "bounds": { "lo": [-8.5, -4.5, 28.25], "hi": [-3.5, 1, 29.5] }
+      },
+      {
+        "section": "right-thigh",
+        "group": "upper",
+        "mode": "remove-shells",
+        "plane": { "point": [3.6, 0, 28.29], "normal": [1, 0, 0] },
+        "bounds": { "lo": [3.5, -4.5, 28.25], "hi": [8.5, 1, 29.5] }
+      },
+      {
         "section": "left-shin",
         "group": "lower",
         "mode": "remove-shells",
@@ -346,6 +367,13 @@
     ]
   },
   "catapult-cplt-c1": {
+    "podHeights": [
+      {
+        "seats": ["left-pod", "right-pod"],
+        "style": "missile.lrm.s3.r20",
+        "height": 6.37
+      }
+    ],
     "collarFronts": {
       "left-torso-laser": 5.1,
       "right-torso-laser": 5.1,
@@ -419,7 +447,8 @@
         "group": "upper",
         "mode": "clip-and-cap",
         "plane": { "point": [0, 12.5, 29], "normal": [0, 1, 0] },
-        "bounds": { "lo": [-5.5, 12, 23], "hi": [5.5, 21.5, 37.5] }
+        "bounds": { "lo": [-5.5, 12, 28.5], "hi": [5.5, 21.5, 37.5] },
+        "clipBounds": true
       },
       {
         "section": "left-torso",
@@ -460,6 +489,20 @@
         "plane": { "point": [6, 0, 12], "normal": [1, 0, 0] }
       },
       {
+        "section": "left-thigh",
+        "group": "upper",
+        "mode": "remove-shells",
+        "plane": { "point": [-6, 0, 22.22], "normal": [-1, 0, 0] },
+        "bounds": { "lo": [-13.5, -4.5, 22.2], "hi": [-6, 4.5, 22.8] }
+      },
+      {
+        "section": "right-thigh",
+        "group": "upper",
+        "mode": "remove-shells",
+        "plane": { "point": [6, 0, 22.22], "normal": [1, 0, 0] },
+        "bounds": { "lo": [6, -4.5, 22.2], "hi": [13.5, 4.5, 22.8] }
+      },
+      {
         "section": "left-shin",
         "group": "lower",
         "mode": "remove-shells",
@@ -485,7 +528,7 @@
         "group": "lower",
         "mode": "remove-shells",
         "plane": { "point": [10, 0, 5], "normal": [0, 0, -1] },
-        "bounds": { "lo": [4, -5, -0.5], "hi": [16, 10, 6.5] }
+        "bounds": { "lo": [4, -8.5, -0.5], "hi": [16, 13, 6.5] }
       }
     ]
   }

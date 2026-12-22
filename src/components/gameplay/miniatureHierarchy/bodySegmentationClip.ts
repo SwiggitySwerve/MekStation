@@ -1,6 +1,7 @@
 /**
  * Internal planar clip-and-cap pass for `bodySegmentation.ts`.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,
@@ -12,6 +13,14 @@ import type { FrameVec3 } from './frames';
 import type { ISectionCut, ISectionCutBounds } from './hardpoints';
 
 import {
+  clipBoundedVolume,
+  type IClipResult,
+  type IPlaneSplit,
+} from './boundedClip';
+import { boundedContours, type IContourSpan } from './boundedContours';
+import { pointKey, unitNormal } from './clipEdgeSplits';
+import { determinant } from './frames';
+import {
   capLoops2D,
   liveEdges,
   planeFrame,
@@ -20,8 +29,7 @@ import {
   type Uv2,
 } from './planarClip';
 
-export const pointKey = (x: number, y: number, z: number): string =>
-  `${Math.fround(x) || 0},${Math.fround(y) || 0},${Math.fround(z) || 0}`;
+export { pointKey };
 
 export const inBounds = (
   x: number,
@@ -47,18 +55,6 @@ export const signedDist = (
   (y - f.origin[1]) * f.normal[1] +
   (z - f.origin[2]) * f.normal[2];
 
-function unitNormal(
-  nx: number,
-  ny: number,
-  nz: number,
-  fb: FrameVec3,
-): FrameVec3 {
-  const len = Math.hypot(nx, ny, nz);
-  if (len > 1e-6 && Number.isFinite(len)) return [nx / len, ny / len, nz / len];
-  const fl = Math.hypot(fb[0], fb[1], fb[2]);
-  return fl > 1e-6 ? [fb[0] / fl, fb[1] / fl, fb[2] / fl] : [0, 0, 1];
-}
-
 function canonicalCutPoint(
   a: FrameVec3,
   da: number,
@@ -76,12 +72,30 @@ function canonicalCutPoint(
   ];
 }
 
+/** Keep an existing wall only on the side containing its solid. Without
+ * this test, removing the adjacent limb can leave a pair of coincident
+ * faces hanging in the space previously occupied by both limbs. */
+function ownsWall(
+  a: FrameVec3,
+  b: FrameVec3,
+  c: FrameVec3,
+  normal: FrameVec3,
+): boolean {
+  const edge = (p: FrameVec3): FrameVec3 => [
+    p[0] - a[0],
+    p[1] - a[1],
+    p[2] - a[2],
+  ];
+  return determinant([edge(b), edge(c), normal]) > 0;
+}
+
 function appendCapTriangles(
   out: IMiniatureSurface[],
   group: MechPartGroup,
   frame: IPlaneFrame,
   planePts: readonly FrameVec3[],
   tris: readonly (readonly [number, number, number])[],
+  separate = false,
 ): void {
   const nodeMap = new Map<number, number>();
   const pos: number[] = [];
@@ -99,9 +113,11 @@ function appendCapTriangles(
   };
   for (const [a, b, c] of tris) idx.push(capVert(a), capVert(b), capVert(c));
 
-  const existing = out.findIndex(
-    (s) => s.group === group && s.material === MechPartMaterial.Frame,
-  );
+  const existing = separate
+    ? -1
+    : out.findIndex(
+        (s) => s.group === group && s.material === MechPartMaterial.Frame,
+      );
   if (existing < 0) {
     out.push({
       group,
@@ -137,11 +153,18 @@ function appendCapTriangles(
 export function applyClipAndCapCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
-): {
-  readonly surfaces: IMiniatureSurface[];
-  readonly removedTriangles: number;
-  readonly capTriangles: number;
-} {
+): IClipResult {
+  if (cut.clipBounds && cut.bounds) {
+    return clipBoundedVolume(surfaces, cut, cut.bounds, clipPlane);
+  }
+  return clipPlane(surfaces, cut);
+}
+
+function clipPlane(
+  surfaces: readonly IMiniatureSurface[],
+  cut: ISectionCut,
+  split?: IPlaneSplit,
+) {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
   let largest = 1;
   for (const s of surfaces) {
@@ -154,6 +177,7 @@ export function applyClipAndCapCut(
 
   const planePtId = new Map<string, number>();
   const planePts: FrameVec3[] = [];
+  const spans: (IContourSpan | undefined)[] = [];
   const regPt = (p: FrameVec3) => {
     const k = pointKey(p[0], p[1], p[2]);
     let id = planePtId.get(k);
@@ -188,6 +212,10 @@ export function applyClipAndCapCut(
         frame,
       );
       dist[v] = Math.abs(d) <= tol ? 0 : d;
+    }
+    if (split?.skipCaps && s.indices.every((v) => dist[v] < 0)) {
+      out.push(s);
+      continue;
     }
 
     const pos: number[] = [];
@@ -237,9 +265,21 @@ export function applyClipAndCapCut(
       const hi = Math.max(ds[0], ds[1], ds[2]);
       const lo = Math.min(ds[0], ds[1], ds[2]);
 
-      if (hi <= 0) {
+      // Both sides need the rim of an earlier coplanar wall so that a
+      // subsequent section cut can continue the contour along it.
+      if (
+        hi <= 0 &&
+        (!split ||
+          lo < 0 ||
+          ownsWall(
+            readP(verts[0]),
+            readP(verts[1]),
+            readP(verts[2]),
+            frame.normal,
+          ))
+      ) {
         idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
-        if (lo < 0) {
+        if (lo < 0 || split?.caps) {
           for (let e = 0; e < 3; e++) {
             if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
               const pa = regPt(readP(verts[e]));
@@ -286,7 +326,10 @@ export function applyClipAndCapCut(
         if (da * db < 0) {
           const na = readN(a);
           const nb = readN(b);
-          const pCut = canonicalCutPoint(readP(a), da, readP(b), db);
+          const pa = readP(a),
+            pb = readP(b);
+          const pCut = canonicalCutPoint(pa, da, pb, db);
+          split?.onSplit?.(pa, pb, pCut);
           const t = da / (da - db);
           const nCut = unitNormal(
             na[0] + t * (nb[0] - na[0]),
@@ -298,6 +341,9 @@ export function applyClipAndCapCut(
           pos.push(...pCut);
           norm.push(...nCut);
           const nodeId = regPt(pCut);
+          if (split?.caps && !split.caps.has(s))
+            spans[nodeId] =
+              da < db ? { pa, pb, da, db } : { pa: pb, pb: pa, da: db, db: da };
           if (da < 0 && db > 0) exitNode = nodeId;
           else {
             enterNode = nodeId;
@@ -322,6 +368,7 @@ export function applyClipAndCapCut(
         normals: new Float32Array(norm),
         indices: new Uint32Array(idx),
       });
+      if (split?.caps?.has(s)) split.caps.add(out[out.length - 1]);
     }
   }
 
@@ -330,8 +377,11 @@ export function applyClipAndCapCut(
   }
 
   let capTriangles = 0;
-  if (boundary.length >= 3) {
-    const live = liveEdges(boundary);
+  if (boundary.length >= 3 && !split?.skipCaps) {
+    // Distinct closed artist shells can share a directed edge along part
+    // of the cut. Both loops need it. Opposite edges still cancel in pairs.
+    const contours = { preserveMultiplicity: Boolean(split?.caps) };
+    const live = liveEdges(boundary, contours);
     if (live.edges.length >= 3) {
       const [ox, oy, oz] = frame.origin;
       const [ux, uy, uz] = frame.u;
@@ -344,12 +394,30 @@ export function applyClipAndCapCut(
         ];
       };
       const tris = capLoops2D(
-        traceLoops(live.edges, uv, { strict: false }),
+        split?.snaps
+          ? boundedContours(
+              live.edges,
+              planePts,
+              uv,
+              split.snaps,
+              spans,
+              split.onContourSplit,
+            )
+          : traceLoops(live.edges, uv, { strict: false }),
         uv,
+        contours,
       );
       if (tris.length > 0) {
         capTriangles = tris.length;
-        appendCapTriangles(out, cut.group, frame, planePts, tris);
+        appendCapTriangles(
+          out,
+          cut.group,
+          frame,
+          planePts,
+          tris,
+          Boolean(split?.caps),
+        );
+        split?.caps?.add(out[out.length - 1]);
       }
     }
   }

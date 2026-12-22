@@ -1,0 +1,70 @@
+/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+
+import type { GalleryTable } from './refine';
+
+import { atlasDishCuts } from './atlasDishCuts';
+import { jennerArmCuts } from './jennerArmCuts';
+import { jumpArmCuts } from './jumpArmCuts';
+import { jumpLegCuts } from './jumpLegCuts';
+import { lightLegCuts } from './lightLegCuts';
+import { locustHipCuts } from './locustHipCuts';
+import { marauderJointCuts } from './marauderJointCuts';
+import { mediumArmCuts } from './mediumArmCuts';
+import { mediumLegCuts } from './mediumLegCuts';
+import { refinedHipCuts } from './refinedHipCuts';
+import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { waistTrimCuts } from './waistTrimCuts';
+import { warhammerLegCuts } from './warhammerLegCuts';
+import { warhammerShoulderCuts } from './warhammerShoulderCuts';
+import { whitworthLegCuts } from './whitworthLegCuts';
+
+interface IFinalLimbCuts {
+  readonly table: GalleryTable;
+  readonly sectionIssues: string[];
+  readonly adjustedCuts: readonly SectionId[];
+}
+
+/** Refine damage only after the final socket has been measured on the
+ * intact print. Recheck the complete cut set, including both arm and leg
+ * corrections on the same body, without changing an attachment frame. */
+export function finalizeLimbCuts(
+  table: GalleryTable,
+  surfaces: readonly IMiniatureSurface[],
+  sectionIssues: string[],
+  adjustedCuts: readonly SectionId[],
+  checkSections: (table: GalleryTable) => string[],
+): IFinalLimbCuts {
+  const original = table.sectionCuts;
+  if (!original?.length) return { table, sectionIssues, adjustedCuts };
+  let cuts = original;
+  for (const adjust of [
+    refinedHipCuts,
+    lightLegCuts,
+    locustHipCuts,
+    jumpLegCuts,
+    jumpArmCuts,
+    jennerArmCuts,
+    mediumLegCuts,
+    mediumArmCuts,
+    refinedShoulderCuts,
+    warhammerLegCuts,
+    marauderJointCuts,
+    whitworthLegCuts,
+    atlasDishCuts,
+    warhammerShoulderCuts,
+    waistTrimCuts,
+  ])
+    cuts = adjust(table.chassisId, surfaces, cuts);
+  if (cuts === original) return { table, sectionIssues, adjustedCuts };
+  const final = { ...table, sectionCuts: cuts };
+  const changed = new Set(adjustedCuts);
+  for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
+  for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);
+  return {
+    table: final,
+    sectionIssues: checkSections(final),
+    adjustedCuts: [...changed],
+  };
+}

@@ -3,6 +3,7 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 /**
  * Tests for real artist-mesh body section segmentation and cross-section capping.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import {
@@ -103,6 +104,37 @@ function totalTriangles(surfaces: readonly IMiniatureSurface[]): number {
 }
 
 describe('bodySegmentation', () => {
+  it.each([
+    [SectionId.FRONT_LEFT_THIGH, SectionId.FRONT_LEFT_SHIN],
+    [SectionId.CENTER_THIGH, SectionId.CENTER_SHIN],
+  ] as const)(
+    'always clips %s before its distal cut, regardless of input order',
+    (thigh, shin) => {
+      const body = [
+        makeBoxSurface(
+          MechPartGroup.Lower,
+          MechPartMaterial.Armor,
+          [-3, -3, 0],
+          [3, 3, 18],
+        ),
+      ];
+      const legCut = (section: SectionId, height: number): ISectionCut => ({
+        section,
+        group: MechPartGroup.Lower,
+        mode: SectionCutMode.CLIP_AND_CAP,
+        plane: { point: [0, 0, height], normal: [0, 0, -1] },
+      });
+      const parent = legCut(thigh, 13),
+        child = legCut(shin, 5);
+      const expected = segmentBodySurfaces(body, [thigh], [parent]);
+      expect(expected.capTriangles).toBeGreaterThan(0);
+      const actual = segmentBodySurfaces(body, [thigh, shin], [child, parent]);
+      expect(actual.removedTriangles).toBe(expected.removedTriangles);
+      expect(actual.capTriangles).toBe(expected.capTriangles);
+      expect(actual.surfaces).toEqual(expected.surfaces);
+    },
+  );
+
   it('returns the exact same surfaces reference when omitted is empty (intact 84/84 fast path)', () => {
     const input = [
       makeBoxSurface(

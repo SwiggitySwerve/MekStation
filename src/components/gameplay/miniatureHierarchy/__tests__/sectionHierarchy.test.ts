@@ -1,26 +1,34 @@
 /**
- * Tests for the canonical biped anatomical section hierarchy and omission resolver.
+ * Tests for the anatomical section hierarchy and omission resolver.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getLocationsForConfiguration } from '@/utils/mech/mechLocationRegistry';
 
 import {
   BIPED_LOCATION_SECTION,
   SECTION_TREE,
   SectionId,
   effectiveSection,
+  legChainsForConfiguration,
   omitSectionParts,
   omittedSectionsForLocations,
   resolveOmittedSections,
   sectionParent,
   sectionSubtree,
+  sectionTreeForConfiguration,
 } from '../sectionHierarchy';
 
 describe('sectionHierarchy', () => {
-  it('defines all 21 sections in canonical enum order with every parent preceding its children', () => {
-    const allIds = Object.values(SectionId);
+  it('keeps the 21 biped sections in order with every parent preceding its children', () => {
+    const allIds = Object.values(SectionId).slice(0, 21);
     expect(allIds).toHaveLength(21);
     expect(SECTION_TREE.map((n) => n.id)).toEqual(allIds);
+    expect(sectionTreeForConfiguration(MechConfiguration.BIPED)).toBe(
+      SECTION_TREE,
+    );
 
     const indexById = new Map(SECTION_TREE.map((n, i) => [n.id, i]));
     for (const node of SECTION_TREE) {
@@ -76,7 +84,9 @@ describe('sectionHierarchy', () => {
   });
 
   it('computes full subtrees in canonical order', () => {
-    expect(sectionSubtree(SectionId.PELVIS)).toEqual(Object.values(SectionId));
+    expect(sectionSubtree(SectionId.PELVIS)).toEqual(
+      SECTION_TREE.map((n) => n.id),
+    );
     expect(sectionSubtree(SectionId.HEAD)).toEqual([SectionId.HEAD]);
     expect(sectionSubtree(SectionId.LEFT_TORSO)).toEqual([
       SectionId.LEFT_TORSO,
@@ -217,13 +227,89 @@ describe('sectionHierarchy', () => {
     expect(effectiveSection(undefined, MechLocation.RIGHT_LEG)).toBe(
       SectionId.RIGHT_THIGH,
     );
-    // Non-biped locations yield undefined.
+    // A special leg resolves even when a different location hosts the seat.
     expect(
       effectiveSection(SectionId.LEFT_THIGH, MechLocation.FRONT_LEFT_LEG),
-    ).toBeUndefined();
+    ).toBe(SectionId.FRONT_LEFT_THIGH);
+    expect(effectiveSection(undefined, MechLocation.CENTER_LEG)).toBe(
+      SectionId.CENTER_THIGH,
+    );
+    expect(effectiveSection(undefined, MechLocation.LEFT_WING)).toBeUndefined();
+  });
+
+  it.each([
+    [MechConfiguration.BIPED, 2],
+    [MechConfiguration.TRIPOD, 3],
+    [MechConfiguration.QUAD, 4],
+    [MechConfiguration.QUADVEE, 4],
+  ] as const)(
+    'maps each %s leg to its own chain and keeps its siblings intact',
+    (config, count) => {
+      const tree = sectionTreeForConfiguration(config);
+      expect(new Set(tree.map((n) => n.location))).toEqual(
+        new Set(getLocationsForConfiguration(config)),
+      );
+      expect(new Set(tree.map((n) => n.id)).size).toBe(tree.length);
+      const legs = legChainsForConfiguration(config);
+      expect(legs).toHaveLength(count);
+      for (const { location, thigh, shin, foot } of legs) {
+        expect(effectiveSection(undefined, location)).toBe(thigh);
+        expect(sectionParent(shin)).toBe(thigh);
+        expect(sectionParent(foot)).toBe(shin);
+        expect(sectionSubtree(thigh)).toEqual([thigh, shin, foot]);
+        expect(resolveOmittedSections([foot, shin])).toEqual([shin, foot]);
+        expect(omittedSectionsForLocations([location], config)).toEqual([
+          thigh,
+          shin,
+          foot,
+        ]);
+        expect(effectiveSection(foot, location)).toBe(foot);
+      }
+    },
+  );
+
+  it.each([MechConfiguration.QUAD, MechConfiguration.QUADVEE])(
+    'maps %s runner slots without inventing arms',
+    (config) => {
+      // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, QuadMek.java:66-70,88-96,570-578.
+      expect(omittedSectionsForLocations(['left_torso_rear'], config)).toEqual([
+        SectionId.LEFT_TORSO,
+      ]);
+      expect(
+        omittedSectionsForLocations(
+          ['left_arm', 'front_left_leg', 'FLL'],
+          config,
+        ),
+      ).toEqual([
+        SectionId.FRONT_LEFT_THIGH,
+        SectionId.FRONT_LEFT_SHIN,
+        SectionId.FRONT_LEFT_FOOT,
+      ]);
+      expect(omittedSectionsForLocations(['right_leg'], config)).toEqual([
+        SectionId.REAR_RIGHT_THIGH,
+        SectionId.REAR_RIGHT_SHIN,
+        SectionId.REAR_RIGHT_FOOT,
+      ]);
+      expect(
+        omittedSectionsForLocations(
+          ['center_leg', 'center_torso', 'constructor'],
+          config,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('keeps tripod center leg damage separate from torso and arm damage', () => {
     expect(
-      effectiveSection(undefined, MechLocation.CENTER_LEG),
-    ).toBeUndefined();
+      omittedSectionsForLocations(['center_leg'], MechConfiguration.TRIPOD),
+    ).toEqual([
+      SectionId.CENTER_THIGH,
+      SectionId.CENTER_SHIN,
+      SectionId.CENTER_FOOT,
+    ]);
+    expect(
+      omittedSectionsForLocations(['left_torso'], MechConfiguration.TRIPOD),
+    ).toEqual(omittedSectionsForLocations(['left_torso']));
   });
 
   it('filters parts by omitted sections and preserves reference identity when nothing is removed', () => {

@@ -3,220 +3,92 @@
  * predicate unifying procedural recipes and prepared mount bodies.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import {
-  MechPartGroup,
-  type MechPartMaterial,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { isBipedLocation } from '@/types/construction/MechConfigTypes';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { isUntwistedLegWeaponLocation } from '@/utils/gameplay/weaponMountFiringArc';
+import { getLocationsForConfiguration } from '@/utils/mech/mechLocationRegistry';
 
-import type { FrameVec3, IFrame, ISectionJoint } from './frames';
-
+import { isLauncherStyle } from '../miniatureAssets/weapons/layout';
+import { isCabLaserLayout } from './cabLaserLayout';
 import {
-  isFiniteVec3,
+  GROUP_VALUES,
+  isSectionId,
+  validateSectionCuts,
+} from './hardpointCutRules';
+import {
   isRecord,
   validateFrame,
   validateSeatGeometry,
 } from './hardpointGeometry';
-import { SectionId, effectiveSection, sectionParent } from './sectionHierarchy';
+import {
+  isGalleryConfiguration,
+  gallerySeatGroup,
+  isFrontPanel,
+  isBareShoulder,
+  isCabLaserSeat,
+  fixedHullBore,
+  isWholeArmLauncherSeat,
+} from './hardpointSeatRules';
+import {
+  ChassisSource,
+  HardpointFacing,
+  HardpointAnchorKind,
+  SeatRole,
+  HEEL_INSET,
+  cutCapDepth,
+  type IHardpoint,
+  type IChassisHardpointTable,
+} from './hardpointTypes';
+import {
+  SectionId,
+  effectiveSection,
+  sectionParent,
+  sectionTreeForConfiguration,
+} from './sectionHierarchy';
+export {
+  ChassisSource,
+  HardpointFacing,
+  HardpointAnchorKind,
+  SeatRole,
+  SectionCutMode,
+  type ISectionCutPlane,
+  type ISectionCutBounds,
+  type ISectionCut,
+  type IEmptyCoverSpec,
+  needsEmptyCover,
+  HEEL_INSET,
+  type IPodFace,
+  cutCapDepth,
+  type IBarrelFit,
+  type ISeatSaddle,
+  type ISeatAnchor,
+  type IProceduralAnchor,
+  type HardpointAnchor,
+  type IHardpoint,
+  type ISeatHardpoint,
+  isPrimarySeat,
+  type IChassisHardpointTable,
+} from './hardpointTypes';
+export {
+  isGalleryConfiguration,
+  gallerySeatGroup,
+  isBareShoulder,
+  isCabLaserSeat,
+  isWholeArmLauncherSeat,
+} from './hardpointSeatRules';
+export { GalleryCutRole, galleryCutRole } from './hardpointCutRules';
 
-export enum ChassisSource {
-  PROCEDURAL_RECIPE = 'procedural-recipe',
-  PREPARED_BODY = 'prepared-body',
-}
-
-export enum HardpointFacing {
-  FRONT = 'front',
-  REAR = 'rear',
-}
-
-export enum HardpointAnchorKind {
-  SEAT = 'seat',
-  PROCEDURAL = 'procedural',
-}
-
-export enum SeatRole {
-  PRIMARY = 'primary',
-  ALTERNATE = 'alternate',
-  CLEAR_ONLY = 'clear-only',
-}
-
-export enum SectionCutMode {
-  REMOVE_SHELLS = 'remove-shells',
-  CLIP_AND_CAP = 'clip-and-cap',
-}
-
-export interface ISectionCutPlane {
-  readonly point: FrameVec3;
-  /** Points toward the geometry to remove (unit length in canonical data). */
-  readonly normal: FrameVec3;
-}
-
-export interface ISectionCutBounds {
-  readonly lo: FrameVec3;
-  readonly hi: FrameVec3;
-}
-
-export interface ISectionCut {
-  readonly section: SectionId;
-  readonly group: MechPartGroup;
-  readonly mode: SectionCutMode;
-  readonly plane: ISectionCutPlane;
-  readonly bounds?: ISectionCutBounds;
-}
-
-export interface IEmptyCoverSpec {
-  readonly width: number;
-  readonly height: number;
-  readonly depth: number;
-  readonly material?: MechPartMaterial;
-}
-
-/** Opening of an existing launcher housing, in the seat's own coordinates. */
-export interface IPodFace {
-  readonly width: number;
-  readonly height: number;
-  readonly front: number;
-}
-
-/** Bearing block of a side-mounted weapon, in seat coordinates. */
-export interface ISeatSaddle {
-  readonly center: FrameVec3;
-  readonly size: FrameVec3;
-}
-
-export interface ISeatAnchor {
-  readonly kind: HardpointAnchorKind.SEAT;
-  readonly seatId: string;
-  /** Reviewed rest frame in body units (contract.ts seat `rest`). */
-  readonly rest: IFrame;
-}
-
-export interface IProceduralAnchor {
-  readonly kind: HardpointAnchorKind.PROCEDURAL;
-}
-
-export type HardpointAnchor = ISeatAnchor | IProceduralAnchor;
-
-export interface IHardpoint {
-  /** Seat id, or `${locationSlug}/${facing}` for procedural hardpoints. */
-  readonly id: string;
-  readonly section: SectionId;
-  readonly location: MechLocation;
-  readonly facing: HardpointFacing;
-  readonly group: MechPartGroup;
-  readonly anchor: HardpointAnchor;
-  /** Seat `allowed` weapon keys (prepared bodies). */
-  readonly allowed?: readonly string[];
-  /** Defaults to `SeatRole.PRIMARY` when omitted. */
-  readonly role?: SeatRole;
-  /** True for reviewed seats authored in `bodyCuts.json` for custom hot-swap. */
-  readonly customOnly?: boolean;
-  /** Flush cover plate rendered when a stripped required seat is empty. */
-  readonly emptyCover?: IEmptyCoverSpec;
-  readonly podFace?: IPodFace;
-  readonly saddle?: ISeatSaddle;
-  /** Local Y of the armor or collar in front of a recessed plug. */
-  readonly collarFront?: number;
-}
-
-export interface ISeatHardpoint extends IHardpoint {
-  readonly anchor: ISeatAnchor;
-}
-
-export interface IChassisHardpointTable {
-  readonly version: 1;
-  /** Recipe referenceId, or prepared body recipe id. */
-  readonly chassisId: string;
-  readonly source: ChassisSource;
-  readonly configuration: MechConfiguration.BIPED;
-  /** Physically present sections, canonical order. */
-  readonly sections: readonly SectionId[];
-  /** Per-section rest joints; empty array when joints are not authored. */
-  readonly joints: readonly ISectionJoint[];
-  readonly hardpoints: readonly IHardpoint[];
-  /** Calibrated per-chassis anatomical section cuts on the real artist mesh. */
-  readonly sectionCuts?: readonly ISectionCut[];
-}
-
-const SECTION_VALUES: ReadonlySet<string> = new Set(Object.values(SectionId));
 const SOURCE_VALUES: ReadonlySet<string> = new Set(
   Object.values(ChassisSource),
 );
 const FACING_VALUES: ReadonlySet<string> = new Set(
   Object.values(HardpointFacing),
 );
-const GROUP_VALUES: ReadonlySet<string> = new Set(Object.values(MechPartGroup));
 const SEAT_ROLE_VALUES: ReadonlySet<string> = new Set(Object.values(SeatRole));
-const CUT_MODE_VALUES: ReadonlySet<string> = new Set(
-  Object.values(SectionCutMode),
-);
-
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
-}
-
-function isSectionId(value: unknown): value is SectionId {
-  return typeof value === 'string' && SECTION_VALUES.has(value);
-}
-
-function validateSectionCuts(cuts: unknown, errors: string[]): void {
-  if (!Array.isArray(cuts)) {
-    errors.push('sectionCuts must be an array');
-    return;
-  }
-  for (let i = 0; i < cuts.length; i++) {
-    const cut = cuts[i];
-    const where = `SectionCut[${i}]`;
-    if (!isRecord(cut)) {
-      errors.push(`${where}: must be an object`);
-      continue;
-    }
-    if (!isSectionId(cut.section)) {
-      errors.push(`${where}: unknown section ${String(cut.section)}`);
-    }
-    if (typeof cut.group !== 'string' || !GROUP_VALUES.has(cut.group)) {
-      errors.push(`${where}: invalid group ${String(cut.group)}`);
-    }
-    if (typeof cut.mode !== 'string' || !CUT_MODE_VALUES.has(cut.mode)) {
-      errors.push(`${where}: invalid mode ${String(cut.mode)}`);
-    }
-    if (!isRecord(cut.plane)) {
-      errors.push(`${where}: plane must be an object`);
-    } else {
-      if (!isFiniteVec3(cut.plane.point)) {
-        errors.push(`${where}: plane.point must be a finite Vec3`);
-      }
-      if (!isFiniteVec3(cut.plane.normal)) {
-        errors.push(`${where}: plane.normal must be a finite Vec3`);
-      } else {
-        const len = Math.hypot(
-          cut.plane.normal[0],
-          cut.plane.normal[1],
-          cut.plane.normal[2],
-        );
-        if (!(len > 0)) {
-          errors.push(`${where}: plane.normal must be non-zero`);
-        }
-      }
-    }
-    if (cut.bounds !== undefined) {
-      if (!isRecord(cut.bounds)) {
-        errors.push(`${where}: bounds must be an object`);
-      } else if (!isFiniteVec3(cut.bounds.lo) || !isFiniteVec3(cut.bounds.hi)) {
-        errors.push(`${where}: bounds.lo and bounds.hi must be finite Vec3`);
-      } else {
-        for (let k = 0; k < 3; k++) {
-          if (cut.bounds.lo[k] > cut.bounds.hi[k]) {
-            errors.push(`${where}: bounds.lo[${k}] exceeds bounds.hi[${k}]`);
-          }
-        }
-      }
-    }
-  }
 }
 
 export function hardpointTableErrors(value: unknown): string[] {
@@ -234,16 +106,36 @@ export function hardpointTableErrors(value: unknown): string[] {
   if (typeof value.source !== 'string' || !SOURCE_VALUES.has(value.source)) {
     errors.push('Invalid chassis source');
   }
-  if (value.configuration !== MechConfiguration.BIPED) {
-    errors.push('configuration must be Biped');
+  const candidate = value.source === ChassisSource.GALLERY_CANDIDATE;
+  const configuration = value.configuration;
+  const supported =
+    isGalleryConfiguration(configuration) &&
+    (candidate || configuration === MechConfiguration.BIPED);
+  if (!supported) {
+    errors.push(
+      candidate
+        ? 'Unsupported gallery configuration'
+        : 'configuration must be Biped',
+    );
   }
+  const rigid = candidate && value.rigid === true;
+  if (value.rigid !== undefined && !rigid) {
+    errors.push('Only gallery candidates may specify rigid: true');
+  }
+  const layout = supported ? configuration : MechConfiguration.BIPED;
+  const locations = getLocationsForConfiguration(layout);
+  const candidateCuts =
+    candidate && Array.isArray(value.sectionCuts) ? value.sectionCuts : [];
+  const anatomicalSections = new Set<string>(
+    sectionTreeForConfiguration(layout).map((node) => node.id),
+  );
+  const seenSections = new Set<string>();
 
   if (!Array.isArray(value.sections)) {
     errors.push('sections must be an array');
   } else {
-    const seenSections = new Set<string>();
     for (const s of value.sections) {
-      if (!isSectionId(s)) {
+      if (!isSectionId(s, anatomicalSections)) {
         errors.push(`Unknown section: ${String(s)}`);
       } else if (seenSections.has(s)) {
         errors.push(`Duplicate section: ${s}`);
@@ -253,6 +145,9 @@ export function hardpointTableErrors(value: unknown): string[] {
     }
   }
 
+  // A generated seat, cut or joint may only use sections physically present
+  // on this exact print. Legacy tables can describe alternate arm hardware.
+  const allowedSections = candidate ? seenSections : anatomicalSections;
   if (!Array.isArray(value.joints)) {
     errors.push('joints must be an array');
   } else {
@@ -264,14 +159,17 @@ export function hardpointTableErrors(value: unknown): string[] {
         errors.push(`${where}: must be an object`);
         continue;
       }
-      if (!isSectionId(joint.section)) {
+      if (!isSectionId(joint.section, allowedSections)) {
         errors.push(`${where}: unknown section ${String(joint.section)}`);
       } else if (seenJoints.has(joint.section)) {
         errors.push(`${where}: duplicate joint for section ${joint.section}`);
       } else {
         seenJoints.add(joint.section);
         const expectedParent = sectionParent(joint.section);
-        if (!isSectionId(joint.parent) || joint.parent !== expectedParent) {
+        if (
+          !isSectionId(joint.parent, allowedSections) ||
+          joint.parent !== expectedParent
+        ) {
           errors.push(
             `${where}: parent ${String(joint.parent)} disagrees with SECTION_TREE (expected ${String(expectedParent)})`,
           );
@@ -302,15 +200,23 @@ export function hardpointTableErrors(value: unknown): string[] {
       } else {
         seenIds.add(hp.id);
       }
-      if (!isSectionId(hp.section)) {
+      if (!isSectionId(hp.section, allowedSections)) {
         errors.push(`${where}: unknown section ${String(hp.section)}`);
       }
       const validLoc =
         typeof hp.location === 'string' &&
-        isBipedLocation(hp.location as MechLocation);
+        locations.includes(hp.location as MechLocation);
       if (!validLoc) {
         errors.push(
-          `${where}: non-biped or unknown location ${String(hp.location)}`,
+          `${where}: unknown location ${String(hp.location)} for ${layout}`,
+        );
+      } else if (
+        candidate &&
+        isSectionId(hp.section, allowedSections) &&
+        effectiveSection(hp.section, hp.location as MechLocation) !== hp.section
+      ) {
+        errors.push(
+          `${where}: section ${hp.section} does not belong to ${String(hp.location)}`,
         );
       }
       if (typeof hp.facing !== 'string' || !FACING_VALUES.has(hp.facing)) {
@@ -319,11 +225,14 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (typeof hp.group !== 'string' || !GROUP_VALUES.has(hp.group)) {
         errors.push(`${where}: invalid group ${String(hp.group)}`);
       } else if (validLoc) {
-        const expectedGroup = isUntwistedLegWeaponLocation(
-          hp.location as string,
-        )
+        const fixed =
+          candidate &&
+          !rigid &&
+          layout === MechConfiguration.QUAD &&
+          fixedHullBore(hp, candidateCuts);
+        const expectedGroup = fixed
           ? MechPartGroup.Lower
-          : MechPartGroup.Upper;
+          : gallerySeatGroup(hp.location as MechLocation, rigid, candidateCuts);
         if (hp.group !== expectedGroup) {
           errors.push(
             `${where}: location ${hp.location as string} requires group ${expectedGroup}, got ${hp.group}`,
@@ -333,10 +242,13 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (!isRecord(hp.anchor)) {
         errors.push(`${where}: anchor must be an object`);
       } else if (hp.anchor.kind === HardpointAnchorKind.PROCEDURAL) {
-        // valid procedural anchor
+        if (candidate)
+          errors.push(`${where}: gallery candidate requires a seat anchor`);
       } else if (hp.anchor.kind === HardpointAnchorKind.SEAT) {
         if (!isNonEmptyString(hp.anchor.seatId)) {
           errors.push(`${where}: seat anchor requires non-empty seatId`);
+        } else if (candidate && hp.anchor.seatId !== hp.id) {
+          errors.push(`${where}: seat anchor id differs from its hardpoint`);
         }
         validateFrame(hp.anchor.rest, `${where} seat`, errors);
       } else {
@@ -361,12 +273,120 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (hp.customOnly !== undefined && typeof hp.customOnly !== 'boolean') {
         errors.push(`${where}: customOnly must be a boolean`);
       }
-      validateSeatGeometry(hp, where, errors);
+      if (!candidate && hp.barrelFit !== undefined) {
+        errors.push(`${where}: barrelFit requires a gallery candidate`);
+      }
+      if (
+        isRecord(hp.podFace) &&
+        hp.podFace.cutCap !== undefined &&
+        (!candidate ||
+          hp.podFace.cutCap !== true ||
+          hp.podFace.profile !== undefined ||
+          !isRecord(hp.emptyCover) ||
+          hp.emptyCover.retainDoor !== undefined ||
+          hp.emptyCover.width !== hp.podFace.width ||
+          hp.emptyCover.height !== hp.podFace.height ||
+          typeof hp.podFace.front !== 'number' ||
+          typeof hp.emptyCover.depth !== 'number' ||
+          !(cutCapDepth(hp.podFace.front, hp.emptyCover.depth) > 0))
+      ) {
+        errors.push(
+          `${where}: cutCap requires a plain gallery plate with a matching backing behind the lip`,
+        );
+      }
+      if (
+        isRecord(hp.emptyCover) &&
+        hp.emptyCover.retainDoor !== undefined &&
+        (hp.emptyCover.retainDoor !== true ||
+          !candidate ||
+          configuration !== MechConfiguration.BIPED ||
+          !isFrontPanel(hp, candidateCuts) ||
+          !isRecord(hp.podFace) ||
+          hp.podFace.profile !== undefined ||
+          hp.podFace.width !== hp.emptyCover.width ||
+          hp.podFace.height !== hp.emptyCover.height ||
+          hp.podFace.front !== hp.collarFront)
+      ) {
+        errors.push(
+          `${where}: retainDoor requires a matching plain front panel on a gallery torso or detachable arm pod`,
+        );
+      }
+      if (
+        hp.launcherGrade !== undefined &&
+        (!candidate ||
+          typeof hp.launcherGrade !== 'number' ||
+          !(hp.launcherGrade > 0 && hp.launcherGrade <= 1) ||
+          !isBareShoulder(hp) ||
+          hp.weaponLayouts !== undefined)
+      ) {
+        errors.push(
+          `${where}: launcherGrade requires a bare front gallery shoulder and a slope in (0, 1]`,
+        );
+      }
+      const shoulder =
+        candidate &&
+        configuration === MechConfiguration.BIPED &&
+        hp.launcherGrade === undefined &&
+        isBareShoulder(hp);
+      if (hp.weaponLayouts !== undefined) {
+        const prepared =
+          value.source === ChassisSource.PREPARED_BODY && !hp.customOnly;
+        const wrist =
+          candidate &&
+          hp.customOnly === true &&
+          hp.allowed === undefined &&
+          hp.group === MechPartGroup.Upper &&
+          hp.facing === HardpointFacing.FRONT &&
+          (hp.section === SectionId.LEFT_FOREARM ||
+            hp.section === SectionId.RIGHT_FOREARM) &&
+          isRecord(hp.barrelFit);
+        const cab =
+          isCabLaserSeat(hp, configuration, rigid) &&
+          isCabLaserLayout(hp.weaponLayouts, HEEL_INSET);
+        const armRack =
+          isWholeArmLauncherSeat(value, hp) &&
+          Array.isArray(hp.weaponLayouts) &&
+          hp.weaponLayouts.every(
+            (l) =>
+              Array.isArray(l?.slots) &&
+              l.slots.length === 1 &&
+              isLauncherStyle(l.slots[0]?.style),
+          );
+        if (
+          (!prepared && !wrist && !armRack && !cab && !shoulder) ||
+          !isRecord(hp.anchor) ||
+          hp.anchor.kind !== HardpointAnchorKind.SEAT ||
+          (hp.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
+        )
+          errors.push(
+            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, a bare shoulder or a fitted quad cab bracket`,
+          );
+      }
+      if (
+        !candidate &&
+        isRecord(hp.podFace) &&
+        hp.podFace.profile !== undefined
+      ) {
+        errors.push(`${where}: launcher profiles require a gallery candidate`);
+      }
+      validateSeatGeometry(
+        hp,
+        where,
+        errors,
+        shoulder ? HEEL_INSET : undefined,
+      );
     }
   }
 
   if (value.sectionCuts !== undefined) {
-    validateSectionCuts(value.sectionCuts, errors);
+    validateSectionCuts(
+      value.sectionCuts,
+      errors,
+      allowedSections,
+      rigid,
+      candidate,
+      layout,
+    );
   }
 
   return errors;

@@ -1,0 +1,534 @@
+Chassis,Tons,Variant,Year,ID,Review,MTF,ModelRating,Peak
+Locust,20,LCT-1E,2811,locust-lct-1e,Gallery,data/mekfiles/meks/3039u/Locust LCT-1E.mtf:29,data/forcegenerator/3049.xml:7080 CC:6+,6
+Locust,20,LCT-1M,2571,locust-lct-1m,Gallery,data/mekfiles/meks/3039u/Locust LCT-1M.mtf:29,data/forcegenerator/2571.xml:2243 FS:8+,8
+Locust,20,LCT-1S,2567,locust-lct-1s,Gallery,data/mekfiles/meks/3039u/Locust LCT-1S.mtf:29,data/forcegenerator/2571.xml:2247 LA:8+,8
+Locust,20,LCT-1V,2499,locust-lct-1v,Gallery,data/mekfiles/meks/3039u/Locust LCT-1V.mtf:29,data/forcegenerator/2520.xml:1572 IS:8,8
+Locust,20,LCT-1Vb,2610,locust-lct-1vb,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 16/Locust LCT-1Vb.mtf:29,data/forcegenerator/2650.xml:2343 SL.R:8,8
+Locust,20,LCT-3D,3049,locust-lct-3d,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 16/Locust LCT-3D.mtf:29,data/forcegenerator/3060.xml:10199 FS:8,8
+Locust,20,LCT-3M,3050,locust-lct-3m,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 16/Locust LCT-3M.mtf:29,data/forcegenerator/3060.xml:10203 FWL:8,8
+Locust,20,LCT-3S,3049,locust-lct-3s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 16/Locust LCT-3S.mtf:29,data/forcegenerator/3060.xml:10207 LA:8,8
+Locust,20,LCT-3V,3004,locust-lct-3v,Gallery,data/mekfiles/meks/3039u/Locust LCT-3V.mtf:29,data/forcegenerator/3019.xml:5109 CS:6,6
+Locust,20,LCT-5M,3066,locust-lct-5m,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-5M.mtf:29,data/forcegenerator/3067.xml:12697 FWL:5,5
+Locust,20,LCT-5M2,3087,locust-lct-5m2,Gallery,data/mekfiles/meks/3145/NTNU RS/Locust LCT-5M2.mtf:29,data/forcegenerator/3131.xml:14734 MSC:6,6
+Locust,20,LCT-5M3,3088,locust-lct-5m3,Gallery,data/mekfiles/meks/3145/NTNU RS/Locust LCT-5M3.mtf:29,data/forcegenerator/3100.xml:13853 MSC:5,5
+Locust,20,LCT-5S,3073,locust-lct-5s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 16/Locust LCT-5S.mtf:29,data/forcegenerator/3075.xml:13426 FS:6,6
+Locust,20,LCT-5T,3070,locust-lct-5t,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-5T.mtf:29,data/forcegenerator/3082.xml:13042 TC:6,6
+Locust,20,LCT-5V,3068,locust-lct-5v,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-5V.mtf:29,data/forcegenerator/3085.xml:13172 RA.OA:5+,5
+Locust,20,LCT-5W,3076,locust-lct-5w,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-5W.mtf:29,data/forcegenerator/3078.xml:13822 WOB:6,6
+Locust,20,LCT-5W2,3079,locust-lct-5w2,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-5W2.mtf:29,data/forcegenerator/3100.xml:13868 ROS:6,6
+Locust,20,LCT-6M,3071,locust-lct-6m,Gallery,data/mekfiles/meks/3085u/Phoenix/Locust LCT-6M.mtf:29,data/forcegenerator/3082.xml:13054 DGM:5,5
+Wasp,20,WSP-1A,2471,wasp-wsp-1a,Approved,data/mekfiles/meks/3039u/Wasp WSP-1A.mtf:29,data/forcegenerator/2490.xml:2331 TH!A:8!B:6,8
+Wasp,20,WSP-1D,2823,wasp-wsp-1d,Approved,data/mekfiles/meks/3039u/Wasp WSP-1D.mtf:29,data/forcegenerator/2900.xml:7769 FS:7+,7
+Wasp,20,WSP-1K,2818,wasp-wsp-1k,Approved,data/mekfiles/meks/3039u/Wasp WSP-1K.mtf:29,data/forcegenerator/3028.xml:9091 FRR:5+,5
+Wasp,20,WSP-1L,2799,wasp-wsp-1l,Approved,data/mekfiles/meks/3039u/Wasp WSP-1L.mtf:29,data/forcegenerator/3028.xml:9095 SIC:6+,6
+Wasp,20,WSP-1S,3049,wasp-wsp-1s,Approved,data/mekfiles/meks/Rec Guides ilClan/Vol 4/Wasp WSP-1S.mtf:29,data/forcegenerator/3060.xml:17292 LA:8,8
+Wasp,20,WSP-1W,3009,wasp-wsp-1w,Approved,data/mekfiles/meks/3039u/Wasp WSP-1W.mtf:29,data/forcegenerator/3019.xml:8722 MERC.WD:6,6
+Wasp,20,WSP-3A,3082,wasp-wsp-3a,Approved,data/mekfiles/meks/3085u/Phoenix/Wasp WSP-3A.mtf:29,data/forcegenerator/3160.xml:25502 CHH:8,8
+Wasp,20,WSP-3K,3110,wasp-wsp-3k,Approved,data/mekfiles/meks/3145/NTNU RS/Wasp WSP-3K.mtf:29,data/forcegenerator/3145.xml:25957 DC:6,6
+Wasp,20,WSP-3M,3051,wasp-wsp-3m,Approved,data/mekfiles/meks/Rec Guides ilClan/Vol 4/Wasp WSP-3M.mtf:29,data/forcegenerator/3060.xml:17300 FWL:8,8
+Wasp,20,WSP-3P,3086,wasp-wsp-3p,Approved,data/mekfiles/meks/3145/NTNU RS/Wasp WSP-3P.mtf:29,data/forcegenerator/3131.xml:25767 FVC:6,6
+Wasp,20,WSP-3S,3067,wasp-wsp-3s,Approved,data/mekfiles/meks/3085u/Phoenix/Wasp WSP-3S.mtf:29,data/forcegenerator/3082.xml:22479 LA:6,6
+Wasp,20,WSP-3W,3050,wasp-wsp-3w,Approved,data/mekfiles/meks/Rec Guides ilClan/Vol 4/Wasp WSP-3W.mtf:29,data/forcegenerator/3055.xml:13027 MERC.WD:7+,7
+Wasp,20,WSP-4W,3065,wasp-wsp-4w,Approved,data/mekfiles/meks/Rec Guides ilClan/Vol 4/Wasp WSP-4W.mtf:29,data/forcegenerator/3078.xml:23846 MERC.WD:8,8
+Wasp,20,WSP-7MAF,3071,wasp-wsp-7maf,Approved,data/mekfiles/meks/3085u/Phoenix/Wasp WSP-7MAF.mtf:29,data/forcegenerator/3100.xml:24232 MOC:6,6
+Wasp,20,WSP-8T,3075,wasp-wsp-8t,Approved,data/mekfiles/meks/3085u/Phoenix/Wasp WSP-8T.mtf:29,data/forcegenerator/3100.xml:24236 TC:8,8
+Stinger,20,STG-3G,2581,stinger-stg-3g,Need art,data/mekfiles/meks/3039u/Stinger STG-3G.mtf:29,data/forcegenerator/3082.xml:20139 CGS:8,8
+Stinger,20,STG-3Gb,2720,stinger-stg-3gb,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 13/Stinger STG-3Gb.mtf:29,data/forcegenerator/2807.xml:5033 CLAN:8,8
+Stinger,20,STG-3P,3068,stinger-stg-3p,Need art,data/mekfiles/meks/3085u/Phoenix/Stinger STG-3P.mtf:29,data/forcegenerator/3082.xml:20147 CGB.FRR:8,8
+Stinger,20,STG-3R,2479,stinger-stg-3r,Need art,data/mekfiles/meks/3039u/Stinger STG-3R.mtf:29,data/forcegenerator/2490.xml:2127 FWL:8,8
+Stinger,20,STG-5M,3050,stinger-stg-5m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 13/Stinger STG-5M.mtf:29,data/forcegenerator/3060.xml:15574 FWL:8,8
+Stinger,20,STG-5T,3068,stinger-stg-5t,Need art,data/mekfiles/meks/3085u/Phoenix/Stinger STG-5T.mtf:29,data/forcegenerator/3100.xml:21556 MOC:6,6
+Stinger,20,STG-6L,3067,stinger-stg-6l,Need art,data/mekfiles/meks/3085u/Phoenix/Stinger STG-6L.mtf:29,data/forcegenerator/3082.xml:20175 CC:6,6
+Stinger,20,STG-6M,3097,stinger-stg-6m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 13/Stinger STG-6M.mtf:29,data/forcegenerator/3131.xml:22919 CC:6,6
+Stinger,20,STG-6R,3120,stinger-stg-6r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 13/Stinger STG-6R.mtf:29,data/forcegenerator/3150.xml:23005 MERC:6,6
+Stinger,20,STG-6S,3069,stinger-stg-6s,Need art,data/mekfiles/meks/3085u/Phoenix/Stinger STG-6S.mtf:29,data/forcegenerator/3100.xml:21573 LA:8,8
+Stinger,20,STG-7S,3077,stinger-stg-7s,Need art,data/mekfiles/meks/3085u/Phoenix/Stinger STG-7S.mtf:29,data/forcegenerator/3100.xml:21577 LA:6,6
+Commando,25,COM-1B,3015,commando-com-1b,Need art,data/mekfiles/meks/3050U/Commando COM-1B.mtf:29,data/forcegenerator/3019.xml:2074 LA:5,5
+Commando,25,COM-1D,2480,commando-com-1d,Need art,data/mekfiles/meks/3039u/Commando COM-1D.mtf:29,data/forcegenerator/2571.xml:777 TC!A:8,8
+Commando,25,COM-2D,2486,commando-com-2d,Need art,data/mekfiles/meks/3039u/Commando COM-2D.mtf:29,data/forcegenerator/2490.xml:474 LA!A:8,8
+Commando,25,COM-2Dr,3075,commando-com-2dr,Need art,data/mekfiles/meks/3085u/ONN/Commando COM-2Dr.mtf:29,data/forcegenerator/3082.xml:4726 LA:5,5
+Commando,25,COM-3A,3025,commando-com-3a,Need art,data/mekfiles/meks/3039u/Commando COM-3A.mtf:29,data/forcegenerator/3049.xml:2713 MERC:8,8
+Commando,25,COM-4H,3064,commando-com-4h,Need art,data/mekfiles/meks/3050U/Commando COM-4H.mtf:29,data/forcegenerator/3067.xml:4441 MH:10,10
+Commando,25,COM-5S,3050,commando-com-5s,Need art,data/mekfiles/meks/3050U/Commando COM-5S.mtf:29,data/forcegenerator/3055.xml:3106 LA:8+,8
+Commando,25,COM-7B,3068,commando-com-7b,Need art,data/mekfiles/meks/3050U/Commando COM-7B.mtf:29,data/forcegenerator/3075.xml:4831 WOB:10,10
+Commando,25,COM-7S,3064,commando-com-7s,Need art,data/mekfiles/meks/3050U/Commando COM-7S.mtf:29,data/forcegenerator/3075.xml:4835 WOB:8,8
+Commando,25,COM-7X,3018,commando-com-7x,Need art,data/mekfiles/meks/Shrapnel/Vol 16/Commando COM-7X.mtf:29,data/forcegenerator/3019.xml:2093 MERC:8,8
+Commando,25,COM-7Y,3022,commando-com-7y,Need art,data/mekfiles/meks/Shrapnel/Vol 16/Commando COM-7Y.mtf:29,data/forcegenerator/3028.xml:2185 MERC:8,8
+Commando,25,COM-7Y2 'Blazing Inferno',3025,commando-com-7y2-blazing-inferno,Need art,data/mekfiles/meks/Shrapnel/Vol 16/Commando COM-7Y2 'Blazing Inferno'.mtf:29,data/forcegenerator/3028.xml:2189 MERC:7,7
+Commando,25,COM-7Z,3051,commando-com-7z,Need art,data/mekfiles/meks/Shrapnel/Vol 16/Commando COM-7Z.mtf:29,data/forcegenerator/3049.xml:2730 FC:6,6
+Commando,25,COM-9S,3146,commando-com-9s,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 1/Commando COM-9S.mtf:29,data/forcegenerator/3150.xml:5387 LA:6,6
+Javelin,30,JVN-10A,2752,javelin-jvn-10a,Need art,data/mekfiles/meks/RS Succession Wars/Javelin JVN-10A.mtf:29,data/forcegenerator/3078.xml:12108 CGB.FRR:8,8
+Javelin,30,JVN-10F 'Fire Javelin',2819,javelin-jvn-10f-fire-javelin,Need art,data/mekfiles/meks/3039u/Javelin JVN-10F Fire Javelin.mtf:29,data/forcegenerator/2900.xml:4079 CS:8,8
+Javelin,30,JVN-10N,2751,javelin-jvn-10n,Need art,data/mekfiles/meks/3039u/Javelin JVN-10N.mtf:29,data/forcegenerator/2900.xml:4083 FS:9,9
+Javelin,30,JVN-10P,3049,javelin-jvn-10p,Need art,data/mekfiles/meks/3050U/Javelin JVN-10P.mtf:29,data/forcegenerator/3055.xml:6856 FS:6+,6
+Javelin,30,JVN-11D,3062,javelin-jvn-11d,Need art,data/mekfiles/meks/3050U/Javelin JVN-11D.mtf:29,data/forcegenerator/3075.xml:11797 FS:6,6
+Javelin,30,JVN-11F,3070,javelin-jvn-11f,Need art,data/mekfiles/meks/3050U/Javelin JVN-11F.mtf:29,data/forcegenerator/3085.xml:11569 FS:6,6
+Javelin,30,JVN-11P,3101,javelin-jvn-11p,Need art,data/mekfiles/meks/3145/NTNU RS/Javelin JVN-11P.mtf:29,data/forcegenerator/3131.xml:12941 FVC:6,6
+Spider,30,SDR-5D,2853,spider-sdr-5d,Need art,data/mekfiles/meks/3039u/Spider SDR-5D.mtf:29,data/forcegenerator/2855.xml:6164 FS:8,8
+Spider,30,SDR-5K,2850,spider-sdr-5k,Need art,data/mekfiles/meks/3039u/Spider SDR-5K.mtf:29,data/forcegenerator/2855.xml:6168 DC:8,8
+Spider,30,SDR-5V,2650,spider-sdr-5v,Need art,data/mekfiles/meks/3039u/Spider SDR-5V.mtf:29,data/forcegenerator/2650.xml:3720 FS:8,8
+Spider,30,SDR-7K,3067,spider-sdr-7k,Need art,data/mekfiles/meks/3050U/Spider SDR-7K.mtf:29,data/forcegenerator/3075.xml:20431 DC:5,5
+Spider,30,SDR-7KC,3070,spider-sdr-7kc,Need art,data/mekfiles/meks/3050U/Spider SDR-7KC.mtf:29,data/forcegenerator/3075.xml:20437 DC:5,5
+Spider,30,SDR-7M,3051,spider-sdr-7m,Need art,data/mekfiles/meks/3050U/Spider SDR-7M.mtf:29,data/forcegenerator/3060.xml:15365 CC:8,8
+Spider,30,SDR-8M,3060,spider-sdr-8m,Need art,data/mekfiles/meks/3050U/Spider SDR-8M.mtf:29,data/forcegenerator/3067.xml:19358 FWL:8,8
+Spider,30,SDR-8R,3084,spider-sdr-8r,Need art,data/mekfiles/meks/3085u/Cutting Edge/Spider SDR-8R.mtf:29,data/forcegenerator/3100.xml:21268 RD:8,8
+Spider,30,SDR-9M,3096,spider-sdr-9m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 19/Spider SDR-9M.mtf:29,data/forcegenerator/3100.xml:21277 RCM:6,6
+Spider,30,SDR-C,3054,spider-sdr-c,Need art,data/mekfiles/meks/3050U/Spider SDR-C.mtf:29,data/forcegenerator/3060.xml:15371 DC:6,6
+UrbanMech,30,UM-R60,2675,urbanmech-um-r60,Gallery,data/mekfiles/meks/3039u/UrbanMech UM-R60.mtf:29,data/forcegenerator/2700.xml:4785 CC:8,8
+UrbanMech,30,UM-R60L,2925,urbanmech-um-r60l,Gallery,data/mekfiles/meks/3039u/UrbanMech UM-R60L.mtf:29,data/forcegenerator/3028.xml:8796 SIC:8,8
+UrbanMech,30,UM-R63,3050,urbanmech-um-r63,Gallery,data/mekfiles/meks/3050U/UrbanMech UM-R63.mtf:29,data/forcegenerator/3060.xml:16797 CC:8,8
+UrbanMech,30,UM-R68,3065,urbanmech-um-r68,Gallery,data/mekfiles/meks/3050U/UrbanMech UM-R68.mtf:29,data/forcegenerator/3067.xml:21196 DC:6,6
+UrbanMech,30,UM-R69,3063,urbanmech-um-r69,Gallery,data/mekfiles/meks/3050U/Urbanmech UM-R69.mtf:29,data/forcegenerator/3078.xml:23085 CGB.FRR:8,8
+UrbanMech,30,UM-R70,3066,urbanmech-um-r70,Gallery,data/mekfiles/meks/3050U/UrbanMech UM-R70.mtf:29,data/forcegenerator/3067.xml:21204 FS.CMM:6,6
+UrbanMech,30,UM-R80,3076,urbanmech-um-r80,Gallery,data/mekfiles/meks/3085u/ONN/UrbanMech UM-R80.mtf:29,data/forcegenerator/3100.xml:23469 CC:6,6
+Valkyrie,30,VLK-QA,2787,valkyrie-vlk-qa,Need art,data/mekfiles/meks/3039u/Valkyrie VLK-QA.mtf:29,data/forcegenerator/2807.xml:5377 FS:8,8
+Valkyrie,30,VLK-QD,3049,valkyrie-vlk-qd,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 9/Valkyrie VLK-QD.mtf:29,data/forcegenerator/3060.xml:16832 FS:8,8
+Valkyrie,30,VLK-QD4,3085,valkyrie-vlk-qd4,Need art,data/mekfiles/meks/3085u/Phoenix/Valkyrie VLK-QD4.mtf:29,data/forcegenerator/3085.xml:22415 ROS:6,6
+Valkyrie,30,VLK-QD6,3102,valkyrie-vlk-qd6,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 9/Valkyrie VLK-QD6.mtf:29,data/forcegenerator/3145.xml:25219 FS:6,6
+Valkyrie,30,VLK-QD8,3102,valkyrie-vlk-qd8,Need art,data/mekfiles/meks/3145/NTNU RS/Valkyrie VLK-QD8.mtf:29,data/forcegenerator/3145.xml:25223 FS:6,6
+Valkyrie,30,VLK-QDD,3106,valkyrie-vlk-qdd,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 9/Valkyrie VLK-QDD.mtf:29,data/forcegenerator/3145.xml:25227 LA:6,6
+Valkyrie,30,VLK-QF,2967,valkyrie-vlk-qf,Need art,data/mekfiles/meks/3039u/Valkyrie VLK-QF.mtf:29,data/forcegenerator/3019.xml:8433 LA:8,8
+Valkyrie,30,VLK-QS5,3070,valkyrie-vlk-qs5,Need art,data/mekfiles/meks/3085u/Phoenix/Valkyrie VLK-QS5.mtf:29,data/forcegenerator/3100.xml:23573 CWIE:8,8
+Valkyrie,30,VLK-QT2,3081,valkyrie-vlk-qt2,Need art,data/mekfiles/meks/3085u/Phoenix/Valkyrie VLK-QT2.mtf:29,data/forcegenerator/3082.xml:21890 TC:8,8
+Valkyrie,30,VLK-QW5,3072,valkyrie-vlk-qw5,Need art,data/mekfiles/meks/3085u/Phoenix/Valkyrie VLK-QW5.mtf:29,data/forcegenerator/3075.xml:22493 WOB:8,8
+Firestarter,35,FS9-A,2550,firestarter-fs9-a,Need art,data/mekfiles/meks/3039u/Firestarter FS9-A.mtf:29,data/forcegenerator/2571.xml:1322 IS:8,8
+Firestarter,35,FS9-B,3070,firestarter-fs9-b,Need art,data/mekfiles/meks/3050U/Firestarter FS9-B.mtf:29,data/forcegenerator/3075.xml:8253 WOB:6,6
+Firestarter,35,FS9-C,3064,firestarter-fs9-c,Need art,data/mekfiles/meks/3050U/Firestarter FS9-C.mtf:29,data/forcegenerator/3067.xml:7748 CIR:7,7
+Firestarter,35,FS9-H,2703,firestarter-fs9-h,Need art,data/mekfiles/meks/3039u/Firestarter FS9-H.mtf:29,data/forcegenerator/2765.xml:1661 General:8,8
+Firestarter,35,FS9-S,3049,firestarter-fs9-s,Need art,data/mekfiles/meks/3050U/Firestarter FS9-S.mtf:29,data/forcegenerator/3049.xml:4297 CS:8+,8
+Firestarter,35,FS9-S1,3049,firestarter-fs9-s1,Need art,data/mekfiles/meks/3050U/Firestarter FS9-S1.mtf:29,data/forcegenerator/3049.xml:4301 CS:8+,8
+Firestarter,35,FS9-S2,3075,firestarter-fs9-s2,Need art,data/mekfiles/meks/3050U/Firestarter FS9-S2.mtf:29,data/forcegenerator/3100.xml:8442 LA:7,7
+Firestarter,35,FS9-S3,3075,firestarter-fs9-s3,Need art,data/mekfiles/meks/3050U/Firestarter FS9-S3.mtf:29,data/forcegenerator/3100.xml:8446 LA:6,6
+Jenner,35,JR7-C,3050,jenner-jr7-c,Gallery,data/mekfiles/meks/3050U/Jenner JR7-C.mtf:29,data/forcegenerator/3060.xml:9039 DC:8,8
+Jenner,35,JR7-C2,3071,jenner-jr7-c2,Gallery,data/mekfiles/meks/3050U/Jenner JR7-C2.mtf:29,data/forcegenerator/3100.xml:12200 DC:8,8
+Jenner,35,JR7-C3,3068,jenner-jr7-c3,Gallery,data/mekfiles/meks/3050U/Jenner JR7-C3.mtf:29,data/forcegenerator/3100.xml:12204 DC:6,6
+Jenner,35,JR7-D,2785,jenner-jr7-d,Gallery,data/mekfiles/meks/3039u/Jenner JR7-D.mtf:29,data/forcegenerator/2807.xml:2879 General:8,8
+Jenner,35,JR7-F,2784,jenner-jr7-f,Gallery,data/mekfiles/meks/3039u/Jenner JR7-F.mtf:29,data/forcegenerator/3049.xml:6249 SIC:6,6
+Jenner,35,JR7-K,3047,jenner-jr7-k,Gallery,data/mekfiles/meks/3050U/Jenner JR7-K.mtf:29,data/forcegenerator/3067.xml:11198 FRR:8,8
+Jenner,35,JR7-N,3120,jenner-jr7-n,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Jenner JR7-N.mtf:29,data/forcegenerator/3150.xml:13020 DC:7,7
+Ostscout,35,OTT-10CS,3071,ostscout-ott-10cs,Gallery,data/mekfiles/meks/3085u/Phoenix/Ostscout OTT-10CS.mtf:29,data/forcegenerator/3075.xml:17144 CS:6,6
+Ostscout,35,OTT-7J,2600,ostscout-ott-7j,Gallery,data/mekfiles/meks/3039u/Ostscout OTT-7J.mtf:29,data/forcegenerator/2650.xml:3238 General:8,8
+Ostscout,35,OTT-7Jb,2600,ostscout-ott-7jb,Gallery,data/mekfiles/meks/3075/Ostscout OTT-7Jb.mtf:29,data/forcegenerator/2650.xml:3242 SL.R:8,8
+Ostscout,35,OTT-7K,3049,ostscout-ott-7k,Gallery,data/mekfiles/meks/3085u/Phoenix/Ostscout OTT-7K.mtf:29,data/forcegenerator/3049.xml:9212 IS:8+,8
+Ostscout,35,OTT-8J,3145,ostscout-ott-8j,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 2/Ostscout OTT-8J.mtf:29,data/forcegenerator/3150.xml:18783 DC:8,8
+Ostscout,35,OTT-9CS,3064,ostscout-ott-9cs,Gallery,data/mekfiles/meks/3085u/Phoenix/Ostscout OTT-9CS.mtf:29,data/forcegenerator/3067.xml:16297 CS:5,5
+Ostscout,35,OTT-9S,3065,ostscout-ott-9s,Gallery,data/mekfiles/meks/3085u/Phoenix/Ostscout OTT-9S.mtf:29,data/forcegenerator/3100.xml:17686 LA:8,8
+Panther,35,PNT-10ALAG,3054,panther-pnt-10alag,Approved,data/mekfiles/meks/Force Manuals/Kurita/Panther PNT-10ALAG.mtf:29,data/forcegenerator/3049.xml:9308 DC.ALAG:5+,5
+Panther,35,PNT-10K,3051,panther-pnt-10k,Approved,data/mekfiles/meks/3050U/Panther PNT-10K.mtf:29,data/forcegenerator/3060.xml:13228 DC:9,9
+Panther,35,PNT-10K2,3074,panther-pnt-10k2,Approved,data/mekfiles/meks/3085u/Cutting Edge/Panther PNT-10K2.mtf:29,data/forcegenerator/3078.xml:17918 CSR:8,8
+Panther,35,PNT-10KA,3055,panther-pnt-10ka,Approved,data/mekfiles/meks/3050U/Panther PNT-10KA.mtf:29,data/forcegenerator/3055.xml:10212 BAN:7+,7
+Panther,35,PNT-12A,3064,panther-pnt-12a,Approved,data/mekfiles/meks/3050U/Panther PNT-12A.mtf:29,data/forcegenerator/3067.xml:16487 DC:6,6
+Panther,35,PNT-13K,3076,panther-pnt-13k,Approved,data/mekfiles/meks/3085u/Cutting Edge/Panther PNT-13K.mtf:29,data/forcegenerator/3078.xml:17938 CGB:8,8
+Panther,35,PNT-14S,3069,panther-pnt-14s,Approved,data/mekfiles/meks/3050U/Panther PNT-14S.mtf:29,data/forcegenerator/3075.xml:17403 WOB:8,8
+Panther,35,PNT-16K,3070,panther-pnt-16k,Approved,data/mekfiles/meks/3050U/Panther PNT-16K.mtf:29,data/forcegenerator/3075.xml:17407 DC:6,6
+Panther,35,PNT-8Z,2739,panther-pnt-8z,Approved,data/mekfiles/meks/3039u/Panther PNT-8Z.mtf:29,data/forcegenerator/2765.xml:3934 CC:8,8
+Panther,35,PNT-9ALAG,2950,panther-pnt-9alag,Approved,data/mekfiles/meks/Force Manuals/Kurita/Panther PNT-9ALAG.mtf:29,data/forcegenerator/2950.xml:6400 DC.ALAG:8,8
+Panther,35,PNT-9R,2759,panther-pnt-9r,Approved,data/mekfiles/meks/3039u/Panther PNT-9R.mtf:29,data/forcegenerator/2765.xml:3938 DC:8,8
+Panther,35,PNT-C,3051,panther-pnt-c,Approved,data/mekfiles/meks/3050U/Panther PNT-C.mtf:29,data/forcegenerator/3055.xml:10220 DC:6,6
+Assassin,40,ASN-21,2676,assassin-asn-21,Gallery,data/mekfiles/meks/3039u/Assassin ASN-21.mtf:29,data/forcegenerator/2700.xml:461 General:8,8
+Assassin,40,ASN-23,3050,assassin-asn-23,Gallery,data/mekfiles/meks/3050U/Assassin ASN-23.mtf:29,data/forcegenerator/3060.xml:1427 CC:6,6
+Cicada,40,CDA-2A,2740,cicada-cda-2a,Need art,data/mekfiles/meks/3039u/Cicada CDA-2A.mtf:29,data/forcegenerator/2765.xml:909 General:8,8
+Cicada,40,CDA-2B,2840,cicada-cda-2b,Need art,data/mekfiles/meks/3039u/Cicada CDA-2B.mtf:29,data/forcegenerator/2900.xml:1431 PIR:8,8
+Cicada,40,CDA-3F,3052,cicada-cda-3f,Need art,data/mekfiles/meks/3050U/Cicada CDA-3F.mtf:29,data/forcegenerator/3060.xml:3262 FWL:6,6
+Cicada,40,CDA-3G,3056,cicada-cda-3g,Need art,data/mekfiles/meks/3050U/Cicada CDA-3G.mtf:29,data/forcegenerator/3067.xml:3910 CC:6,6
+Cicada,40,CDA-3M,3049,cicada-cda-3m,Need art,data/mekfiles/meks/3050U/Cicada CDA-3M.mtf:29,data/forcegenerator/3060.xml:3270 FWL:8,8
+Cicada,40,CDA-3P,3070,cicada-cda-3p,Need art,data/mekfiles/meks/3050U/Cicada CDA-3P.mtf:29,data/forcegenerator/3085.xml:4264 FWL:8,8
+Clint,40,CLNT-1-2R,2607,clint-clnt-1-2r,Gallery,data/mekfiles/meks/3039u/Clint CLNT-1-2R.mtf:29,data/forcegenerator/2571.xml:718 TH:8,8
+Clint,40,CLNT-2-3T,2608,clint-clnt-2-3t,Gallery,data/mekfiles/meks/3039u/Clint CLNT-2-3T.mtf:29,data/forcegenerator/2650.xml:778 IS:8,8
+Clint,40,CLNT-2-3U,3050,clint-clnt-2-3u,Gallery,data/mekfiles/meks/3050U/Clint CLNT-2-3U.mtf:29,data/forcegenerator/3060.xml:3658 CC:8,8
+Clint,40,CLNT-2-3UL,3069,clint-clnt-2-3ul,Gallery,data/mekfiles/meks/3050U/Clint CLNT-2-3UL.mtf:29,data/forcegenerator/3075.xml:4715 CC:8,8
+Clint,40,CLNT-2-4T,2610,clint-clnt-2-4t,Gallery,data/mekfiles/meks/3039u/Clint CLNT-2-4T.mtf:29,data/forcegenerator/2900.xml:1876 CC:5,5
+Clint,40,CLNT-3-3T,3069,clint-clnt-3-3t,Gallery,data/mekfiles/meks/3050U/Clint CLNT-3-3T.mtf:29,data/forcegenerator/3075.xml:4721 TC:8,8
+Clint,40,CLNT-5U,3062,clint-clnt-5u,Gallery,data/mekfiles/meks/3050U/Clint CLNT-5U.mtf:29,data/forcegenerator/3067.xml:4351 LA:8,8
+Clint,40,CLNT-6S,3069,clint-clnt-6s,Gallery,data/mekfiles/meks/3050U/Clint CLNT-6S.mtf:29,data/forcegenerator/3075.xml:4728 LA:6,6
+Hermes II,40,HER-2S,2798,hermes-ii-her-2s,Gallery,data/mekfiles/meks/3039u/Hermes II HER-2S.mtf:29,data/forcegenerator/2807.xml:2675 FWL:8,8
+Hermes II,40,HER-4K 'Hermes III',3025,hermes-ii-her-4k-hermes-iii,Gallery,data/mekfiles/meks/3039u/Hermes II HER-4K Hermes III.mtf:29,data/forcegenerator/3028.xml:4343 FRR:8,8
+Hermes II,40,HER-5C,3062,hermes-ii-her-5c,Gallery,data/mekfiles/meks/3050U/Hermes II HER-5C.mtf:29,data/forcegenerator/3067.xml:10166 WOB:10,10
+Hermes II,40,HER-5S,3050,hermes-ii-her-5s,Gallery,data/mekfiles/meks/3050U/Hermes II HER-5S.mtf:29,data/forcegenerator/3055.xml:6288 WOB:8,8
+Hermes II,40,HER-5Sr,3074,hermes-ii-her-5sr,Gallery,data/mekfiles/meks/3085u/ONN/Hermes II HER-5Sr.mtf:29,data/forcegenerator/3082.xml:10525 RA.OA:8,8
+Hermes II,40,HER-6D,3062,hermes-ii-her-6d,Gallery,data/mekfiles/meks/3050U/Hermes II HER-6D.mtf:29,data/forcegenerator/3067.xml:10182 FS.DBG:10,10
+Vulcan,40,VL-2T,2777,vulcan-vl-2t,Need art,data/mekfiles/meks/3039u/Vulcan VL-2T.mtf:29,data/forcegenerator/2780.xml:5177 General:8,8
+Vulcan,40,VL-5T,2778,vulcan-vl-5t,Need art,data/mekfiles/meks/3039u/Vulcan VL-5T.mtf:29,data/forcegenerator/2900.xml:7682 FS:8,8
+Vulcan,40,VT-5M,3050,vulcan-vt-5m,Need art,data/mekfiles/meks/3050U/Vulcan VT-5M.mtf:29,data/forcegenerator/3060.xml:17121 FWL:8,8
+Vulcan,40,VT-5S,3050,vulcan-vt-5s,Need art,data/mekfiles/meks/3050U/Vulcan VT-5S.mtf:29,data/forcegenerator/3060.xml:17125 LA:8,8
+Vulcan,40,VT-5Sr,3075,vulcan-vt-5sr,Need art,data/mekfiles/meks/3085u/ONN/Vulcan VT-5Sr.mtf:29,data/forcegenerator/3100.xml:23937 CGB.FRR:8,8
+Vulcan,40,VT-6C,3070,vulcan-vt-6c,Need art,data/mekfiles/meks/3050U/Vulcan VT-6C.mtf:29,data/forcegenerator/3075.xml:22871 WOB:8,8
+Vulcan,40,VT-6M,3069,vulcan-vt-6m,Need art,data/mekfiles/meks/3050U/Vulcan VT-6M.mtf:29,data/forcegenerator/3075.xml:22875 WOB:6,6
+Whitworth,40,WTH-0,2754,whitworth-wth-0,Gallery,data/mekfiles/meks/3039u/Whitworth WTH-0.mtf:29,data/forcegenerator/2807.xml:5561 TC:6,6
+Whitworth,40,WTH-1,2689,whitworth-wth-1,Gallery,data/mekfiles/meks/3039u/Whitworth WTH-1.mtf:29,data/forcegenerator/2700.xml:4957 General:8,8
+Whitworth,40,WTH-1H,3066,whitworth-wth-1h,Gallery,data/mekfiles/meks/3050U/Whitworth WTH-1H.mtf:29,data/forcegenerator/3082.xml:22552 BAN:8,8
+Whitworth,40,WTH-1S,2610,whitworth-wth-1s,Gallery,data/mekfiles/meks/3039u/Whitworth WTH-1S.mtf:29,data/forcegenerator/2571.xml:3860 RWR:8,8
+Whitworth,40,WTH-2,3050,whitworth-wth-2,Gallery,data/mekfiles/meks/3050U/Whitworth WTH-2.mtf:29,data/forcegenerator/3060.xml:17363 CS:8,8
+Whitworth,40,WTH-3,3069,whitworth-wth-3,Gallery,data/mekfiles/meks/3050U/Whitworth WTH-3.mtf:29,data/forcegenerator/3131.xml:25874 FS.CMM:8,8
+Whitworth,40,WTH-K,3070,whitworth-wth-k,Gallery,data/mekfiles/meks/3050U/Whitworth WTH-K.mtf:29,data/forcegenerator/3100.xml:24312 DC:8,8
+Blackjack,45,BJ-1,2757,blackjack-bj-1,Need art,data/mekfiles/meks/3039u/Blackjack BJ-1.mtf:29,data/forcegenerator/2765.xml:686 General:8,8
+Blackjack,45,BJ-1DB,3023,blackjack-bj-1db,Need art,data/mekfiles/meks/3039u/Blackjack BJ-1DB.mtf:29,data/forcegenerator/3028.xml:1342 FC:5+,5
+Blackjack,45,BJ-1X,2756,blackjack-bj-1x,Need art,data/mekfiles/meks/3039u/Blackjack BJ-1X.mtf:29,data/forcegenerator/2900.xml:1112 FS!F:6,6
+Blackjack,45,BJ-2,3052,blackjack-bj-2,Need art,data/mekfiles/meks/3050U/Blackjack BJ-2.mtf:29,data/forcegenerator/3060.xml:2406 FS:8,8
+Blackjack,45,BJ-3,3042,blackjack-bj-3,Need art,data/mekfiles/meks/3050U/Blackjack BJ-3.mtf:29,data/forcegenerator/3082.xml:3058 RA.OA:8,8
+Blackjack,45,BJ-4,3067,blackjack-bj-4,Need art,data/mekfiles/meks/3050U/Blackjack BJ-4.mtf:29,data/forcegenerator/3085.xml:3109 FS:8,8
+Blackjack,45,BJ-5,3107,blackjack-bj-5,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 4/Blackjack BJ-5.mtf:29,data/forcegenerator/3145.xml:3439 FS:8,8
+Hatchetman,45,HCT-3F,3023,hatchetman-hct-3f,Need art,data/mekfiles/meks/3039u/Hatchetman HCT-3F.mtf:29,data/forcegenerator/3028.xml:4112 FS:8,8
+Hatchetman,45,HCT-5DD,3065,hatchetman-hct-5dd,Need art,data/mekfiles/meks/3050U/Hatchetman HCT-5DD.mtf:29,data/forcegenerator/3100.xml:10564 FS:8,8
+Hatchetman,45,HCT-5K,3075,hatchetman-hct-5k,Need art,data/mekfiles/meks/3050U/Hatchetman HCT-5K.mtf:29,data/forcegenerator/3075.xml:10288 DC:8,8
+Hatchetman,45,HCT-5S,3049,hatchetman-hct-5s,Need art,data/mekfiles/meks/3050U/Hatchetman HCT-5S.mtf:29,data/forcegenerator/3049.xml:5409 FRR:8,8
+Hatchetman,45,HCT-6D,3062,hatchetman-hct-6d,Need art,data/mekfiles/meks/3050U/Hatchetman HCT-6D.mtf:29,data/forcegenerator/3067.xml:9690 FS:6,6
+Hatchetman,45,HCT-6M,3084,hatchetman-hct-6m,Need art,data/mekfiles/meks/3085u/Cutting Edge/Hatchetman HCT-6M.mtf:29,data/forcegenerator/3085.xml:10062 DTA:8,8
+Hatchetman,45,HCT-6S,3064,hatchetman-hct-6s,Need art,data/mekfiles/meks/3050U/Hatchetman HCT-6S.mtf:29,data/forcegenerator/3100.xml:10580 LA:8,8
+Hatchetman,45,HCT-7S,3084,hatchetman-hct-7s,Need art,data/mekfiles/meks/3085u/Cutting Edge/Hatchetman HCT-7S.mtf:29,data/forcegenerator/3100.xml:10590 LA:8,8
+Phoenix Hawk,45,PXH-1,2568,phoenix-hawk-pxh-1,Need art,data/mekfiles/meks/3039u/Phoenix Hawk PXH-1.mtf:29,data/forcegenerator/2571.xml:3129 IS:8,8
+Phoenix Hawk,45,PXH-1D,2586,phoenix-hawk-pxh-1d,Need art,data/mekfiles/meks/3039u/Phoenix Hawk PXH-1D.mtf:29,data/forcegenerator/2900.xml:6169 FS!A:8!B:7!C:4,8
+Phoenix Hawk,45,PXH-1K,2603,phoenix-hawk-pxh-1k,Need art,data/mekfiles/meks/3039u/Phoenix Hawk PXH-1K.mtf:29,data/forcegenerator/2900.xml:6173 DC:8+,8
+Phoenix Hawk,45,PXH-1b 'Special',2760,phoenix-hawk-pxh-1b-special,Need art,data/mekfiles/meks/3075/Phoenix Hawk PXH-1b.mtf:29,data/forcegenerator/2807.xml:4414 CLAN:8,8
+Phoenix Hawk,45,PXH-2,2599,phoenix-hawk-pxh-2,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-2.mtf:29,data/forcegenerator/2650.xml:3334 SL.R:8,8
+Phoenix Hawk,45,PXH-2K,3050,phoenix-hawk-pxh-2k,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 11/Phoenix Hawk PXH-2K.mtf:29,data/forcegenerator/3049.xml:9516 DC!A:5!B:4!C:3!D:1,5
+Phoenix Hawk,45,PXH-3D,3048,phoenix-hawk-pxh-3d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 11/Phoenix Hawk PXH-3D.mtf:29,data/forcegenerator/3060.xml:13541 FS:8,8
+Phoenix Hawk,45,PXH-3K,3050,phoenix-hawk-pxh-3k,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 11/Phoenix Hawk PXH-3K.mtf:29,data/forcegenerator/3060.xml:13545 DC:8,8
+Phoenix Hawk,45,PXH-3M,3045,phoenix-hawk-pxh-3m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 11/Phoenix Hawk PXH-3M.mtf:29,data/forcegenerator/3060.xml:13549 FWL:8,8
+Phoenix Hawk,45,PXH-3PL,3067,phoenix-hawk-pxh-3pl,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-3PL.mtf:29,data/forcegenerator/3082.xml:17492 FS:6,6
+Phoenix Hawk,45,PXH-3S,3042,phoenix-hawk-pxh-3s,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 11/Phoenix Hawk PXH-3S.mtf:29,data/forcegenerator/3060.xml:13553 LA:8,8
+Phoenix Hawk,45,PXH-4L,3066,phoenix-hawk-pxh-4l,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-4L.mtf:29,data/forcegenerator/3100.xml:18433 CC:8,8
+Phoenix Hawk,45,PXH-4W,3079,phoenix-hawk-pxh-4w,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-4W.mtf:29,data/forcegenerator/3131.xml:19563 MOC:6,6
+Phoenix Hawk,45,PXH-5L,3069,phoenix-hawk-pxh-5l,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-5L.mtf:29,data/forcegenerator/3131.xml:19567 CC:6,6
+Phoenix Hawk,45,PXH-6D,3067,phoenix-hawk-pxh-6d,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-6D.mtf:29,data/forcegenerator/3100.xml:18445 FS:8,8
+Phoenix Hawk,45,PXH-7S,3067,phoenix-hawk-pxh-7s,Need art,data/mekfiles/meks/3085u/Phoenix/Phoenix Hawk PXH-7S.mtf:29,data/forcegenerator/3100.xml:18453 LA:8,8
+Vindicator,45,VND-1AA 'Avenging Angel',2863,vindicator-vnd-1aa-avenging-angel,Need art,data/mekfiles/meks/3039u/Vindicator VND-1AA Avenging Angel.mtf:29,data/forcegenerator/3028.xml:8879 FRR:8,8
+Vindicator,45,VND-1R,2826,vindicator-vnd-1r,Need art,data/mekfiles/meks/3039u/Vindicator VND-1R.mtf:29,data/forcegenerator/2900.xml:7612 CC:8,8
+Vindicator,45,VND-1SIC,3031,vindicator-vnd-1sic,Need art,data/mekfiles/meks/3039u/Vindicator VND-1SIC.mtf:29,data/forcegenerator/3039.xml:10132 SIC:8+,8
+Vindicator,45,VND-3L,3051,vindicator-vnd-3l,Need art,data/mekfiles/meks/3050U/Vindicator VND-3L.mtf:29,data/forcegenerator/3067.xml:21480 CC:9,9
+Vindicator,45,VND-3Lr,3077,vindicator-vnd-3lr,Need art,data/mekfiles/meks/3085u/ONN/Vindicator VND-3Lr.mtf:29,data/forcegenerator/3100.xml:23785 CC:6,6
+Vindicator,45,VND-4L,3063,vindicator-vnd-4l,Need art,data/mekfiles/meks/3050U/Vindicator VND-4L.mtf:29,data/forcegenerator/3085.xml:22650 CC:8,8
+Centurion,50,CN9-A,2801,centurion-cn9-a,Need CN9,data/mekfiles/meks/3039u/Centurion CN9-A.mtf:29,data/forcegenerator/2807.xml:879 General:8,8
+Centurion,50,CN9-AH,2874,centurion-cn9-ah,Need CN9,data/mekfiles/meks/3039u/Centurion CN9-AH.mtf:29,data/forcegenerator/3028.xml:1649 FRR:7+,7
+Centurion,50,CN9-AL,2915,centurion-cn9-al,Need CN9,data/mekfiles/meks/3039u/Centurion CN9-AL.mtf:29,data/forcegenerator/2950.xml:1439 LA:8-,8
+Centurion,50,CN9-D,3049,centurion-cn9-d,Need CN9,data/mekfiles/meks/3050U/Centurion CN9-D.mtf:29,data/forcegenerator/3055.xml:2374 FS:8+,8
+Centurion,50,CN9-D5,3062,centurion-cn9-d5,Need CN9,data/mekfiles/meks/3050U/Centurion CN9-D5.mtf:29,data/forcegenerator/3067.xml:3598 FS:5,5
+Centurion,50,CN9-H2 MilitiaMech,3100,centurion-cn9-h2-militiamech,Need CN9,data/mekfiles/meks/TRO Irregulars/Centurion CN9-H2 MilitiaMech.mtf:29,data/forcegenerator/3100.xml:4170 PIR:6-,6
+Centurion,50,CN9-H2H MilitiaMech,3100,centurion-cn9-h2h-militiamech,Need CN9,data/mekfiles/meks/TRO Irregulars/Centurion CN9-H2H MilitiaMech.mtf:29,data/forcegenerator/3131.xml:4594 PIR:6-,6
+Enforcer,50,ENF-4R,2777,enforcer-enf-4r,Need art,data/mekfiles/meks/3039u/Enforcer ENF-4R.mtf:29,data/forcegenerator/2780.xml:1417 FS:8,8
+Enforcer,50,ENF-5D,3050,enforcer-enf-5d,Need art,data/mekfiles/meks/3050U/Enforcer ENF-5D.mtf:29,data/forcegenerator/3060.xml:4769 FS:8,8
+Hunchback,50,HBK-4G,2572,hunchback-hbk-4g,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4G.mtf:29,data/forcegenerator/2650.xml:1945 General:8,8
+Hunchback,50,HBK-4H,2819,hunchback-hbk-4h,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4H.mtf:29,data/forcegenerator/2900.xml:3857 HL:8,8
+Hunchback,50,HBK-4J,2856,hunchback-hbk-4j,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4J.mtf:29,data/forcegenerator/2900.xml:3860 FWL:6,6
+Hunchback,50,HBK-4N,2920,hunchback-hbk-4n,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4N.mtf:29,data/forcegenerator/2950.xml:4061 FS:6,6
+Hunchback,50,HBK-4P,2937,hunchback-hbk-4p,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4P.mtf:29,data/forcegenerator/3049.xml:5852 CNC:8,8
+Hunchback,50,HBK-4SP,3025,hunchback-hbk-4sp,Need art,data/mekfiles/meks/3039u/Hunchback HBK-4SP.mtf:29,data/forcegenerator/3028.xml:4512 SIC:6+,6
+Hunchback,50,HBK-5H,3064,hunchback-hbk-5h,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5H.mtf:29,data/forcegenerator/3075.xml:11151 MH:6,6
+Hunchback,50,HBK-5M,3046,hunchback-hbk-5m,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5M.mtf:29,data/forcegenerator/3055.xml:6506 FWL:5+,5
+Hunchback,50,HBK-5N,3057,hunchback-hbk-5n,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5N.mtf:29,data/forcegenerator/3150.xml:12127 CWIE:8,8
+Hunchback,50,HBK-5P,3069,hunchback-hbk-5p,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5P.mtf:29,data/forcegenerator/3100.xml:11471 FWL:8,8
+Hunchback,50,HBK-5S,3058,hunchback-hbk-5s,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5S.mtf:29,data/forcegenerator/3067.xml:10522 LA:5,5
+Hunchback,50,HBK-5SS,3068,hunchback-hbk-5ss,Need art,data/mekfiles/meks/3050U/Hunchback HBK-5SS.mtf:29,data/forcegenerator/3100.xml:11477 LA:8,8
+Hunchback,50,HBK-6N,3059,hunchback-hbk-6n,Need art,data/mekfiles/meks/3050U/Hunchback HBK-6N.mtf:29,data/forcegenerator/3060.xml:8489 FWL:6,6
+Hunchback,50,HBK-6S,3063,hunchback-hbk-6s,Need art,data/mekfiles/meks/3050U/Hunchback HBK-6S.mtf:29,data/forcegenerator/3100.xml:11483 LA:8,8
+Hunchback,50,HBK-7R,3085,hunchback-hbk-7r,Need art,data/mekfiles/meks/ProtoTypes/Hunchback HBK-7R.mtf:29,data/forcegenerator/3131.xml:12196 ROS:8,8
+Trebuchet,50,TBT-3C,2780,trebuchet-tbt-3c,Need art,data/mekfiles/meks/3050U/Trebuchet TBT-3C.mtf:29,data/forcegenerator/2807.xml:5268 CDS:8,8
+Trebuchet,50,TBT-5N,2799,trebuchet-tbt-5n,Need art,data/mekfiles/meks/3039u/Trebuchet TBT-5N.mtf:29,data/forcegenerator/2807.xml:5272 MOC:8,8
+Trebuchet,50,TBT-5S,2864,trebuchet-tbt-5s,Need art,data/mekfiles/meks/3039u/Trebuchet TBT-5S.mtf:29,data/forcegenerator/2900.xml:7389 PIR:8,8
+Trebuchet,50,TBT-7M,3048,trebuchet-tbt-7m,Need art,data/mekfiles/meks/3050U/Trebuchet TBT-7M.mtf:29,data/forcegenerator/3055.xml:12383 FWL:6+,6
+Trebuchet,50,TBT-8B,3071,trebuchet-tbt-8b,Need art,data/mekfiles/meks/3050U/Trebuchet TBT-8B.mtf:29,data/forcegenerator/3100.xml:22936 MSC:6,6
+Trebuchet,50,TBT-9K,3059,trebuchet-tbt-9k,Need art,data/mekfiles/meks/3050U/Trebuchet TBT-9K.mtf:29,data/forcegenerator/3100.xml:22940 DC:8,8
+Dervish,55,DV-6M,2570,dervish-dv-6m,Gallery,data/mekfiles/meks/3039u/Dervish DV-6M.mtf:29,data/forcegenerator/2571.xml:946 FWL!A:8!B:8!C:1,8
+Dervish,55,DV-6Mr,3073,dervish-dv-6mr,Gallery,data/mekfiles/meks/3085u/ONN/Dervish DV-6Mr.mtf:29,data/forcegenerator/3082.xml:5743 RA.OA:8,8
+Dervish,55,DV-7D,3047,dervish-dv-7d,Gallery,data/mekfiles/meks/3050U/Dervish DV-7D.mtf:29,data/forcegenerator/3060.xml:4434 FS:8,8
+Dervish,55,DV-9D,3068,dervish-dv-9d,Gallery,data/mekfiles/meks/3050U/Dervish DV-9D.mtf:29,data/forcegenerator/3100.xml:6186 FS:8,8
+Griffin,55,GRF-1DS,3049,griffin-grf-1ds,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-1DS.mtf:29,data/forcegenerator/3060.xml:7386 FS:7,7
+Griffin,55,GRF-1N,2492,griffin-grf-1n,Need art,data/mekfiles/meks/3039u/Griffin GRF-1N.mtf:29,data/forcegenerator/2520.xml:1115 IS:8,8
+Griffin,55,GRF-1S,2857,griffin-grf-1s,Need art,data/mekfiles/meks/3039u/Griffin GRF-1S.mtf:29,data/forcegenerator/2900.xml:3376 LA:7,7
+Griffin,55,GRF-2N,2751,griffin-grf-2n,Need art,data/mekfiles/meks/Operation Klondike/Griffin GRF-2N.mtf:29,data/forcegenerator/2765.xml:2008 SL.R:8,8
+Griffin,55,GRF-3M,3049,griffin-grf-3m,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-3M.mtf:29,data/forcegenerator/3060.xml:7398 FWL:8,8
+Griffin,55,GRF-3N,3093,griffin-grf-3n,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 1/Griffin GRF-3N.mtf:29,data/forcegenerator/3131.xml:10683 IS:6,6
+Griffin,55,GRF-4N,3083,griffin-grf-4n,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-4N.mtf:29,data/forcegenerator/3131.xml:10686 TC:6,6
+Griffin,55,GRF-4R,3076,griffin-grf-4r,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-4R.mtf:29,data/forcegenerator/3078.xml:10037 CGB.FRR:8,8
+Griffin,55,GRF-5K,3071,griffin-grf-5k,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-5K.mtf:29,data/forcegenerator/3100.xml:10049 DC:8,8
+Griffin,55,GRF-5L,3070,griffin-grf-5l,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-5L.mtf:29,data/forcegenerator/3100.xml:10052 CC:6,6
+Griffin,55,GRF-5M,3066,griffin-grf-5m,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-5M.mtf:29,data/forcegenerator/3075.xml:9777 DTA:6,6
+Griffin,55,GRF-6CS,3067,griffin-grf-6cs,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-6CS.mtf:29,data/forcegenerator/3067.xml:9205 CS:5,5
+Griffin,55,GRF-6S,3066,griffin-grf-6s,Need art,data/mekfiles/meks/3085u/Phoenix/Griffin GRF-6S.mtf:29,data/forcegenerator/3100.xml:10058 LA:8,8
+Shadow Hawk,55,SHD-11CS,3068,shadow-hawk-shd-11cs,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-11CS.mtf:29,data/forcegenerator/3075.xml:19957 CS:6,6
+Shadow Hawk,55,SHD-12C,3079,shadow-hawk-shd-12c,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-12C.mtf:29,data/forcegenerator/3100.xml:20616 RD:8,8
+Shadow Hawk,55,SHD-2D,2796,shadow-hawk-shd-2d,Need art,data/mekfiles/meks/3039u/Shadow Hawk SHD-2D.mtf:29,data/forcegenerator/2823.xml:5390 FS:10,10
+Shadow Hawk,55,SHD-2D2,3049,shadow-hawk-shd-2d2,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-2D2.mtf:29,data/forcegenerator/3049.xml:10435 FS!A:8!B:3,8
+Shadow Hawk,55,SHD-2H,2550,shadow-hawk-shd-2h,Need art,data/mekfiles/meks/3039u/Shadow Hawk SHD-2H.mtf:29,data/forcegenerator/2571.xml:3400 CC!A:8!B:8!C:8,8
+Shadow Hawk,55,SHD-2Hb,2752,shadow-hawk-shd-2hb,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-2Hb.mtf:29,data/forcegenerator/2807.xml:4812 CLAN:8,8
+Shadow Hawk,55,SHD-2Ht,3052,shadow-hawk-shd-2ht,Need art,data/mekfiles/meks/Tukayyid/Shadow Hawk SHD-2Ht.mtf:29,data/forcegenerator/3055.xml:11415 CS:6,6
+Shadow Hawk,55,SHD-2K,2803,shadow-hawk-shd-2k,Need art,data/mekfiles/meks/3039u/Shadow Hawk SHD-2K.mtf:29,data/forcegenerator/2807.xml:4815 DC:9,9
+Shadow Hawk,55,SHD-3H,2752,shadow-hawk-shd-3h,Need art,data/mekfiles/meks/Shrapnel/Vol 14/Shadow Hawk SHD-3H.mtf:29,data/forcegenerator/2900.xml:6719 Periphery:6,6
+Shadow Hawk,55,SHD-3K,3075,shadow-hawk-shd-3k,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-3K.mtf:29,data/forcegenerator/3100.xml:20634 DC:8,8
+Shadow Hawk,55,SHD-4H,3101,shadow-hawk-shd-4h,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-4H.mtf:29,data/forcegenerator/3150.xml:22008 FR:8,8
+Shadow Hawk,55,SHD-5D,3066,shadow-hawk-shd-5d,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-5D.mtf:29,data/forcegenerator/3100.xml:20640 FS:8,8
+Shadow Hawk,55,SHD-5M,3048,shadow-hawk-shd-5m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-5M.mtf:29,data/forcegenerator/3060.xml:15001 FWL:8,8
+Shadow Hawk,55,SHD-5R,3087,shadow-hawk-shd-5r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-5R.mtf:29,data/forcegenerator/3131.xml:21963 IS:6,6
+Shadow Hawk,55,SHD-5S,3054,shadow-hawk-shd-5s,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-5S.mtf:29,data/forcegenerator/3058.xml:12280 MERC:6,6
+Shadow Hawk,55,SHD-7CS,3066,shadow-hawk-shd-7cs,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-7CS.mtf:29,data/forcegenerator/3067.xml:18907 CS:5,5
+Shadow Hawk,55,SHD-7H,3097,shadow-hawk-shd-7h,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 12/Shadow Hawk SHD-7H.mtf:29,data/forcegenerator/3131.xml:21973 IS:6,6
+Shadow Hawk,55,SHD-7M,3066,shadow-hawk-shd-7m,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-7M.mtf:29,data/forcegenerator/3100.xml:20656 DTA:8,8
+Shadow Hawk,55,SHD-9D,3070,shadow-hawk-shd-9d,Need art,data/mekfiles/meks/3085u/Phoenix/Shadow Hawk SHD-9D.mtf:29,data/forcegenerator/3100.xml:20663 FS:6,6
+Scorpion,55,SCP-10M,3080,scorpion-scp-10m,Gallery,data/mekfiles/meks/3085u/Phoenix/Scorpion SCP-10M.mtf:29,data/forcegenerator/3100.xml:20300 FWL:8,8
+Scorpion,55,SCP-12K,3071,scorpion-scp-12k,Gallery,data/mekfiles/meks/3085u/Phoenix/Scorpion SCP-12K.mtf:29,data/forcegenerator/3100.xml:20304 DC:6,6
+Scorpion,55,SCP-1N,2570,scorpion-scp-1n,Gallery,data/mekfiles/meks/3039u/Scorpion SCP-1N.mtf:29,data/forcegenerator/2571.xml:3377 IS:8,8
+Scorpion,55,SCP-1O,3049,scorpion-scp-1o,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 19/Scorpion SCP-1O.mtf:29,data/forcegenerator/3100.xml:20318 RA.OA!D:8,8
+Wolverine,55,WVR-10D,3143,wolverine-wvr-10d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-10D.mtf:29,data/forcegenerator/3150.xml:26107 FS:5,5
+Wolverine,55,WVR-10R,3115,wolverine-wvr-10r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-10R.mtf:29,data/forcegenerator/3131.xml:25997 ROS:5,5
+Wolverine,55,WVR-10V2,3143,wolverine-wvr-10v2,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-10V2.mtf:29,data/forcegenerator/3150.xml:26115 FS:5,5
+Wolverine,55,WVR-11M,3122,wolverine-wvr-11m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-11M.mtf:29,data/forcegenerator/3131.xml:26005 DA:6,6
+Wolverine,55,WVR-6D,2575,wolverine-wvr-6d,Need art,data/mekfiles/meks/3025 CCE/Medium/Wolverine WVR-6D.mtf:29,data/forcegenerator/2900.xml:7842 FS!A:8!B:7!C:3,8
+Wolverine,55,WVR-6K,2598,wolverine-wvr-6k,Need art,data/mekfiles/meks/3039u/Wolverine WVR-6K.mtf:29,data/forcegenerator/3028.xml:9176 FRR:8+,8
+Wolverine,55,WVR-6M,2816,wolverine-wvr-6m,Need art,data/mekfiles/meks/3039u/Wolverine WVR-6M.mtf:29,data/forcegenerator/2823.xml:6279 FWL:10,10
+Wolverine,55,WVR-6R,2575,wolverine-wvr-6r,Need art,data/mekfiles/meks/3039u/Wolverine WVR-6R.mtf:29,data/forcegenerator/2780.xml:5322 General:8,8
+Wolverine,55,WVR-7D,3050,wolverine-wvr-7d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-7D.mtf:29,data/forcegenerator/3060.xml:17415 FS:8,8
+Wolverine,55,WVR-7K,3050,wolverine-wvr-7k,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-7K.mtf:29,data/forcegenerator/3060.xml:17419 FRR:8,8
+Wolverine,55,WVR-7M,3050,wolverine-wvr-7m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-7M.mtf:29,data/forcegenerator/3060.xml:17423 FWL:8,8
+Wolverine,55,WVR-7M2,3072,wolverine-wvr-7m2,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-7M2.mtf:29,data/forcegenerator/3078.xml:24057 CC:6,6
+Wolverine,55,WVR-8C,3067,wolverine-wvr-8c,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-8C.mtf:29,data/forcegenerator/3131.xml:26036 DC:8,8
+Wolverine,55,WVR-8D,3066,wolverine-wvr-8d,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-8D.mtf:29,data/forcegenerator/3082.xml:22681 FS:6,6
+Wolverine,55,WVR-8K,3064,wolverine-wvr-8k,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-8K.mtf:29,data/forcegenerator/3067.xml:22067 CNC:8,8
+Wolverine,55,WVR-9D,3066,wolverine-wvr-9d,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-9D.mtf:29,data/forcegenerator/3082.xml:22689 FS:6,6
+Wolverine,55,WVR-9K,3074,wolverine-wvr-9k,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-9K.mtf:29,data/forcegenerator/3145.xml:26269 DC:6,6
+Wolverine,55,WVR-9M,3073,wolverine-wvr-9m,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-9M.mtf:29,data/forcegenerator/3100.xml:24480 FWL:6,6
+Wolverine,55,WVR-9R,3089,wolverine-wvr-9r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 18/Wolverine WVR-9R.mtf:29,data/forcegenerator/3150.xml:26171 IS:7,7
+Wolverine,55,WVR-9W2,3077,wolverine-wvr-9w2,Need art,data/mekfiles/meks/3085u/Phoenix/Wolverine WVR-9W2.mtf:29,data/forcegenerator/3100.xml:24488 DC:8,8
+Dragon,60,DRG-1C,2752,dragon-drg-1c,Need art,data/mekfiles/meks/3039u/Dragon DRG-1C.mtf:29,data/forcegenerator/3028.xml:2620 FRR:7,7
+Dragon,60,DRG-1N,2754,dragon-drg-1n,Need art,data/mekfiles/meks/3039u/Dragon DRG-1N.mtf:29,data/forcegenerator/2765.xml:1286 DC:8,8
+Dragon,60,DRG-5N,3047,dragon-drg-5n,Need art,data/mekfiles/meks/3050U/Dragon DRG-5N.mtf:29,data/forcegenerator/3049.xml:3286 DC:7+,7
+Dragon,60,DRG-5Nr,3076,dragon-drg-5nr,Need art,data/mekfiles/meks/3085u/ONN/Dragon DRG-5Nr.mtf:29,data/forcegenerator/3100.xml:6369 CGB.FRR:8,8
+Dragon,60,DRG-7N,3063,dragon-drg-7n,Need art,data/mekfiles/meks/3050U/Dragon DRG-7N.mtf:29,data/forcegenerator/3100.xml:6373 DC:8,8
+Ostroc,60,OSR-2C,2511,ostroc-osr-2c,Need art,data/mekfiles/meks/3039u/Ostroc OSR-2C.mtf:29,data/forcegenerator/2520.xml:2132 CC:8,8
+Ostroc,60,OSR-2Cb,2729,ostroc-osr-2cb,Need art,data/mekfiles/meks/3075/Ostroc OSR-2Cb.mtf:29,data/forcegenerator/2807.xml:4266 CLAN:8,8
+Ostroc,60,OSR-2D,3050,ostroc-osr-2d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 21/Ostroc OSR-2D.mtf:29,data/forcegenerator/3145.xml:18777 CGS:8,8
+Ostroc,60,OSR-2L,2884,ostroc-osr-2l,Need art,data/mekfiles/meks/3039u/Ostroc OSR-2L.mtf:29,data/forcegenerator/2900.xml:5964 IS:6,6
+Ostroc,60,OSR-2M,2793,ostroc-osr-2m,Need art,data/mekfiles/meks/3039u/Ostroc OSR-2M.mtf:29,data/forcegenerator/2807.xml:4269 FWL:6,6
+Ostroc,60,OSR-3C,2876,ostroc-osr-3c,Need art,data/mekfiles/meks/3039u/Ostroc OSR-3C.mtf:29,data/forcegenerator/2900.xml:5970 IS:5,5
+Ostroc,60,OSR-3M,3088,ostroc-osr-3m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 21/Ostroc OSR-3M.mtf:29,data/forcegenerator/3100.xml:17629 RF:5,5
+Ostroc,60,OSR-4C,3066,ostroc-osr-4c,Need art,data/mekfiles/meks/3085u/Phoenix/Ostroc OSR-4C.mtf:29,data/forcegenerator/3067.xml:16264 CIR:8,8
+Ostroc,60,OSR-4K,3077,ostroc-osr-4k,Need art,data/mekfiles/meks/3085u/Phoenix/Ostroc OSR-4K.mtf:29,data/forcegenerator/3100.xml:17635 DC:6,6
+Ostroc,60,OSR-4L,3066,ostroc-osr-4l,Need art,data/mekfiles/meks/3085u/Phoenix/Ostroc OSR-4L.mtf:29,data/forcegenerator/3100.xml:17638 CC:8,8
+Ostroc,60,OSR-5C,3082,ostroc-osr-5c,Need art,data/mekfiles/meks/3085u/Phoenix/Ostroc OSR-5C.mtf:29,data/forcegenerator/3100.xml:17641 TC:6,6
+Ostroc,60,OSR-9C,2905,ostroc-osr-9c,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 21/Ostroc OSR-9C.mtf:29,data/forcegenerator/2950.xml:6308 DC:6,6
+Ostsol,60,OTL-4D,2694,ostsol-otl-4d,Need art,data/mekfiles/meks/3039u/Ostsol OTL-4D.mtf:29,data/forcegenerator/2700.xml:3789 IS:8,8
+Ostsol,60,OTL-5D,3065,ostsol-otl-5d,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-5D.mtf:29,data/forcegenerator/3145.xml:18851 RA.OA:8,8
+Ostsol,60,OTL-5M,3050,ostsol-otl-5m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 14/Ostsol OTL-5M.mtf:29,data/forcegenerator/3055.xml:10111 FWL:6+,6
+Ostsol,60,OTL-7M,3065,ostsol-otl-7m,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-7M.mtf:29,data/forcegenerator/3082.xml:16808 DGM:8,8
+Ostsol,60,OTL-8D,3069,ostsol-otl-8d,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-8D.mtf:29,data/forcegenerator/3100.xml:17707 FS:8,8
+Ostsol,60,OTL-8M,3066,ostsol-otl-8m,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-8M.mtf:29,data/forcegenerator/3100.xml:17711 DTA:8,8
+Ostsol,60,OTL-9M,3079,ostsol-otl-9m,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-9M.mtf:29,data/forcegenerator/3131.xml:18793 CP:6,6
+Ostsol,60,OTL-9R,3077,ostsol-otl-9r,Need art,data/mekfiles/meks/3085u/Phoenix/Ostsol OTL-9R.mtf:29,data/forcegenerator/3082.xml:16822 DTA:6,6
+Quickdraw,60,QKD-4G,2779,quickdraw-qkd-4g,Need art,data/mekfiles/meks/3039u/Quickdraw QKD-4G.mtf:29,data/forcegenerator/2780.xml:4274 DC:8,8
+Quickdraw,60,QKD-5A,3002,quickdraw-qkd-5a,Need art,data/mekfiles/meks/3039u/Quickdraw QKD-5A.mtf:29,data/forcegenerator/3019.xml:7042 HL:5,5
+Quickdraw,60,QKD-5K,3049,quickdraw-qkd-5k,Need art,data/mekfiles/meks/3050U/Quickdraw QKD-5K.mtf:29,data/forcegenerator/3060.xml:13946 DC:8,8
+Quickdraw,60,QKD-5M,3049,quickdraw-qkd-5m,Need art,data/mekfiles/meks/3050U/Quickdraw QKD-5M.mtf:29,data/forcegenerator/3060.xml:13952 FWL:8,8
+Quickdraw,60,QKD-5Mr,3070,quickdraw-qkd-5mr,Need art,data/mekfiles/meks/3085u/ONN/Quickdraw QKD-5Mr.mtf:29,data/forcegenerator/3100.xml:19024 FWL:8,8
+Quickdraw,60,QKD-8K,3064,quickdraw-qkd-8k,Need art,data/mekfiles/meks/3050U/Quickdraw QKD-8K.mtf:29,data/forcegenerator/3082.xml:18051 DC:8,8
+Quickdraw,60,QKD-9M,3086,quickdraw-qkd-9m,Need art,data/mekfiles/meks/3145/NTNU RS/Quickdraw QKD-9M.mtf:29,data/forcegenerator/3131.xml:20211 CC:5,5
+Quickdraw,60,QKD-C,3053,quickdraw-qkd-c,Need art,data/mekfiles/meks/3050U/Quickdraw QKD-C.mtf:29,data/forcegenerator/3060.xml:13958 DC:8,8
+Rifleman,60,RFL-3C,3026,rifleman-rfl-3c,Need art,data/mekfiles/meks/3039u/Rifleman RFL-3C.mtf:29,data/forcegenerator/3028.xml:7488 FC:7+,7
+Rifleman,60,RFL-3N,2770,rifleman-rfl-3n,Need art,data/mekfiles/meks/3039u/Rifleman RFL-3N.mtf:29,data/forcegenerator/2780.xml:4331 General:8,8
+Rifleman,60,RFL-4D,3021,rifleman-rfl-4d,Need art,data/mekfiles/meks/3039u/Rifleman RFL-4D.mtf:29,data/forcegenerator/3028.xml:7496 FS:5+,5
+Rifleman,60,RFL-5D,3050,rifleman-rfl-5d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 8/Rifleman RFL-5D.mtf:29,data/forcegenerator/3055.xml:10897 FS:6+,6
+Rifleman,60,RFL-5M,3049,rifleman-rfl-5m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 8/Rifleman RFL-5M.mtf:29,data/forcegenerator/3049.xml:9970 FC:6+,6
+Rifleman,60,RFL-7G,3086,rifleman-rfl-7g,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 8/Rifleman RFL-7G.mtf:29,data/forcegenerator/3100.xml:19462 ROS:8,8
+Rifleman,60,RFL-7M,3066,rifleman-rfl-7m,Need art,data/mekfiles/meks/3085u/Phoenix/Rifleman RFL-7M.mtf:29,data/forcegenerator/3100.xml:19466 CGB.FRR:8,8
+Rifleman,60,RFL-7N2,3133,rifleman-rfl-7n2,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 8/Rifleman RFL-7N2.mtf:29,data/forcegenerator/3145.xml:20816 IS:6,6
+Rifleman,60,RFL-7X,3081,rifleman-rfl-7x,Need art,data/mekfiles/meks/3085u/Phoenix/Rifleman RFL-7X.mtf:29,data/forcegenerator/3100.xml:19478 MERC:5,5
+Rifleman,60,RFL-8D,3064,rifleman-rfl-8d,Need art,data/mekfiles/meks/3085u/Phoenix/Rifleman RFL-8D.mtf:29,data/forcegenerator/3067.xml:17844 FS:5,5
+Rifleman,60,RFL-9T,3071,rifleman-rfl-9t,Need art,data/mekfiles/meks/3085u/Phoenix/Rifleman RFL-9T.mtf:29,data/forcegenerator/3100.xml:19490 TC:6,6
+Catapult,65,CPLT-C1,2561,catapult-cplt-c1,Approved,data/mekfiles/meks/3039u/Catapult CPLT-C1.mtf:29,data/forcegenerator/2571.xml:648 CC:8,8
+Catapult,65,CPLT-C1b,2688,catapult-cplt-c1b,Prepared C1,data/mekfiles/meks/3039u/Catapult CPLT-C1b.mtf:29,data/forcegenerator/2700.xml:789 SL.R:8,8
+Catapult,65,CPLT-C5A,3068,catapult-cplt-c5a,Prepared C1,data/mekfiles/meks/3085u/ONN/Catapult CPLT-C5A.mtf:29,data/forcegenerator/3100.xml:3941 CDS:8,8
+Catapult,65,CPLT-H2,3064,catapult-cplt-h2,Own print,data/mekfiles/meks/3050U/Catapult CPLT-H2.mtf:29,data/forcegenerator/3082.xml:3667 MH:8,8
+Catapult,65,CPLT-K2,2603,catapult-cplt-k2,Own print,data/mekfiles/meks/3039u/Catapult CPLT-K2.mtf:29,data/forcegenerator/2571.xml:656 DC:8,8
+Catapult,65,CPLT-K3,3047,catapult-cplt-k3,Own print,data/mekfiles/meks/3050U/Catapult CPLT-K3.mtf:29,data/forcegenerator/3055.xml:2275 DC:5+,5
+Catapult,65,CPLT-K5,3058,catapult-cplt-k5,Own print,data/mekfiles/meks/3050U/Catapult CPLT-K5.mtf:29,data/forcegenerator/3067.xml:3399 DC:8,8
+Crusader,65,CRD-2R,2649,crusader-crd-2r,Need art,data/mekfiles/meks/3075/Crusader CRD-2R.mtf:29,data/forcegenerator/2650.xml:948 SL.R:8,8
+Crusader,65,CRD-3D,2756,crusader-crd-3d,Need art,data/mekfiles/meks/3039u/Crusader CRD-3D.mtf:29,data/forcegenerator/2900.xml:2122 FS:8+,8
+Crusader,65,CRD-3K,2765,crusader-crd-3k,Need art,data/mekfiles/meks/3039u/Crusader CRD-3K.mtf:29,data/forcegenerator/2900.xml:2125 DC:7+,7
+Crusader,65,CRD-3L,2753,crusader-crd-3l,Need art,data/mekfiles/meks/3039u/Crusader CRD-3L.mtf:29,data/forcegenerator/2765.xml:1143 CC:9,9
+Crusader,65,CRD-3R,2752,crusader-crd-3r,Need art,data/mekfiles/meks/3039u/Crusader CRD-3R.mtf:29,data/forcegenerator/2765.xml:1146 General:8,8
+Crusader,65,CRD-4BR,3054,crusader-crd-4br,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-4BR.mtf:29,data/forcegenerator/3060.xml:4108 MERC:6,6
+Crusader,65,CRD-4D,3049,crusader-crd-4d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-4D.mtf:29,data/forcegenerator/3060.xml:4111 FS:8,8
+Crusader,65,CRD-4K,3049,crusader-crd-4k,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-4K.mtf:29,data/forcegenerator/3060.xml:4114 DC:8,8
+Crusader,65,CRD-4L,3049,crusader-crd-4l,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-4L.mtf:29,data/forcegenerator/3049.xml:2988 CC:6+,6
+Crusader,65,CRD-5K,3063,crusader-crd-5k,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-5K.mtf:29,data/forcegenerator/3100.xml:5553 DC:8,8
+Crusader,65,CRD-5M,3049,crusader-crd-5m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-5M.mtf:29,data/forcegenerator/3060.xml:4123 FWL:8,8
+Crusader,65,CRD-5S,3049,crusader-crd-5s,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-5S.mtf:29,data/forcegenerator/3060.xml:4126 LA:8,8
+Crusader,65,CRD-6D,3054,crusader-crd-6d,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-6D.mtf:29,data/forcegenerator/3060.xml:4129 FS:6,6
+Crusader,65,CRD-6M,3074,crusader-crd-6m,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-6M.mtf:29,data/forcegenerator/3100.xml:5562 FWL:6,6
+Crusader,65,CRD-6T,3053,crusader-crd-6t,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-6T.mtf:29,data/forcegenerator/3067.xml:4941 FS:6,6
+Crusader,65,CRD-7L,3067,crusader-crd-7l,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-7L.mtf:29,data/forcegenerator/3100.xml:5568 CC:8,8
+Crusader,65,CRD-7M,3087,crusader-crd-7m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-7M.mtf:29,data/forcegenerator/3131.xml:6046 DA:6,6
+Crusader,65,CRD-7W,3071,crusader-crd-7w,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-7W.mtf:29,data/forcegenerator/3075.xml:5328 DTA:5,5
+Crusader,65,CRD-8L,3083,crusader-crd-8l,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-8L.mtf:29,data/forcegenerator/3131.xml:6055 CC:6,6
+Crusader,65,CRD-8R,3096,crusader-crd-8r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 17/Crusader CRD-8R.mtf:29,data/forcegenerator/3145.xml:5947 IS:8,8
+Crusader,65,CRD-8S,3066,crusader-crd-8s,Need art,data/mekfiles/meks/3085u/Phoenix/Crusader CRD-8S.mtf:29,data/forcegenerator/3100.xml:5586 LA:8,8
+JagerMech,65,JM6-A,2778,jagermech-jm6-a,Gallery,data/mekfiles/meks/3039u/JagerMech JM6-A.mtf:29,data/forcegenerator/2807.xml:2861 DC:8,8
+JagerMech,65,JM6-DD,3049,jagermech-jm6-dd,Gallery,data/mekfiles/meks/3050U/JagerMech JM6-DD.mtf:29,data/forcegenerator/3049.xml:6169 FRR:8+,8
+JagerMech,65,JM6-DG,3054,jagermech-jm6-dg,Gallery,data/mekfiles/meks/3050U/Jagermech JM6-DG.mtf:29,data/forcegenerator/3049.xml:6172 DC!A:5,5
+JagerMech,65,JM6-H,3064,jagermech-jm6-h,Gallery,data/mekfiles/meks/3050U/JagerMech JM6-H.mtf:29,data/forcegenerator/3082.xml:11409 MH:6,6
+JagerMech,65,JM6-S,2774,jagermech-jm6-s,Gallery,data/mekfiles/meks/3039u/JagerMech JM6-S.mtf:29,data/forcegenerator/2780.xml:2568 CC:8,8
+Thunderbolt,65,TDR-10M,3082,thunderbolt-tdr-10m,Gallery,data/mekfiles/meks/3085u/Phoenix/Thunderbolt TDR-10M.mtf:29,data/forcegenerator/3082.xml:20977 ROS:6,6
+Thunderbolt,65,TDR-10S,3086,thunderbolt-tdr-10s,Gallery,data/mekfiles/meks/3145/NTNU RS/Thunderbolt TDR-10S.mtf:29,data/forcegenerator/3131.xml:23966 LA:6,6
+Thunderbolt,65,TDR-10SE,3067,thunderbolt-tdr-10se,Gallery,data/mekfiles/meks/3085u/Phoenix/Thunderbolt TDR-10SE.mtf:29,data/forcegenerator/3075.xml:21590 MERC:6,6
+Thunderbolt,65,TDR-11S,3074,thunderbolt-tdr-11s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 15/Thunderbolt TDR-11S.mtf:29,data/forcegenerator/3078.xml:22215 LA:6,6
+Thunderbolt,65,TDR-17S,3070,thunderbolt-tdr-17s,Gallery,data/mekfiles/meks/3085u/Phoenix/Thunderbolt TDR-17S.mtf:29,data/forcegenerator/3100.xml:22553 LA:6,6
+Thunderbolt,65,TDR-5S,2505,thunderbolt-tdr-5s,Gallery,data/mekfiles/meks/3039u/Thunderbolt TDR-5S.mtf:29,data/forcegenerator/2520.xml:2465 CC!A:8!B:1,8
+Thunderbolt,65,TDR-5SE,3000,thunderbolt-tdr-5se,Gallery,data/mekfiles/meks/3039u/Thunderbolt TDR-5SE.mtf:29,data/forcegenerator/3019.xml:8129 MERC.ELH:8,8
+Thunderbolt,65,TDR-5SS,2930,thunderbolt-tdr-5ss,Gallery,data/mekfiles/meks/3039u/Thunderbolt TDR-5SS.mtf:29,data/forcegenerator/2950.xml:7774 LA:7+,7
+Thunderbolt,65,TDR-5Sb,2753,thunderbolt-tdr-5sb,Gallery,data/mekfiles/meks/Operation Klondike/Thunderbolt TDR-5Sb.mtf:29,data/forcegenerator/2950.xml:7777 CLAN:8,8
+Thunderbolt,65,TDR-7S,3091,thunderbolt-tdr-7s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 15/Thunderbolt TDR-7S.mtf:29,data/forcegenerator/3131.xml:24003 CWE:8,8
+Thunderbolt,65,TDR-8M,3058,thunderbolt-tdr-8m,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 15/Thunderbolt TDR-8M.mtf:29,data/forcegenerator/3067.xml:20466 CC:8,8
+Thunderbolt,65,TDR-9M,3067,thunderbolt-tdr-9m,Gallery,data/mekfiles/meks/3085u/Phoenix/Thunderbolt TDR-9M.mtf:29,data/forcegenerator/3082.xml:21020 DA:5,5
+Thunderbolt,65,TDR-9S,3050,thunderbolt-tdr-9s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 15/Thunderbolt TDR-9S.mtf:29,data/forcegenerator/3060.xml:16220 LA:8,8
+Thunderbolt,65,TDR-9SE,3049,thunderbolt-tdr-9se,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 15/Thunderbolt TDR-9SE.mtf:29,data/forcegenerator/3060.xml:16223 MERC.ELH:8,8
+Thunderbolt,65,TDR-9T,3083,thunderbolt-tdr-9t,Gallery,data/mekfiles/meks/3085u/Phoenix/Thunderbolt TDR-9T.mtf:29,data/forcegenerator/3100.xml:22602 TC:5,5
+Archer,70,ARC-2K,2856,archer-arc-2k,Gallery,data/mekfiles/meks/3039u/Archer ARC-2K.mtf:29,data/forcegenerator/2860.xml:640 DC:8,8
+Archer,70,ARC-2R,2474,archer-arc-2r,Gallery,data/mekfiles/meks/3039u/Archer ARC-2R.mtf:29,data/forcegenerator/2490.xml:211 TH!A:8!B:1,8
+Archer,70,ARC-2Rb,2752,archer-arc-2rb,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-2Rb.mtf:29,data/forcegenerator/2780.xml:398 SL.R:8,8
+Archer,70,ARC-2S,2915,archer-arc-2s,Gallery,data/mekfiles/meks/3039u/Archer ARC-2S.mtf:29,data/forcegenerator/2950.xml:683 LA:8+,8
+Archer,70,ARC-2W,3010,archer-arc-2w,Gallery,data/mekfiles/meks/3039u/Archer ARC-2W.mtf:29,data/forcegenerator/3019.xml:690 MERC.WD:8,8
+Archer,70,ARC-4M,3049,archer-arc-4m,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-4M.mtf:29,data/forcegenerator/3060.xml:1258 FWL:8,8
+Archer,70,ARC-4M2,3086,archer-arc-4m2,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-4M2.mtf:29,data/forcegenerator/3131.xml:1848 IS:6,6
+Archer,70,ARC-5R,3050,archer-arc-5r,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-5R.mtf:29,data/forcegenerator/3060.xml:1266 FRR:8,8
+Archer,70,ARC-5S,3050,archer-arc-5s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-5S.mtf:29,data/forcegenerator/3060.xml:1270 LA:8,8
+Archer,70,ARC-5W,3050,archer-arc-5w,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-5W.mtf:29,data/forcegenerator/3060.xml:1274 MERC.WD:8,8
+Archer,70,ARC-6S,3067,archer-arc-6s,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-6S.mtf:29,data/forcegenerator/3131.xml:1868 RD:5+,5
+Archer,70,ARC-6W,3067,archer-arc-6w,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-6W.mtf:29,data/forcegenerator/3100.xml:1684 TC:6,6
+Archer,70,ARC-7L,3067,archer-arc-7l,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-7L.mtf:29,data/forcegenerator/3100.xml:1692 CC:8,8
+Archer,70,ARC-7S,3070,archer-arc-7s,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-7S.mtf:29,data/forcegenerator/3100.xml:1696 LA:6,6
+Archer,70,ARC-8M,3067,archer-arc-8m,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-8M.mtf:29,data/forcegenerator/3075.xml:1665 DTA:5,5
+Archer,70,ARC-9K,3071,archer-arc-9k,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-9K.mtf:29,data/forcegenerator/3100.xml:1704 DC:6,6
+Archer,70,ARC-9M,3076,archer-arc-9m,Gallery,data/mekfiles/meks/3085u/Phoenix/Archer ARC-9M.mtf:29,data/forcegenerator/3100.xml:1712 CDS:8,8
+Archer,70,ARC-9R,3134,archer-arc-9r,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 10/Archer ARC-9R.mtf:29,data/forcegenerator/3145.xml:1748 ROS:8,8
+Grasshopper,70,GHR-5H,2780,grasshopper-ghr-5h,Need art,data/mekfiles/meks/3039u/Grasshopper GHR-5H.mtf:29,data/forcegenerator/2780.xml:2088 IS:8,8
+Grasshopper,70,GHR-5J,3049,grasshopper-ghr-5j,Need art,data/mekfiles/meks/3050U/Grasshopper GHR-5J.mtf:29,data/forcegenerator/3100.xml:9809 BAN:8,8
+Grasshopper,70,GHR-5N,3040,grasshopper-ghr-5n,Need art,data/mekfiles/meks/3050U/Grasshopper GHR-5N.mtf:29,data/forcegenerator/3049.xml:5039 FC:5,5
+Grasshopper,70,GHR-6K,3064,grasshopper-ghr-6k,Need art,data/mekfiles/meks/3050U/Grasshopper GHR-6K.mtf:29,data/forcegenerator/3067.xml:9052 DC:6,6
+Grasshopper,70,GHR-7K,3068,grasshopper-ghr-7k,Need art,data/mekfiles/meks/3050U/Grasshopper GHR-7K.mtf:29,data/forcegenerator/3082.xml:9383 DC:6,6
+Grasshopper,70,GHR-8K,3091,grasshopper-ghr-8k,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 1/Grasshopper GHR-8K.mtf:29,data/forcegenerator/3131.xml:10439 DC:6,6
+Warhammer,70,WHD-10CT,3085,warhammer-whd-10ct,Gallery,data/mekfiles/meks/3085u/Cutting Edge/Warhammer WHD-10CT.mtf:29,data/forcegenerator/3150.xml:25704 SL3:8,8
+Warhammer,70,WHM-10T,3073,warhammer-whm-10t,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-10T.mtf:29,data/forcegenerator/3100.xml:24082 TC:8,8
+Warhammer,70,WHM-11T,3084,warhammer-whm-11t,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-11T.mtf:29,data/forcegenerator/3131.xml:25616 TC:6,6
+Warhammer,70,WHM-4L,3067,warhammer-whm-4l,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-4L.mtf:29,data/forcegenerator/3075.xml:22969 CC:6,6
+Warhammer,70,WHM-5L,3081,warhammer-whm-5l,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-5L.mtf:29,data/forcegenerator/3100.xml:24091 CC:6,6
+Warhammer,70,WHM-6D,2835,warhammer-whm-6d,Gallery,data/mekfiles/meks/3039u/Warhammer WHM-6D.mtf:29,data/forcegenerator/3028.xml:9026 FC:8+,8
+Warhammer,70,WHM-6K,2830,warhammer-whm-6k,Gallery,data/mekfiles/meks/3039u/Warhammer WHM-6K.mtf:29,data/forcegenerator/2900.xml:7724 DC:7+,7
+Warhammer,70,WHM-6L,2825,warhammer-whm-6l,Gallery,data/mekfiles/meks/3039u/Warhammer WHM-6L.mtf:29,data/forcegenerator/2900.xml:7727 CC:8+,8
+Warhammer,70,WHM-6R,2515,warhammer-whm-6r,Gallery,data/mekfiles/meks/3039u/Warhammer WHM-6R.mtf:29,data/forcegenerator/2520.xml:2612 IS:8,8
+Warhammer,70,WHM-6Rb,2599,warhammer-whm-6rb,Gallery,data/mekfiles/meks/3075/Warhammer WHM-6Rb.mtf:29,data/forcegenerator/2650.xml:4086 SL.R:8,8
+Warhammer,70,WHM-7A,2761,warhammer-whm-7a,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 7/Warhammer WHM-7A.mtf:29,data/forcegenerator/2780.xml:5214 SL.R:8,8
+Warhammer,70,WHM-7CS,3052,warhammer-whm-7cs,Gallery,data/mekfiles/meks/Tukayyid/Warhammer WHM-7CS.mtf:29,data/forcegenerator/3055.xml:12941 CS:6,6
+Warhammer,70,WHM-7K,3054,warhammer-whm-7k,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 7/Warhammer WHM-7K.mtf:29,data/forcegenerator/3060.xml:17219 DC:8,8
+Warhammer,70,WHM-7S,3050,warhammer-whm-7s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 7/Warhammer WHM-7S.mtf:29,data/forcegenerator/3060.xml:17229 LA:8,8
+Warhammer,70,WHM-8K,3073,warhammer-whm-8k,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-8K.mtf:29,data/forcegenerator/3100.xml:24129 DC:8,8
+Warhammer,70,WHM-8M,3069,warhammer-whm-8m,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-8M.mtf:29,data/forcegenerator/3082.xml:22389 PG:6,6
+Warhammer,70,WHM-8R,3090,warhammer-whm-8r,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 7/Warhammer WHM-8R.mtf:29,data/forcegenerator/3100.xml:24135 ROS:6,6
+Warhammer,70,WHM-9D,3067,warhammer-whm-9d,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-9D.mtf:29,data/forcegenerator/3100.xml:24139 FS:8,8
+Warhammer,70,WHM-9K,3105,warhammer-whm-9k,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 7/Warhammer WHM-9K.mtf:29,data/forcegenerator/3131.xml:25667 DC:8,8
+Warhammer,70,WHM-9S,3067,warhammer-whm-9s,Gallery,data/mekfiles/meks/3085u/Phoenix/Warhammer WHM-9S.mtf:29,data/forcegenerator/3082.xml:22399 CDS:8,8
+Marauder,75,MAD-1R,2612,marauder-mad-1r,Gallery,data/mekfiles/meks/3075/Marauder MAD-1R.mtf:29,data/forcegenerator/2650.xml:2484 SL.R:8,8
+Marauder,75,MAD-2R,2760,marauder-mad-2r,Gallery,data/mekfiles/meks/3075/Marauder MAD-2R.mtf:29,data/forcegenerator/2765.xml:3021 SL.R:8,8
+Marauder,75,MAD-2T,3092,marauder-mad-2t,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 6/Marauder MAD-2T.mtf:29,data/forcegenerator/3100.xml:14627 TC:8,8
+Marauder,75,MAD-3D,2834,marauder-mad-3d,Gallery,data/mekfiles/meks/3039u/Marauder MAD-3D.mtf:29,data/forcegenerator/3028.xml:5620 FC:8+,8
+Marauder,75,MAD-3L,2905,marauder-mad-3l,Gallery,data/mekfiles/meks/3039u/Marauder MAD-3L.mtf:29,data/forcegenerator/2950.xml:5097 CC:8+,8
+Marauder,75,MAD-3M,2873,marauder-mad-3m,Gallery,data/mekfiles/meks/3039u/Marauder MAD-3M.mtf:29,data/forcegenerator/2900.xml:4857 FWL:7+,7
+Marauder,75,MAD-3R,2819,marauder-mad-3r,Gallery,data/mekfiles/meks/3039u/Marauder MAD-3R.mtf:29,data/forcegenerator/2823.xml:3927 IS:8,8
+Marauder,75,MAD-5D,3047,marauder-mad-5d,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 6/Marauder MAD-5D.mtf:29,data/forcegenerator/3060.xml:10717 DC:8,8
+Marauder,75,MAD-5L,3067,marauder-mad-5l,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-5L.mtf:29,data/forcegenerator/3082.xml:13703 CC:6,6
+Marauder,75,MAD-5M,3051,marauder-mad-5m,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-5M.mtf:29,data/forcegenerator/3060.xml:10725 FWL:8,8
+Marauder,75,MAD-5S,3051,marauder-mad-5s,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 6/Marauder MAD-5S.mtf:29,data/forcegenerator/3060.xml:10729 LA:6,6
+Marauder,75,MAD-6L,3070,marauder-mad-6l,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-6L.mtf:29,data/forcegenerator/3100.xml:14675 CC:6,6
+Marauder,75,MAD-7D,3068,marauder-mad-7d,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-7D.mtf:29,data/forcegenerator/3100.xml:14683 FS:8,8
+Marauder,75,MAD-9M,3068,marauder-mad-9m,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-9M.mtf:29,data/forcegenerator/3100.xml:14695 DA:8,8
+Marauder,75,MAD-9M2,3068,marauder-mad-9m2,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-9M2.mtf:29,data/forcegenerator/3100.xml:14699 DA:6,6
+Marauder,75,MAD-9S,3068,marauder-mad-9s,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-9S.mtf:29,data/forcegenerator/3100.xml:14703 RD:8,8
+Marauder,75,MAD-9W2,3080,marauder-mad-9w2,Gallery,data/mekfiles/meks/3085u/Phoenix/Marauder MAD-9W2.mtf:29,data/forcegenerator/3100.xml:14707 DC:6,6
+Orion,75,ON1-K,2525,orion-on1-k,Gallery,data/mekfiles/meks/3039u/Orion ON1-K.mtf:29,data/forcegenerator/2571.xml:3056 FWL!A:8,8
+Orion,75,ON1-Kb,2750,orion-on1-kb,Gallery,data/mekfiles/meks/Shrapnel/Vol 20/Orion ON1-Kb.mtf:27,data/forcegenerator/2807.xml:4245 CLAN:8,8
+Orion,75,ON1-M,3049,orion-on1-m,Gallery,data/mekfiles/meks/3050U/Orion ON1-M.mtf:29,data/forcegenerator/3060.xml:12981 FWL:8,8
+Orion,75,ON1-MA,3052,orion-on1-ma,Gallery,data/mekfiles/meks/3050U/Orion ON1-MA.mtf:29,data/forcegenerator/3060.xml:12988 FWL:6,6
+Orion,75,ON1-V,2799,orion-on1-v,Gallery,data/mekfiles/meks/3039u/Orion ON1-V.mtf:29,data/forcegenerator/2807.xml:4248 PP:6,6
+Orion,75,ON1-VA,2901,orion-on1-va,Gallery,data/mekfiles/meks/3039u/Orion ON1-VA.mtf:29,data/forcegenerator/2950.xml:6279 IS:5,5
+Awesome,80,AWS-10KM,3068,awesome-aws-10km,Need art,data/mekfiles/meks/3050U/Awesome AWS-10KM.mtf:29,data/forcegenerator/3100.xml:2287 DC:6,6
+Awesome,80,AWS-11R,3133,awesome-aws-11r,Need art,data/mekfiles/meks/XTRs/Republic II/Awesome AWS-11R.mtf:29,data/forcegenerator/3145.xml:2389 RF:5,5
+Awesome,80,AWS-8Q,2665,awesome-aws-8q,Need art,data/mekfiles/meks/3039u/Awesome AWS-8Q.mtf:29,data/forcegenerator/2700.xml:522 General:8,8
+Awesome,80,AWS-9M,3049,awesome-aws-9m,Need art,data/mekfiles/meks/3050U/Awesome AWS-9M.mtf:29,data/forcegenerator/3060.xml:1725 FWL:8,8
+Awesome,80,AWS-9Q,3057,awesome-aws-9q,Need art,data/mekfiles/meks/3050U/Awesome AWS-9Q.mtf:29,data/forcegenerator/3060.xml:1732 FWL:6,6
+Charger,80,CGR-1A1,2665,charger-cgr-1a1,Need art,data/mekfiles/meks/3039u/Charger CGR-1A1.mtf:29,data/forcegenerator/2700.xml:846 CC:8-,8
+Charger,80,CGR-1A9,3034,charger-cgr-1a9,Need art,data/mekfiles/meks/3039u/Charger CGR-1A9.mtf:29,data/forcegenerator/3049.xml:2205 DC:5,5
+Charger,80,CGR-1L,3022,charger-cgr-1l,Need art,data/mekfiles/meks/3039u/Charger CGR-1L.mtf:29,data/forcegenerator/3028.xml:1716 CC:8,8
+Charger,80,CGR-2A2,3064,charger-cgr-2a2,Need art,data/mekfiles/meks/3050U/Charger CGR-2A2.mtf:29,data/forcegenerator/3067.xml:3779 OA:10,10
+Charger,80,CGR-3K,3049,charger-cgr-3k,Need art,data/mekfiles/meks/3050U/Charger CGR-3K.mtf:29,data/forcegenerator/3055.xml:2482 DC:5,5
+Charger,80,CGR-3Kr,3078,charger-cgr-3kr,Need art,data/mekfiles/meks/3085u/ONN/Charger CGR-3Kr.mtf:29,data/forcegenerator/3085.xml:4122 CGB.FRR:8,8
+Charger,80,CGR-KMZ,3071,charger-cgr-kmz,Need art,data/mekfiles/meks/3050U/Charger CGR-KMZ.mtf:29,data/forcegenerator/3075.xml:4158 DC.GHO:6,6
+Goliath,80,GOL-1H,2652,goliath-gol-1h,Need art,data/mekfiles/meks/3039u/Goliath GOL-1H.mtf:29,data/forcegenerator/2700.xml:1927 CC:8,8
+Goliath,80,GOL-2H,3067,goliath-gol-2h,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-2H.mtf:29,data/forcegenerator/3100.xml:9618 BAN:8,8
+Goliath,80,GOL-3L,3082,goliath-gol-3l,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-3L.mtf:29,data/forcegenerator/3100.xml:9622 CC:6,6
+Goliath,80,GOL-3M,3047,goliath-gol-3m,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 22/Goliath GOL-3M.mtf:29,data/forcegenerator/3049.xml:4951 WOB:8,8
+Goliath,80,GOL-3S,3066,goliath-gol-3s,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-3S.mtf:29,data/forcegenerator/3075.xml:9441 LA:6,6
+Goliath,80,GOL-4S,3067,goliath-gol-4s,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-4S.mtf:29,data/forcegenerator/3082.xml:9235 LA:6,6
+Goliath,80,GOL-5D,3067,goliath-gol-5d,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-5D.mtf:29,data/forcegenerator/3067.xml:8892 FS:8,8
+Goliath,80,GOL-5W,3071,goliath-gol-5w,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-5W.mtf:29,data/forcegenerator/3075.xml:9453 WOB:6,6
+Goliath,80,GOL-6H,3071,goliath-gol-6h,Need art,data/mekfiles/meks/3085u/Phoenix/Goliath GOL-6H.mtf:29,data/forcegenerator/3100.xml:9645 MH:8,8
+Goliath,80,GOL-7C,3133,goliath-gol-7c,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 22/Goliath GOL-7C.mtf:29,data/forcegenerator/3145.xml:10166 ROS:5,5
+Goliath,80,GOL-7R,3133,goliath-gol-7r,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 22/Goliath GOL-7R.mtf:29,data/forcegenerator/3145.xml:10172 ROS:5,5
+Victor,80,VTR-10D,3064,victor-vtr-10d,Gallery,data/mekfiles/meks/3050U/Victor VTR-10D.mtf:29,data/forcegenerator/3067.xml:21403 FS:6,6
+Victor,80,VTR-10S,3062,victor-vtr-10s,Gallery,data/mekfiles/meks/3050U/Victor VTR-10S.mtf:29,data/forcegenerator/3075.xml:22640 LA:8,8
+Victor,80,VTR-9A,2508,victor-vtr-9a,Gallery,data/mekfiles/meks/3039u/Victor VTR-9A.mtf:29,data/forcegenerator/2571.xml:3747 FWL:8,8
+Victor,80,VTR-9A1,2508,victor-vtr-9a1,Gallery,data/mekfiles/meks/3039u/Victor VTR-9A1.mtf:29,data/forcegenerator/2520.xml:2570 TH:5,5
+Victor,80,VTR-9B,2510,victor-vtr-9b,Gallery,data/mekfiles/meks/3039u/Victor VTR-9B.mtf:29,data/forcegenerator/2520.xml:2573 TH:8,8
+Victor,80,VTR-9D,3049,victor-vtr-9d,Gallery,data/mekfiles/meks/3050U/Victor VTR-9D.mtf:29,data/forcegenerator/3075.xml:22653 CWIE:8,8
+Victor,80,VTR-9K,3049,victor-vtr-9k,Gallery,data/mekfiles/meks/3050U/Victor VTR-9K.mtf:29,data/forcegenerator/3060.xml:16949 DC:8,8
+Victor,80,VTR-C,3054,victor-vtr-c,Gallery,data/mekfiles/meks/3050U/Victor VTR-C.mtf:29,data/forcegenerator/3060.xml:16955 DC:6,6
+Zeus,80,ZEU-10WB,3070,zeus-zeu-10wb,Need art,data/mekfiles/meks/3050U/Zeus ZEU-10WB.mtf:29,data/forcegenerator/3075.xml:23594 WOB:8,8
+Zeus,80,ZEU-5S,2788,zeus-zeu-5s,Need art,data/mekfiles/meks/3039u/Zeus ZEU-5S.mtf:29,data/forcegenerator/2807.xml:5657 LA:6+,6
+Zeus,80,ZEU-5T,2787,zeus-zeu-5t,Need art,data/mekfiles/meks/3039u/Zeus ZEU-5T.mtf:29,data/forcegenerator/2807.xml:5660 LA:6+,6
+Zeus,80,ZEU-6S,2898,zeus-zeu-6s,Need art,data/mekfiles/meks/3039u/Zeus ZEU-6S.mtf:29,data/forcegenerator/2900.xml:7925 General:8,8
+Zeus,80,ZEU-6T,3026,zeus-zeu-6t,Need art,data/mekfiles/meks/3039u/Zeus ZEU-6T.mtf:29,data/forcegenerator/3049.xml:12149 FS:8,8
+Zeus,80,ZEU-9S,3048,zeus-zeu-9s,Need art,data/mekfiles/meks/3050U/Zeus ZEU-9S.mtf:29,data/forcegenerator/3060.xml:17593 LA:8,8
+Zeus,80,ZEU-9S2,3051,zeus-zeu-9s2,Need art,data/mekfiles/meks/3050U/Zeus ZEU-9S2.mtf:29,data/forcegenerator/3131.xml:26413 FS:8,8
+Zeus,80,ZEU-9T,3062,zeus-zeu-9t,Need art,data/mekfiles/meks/3050U/Zeus ZEU-9T.mtf:29,data/forcegenerator/3067.xml:22316 LA:6,6
+BattleMaster,85,BLR-10S,3070,battlemaster-blr-10s,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-10S.mtf:29,data/forcegenerator/3082.xml:2639 LA:6,6
+BattleMaster,85,BLR-10S2,3072,battlemaster-blr-10s2,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-10S2.mtf:29,data/forcegenerator/3082.xml:2643 LA:6,6
+BattleMaster,85,BLR-1D,2867,battlemaster-blr-1d,Need art,data/mekfiles/meks/3039u/BattleMaster BLR-1D.mtf:29,data/forcegenerator/2870.xml:975 FS:8,8
+BattleMaster,85,BLR-1G,2633,battlemaster-blr-1g,Need art,data/mekfiles/meks/3039u/BattleMaster BLR-1G.mtf:29,data/forcegenerator/2650.xml:530 IS:8,8
+BattleMaster,85,BLR-1Gb,2760,battlemaster-blr-1gb,Need art,data/mekfiles/meks/3075/BattleMaster BLR-1Gb.mtf:29,data/forcegenerator/2765.xml:615 SL.R:8,8
+BattleMaster,85,BLR-1S,3025,battlemaster-blr-1s,Need art,data/mekfiles/meks/3039u/BattleMaster BLR-1S.mtf:29,data/forcegenerator/3039.xml:1263 LA:5,5
+BattleMaster,85,BLR-3M,3049,battlemaster-blr-3m,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-3M.mtf:29,data/forcegenerator/3060.xml:2103 FWL:8,8
+BattleMaster,85,BLR-3S,3050,battlemaster-blr-3s,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-3S.mtf:29,data/forcegenerator/3055.xml:1715 LA:6+,6
+BattleMaster,85,BLR-4L,3081,battlemaster-blr-4l,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-4L.mtf:29,data/forcegenerator/3100.xml:2806 CC:6,6
+BattleMaster,85,BLR-4S,3062,battlemaster-blr-4s,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-4S.mtf:29,data/forcegenerator/3082.xml:2691 CWIE:8,8
+BattleMaster,85,BLR-5M,3067,battlemaster-blr-5m,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-5M.mtf:29,data/forcegenerator/3100.xml:2814 DTA:8,8
+BattleMaster,85,BLR-6G,3088,battlemaster-blr-6g,Need art,data/mekfiles/meks/Rec Guides ilClan/Vol 3/BattleMaster BLR-6G.mtf:29,data/forcegenerator/3131.xml:3083 FS:6,6
+BattleMaster,85,BLR-K4,3073,battlemaster-blr-k4,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-K4.mtf:29,data/forcegenerator/3082.xml:2711 CGB:8,8
+BattleMaster,85,BLR-M3,3070,battlemaster-blr-m3,Need art,data/mekfiles/meks/3085u/Phoenix/BattleMaster BLR-M3.mtf:29,data/forcegenerator/3082.xml:2715 DA:5,5
+Stalker,85,STK-3F,2594,stalker-stk-3f,Need art,data/mekfiles/meks/3039u/Stalker STK-3F.mtf:29,data/forcegenerator/2650.xml:3726 IS:8,8
+Stalker,85,STK-3Fb,2705,stalker-stk-3fb,Need art,data/mekfiles/meks/Operation Klondike/Stalker STK-3Fb.mtf:29,data/forcegenerator/2765.xml:4567 SL.R:8,8
+Stalker,85,STK-3H,2638,stalker-stk-3h,Need art,data/mekfiles/meks/3039u/Stalker STK-3H.mtf:29,data/forcegenerator/2571.xml:3495 IS:5,5
+Stalker,85,STK-5M,3050,stalker-stk-5m,Need art,data/mekfiles/meks/3050U/Stalker STK-5M.mtf:29,data/forcegenerator/3055.xml:11720 FWL:6+,6
+Stalker,85,STK-5S,3050,stalker-stk-5s,Need art,data/mekfiles/meks/3050U/Stalker STK-5S.mtf:29,data/forcegenerator/3078.xml:21153 CJF:8,8
+Stalker,85,STK-6M,3062,stalker-stk-6m,Need art,data/mekfiles/meks/3050U/Stalker STK-6M.mtf:29,data/forcegenerator/3067.xml:19464 FWL:6,6
+Stalker,85,STK-7D,3062,stalker-stk-7d,Need art,data/mekfiles/meks/3050U/Stalker STK-7D.mtf:29,data/forcegenerator/3131.xml:22728 RA:8,8
+Cyclops,90,CP-10-Z,2710,cyclops-cp-10-z,Need art,data/mekfiles/meks/3039u/Cyclops CP-10-Z.mtf:29,data/forcegenerator/2765.xml:1157 DC:8,8
+Cyclops,90,CP-11-A,3045,cyclops-cp-11-a,Need art,data/mekfiles/meks/3050U/Cyclops CP-11-A.mtf:29,data/forcegenerator/3067.xml:4966 FS:8,8
+Cyclops,90,CP-11-B,3071,cyclops-cp-11-b,Need art,data/mekfiles/meks/3085u/ONN/Cyclops CP-11-B.mtf:29,data/forcegenerator/3100.xml:5634 CC:8,8
+Cyclops,90,CP-11-C,3050,cyclops-cp-11-c,Need art,data/mekfiles/meks/3050U/Cyclops CP-11-C.mtf:29,data/forcegenerator/3060.xml:4159 DC:5,5
+Cyclops,90,CP-11-C2,3073,cyclops-cp-11-c2,Need art,data/mekfiles/meks/3085u/ONN/Cyclops CP-11-C2.mtf:29,data/forcegenerator/3131.xml:6129 IS:5,5
+Cyclops,90,CP-11-G,3058,cyclops-cp-11-g,Need art,data/mekfiles/meks/3050U/Cyclops CP-11-G.mtf:29,data/forcegenerator/3075.xml:5370 CS:8,8
+Cyclops,90,CP-11-H,3064,cyclops-cp-11-h,Need art,data/mekfiles/meks/3050U/Cyclops CP-11-H.mtf:29,data/forcegenerator/3078.xml:5567 BAN:8,8
+Cyclops,90,CP-12-K,3059,cyclops-cp-12-k,Need art,data/mekfiles/meks/3050U/Cyclops CP-12-K.mtf:29,data/forcegenerator/3085.xml:5407 DC:8,8
+Banshee,95,BNC-3E,2475,banshee-bnc-3e,Need art,data/mekfiles/meks/3039u/Banshee BNC-3E.mtf:29,data/forcegenerator/2490.xml:337 TH!A:8!B:4,8
+Banshee,95,BNC-3M,2579,banshee-bnc-3m,Need art,data/mekfiles/meks/3039u/Banshee BNC-3M.mtf:29,data/forcegenerator/2571.xml:489 FWL:8,8
+Banshee,95,BNC-3MC,3037,banshee-bnc-3mc,Need art,data/mekfiles/meks/3039u/Banshee BNC-3MC.mtf:29,data/forcegenerator/3039.xml:1192 MOC:9,9
+Banshee,95,BNC-3Mr,3073,banshee-bnc-3mr,Need art,data/mekfiles/meks/3085u/ONN/Banshee BNC-3Mr.mtf:29,data/forcegenerator/3100.xml:2606 CDP:6,6
+Banshee,95,BNC-3S,3026,banshee-bnc-3s,Need art,data/mekfiles/meks/3039u/Banshee BNC-3S.mtf:29,data/forcegenerator/3049.xml:1457 CJF:8,8
+Banshee,95,BNC-5S,3053,banshee-bnc-5s,Need art,data/mekfiles/meks/3050U/Banshee BNC-5S.mtf:29,data/forcegenerator/3067.xml:2208 CWIE:8,8
+Banshee,95,BNC-7S,3063,banshee-bnc-7s,Need art,data/mekfiles/meks/3050U/Banshee BNC-7S.mtf:29,data/forcegenerator/3131.xml:2886 CWIE:8,8
+Banshee,95,BNC-8S,3070,banshee-bnc-8s,Need art,data/mekfiles/meks/3050U/Banshee BNC-8S.mtf:29,data/forcegenerator/3075.xml:2529 WOB:9,9
+Banshee,95,BNC-9S,3071,banshee-bnc-9s,Need art,data/mekfiles/meks/Battlecorps/Banshee BNC-9S.mtf:29,data/forcegenerator/3100.xml:2627 LA:6,6
+Atlas,100,AS7-CM,3050,atlas-as7-cm,Gallery,data/mekfiles/meks/3050U/Atlas AS7-CM.mtf:29,data/forcegenerator/3060.xml:1552 DC:6,6
+Atlas,100,AS7-D,2755,atlas-as7-d,Gallery,data/mekfiles/meks/3039u/Atlas AS7-D.mtf:29,data/forcegenerator/2765.xml:528 General:8,8
+Atlas,100,AS7-K,3049,atlas-as7-k,Gallery,data/mekfiles/meks/3050U/Atlas AS7-K.mtf:29,data/forcegenerator/3060.xml:1564 DC:8,8
+Atlas,100,AS7-K2,3082,atlas-as7-k2,Gallery,data/mekfiles/meks/3085u/Cutting Edge/Atlas AS7-K2.mtf:29,data/forcegenerator/3100.xml:2104 LA:8,8
+Atlas,100,AS7-S,3050,atlas-as7-s,Gallery,data/mekfiles/meks/3050U/Atlas AS7-S.mtf:29,data/forcegenerator/3055.xml:1348 LA:5+,5
+Atlas,100,AS7-S2,3061,atlas-as7-s2,Gallery,data/mekfiles/meks/3050U/Atlas AS7-S2.mtf:29,data/forcegenerator/3060.xml:1579 LA:5:3061,5
+Atlas,100,AS7-S3,3062,atlas-as7-s3,Gallery,data/mekfiles/meks/Rec Guides ilClan/Vol 24/Atlas AS7-S3.mtf:29,data/forcegenerator/3082.xml:2017 LA:6,6
+Atlas,100,AS8-D,3074,atlas-as8-d,Gallery,data/mekfiles/meks/3085u/Cutting Edge/Atlas AS8-D.mtf:29,data/forcegenerator/3131.xml:2360 FS:6,6
