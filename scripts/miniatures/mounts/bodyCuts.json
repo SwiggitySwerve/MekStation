@@ -177,6 +177,13 @@
     ]
   },
   "wasp-wsp-1l": {
+    "slotClearances": [
+      {
+        "seat": "left-shin",
+        "style": "missile.srm.s1.r2",
+        "z": 0.2
+      }
+    ],
     "collarFronts": {
       "left-shin": 0.8,
       "custom-center-torso": 2.2,

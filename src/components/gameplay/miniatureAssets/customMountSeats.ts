@@ -10,7 +10,6 @@ import type {
 
 import { applyFrame, invertFrame } from '../miniatureHierarchy/frames';
 import { ChassisSource, isPrimarySeat } from '../miniatureHierarchy/hardpoints';
-import { clearWaspShin } from './waspShinClearance';
 
 export interface IHardwareSeat extends ISeatHardpoint {
   readonly plugWidth?: number;
@@ -34,7 +33,7 @@ export function customMountSeats(
       !s.emptyCover,
   );
   return seats.map((seat) => {
-    if (!plugs.includes(seat)) return clearWaspShin(table.chassisId, seat);
+    if (!plugs.includes(seat)) return seat;
     const rest = seat.anchor.rest;
     let width = Infinity;
     for (const other of plugs) {

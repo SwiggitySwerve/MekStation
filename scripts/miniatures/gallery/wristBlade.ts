@@ -25,7 +25,7 @@ import { galleryBounds, stripMesh, StripEdits } from './stripMesh';
 import { shellTree, span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
 import { continuousToolClearance } from './toolClearance';
-import { clearsLegs, pairedGrip } from './toolGrip';
+import { clearsLegs, pairedOwnPrint } from './toolGrip';
 import { createSectionGeometryCheck } from './verifySections';
 
 type Shell = IStripMesh['shells'][number];
@@ -95,10 +95,7 @@ export function pairedWristBlade(
   input: IHeldToolInput,
   instanceId: string,
 ): Readonly<Record<MountLevel, IHeldTool>> | undefined {
-  if (input.asset.designId !== input.asset.id) return;
-  const studio = extract(input, MountLevel.Studio, instanceId);
-  const board = studio && extract(input, MountLevel.Board, instanceId);
-  return pairedGrip(studio, board, galleryBounds(input.studio).height);
+  return pairedOwnPrint(input, instanceId, extract);
 }
 
 /** Follow the housing from the pin to the elbow. The fingers connect

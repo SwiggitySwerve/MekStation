@@ -89,6 +89,14 @@ export interface IBodyCutConfig {
     readonly style: ModuleStyle;
     readonly height: number;
   }[];
+  /** Moves a single-weapon bracket along the seat's local Z where the fitted
+   * rack needs more room than the recipe's pose gives. The distance was
+   * measured against this socket, so a revised one needs a new measurement. */
+  readonly slotClearances?: readonly {
+    readonly seat: string;
+    readonly style: ModuleStyle;
+    readonly z: number;
+  }[];
   readonly emptyCovers?: Readonly<Record<string, IEmptyCoverSpec>>;
   readonly customSeats?: readonly ICustomSeatDef[];
   readonly sectionCuts: readonly ISectionCut[];
@@ -384,6 +392,29 @@ export function buildPreparedHardpointTables(
           ],
         };
       }
+    }
+
+    for (const { seat: id, style, z } of cutConfig?.slotClearances ?? []) {
+      if (!Number.isFinite(z))
+        throw Error(`Invalid bodyCuts.json slotClearances for "${bodyId}"`);
+      const index = hardpoints.findIndex((h) => h.id === id);
+      const layouts = hardpoints[index]?.weaponLayouts ?? [];
+      const rack = layouts.findIndex(
+        ({ slots }) => slots.length === 1 && slots[0].style === style,
+      );
+      if (rack < 0)
+        throw Error(
+          `bodyCuts.json slotClearances requires a "${style}" slot at "${id}" on body "${bodyId}"`,
+        );
+      const [slot] = layouts[rack].slots;
+      const [x, y, depth] = slot.frame.origin;
+      const frame: IFrame = { ...slot.frame, origin: [x, y, depth + z] };
+      hardpoints[index] = {
+        ...hardpoints[index],
+        weaponLayouts: layouts.map((layout, i) =>
+          i === rack ? { ...layout, slots: [{ ...slot, frame }] } : layout,
+        ),
+      };
     }
 
     for (const custom of cutConfig?.customSeats ?? []) {
