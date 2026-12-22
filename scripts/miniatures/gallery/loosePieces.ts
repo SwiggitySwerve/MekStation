@@ -64,7 +64,17 @@ function loosePieces(
       .map((s) => s.id),
   );
   for (const id of held) {
-    for (const next of supports.neighbors(id)) held.add(next);
+    const { lo, hi } = shells[id];
+    // Search trees cost far more than comparing boxes, so ask what touches
+    // this shell only while an unheld one reaches its box.
+    if (
+      shells.some(
+        (o) =>
+          !held.has(o.id) &&
+          o.lo.every((v, k) => v <= hi[k] && o.hi[k] >= lo[k]),
+      )
+    )
+      for (const next of supports.neighbors(id)) held.add(next);
     for (const other of shells)
       if (
         !held.has(other.id) &&
