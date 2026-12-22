@@ -14,6 +14,13 @@ tree, a missing/unknown census, an unsupported workflow shape, a
 representative profile missing or reclassified, a manifest/lockfile disagreement and malformed PR labels. A raise
 of only count keys passes the approval check as `count-report-only`.
 
+`unit-test-shards` has two limits, because a pull request reuses cached test
+passes and every other event runs every file. Its `timeout-minutes` must be
+`${{ github.event_name == 'pull_request' && N || 20 }}`: `N` is checked against
+`budgets.json`, and the other limit against `OTHER_EVENT_MINUTES` in
+`budget-workflow.mjs`. The budget-raise approval reads only `budgets.json`, so
+it does not cover the other limit.
+
 `budget-config.mjs` owns the schema, canonical numeric IDs, units, deltas and
 lowering API. `config/ci/budgets.json` declares non-size limits. Package size
 and memory growth are advisory observations, never acceptance or approval gates.

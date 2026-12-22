@@ -336,6 +336,66 @@ test('a draft-held job without its ready condition fails the contract', () => {
   }
 });
 
+// A pull request reuses cached passes; every other event runs the unit shards
+// uncached, so it gets a second, longer limit. budgets.json holds the PR one.
+const shardTimeout = (pr, other, when = "== 'pull_request'") =>
+  `\${{ github.event_name ${when} && ${pr} || ${other} }}`;
+
+const withShardTimeout = (value) => {
+  const next = structuredClone(workflow);
+  next.jobs['unit-test-shards']['timeout-minutes'] = value;
+  return next;
+};
+
+test('unit shards give pull requests the budgeted limit and every other event 20 minutes', () => {
+  const pr = config.timeouts['unit-test-shards'].minutes;
+  assert.equal(pr, 12);
+  assert.equal(
+    workflow.jobs['unit-test-shards']['timeout-minutes'],
+    shardTimeout(pr, 20),
+  );
+  assert.equal(workflowMetrics(root, config).timeouts['unit-test-shards'], pr);
+  assert.deepEqual(
+    checkRepositoryMetrics(config, repository(), []).violations,
+    [],
+  );
+});
+
+test('the gate rejects either unit shard limit drifting', () => {
+  for (const value of [
+    12,
+    shardTimeout(12, 12),
+    shardTimeout(12, 360),
+    shardTimeout(20, 12),
+    shardTimeout(12, 20, "!= 'pull_request'"),
+  ]) {
+    const next = withShardTimeout(value);
+    const violations = () =>
+      checkRepositoryMetrics(
+        config,
+        { ...repository(), workflow: workflowMetrics(root, config, next) },
+        [],
+      ).violations;
+    assert.throws(violations, /unit-test-shards/, String(value));
+  }
+  const drifted = checkRepositoryMetrics(
+    config,
+    {
+      ...repository(),
+      workflow: workflowMetrics(
+        root,
+        config,
+        withShardTimeout(shardTimeout(13, 20)),
+      ),
+    },
+    [],
+  );
+  assert.deepEqual(
+    drifted.violations.map((violation) => violation.code),
+    ['timeout'],
+  );
+});
+
 test('requested runs hold the head pending; completed runs drive Guard, approval and budget publishing', () => {
   const guard = parse(
     fs.readFileSync(
