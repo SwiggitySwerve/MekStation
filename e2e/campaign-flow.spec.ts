@@ -19,6 +19,7 @@ import {
 
 import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers';
+import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 import { getStoreState } from './helpers/store';
 
 const persistedCampaignIds = new Set<string>();
@@ -283,57 +284,6 @@ async function saveCampaignThroughDashboard(
     name: saved.body!.name as string,
     version: saved.version as number,
   };
-}
-
-async function clearLiveCampaignClientState(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: {
-            getState: () => unknown;
-            setState: (state: Record<string, unknown>) => void;
-          };
-          campaignRoster?: {
-            getState: () => { reset?: () => void };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign E2E store is not exposed');
-    }
-
-    stores.campaign.setState({
-      campaign: null,
-      forcesStore: null,
-      missionsStore: null,
-      pendingBattleOutcomes: [],
-      processedBattleIds: [],
-      reviewedBattleIds: {},
-      outcomeApplyErrors: {},
-      activityLog: [],
-    });
-    stores.campaignRoster?.getState().reset?.();
-  });
-
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const stores = (
-          window as unknown as {
-            __ZUSTAND_STORES__?: {
-              campaign?: {
-                getState: () => { campaign?: unknown };
-              };
-            };
-          }
-        ).__ZUSTAND_STORES__;
-        return stores?.campaign?.getState().campaign ?? null;
-      }),
-    )
-    .toBeNull();
 }
 
 async function readPostBattleCarryForwardSnapshot(

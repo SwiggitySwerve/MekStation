@@ -18,6 +18,7 @@ import {
 
 import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers';
+import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 
 const persistedCampaignIds = new Set<string>();
 
@@ -208,40 +209,10 @@ async function saveCampaignThroughDashboard(
   };
 }
 
-async function clearLiveCampaignClientState(page: Page): Promise<void> {
+// The sub-stores keep their own per-campaign keys, which this proof drops too.
+async function clearCampaignClientStateAndKeys(page: Page): Promise<void> {
+  await clearLiveCampaignClientState(page);
   await page.evaluate(() => {
-    type CampaignStore = {
-      setState: (state: Record<string, unknown>) => void;
-    };
-    type RosterStore = {
-      getState: () => { reset?: () => void };
-    };
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: CampaignStore;
-          campaignRoster?: RosterStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store is not exposed');
-    }
-
-    stores.campaign.setState({
-      campaign: null,
-      forcesStore: null,
-      missionsStore: null,
-      pendingBattleOutcomes: [],
-      processedBattleIds: [],
-      reviewedBattleIds: {},
-      outcomeApplyErrors: {},
-      activityLog: [],
-    });
-    stores.campaignRoster?.getState().reset?.();
-
     const campaignStoragePrefixes = [
       'campaign-store',
       'campaign-roster-store',
@@ -263,23 +234,6 @@ async function clearLiveCampaignClientState(page: Page): Promise<void> {
       }
     });
   });
-
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const campaign = (
-          window as unknown as {
-            __ZUSTAND_STORES__?: {
-              campaign?: {
-                getState: () => { campaign?: unknown };
-              };
-            };
-          }
-        ).__ZUSTAND_STORES__?.campaign?.getState().campaign;
-        return campaign ?? null;
-      }),
-    )
-    .toBeNull();
 }
 
 async function expectLoadedCampaignId(
@@ -315,7 +269,7 @@ async function assertRouteRecovery(
   snapshot: SavedCampaignSnapshot,
   route: RouteAssertion,
 ): Promise<void> {
-  await clearLiveCampaignClientState(page);
+  await clearCampaignClientStateAndKeys(page);
 
   await page.goto(route.path(snapshot), { waitUntil: 'networkidle' });
   await waitForE2EHydration(page);
