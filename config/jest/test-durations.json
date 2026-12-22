@@ -226,8 +226,6 @@
   "scripts/miniatures/__tests__/mountTrim.test.ts": 1280,
   "scripts/miniatures/__tests__/mountWeaponFrames.test.ts": 1550,
   "scripts/miniatures/__tests__/pack.test.ts": 1650,
-  "scripts/miniatures/__tests__/preparedCatapultTorsoLossLeft.test.ts": 53000,
-  "scripts/miniatures/__tests__/preparedCatapultTorsoLossRight.test.ts": 47000,
   "scripts/miniatures/__tests__/preparedHeadLoss.test.ts": 133000,
   "scripts/miniatures/__tests__/preparedTorsoLoss.test.ts": 90000,
   "scripts/miniatures/__tests__/reviewStock.test.ts": 2710,

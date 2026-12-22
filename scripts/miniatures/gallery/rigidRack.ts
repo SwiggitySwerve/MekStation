@@ -10,7 +10,10 @@ import {
   SectionCutMode as Mode,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import {
+  isSideTorso,
+  SectionId as S,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -97,7 +100,7 @@ export function registerRigidRack(
     if (cuts.includes(cut)) continue;
     if (check(cut).length) return cuts;
     if (
-      (cut.section === S.LEFT_TORSO || cut.section === S.RIGHT_TORSO) &&
+      isSideTorso(cut.section) &&
       cut !== insert &&
       !closedCascade(body, result, cut, configuration)
     )

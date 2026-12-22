@@ -91,6 +91,13 @@ const CAPPED_RIM_CUTS = new Set([
   'panther-alley-cat-1:head',
 ]);
 
+/** Clips that take bare M.Frame hull only and leave all the skin: the low boxes
+ * of the Catapult's side torsos, which end where the upper wall box starts. */
+const BARE_HULL_CUTS = new Set([
+  'catapult-cplt-c1:left-torso:22-23',
+  'catapult-cplt-c1:right-torso:22-23',
+]);
+
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',
   () => {
@@ -255,9 +262,13 @@ describeWithModels(
             expect(afterTris).toBeGreaterThan(0);
             if (cut.clipBounds) {
               // Box walls split the faces they cross, so the kept triangle
-              // count can grow. A low box can cut M.Frame hull only, which
-              // leaves the skin as it was.
-              expect(skinArea(res.surfaces)).toBeLessThan(bareSkin + 1e-3);
+              // count can grow.
+              const skin = skinArea(res.surfaces);
+              const [z0, z1] = [cut.bounds!.lo[2], cut.bounds!.hi[2]];
+              const name = `${recipe.body.id}:${cut.section}:${z0}-${z1}`;
+              if (BARE_HULL_CUTS.has(name))
+                expect(skin).toBeCloseTo(bareSkin, 2);
+              else expect(skin).toBeLessThan(bareSkin);
             } else {
               expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
             }
