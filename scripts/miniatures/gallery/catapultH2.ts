@@ -22,6 +22,7 @@ import type { IStripMesh } from './stripMesh';
 
 import { barrelFaces, firstHit, type Face } from './barrelAxis';
 import { retainedPanel } from './blankPanel';
+import { BODY_SIDES } from './bodySides';
 import {
   CATAPULT_H2,
   boreBasis,
@@ -249,16 +250,18 @@ function adjustCuts(
       const { lo, hi } = cut.bounds;
       return [{ ...cut, bounds: { lo: [lo[0], lo[1], chin.hi[2] + gap], hi } }];
     }
-    const arm = section === S.LEFT_UPPER_ARM || section === S.RIGHT_UPPER_ARM;
-    if (!arm && section !== S.LEFT_TORSO && section !== S.RIGHT_TORSO)
-      return [cut];
-    const right = section === S.RIGHT_UPPER_ARM || section === S.RIGHT_TORSO;
-    const roof = support(right ? 'right-roof' : 'left-roof');
+    const side = BODY_SIDES.find(
+      (s) => s.arm === section || s.torso === section,
+    );
+    if (!side) return [cut];
+    const { name, sign } = side;
+    const arm = section === side.arm,
+      right = sign > 0;
+    const roof = support(name + '-roof');
     const hull = right ? shells[0].hi[0] : shells[0].lo[0];
     const inner = right ? roof.lo[0] : roof.hi[0];
     const x = arm ? hull : inner / 2;
     const edge = arm ? hull : 0;
-    const sign = right ? 1 : -1;
     const detach: ISectionCut = {
       section,
       group: G.Upper,

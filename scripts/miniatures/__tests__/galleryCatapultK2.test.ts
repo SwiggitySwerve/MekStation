@@ -37,7 +37,6 @@ import {
   HIP_DRUMS,
   expectTorsoShells,
   expectWholeHipTops,
-  printedHipTops,
   vertices,
 } from './catapult.test-support';
 
@@ -191,7 +190,7 @@ describeWithModels('K2 artist carrier', () => {
     );
     expect(comparisons).toHaveLength(6);
     expect(comparisons.filter((row) => row.issue)).toEqual([]);
-    for (const level of ['studio', 'board'] as const) {
+    for (const level of LEVELS) {
       const {
         original,
         stock,
@@ -217,9 +216,6 @@ describeWithModels('K2 artist carrier', () => {
       // collar shells remain with the torso and must leave with their side.
       const detached = [14, 15, 16, 17, 26, 27, 28, 29, 30, 31];
       expectTorsoShells(result.levels[level], detached);
-      expect(print.shells.length - bare.shells.length).toBe(
-        detached.length + printedHipTops(original).length,
-      );
       // Bounded clipping can subdivide a retained face. Check every original
       // collar vertex survives the cockpit cut, even on re-triangulated faces.
       const headless = vertices(

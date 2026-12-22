@@ -228,7 +228,9 @@ export function expectTorsoShells(
   const restored = stripMesh(level.stock.surfaces, G.Upper),
     bare = stripMesh(level.body, G.Upper);
   const tops = printedHipTops(level.original).map((t) => t.id);
-  expect(restored.shells).toHaveLength(print.shells.length - tops.length);
+  const whole = print.shells.length - tops.length;
+  expect(restored.shells).toHaveLength(whole);
+  expect(bare.shells).toHaveLength(whole - detached.length);
   for (const shell of print.shells) {
     const witness = shellWitness(shell);
     const hip = tops.includes(shell.id);

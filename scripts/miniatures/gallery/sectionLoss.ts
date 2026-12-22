@@ -20,13 +20,16 @@ export interface ISectionLoss {
 
 /** Pass the cutter the whole table, not only the cuts that match. It falls
  * back to generic cuts when it is given none, so a loss without a cut of its
- * own would otherwise change a body that the app leaves alone. */
+ * own would otherwise change a body that the app leaves alone. An empty table
+ * is refused: the generic cuts are not in `selected`, so their open seams
+ * would pass unseen. */
 export function loseSections(
   surfaces: readonly IMiniatureSurface[],
   lost: readonly SectionId[],
   cuts: readonly ISectionCut[],
   configuration?: MechConfiguration,
 ): ISectionLoss {
+  if (!cuts.length) throw Error('Cannot lose a section without section cuts');
   const omitted = resolveOmittedSections(lost, configuration);
   return {
     selected: cuts.filter((c) => omitted.includes(c.section)),

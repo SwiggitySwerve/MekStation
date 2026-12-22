@@ -25,6 +25,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
+import { BODY_SIDES } from '../gallery/bodySides';
 import { prepareCatapultH2 } from '../gallery/catapultH2';
 import { detailComparison } from '../gallery/registration';
 import { readGalleryRoster } from '../gallery/rosters';
@@ -87,7 +88,7 @@ itWithModels(
       id,
       result.levels.studio.table.configuration,
     );
-    for (const level of [MountLevel.Studio, MountLevel.Board]) {
+    for (const level of LEVELS) {
       const {
         original,
         stock,
@@ -312,7 +313,7 @@ describeWithModels('H2 damage', () => {
     'closes both walls and leaves nothing past them without either side torso on %s',
     (level) => {
       const data = result.levels[level];
-      const lost = [S.LEFT_TORSO, S.RIGHT_TORSO];
+      const lost = BODY_SIDES.map((side) => side.torso);
       const { surfaces, cuts } = damage(data, lost);
       expect(countOpenSeams(data.body, surfaces, cuts)).toBe(0);
       const middles = surfaces
@@ -349,10 +350,7 @@ describeWithModels('H2 damage', () => {
       const print = stripMesh(data.original, G.Upper);
       // Nothing below the top of the hip trim belongs to a torso.
       const trim = Math.max(print.shells[19].hi[2], print.shells[20].hi[2]);
-      for (const [sign, torso] of [
-        [-1, S.LEFT_TORSO],
-        [1, S.RIGHT_TORSO],
-      ] as const) {
+      for (const { sign, torso } of BODY_SIDES) {
         const lost = data.assemble([torso]);
         const upper = lost.surfaces.filter((f) => f.group === G.Upper);
         let reach = 0;

@@ -10,6 +10,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
+import { BODY_SIDES } from '../gallery/bodySides';
 import {
   bindCatapultSockets,
   catapultSeat,
@@ -144,7 +145,7 @@ describe('keeping only the hip drum of a lost leg', () => {
   const legs = surface(
     G.Lower,
     box([-1, 1], [-1, 1], [6, 10]),
-    ...[-1, 1].flatMap((sign) => [
+    ...BODY_SIDES.flatMap(({ sign }) => [
       box(mirrored(sign, [3, 5]), [-1, 1], [6, 10]),
       box(mirrored(sign, [6, 7]), [-1, 1], [2, 10]),
       box(mirrored(sign, [3, 5]), [-1, 1], [0, 4]),
@@ -157,10 +158,10 @@ describe('keeping only the hip drum of a lost leg', () => {
     plane: { point: [0, 0, 1], normal: [0, 0, -1] },
     bounds: { lo: [x[0], -5, 0], hi: [x[1], 5, 12] },
   });
-  const cuts = (reach: number) => [
-    thigh(S.LEFT_THIGH, [-reach, 0]),
-    thigh(S.RIGHT_THIGH, [0, reach]),
-  ];
+  const cuts = (reach: number) =>
+    BODY_SIDES.map((side) =>
+      thigh(side.thigh, mirrored(side.sign, [0, reach])),
+    );
 
   it('places a cut that takes every casting but the drum', () => {
     const placed = keepHipDrums([legs], [legs], cuts(20));

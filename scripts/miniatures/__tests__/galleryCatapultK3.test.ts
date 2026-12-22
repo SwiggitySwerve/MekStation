@@ -18,7 +18,6 @@ import {
   HIP_DRUMS,
   expectTorsoShells,
   expectWholeHipTops,
-  printedHipTops,
   vertices,
 } from './catapult.test-support';
 
@@ -80,9 +79,6 @@ describeWithModels('K3 artist carrier', () => {
       );
       expect(detached.has(undefined)).toBe(false);
       expect(detached.size).toBe(10);
-      expect(print.shells.length - bare.shells.length).toBe(
-        detached.size + printedHipTops(original).length,
-      );
       expectTorsoShells(
         level,
         [...detached].map((shell) => shell!.id),

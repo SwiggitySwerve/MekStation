@@ -163,6 +163,13 @@ it('leaves a body whole when its table has no cut for the loss, as the app does'
   expect(loss.after).toBe(body);
 });
 
+it('refuses to judge a loss without any section cuts', () => {
+  // The cutter would fall back to generic cuts, whose seams nobody checks.
+  expect(() => loseSections(hips(), [S.RIGHT_TORSO], [])).toThrow(
+    /without section cuts/,
+  );
+});
+
 itWithModels(
   'hands over the tops of every body on the list',
   async () => {
@@ -342,7 +349,9 @@ describe('handing the hip tops to the legs', () => {
 
   // Pieces beside the tops, starting a hundredth above the waist.
   const beside = (y: readonly [number, number]) =>
-    [-1, 1].map((sign) => box(mirrored(sign, [5.2, 5.8]), y, [10.01, 12]));
+    BODY_SIDES.map(({ sign }) =>
+      box(mirrored(sign, [5.2, 5.8]), y, [10.01, 12]),
+    );
 
   it('refuses a hip piece just off the waist that a torso would slice', () => {
     const body = hips([
@@ -362,24 +371,22 @@ describe('handing the hip tops to the legs', () => {
     expect(() => handOver(body, cuts(4, 7), 'test studio')).not.toThrow();
   });
 
-  /** Clips a thigh's legs outboard of x=4. */
-  const clip = (sign: number, section: S): ISectionCut => {
+  /** Clips each thigh's legs outboard of x=4, which slices a top once it
+   * rides the legs. */
+  const clips = BODY_SIDES.map(({ sign, thigh }): ISectionCut => {
     const [near, far] = mirrored(sign, [4, 20]);
     return {
-      section,
+      section: thigh,
       group: G.Lower,
       mode: Mode.CLIP_AND_CAP,
       clipBounds: true,
       plane: { point: [sign * 4, 0, 0], normal: [sign, 0, 0] },
       bounds: { lo: [near, -5, -1], hi: [far, 5, 15] },
     };
-  };
+  });
+  const slicing = [...plan.filter((c) => c.group === G.Upper), ...clips];
+
   it('refuses a leg cut that slices a hip top', () => {
-    const slicing = [
-      ...cuts(4, 6).filter((c) => c.group === G.Upper),
-      clip(-1, S.LEFT_THIGH),
-      clip(1, S.RIGHT_THIGH),
-    ];
     expect(() =>
       handOver(hips([top(-1), top(1), hull]), slicing, 'test studio'),
     ).toThrow(/test studio left: .*hip top/);
@@ -393,12 +400,6 @@ describe('handing the hip tops to the legs', () => {
   });
 
   it('holds the cuts that ship to the hip rules', () => {
-    // Clipping the legs inward of x=4 slices a top once it rides the legs.
-    const slicing = [
-      ...plan.filter((c) => c.group === G.Upper),
-      clip(-1, S.LEFT_THIGH),
-      clip(1, S.RIGHT_THIGH),
-    ];
     expect(() =>
       handOver(
         hips([top(-1), top(1), hull]),
