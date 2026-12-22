@@ -240,15 +240,24 @@ describeWithModels(
           const bareFrameTris = triCount(
             bare.filter((s) => s.material === M.Frame),
           );
+          const bareSkin = skinArea(bare);
+          // A section's clips must take skin without the help of its shell
+          // removals, which take skin by themselves.
+          const clips = cuts.filter((c) => c.clipBounds);
+          for (const section of new Set(clips.map((c) => c.section))) {
+            const clipped = segmentBodySurfaces(bare, [section], clips);
+            expect(skinArea(clipped.surfaces)).toBeLessThan(bareSkin);
+          }
           for (const cut of cuts) {
-            const res = segmentBodySurfaces(bare, [cut.section], cuts);
+            const res = segmentBodySurfaces(bare, [cut.section], [cut]);
             const afterTris = triCount(res.surfaces);
             expect(res.removedTriangles).toBeGreaterThan(0);
             expect(afterTris).toBeGreaterThan(0);
             if (cut.clipBounds) {
               // Box walls split the faces they cross, so the kept triangle
-              // count can grow; the artist skin still shrinks.
-              expect(skinArea(res.surfaces)).toBeLessThan(skinArea(bare));
+              // count can grow. A low box can cut M.Frame hull only, which
+              // leaves the skin as it was.
+              expect(skinArea(res.surfaces)).toBeLessThan(bareSkin + 1e-3);
             } else {
               expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
             }

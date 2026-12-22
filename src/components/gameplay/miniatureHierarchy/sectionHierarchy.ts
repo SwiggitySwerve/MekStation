@@ -280,6 +280,10 @@ function parseDestroyedLocation(
   return typeof mapped === 'string' ? (mapped as MechLocation) : undefined;
 }
 
+export function isSideTorso(section: unknown): boolean {
+  return section === SectionId.LEFT_TORSO || section === SectionId.RIGHT_TORSO;
+}
+
 export function sectionParent(id: SectionId): SectionId | null {
   return NODE_BY_ID.get(id)?.parent ?? null;
 }
