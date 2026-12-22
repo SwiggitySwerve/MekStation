@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Leaves the browser with no copy of the loaded campaign, in memory or in
- * storage, so whatever a later page shows can only have come from the server.
+ * Empties the live campaign store and its saved `campaign-store` entry, so a
+ * later page has to load the campaign again. Other saved keys stay, such as
+ * `campaign-<id>`; a test that must rule those out has to remove them itself.
  *
  * Clearing on a campaign route proves nothing: that page sees the empty store,
  * reloads the campaign from the server within milliseconds and saves it to

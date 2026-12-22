@@ -29,8 +29,10 @@ test('the coverage run keeps the full unit surface and the config thresholds', (
   assert.equal(job.strategy, undefined);
 });
 
-// Six runs cancelled at 45 minutes had finished 1421 to 4089 files. Scaled
-// to all 4619, that is about 53 minutes on a fast runner and 80 on the slowest.
+// No run has finished yet: six were cancelled at 45 minutes, after 1421 to
+// 4089 of 4619 files. Slow files run first, so don't scale those counts. The
+// fastest run points to about 53 minutes. The slowest took 1.57 times as long
+// to reach the same file count, so about 80.
 test('the job has time to finish the whole instrumented run', () => {
   assert.equal(job['timeout-minutes'], 100);
 });
