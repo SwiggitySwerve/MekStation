@@ -178,6 +178,12 @@ function saddle(f: Sculpt, { center, size }: ISeatSaddle) {
   );
 }
 
+/** A plate set back less than this share of a tube's clear width reads as
+ * flush, so it takes the armor color to keep the dark tubes visible. A third
+ * is above the Orion rack that lost them (0.223), and no classic rack lies
+ * between 0.313 and 0.352 of the mouth at either level. */
+const FLUSH_RECESS = 1 / 3;
+
 /** The pod already provides the launcher box. A plate replaces its face.
  * The core must reach the armor even with tiny, shallow tube openings. */
 function launcher(
@@ -192,13 +198,12 @@ function launcher(
     const geometry = podCellGeometry(pod, seat.emptyCover.depth, style, region);
     if (!geometry)
       throw Error('No clear launcher layout for ' + seat.id + ' ' + style);
-    const { plate, clearance, recess } = geometry;
+    const { plate, mouth, recess } = geometry;
     cover(
       f,
       {
         ...seat.emptyCover,
-        // Keep the dark well floors legible on a nearly flush insert.
-        material: recess < clearance ? M.Armor : M.Frame,
+        material: recess < mouth * FLUSH_RECESS ? M.Armor : M.Frame,
         depth: seat.emptyCover.depth - recess,
       },
       front - recess,
