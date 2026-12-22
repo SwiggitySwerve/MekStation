@@ -10,12 +10,17 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   applyFrame,
   invertFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
+import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
@@ -25,7 +30,14 @@ import { detailComparison } from '../gallery/registration';
 import { readGalleryRoster } from '../gallery/rosters';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { expectDrumOnly, HIP_DRUMS, vertices } from './catapult.test-support';
+import { ShellContacts } from '../gallery/stripSupports';
+import { countOpenSeams } from '../gallery/verifySeams';
+import {
+  damage,
+  expectDrumOnly,
+  HIP_DRUMS,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -33,6 +45,26 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'catapult-cplt-h2';
 const asset = stockModel(id)!;
+
+/** Surface area of a shell, unchanged by how its faces are split. */
+function area(
+  { positions: p, indices }: ReturnType<typeof stripMesh>,
+  triangles: readonly number[],
+): number {
+  let sum = 0;
+  for (const t of triangles) {
+    const [a, b, c] = [0, 1, 2].map((j) => 3 * indices[3 * t + j]);
+    const u = [0, 1, 2].map((k) => p[b + k] - p[a + k]),
+      v = [0, 1, 2].map((k) => p[c + k] - p[a + k]);
+    sum +=
+      Math.hypot(
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ) / 2;
+  }
+  return sum;
+}
 
 it('requires the exact H2 design and both measured conversions', async () => {
   await expect(prepareCatapultH2(asset, 'catapult-cplt-c1')).rejects.toThrow(
@@ -174,13 +206,14 @@ itWithModels(
         swap.placements.find((p) => p.instanceId === 'swap'),
       ).toMatchObject({ hardpointId: 'left-outboard', style: 'laser.s3' });
       const print = stripMesh(original, G.Upper);
-      const absent = (surfaces: typeof original) => {
+      // A wall that trims a shell leaves one new, shorter shell behind.
+      const absent = (surfaces: typeof original, trimmed = 0) => {
         const current = stripMesh(surfaces, G.Upper);
         const missing = print.shells
           .filter((s) => !witnessedShell(current, shellWitness(s)))
           .map((s) => s.id);
         expect(current.shells.length + missing.length).toBe(
-          print.shells.length,
+          print.shells.length + trimmed,
         );
         return missing;
       };
@@ -205,16 +238,36 @@ itWithModels(
           22,
         ].sort((a, b) => a - b),
       );
-      for (const [section, count, lost] of [
-        [S.LEFT_UPPER_ARM, 9, leftArm],
-        [S.RIGHT_UPPER_ARM, 8, rightArm],
-        [S.LEFT_TORSO, 7, [...leftArm, 4, 5, 9, ...leftRacks]],
-        [S.RIGHT_TORSO, 6, [...rightArm, 6, 7, 8, ...rightRacks]],
+      // A side torso trims the hull. The wall plane also splits faces of the
+      // hip trim under it (19, 20): that keeps its surface, checked below, but
+      // reads as a new shell.
+      for (const [section, count, lost, trimmed] of [
+        [S.LEFT_UPPER_ARM, 9, leftArm, 0],
+        [S.RIGHT_UPPER_ARM, 8, rightArm, 0],
+        [S.LEFT_TORSO, 7, [0, ...leftArm, 4, 5, 9, ...leftRacks, 19], 2],
+        [S.RIGHT_TORSO, 6, [0, ...rightArm, 6, 7, 8, ...rightRacks, 20], 2],
       ] as const) {
-        const damage = assemble([section]);
-        expect(damage.placements).toHaveLength(count);
-        expect(absent(damage.surfaces)).toEqual(
+        const damaged = assemble([section]);
+        expect(damaged.placements).toHaveLength(count);
+        expect(absent(damaged.surfaces, trimmed)).toEqual(
           [...lost].sort((a, b) => a - b),
+        );
+      }
+      for (const [section, n] of [
+        [S.LEFT_TORSO, 19],
+        [S.RIGHT_TORSO, 20],
+      ] as const) {
+        const mesh = stripMesh(assemble([section]).surfaces, G.Upper);
+        const trim = print.shells[n];
+        const kept = mesh.shells.find(
+          (s) =>
+            String(s.lo) === String(trim.lo) &&
+            String(s.hi) === String(trim.hi),
+        );
+        expect(kept).toBeDefined();
+        expect(area(mesh, kept!.triangles)).toBeCloseTo(
+          area(print, trim.triangles),
+          3,
         );
       }
       const headless = assemble([S.HEAD]);
@@ -258,6 +311,90 @@ describeWithModels('H2 damage', () => {
         result.levels[level],
         HIP_DRUMS['catapult-cplt-h2'][level],
       ),
+    60000,
+  );
+
+  it.each(LEVELS)(
+    'closes both walls and leaves nothing past them without either side torso on %s',
+    (level) => {
+      const data = result.levels[level];
+      const lost = [S.LEFT_TORSO, S.RIGHT_TORSO];
+      const { surfaces, cuts } = damage(data, lost);
+      expect(countOpenSeams(data.body, surfaces, cuts)).toBe(0);
+      const middles = surfaces
+        .filter((f) => f.group === G.Upper)
+        .flatMap(({ positions: p, indices }) =>
+          Array.from({ length: indices.length / 3 }, (_, t) => {
+            const corners = [0, 1, 2].map((j) => 3 * indices[3 * t + j]);
+            return [0, 1, 2].map(
+              (k) => corners.reduce((sum, v) => sum + p[v + k], 0) / 3,
+            );
+          }),
+        );
+      for (const torso of lost) {
+        const wall = data.table.sectionCuts!.find(
+          (c) => c.section === torso && c.mode === SectionCutMode.CLIP_AND_CAP,
+        )!;
+        const [outward] = wall.plane.normal,
+          at = wall.plane.point[0];
+        // Inside the wall's box, which starts above the hip trim.
+        const past = middles.filter(
+          ([x, y, z]) =>
+            outward * (x - at) > 1e-4 && inBounds(x, y, z, wall.bounds!),
+        );
+        expect(past).toHaveLength(0);
+      }
+    },
+    60000,
+  );
+
+  it.each(LEVELS)(
+    'takes the outer hull with a lost side torso up to a capped wall on %s',
+    (level) => {
+      const data = result.levels[level];
+      const print = stripMesh(data.original, G.Upper);
+      // Nothing below the top of the hip trim belongs to a torso.
+      const trim = Math.max(print.shells[19].hi[2], print.shells[20].hi[2]);
+      for (const [sign, torso] of [
+        [-1, S.LEFT_TORSO],
+        [1, S.RIGHT_TORSO],
+      ] as const) {
+        const lost = data.assemble([torso]);
+        const upper = lost.surfaces.filter((f) => f.group === G.Upper);
+        let reach = 0;
+        for (const { positions: p } of upper)
+          for (let i = 0; i < p.length; i += 3)
+            if (p[i + 2] > trim) reach = Math.max(reach, sign * p[i]);
+        // Outboard of the chin collars and lasers, far inboard of the arm.
+        expect(reach).toBeGreaterThan(7);
+        expect(reach).toBeLessThan(8);
+        const cap = upper
+          .filter((f) => f.material === M.Frame)
+          .flatMap((f) =>
+            Array.from({ length: f.indices.length / 3 }, (_, t) =>
+              [0, 1, 2].map(
+                (j) => sign * f.positions[3 * f.indices[3 * t + j]],
+              ),
+            ),
+          )
+          .filter((xs) => xs.every((x) => Math.abs(x - reach) < 1e-4));
+        expect(cap.length).toBeGreaterThan(0);
+        const bare = damage(data, [torso]);
+        expect(countOpenSeams(data.body, bare.surfaces, bare.cuts)).toBe(0);
+        const mesh = stripMesh(lost.surfaces, G.Upper);
+        const contacts = new ShellContacts(mesh);
+        for (const [collar, laser] of [
+          [1, 22],
+          [2, 21],
+        ]) {
+          const seat = witnessedShell(mesh, shellWitness(print.shells[collar]));
+          const gun = witnessedShell(mesh, shellWitness(print.shells[laser]));
+          expect(seat).toBeDefined();
+          expect(gun).toBeDefined();
+          expect(contacts.neighbors(gun!.id)).toContain(seat!.id);
+        }
+      }
+    },
     60000,
   );
 });
