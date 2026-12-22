@@ -1,7 +1,7 @@
 /**
  * Read a damaged miniature the way a player sees it: gaps in the skin, loose
- * pieces, visor glass and helmet armor left standing over the stump. Shared by the tests that
- * prove what a head loss removes.
+ * pieces, visor glass and helmet armor left standing over the stump. Shared by
+ * the tests that prove what a head loss removes.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -23,12 +23,23 @@ const shellKey = (s: Shell): string =>
   [s.triangles.length, ...s.lo, ...s.hi].map((n) => n.toFixed(2)).join();
 
 type Point = readonly number[];
-type Edge = readonly [Point, Point];
 
-/** Edges that belong to an odd number of faces: the rims of holes. */
-function rims(mesh: Mesh, group: MechPartGroup): Map<string, Edge> {
-  const faces = new Map<string, number>();
-  const edges = new Map<string, Edge>();
+const minus = (a: Point, b: Point): number[] => a.map((n, k) => n - b[k]);
+const dot = (a: Point, b: Point): number =>
+  a.reduce((sum, n, k) => sum + n * b[k], 0);
+
+interface IRim {
+  readonly from: Point;
+  readonly to: Point;
+  /** Faces running from `from` to `to`, beyond those running back. */
+  readonly surplus: number;
+}
+
+/** Edges whose faces do not run both ways equally often: the rims of holes.
+ * Two faces running the same way cannot close each other's opening. */
+function rims(mesh: Mesh, group: MechPartGroup): Map<string, IRim> {
+  const balance = new Map<string, number>();
+  const ends = new Map<string, readonly [Point, Point]>();
   for (const { group: owner, positions, indices } of mesh) {
     if (owner !== group) continue;
     for (let i = 0; i < indices.length; i += 3) {
@@ -42,34 +53,44 @@ function rims(mesh: Mesh, group: MechPartGroup): Map<string, Edge> {
         [1, 2],
         [2, 0],
       ]) {
-        const key = [keys[a], keys[b]].sort().join('|');
-        faces.set(key, (faces.get(key) ?? 0) + 1);
-        edges.set(key, [corners[a], corners[b]]);
+        const forward = keys[a] < keys[b];
+        const [low, high] = forward ? [a, b] : [b, a];
+        const key = keys[low] + '|' + keys[high];
+        balance.set(key, (balance.get(key) ?? 0) + (forward ? 1 : -1));
+        ends.set(key, [corners[low], corners[high]]);
       }
     }
   }
-  return new Map([...edges].filter(([key]) => faces.get(key)! % 2));
+  const out = new Map<string, IRim>();
+  for (const [key, [low, high]] of ends) {
+    const net = balance.get(key)!;
+    if (net > 0) out.set(key, { from: low, to: high, surplus: net });
+    if (net < 0) out.set(key, { from: high, to: low, surplus: -net });
+  }
+  return out;
 }
 
-const minus = (a: Point, b: Point): number[] => a.map((n, k) => n - b[k]);
-const dot = (a: Point, b: Point): number =>
-  a.reduce((sum, n, k) => sum + n * b[k], 0);
+const sameWay = (a: IRim, b: IRim): boolean =>
+  dot(minus(a.to, a.from), minus(b.to, b.from)) > 0;
 
 /** Rims of `mesh` that `before` did not have. A cut can split one long edge
  * into pieces that still meet it, or shorten the rim of a hole that was
- * already there; neither opens a gap, so an edge counts only where no other
- * rim runs along it. Returns each gap by its two ends. */
+ * already there; neither opens a gap. So a rim counts only where no earlier
+ * rim runs along it the same way, and no new one the other way. Returns each
+ * gap by its two ends. */
 export function newGaps(
   before: Mesh,
   mesh: Mesh,
   group: MechPartGroup,
 ): string[] {
   const old = rims(before, group);
-  const now = rims(mesh, group);
-  const cover = [...old, ...[...now].filter(([key]) => !old.has(key))];
+  const fresh = [...rims(mesh, group)].filter(([key, rim]) => {
+    const prior = old.get(key);
+    return !prior || !sameWay(prior, rim) || prior.surplus < rim.surplus;
+  });
   const gaps: string[] = [];
-  for (const [key, [from, to]] of now) {
-    if (old.has(key)) continue;
+  for (const [key, rim] of fresh) {
+    const { from, to } = rim;
     const along = minus(to, from);
     const length = Math.hypot(...along);
     const unit = along.map((n) => n / length);
@@ -81,9 +102,14 @@ export function newGaps(
           unit.map((n) => n * at(p)),
         ),
       ) < 0.004;
-    const spans = cover
-      .filter(([other, edge]) => other !== key && edge.every(beside))
-      .map(([, edge]) => edge.map(at).sort((a, b) => a - b))
+    const spans = [
+      ...[...old].filter(([, other]) => sameWay(other, rim)),
+      ...fresh.filter(([, other]) => !sameWay(other, rim)),
+    ]
+      .filter(
+        ([id, other]) => id !== key && beside(other.from) && beside(other.to),
+      )
+      .map(([, other]) => [at(other.from), at(other.to)].sort((a, b) => a - b))
       .sort((a, b) => a[0] - b[0]);
     let reached = 0;
     for (const [start, end] of spans)
@@ -128,15 +154,15 @@ export function visorTriangles(mesh: Mesh, head: ISectionCutBounds): number {
   return count;
 }
 
-/** How far any surface inside a column stands above a ceiling that depends
- * only on depth, or 0 when nothing does. */
+/** How far the highest surface inside a column stands above a ceiling that
+ * depends only on depth. Negative when everything stays below it. */
 export function heightOver(
   mesh: Mesh,
   group: MechPartGroup,
   column: ISectionCutBounds,
   ceiling: (y: number) => number,
 ): number {
-  let over = 0;
+  let over = -Infinity;
   for (const s of mesh) {
     if (s.group !== group) continue;
     for (const v of s.indices) {

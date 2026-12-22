@@ -191,6 +191,32 @@ describeWithModels('head loss on the released prepared bodies', () => {
       expect(faults).toEqual([]);
     });
 
+    it('takes no more than the head from any model', () => {
+      // The cut cannot reach past its box, and inside the box the kept hull
+      // must still come up to the reviewed face, at the back and at the front.
+      const { lo, hi } = headCut.bounds!;
+      for (const k of [0, 1, 2]) {
+        expect(lo[k]).toBeGreaterThan(head.lo[k] - 0.2);
+        expect(hi[k]).toBeLessThan(head.hi[k] + 0.2);
+      }
+      const middle = (head.lo[1] + head.hi[1]) / 2;
+      const halves: readonly (readonly [string, ISectionCutBounds])[] = [
+        ['back', { ...head, hi: [head.hi[0], middle, head.hi[2]] }],
+        ['front', { ...head, lo: [head.lo[0], middle, head.lo[2]] }],
+      ];
+      const faults: string[] = [];
+      for (const model of models)
+        for (const level of LEVELS) {
+          const kept = lose(model.mesh(level), [S.HEAD]);
+          for (const [name, half] of halves) {
+            const top = heightOver(kept, G.Upper, half, ceiling);
+            if (top < -0.1)
+              faults.push(`${model.name} ${level} ${name}: ${top.toFixed(2)}`);
+          }
+        }
+      expect(faults).toEqual([]);
+    });
+
     it('sees the visor when the cut is raised above it', () => {
       const [x, y, z] = headCut.plane.point;
       const raised = cuts.map((c) =>
