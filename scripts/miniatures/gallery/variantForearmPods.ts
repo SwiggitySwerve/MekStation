@@ -29,7 +29,10 @@ import {
   sculptModule,
   type ModuleStyle,
 } from '@/components/gameplay/miniatureAssets/weapons';
-import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import {
+  isLauncherStyle,
+  launcherOpenings,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { dot, rotation } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointAnchorKind,
@@ -75,10 +78,9 @@ const arms = [
 const printedRacks: readonly {
   readonly family: string;
   readonly style: ModuleStyle;
-  readonly wells: number;
 }[] = [
-  { family: 'missile.lrm.', style: 'missile.lrm.s2.r15', wells: 15 },
-  { family: 'missile.srm.', style: 'missile.srm.s1.r4', wells: 4 },
+  { family: 'missile.lrm.', style: 'missile.lrm.s2.r15' },
+  { family: 'missile.srm.', style: 'missile.srm.s1.r4' },
 ];
 /** Press the pod this far into the forearm crown so it bears on the armor. */
 const EMBED = 0.1;
@@ -176,7 +178,7 @@ function tubeScale(
     table,
     (s) =>
       s.location === L.LEFT_TORSO &&
-      s.podFace?.profile?.wells?.length === printed.wells,
+      s.podFace?.profile?.wells?.length === launcherOpenings(printed.style),
   );
   if (!torso?.podFace) return;
   const native = nativeBounds(printed.style);
