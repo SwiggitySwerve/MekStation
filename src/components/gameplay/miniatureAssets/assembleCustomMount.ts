@@ -26,6 +26,7 @@ import {
 } from '../miniatureHierarchy/hardpoints';
 import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { partsFromSurfaces } from './decode';
+import { isKnownTonnage } from './knownTonnage';
 import { customMountSeats, seatHardware } from './seatHardware';
 import { isMeasuredBore, spaceLauncherPair } from './spaceLauncherPair';
 import { merge } from './surfaces';
@@ -60,9 +61,9 @@ export interface ICustomMountResult {
 
 const EXACT_OPENINGS = 0;
 /**
- * A tied bore must be this much wider and taller to take a larger gun or
- * rack from loadout order; artist bores that differ by measuring noise
- * keep their pairs.
+ * A tied bore must be this much wider and taller to pass to the weapon that
+ * outranks its occupant; artist bores that differ by measuring noise keep
+ * their pairs.
  */
 const CLEARLY_LARGER_BORE = 1.25;
 
@@ -78,39 +79,74 @@ interface ISeatRequest {
 
 type MeasuredBore = ISeatHardpoint & { readonly barrelFit: IBarrelFit };
 
+/** The size rule: a larger size class wins, but displaces no launcher. */
+function winsBySize(request: ISeatRequest, partner: ISeatRequest): boolean {
+  return (
+    !isLauncherStyle(partner.style) &&
+    parseStyle(request.style).size > parseStyle(partner.style).size
+  );
+}
+
 /**
- * The request's seat and the other of its two equally ranked plain bores
- * on one section, with that bore's single occupant. Only a smaller gun
- * class may give its bore to the request.
+ * Whether the request should have the larger bore instead of its partner.
+ * The heavier of two known, different tonnages wins, except that a gun never
+ * takes the bore from a launcher that the size rule puts there: in the small
+ * bore a large rack shrinks to a box that can run into the gun. Without two
+ * such tonnages the size rule decides.
+ */
+function outranks(request: ISeatRequest, partner: ISeatRequest): boolean {
+  const own = request.mount.weight;
+  const other = partner.mount.weight;
+  if (!isKnownTonnage(own) || !isKnownTonnage(other) || own === other)
+    return winsBySize(request, partner);
+  if (isLauncherStyle(request.style) && winsBySize(request, partner))
+    return true;
+  if (isLauncherStyle(partner.style) && winsBySize(partner, request))
+    return false;
+  return own > other;
+}
+
+/**
+ * The smaller and the larger bore of a tied pair: the only two seats that
+ * can take a weapon of one location and facing, both plain measured bores on
+ * one section and motion group, of which one is clearly larger.
+ */
+export function tiedBores(
+  seats: readonly ISeatHardpoint[],
+): readonly [small: ISeatHardpoint, large: ISeatHardpoint] | undefined {
+  if (seats.length !== 2) return;
+  const [first, second] = seats;
+  if (
+    first.section !== second.section ||
+    first.group !== second.group ||
+    first.customOnly !== second.customOnly ||
+    !isMeasuredBore(first) ||
+    !isMeasuredBore(second) ||
+    first.barrelFit.sleeveWells ||
+    second.barrelFit.sleeveWells
+  )
+    return;
+  if (clearlyLargerBore(first, second)) return [first, second];
+  if (clearlyLargerBore(second, first)) return [second, first];
+}
+
+/**
+ * The request's tied pair while it sits in the smaller bore and each bore has
+ * a single occupant. Only a weapon that outranks the occupant of the larger
+ * bore may take it.
  */
 function tiedBorePair(
   request: ISeatRequest,
   requests: readonly ISeatRequest[],
   used: ReadonlyMap<ISeatHardpoint, number>,
 ) {
-  if (request.ranked.length !== 2) return;
-  const small = request.seat;
-  const large = request.ranked.find(({ seat }) => seat !== small)?.seat;
-  if (
-    !large ||
-    used.get(small) !== 1 ||
-    used.get(large) !== 1 ||
-    small.section !== large.section ||
-    small.group !== large.group ||
-    small.customOnly !== large.customOnly ||
-    !isMeasuredBore(small) ||
-    !isMeasuredBore(large) ||
-    small.barrelFit.sleeveWells ||
-    large.barrelFit.sleeveWells
-  )
+  const bores = tiedBores(request.ranked.map(({ seat }) => seat));
+  if (!bores) return;
+  const [small, large] = bores;
+  if (request.seat !== small || used.get(small) !== 1 || used.get(large) !== 1)
     return;
   const partner = requests.find((r) => r.seat === large);
-  if (
-    !partner ||
-    isLauncherStyle(partner.style) ||
-    parseStyle(request.style).size <= parseStyle(partner.style).size
-  )
-    return;
+  if (!partner || !outranks(request, partner)) return;
   return { small, large, partner };
 }
 
@@ -132,7 +168,7 @@ function takeLargerBore(
   used: ReadonlyMap<ISeatHardpoint, number>,
 ) {
   const pair = tiedBorePair(request, requests, used);
-  if (!pair || !clearlyLargerBore(pair.small, pair.large)) return;
+  if (!pair) return;
   request.seat = pair.large;
   pair.partner.seat = pair.small;
 }
@@ -199,16 +235,10 @@ function assignSeats(
     used.set(request.seat, (used.get(request.seat) ?? 0) + 1);
   }
 
-  // Two plain bores tie within each weapon's ranking. Keep the smaller
-  // gun on the smaller collar when a larger rack replaces the main gun.
-  for (const rack of requests)
-    if (isLauncherStyle(rack.style) && rack.seat !== rack.ranked[0].seat)
-      takeLargerBore(rack, requests, used);
-
-  // Loadout order alone must not put a larger gun class in the smaller of
-  // two tied bores, such as a large laser listed after an LB 2-X.
-  for (const big of requests)
-    if (!isLauncherStyle(big.style)) takeLargerBore(big, requests, used);
+  // Two plain bores tie within each weapon's ranking. Neither table nor
+  // loadout order may leave a weapon in the smaller one when it outranks the
+  // weapon in the larger one, such as an AC/5 listed after a medium laser.
+  for (const request of requests) takeLargerBore(request, requests, used);
   return requests.map((request) => ({
     mount: request.mount,
     style: request.style,

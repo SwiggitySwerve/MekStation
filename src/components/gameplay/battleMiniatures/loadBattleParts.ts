@@ -7,7 +7,6 @@
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { getWeightClass } from '@/types/enums/WeightClass';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { FiringArc } from '@/types/gameplay';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
@@ -36,6 +35,7 @@ import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegi
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
 import { boardScale } from './boardScale';
+import { fillMountTonnage, snapshotMounts } from './mountLoadout';
 import {
   depictedFittingsShown,
   mountSignature,
@@ -45,20 +45,6 @@ import {
 import { registerArtistSurfaces } from './omittedParts';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
-
-function snapshotMounts(
-  snapshot: NonNullable<IBodyRequest['custom']>,
-): readonly IMiniatureMount[] {
-  return snapshot.equipment.map((mount, index) => ({
-    instanceId: String(index),
-    equipmentId: mount.id,
-    name: mount.name ?? mount.id,
-    location: mapMechLocation(mount.location),
-    slots: mount.slots,
-    isRearMounted: mount.isRearMounted,
-    ...(mount.isAmmo ? { category: EquipmentCategory.AMMUNITION } : {}),
-  }));
-}
 
 /** A roster is an allow-list, not a reason to draw the rest of a catalog
  * entry. Match one disclosed weapon at a time. The loader can supply its
@@ -137,19 +123,22 @@ async function loadBareBodyAssembly(
   try {
     const bodySurfaces = await loadBodySurfaces(bareBody, 'board', signal);
     if (signal.aborted || !bodySurfaces) return;
+    // One list for the intact body and every later section loss.
+    const weighed = await fillMountTonnage(table, loadout);
+    if (signal.aborted) return;
     const assembled = assembleCustomMount({
       assetId: bareBody.id,
       level: 'board',
       bodySurfaces,
       table,
-      loadout,
+      loadout: weighed,
     });
     return registerArtistSurfaces(boardScale(assembled.parts, tonnage), {
       kind: 'custom',
       assetId: bareBody.id,
       bodySurfaces,
       table,
-      loadout,
+      loadout: weighed,
       tonnage,
     });
   } catch {
