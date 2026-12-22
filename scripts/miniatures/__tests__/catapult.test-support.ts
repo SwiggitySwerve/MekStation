@@ -12,7 +12,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
-import { HIP_LOSSES } from '../gallery/hipTops';
+import { HIP_LOSSES, onWaist } from '../gallery/hipTops';
 import { newlyLoose } from '../gallery/loosePieces';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
@@ -137,29 +137,28 @@ interface IHipTop {
   readonly shapes: readonly string[];
 }
 
-/** Artist shells that start on the waist split, outboard of the pelvis. */
+/** Shells that start on the print's waist split, on one side of centre. */
+export function sideShellsOnWaist(
+  print: Surfaces,
+  torso: IStripMesh,
+): IStripMesh['shells'] {
+  return onWaist(print, torso).filter((s) => sideOf(s) !== 0);
+}
+
 export function printedHipTops(original: Surfaces): IHipTop[] {
-  const waist = groupBounds(original, G.Lower).hi[2];
   const mesh = stripMesh(original, G.Upper);
-  return mesh.shells
-    .filter(
-      (s) =>
-        s.lo[2] === waist &&
-        sideOf(s) !== 0 &&
-        Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > 6.7,
-    )
-    .map((shell) => ({
-      id: shell.id,
-      shapes: shell.triangles.map((t) =>
-        inOrder(
-          [0, 1, 2].map((j) => {
-            const i = 3 * mesh.indices[3 * t + j];
-            const p = mesh.positions;
-            return pointKey(p[i], p[i + 1], p[i + 2]);
-          }),
-        ).join('|'),
-      ),
-    }));
+  return sideShellsOnWaist(original, mesh).map((shell) => ({
+    id: shell.id,
+    shapes: shell.triangles.map((t) =>
+      inOrder(
+        [0, 1, 2].map((j) => {
+          const i = 3 * mesh.indices[3 * t + j];
+          const p = mesh.positions;
+          return pointKey(p[i], p[i + 1], p[i + 2]);
+        }),
+      ).join('|'),
+    ),
+  }));
 }
 
 interface ILevel {
