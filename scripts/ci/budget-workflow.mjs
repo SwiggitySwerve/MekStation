@@ -291,6 +291,24 @@ export function expandJob(id, job) {
   return rows.map((values) => ({ id, matrix: values }));
 }
 
+// Jobs that do more work on non-pull-request events, with the limit those
+// events get. budgets.json holds the pull request limit for every job.
+const OTHER_EVENT_MINUTES = { 'unit-test-shards': 20 };
+const EVENT_TIMEOUT =
+  /^\$\{\{ github\.event_name == 'pull_request' && (\d+) \|\| (\d+) \}\}$/;
+
+/** The limit budgets.json owns: the pull request one, for a two-limit job. */
+function budgetedTimeout(id, job) {
+  const timeout = job['timeout-minutes'];
+  if (!Object.hasOwn(OTHER_EVENT_MINUTES, id)) return timeout;
+  const match = EVENT_TIMEOUT.exec(timeout);
+  if (Number(match?.[2]) !== OTHER_EVENT_MINUTES[id])
+    throw new Error(
+      `${id}: timeout must give other events ${OTHER_EVENT_MINUTES[id]} minutes`,
+    );
+  return Number(match[1]);
+}
+
 export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
   const jobs = workflow.jobs,
     aggregator = jobs['lint-and-test'];
@@ -417,7 +435,7 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     };
   });
   const timeouts = Object.fromEntries(
-    Object.entries(jobs).map(([id, job]) => [id, job['timeout-minutes']]),
+    Object.entries(jobs).map(([id, job]) => [id, budgetedTimeout(id, job)]),
   );
   if (
     Object.keys(timeouts).sort().join('|') !==
