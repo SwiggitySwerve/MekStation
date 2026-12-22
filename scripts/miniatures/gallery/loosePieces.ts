@@ -8,7 +8,7 @@ import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentat
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { stripMesh, type IStripMesh } from './stripMesh';
-import { StripSupports } from './stripSupports';
+import { boxesMeet, StripSupports } from './stripSupports';
 
 /** How a test or a gallery check reads a body. */
 export interface ILooseRule {
@@ -64,16 +64,9 @@ function loosePieces(
       .map((s) => s.id),
   );
   for (const id of held) {
-    const { lo, hi } = shells[id];
     // Search trees cost far more than comparing boxes, so ask what touches
     // this shell only while an unheld one reaches its box.
-    if (
-      shells.some(
-        (o) =>
-          !held.has(o.id) &&
-          o.lo.every((v, k) => v <= hi[k] && o.hi[k] >= lo[k]),
-      )
-    )
+    if (shells.some((o) => !held.has(o.id) && boxesMeet(o, shells[id])))
       for (const next of supports.neighbors(id)) held.add(next);
     for (const other of shells)
       if (

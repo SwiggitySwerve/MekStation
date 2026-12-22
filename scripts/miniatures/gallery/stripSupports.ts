@@ -31,6 +31,14 @@ function crossings(tree: Tree, ray: Ray, hit: Vector3): number {
   return count;
 }
 
+type Box = Pick<IStripMesh['shells'][number], 'lo' | 'hi'>;
+
+/** Boxes that overlap or just touch. Shells whose boxes don't meet can't be
+ * in contact, so callers may skip the search for them on this test alone. */
+export function boxesMeet(a: Box, b: Box): boolean {
+  return a.lo.every((v, i) => v <= b.hi[i] && a.hi[i] >= b.lo[i]);
+}
+
 /** Check only the neighborhood of a proposed whole-shell removal. A loose
  * ornament already disconnected in the print cannot invalidate a safe edit.
  * Partial trims and caps are checked separately against their cut contours. */
@@ -54,9 +62,7 @@ export class ShellContacts {
     for (const other of this.mesh.shells) {
       if (
         other.id !== id &&
-        other.lo.every(
-          (v, i) => v <= part.hi[i] && other.hi[i] >= part.lo[i],
-        ) &&
+        boxesMeet(other, part) &&
         crosses(this.tree(id), this.tree(other.id))
       )
         result.push(other.id);
