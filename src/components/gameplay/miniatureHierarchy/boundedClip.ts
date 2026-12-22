@@ -138,8 +138,9 @@ function snapPoints(
 }
 
 /** Clip by one plane without box walls, with the outline repair of a boxed
- * cut. Neighboring faces can compute one crossing point with different last
- * digits, and the plain clip then leaves the whole outline open. */
+ * cut. The plain clip leaves a whole outline open in two cases. Neighboring
+ * faces can compute one crossing point with different last digits. Or the walk
+ * along the outline meets a small loop first, and drops the way it came. */
 export function clipRepairedPlane(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,

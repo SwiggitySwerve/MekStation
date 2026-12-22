@@ -1,16 +1,18 @@
 /**
  * Losses on released prints that the game cuts with planes without box walls.
- * The skins of these meshes meet the plane in points whose last digits differ
- * between neighboring faces. One such point once left the whole hull open.
+ * Two things once left a hull open: a point whose last digits differ between
+ * neighboring faces, and a small loop that touches the outline of the hull.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   defaultBipedSectionCuts,
   segmentBodySurfaces,
 } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import {
+  type ISectionCut,
+  SectionCutMode,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import {
   SectionId as S,
@@ -78,6 +80,33 @@ describeWithModels('side-torso loss on released prints', () => {
         const { surfaces } = segmentBodySurfaces(body, lost, cuts);
         const gaps = newGaps(body, surfaces, G.Upper).length;
         if (gaps) faults.push(`${level} ${root}: ${gaps}`);
+      }
+    expect(faults).toEqual([]);
+  });
+
+  it('closes the Catapult C1 at its exhaust, where a small loop meets the hull', () => {
+    // Every outline point matches here. The cut is written out, because the
+    // table of this body may use box walls, which never had the fault.
+    const id = 'catapult-cplt-c1';
+    const table = PREPARED_HARDPOINTS.table(id)!;
+    const plain: ISectionCut = {
+      section: S.RIGHT_TORSO,
+      group: G.Upper,
+      mode: SectionCutMode.CLIP_AND_CAP,
+      plane: { point: [4.5, 0, 29], normal: [1, 0, 0] },
+      bounds: { lo: [4.3, -13, 22], hi: [22, 21.5, 51] },
+    };
+    const cuts = table.sectionCuts!.map((c) =>
+      c.section === S.RIGHT_TORSO ? plain : c,
+    );
+    const lost = sectionSubtree(S.RIGHT_TORSO, table.configuration);
+    const faults: string[] = [];
+    for (const model of releasedModels(id))
+      for (const level of LEVELS) {
+        const body = model.mesh(level);
+        const { surfaces } = segmentBodySurfaces(body, lost, cuts);
+        const gaps = newGaps(body, surfaces, G.Upper).length;
+        if (gaps) faults.push(`${model.name} ${level}: ${gaps}`);
       }
     expect(faults).toEqual([]);
   });

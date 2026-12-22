@@ -26,16 +26,6 @@ function netEdges(edges: readonly Edge[]): Map<string, Edge> {
   return net;
 }
 
-/** Whether some outline point has no partner to continue from. */
-export function hasLooseEnds(outline: readonly Edge[]): boolean {
-  const balance = new Map<number, number>();
-  for (const [a, b] of outline) {
-    balance.set(a, (balance.get(a) ?? 0) + 1);
-    balance.set(b, (balance.get(b) ?? 0) - 1);
-  }
-  return [...balance.values()].some((n) => n !== 0);
-}
-
 /** Length of outline without a cap, plus cap border away from any outline.
  * Copies of one edge count once, so doubled skin weighs the same whether or
  * not a cap fills each of its layers. */

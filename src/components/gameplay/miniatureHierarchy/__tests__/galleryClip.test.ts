@@ -517,12 +517,16 @@ it('caps both closed contours when two shells meet at a single cut point', () =>
   expect(result.capTriangles).toBe(12);
 });
 
+// Every point of these outlines matches its neighbor exactly. The walk along the
+// wall meets the small loop first, and must not lose the wall it came from.
 it.each([
-  ['internal', 0, 0.5, 3.5],
-  ['external', 2, -0.5, 4],
+  ['internal', 'a box', 0, 0.5, 3.5, fullCut],
+  ['external', 'a box', 2, -0.5, 4, fullCut],
+  ['internal', 'no box', 0, 0.5, 3.5, plainCut],
+  ['external', 'no box', 2, -0.5, 4, plainCut],
 ] as const)(
-  'uses only the enclosed area when a clockwise %s loop touches a wall',
-  (_where, x, y, expectedArea) => {
+  'uses only the enclosed area when a clockwise %s loop touches a wall, with %s',
+  (_where, _box, x, y, expectedArea, whole) => {
     // A clockwise triangle touching the right wall at (1, 0). Rotating
     // around the junction moves it outside without reversing its winding.
     const inset = panel(
@@ -553,7 +557,7 @@ it.each([
       1,
     ]);
     const result = applyClipAndCapCut([walls, inset], {
-      ...fullCut,
+      ...whole,
       plane: { point: [0, 0, 0], normal: [0, 0, -1] },
     });
     expect(capArea(result.surfaces)).toBeCloseTo(expectedArea, 5);

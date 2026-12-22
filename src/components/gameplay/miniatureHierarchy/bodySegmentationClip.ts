@@ -20,7 +20,7 @@ import {
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
-import { hasLooseEnds, uncappedLength } from './capCoverage';
+import { uncappedLength } from './capCoverage';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -416,7 +416,7 @@ function clipPlane(
         uv,
         contours,
       );
-      if (hasLooseEnds(live.edges)) open = uncappedLength(boundary, tris, uv);
+      open = uncappedLength(boundary, tris, uv);
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(
