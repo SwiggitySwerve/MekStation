@@ -75,6 +75,17 @@ it('finds two skins that share one return when all are divided differently', () 
   expect(onAxis(newGaps([], doubled, G.Upper))).not.toEqual([]);
 });
 
+it('finds every rim of a lone triangle, whatever its slope', () => {
+  // Rounding can place the end of such an edge just past its own length.
+  const lone = mesh([A, [1, 6, 0], [2, 16, 0]]);
+  expect(newGaps([], lone, G.Upper)).toHaveLength(3);
+});
+
+it('finds an unchanged rim whose differently divided return is gone', () => {
+  const before = mesh(skin(1), ...split);
+  expect(onAxis(newGaps(before, mesh(skin(1)), G.Upper))).toHaveLength(1);
+});
+
 it('accepts two skins that are each closed in two pieces', () => {
   const closed = mesh(skin(1), skin(2), ...split, ...split);
   expect(onAxis(newGaps([], closed, G.Upper))).toEqual([]);

@@ -18,6 +18,7 @@ const points: readonly Uv2[] = [
   [2, 0],
   [2 + 2 ** -20, 2 ** -20],
   [2, 0.001],
+  [2, 4],
 ];
 const uv = (n: number) => points[n];
 type Edge = readonly [number, number];
@@ -77,4 +78,21 @@ it('counts doubled skin once, whether or not each layer has its own cap', () => 
 
 it('ignores outline that doubles back on itself', () => {
   expect(uncappedLength([...square, [0, 4], [4, 0]], filled, uv)).toBe(0);
+  // Out in one edge, and back in two.
+  const spur: readonly Edge[] = [
+    [0, 2],
+    [2, 6],
+    [6, 0],
+  ];
+  expect(uncappedLength([...square, ...spur], filled, uv)).toBe(0);
+});
+
+it('counts the part of an edge that a smaller cap leaves open', () => {
+  // The cap fills only the left half: 2 + 4 + 2 stay open, and its own right
+  // border of 4 meets no outline.
+  const half = [
+    [0, 8, 11],
+    [0, 11, 3],
+  ] as const;
+  expect(uncappedLength(square, half, uv)).toBeCloseTo(12);
 });

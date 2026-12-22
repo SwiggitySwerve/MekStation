@@ -278,6 +278,7 @@ function clipPlane(
       if (
         hi <= 0 &&
         (!split ||
+          split.keepsFlat ||
           lo < 0 ||
           ownsWall(
             readP(verts[0]),

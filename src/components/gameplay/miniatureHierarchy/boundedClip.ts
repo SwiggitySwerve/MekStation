@@ -20,6 +20,9 @@ export interface IPlaneSplit {
   readonly caps?: WeakSet<IMiniatureSurface>;
   readonly snaps?: Map<string, FrameVec3>;
   readonly skipCaps?: boolean;
+  /** Keep every face that lies in the plane, as a plain cut does. The two
+   * halves of a boxed cut must instead share such faces between them. */
+  readonly keepsFlat?: boolean;
   readonly onSplit?: SplitEdge;
   readonly onContourSplit?: SplitEdge;
 }
@@ -151,6 +154,7 @@ export function clipRepairedPlane(
   const result = clip(surfaces, cut, {
     caps: new WeakSet(),
     snaps,
+    keepsFlat: true,
     onContourSplit: contour.record,
   });
   const other = result.surfaces.filter((s) => s.group !== cut.group);

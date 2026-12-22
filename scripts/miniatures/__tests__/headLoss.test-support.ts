@@ -97,10 +97,13 @@ const sameWay = (a: IRim, b: IRim): boolean =>
  * more open faces than before make a gap. Returns each gap by its two ends. */
 export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
   const [old, now] = [rims(before, group), rims(mesh, group)];
+  const kept = (rim: IRim, other?: IRim) =>
+    other && sameWay(other, rim) && other.surplus >= rim.surplus;
+  const lost = [...old].flatMap(([key, rim]) =>
+    kept(rim, now.get(key)) ? [] : [rim],
+  );
   const gaps: string[] = [];
   for (const [key, rim] of now) {
-    const prior = old.get(key);
-    if (prior && sameWay(prior, rim) && prior.surplus >= rim.surplus) continue;
     const { from, to } = rim;
     const along = minus(to, from);
     const length = Math.hypot(...along);
@@ -113,17 +116,22 @@ export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
           unit.map((n) => n * at(p)),
         ),
       ) < 0.004;
+    const near = (other: IRim) => beside(other.from) && beside(other.to);
+    // An unchanged rim can only open where one that ran back along it is gone.
+    if (
+      kept(rim, old.get(key)) &&
+      !lost.some((other) => near(other) && !sameWay(other, rim))
+    )
+      continue;
     const runs = (all: Map<string, IRim>) =>
-      [...all.values()]
-        .filter((other) => beside(other.from) && beside(other.to))
-        .map((other) => {
-          const [start, end] = [at(other.from), at(other.to)];
-          return {
-            start: Math.min(start, end),
-            end: Math.max(start, end),
-            faces: sameWay(other, rim) ? other.surplus : -other.surplus,
-          };
-        });
+      [...all.values()].filter(near).map((other) => {
+        const [start, end] = [at(other.from), at(other.to)];
+        return {
+          start: Math.min(start, end),
+          end: Math.max(start, end),
+          faces: sameWay(other, rim) ? other.surplus : -other.surplus,
+        };
+      });
     const [had, has] = [runs(old), runs(now)];
     const openAt = (all: typeof has, x: number) =>
       all
@@ -131,6 +139,7 @@ export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
         .reduce((sum, { faces }) => sum + faces, 0);
     const stops = [...had, ...has]
       .flatMap(({ start, end }) => [start, end])
+      .concat(0, length)
       .filter((x) => x >= 0 && x <= length)
       .sort((a, b) => a - b);
     let bare = 0;

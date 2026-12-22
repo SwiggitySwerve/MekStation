@@ -502,6 +502,27 @@ it.each([0, 1])(
   },
 );
 
+it('keeps every face that lies in the plane when it repairs a plain cut', () => {
+  // A closed shell on the kept side, inside out like some artist parts. Its lid
+  // lies in the plane and is divided differently from its walls.
+  const lid = {
+    ...base,
+    material: M.Eye,
+    positions: new Float32Array([
+      4, 0, 0.4, 14, 0, 0.4, 4, 10, 0.4, 9, 0, 0.4, 9, 5, 0.4, 4, 5, 0.4, 6, 2,
+      4.8,
+    ]),
+    normals: new Float32Array(21),
+    indices: new Uint32Array([
+      4, 5, 3, 2, 5, 4, 1, 4, 3, 3, 5, 0, 6, 0, 2, 6, 2, 1, 6, 1, 0,
+    ]),
+  };
+  const result = applyClipAndCapCut([...shiftedBack(2 ** -24), lid], plainCut);
+  expect(result.capTriangles).toBeGreaterThan(0);
+  const left = result.surfaces.filter((s) => s.material === M.Eye);
+  expect(left.reduce((n, s) => n + s.indices.length / 3, 0)).toBe(7);
+});
+
 it('keeps the area and separate edges of a narrow turn that does not retrace', () => {
   const gap = 1 / 256;
   const result = applyClipAndCapCut([foldedPanel(gap, 0)], {
