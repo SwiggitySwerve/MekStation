@@ -81,7 +81,9 @@ describe('offline candidate preparation', () => {
         runGallery(parseGalleryArgs([...args, '--workers=2', '--check'])),
       ).rejects.toThrow(/stale evidence.*antlion/);
     },
-    150000,
+    // This waits on worker threads, so the limit can stop it, unlike the
+    // synchronous tests below. It took 128 s locally; hosted runners are slower.
+    480000,
   );
   itWithModels(
     'clears the waist-split Locust chin barrel for all 28 stock fits without certifying an unlabelled print',
