@@ -33,11 +33,13 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { area2 } from '../mounts/trimPieces';
 import {
   damage,
   expectDrumOnly,
+  expectTorsoShells,
+  expectWholeHipTops,
   HIP_DRUMS,
+  printedHipTops,
   vertices,
 } from './catapult.test-support';
 
@@ -47,19 +49,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'catapult-cplt-h2';
 const asset = stockModel(id)!;
-
-/** Surface area of a shell, unchanged by how its faces are split. */
-function area(
-  { positions: p, indices }: ReturnType<typeof stripMesh>,
-  triangles: readonly number[],
-): number {
-  return triangles.reduce(
-    (sum, t) =>
-      sum +
-      area2(p, indices[3 * t], indices[3 * t + 1], indices[3 * t + 2]) / 2,
-    0,
-  );
-}
 
 it('requires the exact H2 design and both measured conversions', async () => {
   await expect(prepareCatapultH2(asset, 'catapult-cplt-c1')).rejects.toThrow(
@@ -212,6 +201,9 @@ itWithModels(
         );
         return missing;
       };
+      // The two hip tops travel with the legs, not with the torso.
+      const tops = printedHipTops(original).map((s) => s.id);
+      expect(tops).toEqual([19, 20]);
       const board = level === MountLevel.Board;
       const i = Number(board);
       // Only the right cheek has a welded face in Studio. The right hatch
@@ -222,47 +214,26 @@ itWithModels(
       const rightRacks = board ? [10, 23, 25] : [10, 23];
       const leftArm = [12, 13, 18, ...leftWeapons];
       const rightArm = [14, 15, 16, 17, 31 + i, ...rightWeapons];
-      expect(absent(stock.surfaces)).toEqual([]);
-      expect(absent(body)).toEqual(
-        [
-          ...leftWeapons,
-          ...rightWeapons,
-          ...leftRacks,
-          ...rightRacks,
-          21,
-          22,
-        ].sort((a, b) => a - b),
-      );
-      // A side torso trims the hull. The wall plane also splits faces of the
-      // hip trim under it (19, 20): that keeps its surface, checked below, but
-      // reads as a new shell.
+      const detached = [
+        ...leftWeapons,
+        ...rightWeapons,
+        ...leftRacks,
+        ...rightRacks,
+        21,
+        22,
+      ];
+      expectTorsoShells(result.levels[level], detached);
+      // A side torso trims the hull (shell 0), above the hip tops.
       for (const [section, count, lost, trimmed] of [
         [S.LEFT_UPPER_ARM, 9, leftArm, 0],
         [S.RIGHT_UPPER_ARM, 8, rightArm, 0],
-        [S.LEFT_TORSO, 7, [0, ...leftArm, 4, 5, 9, ...leftRacks, 19], 2],
-        [S.RIGHT_TORSO, 6, [0, ...rightArm, 6, 7, 8, ...rightRacks, 20], 2],
+        [S.LEFT_TORSO, 7, [0, ...leftArm, 4, 5, 9, ...leftRacks], 1],
+        [S.RIGHT_TORSO, 6, [0, ...rightArm, 6, 7, 8, ...rightRacks], 1],
       ] as const) {
         const damaged = assemble([section]);
         expect(damaged.placements).toHaveLength(count);
         expect(absent(damaged.surfaces, trimmed)).toEqual(
-          [...lost].sort((a, b) => a - b),
-        );
-      }
-      for (const [section, n] of [
-        [S.LEFT_TORSO, 19],
-        [S.RIGHT_TORSO, 20],
-      ] as const) {
-        const mesh = stripMesh(assemble([section]).surfaces, G.Upper);
-        const trim = print.shells[n];
-        const kept = mesh.shells.find(
-          (s) =>
-            String(s.lo) === String(trim.lo) &&
-            String(s.hi) === String(trim.hi),
-        );
-        expect(kept).toBeDefined();
-        expect(area(mesh, kept!.triangles)).toBeCloseTo(
-          area(print, trim.triangles),
-          3,
+          [...lost, ...tops].sort((a, b) => a - b),
         );
       }
       const headless = assemble([S.HEAD]);
@@ -285,19 +256,26 @@ describeWithModels('H2 damage', () => {
     result = await prepareCatapultH2(asset, id);
   }, 90000);
 
-  // Damage rules leave the intact print as it was.
+  // The shared hip check compares these triangles and paint with the artist's.
   it.each([
     [
       'studio',
-      '50fe459492be7a08ffb50578ae49a84f5c5767a6fdac3f97eb10422429703684',
+      '5bfdd5b47d39af39fa1e1d04f7c43c7f36991fc538565ed7fd244d2ce6a5b66c',
     ],
     [
       'board',
-      '262066aee263cb1fae631c493911fbf98bb3db742d03e87bc6052b2eb4c4cc86',
+      '7128c670f41c9232c9b1810d6781aab0030f5174507f760cdabcdc4b888cecdb',
     ],
-  ] as const)('keeps the intact %s print unchanged', (level, digest) => {
+  ] as const)('pins the intact %s surfaces', (level, digest) => {
     expect(surfaceDigest(result.levels[level].stock.surfaces)).toBe(digest);
   });
+
+  // Both tops stand on the drums, so neither leaves with a leg.
+  it.each(LEVELS)(
+    'carries both hip tops on the legs, clear of every torso loss, on %s',
+    (level) => expectWholeHipTops(result.levels[level], 2),
+    240000,
+  );
 
   it.each(LEVELS)(
     'leaves only the hip drum on the side of a lost leg on %s',
@@ -332,7 +310,7 @@ describeWithModels('H2 damage', () => {
         )!;
         const [outward] = wall.plane.normal,
           at = wall.plane.point[0];
-        // Inside the wall's box, which starts above the hip trim.
+        // Inside the wall's box, which starts above the hip tops.
         const past = middles.filter(
           ([x, y, z]) =>
             outward * (x - at) > 1e-4 && inBounds(x, y, z, wall.bounds!),
@@ -348,15 +326,15 @@ describeWithModels('H2 damage', () => {
     (level) => {
       const data = result.levels[level];
       const print = stripMesh(data.original, G.Upper);
-      // Nothing below the top of the hip trim belongs to a torso.
-      const trim = Math.max(print.shells[19].hi[2], print.shells[20].hi[2]);
+      // Only what stands above the hip tops belongs to a side torso.
+      const hips = Math.max(print.shells[19].hi[2], print.shells[20].hi[2]);
       for (const { sign, torso } of BODY_SIDES) {
         const lost = data.assemble([torso]);
         const upper = lost.surfaces.filter((f) => f.group === G.Upper);
         let reach = 0;
         for (const { positions: p } of upper)
           for (let i = 0; i < p.length; i += 3)
-            if (p[i + 2] > trim) reach = Math.max(reach, sign * p[i]);
+            if (p[i + 2] > hips) reach = Math.max(reach, sign * p[i]);
         // Outboard of the chin collars and lasers, far inboard of the arm.
         expect(reach).toBeGreaterThan(7);
         expect(reach).toBeLessThan(8);
