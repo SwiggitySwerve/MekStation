@@ -6,37 +6,39 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   type ISectionCut,
   SectionCutMode as Mode,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import {
   HAND_OVER_BODIES,
   checkHipTops,
   handOver,
   handOverHipTops,
+  onSide,
+  straddlesCentre,
 } from '../gallery/hipTops';
 import { moveShells } from '../gallery/moveShells';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { exactStockFit } from '../reviewStock';
-import { box, drawnTriangles, surface, type V } from './catapult.test-support';
+import {
+  box,
+  damage,
+  drawnTriangles,
+  mirrored,
+  surface,
+  type V,
+} from './catapult.test-support';
 
 const sides = [
   [-1, S.LEFT_UPPER_ARM, S.LEFT_TORSO, S.LEFT_THIGH],
   [1, S.RIGHT_UPPER_ARM, S.RIGHT_TORSO, S.RIGHT_THIGH],
 ] as const;
-const mirrored = (
-  sign: number,
-  [a, b]: readonly [number, number],
-): [number, number] => (sign < 0 ? [-b, -a] : [a, b]);
 
 /** Side walls for both torsos and arms, and a thigh cut under each drum. */
 function cuts(wall: number, arm: number, knee = 4.5): ISectionCut[] {
@@ -84,12 +86,9 @@ const lose = (
   plan: readonly ISectionCut[],
   lost: S,
 ) => {
-  const omitted = sectionSubtree(lost);
-  const selected = plan.filter((c) => omitted.includes(c.section));
-  return {
-    surfaces: segmentBodySurfaces(body, omitted, selected).surfaces,
-    selected,
-  };
+  const table = { configuration: C.BIPED, sectionCuts: plan };
+  const { surfaces, cuts: selected } = damage({ body, table }, [lost]);
+  return { surfaces, selected };
 };
 const shapes = (surfaces: readonly IMiniatureSurface[], group?: G) =>
   drawnTriangles(surfaces.filter((s) => !group || s.group === group))
@@ -109,6 +108,28 @@ const upperReach = (surfaces: readonly IMiniatureSurface[], sign: number) =>
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
+);
+
+it.each([
+  // Wholly right, wholly left, touching centre from each side, and across it.
+  [[0.001, 5], false, true, false],
+  [[-5, -0.001], true, false, false],
+  [[0, 5], false, false, true],
+  [[-5, 0], false, false, true],
+  [[-1, 5], false, false, true],
+] as const)(
+  'tells which side a piece spanning %j is on',
+  (x, left, right, across) => {
+    const [shell] = stripMesh(
+      [surface(G.Lower, box(x, [-1, 1], [0, 1]))],
+      G.Lower,
+    ).shells;
+    expect([
+      onSide(-1, shell),
+      onSide(1, shell),
+      straddlesCentre(shell),
+    ]).toEqual([left, right, across]);
+  },
 );
 
 itWithModels(

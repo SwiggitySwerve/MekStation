@@ -167,6 +167,9 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
 /** Whether a shell lies wholly on one side of centre, touching it nowhere. */
 export const onSide = (sign: number, shell: Shell): boolean =>
   sign * shell.lo[0] > 0 && sign * shell.hi[0] > 0;
+/** Whether a shell reaches or crosses the centre, as the pelvis does. */
+export const straddlesCentre = (shell: Shell): boolean =>
+  !onSide(-1, shell) && !onSide(1, shell);
 
 /** Under these cuts: every side has handed a top to the legs, every loss
  * stays closed, no arm or torso loss takes a piece of hip, and each top stays
@@ -287,7 +290,7 @@ function moveHipTops(
     shellFaces(numbers, print, shell).some((c) =>
       survivors.some((set) => !set.has(faceKey(c))),
     );
-  if (print.shells.some((s) => s.lo[0] <= 0 && s.hi[0] >= 0 && onWaist(s)))
+  if (print.shells.some((s) => straddlesCentre(s) && onWaist(s)))
     refuse('centre', 'a centre casting on the waist would be cut');
 
   // Pieces go together: one can rest on another.

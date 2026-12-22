@@ -32,6 +32,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { area2 } from '../mounts/trimPieces';
 import {
   damage,
   expectDrumOnly,
@@ -51,19 +52,12 @@ function area(
   { positions: p, indices }: ReturnType<typeof stripMesh>,
   triangles: readonly number[],
 ): number {
-  let sum = 0;
-  for (const t of triangles) {
-    const [a, b, c] = [0, 1, 2].map((j) => 3 * indices[3 * t + j]);
-    const u = [0, 1, 2].map((k) => p[b + k] - p[a + k]),
-      v = [0, 1, 2].map((k) => p[c + k] - p[a + k]);
-    sum +=
-      Math.hypot(
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-      ) / 2;
-  }
-  return sum;
+  return triangles.reduce(
+    (sum, t) =>
+      sum +
+      area2(p, indices[3 * t], indices[3 * t + 1], indices[3 * t + 2]) / 2,
+    0,
+  );
 }
 
 it('requires the exact H2 design and both measured conversions', async () => {

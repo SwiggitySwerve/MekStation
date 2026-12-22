@@ -15,6 +15,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { onSide, straddlesCentre } from '../gallery/hipTops';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { StripSupports } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
@@ -40,6 +41,12 @@ export function solid(corners: readonly V[]): V[][] {
     [1, 6, 5],
   ].map((face) => face.map((i) => corners[i]));
 }
+
+/** A span across the Mech, measured outward from centre on one side. */
+export const mirrored = (
+  sign: number,
+  [a, b]: readonly [number, number],
+): [number, number] => (sign < 0 ? [-b, -a] : [a, b]);
 
 export function box(
   [x0, x1]: readonly [number, number],
@@ -139,7 +146,7 @@ export function printedHipTops(original: Surfaces): IHipTop[] {
     .filter(
       (s) =>
         s.lo[2] === waist &&
-        (s.lo[0] > 0 || s.hi[0] < 0) &&
+        !straddlesCentre(s) &&
         Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > 6.7,
     )
     .map((shell) => ({
@@ -302,21 +309,19 @@ export function expectDrumOnly(
 ): void {
   const waist = groupBounds(level.original, G.Lower).hi[2];
   const print = stripMesh(level.original, G.Lower);
-  const pelvis = print.shells.filter((s) => s.lo[0] <= 0 && s.hi[0] >= 0);
+  const pelvis = print.shells.filter(straddlesCentre);
   for (const [sign, thigh, triangles] of [
     [-1, S.LEFT_THIGH, drums[0]],
     [1, S.RIGHT_THIGH, drums[1]],
   ] as const) {
-    const onSide = (s: IStripMesh['shells'][number]) =>
-      sign * s.lo[0] > 0 && sign * s.hi[0] > 0;
     const pinned = print.shells.filter(
-      (s) => onSide(s) && s.triangles.length === triangles,
+      (s) => onSide(sign, s) && s.triangles.length === triangles,
     );
     expect(pinned).toHaveLength(1);
     const [drum] = pinned;
     expect(drum.hi[2]).toBe(waist);
     const lost = stripMesh(damage(level, [thigh]).surfaces, G.Lower);
-    const left = lost.shells.filter(onSide);
+    const left = lost.shells.filter((s) => onSide(sign, s));
     expect({ thigh, shells: left.map((s) => s.lo[2] >= drum.lo[2]) }).toEqual({
       thigh,
       shells: [true],
@@ -327,11 +332,11 @@ export function expectDrumOnly(
     // Of this side's castings, only the drum is still there.
     expect({
       thigh,
-      stays: print.shells.filter((s) => onSide(s) && whole(s)).map((s) => s.id),
+      stays: print.shells
+        .filter((s) => onSide(sign, s) && whole(s))
+        .map((s) => s.id),
     }).toEqual({ thigh, stays: [drum.id] });
-    const otherSide = print.shells.filter(
-      (s) => sign * s.lo[0] < 0 && sign * s.hi[0] < 0,
-    );
+    const otherSide = print.shells.filter((s) => onSide(-sign, s));
     for (const shell of [...pelvis, ...otherSide])
       expect(whole(shell)).toBe(true);
   }

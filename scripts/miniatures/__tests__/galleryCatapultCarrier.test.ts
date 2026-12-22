@@ -18,7 +18,7 @@ import {
   type ICatapultSocket,
   type ICatapultCarrier,
 } from '../gallery/catapultCarrier';
-import { box, surface } from './catapult.test-support';
+import { box, mirrored, surface } from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -144,15 +144,11 @@ describe('keeping only the hip drum of a lost leg', () => {
   const legs = surface(
     G.Lower,
     box([-1, 1], [-1, 1], [6, 10]),
-    ...[-1, 1].flatMap((sign) => {
-      const x = (a: number, b: number): [number, number] =>
-        sign < 0 ? [-b, -a] : [a, b];
-      return [
-        box(x(3, 5), [-1, 1], [6, 10]),
-        box(x(6, 7), [-1, 1], [2, 10]),
-        box(x(3, 5), [-1, 1], [0, 4]),
-      ];
-    }),
+    ...[-1, 1].flatMap((sign) => [
+      box(mirrored(sign, [3, 5]), [-1, 1], [6, 10]),
+      box(mirrored(sign, [6, 7]), [-1, 1], [2, 10]),
+      box(mirrored(sign, [3, 5]), [-1, 1], [0, 4]),
+    ]),
   );
   const thigh = (section: S, x: [number, number]): ISectionCut => ({
     section,
