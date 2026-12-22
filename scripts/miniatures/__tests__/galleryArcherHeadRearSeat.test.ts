@@ -9,17 +9,16 @@
 import { Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -29,16 +28,16 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { prepareBody } from '../gallery/prepare';
-import { mentions } from '../gallery/refine';
+import type { ISeatSample } from '../gallery/seatProjection';
+
+import { fitArcherHeadRearSeat } from '../gallery/archerHeadRearSeat';
+import { exerciseLoadout, mentions } from '../gallery/refine';
 import { readGalleryRoster } from '../gallery/rosters';
+import { loseSections } from '../gallery/sectionLoss';
 import { createGalleryVerifier } from '../gallery/verify';
 import { muzzleRays } from '../gallery/verifyClearance';
 import { crosses, meshTree } from '../mounts/checks';
-import {
-  exactGalleryPrint,
-  galleryPrintFixture,
-} from './galleryPrint.test-support';
+import { archerId, loadArcher as source } from './archerBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -46,18 +45,9 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 type Mesh = readonly IMiniatureSurface[];
 
-const reference = 'archer-arc-2r';
-const print = galleryPrintFixture(reference);
-async function prepare() {
-  const { job, recipes, directory } = exactGalleryPrint(reference);
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return record;
-}
-let cached: ReturnType<typeof prepare> | undefined;
-
 const variants = [
-  ['archer-arc-6s', 'ER Small Laser'],
-  ['archer-arc-7s', 'Small Pulse Laser'],
+  [archerId('6s'), 'ER Small Laser'],
+  [archerId('7s'), 'Small Pulse Laser'],
 ] as const;
 
 /** Every other seat as it was: id, section, origin, forward, up, scale. */
@@ -274,14 +264,6 @@ function deck(body: Mesh, gun: Mesh): number {
   return top;
 }
 
-async function source(level: MountLevel) {
-  const record = await (cached ??= prepare());
-  const body = (await print())[level].strip.surfaces;
-  const info = record.levels[level];
-  expect(surfaceDigest(body)).toBe(info.surfaceHash);
-  return { record, body, info, table: info.table };
-}
-
 /** The assembled loadout with the meshes built for the rear head seat. */
 async function fit(
   level: MountLevel,
@@ -432,11 +414,12 @@ for (const level of LEVELS) {
         for (const section of [S.LEFT_TORSO, S.RIGHT_TORSO]) {
           const lost = sectionSubtree(section, C.BIPED);
           const { rear, gun } = await fit(level, loadout, lost);
-          const left = segmentBodySurfaces(
+          const left = loseSections(
             body,
-            lost,
+            [section],
             table.sectionCuts!,
-          ).surfaces;
+            C.BIPED,
+          ).after;
           expect([section, rear.length]).toEqual([section, 1]);
           expect([section, crosses(meshTree(gun), meshTree(left))]).toEqual([
             section,
@@ -451,6 +434,74 @@ for (const level of LEVELS) {
       600000,
     );
   }
+
+  itWithModels(
+    'stops when the wanted rear Archer head seat cannot be placed on ' + level,
+    async () => {
+      const { body, table } = await source(level);
+      const verifier = createGalleryVerifier(body, table, level);
+      const rows = [exerciseLoadout(C.BIPED, [L.HEAD])];
+      const issues = rows.map((row) => verifier.checkLoadout(row));
+      for (const id of ['hd-rear', 'hd-front']) {
+        const short = {
+          ...table,
+          hardpoints: table.hardpoints.filter((s) => s.id !== id),
+        };
+        expect(() =>
+          fitArcherHeadRearSeat(
+            { table: short, issues, moved: [] },
+            rows,
+            verifier,
+            () => [],
+          ),
+        ).toThrow('Archer rear head seat: seats missing');
+      }
+      // A deck far above the real one, over the spot the seat really takes:
+      // every seat laid on it floats and is refused.
+      const checkLoadout = jest.fn(verifier.checkLoadout);
+      const floating = (seat: ISeatHardpoint): ISeatSample[] => [
+        {
+          at: [0, 0.5, 60],
+          pixel: 0,
+          group: G.Upper,
+          section: S.HEAD,
+          location: seat.location,
+          incidence: 1,
+        },
+      ];
+      expect(() =>
+        fitArcherHeadRearSeat(
+          { table, issues, moved: [] },
+          rows,
+          { ...verifier, checkLoadout },
+          floating,
+        ),
+      ).toThrow('no clear spot on the deck');
+      expect(checkLoadout).toHaveBeenCalled();
+    },
+    600000,
+  );
+
+  itWithModels(
+    'leaves the fit alone without a rear Archer head weapon on ' + level,
+    async () => {
+      const { body, table } = await source(level);
+      const verifier = createGalleryVerifier(body, table, level);
+      const rows = [exerciseLoadout(C.BIPED), await loadoutOf(archerId('2r'))];
+      const without = {
+        ...table,
+        hardpoints: table.hardpoints.filter((s) => s.id !== 'hd-rear'),
+      };
+      // The rows decide, whether or not the table has the seat.
+      for (const given of [table, without]) {
+        const before = { table: given, issues: [], moved: [] };
+        expect(fitArcherHeadRearSeat(before, rows, verifier, () => [])).toBe(
+          before,
+        );
+      }
+    },
+    600000,
+  );
 
   itWithModels(
     'keeps two rear Archer head guns clear together on ' + level,

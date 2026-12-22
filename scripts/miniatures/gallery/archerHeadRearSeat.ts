@@ -9,6 +9,7 @@
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatFit, Loadout } from './refine';
@@ -45,8 +46,14 @@ export function fitArcherHeadRearSeat(
 ): ISeatFit {
   const { table } = fit;
   if (table.chassisId !== 'archer-primitive') return fit;
-  // The seat exists only when one of the chosen variants needs it.
-  if (!table.hardpoints.some((s) => s.id === 'hd-rear')) return fit;
+  // Ask the loadouts, so that a table which lost the wanted seat does not
+  // pass as one that never needed it.
+  const wanted = rows.some((row) =>
+    row.some(
+      (m) => m.location === L.HEAD && m.isRearMounted && !!weaponModuleStyle(m),
+    ),
+  );
+  if (!wanted) return fit;
   const seat = movableSeats(table).find((s) => s.id === 'hd-rear');
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');

@@ -17,7 +17,6 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionId as S,
   sectionSubtree,
@@ -34,20 +33,18 @@ import type { IBarrelAxis } from '../gallery/barrelAxis';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
+import { loseSections } from '../gallery/sectionLoss';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stockAdjustmentHardware } from '../gallery/stockAdjustment';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { ARCHER_VARIANTS, archerId } from './archerBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 type Mesh = readonly IMiniatureSurface[];
-const ids = [
-  ...['2k', '2r', '2rb', '2s', '2w', '4m', '4m2', '5r', '5s', '5w'],
-  ...['6s', '6w', '7l', '7s', '8m', '9k', '9m', '9r'],
-].map((v) => 'archer-arc-' + v);
 const arms = [
   [L.LEFT_ARM, 'la-front'],
   [L.RIGHT_ARM, 'ra-front'],
@@ -62,9 +59,10 @@ async function read() {
     jobs: [job],
     recipes,
     directory,
-  } = readGalleryJobs([], ids);
+  } = readGalleryJobs([], ARCHER_VARIANTS);
   const rosters = new Map<string, IGalleryRoster>();
-  for (const id of ids) rosters.set(id, await readGalleryRoster(id, C.BIPED));
+  for (const id of ARCHER_VARIANTS)
+    rosters.set(id, await readGalleryRoster(id, C.BIPED));
   const print = selectGalleryPrint(job, recipes, rosters, directory);
   const { record } = await prepareBody(job, recipes, directory, false);
   return { rosters, print, record };
@@ -257,7 +255,7 @@ for (const level of LEVELS) {
       const { print, rosters, record } = await load();
       const { original, strip, paired } = print[level];
       const { table } = record.levels[level];
-      for (const id of ids) {
+      for (const id of ARCHER_VARIANTS) {
         const variant = record.variants.find((v) => v.stockId === id)!;
         const hardware =
           stockAdjustmentHardware(record, variant, level) ?? seatHardware;
@@ -281,7 +279,7 @@ for (const level of LEVELS) {
           expect([id, seatId, gun.length > 0]).toEqual([
             id,
             seatId,
-            id !== 'archer-arc-7l',
+            id !== archerId('7l'),
           ]);
           if (!gun.length) continue;
           const place = onMuzzle(
@@ -337,19 +335,19 @@ for (const level of LEVELS) {
         );
         expect(losing.length).toBeGreaterThanOrEqual(3);
         for (const root of roots) {
-          const gone = sectionSubtree(root, C.BIPED);
-          const lost = segmentBodySurfaces(strip.surfaces, gone, sectionCuts!);
-          expect([root, capFaces(lost.surfaces)]).toEqual([
+          const { after, selected } = loseSections(
+            strip.surfaces,
+            [root],
+            sectionCuts!,
+            C.BIPED,
+          );
+          expect([root, capFaces(after)]).toEqual([
             root,
             losing.includes(root) ? 0 : intact,
           ]);
           expect([
             root,
-            countOpenSeams(
-              strip.surfaces,
-              lost.surfaces,
-              sectionCuts!.filter((c) => gone.includes(c.section)),
-            ),
+            countOpenSeams(strip.surfaces, after, selected),
           ]).toEqual([root, 0]);
         }
       }
@@ -394,7 +392,7 @@ itWithModels(
       record.variants
         .filter((v) => 'stockAdjustment' in v)
         .map((v) => v.stockId),
-    ).toEqual(['2rb', '5s', '6w'].map((v) => 'archer-arc-' + v));
+    ).toEqual(['2rb', '5s', '6w'].map(archerId));
   },
   240000,
 );
