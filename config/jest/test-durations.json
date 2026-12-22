@@ -206,6 +206,7 @@
   "scripts/miniatures/__tests__/galleryWaistBarrel.test.ts": 1680,
   "scripts/miniatures/__tests__/galleryWeldedSocket.test.ts": 2070,
   "scripts/miniatures/__tests__/galleryWingDamage.test.ts": 1740,
+  "scripts/miniatures/__tests__/galleryWorkers.test.ts": 30000,
   "scripts/miniatures/__tests__/galleryWristOffsets.test.ts": 1700,
   "scripts/miniatures/__tests__/mountAttachment.test.ts": 2850,
   "scripts/miniatures/__tests__/mountCarrierAlignment.test.ts": 21840,
