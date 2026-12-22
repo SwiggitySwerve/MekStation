@@ -18,11 +18,15 @@ import {
   sculptModule,
   type ModuleStyle,
 } from '@/components/gameplay/miniatureAssets/weapons';
-import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  applyFrame,
+  invertFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointAnchorKind,
   type ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 
 import { readBodyRecipes } from '../mounts/bodies';
 import { sculptPrimitives } from '../mounts/carriers';
@@ -30,15 +34,19 @@ import { crosses, meshTree } from '../mounts/checks';
 import { PrimitiveKind, resolvePlacements } from '../mounts/contract';
 import {
   buildPreparedHardpointTables,
+  readBodyCuts,
   readSeatSections,
 } from '../mounts/hardpoints';
 
 const recipes = readBodyRecipes();
 const tables = buildPreparedHardpointTables(recipes, readSeatSections());
-function fixture(base: string, id: string) {
-  const seat = tables
-    .find((t) => t.chassisId === base)!
-    .hardpoints.find((h) => h.id === id)!;
+const cuts = readBodyCuts();
+function fixture(
+  base: string,
+  id: string,
+  table = tables.find((t) => t.chassisId === base)!,
+) {
+  const seat = table.hardpoints.find((h) => h.id === id)!;
   if (seat.anchor.kind !== HardpointAnchorKind.SEAT)
     throw Error('No seat ' + id);
   return { ...seat, anchor: seat.anchor } as ISeatHardpoint;
@@ -189,15 +197,31 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         recipe.assemblies.find((a) => a.id === assembly)!,
       ).filter((p) => p.mountIds.length && p.path.startsWith(id + '/'));
       expect(layout).toHaveLength(styles.length);
-      const seat = fixture(base, id);
+      // The committed table players load. A table built here would follow
+      // any edit of the clearance entry that the expectation also follows.
+      const seat = fixture(base, id, PREPARED_HARDPOINTS.table(base)!);
       const actual = seatHardware(seat, styles, level);
       expect(actual.weapons).toHaveLength(styles.length);
+      const { rest } = seat.anchor;
       for (const [i, p] of layout.entries()) {
         const ref = surfaces(
           sculpt(level, (f) => sculptModule(f, styles[i])),
           seat.group,
         );
-        const expected = transformByFrame(ref, p.frame);
+        // A named clearance moves a custom rack off the recipe's pose along
+        // the slot's local Z, which the seat carries at its own scale.
+        const z =
+          cuts[base].slotClearances?.find(
+            (c) => c.seat === id && c.style === styles[i],
+          )?.z ?? 0;
+        const cleared = applyFrame(rest, [0, 0, z]);
+        const [x, y, depth] = p.frame.origin.map(
+          (n, axis) => n + cleared[axis] - rest.origin[axis],
+        );
+        const expected = transformByFrame(ref, {
+          ...p.frame,
+          origin: [x, y, depth],
+        });
         for (const [j, s] of expected.entries()) {
           const observed = actual.weapons[i][j];
           expect(observed.indices).toEqual(s.indices);
