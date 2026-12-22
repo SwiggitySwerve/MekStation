@@ -29,6 +29,12 @@ test('the coverage run keeps the full unit surface and the config thresholds', (
   assert.equal(job.strategy, undefined);
 });
 
+// Six runs cancelled at 45 minutes had finished 1421 to 4089 files. Scaled
+// to all 4619, that is about 53 minutes on a fast runner and 80 on the slowest.
+test('the job has time to finish the whole instrumented run', () => {
+  assert.equal(job['timeout-minutes'], 100);
+});
+
 test('the transform cache is its own, keyed by transform inputs and a UTC day', () => {
   const day = step('Pick the Jest transform cache day');
   assert.equal(day.id, 'jest-transform-day');
