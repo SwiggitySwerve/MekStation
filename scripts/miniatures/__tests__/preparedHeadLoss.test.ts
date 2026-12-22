@@ -9,9 +9,6 @@
  * identifiable parts of head is gone but doesn't leave weird blocky indent".
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {
   ISectionCut,
@@ -19,11 +16,6 @@ import type {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { decodeSurfaces } from '@/components/gameplay/miniatureAssets/decode';
-import {
-  assetIdentity,
-  type IMiniatureAsset,
-} from '@/components/gameplay/miniatureAssets/pack';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import {
@@ -33,14 +25,14 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { countOpenSeams } from '../gallery/verifySeams';
-import { LEVELS, type MountLevel } from '../mounts/geometry';
+import { LEVELS } from '../mounts/geometry';
 import {
   heightOver,
   loosePieces,
   newGaps,
   visorTriangles,
 } from './headLoss.test-support';
-import { preparedBodyModels } from './preparedBody.test-support';
+import { releasedModels } from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
@@ -87,36 +79,6 @@ const CASES: readonly IHeadCase[] = [
     losses: HEAD_OR_ARMS,
   },
 ];
-
-interface IReleased {
-  readonly name: string;
-  readonly mesh: (level: MountLevel) => IMiniatureSurface[];
-}
-
-function released(folder: string, model: IMiniatureAsset): IReleased {
-  return {
-    name: `${folder}/${model.id}`,
-    mesh: (level) =>
-      decodeSurfaces(
-        new Uint8Array(
-          readFileSync(join('public', folder, `${model.id}.${level}.glb`)),
-        ).buffer,
-        assetIdentity(model, level),
-      ),
-  };
-}
-
-/** The original print of a body, then every weapon mount built on it. */
-function releasedModels(id: string): readonly IReleased[] {
-  const { bodies } = JSON.parse(
-    readFileSync('public/miniatures/manifest.json', 'utf8'),
-  ) as { bodies: { models: IMiniatureAsset[] }[] };
-  const print = bodies.flatMap((b) => b.models).find((m) => m.id === id)!;
-  return [
-    released('miniatures', print),
-    ...preparedBodyModels(id).map((m) => released('miniature-mounts', m)),
-  ];
-}
 
 describeWithModels('head loss on the released prepared bodies', () => {
   describe.each(CASES)('$id', ({ id, head, stump, losses }) => {
@@ -193,23 +155,41 @@ describeWithModels('head loss on the released prepared bodies', () => {
 
     it('takes no more than the head from any model', () => {
       // The cut cannot reach past its box, and inside the box the kept hull
-      // must still come up to the reviewed face, at the back and at the front.
+      // must still come up to the reviewed face in every quarter: at the back
+      // and the front, on the left and the right.
       const { lo, hi } = headCut.bounds!;
       for (const k of [0, 1, 2]) {
         expect(lo[k]).toBeGreaterThan(head.lo[k] - 0.2);
         expect(hi[k]).toBeLessThan(head.hi[k] + 0.2);
       }
-      const middle = (head.lo[1] + head.hi[1]) / 2;
-      const halves: readonly (readonly [string, ISectionCutBounds])[] = [
-        ['back', { ...head, hi: [head.hi[0], middle, head.hi[2]] }],
-        ['front', { ...head, lo: [head.lo[0], middle, head.lo[2]] }],
-      ];
+      const [middleX, middleY] = [0, 1].map(
+        (k) => (head.lo[k] + head.hi[k]) / 2,
+      );
+      const quarters = (
+        [
+          ['left', head.lo[0], middleX],
+          ['right', middleX, head.hi[0]],
+        ] as const
+      ).flatMap(([side, x0, x1]) =>
+        (
+          [
+            ['back', head.lo[1], middleY],
+            ['front', middleY, head.hi[1]],
+          ] as const
+        ).map(([end, y0, y1]) => ({
+          name: `${end} ${side}`,
+          column: {
+            lo: [x0, y0, head.lo[2]],
+            hi: [x1, y1, head.hi[2]],
+          } satisfies ISectionCutBounds,
+        })),
+      );
       const faults: string[] = [];
       for (const model of models)
         for (const level of LEVELS) {
           const kept = lose(model.mesh(level), [S.HEAD]);
-          for (const [name, half] of halves) {
-            const top = heightOver(kept, G.Upper, half, ceiling);
+          for (const { name, column } of quarters) {
+            const top = heightOver(kept, G.Upper, column, ceiling);
             if (top < -0.1)
               faults.push(`${model.name} ${level} ${name}: ${top.toFixed(2)}`);
           }

@@ -757,7 +757,7 @@
         "mode": "clip-and-cap",
         "plane": {
           "point": [
-            -4.5,
+            -4.48,
             0,
             36
           ],
@@ -774,7 +774,7 @@
         "mode": "clip-and-cap",
         "plane": {
           "point": [
-            4.5,
+            4.48,
             0,
             36
           ],
