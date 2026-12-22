@@ -162,3 +162,35 @@ export function preparedBodyModels(bodyId: string): IMountManifestAsset[] {
   ) as { models: IMountManifestAsset[] };
   return manifest.models.filter((m) => m.mountTrial.baseId === bodyId);
 }
+
+/** One released mesh that the game cuts with a prepared table. */
+export interface IReleased {
+  readonly name: string;
+  readonly mesh: (level: MountLevel) => IMiniatureSurface[];
+}
+
+function released(folder: string, model: IMiniatureAsset): IReleased {
+  return {
+    name: `${folder}/${model.id}`,
+    mesh: (level) =>
+      decodeSurfaces(
+        new Uint8Array(
+          readFileSync(join('public', folder, `${model.id}.${level}.glb`)),
+        ).buffer,
+        assetIdentity(model, level),
+      ),
+  };
+}
+
+/** The original print of a body, then every weapon mount built on it. The
+ * game applies the body's table to all of them (`loadBattleParts.ts`). */
+export function releasedModels(id: string): readonly IReleased[] {
+  const { bodies } = JSON.parse(
+    readFileSync('public/miniatures/manifest.json', 'utf8'),
+  ) as { bodies: { models: IMiniatureAsset[] }[] };
+  const print = bodies.flatMap((b) => b.models).find((m) => m.id === id)!;
+  return [
+    released('miniatures', print),
+    ...preparedBodyModels(id).map((m) => released('miniature-mounts', m)),
+  ];
+}

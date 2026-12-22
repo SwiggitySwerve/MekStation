@@ -21,8 +21,13 @@ import { barrelFaces, firstHit } from '../gallery/barrelAxis';
 import { prepareCatapultK5 } from '../gallery/catapultK5';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
-import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import {
+  expectDrumOnly,
+  HIP_DRUMS,
+  expectTorsoShells,
+  expectWholeHipTops,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -59,15 +64,8 @@ describeWithModels('K5 artist carrier', () => {
     expect(comparison).toHaveLength(4);
     expect(comparison.filter((p) => p.issue)).toEqual([]);
     for (const level of LEVELS) {
-      const {
-        stock,
-        original,
-        empty,
-        body,
-        pieces,
-        stockIssues,
-        sectionIssues,
-      } = result.levels[level];
+      const { stock, empty, body, pieces, stockIssues, sectionIssues } =
+        result.levels[level];
       expect(stockIssues).toEqual([]);
       expect(sectionIssues).toEqual([]);
       expect(empty.placements).toEqual([]);
@@ -81,17 +79,7 @@ describeWithModels('K5 artist carrier', () => {
         ['left-chin', 'mount:Center Torso:medium-pulse-laser:0'],
         ['right-chin', 'mount:Center Torso:medium-pulse-laser:1'],
       ]);
-      const print = stripMesh(original, G.Upper),
-        bare = stripMesh(body, G.Upper),
-        restored = stripMesh(stock.surfaces, G.Upper);
-      expect(restored.shells).toHaveLength(print.shells.length);
-      for (const shell of print.shells) {
-        const witness = shellWitness(shell);
-        expect(witnessedShell(restored, witness)).toBeDefined();
-        expect(!!witnessedShell(bare, witness)).toBe(
-          ![18, 19, 30, 31].includes(shell.id),
-        );
-      }
+      expectTorsoShells(result.levels[level], [18, 19, 30, 31]);
       for (const { seat } of pieces.filter((p) => p.style === 'pulse.s2')) {
         expect(seat.section).toBe(S.CENTER_TORSO);
         expect(seat.anchor.rest.forward[2]).toBeCloseTo(-0.08641, 4);
@@ -192,6 +180,24 @@ describeWithModels('K5 artist carrier', () => {
         );
       }
     },
+  );
+
+  it.each(LEVELS)(
+    'keeps the hip tops whole when a side torso or an arm is lost on %s',
+    // The second left top stands on the thigh casting, so it goes with it.
+    (level) =>
+      expectWholeHipTops(result.levels[level], 3, { [S.LEFT_THIGH]: 1 }),
+    240000,
+  );
+
+  it.each(LEVELS)(
+    'leaves only the hip drum on the side of a lost leg on %s',
+    (level) =>
+      expectDrumOnly(
+        result.levels[level],
+        HIP_DRUMS['catapult-cplt-k5'][level],
+      ),
+    60000,
   );
 
   it.each(LEVELS)(

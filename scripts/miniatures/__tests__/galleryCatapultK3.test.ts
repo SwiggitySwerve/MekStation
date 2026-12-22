@@ -1,16 +1,25 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+
+import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
 import { prepareCatapultK3 } from '../gallery/catapultK3';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import {
+  expectDrumOnly,
+  HIP_DRUMS,
+  expectTorsoShells,
+  expectWholeHipTops,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -30,10 +39,13 @@ it('rejects a substituted K3 print or mismatched stock identity', async () => {
   }
 });
 
-itWithModels(
-  'restores the K3 print with level ER PPCs and removes each gun box with its own arm',
-  async () => {
-    const candidate = await prepareCatapultK3(art, id);
+describeWithModels('K3 artist carrier', () => {
+  let candidate: ICatapultCandidate;
+  beforeAll(async () => {
+    candidate = await prepareCatapultK3(art, id);
+  }, 90000);
+
+  it('restores the K3 print with level ER PPCs and removes each gun box with its own arm', () => {
     expect(candidate).toMatchObject({
       stockId: id,
       modelId: id,
@@ -55,9 +67,7 @@ itWithModels(
       expect(empty.placements).toEqual([]);
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
       const print = stripMesh(original, G.Upper);
-      const restored = stripMesh(stock.surfaces, G.Upper);
       const bare = stripMesh(body, G.Upper);
-      expect(restored.shells).toHaveLength(print.shells.length);
       const hardware = pieces.map((p) => ({
         section: p.seat.section,
         shells: stripMesh(p.surfaces, G.Upper).shells.map(shellWitness),
@@ -69,12 +79,10 @@ itWithModels(
       );
       expect(detached.has(undefined)).toBe(false);
       expect(detached.size).toBe(10);
-      expect(bare.shells.length + detached.size).toBe(print.shells.length);
-      for (const shell of print.shells) {
-        const marker = shellWitness(shell);
-        expect(witnessedShell(restored, marker)).toBeDefined();
-        expect(!!witnessedShell(bare, marker)).toBe(!detached.has(shell));
-      }
+      expectTorsoShells(
+        level,
+        [...detached].map((shell) => shell!.id),
+      );
       const headless = vertices(
         stripMesh(assemble([S.HEAD]).surfaces, G.Upper),
       );
@@ -129,6 +137,19 @@ itWithModels(
         }
       }
     }
-  },
-  90000,
-);
+  }, 90000);
+
+  it('keeps the K3 hip tops whole when a side torso or an arm is lost', () => {
+    // Board simplification leaves the right hip top in one more piece.
+    // Two right tops stand on a thigh casting and go with it.
+    const leaving = { [S.RIGHT_THIGH]: 2 };
+    expectWholeHipTops(candidate.levels.studio, 4, leaving);
+    expectWholeHipTops(candidate.levels.board, 5, leaving);
+  }, 240000);
+
+  it('leaves only the hip drum on the side of a lost K3 leg', () => {
+    const { levels } = candidate;
+    for (const level of LEVELS)
+      expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k3'][level]);
+  }, 240000);
+});

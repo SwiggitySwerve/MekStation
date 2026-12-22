@@ -81,11 +81,15 @@ const skinArea = (surfs: readonly IMiniatureSurface[]): number => {
   return area;
 };
 
-/** Head cuts that stop above the CT chin collars (top z 26.8) and below the
- * visor (bottom z 30.15), so head loss keeps both CT lasers seated (Wes,
- * 2026-12-20: "Fix damage, keep intact"). The canopy is part of the main hull
- * shell, so its rim lies on the box walls; the cut caps those walls too. */
-const CAPPED_RIM_CUTS = new Set(['catapult-cplt-c1:head']);
+/** Head cuts through a head that is part of the main hull shell, so its rim
+ * lies on the box walls and the cut caps those walls too. The Catapult's stops
+ * above the CT chin collars (top z 26.8) and below the visor (bottom z 30.15),
+ * so head loss keeps both CT lasers seated (Wes, 2026-12-20: "Fix damage, keep
+ * intact"). */
+const CAPPED_RIM_CUTS = new Set([
+  'catapult-cplt-c1:head',
+  'panther-alley-cat-1:head',
+]);
 
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',

@@ -80,7 +80,7 @@ const load = () => (cached ??= read());
 
 for (const level of LEVELS) {
   itWithModels(
-    'mounts each Orion arm launcher in an outboard forearm pod sized from the torso LRM-15 on ' +
+    'mounts each Orion arm launcher in an outboard forearm pod sized like the printed torso rack of its kind on ' +
       level,
     async () => {
       const { print, job, result, rosters } = await load();
@@ -103,6 +103,14 @@ for (const level of LEVELS) {
         torso.podFace!.width *
         torso.podFace!.height *
         torso.anchor.rest.scale ** 2;
+      // The artist's printed torso SRM-4, in model units.
+      const srm = source.hardpoints.find(
+        (s) =>
+          s.location === L.LEFT_TORSO &&
+          s.podFace?.profile?.wells?.length === 4,
+      )!;
+      const srmWidth = srm.podFace!.width * srm.anchor.rest.scale;
+      const srmHeight = srm.podFace!.height * srm.anchor.rest.scale;
       for (const [stockId, launchers] of Object.entries(arms)) {
         const variant = record.variants.find((v) => v.stockId === stockId)!;
         const proof = variant.forearmPods![level];
@@ -156,12 +164,6 @@ for (const level of LEVELS) {
             ]),
           );
           expect(here).toHaveLength(2);
-          // Same tube scale as the torso LRM-15, so the face grows with
-          // the rack class: LRM-20 larger than the torso LRM-15, SRM-4 smaller.
-          expect(pod.anchor.rest.scale ** 2 * lrm15Face).toBeCloseTo(
-            torsoFace,
-            1,
-          );
           const mesh = seatHardware(pod, [rack], level).weapons[0];
           const frame = { ...wrist.anchor.rest, scale: 1 };
           const { lo, hi } = groupBounds(
@@ -173,10 +175,24 @@ for (const level of LEVELS) {
             outboard * rotation(frame)[0][0] > 0
               ? [lo[0], hi[0]]
               : [-hi[0], -lo[0]];
-          const face = (hi[2] - lo[2]) * (far - near);
-          if (rack === 'missile.lrm.s3.r20')
-            expect(face).toBeGreaterThan(torsoFace);
-          else expect(face).toBeLessThan(torsoFace);
+          // Like weapons size alike. An LRM rack takes the printed torso
+          // LRM-15's tube scale, so the LRM-20 face is the larger; an SRM
+          // rack takes the printed torso SRM-4's, so its face matches it
+          // (within 5%: the board module is a little smaller).
+          if (rack === 'missile.lrm.s3.r20') {
+            expect(pod.anchor.rest.scale ** 2 * lrm15Face).toBeCloseTo(
+              torsoFace,
+              1,
+            );
+            expect((hi[2] - lo[2]) * (far - near)).toBeGreaterThan(torsoFace);
+          } else {
+            expect(Math.abs(far - near - srmWidth)).toBeLessThan(
+              0.05 * srmWidth,
+            );
+            expect(Math.abs(hi[2] - lo[2] - srmHeight)).toBeLessThan(
+              0.05 * srmHeight,
+            );
+          }
           // Outboard of the forearm skin, centred on the bore height, with
           // the muzzles level with the wrist collar.
           expect(near).toBeGreaterThan(2);

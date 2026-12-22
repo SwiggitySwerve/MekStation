@@ -2,6 +2,10 @@
 import type { IGalleryJob } from '../gallery/inputs';
 
 import { measureGallery } from '../gallery/batch';
+import { prepareBody } from '../gallery/prepare';
+
+// Jest replaces this module in the parent only. A worker loads the real one.
+jest.mock('../gallery/prepare', () => ({ prepareBody: jest.fn() }));
 
 /** The queue tests mock the threads. This one starts them, because each
  * supported Node version loads TypeScript inside a worker differently. */
@@ -22,4 +26,5 @@ it('answers from real worker threads on the running Node version', async () => {
       error: expect.stringContaining(body.referenceId),
     })),
   );
+  expect(prepareBody).not.toHaveBeenCalled();
 }, 180000);

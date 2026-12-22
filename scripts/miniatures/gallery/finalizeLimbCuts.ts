@@ -6,6 +6,8 @@ import type { GalleryTable } from './refine';
 
 import { archerCutLeftovers } from './archerCutLeftovers';
 import { atlasDishCuts } from './atlasDishCuts';
+import { jagermechTorsoCuts } from './jagermechTorsoCuts';
+import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
 import { jumpArmCuts } from './jumpArmCuts';
 import { jumpLegCuts } from './jumpLegCuts';
@@ -14,6 +16,7 @@ import { locustHipCuts } from './locustHipCuts';
 import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
+import { orionCuts } from './orionCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
 import { waistTrimCuts } from './waistTrimCuts';
@@ -57,6 +60,9 @@ export function finalizeLimbCuts(
     warhammerShoulderCuts,
     waistTrimCuts,
     archerCutLeftovers,
+    orionCuts,
+    jagermechTorsoCuts,
+    jagermechWaistTrim,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };

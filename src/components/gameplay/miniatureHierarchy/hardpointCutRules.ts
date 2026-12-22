@@ -34,7 +34,12 @@ export enum GalleryCutRole {
 /** A conversion waist above the leg armor leaves the underside of the
  * torso in the lower group. A side torso may clip that band with a
  * vertical plane through its own upper wall, above a floor and with capped
- * walls. A tilted wall is met where it crosses the plane's point. */
+ * walls. A tilted wall is met where it crosses the plane's point.
+ *
+ * A vertical plane also crosses whatever stands below the waist, and where
+ * that is open, as on a print's soles, no cap closes. A level plane may clip
+ * the band instead. Its box then ends on the wall, so the wall must be
+ * upright and face outward: the box would meet a leaning wall in a line. */
 function waistTrim(
   cut: Record<string, unknown>,
   node: SectionId,
@@ -57,11 +62,15 @@ function waistTrim(
     !isFiniteVec3(normal) ||
     !isFiniteVec3(point) ||
     !lo.every((v, i) => v < hi[i]) ||
-    Math.abs(normal[0]) !== 1 ||
-    normal[1] !== 0 ||
-    normal[2] !== 0
+    normal[1] !== 0
   )
     return false;
+  const upright = Math.abs(normal[0]) === 1 && normal[2] === 0;
+  const level = normal[0] === 0 && normal[2] === 1;
+  if (!upright && !level) return false;
+  const outward = node === SectionId.LEFT_TORSO ? -1 : 1;
+  // A level plane has no side of its own, so the box face must give one.
+  if (level && (outward < 0 ? hi[0] : lo[0]) !== point[0]) return false;
   return cuts.some((c) => {
     if (
       c?.section !== node ||
@@ -69,12 +78,17 @@ function waistTrim(
       c.mode !== SectionCutMode.CLIP_AND_CAP ||
       !isRecord(c.plane) ||
       !isFiniteVec3(c.plane.point) ||
-      !isFiniteVec3(c.plane.normal) ||
-      Math.sign(c.plane.normal[0]) !== normal[0]
+      !isFiniteVec3(c.plane.normal)
     )
       return false;
     const n = c.plane.normal,
       p = c.plane.point;
+    if (
+      level
+        ? n[0] !== outward || n[1] !== 0 || n[2] !== 0
+        : Math.sign(n[0]) !== normal[0]
+    )
+      return false;
     const length = Math.hypot(n[0], n[1], n[2]);
     const offset =
       n[0] * (point[0] - p[0]) +

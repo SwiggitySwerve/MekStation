@@ -16,7 +16,8 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 
 // The JagerMech print carries a large and a small barrel on each arm. The
-// JM6-H lists its LB 2-X autocannon before its large laser.
+// JM6-H puts its heavier LB 2-X autocannon in the large one, and its large
+// laser in the small one.
 const ids = ['jagermech-jm6-s', 'jagermech-jm6-dd', 'jagermech-jm6-h'] as const;
 async function read() {
   const {
@@ -36,12 +37,12 @@ const load = () => (cached ??= read());
 const expected: Record<(typeof ids)[number], readonly [string, string]> = {
   'jagermech-jm6-s': ['ac-5', 'ac-2'],
   'jagermech-jm6-dd': ['ultra-ac-5', 'ac-2'],
-  'jagermech-jm6-h': ['large-laser', 'lb-2-x-ac'],
+  'jagermech-jm6-h': ['lb-2-x-ac', 'large-laser'],
 };
 
 for (const level of LEVELS) {
   itWithModels(
-    'puts the larger gun class in the larger arm bore on ' + level,
+    'puts the heavier weapon in the larger arm bore on ' + level,
     async () => {
       const { rosters, print, result } = await load();
       const { record } = result;

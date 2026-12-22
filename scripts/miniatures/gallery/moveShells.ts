@@ -55,14 +55,17 @@ export function matchesWaistRims(
   destination: IStripMesh,
   waist: number,
   armPartners?: number,
-  partner?: { readonly shell: number } | 'enclosing' | 'wing',
+  partner?: { readonly shell: number } | 'enclosing' | 'wing' | 'pinched',
 ): boolean {
   const wing = partner === 'wing';
+  const pinched = partner === 'pinched';
   if (
     !ids.size ||
     (wing
       ? armPartners !== ids.size || source.group !== G.Lower
-      : partner !== undefined && (armPartners !== 1 || ids.size !== 1)) ||
+      : pinched
+        ? armPartners !== undefined || source.group !== G.Upper
+        : partner !== undefined && (armPartners !== 1 || ids.size !== 1)) ||
     source.group === destination.group ||
     [...ids].some((id) => source.shells[id]?.id !== id)
   )
@@ -108,9 +111,10 @@ export function matchesWaistRims(
       return false;
     const starts = new Set<number>(),
       ends = new Set<number>();
-    // A simplified wing can include a thin two-sided vane. Both directed
-    // edges must have distinct opposing partners, even at a branch.
-    const balance = wing ? new Map<number, number>() : undefined;
+    // A simplified wing can include a thin two-sided vane, and a hip rim
+    // can touch itself at one corner. Both directed edges must have distinct
+    // opposing partners, even at such a branch.
+    const balance = wing || pinched ? new Map<number, number>() : undefined;
     for (const t of shell.triangles) {
       for (let j = 0; j < 3; j++) {
         const a = indices[t * 3 + j],
@@ -156,7 +160,7 @@ export function matchesWaistRims(
               return false;
           } else if (
             upper.lo[2] !== waist ||
-            (partner && partner !== 'wing' && owner !== partner.shell)
+            (typeof partner === 'object' && owner !== partner.shell)
           )
             return false;
           const pair = matched.get(owner) ?? { lower: id, edges: 0 };
@@ -191,6 +195,7 @@ export function moveShells(
     | 'flank-patch'
     | 'arm-rim'
     | 'leg-rim'
+    | 'leg-rim-pinched'
     | 'mixed-arm'
     | 'sleeve-rim'
     | 'wing-rim',
@@ -252,9 +257,11 @@ export function moveShells(
     const arm = join === 'arm-rim';
     const sleeve = join === 'sleeve-rim';
     const wing = join === 'wing-rim';
+    const pinched = join === 'leg-rim-pinched';
+    const leg = join === 'leg-rim' || pinched;
     const pair = arm && ids.size === 1 && after === existing - 1;
     if (
-      fromGroup !== (join === 'leg-rim' ? G.Upper : G.Lower) ||
+      fromGroup !== (leg ? G.Upper : G.Lower) ||
       (!pair && after !== existing) ||
       !matchesWaistRims(
         source,
@@ -262,7 +269,7 @@ export function moveShells(
         destination,
         groupBounds(surfaces, G.Lower).hi[2],
         arm || sleeve || wing ? ids.size + Number(pair) : undefined,
-        sleeve ? 'enclosing' : wing ? 'wing' : undefined,
+        sleeve ? 'enclosing' : wing ? 'wing' : pinched ? 'pinched' : undefined,
       )
     )
       return;

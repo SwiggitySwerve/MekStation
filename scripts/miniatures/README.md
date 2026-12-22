@@ -72,6 +72,8 @@ Use **Side by side** to keep the artist model visible. **A** flips between the a
 
 Run `npm run miniatures:hardpoints -- --check` to compare the prepared tables with their recipe sources. The generator derives known multi-weapon and alternate bracket positions from reviewed assemblies. Unreviewed gallery measurements stay in the output folder.
 
+After changing seat fitting or launcher geometry, run `node --import tsx scripts/miniatures/rackPlates.ts --check`. It refits the nine classic chassis with measured launcher plates and compares them with the committed records. This takes several minutes and needs the model files. CI only checks the committed records. Use `--write` to refresh them, then run oxfmt on the file.
+
 ### Check a separate stock print
 
 The Catapult K2 and K3 have their own gun housings. The H2 carries several separate rocket racks and the K5 uses two large missile bays. Fitting those designs onto the reviewed C1 can pass a placement check while losing the original silhouette. The Scorpion SCP-10M print carries its LRM 10 as a roof rack owned by the left torso and its Heavy PPC as the right roof barrel. Use the [single-print command](reviewStock.ts) with one of `catapult-cplt-k2`, `catapult-cplt-k3`, `catapult-cplt-h2`, `catapult-cplt-k5` or `scorpion-scp-10m`. Give each run its own output folder.
