@@ -1,9 +1,15 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import {
+  describeWithModels,
+  itWithModels,
+} from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   hardpointTableErrors,
   HardpointAnchorKind,
@@ -20,13 +26,19 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { boreBasis } from '../gallery/catapultCarrier';
+import { boreBasis, type ICatapultCandidate } from '../gallery/catapultCarrier';
 import { prepareCatapultK2 } from '../gallery/catapultK2';
 import { detailComparison } from '../gallery/registration';
 import { candidateLibrary, stockPieceHardware } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import {
+  expectDrumOnly,
+  HIP_DRUMS,
+  expectTorsoShells,
+  expectWholeHipTops,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -164,10 +176,13 @@ itWithModels(
   60000,
 );
 
-itWithModels(
-  'recovers the K2 guns on their own housings and detaches only the damaged side',
-  async () => {
-    const result = await prepareCatapultK2(asset, id);
+describeWithModels('K2 artist carrier', () => {
+  let result: ICatapultCandidate;
+  beforeAll(async () => {
+    result = await prepareCatapultK2(asset, id);
+  }, 90000);
+
+  it('recovers the K2 guns on their own housings and detaches only the damaged side', () => {
     expect(result).toMatchObject({ stockId: id, modelId: id, approved: false });
     const comparisons = detailComparison(
       result.levels.studio.table.hardpoints,
@@ -175,7 +190,7 @@ itWithModels(
     );
     expect(comparisons).toHaveLength(6);
     expect(comparisons.filter((row) => row.issue)).toEqual([]);
-    for (const level of ['studio', 'board'] as const) {
+    for (const level of LEVELS) {
       const {
         original,
         stock,
@@ -197,18 +212,10 @@ itWithModels(
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
       const print = stripMesh(original, G.Upper);
       const bare = stripMesh(body, G.Upper);
-      const restored = stripMesh(stock.surfaces, G.Upper);
-      expect(restored.shells).toHaveLength(print.shells.length);
-      for (const s of print.shells)
-        expect(witnessedShell(restored, shellWitness(s))).toBeDefined();
       // Six PPC shells and four torso tubes detach. The four overlapping
       // collar shells remain with the torso and must leave with their side.
       const detached = [14, 15, 16, 17, 26, 27, 28, 29, 30, 31];
-      expect(print.shells.length - bare.shells.length).toBe(detached.length);
-      for (const shell of print.shells)
-        expect(!!witnessedShell(bare, shellWitness(shell))).toBe(
-          !detached.includes(shell.id),
-        );
+      expectTorsoShells(result.levels[level], detached);
       // Bounded clipping can subdivide a retained face. Check every original
       // collar vertex survives the cockpit cut, even on re-triangulated faces.
       const headless = vertices(
@@ -272,6 +279,17 @@ itWithModels(
         }
       }
     }
-  },
-  60000,
-);
+  }, 60000);
+
+  it('keeps the K2 hip tops whole when a side torso or an arm is lost', () => {
+    for (const level of LEVELS)
+      // The rear right top stands on a thigh casting.
+      expectWholeHipTops(result.levels[level], 3, { [S.RIGHT_THIGH]: 1 });
+  }, 240000);
+
+  it('leaves only the hip drum on the side of a lost K2 leg', () => {
+    const { levels } = result;
+    for (const level of LEVELS)
+      expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k2'][level]);
+  }, 240000);
+});

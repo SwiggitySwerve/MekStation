@@ -22,6 +22,7 @@ import type { IStripMesh } from './stripMesh';
 
 import { barrelFaces, firstHit, type Face } from './barrelAxis';
 import { retainedPanel } from './blankPanel';
+import { BODY_SIDES } from './bodySides';
 import {
   CATAPULT_H2,
   boreBasis,
@@ -200,7 +201,8 @@ function measure(
 }
 
 /** Arm pods detach outside the center hull. Each torso also takes its
- * rear plates and roof housing, leaving the chin collars and hip trim. */
+ * rear plates, roof housing and outer hull, leaving the chin collars and
+ * hip trim. */
 function adjustCuts(
   mesh: IStripMesh,
   cuts: readonly ISectionCut[],
@@ -209,33 +211,64 @@ function adjustCuts(
   const { shells } = mesh;
   const support = (id: string) =>
     shells[slots.find((s) => s.id === id)!.support];
-  const chin = envelope([support('left-chin'), support('right-chin')]);
+  const chins = ['left-chin', 'right-chin'].map(
+    (id) => slots.find((s) => s.id === id)!,
+  );
+  const chin = envelope(chins.map((s) => shells[s.support]));
   const hips = envelope([shells[19], shells[20]]);
   const upper = envelope(shells);
   const gap = upper.hi[2] / 500;
-  return cuts.map((cut): ISectionCut => {
-    if (cut.group !== G.Upper) return cut;
+  const floor = hips.hi[2] + gap;
+  // The torso wall stands just outboard of all the hull that reaches down
+  // to the hip trim, so it leaves the trim whole and no strip hanging.
+  const inboard = chins
+    .flatMap((slot) => [slot.support, ...slot.shells])
+    .map((n) => shells[n]);
+  const wall = (sign: number) => {
+    let reach = 0;
+    const p = mesh.positions;
+    for (const t of shells[0].triangles)
+      for (let i = 0; i < 3; i++) {
+        const a = 3 * mesh.indices[3 * t + i],
+          b = 3 * mesh.indices[3 * t + ((i + 1) % 3)];
+        if (p[a + 2] <= floor) reach = Math.max(reach, sign * p[a]);
+        // An edge can cross the floor further out than any corner under it.
+        if ((p[a + 2] - floor) * (p[b + 2] - floor) < 0) {
+          const at = (floor - p[a + 2]) / (p[b + 2] - p[a + 2]);
+          reach = Math.max(reach, sign * (p[a] + at * (p[b] - p[a])));
+        }
+      }
+    const x = reach + gap;
+    if (inboard.some((s) => Math.max(-s.lo[0], s.hi[0]) >= x))
+      throw Error('H2 torso wall would cut the chin');
+    return x;
+  };
+  return cuts.flatMap((cut): ISectionCut[] => {
+    if (cut.group !== G.Upper) return [cut];
     const { section } = cut;
     if (section === S.HEAD && cut.bounds) {
       const { lo, hi } = cut.bounds;
-      return { ...cut, bounds: { lo: [lo[0], lo[1], chin.hi[2] + gap], hi } };
+      return [{ ...cut, bounds: { lo: [lo[0], lo[1], chin.hi[2] + gap], hi } }];
     }
-    const arm = section === S.LEFT_UPPER_ARM || section === S.RIGHT_UPPER_ARM;
-    if (!arm && section !== S.LEFT_TORSO && section !== S.RIGHT_TORSO)
-      return cut;
-    const right = section === S.RIGHT_UPPER_ARM || section === S.RIGHT_TORSO;
-    const roof = support(right ? 'right-roof' : 'left-roof');
+    const side = BODY_SIDES.find(
+      (s) => s.arm === section || s.torso === section,
+    );
+    if (!side) return [cut];
+    const { name, sign } = side;
+    const arm = section === side.arm,
+      right = sign > 0;
+    const roof = support(name + '-roof');
     const hull = right ? shells[0].hi[0] : shells[0].lo[0];
     const inner = right ? roof.lo[0] : roof.hi[0];
     const x = arm ? hull : inner / 2;
     const edge = arm ? hull : 0;
-    return {
+    const detach: ISectionCut = {
       section,
       group: G.Upper,
       mode: SectionCutMode.REMOVE_SHELLS,
-      plane: { point: [x, 0, 0], normal: [right ? 1 : -1, 0, 0] },
+      plane: { point: [x, 0, 0], normal: [sign, 0, 0] },
       bounds: {
-        lo: [right ? edge : upper.lo[0], upper.lo[1], hips.hi[2] + gap],
+        lo: [right ? edge : upper.lo[0], upper.lo[1], floor],
         hi: [
           right ? upper.hi[0] : edge,
           arm ? upper.hi[1] : chin.lo[1] - gap,
@@ -243,6 +276,21 @@ function adjustCuts(
         ],
       },
     };
+    if (arm) return [detach];
+    const at = sign * wall(sign);
+    const trim: ISectionCut = {
+      section,
+      group: G.Upper,
+      mode: SectionCutMode.CLIP_AND_CAP,
+      plane: { point: [at, 0, 0], normal: [sign, 0, 0] },
+      bounds: {
+        lo: [right ? at : upper.lo[0], upper.lo[1], floor],
+        hi: [right ? upper.hi[0] : at, upper.hi[1], upper.hi[2]],
+      },
+      // Keeps the hull below the trim whole, and closes both cut faces.
+      clipBounds: true,
+    };
+    return [detach, trim];
   });
 }
 

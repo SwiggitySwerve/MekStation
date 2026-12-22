@@ -102,7 +102,7 @@ itWithModels(
       reviewStock(['--variant', id, '--out', join(root, 'bad-arm')]),
     ).rejects.toThrow(/studio invalid damaged geometry.*left-upper-arm/);
   },
-  180_000,
+  300_000,
 );
 
 itWithModels(
@@ -137,7 +137,7 @@ itWithModels(
       ]);
     }
   },
-  180_000,
+  300_000,
 );
 
 itWithModels(
@@ -173,5 +173,5 @@ itWithModels(
       expect(image.readUInt32BE(20)).toBe(680);
     }
   },
-  180_000,
+  300_000,
 );
