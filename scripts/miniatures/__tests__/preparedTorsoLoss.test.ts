@@ -1,8 +1,10 @@
 /**
  * Side-torso loss on every released Panther. The game cuts the original print,
  * which a player sees by default, and each weapon mount with the same planes.
- * The cutter can cap an outline only where the skin crosses the plane in clean
- * loops. Where it cannot, the torso stays open and its hollow inside shows.
+ * An unbounded plane is capped by matching outline points exactly. Where two
+ * faces compute one point with different last digits, the cutter drops the whole
+ * outline, so the torso stays open and its hollow inside shows. That is a fault
+ * of the cutter. The Panther's planes sit where no such mismatch occurs.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -55,18 +57,20 @@ describeWithModels('side-torso loss on the released Panthers', () => {
     expect(faults).toEqual([]);
   });
 
-  it('leaves no loose piece on either mesh of the original print', () => {
+  it('leaves no loose piece on any model', () => {
     const faults: string[] = [];
-    for (const level of LEVELS) {
-      const body = models[0].mesh(level);
-      const before = loosePieces(body, G.Upper);
-      for (const root of [S.LEFT_TORSO, S.RIGHT_TORSO]) {
-        const lost = sectionSubtree(root, table.configuration);
-        const { surfaces } = segmentBodySurfaces(body, lost, cuts);
-        for (const piece of loosePieces(surfaces, G.Upper))
-          if (!before.has(piece)) faults.push(`${level} ${root}: ${piece}`);
+    for (const model of models)
+      for (const level of LEVELS) {
+        const body = model.mesh(level);
+        const before = loosePieces(body, G.Upper);
+        for (const root of [S.LEFT_TORSO, S.RIGHT_TORSO]) {
+          const lost = sectionSubtree(root, table.configuration);
+          const { surfaces } = segmentBodySurfaces(body, lost, cuts);
+          for (const piece of loosePieces(surfaces, G.Upper))
+            if (!before.has(piece))
+              faults.push(`${model.name} ${level} ${root}: ${piece}`);
+        }
       }
-    }
     expect(faults).toEqual([]);
   });
 });

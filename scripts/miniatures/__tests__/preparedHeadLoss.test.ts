@@ -155,23 +155,41 @@ describeWithModels('head loss on the released prepared bodies', () => {
 
     it('takes no more than the head from any model', () => {
       // The cut cannot reach past its box, and inside the box the kept hull
-      // must still come up to the reviewed face, at the back and at the front.
+      // must still come up to the reviewed face in every quarter: at the back
+      // and the front, on the left and the right.
       const { lo, hi } = headCut.bounds!;
       for (const k of [0, 1, 2]) {
         expect(lo[k]).toBeGreaterThan(head.lo[k] - 0.2);
         expect(hi[k]).toBeLessThan(head.hi[k] + 0.2);
       }
-      const middle = (head.lo[1] + head.hi[1]) / 2;
-      const halves: readonly (readonly [string, ISectionCutBounds])[] = [
-        ['back', { ...head, hi: [head.hi[0], middle, head.hi[2]] }],
-        ['front', { ...head, lo: [head.lo[0], middle, head.lo[2]] }],
-      ];
+      const [middleX, middleY] = [0, 1].map(
+        (k) => (head.lo[k] + head.hi[k]) / 2,
+      );
+      const quarters = (
+        [
+          ['left', head.lo[0], middleX],
+          ['right', middleX, head.hi[0]],
+        ] as const
+      ).flatMap(([side, x0, x1]) =>
+        (
+          [
+            ['back', head.lo[1], middleY],
+            ['front', middleY, head.hi[1]],
+          ] as const
+        ).map(([end, y0, y1]) => ({
+          name: `${end} ${side}`,
+          column: {
+            lo: [x0, y0, head.lo[2]],
+            hi: [x1, y1, head.hi[2]],
+          } satisfies ISectionCutBounds,
+        })),
+      );
       const faults: string[] = [];
       for (const model of models)
         for (const level of LEVELS) {
           const kept = lose(model.mesh(level), [S.HEAD]);
-          for (const [name, half] of halves) {
-            const top = heightOver(kept, G.Upper, half, ceiling);
+          for (const { name, column } of quarters) {
+            const top = heightOver(kept, G.Upper, column, ceiling);
             if (top < -0.1)
               faults.push(`${model.name} ${level} ${name}: ${top.toFixed(2)}`);
           }
