@@ -86,13 +86,13 @@
         "section": "left-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [-4.5, 0, 36], "normal": [-1, 0, 0] }
+        "plane": { "point": [-4.48, 0, 36], "normal": [-1, 0, 0] }
       },
       {
         "section": "right-torso",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [4.5, 0, 36], "normal": [1, 0, 0] }
+        "plane": { "point": [4.48, 0, 36], "normal": [1, 0, 0] }
       },
       {
         "section": "left-upper-arm",

@@ -9,9 +9,6 @@
  * identifiable parts of head is gone but doesn't leave weird blocky indent".
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {
   ISectionCut,
@@ -19,11 +16,6 @@ import type {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { decodeSurfaces } from '@/components/gameplay/miniatureAssets/decode';
-import {
-  assetIdentity,
-  type IMiniatureAsset,
-} from '@/components/gameplay/miniatureAssets/pack';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import {
@@ -33,14 +25,14 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { countOpenSeams } from '../gallery/verifySeams';
-import { LEVELS, type MountLevel } from '../mounts/geometry';
+import { LEVELS } from '../mounts/geometry';
 import {
   heightOver,
   loosePieces,
   newGaps,
   visorTriangles,
 } from './headLoss.test-support';
-import { preparedBodyModels } from './preparedBody.test-support';
+import { releasedModels } from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
@@ -87,36 +79,6 @@ const CASES: readonly IHeadCase[] = [
     losses: HEAD_OR_ARMS,
   },
 ];
-
-interface IReleased {
-  readonly name: string;
-  readonly mesh: (level: MountLevel) => IMiniatureSurface[];
-}
-
-function released(folder: string, model: IMiniatureAsset): IReleased {
-  return {
-    name: `${folder}/${model.id}`,
-    mesh: (level) =>
-      decodeSurfaces(
-        new Uint8Array(
-          readFileSync(join('public', folder, `${model.id}.${level}.glb`)),
-        ).buffer,
-        assetIdentity(model, level),
-      ),
-  };
-}
-
-/** The original print of a body, then every weapon mount built on it. */
-function releasedModels(id: string): readonly IReleased[] {
-  const { bodies } = JSON.parse(
-    readFileSync('public/miniatures/manifest.json', 'utf8'),
-  ) as { bodies: { models: IMiniatureAsset[] }[] };
-  const print = bodies.flatMap((b) => b.models).find((m) => m.id === id)!;
-  return [
-    released('miniatures', print),
-    ...preparedBodyModels(id).map((m) => released('miniature-mounts', m)),
-  ];
-}
 
 describeWithModels('head loss on the released prepared bodies', () => {
   describe.each(CASES)('$id', ({ id, head, stump, losses }) => {
