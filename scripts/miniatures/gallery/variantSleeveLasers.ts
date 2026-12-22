@@ -41,6 +41,7 @@ import { matchesBarrel, pairedBarrel } from './barrels';
 import { clintSleevePlate } from './clintOutlets';
 import { rosterStatus } from './rosters';
 import { seatContact } from './seats';
+import { fitsCarrier } from './stockHash';
 import { matchesStockWeapons } from './stockWeapons';
 import { galleryBounds, stripMesh } from './stripMesh';
 import { wellGraph } from './stripWells';
@@ -283,11 +284,8 @@ export function verifiedSleeveLasers(
       arm = measuredArm(record.levels, level);
     return (
       !!arm &&
-      fit?.carrierHash === row.surfaceHash &&
-      fit.hardwareHash === proposed(arm, level).hardwareHash &&
-      typeof fit.stockHash === 'string' &&
-      fit.stockHash !== fit.carrierHash &&
-      /^[a-f0-9]{64}$/.test(fit.stockHash)
+      fitsCarrier(fit, row.surfaceHash) &&
+      fit.hardwareHash === proposed(arm, level).hardwareHash
     );
   });
 }

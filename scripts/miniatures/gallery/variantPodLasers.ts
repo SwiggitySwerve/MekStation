@@ -35,6 +35,7 @@ import { pairedBarrel } from './barrels';
 import { pairedBoardSocket } from './pods';
 import { collarMatches, pairedRemovals } from './registration';
 import { rosterStatus } from './rosters';
+import { fitsCarrier } from './stockHash';
 import { matchesStockWeapons } from './stockWeapons';
 import { createGalleryVerifier } from './verify';
 
@@ -276,11 +277,8 @@ export function verifiedPodLasers(
         expected = fittedSlots(row, roots[level]);
       return (
         !!expected &&
-        fit?.carrierHash === row.surfaceHash &&
-        isDeepStrictEqual(fit.slots, expected) &&
-        typeof fit.stockHash === 'string' &&
-        fit.stockHash !== fit.carrierHash &&
-        /^[a-f0-9]{64}$/.test(fit.stockHash)
+        fitsCarrier(fit, row.surfaceHash) &&
+        isDeepStrictEqual(fit.slots, expected)
       );
     })
   );

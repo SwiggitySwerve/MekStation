@@ -17,9 +17,9 @@ import { dirname } from 'node:path';
 
 import type { Triple } from './shellSheet';
 
+import { loadPackModel } from './packModel';
 import {
   changedRegion,
-  loadPackModel,
   renderReviewSheet,
   type IReviewRegion,
 } from './reviewSheet';

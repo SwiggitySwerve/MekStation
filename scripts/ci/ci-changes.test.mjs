@@ -18,7 +18,7 @@ import {
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
-import { modelTestFiles } from './miniature-model-tests.mjs';
+import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -556,10 +556,11 @@ test('the miniature model tests run for the pack manifests, the pin, the builder
     'public/data/units/battlemechs/3-succession-wars/standard/Wasp WSP-1L.json',
   );
   on('public/data/units/battlemechs/index.json');
-  // A model test, the helper that marks it, and a source file one imports.
-  const tests = modelTestFiles(root);
-  assert.ok(tests.length > 0, 'model tests exist');
-  for (const file of tests) on(file);
+  // A pr-part model test, the helper that marks it, and a source file one
+  // imports.
+  for (const file of selectModelFiles(modelTestFiles(root), { part: 'pr' })) {
+    on(file);
+  }
   on(
     'src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts',
   );
@@ -569,6 +570,34 @@ test('the miniature model tests run for the pack manifests, the pin, the builder
   off('src/simulation/runner/SimulationRunner.ts');
   off('openspec/specs/x/spec.md');
   off('docs/readme.md');
+});
+
+test('a gallery-only change leaves the model pack unfetched, and a gallery module the pr part imports does not', () => {
+  const miniatures = (file) => decide(root, [file]).gates.miniatures;
+  const all = modelTestFiles(root);
+  // Nightly Validation runs the gallery part; PR Checks cannot exercise it.
+  for (const file of selectModelFiles(all, { part: 'gallery' })) {
+    assert.equal(miniatures(file), false, file);
+  }
+  // Builders only the gallery part imports.
+  for (const file of [
+    'scripts/miniatures/gallery/heldMace.ts',
+    'scripts/miniatures/gallery/toolGrip.ts',
+  ]) {
+    assert.equal(miniatures(file), false, file);
+  }
+  const shared = [
+    ...importClosure(root, selectModelFiles(all, { part: 'pr' })),
+  ].filter(
+    (file) =>
+      file.startsWith('scripts/miniatures/gallery/') &&
+      fs.existsSync(path.join(root, file)),
+  );
+  assert.ok(shared.includes('scripts/miniatures/gallery/stripMesh.ts'));
+  for (const file of shared) assert.equal(miniatures(file), true, file);
+  // The rest of the builders still run the pr part on any change.
+  assert.equal(miniatures('scripts/miniatures/mounts/hardpoints.ts'), true);
+  assert.equal(miniatures('scripts/miniatures/fetch.ts'), true);
 });
 
 test('a snapshot-only change runs the suite that owns the snapshot', () => {

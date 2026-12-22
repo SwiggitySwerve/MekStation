@@ -21,8 +21,8 @@ import type { IFragmentRepair } from './repairFragments';
 import { openSeamOnly } from './cutsSeams';
 import { jumpBase } from './jumpBase';
 import { jumpCuts } from './jumpCuts';
+import { soleLowerShell } from './soleShell';
 import { stripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
 import { createSectionGeometryCheck } from './verifySections';
 
 export function repairJump(
@@ -81,8 +81,7 @@ export function repairJump(
       if (
         !result.removedTriangles ||
         result.removedTriangles >= previous ||
-        countOpenSeams(surfaces, result.surfaces, selected) ||
-        stripMesh(result.surfaces, G.Lower).shells.length !== 1
+        !soleLowerShell(surfaces, result.surfaces, selected)
       )
         return;
       previous = result.removedTriangles;

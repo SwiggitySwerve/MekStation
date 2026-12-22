@@ -147,7 +147,7 @@ The checks now have one owner each. The racks follow the same 1.25 size threshol
 - An edge on the Atlas skull.
 - The Catapult K2 and K5 hip stubs: these are the hip actuators.
 
-**C1 head-loss cap:** head loss on the C1 body is now capped through a head-only opt-in in the table validator. An installed replay showed 690 Wasp and 552 Panther damaged states unchanged. The intact C1 still matches its approved files.
+**C1 head-loss cap:** head loss on the C1 body is now capped through a head-only opt-in in the table validator. The head-only opt-in left 690 Wasp and 552 Panther damaged states unchanged in an installed replay. Separately, corrected thigh cuts now remove the matching hip caps when a Wasp or C1 loses a leg, and the Wasp torso cuts moved by about 0.001 units. That small move closes a side torso cut that was open before. On 2026-12-21 the owner compared the released and corrected looks on the WSP-1L and chose the new closed cuts. Panther damage is unchanged. The intact C1 still matches its approved files.
 
 **UrbanMech:** a flush armour plate now covers the trimmed lens.
 
@@ -192,15 +192,15 @@ $units = Import-Csv -LiteralPath 'docs/audits/2026-12-20-classic-miniatures.csv'
 $ids = @($units | Where-Object Review -EQ 'Gallery' | Select-Object -ExpandProperty ID)
 if ($units.Count -ne 533 -or $ids.Count -ne 167) { throw 'Check the roster' }
 $out = Join-Path $env:TEMP ('classic-' + [guid]::NewGuid())
-npm run miniatures:prepare-gallery -- --out $out --workers 3 --views --variants ($ids -join ',')
+node --import tsx scripts/miniatures/prepareGallery.ts --out $out --workers 3 --views --variants ($ids -join ',')
 if ($LASTEXITCODE -ne 0) { throw 'Gallery preparation failed' }
-npm run miniatures:prepare-gallery -- --out $out --workers 3 --views --variants ($ids -join ',') --check
+node --import tsx scripts/miniatures/prepareGallery.ts --out $out --workers 3 --views --variants ($ids -join ',') --check
 if ($LASTEXITCODE -ne 0) { throw 'Gallery replay failed' }
 foreach ($id in ($units | Where-Object Review -EQ 'Own print').ID) {
     $dir = Join-Path $env:TEMP ($id + '-' + [guid]::NewGuid())
-    npm run miniatures:review-stock -- --variant $id --out $dir
+    node --import tsx scripts/miniatures/reviewStock.ts --variant $id --out $dir
     if ($LASTEXITCODE -ne 0) { throw "Review failed for $id" }
-    npm run miniatures:review-stock -- --variant $id --out $dir --check
+    node --import tsx scripts/miniatures/reviewStock.ts --variant $id --out $dir --check
     if ($LASTEXITCODE -ne 0) { throw "Replay failed for $id" }
 }
 ```

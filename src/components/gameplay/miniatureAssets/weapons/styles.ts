@@ -47,7 +47,7 @@ export const MODULE_STYLES = [
   'rocket.s2.r15',
   'rocket.s3.r20',
   'artillery.arrow-iv.s3',
-  // Added by the module lane, 2026-12-18; sheets in .review/mount-rollout-20261218/modules.
+  // Added by the module lane, 2026-12-18.
   'missile.mml.s1.r3',
   'missile.mml.s1.r5',
   'missile.mrm.s2.r10',

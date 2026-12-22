@@ -236,6 +236,12 @@ function assertModelTestPlacement(jobs) {
   assert.equal(id, 'unit-test-shards', 'the tests run in the unit job');
   assert.equal(fetchId, 'unit-test-shards', 'the fetch runs in the unit job');
   assert.equal(step.name, 'Miniature model tests');
+  // The PR part, unsharded: the gallery part runs in Nightly Validation.
+  assert.equal(
+    step.run,
+    'node scripts/ci/miniature-model-tests.mjs --part pr -- --ci --cacheDirectory=.jest-cache --maxWorkers=4',
+    'the PR step runs the whole PR part',
+  );
   assert.equal(fetch.name, 'Fetch the miniature model pack');
   assert.equal(fetch.run, 'npm run miniatures:fetch');
   assert.equal(step.if, MINIATURES_IF);
@@ -263,7 +269,23 @@ test('the miniature model tests run once, on unit shard 4, after the pack is fet
     return jobs;
   };
   // Mutants: no fetch, the fetch on every shard, the pack present while the
-  // unit step runs, the tests before the fetch, and the gate not passed on.
+  // unit step runs, the tests before the fetch, the gate not passed on, and
+  // the PR step without its part, on the other part, or on one shard of it.
+  for (const [from, to] of [
+    [' --part pr', ''],
+    ['--part pr', '--part gallery'],
+    ['--part pr', '--part pr --shard 1/2'],
+  ])
+    assert.throws(
+      () =>
+        assertModelTestPlacement(
+          edit((_, steps, at) => {
+            const tests = steps[at('Miniature model tests')];
+            tests.run = tests.run.replace(from, to);
+          }),
+        ),
+      /the PR step runs the whole PR part/,
+    );
   assert.throws(
     () =>
       assertModelTestPlacement(

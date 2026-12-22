@@ -42,9 +42,19 @@ import { closedCascade, createSectionGeometryCheck } from './verifySections';
 type Body = IStripResult['surfaces'];
 type Plan = ReturnType<typeof galleryCutPlan>;
 
+interface IRoofCannon {
+  readonly body: Body;
+  readonly gun: IRemoval;
+  readonly removed: Body;
+  readonly cut: ISectionCut;
+}
+
 /** Also returns the removed faces and the cut so an own-print fit can keep
  * the barrel ahead of the plane as its stock piece. */
-export function roofCannon(surfaces: Body, location: L) {
+export function roofCannon(
+  surfaces: Body,
+  location: L,
+): IRoofCannon | undefined {
   const { height } = galleryBounds(surfaces);
   const { eye } = galleryEyes(surfaces, G.Lower);
   if (!eye.has || eye.lo[0] >= 0 || eye.hi[0] <= 0 || eye.lo[1] <= 0) return;

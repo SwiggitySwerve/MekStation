@@ -34,6 +34,7 @@ import type { IRemoval } from './types';
 import { crosses, meshTree } from '../mounts/checks';
 import { matchesBarrel, pairedBarrel } from './barrels';
 import { seatContact } from './seats';
+import { fitsCarrier } from './stockHash';
 import { stripMesh } from './stripMesh';
 import { fragmentTree } from './stripShellGeometry';
 import { createGalleryVerifier } from './verify';
@@ -278,11 +279,8 @@ export function verifiedWristPpc(
     LEVELS.every((level) => {
       const row = proof[level];
       return (
-        row?.carrierHash === record.levels[level].surfaceHash &&
-        isDeepStrictEqual(row.seat, seat) &&
-        row.stockHash !== row.carrierHash &&
-        typeof row.stockHash === 'string' &&
-        /^[a-f0-9]{64}$/.test(row.stockHash)
+        fitsCarrier(row, record.levels[level].surfaceHash) &&
+        isDeepStrictEqual(row.seat, seat)
       );
     })
   );
