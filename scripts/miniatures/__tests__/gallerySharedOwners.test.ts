@@ -8,7 +8,10 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
-import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  merge,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   ChassisSource,
@@ -210,6 +213,45 @@ describe('the pelvis left by both losses', () => {
   it('rejects an open seam', () => {
     jest.mocked(countOpenSeams).mockReturnValueOnce(1);
     expect(solePelvis(one, [])).toBeUndefined();
+  });
+});
+
+describe('the pelvis of a body with two legs', () => {
+  const body = [
+    box(G.Lower, [-5, -2, 8.5], [5, 2, 10]),
+    box(G.Lower, [-4, -1, 0], [-2, 1, 7]),
+    box(G.Lower, [2, -1, 0], [4, 1, 7]),
+  ];
+  const thigh = (section: S, lo: number, hi: number): ISectionCut => ({
+    section,
+    group: G.Lower,
+    mode: SectionCutMode.CLIP_AND_CAP,
+    plane: { point: [0, 0, 8], normal: [0, 0, -1] },
+    bounds: { lo: [lo, -2, 0], hi: [hi, 2, 10] },
+    clipBounds: true,
+  });
+  const left = thigh(S.LEFT_THIGH, -5, 0),
+    right = thigh(S.RIGHT_THIGH, 0, 5);
+
+  it('is one shell once both thigh cuts take their legs', () => {
+    const cuts = [left, right];
+    const bridge = solePelvis(body, cuts)!;
+    expect(bridge.shells).toHaveLength(1);
+    expect(bridge.indices).toHaveLength(36);
+    const [intact, damaged, used] = jest.mocked(countOpenSeams).mock.lastCall!;
+    expect(intact).toBe(body);
+    expect(used).toBe(cuts);
+    expect(groupBounds(damaged, G.Lower)).toMatchObject({
+      lo: [-5, -2, 8.5],
+      hi: [5, 2, 10],
+    });
+  });
+
+  it.each([
+    ['left', left],
+    ['right', right],
+  ])('is not while only the %s leg is cut away', (_side, cut) => {
+    expect(solePelvis(body, [cut])).toBeUndefined();
   });
 });
 
