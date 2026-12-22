@@ -8,11 +8,17 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { ISectionCutBounds } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import {
-  type MechPartGroup,
+  MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import type { ILooseRule } from '../gallery/loosePieces';
+
 type Mesh = readonly IMiniatureSurface[];
+
+/** How the body tests read loose pieces: the upper group alone, held up only
+ * by its long shells. */
+export const UPPER_HULL: ILooseRule = { group: G.Upper, longShellsOnly: true };
 
 type Point = readonly number[];
 
@@ -29,7 +35,7 @@ interface IRim {
 
 /** Edges whose faces do not run both ways equally often: the rims of holes.
  * Two faces running the same way cannot close each other's opening. */
-function rims(mesh: Mesh, group: MechPartGroup): Map<string, IRim> {
+function rims(mesh: Mesh, group: G): Map<string, IRim> {
   const balance = new Map<string, number>();
   const ends = new Map<string, readonly [Point, Point]>();
   for (const { group: owner, positions, indices } of mesh) {
@@ -70,11 +76,7 @@ const sameWay = (a: IRim, b: IRim): boolean =>
  * already there; neither opens a gap. So a rim counts only where no earlier
  * rim runs along it the same way, and no new one the other way. Returns each
  * gap by its two ends. */
-export function newGaps(
-  before: Mesh,
-  mesh: Mesh,
-  group: MechPartGroup,
-): string[] {
+export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
   const old = rims(before, group);
   const fresh = [...rims(mesh, group)].filter(([key, rim]) => {
     const prior = old.get(key);
@@ -130,7 +132,7 @@ export function visorTriangles(mesh: Mesh, head: ISectionCutBounds): number {
  * depends only on depth. Negative when everything stays below it. */
 export function heightOver(
   mesh: Mesh,
-  group: MechPartGroup,
+  group: G,
   column: ISectionCutBounds,
   ceiling: (y: number) => number,
 ): number {
