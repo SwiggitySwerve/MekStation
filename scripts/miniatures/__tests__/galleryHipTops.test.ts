@@ -22,6 +22,7 @@ import {
   handOver,
   handOverHipTops,
 } from '../gallery/hipTops';
+import { newlyLoose } from '../gallery/loosePieces';
 import { moveShells } from '../gallery/moveShells';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
@@ -513,6 +514,54 @@ describe('handing the hip tops to the legs', () => {
     expect(() => handOver(body, plan, 'test studio', () => taking)).toThrow(
       /test studio right-upper-arm: .*loose/,
     );
+  });
+
+  it('refuses a hip piece that only the cut of the whole body reaches', () => {
+    // A bigger mesh is cut with a wider tolerance. These bounds start 0.00016
+    // past the piece: too far for the piece alone, near enough in the body.
+    const piece = box([4.8, 5.8], [-1, 1], [10.01, 13]);
+    const body = hips([top(-1), top(1), piece, centre.plate, hull]);
+    const near = cuts(6, 7).map(
+      (c): ISectionCut =>
+        c.section === S.RIGHT_UPPER_ARM
+          ? {
+              ...c,
+              plane: { point: [5.3, 0, 0], normal: [1, 0, 0] },
+              bounds: { lo: [5.80016, -5, 10], hi: [20, 5, 21] },
+            }
+          : c,
+    );
+    expect(() => handOver(body, plan, 'test studio', () => near)).toThrow(
+      /test studio right: losing right-upper-arm .*hip piece/,
+    );
+  });
+
+  it('tells a newly loose piece from an old one of the same size', () => {
+    // Two pyramids fill opposite corners of one box. Only one hangs from the
+    // housing; the other is loose from the start.
+    const pyramid = (a: V, b: V, c: V, d: V): V[][] => [
+      [a, c, b],
+      [a, b, d],
+      [a, d, c],
+      [b, c, d],
+    ];
+    const old = pyramid(
+      [5.2, -1, 10.01],
+      [5.8, -1, 10.01],
+      [5.2, 1, 10.01],
+      [5.2, -1, 13],
+    );
+    const held = pyramid(
+      [5.8, 1, 13],
+      [5.8, -1, 13],
+      [5.2, 1, 13],
+      [5.8, 1, 10.01],
+    );
+    const housing = box([5.5, 12], [-1, 1], [12.5, 16]);
+    const upper = [top(-1), top(1), old, held, centre.plate, hull];
+    const loose = newlyLoose(hips([...upper, housing]));
+    expect(loose(hips([...upper, housing]))).toHaveLength(0);
+    expect(loose(hips(upper))).toHaveLength(1);
   });
 
   it('holds the cuts that ship to the hip rules', () => {

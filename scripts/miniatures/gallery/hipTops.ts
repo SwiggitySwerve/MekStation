@@ -25,7 +25,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from './bodySides';
-import { loosePieces } from './loosePieces';
+import { newlyLoose } from './loosePieces';
 import { moveShells } from './moveShells';
 import { loseSections } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
@@ -123,8 +123,8 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
-/** One shell as a body of its own. The cutter judges each welded shell apart
- * from the rest, so what it keeps of this is what the damaged body keeps. */
+/** One shell as a body of its own, so that a cut shows everything it leaves
+ * of the shell. In a bigger body the same cut has a wider tolerance. */
 function alone(mesh: IStripMesh, shell: Shell): Surfaces {
   const at = shell.triangles.flatMap((t) => [
     ...mesh.indices.subarray(3 * t, 3 * t + 3),
@@ -203,28 +203,35 @@ export function checkHipTops(
     }),
   ];
 
-  const hanging = loosePieces(body);
+  const looseAfter = newlyLoose(body);
   for (const lost of [
     ...BODY_SIDES.map((side) => [side.thigh]),
     ...HIP_LOSSES,
   ]) {
     const where = lost.join('+');
+    const { after, selected } = loseSections(body, lost, cuts);
+    const damaged = new Map(
+      [G.Upper, G.Lower].map((g) => [g, new Set(faceKeys(numbers, after, g))]),
+    );
     for (const { what, side, group, surfaces, own, triangles } of parts) {
       const kept = faceKeys(
         numbers,
         loseSections(surfaces, lost, cuts).after,
         group,
       );
-      const whole = kept.length === triangles && kept.every((f) => own.has(f));
+      const still = [...own].filter((f) => damaged.get(group)!.has(f)).length;
+      const whole =
+        still === own.size &&
+        kept.length === triangles &&
+        kept.every((f) => own.has(f));
       const mayGo = group === G.Lower && lost.some((s) => s === side?.thigh);
-      if (!whole && !(mayGo && !kept.length))
+      if (!whole && !(mayGo && !kept.length && !still))
         refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
     }
-    const { after, selected } = loseSections(body, lost, cuts);
     const open = countOpenSeams(body, after, selected);
     if (open) refuse(where, `${open} open edges`);
-    const loose = [...loosePieces(after)].filter((p) => !hanging.has(p));
-    if (loose.length) refuse(where, `${loose.length} pieces hang loose`);
+    const loose = looseAfter(after).length;
+    if (loose) refuse(where, `${loose} pieces hang loose`);
   }
 }
 

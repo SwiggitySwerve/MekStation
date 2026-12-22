@@ -13,7 +13,7 @@ import {
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
 import { HIP_LOSSES } from '../gallery/hipTops';
-import { loosePieces } from '../gallery/loosePieces';
+import { newlyLoose } from '../gallery/loosePieces';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
@@ -237,7 +237,7 @@ export function expectWholeHipTops(
       .filter((t) => !t.shapes.every((s) => shapes.has(s)))
       .map((t) => t.id);
   };
-  const intact = loosePieces(level.body);
+  const looseAfter = newlyLoose(level.body);
   for (const lost of HIP_LOSSES) {
     const { surfaces, cuts } = damage(level, lost);
     expect({
@@ -250,7 +250,7 @@ export function expectWholeHipTops(
     expect({
       lost,
       open: countOpenSeams(level.body, surfaces, cuts),
-      loose: [...loosePieces(surfaces)].filter((p) => !intact.has(p)),
+      loose: looseAfter(surfaces),
     }).toEqual({ lost, open: 0, loose: [] });
   }
 
