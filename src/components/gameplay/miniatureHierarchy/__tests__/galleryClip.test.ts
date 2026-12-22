@@ -435,6 +435,15 @@ it('caps a face in the plane whose own walls are cut away', () => {
   assertClosedPlane(applyClipAndCapCut([side(4), lower], level).surfaces, 0);
 });
 
+it('counts the faces in the plane that a box spares', () => {
+  // The box holds no corner of the faces in the plane, so all three stay.
+  const bounds = { lo: [5, 1, -8], hi: [8, 4, 5] } as const;
+  const mesh = [side(4), side(-4), side(-7)];
+  const result = applyClipAndCapCut(mesh, { ...level, bounds });
+  assertClosedPlane(result.surfaces, 0);
+  expect(result.capTriangles).toBe(1);
+});
+
 it('leaves closed shells that meet in the plane out of a repaired outline', () => {
   const lower = spindle([X, HALF, O, [0, -4]], 1, -1);
   const mesh = [lower, spindle([O, X, Y], 2), spindle([O, X, Y], 1)];

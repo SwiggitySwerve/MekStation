@@ -11,6 +11,8 @@ type Triangle = readonly [number, number, number];
 
 /** Below any detail of a print, above the last digits that a repair moves. */
 export const SAME_LINE = 1e-4;
+/** Below any distance between two separate points of a print. */
+const ROUNDING = 1e-5;
 
 interface IRun {
   readonly from: Uv2;
@@ -35,7 +37,7 @@ export function netEdges(edges: readonly Edge[]): [Edge, number][] {
   return [...net.values()];
 }
 
-export const borderOf = ([a, b, c]: Triangle): Edge[] => [
+const borderOf = ([a, b, c]: Triangle): Edge[] => [
   [a, b],
   [b, c],
   [c, a],
@@ -84,7 +86,7 @@ export function uncappedLength(
       return { from, to, length, copies };
     })
     .filter(({ length }) => length > 0);
-  let open = 0;
+  let total = 0;
   for (const run of runs) {
     const beside = runs.flatMap((other) => along(run, other) ?? []);
     const stops = beside
@@ -92,15 +94,25 @@ export function uncappedLength(
       .concat(0, run.length)
       .filter((x) => x >= 0 && x <= run.length)
       .sort((a, b) => a - b);
+    let [bare, share] = [0, 0];
+    const finish = () => {
+      if (bare > SAME_LINE) total += share;
+      [bare, share] = [0, 0];
+    };
     for (let i = 1; i < stops.length; i++) {
       const step = stops[i] - stops[i - 1];
-      if (step <= SAME_LINE) continue;
+      // Two edges that meet here both end here, give or take a rounding step.
+      if (step < ROUNDING) continue;
       const middle = (stops[i - 1] + stops[i]) / 2;
       const here = beside.filter((b) => b.start <= middle && middle <= b.end);
-      // Every edge along this stretch comes by here once.
-      if (here.reduce((n, b) => n + b.copies, 0))
-        open += step / Math.max(1, here.length);
+      if (here.reduce((n, b) => n + b.copies, 0)) {
+        bare += step;
+        // Every edge long enough to count comes by this stretch once.
+        const long = here.filter(({ start, end }) => end - start > SAME_LINE);
+        share += step / Math.max(1, long.length);
+      } else finish();
     }
+    finish();
   }
-  return open;
+  return total;
 }

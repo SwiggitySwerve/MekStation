@@ -108,6 +108,9 @@ function lineOf({ from, to }: IRim) {
   return { length, at, near };
 }
 
+/** An opening shorter than this along one rim is too small to see. */
+const SHORTEST = 0.004;
+
 /** Rims of `mesh` that `before` did not have. A cut can split one long edge
  * into pieces that still meet it, or shorten the rim of a hole that was
  * already there; neither opens a gap. So faces are counted along each stretch
@@ -163,18 +166,21 @@ export function gapLengths(
       .sort((a, b) => a - b);
     let [bare, share, open] = [0, 0, 0];
     const finish = () => {
-      if (bare > 0.004) open += share;
+      if (bare > SHORTEST) open += share;
       [bare, share] = [0, 0];
     };
     for (let i = 1; i < stops.length; i++) {
       const step = stops[i] - stops[i - 1];
       // Two rims that meet here both end here, give or take a rounding step.
-      if (step < 1e-4) continue;
+      if (step < 1e-5) continue;
       const middle = (stops[i - 1] + stops[i]) / 2;
       const here = over(has, middle);
       if (faces(here) > Math.max(0, faces(over(had, middle)))) {
         bare += step;
-        share += step / Math.max(1, here.filter((run) => run.shares).length);
+        const sharing = here.filter(
+          ({ shares, start: a, end: b }) => shares && b - a > SHORTEST,
+        );
+        share += step / Math.max(1, sharing.length);
       } else finish();
     }
     finish();

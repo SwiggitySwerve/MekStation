@@ -118,6 +118,12 @@ it('finds a short opening whose return is divided', () => {
   const back = short(-1, 0.006, 0.003, 0);
   const gaps = onAxis(newGaps([], [...skins, ...back], G.Upper));
   expect(gaps).toHaveLength(1);
+  // Rims too short to count by themselves take no share of a longer one.
+  const pieces = [...short(1, 0, 0.006), ...short(2, 0, 0.003, 0.006)];
+  const thirds = short(-1, 0.006, 0.004, 0.002, 0);
+  const open = gapLengths([], [...pieces, ...thirds], G.Upper);
+  const [gap] = onAxis([...open.keys()]);
+  expect(open.get(gap)).toBeCloseTo(0.006, 5);
 });
 
 it('counts a stretch once when rims of two skins stay open along it', () => {

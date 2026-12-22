@@ -103,6 +103,15 @@ it('counts an edge that both sides have, but not equally often', () => {
   expect(uncappedLength(outline, cap, uv)).toBeCloseTo(8 + Math.hypot(4, 4));
 });
 
+it('adds up an opening however finely its return is divided', () => {
+  const pieces = 80;
+  const line = (n: number): Uv2 => [(0.006 * n) / pieces, 0];
+  const back = Array.from({ length: pieces }, (_, i): Edge => [i + 1, i]);
+  const whole: Edge = [0, pieces];
+  expect(uncappedLength([whole, ...back], [], line)).toBe(0);
+  expect(uncappedLength([whole, whole, ...back], [], line)).toBeCloseTo(0.006);
+});
+
 it('counts the part of an edge that a smaller cap leaves open', () => {
   // The cap fills only the left half: 2 + 4 + 2 stay open, and its own right
   // border of 4 meets no outline.

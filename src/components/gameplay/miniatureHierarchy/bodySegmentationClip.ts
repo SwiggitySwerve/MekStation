@@ -20,7 +20,7 @@ import {
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
-import { borderOf, netEdges, SAME_LINE, uncappedLength } from './capCoverage';
+import { netEdges, SAME_LINE, uncappedLength } from './capCoverage';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -200,7 +200,9 @@ function clipPlane(
   const boundary: (readonly [number, number])[] = [];
   const removedOnPlane = new Set<string>();
   const keptOnPlane: (readonly [number, number])[] = [];
-  const flat: (readonly [number, number, number])[] = [];
+  // Other edges that stay in the plane: of faces that lie in it, and of faces
+  // that the box spares.
+  const alsoOnPlane: (readonly [number, number])[] = [];
   const measured = !split || split.keepsFlat;
   let removedTriangles = 0;
   const out: IMiniatureSurface[] = [];
@@ -253,6 +255,14 @@ function clipPlane(
       return nv;
     };
 
+    const edgesInPlane = (verts: readonly number[]) =>
+      [0, 1, 2].flatMap((e): (readonly [number, number])[] => {
+        const [a, b] = [verts[e], verts[(e + 1) % 3]];
+        if (dist[a] !== 0 || dist[b] !== 0) return [];
+        const [pa, pb] = [regPt(readP(a)), regPt(readP(b))];
+        return pa === pb ? [] : [[pa, pb]];
+      });
+
     for (let i = 0; i < s.indices.length; i += 3) {
       const verts = [s.indices[i], s.indices[i + 1], s.indices[i + 2]];
       if (
@@ -268,6 +278,7 @@ function clipPlane(
         )
       ) {
         idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
+        if (measured) alsoOnPlane.push(...edgesInPlane(verts));
         continue;
       }
 
@@ -290,29 +301,15 @@ function clipPlane(
           ))
       ) {
         idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
-        if (lo === 0 && measured) {
-          const [a, b, c] = verts.map((v) => regPt(readP(v)));
-          flat.push([a, b, c]);
-        } else if (lo < 0 || split?.caps) {
-          for (let e = 0; e < 3; e++) {
-            if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
-              const pa = regPt(readP(verts[e]));
-              const pb = regPt(readP(verts[(e + 1) % 3]));
-              if (pa !== pb) keptOnPlane.push([pa, pb]);
-            }
-          }
-        }
+        if (lo === 0 && measured) alsoOnPlane.push(...edgesInPlane(verts));
+        else if (lo < 0 || split?.caps)
+          keptOnPlane.push(...edgesInPlane(verts));
         continue;
       }
       if (lo >= 0) {
         removedTriangles++;
-        for (let e = 0; e < 3; e++) {
-          if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
-            const pa = regPt(readP(verts[e]));
-            const pb = regPt(readP(verts[(e + 1) % 3]));
-            if (pa !== pb) removedOnPlane.add(`${pa}>${pb}`);
-          }
-        }
+        for (const [pa, pb] of edgesInPlane(verts))
+          removedOnPlane.add(`${pa}>${pb}`);
         continue;
       }
 
@@ -387,14 +384,13 @@ function clipPlane(
   }
 
   // Everything kept that ends in the plane, whether or not this cut opened it.
-  const rim = measured
-    ? [...boundary, ...keptOnPlane.map(([pa, pb]) => [pb, pa] as const)]
-    : [];
+  const kept = [...keptOnPlane, ...alsoOnPlane];
+  const rim = [...boundary, ...kept.map(([pa, pb]) => [pb, pa] as const)];
   // A face in the plane needs a cap beside it only where the other kept faces
   // do not already close it.
   const standing = split?.keepsFlat
-    ? netEdges([...keptOnPlane, ...flat.flatMap(borderOf)]).flatMap(
-        ([edge, copies]) => Array.from({ length: copies }, () => edge),
+    ? netEdges(kept).flatMap(([edge, copies]) =>
+        Array.from({ length: copies }, () => edge),
       )
     : keptOnPlane;
   for (const [pa, pb] of standing) {
@@ -434,7 +430,7 @@ function clipPlane(
         uv,
         contours,
       );
-      if (measured) open = uncappedLength(rim, [...tris, ...flat], uv);
+      if (measured) open = uncappedLength(rim, tris, uv);
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(
