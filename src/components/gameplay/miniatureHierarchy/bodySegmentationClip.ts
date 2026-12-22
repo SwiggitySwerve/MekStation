@@ -20,7 +20,7 @@ import {
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
-import { uncappedLength } from './capCoverage';
+import { borderOf, netEdges, SAME_LINE, uncappedLength } from './capCoverage';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -165,7 +165,7 @@ export function applyClipAndCapCut(
   const plain = clipPlane(surfaces, cut);
   if (!plain.open) return plain;
   const repaired = clipRepairedPlane(surfaces, cut, clipPlane);
-  return repaired.open < plain.open ? repaired : plain;
+  return repaired.open < plain.open - SAME_LINE ? repaired : plain;
 }
 
 function clipPlane(
@@ -200,6 +200,8 @@ function clipPlane(
   const boundary: (readonly [number, number])[] = [];
   const removedOnPlane = new Set<string>();
   const keptOnPlane: (readonly [number, number])[] = [];
+  const flat: (readonly [number, number, number])[] = [];
+  const measured = !split || split.keepsFlat;
   let removedTriangles = 0;
   const out: IMiniatureSurface[] = [];
 
@@ -288,7 +290,10 @@ function clipPlane(
           ))
       ) {
         idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
-        if (lo < 0 || split?.caps) {
+        if (lo === 0 && measured) {
+          const [a, b, c] = verts.map((v) => regPt(readP(v)));
+          flat.push([a, b, c]);
+        } else if (lo < 0 || split?.caps) {
           for (let e = 0; e < 3; e++) {
             if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
               const pa = regPt(readP(verts[e]));
@@ -381,18 +386,30 @@ function clipPlane(
     }
   }
 
-  for (const [pa, pb] of keptOnPlane) {
+  // Everything kept that ends in the plane, whether or not this cut opened it.
+  const rim = measured
+    ? [...boundary, ...keptOnPlane.map(([pa, pb]) => [pb, pa] as const)]
+    : [];
+  // A face in the plane needs a cap beside it only where the other kept faces
+  // do not already close it.
+  const standing = split?.keepsFlat
+    ? netEdges([...keptOnPlane, ...flat.flatMap(borderOf)]).flatMap(
+        ([edge, copies]) => Array.from({ length: copies }, () => edge),
+      )
+    : keptOnPlane;
+  for (const [pa, pb] of standing) {
     if (removedOnPlane.has(`${pb}>${pa}`)) boundary.push([pb, pa]);
   }
 
   let capTriangles = 0;
   let open = 0;
-  if (boundary.length >= 3 && !split?.skipCaps) {
+  if ((boundary.length >= 3 || measured) && !split?.skipCaps) {
     // Distinct closed artist shells can share a directed edge along part
     // of the cut. Both loops need it. Opposite edges still cancel in pairs.
     const contours = { preserveMultiplicity: Boolean(split?.caps) };
     const live = liveEdges(boundary, contours);
-    if (live.edges.length >= 3) {
+    // Copies of an edge can cancel out of the plain walk and still be open.
+    if (live.edges.length >= 3 || measured) {
       const [ox, oy, oz] = frame.origin;
       const [ux, uy, uz] = frame.u;
       const [vx, vy, vz] = frame.v;
@@ -417,7 +434,7 @@ function clipPlane(
         uv,
         contours,
       );
-      open = uncappedLength(boundary, tris, uv);
+      if (measured) open = uncappedLength(rim, [...tris, ...flat], uv);
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(

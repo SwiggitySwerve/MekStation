@@ -105,6 +105,32 @@ it('adds up the open parts of one rim', () => {
   expect(ends.get(gap)).toBeCloseTo(1);
 });
 
+it('finds a short opening whose return is divided', () => {
+  const short = (y: number, ...xs: readonly number[]) =>
+    mesh(
+      ...xs.slice(1).map((x, i): readonly [P, P, P] => [
+        [xs[i], 0, 0],
+        [x, 0, 0],
+        [x, y, 0],
+      ]),
+    );
+  const skins = [...short(1, 0, 0.006), ...short(2, 0, 0.006)];
+  const back = short(-1, 0.006, 0.003, 0);
+  const gaps = onAxis(newGaps([], [...skins, ...back], G.Upper));
+  expect(gaps).toHaveLength(1);
+});
+
+it('counts a stretch once when rims of two skins stay open along it', () => {
+  const back: readonly (readonly [P, P, P])[] = [
+    [B, [0.7, 0, 0], [1.5, 0, 1]],
+    [[0.7, 0, 0], A, [0.2, 0, 1]],
+  ];
+  const open = gapLengths([], mesh(skin(1), ...halves, ...back), G.Upper);
+  const total = onAxis([...open.keys()]).map((gap) => open.get(gap)!);
+  expect(total).toHaveLength(3);
+  expect(total.reduce((a, b) => a + b, 0)).toBeCloseTo(2);
+});
+
 it('accepts two skins that are each closed in two pieces', () => {
   const closed = mesh(skin(1), skin(2), ...split, ...split);
   expect(onAxis(newGaps([], closed, G.Upper))).toEqual([]);

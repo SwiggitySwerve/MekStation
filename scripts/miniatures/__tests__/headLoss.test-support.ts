@@ -90,12 +90,31 @@ function rims(mesh: Mesh, group: G): Map<string, IRim> {
 const sameWay = (a: IRim, b: IRim): boolean =>
   dot(minus(a.to, a.from), minus(b.to, b.from)) > 0;
 
+/** Reads other rims along the line of one: where they start and end on it, and
+ * whether they lie on it at all. */
+function lineOf({ from, to }: IRim) {
+  const along = minus(to, from);
+  const length = Math.hypot(...along);
+  const unit = along.map((n) => n / length);
+  const at = (p: Point) => dot(minus(p, from), unit);
+  const beside = (p: Point) =>
+    Math.hypot(
+      ...minus(
+        minus(p, from),
+        unit.map((n) => n * at(p)),
+      ),
+    ) < 0.004;
+  const near = (other: IRim) => beside(other.from) && beside(other.to);
+  return { length, at, near };
+}
+
 /** Rims of `mesh` that `before` did not have. A cut can split one long edge
  * into pieces that still meet it, or shorten the rim of a hole that was
  * already there; neither opens a gap. So faces are counted along each stretch
  * of a new rim, those running back against those running with it, and only
  * more open faces than before make a gap. Returns the open length of each gap
- * by the two ends of its rim: another skin can close part of a rim. */
+ * by the two ends of its rim. Another skin can close part of a rim, and rims
+ * that are open along the same stretch share its length. */
 export function gapLengths(
   before: Mesh,
   mesh: Mesh,
@@ -107,57 +126,58 @@ export function gapLengths(
   const lost = [...old].flatMap(([key, rim]) =>
     kept(rim, now.get(key)) ? [] : [rim],
   );
-  const gaps = new Map<string, number>();
+  const suspects = new Map<IRim, ReturnType<typeof lineOf>>();
   for (const [key, rim] of now) {
-    const { from, to } = rim;
-    const along = minus(to, from);
-    const length = Math.hypot(...along);
-    const unit = along.map((n) => n / length);
-    const at = (p: Point) => dot(minus(p, from), unit);
-    const beside = (p: Point) =>
-      Math.hypot(
-        ...minus(
-          minus(p, from),
-          unit.map((n) => n * at(p)),
-        ),
-      ) < 0.004;
-    const near = (other: IRim) => beside(other.from) && beside(other.to);
+    const line = lineOf(rim);
     // An unchanged rim can only open where one that ran back along it is gone.
     if (
-      kept(rim, old.get(key)) &&
-      !lost.some((other) => near(other) && !sameWay(other, rim))
+      !kept(rim, old.get(key)) ||
+      lost.some((other) => line.near(other) && !sameWay(other, rim))
     )
-      continue;
+      suspects.set(rim, line);
+  }
+  const gaps = new Map<string, number>();
+  for (const [key, rim] of now) {
+    const line = suspects.get(rim);
+    if (!line) continue;
+    const { at, length, near } = line;
     const runs = (all: Map<string, IRim>) =>
       [...all.values()].filter(near).map((other) => {
         const [start, end] = [at(other.from), at(other.to)];
+        const withRim = sameWay(other, rim);
         return {
           start: Math.min(start, end),
           end: Math.max(start, end),
-          faces: sameWay(other, rim) ? other.surplus : -other.surplus,
+          faces: withRim ? other.surplus : -other.surplus,
+          shares: withRim && suspects.has(other),
         };
       });
     const [had, has] = [runs(old), runs(now)];
-    const openAt = (all: typeof has, x: number) =>
-      all
-        .filter(({ start, end }) => start <= x && x <= end)
-        .reduce((sum, { faces }) => sum + faces, 0);
+    const over = (all: typeof has, x: number) =>
+      all.filter(({ start, end }) => start <= x && x <= end);
+    const faces = (all: typeof has) => all.reduce((n, run) => n + run.faces, 0);
     const stops = [...had, ...has]
       .flatMap(({ start, end }) => [start, end])
       .concat(0, length)
       .filter((x) => x >= 0 && x <= length)
       .sort((a, b) => a - b);
-    let [bare, open] = [0, 0];
-    // One step past the last stop, to finish a stretch that is open there.
-    for (let i = 1; i <= stops.length; i++) {
+    let [bare, share, open] = [0, 0, 0];
+    const finish = () => {
+      if (bare > 0.004) open += share;
+      [bare, share] = [0, 0];
+    };
+    for (let i = 1; i < stops.length; i++) {
+      const step = stops[i] - stops[i - 1];
+      // Two rims that meet here both end here, give or take a rounding step.
+      if (step < 1e-4) continue;
       const middle = (stops[i - 1] + stops[i]) / 2;
-      if (openAt(has, middle) > Math.max(0, openAt(had, middle)))
-        bare += stops[i] - stops[i - 1];
-      else {
-        if (bare > 0.004) open += bare;
-        bare = 0;
-      }
+      const here = over(has, middle);
+      if (faces(here) > Math.max(0, faces(over(had, middle)))) {
+        bare += step;
+        share += step / Math.max(1, here.filter((run) => run.shares).length);
+      } else finish();
     }
+    finish();
     if (open) gaps.set(key, open);
   }
   return gaps;

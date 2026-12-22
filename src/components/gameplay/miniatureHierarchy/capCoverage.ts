@@ -1,29 +1,27 @@
 /**
- * How much of a cut a cap leaves open. Judged by the finished cap: a traced
- * loop can still get no cap, because it runs the wrong way round or crosses
- * another loop.
+ * How much of a cut stays open under its cap. Judged by the finished cap: a
+ * traced loop can still get no cap, because it runs the wrong way round or
+ * crosses another loop.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { Uv2 } from './planarClip';
 
 type Edge = readonly [number, number];
+type Triangle = readonly [number, number, number];
 
 /** Below any detail of a print, above the last digits that a repair moves. */
-const SAME_LINE = 1e-4;
+export const SAME_LINE = 1e-4;
 
 interface IRun {
   readonly from: Uv2;
   readonly to: Uv2;
   readonly length: number;
-  readonly cap: boolean;
   /** Copies that run this way, beyond those that run back. */
   readonly copies: number;
-  /** The other side has the same edge, equally often. */
-  readonly matched: boolean;
 }
 
 /** Directed edges that no opposite edge cancels, with their surplus. */
-function netEdges(edges: readonly Edge[]): Map<string, [Edge, number]> {
+export function netEdges(edges: readonly Edge[]): [Edge, number][] {
   const count = new Map<string, number>();
   for (const [a, b] of edges)
     count.set(`${a}>${b}`, (count.get(`${a}>${b}`) ?? 0) + 1);
@@ -34,8 +32,14 @@ function netEdges(edges: readonly Edge[]): Map<string, [Edge, number]> {
     const copies = count.get(key)! - (count.get(`${b}>${a}`) ?? 0);
     if (a !== b && copies > 0) net.set(key, [edge, copies]);
   }
-  return net;
+  return [...net.values()];
 }
+
+export const borderOf = ([a, b, c]: Triangle): Edge[] => [
+  [a, b],
+  [b, c],
+  [c, a],
+];
 
 /** Most pairs of edges lie far apart, and this is the cheapest way to tell. */
 const apart = (a: IRun, b: IRun, k: 0 | 1): boolean =>
@@ -59,63 +63,43 @@ function along(base: IRun, run: IRun) {
   const [from, to] = [at(base, run.from).on, at(base, run.to).on];
   const [start, end] = from < to ? [from, to] : [to, from];
   if (end <= 0 || start >= base.length) return;
-  return {
-    start,
-    end,
-    cap: run.cap,
-    copies: Math.sign(to - from) * run.copies,
-  };
+  return { start, end, copies: Math.sign(to - from) * run.copies };
 }
 
-/** Length of outline without a cap, plus cap border away from any outline.
+/** Length along which the outline and the border of its cap do not cancel.
  * Compared stretch by stretch: a cap drops points on a straight line, a repair
  * shifts points by one rounding step, and a cap can close part of an edge.
- * Copies count once, so doubled skin weighs the same whether or not a cap
- * fills each of its layers. */
+ * Doubled skin needs a cap for each layer, and an open stretch counts once
+ * however many layers it leaves open. */
 export function uncappedLength(
   outline: readonly Edge[],
-  cap: readonly (readonly [number, number, number])[],
+  cap: readonly Triangle[],
   uv: (node: number) => Uv2,
 ): number {
-  const wanted = netEdges(outline);
-  const border = netEdges(
-    cap.flatMap(([a, b, c]): Edge[] => [
-      [a, b],
-      [b, c],
-      [c, a],
-    ]),
-  );
-  const runs = [wanted, border].flatMap((edges, side) =>
-    [...edges].map(([key, [[a, b], copies]]): IRun => {
+  const border = cap.flatMap(borderOf).map(([a, b]): Edge => [b, a]);
+  const runs = netEdges([...outline, ...border])
+    .map(([[a, b], copies]): IRun => {
       const [from, to] = [uv(a), uv(b)];
       const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const matched = (side ? wanted : border).get(key)?.[1] === copies;
-      return { from, to, length, cap: side === 1, copies, matched };
-    }),
-  );
-  const solid = runs.filter(({ length }) => length > 0);
-  const single = solid.filter(({ matched }) => !matched);
+      return { from, to, length, copies };
+    })
+    .filter(({ length }) => length > 0);
   let open = 0;
-  for (const run of solid) {
-    if (run.matched && !single.some((other) => along(run, other))) continue;
-    const beside = solid.flatMap((other) => along(run, other) ?? []);
+  for (const run of runs) {
+    const beside = runs.flatMap((other) => along(run, other) ?? []);
     const stops = beside
       .flatMap(({ start, end }) => [start, end])
       .concat(0, run.length)
       .filter((x) => x >= 0 && x <= run.length)
       .sort((a, b) => a - b);
     for (let i = 1; i < stops.length; i++) {
-      if (stops[i] - stops[i - 1] <= SAME_LINE) continue;
+      const step = stops[i] - stops[i - 1];
+      if (step <= SAME_LINE) continue;
       const middle = (stops[i - 1] + stops[i]) / 2;
       const here = beside.filter((b) => b.start <= middle && middle <= b.end);
-      const [skin, lid] = [false, true].map((side) =>
-        Math.sign(
-          here.reduce((n, b) => (b.cap === side ? n + b.copies : n), 0),
-        ),
-      );
       // Every edge along this stretch comes by here once.
-      const share = (stops[i] - stops[i - 1]) / Math.max(1, here.length);
-      open += Math.abs(skin - lid) * share;
+      if (here.reduce((n, b) => n + b.copies, 0))
+        open += step / Math.max(1, here.length);
     }
   }
   return open;

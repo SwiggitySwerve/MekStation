@@ -70,10 +70,10 @@ it('accepts a point moved by one rounding step, but not by a visible one', () =>
   expect(uncappedLength(outline, cap(10), uv)).toBeGreaterThan(7.9);
 });
 
-it('counts doubled skin once, whether or not each layer has its own cap', () => {
+it('asks for a cap on each layer of doubled skin, and counts its length once', () => {
   const doubled = [...square, ...square];
   expect(uncappedLength(doubled, [], uv)).toBe(16);
-  expect(uncappedLength(doubled, filled, uv)).toBe(0);
+  expect(uncappedLength(doubled, filled, uv)).toBe(16);
   expect(uncappedLength(doubled, [...filled, ...filled], uv)).toBe(0);
 });
 
@@ -90,7 +90,7 @@ it('ignores outline that doubles back on itself', () => {
 
 it('counts an edge that both sides have, but not equally often', () => {
   // Two skins run along the bottom and one returns in two pieces. The cap
-  // fills one of the two and the return, so the bottom edge stays open.
+  // fills one of the two and the return, so the second skin stays open.
   const upper = ring(0, 1, 2);
   const lower = ring(1, 8, 0, 12);
   const cap = [
@@ -100,7 +100,7 @@ it('counts an edge that both sides have, but not equally often', () => {
   ] as const;
   expect(uncappedLength([...upper, ...lower], cap, uv)).toBe(0);
   const outline = [...upper, ...upper, ...lower];
-  expect(uncappedLength(outline, cap, uv)).toBeCloseTo(4);
+  expect(uncappedLength(outline, cap, uv)).toBeCloseTo(8 + Math.hypot(4, 4));
 });
 
 it('counts the part of an edge that a smaller cap leaves open', () => {

@@ -363,12 +363,83 @@ describe.each<[string, ISectionCut]>([
   });
 });
 
-it('keeps a plain cut that closes exactly as it was, doubled skin included', () => {
-  // The repair would cap each copy of the doubled skin. This outline already
-  // closes, so its look must not change.
-  const result = applyClipAndCapCut([...cube, ...cube], plainCut);
-  assertClosedPlane(applyClipAndCapCut(cube, plainCut).surfaces);
-  expect(result.capTriangles).toBe(6);
+it('gives each layer of doubled skin its cap', () => {
+  const single = applyClipAndCapCut(cube, plainCut);
+  assertClosedPlane(single.surfaces);
+  expect(single.capTriangles).toBe(6);
+  const doubled = applyClipAndCapCut([...cube, ...cube], plainCut);
+  assertClosedPlane(doubled.surfaces);
+  expect(doubled.capTriangles).toBe(12);
+});
+
+type Node = readonly [number, number];
+const [O, X, Y, HALF]: Node[] = [
+  [0, 0],
+  [4, 0],
+  [0, 4],
+  [2, 0],
+];
+const level: ISectionCut = {
+  ...plainCut,
+  plane: { point: [0, 0, 0], normal: [0, 0, 1] },
+};
+/** A closed shell around a ring that lies in the plane, with a tip above and
+ * one below. */
+function spindle(ring: readonly Node[], reach: number, y = 1) {
+  const n = ring.length;
+  const positions = new Float32Array(
+    [...ring.map((p) => [...p, 0]), [1, y, -reach], [1, y, reach]].flat(),
+  );
+  const indices = ring.flatMap((_, i) => {
+    const next = (i + 1) % n;
+    return [i, next, n + 1, next, i, n];
+  });
+  return {
+    ...base,
+    positions,
+    normals: positions.map(() => 0),
+    indices: new Uint32Array(indices),
+  };
+}
+
+it('caps a second layer when the return of the first is divided', () => {
+  const lower = spindle([X, HALF, O, [0, -4]], 1, -1);
+  const mesh = [lower, spindle([O, X, Y], 2), spindle([O, X, Y], 1)];
+  assertClosedPlane(applyClipAndCapCut(mesh, level).surfaces, 0);
+});
+
+it('caps the layer that is left when another runs back along it', () => {
+  // As single edges, one layer and the reversed one cancel out.
+  const layers = [spindle([O, X, Y], 1), spindle([O, X, Y], 2)];
+  const mesh = [...layers, spindle([O, Y, X], 3)];
+  assertClosedPlane(applyClipAndCapCut(mesh, level).surfaces, 0);
+});
+
+/** A closed shell that stands on the plane, or hangs under it. */
+const side = (z: number) => ({
+  ...base,
+  material: M.Eye,
+  positions: new Float32Array([4, 0, 0, 14, 0, 0, 4, 10, 0, 6, 2, z]),
+  normals: new Float32Array(12),
+  indices: new Uint32Array(
+    z > 0
+      ? [0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3]
+      : [0, 1, 2, 1, 0, 3, 2, 1, 3, 0, 2, 3],
+  ),
+});
+
+it('caps a face in the plane whose own walls are cut away', () => {
+  const alone = applyClipAndCapCut([side(4)], level);
+  assertClosedPlane(alone.surfaces, 0);
+  const lower = spindle([X, HALF, O, [0, -4]], 1, -1);
+  assertClosedPlane(applyClipAndCapCut([side(4), lower], level).surfaces, 0);
+});
+
+it('leaves closed shells that meet in the plane out of a repaired outline', () => {
+  const lower = spindle([X, HALF, O, [0, -4]], 1, -1);
+  const mesh = [lower, spindle([O, X, Y], 2), spindle([O, X, Y], 1)];
+  const cut = applyClipAndCapCut([side(4), side(-4), ...mesh], level);
+  assertClosedPlane(cut.surfaces, 0);
 });
 
 it('leaves a plain cut alone when the repair cannot close more of it', () => {
@@ -382,6 +453,19 @@ it('leaves a plain cut alone when the repair cannot close more of it', () => {
     G.Upper,
     G.Lower,
   ]);
+});
+
+it('leaves a plain cut alone when most of its outline runs both ways', () => {
+  // One open panel, and one that lies back to back with its own reverse: only
+  // two edges are left to walk, which no cap can close.
+  const upper = { ...walls, group: G.Upper };
+  const front = panel(M.Armor, [0, 1, 5, 0, 5, 4]);
+  const side = panel(M.Trim, [1, 2, 6, 1, 6, 5]);
+  const back = panel(M.Trim, [2, 1, 6, 6, 1, 5]);
+  const mesh = [front, upper, side, back];
+  const result = applyClipAndCapCut(mesh, plainCut);
+  expect(result.capTriangles).toBe(0);
+  expect(result.surfaces.map((s) => s.group)).toEqual(mesh.map((s) => s.group));
 });
 
 it('repairs a plain cut without touching the other half of the body', () => {
