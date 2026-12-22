@@ -10,7 +10,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   type ISectionCut,
@@ -24,6 +23,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
+import { onWaist } from '../gallery/hipTops';
 import { newlyLoose } from '../gallery/loosePieces';
 import { loseSections } from '../gallery/sectionLoss';
 import { type IStripMesh, stripMesh } from '../gallery/stripMesh';
@@ -135,7 +135,7 @@ export function describeWaspTorsoLoss(part: 'pr' | 'nightly'): void {
   function readIntact(model: IReleased, level: MountLevel): IIntactWasp {
     const body = model.mesh(level);
     const mesh = stripMesh(body, G.Upper);
-    const split = groupBounds(body, G.Lower).hi[2];
+    const standing = new Set(onWaist(body, mesh));
     const guns: IPiece[] = [];
     const tops: ITop[] = [];
     const rest: IPiece[] = [];
@@ -152,7 +152,7 @@ export function describeWaspTorsoLoss(part: 'pr' | 'nightly'): void {
       const helmet = shell.triangles.some(
         (t) => mesh.materialByTriangle[t] === M.Helmet,
       );
-      if (side && shell.lo[2] === split) {
+      if (side && standing.has(shell)) {
         waist.push(shell);
         const section = nearEdge(shell) > THIGH_LINE ? side.thigh : undefined;
         tops.push({
@@ -176,7 +176,7 @@ export function describeWaspTorsoLoss(part: 'pr' | 'nightly'): void {
           points,
           crosses: crossesWall(points, WALLS),
         };
-        if (shell.lo[2] === split) rest.push(piece);
+        if (standing.has(shell)) rest.push(piece);
         else add(rest, shell, piece);
       }
     }

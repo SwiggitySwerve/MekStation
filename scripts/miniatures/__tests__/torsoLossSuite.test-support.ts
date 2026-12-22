@@ -97,6 +97,14 @@ export function describeTorsoLoss({
       loseSections(intact.body, lost, using, table.configuration),
     );
 
+  const gapsWithout = (
+    body: readonly IMiniatureSurface[],
+    using: readonly ISectionCut[],
+  ) => {
+    const { after } = loseSections(body, [torso], using, table.configuration);
+    return newGaps(body, after, G.Upper);
+  };
+
   it('covers the print and every weapon mount on the body', () => {
     expect(models.map((m) => m.name).sort()).toEqual(
       Object.keys(COUNTS).sort(),
@@ -144,13 +152,7 @@ export function describeTorsoLoss({
         (wall) => {
           const moved = withWalls(cuts, wall);
           expect(moved).not.toEqual(cuts);
-          const { after } = loseSections(
-            body,
-            [torso],
-            moved,
-            table.configuration,
-          );
-          expect(newGaps(body, after, G.Upper)).toHaveLength(0);
+          expect(gapsWithout(body, moved)).toHaveLength(0);
         },
       );
 
@@ -183,6 +185,24 @@ export function describeTorsoLoss({
           new RegExp(`^${name}: \\d+ triangles beyond the wall$`),
         ),
       );
+    });
+
+    // The orders that `IBodyCutConfig.sectionCuts` warns of, each on the print
+    // that shows it: the left's upper wall box first, the right's sloped box.
+    it('reports a gap when the wrong box of the side torso comes first', () => {
+      const left = sign < 0;
+      const moved = withWalls(cuts, 5);
+      const [first, ...more] = moved.filter(
+        (c) =>
+          c.section === torso &&
+          c.mode === SectionCutMode.CLIP_AND_CAP &&
+          (left ? c.bounds!.hi[2] > 45 : c.plane.normal[2] !== 0),
+      );
+      expect(more).toEqual([]);
+      const print = models[0].mesh(left ? MountLevel.Studio : MountLevel.Board);
+      expect(gapsWithout(print, moved)).toEqual([]);
+      const bad = [first, ...moved.filter((c) => c !== first)];
+      expect(gapsWithout(print, bad)).not.toEqual([]);
     });
 
     it('reports an arm cut that reaches into the rear torso', () => {

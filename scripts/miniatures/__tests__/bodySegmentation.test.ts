@@ -28,6 +28,7 @@ import {
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointAnchorKind,
+  type ISectionCut,
   SeatRole,
   SectionCutMode,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -43,6 +44,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { selectsExactly } from '../gallery/cutsShell';
+import { onWaist } from '../gallery/hipTops';
 import { matchesWaistRims } from '../gallery/moveShells';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
@@ -103,6 +105,21 @@ const GUN_CUTS = [
   'wasp-wsp-1l:left-torso',
   'wasp-wsp-1l:right-torso',
 ];
+
+/** Clips that take bare M.Frame hull only and leave all the skin, and how many
+ * there are: the low boxes of the Catapult's side torsos, which end where the
+ * upper wall box starts. */
+const BARE_HULL_CUTS: Readonly<Record<string, number>> = {
+  'catapult-cplt-c1:left-torso:22-23': 3,
+  'catapult-cplt-c1:right-torso:22-23': 3,
+};
+
+/** The name of a clip in `BARE_HULL_CUTS`, if it has one there. */
+const bareHullName = (body: string, cut: ISectionCut): string | undefined => {
+  if (!cut.clipBounds) return undefined;
+  const name = `${body}:${cut.section}:${cut.bounds!.lo[2]}-${cut.bounds!.hi[2]}`;
+  return name in BARE_HULL_CUTS ? name : undefined;
+};
 
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',
@@ -242,6 +259,39 @@ describeWithModels(
       expect(failures).toEqual([]);
     });
 
+    it('excuses no more clips from taking skin than were reviewed', () => {
+      const excused = (planted: readonly ISectionCut[] = []) => {
+        const counts: Record<string, number> = {};
+        for (const { body } of recipes)
+          for (const cut of [
+            ...PREPARED_HARDPOINTS.table(body.id)!.sectionCuts!,
+            ...(body.id === 'catapult-cplt-c1' ? planted : []),
+          ]) {
+            const name = bareHullName(body.id, cut);
+            if (name) counts[name] = (counts[name] ?? 0) + 1;
+          }
+        return counts;
+      };
+      expect(excused()).toEqual(BARE_HULL_CUTS);
+
+      // One more low box on either side, over a depth of its own, is seen.
+      const cuts = PREPARED_HARDPOINTS.table('catapult-cplt-c1')!.sectionCuts!;
+      for (const [name, count] of Object.entries(BARE_HULL_CUTS)) {
+        const box = cuts.find(
+          (c) => bareHullName('catapult-cplt-c1', c) === name,
+        )!;
+        const { lo, hi } = box.bounds!;
+        const extra: ISectionCut = {
+          ...box,
+          bounds: { lo: [lo[0], 5, lo[2]], hi: [hi[0], 6, hi[2]] },
+        };
+        expect(excused([extra])).toEqual({
+          ...BARE_HULL_CUTS,
+          [name]: count + 1,
+        });
+      }
+    });
+
     it('every calibrated cut removes >0 triangles, leaves >0 surviving triangles, and caps CLIP_AND_CAP cuts with M.Frame', () => {
       const gunCuts: Record<MountLevel, string[]> = { board: [], studio: [] };
       for (const recipe of recipes) {
@@ -282,9 +332,11 @@ describeWithModels(
             expect(afterTris).toBeGreaterThan(0);
             if (cut.clipBounds) {
               // Box walls split the faces they cross, so the kept triangle
-              // count can grow. A low box can cut M.Frame hull only, which
-              // leaves the skin as it was.
-              expect(skinArea(res.surfaces)).toBeLessThan(bareSkin + 1e-3);
+              // count can grow.
+              const skin = skinArea(res.surfaces);
+              if (bareHullName(recipe.body.id, cut))
+                expect(skin).toBeCloseTo(bareSkin, 2);
+              else expect(skin).toBeLessThan(bareSkin);
             } else {
               expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
             }
@@ -342,10 +394,8 @@ describeWithModels(
           const upper = stripMesh(bare, G.Upper);
           // These conversions split the hip at the waist. Match complete,
           // oppositely wound edge loops, independent of the authored bounds.
-          const rims = upper.shells.filter(
-            (s) =>
-              s.lo[2] === waist &&
-              matchesWaistRims(upper, new Set([s.id]), lower, waist),
+          const rims = onWaist(bare, upper).filter((s) =>
+            matchesWaistRims(upper, new Set([s.id]), lower, waist),
           );
           for (const leg of [SectionId.LEFT_THIGH, SectionId.RIGHT_THIGH]) {
             const { surfaces } = segmentBodySurfaces(

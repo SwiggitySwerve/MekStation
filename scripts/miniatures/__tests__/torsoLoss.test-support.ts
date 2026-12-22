@@ -10,7 +10,6 @@ import { Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   HardpointAnchorKind,
   type IChassisHardpointTable,
@@ -21,7 +20,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
-import { HIP_LOSSES } from '../gallery/hipTops';
+import { HIP_LOSSES, onWaist } from '../gallery/hipTops';
 import { clipToHalfPlane } from '../gallery/launcherClearance';
 import { newlyLoose } from '../gallery/loosePieces';
 import { type ISectionLoss, loseSections } from '../gallery/sectionLoss';
@@ -165,13 +164,14 @@ export function readIntactC1(
     points: vertices(mesh, shell.triangles),
   });
   const x = (s: Shell) => `x ${s.lo[0].toFixed(2)}..${s.hi[0].toFixed(2)}`;
-  const waist = groupBounds(body, G.Lower).hi[2];
+  const standing = onWaist(body, mesh);
+  const waist = standing[0].lo[2];
   const topIds = new Set(printedHipTops(body).map((t) => t.id));
   const topShells = mesh.shells.filter((s) => topIds.has(s.id));
   const antenna = mesh.shells.filter(
     (s) => s.hi[2] > 45 && s.hi[0] < -1 && s.lo[0] > -7,
   );
-  const pelvis = mesh.shells.filter((s) => s.lo[2] === waist && !sideOf(s));
+  const pelvis = standing.filter((s) => !sideOf(s));
   const arms = BODY_SIDES.flatMap(({ name, sign, arm }) =>
     mesh.shells
       .filter(
