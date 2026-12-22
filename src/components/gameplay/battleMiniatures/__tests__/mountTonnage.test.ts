@@ -241,6 +241,10 @@ const weights = (loadout: readonly IMiniatureMount[]) =>
 
 const signal = new AbortController().signal;
 
+let warn: jest.SpyInstance | undefined;
+// Here, so a failed check cannot leave the logger silenced.
+afterEach(() => warn?.mockRestore());
+
 beforeEach(() => {
   jest.clearAllMocks();
   watchLookupLoads();
@@ -347,7 +351,7 @@ it('leaves an id that is not in the catalog unknown', async () => {
 
 it('still returns a miniature, tonnage unknown, when the lookup cannot load', async () => {
   lookup.fail = true;
-  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
   const unavailable = jest.fn();
   const parts = await loadBattleParts(
     custom([{ id: 'ac-5', location: 'LEFT_ARM', name: 'AC/5' }]),
@@ -359,7 +363,6 @@ it('still returns a miniature, tonnage unknown, when the lookup cannot load', as
   expect(weights(seated())).toEqual([['ac-5', undefined]]);
   expect(unavailable).not.toHaveBeenCalled();
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('weapon tonnage'));
-  warn.mockRestore();
 });
 
 it('assembles nothing when the request is aborted while the lookup loads', async () => {
