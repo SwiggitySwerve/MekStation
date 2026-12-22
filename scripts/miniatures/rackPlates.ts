@@ -55,8 +55,9 @@ const CHASSIS = [
 ] as const;
 
 // No classic rack sets its plate back between these shares of a tube's clear
-// width. The nearest sit at 0.3123 and 0.3523, so the one-third rule in
-// seatHardware.ts decides every classic rack with room to spare.
+// width. The nearest sit at 0.3123 and 0.3523, so the one-third rule
+// (FLUSH_RECESS in miniatureAssets/seatParts.ts) decides every classic rack
+// with room to spare.
 const [BELOW, ABOVE] = [0.313, 0.352];
 const RECORDS = join(__dirname, '__tests__/galleryRackPlates.records.json');
 const ROSTER = join(
