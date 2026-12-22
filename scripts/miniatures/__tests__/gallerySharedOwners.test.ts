@@ -32,7 +32,11 @@ import type { GalleryTable } from '../gallery/refine';
 import { bipedLegs, solePelvis } from '../gallery/bipedLegCuts';
 import { assembleOwnPrint, ownPrintTreatment } from '../gallery/ownPrint';
 import { soleLowerShell } from '../gallery/soleShell';
-import { fitsCarrier, isSurfaceHash } from '../gallery/stockHash';
+import {
+  distinctSurfaceHashes,
+  fitsCarrier,
+  isSurfaceHash,
+} from '../gallery/stockHash';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { readRecipes } from '../recipes';
 
@@ -226,6 +230,17 @@ describe('recorded surface hashes', () => {
       64,
     ])
       expect(isSurfaceHash(bad)).toBe(false);
+  });
+
+  it('requires every digest of a proof to be different', () => {
+    const c = 'c'.repeat(64);
+    expect(distinctSurfaceHashes([a, b, c])).toBe(true);
+    expect(distinctSurfaceHashes([a, b, a])).toBe(false);
+  });
+
+  it('requires every digest of a proof to be well formed', () => {
+    expect(distinctSurfaceHashes([a, 'x'])).toBe(false);
+    expect(distinctSurfaceHashes([a, b, undefined])).toBe(false);
   });
 
   it('requires the carrier to match and the stock mesh to differ from it', () => {
