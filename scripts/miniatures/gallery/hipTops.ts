@@ -164,7 +164,8 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
-const onSide = (sign: number, shell: Shell) =>
+/** Whether a shell lies wholly on one side of centre, touching it nowhere. */
+export const onSide = (sign: number, shell: Shell): boolean =>
   sign * shell.lo[0] > 0 && sign * shell.hi[0] > 0;
 
 /** Under these cuts: every side has handed a top to the legs, every loss
