@@ -78,8 +78,9 @@
         "section": "head",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [0, 0, 42.8], "normal": [0, 0, 1] },
-        "bounds": { "lo": [-4.5, -6, 42.5], "hi": [4.5, 6, 48] }
+        "plane": { "point": [0, -3, 43.5], "normal": [0, 0.292372, 0.956305] },
+        "bounds": { "lo": [-3.75, -6.5, 39], "hi": [3.75, 7, 50] },
+        "clipBounds": true
       },
       {
         "section": "left-torso",
@@ -446,8 +447,11 @@
         "section": "head",
         "group": "upper",
         "mode": "clip-and-cap",
-        "plane": { "point": [0, 12.5, 29], "normal": [0, 1, 0] },
-        "bounds": { "lo": [-5.5, 12, 28.5], "hi": [5.5, 21.5, 37.5] },
+        "plane": {
+          "point": [0, 14.93, 29.556],
+          "normal": [0, 0.777146, 0.62932]
+        },
+        "bounds": { "lo": [-4.5, 6.8, 26.85], "hi": [4.5, 21.5, 51] },
         "clipBounds": true
       },
       {
