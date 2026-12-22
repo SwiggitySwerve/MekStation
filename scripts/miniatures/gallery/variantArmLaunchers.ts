@@ -35,7 +35,7 @@ import {
 } from './armLauncherBlocks';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { seatContact } from './seats';
-import { isSurfaceHash } from './stockHash';
+import { distinctSurfaceHashes } from './stockHash';
 import { createGalleryVerifier } from './verify';
 
 const reference = 'viking-vkg-2f';
@@ -237,11 +237,7 @@ export function verifiedArmLaunchers(
       fit.stockHash,
       ...fit.losses.map((l) => l.stockHash),
     ];
-    if (
-      new Set(hashes).size !== hashes.length ||
-      hashes.some((s) => !isSurfaceHash(s))
-    )
-      return false;
+    if (!distinctSurfaceHashes(hashes)) return false;
     const table = fittedTable(carrier, fit.seats);
     if (
       hardpointTableErrors(table).length ||

@@ -8,7 +8,10 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
-import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  merge,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   ChassisSource,
@@ -31,7 +34,12 @@ import type { GalleryTable } from '../gallery/refine';
 
 import { bipedLegs, solePelvis } from '../gallery/bipedLegCuts';
 import { assembleOwnPrint, ownPrintTreatment } from '../gallery/ownPrint';
-import { fitsCarrier, isSurfaceHash } from '../gallery/stockHash';
+import { soleLowerShell } from '../gallery/soleShell';
+import {
+  distinctSurfaceHashes,
+  fitsCarrier,
+  isSurfaceHash,
+} from '../gallery/stockHash';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { readRecipes } from '../recipes';
 
@@ -158,6 +166,37 @@ describe('biped leg chains', () => {
   });
 });
 
+describe('the one closed lower shell a loss may leave', () => {
+  const body = [box(G.Lower, [0, 0, 0], [1, 1, 1])];
+  // Upper shells are not part of the count.
+  const after = [
+    ...body,
+    box(G.Upper, [3, 0, 0], [4, 1, 1]),
+    box(G.Upper, [6, 0, 0], [7, 1, 1]),
+  ];
+  const cuts: readonly ISectionCut[] = [];
+
+  it('is returned after its seams are compared with the intact body', () => {
+    expect(soleLowerShell(body, after, cuts)!.shells).toHaveLength(1);
+    const [intact, damaged, used] = jest.mocked(countOpenSeams).mock.lastCall!;
+    expect(intact).toBe(body);
+    expect(damaged).toBe(after);
+    expect(used).toBe(cuts);
+  });
+
+  it.each([
+    ['a second lower shell', [...body, box(G.Lower, [3, 0, 0], [4, 1, 1])]],
+    ['no lower shell', after.slice(1)],
+  ])('rejects %s', (_label, damaged) => {
+    expect(soleLowerShell(body, damaged, cuts)).toBeUndefined();
+  });
+
+  it('rejects an open seam', () => {
+    jest.mocked(countOpenSeams).mockReturnValueOnce(1);
+    expect(soleLowerShell(body, after, cuts)).toBeUndefined();
+  });
+});
+
 describe('the pelvis left by both losses', () => {
   const one = [box(G.Lower, [0, 0, 0], [1, 1, 1])];
 
@@ -174,6 +213,45 @@ describe('the pelvis left by both losses', () => {
   it('rejects an open seam', () => {
     jest.mocked(countOpenSeams).mockReturnValueOnce(1);
     expect(solePelvis(one, [])).toBeUndefined();
+  });
+});
+
+describe('the pelvis of a body with two legs', () => {
+  const body = [
+    box(G.Lower, [-5, -2, 8.5], [5, 2, 10]),
+    box(G.Lower, [-4, -1, 0], [-2, 1, 7]),
+    box(G.Lower, [2, -1, 0], [4, 1, 7]),
+  ];
+  const thigh = (section: S, lo: number, hi: number): ISectionCut => ({
+    section,
+    group: G.Lower,
+    mode: SectionCutMode.CLIP_AND_CAP,
+    plane: { point: [0, 0, 8], normal: [0, 0, -1] },
+    bounds: { lo: [lo, -2, 0], hi: [hi, 2, 10] },
+    clipBounds: true,
+  });
+  const left = thigh(S.LEFT_THIGH, -5, 0),
+    right = thigh(S.RIGHT_THIGH, 0, 5);
+
+  it('is one shell once both thigh cuts take their legs', () => {
+    const cuts = [left, right];
+    const bridge = solePelvis(body, cuts)!;
+    expect(bridge.shells).toHaveLength(1);
+    expect(bridge.indices).toHaveLength(36);
+    const [intact, damaged, used] = jest.mocked(countOpenSeams).mock.lastCall!;
+    expect(intact).toBe(body);
+    expect(used).toBe(cuts);
+    expect(groupBounds(damaged, G.Lower)).toMatchObject({
+      lo: [-5, -2, 8.5],
+      hi: [5, 2, 10],
+    });
+  });
+
+  it.each([
+    ['left', left],
+    ['right', right],
+  ])('is not while only the %s leg is cut away', (_side, cut) => {
+    expect(solePelvis(body, [cut])).toBeUndefined();
   });
 });
 
@@ -194,6 +272,17 @@ describe('recorded surface hashes', () => {
       64,
     ])
       expect(isSurfaceHash(bad)).toBe(false);
+  });
+
+  it('requires every digest of a proof to be different', () => {
+    const c = 'c'.repeat(64);
+    expect(distinctSurfaceHashes([a, b, c])).toBe(true);
+    expect(distinctSurfaceHashes([a, b, a])).toBe(false);
+  });
+
+  it('requires every digest of a proof to be well formed', () => {
+    expect(distinctSurfaceHashes([a, 'x'])).toBe(false);
+    expect(distinctSurfaceHashes([a, b, undefined])).toBe(false);
   });
 
   it('requires the carrier to match and the stock mesh to differ from it', () => {

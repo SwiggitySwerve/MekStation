@@ -15,8 +15,8 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { jumpContours } from './jumpCuts';
+import { soleLowerShell } from './soleShell';
 import { galleryEyes, stripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
 import { createSectionGeometryCheck } from './verifySections';
 
 /** Only the repaired jump pose has two raised legs on a welded base.
@@ -99,11 +99,7 @@ export function ostscoutCuts(
     const selected = plan.filter((c) => gone.includes(c.section));
     const after = segmentBodySurfaces(body, gone, selected);
     // A closed two-triangle chip is still a detached part of the shoulder.
-    if (
-      countOpenSeams(body, after.surfaces, selected) ||
-      stripMesh(after.surfaces, G.Lower).shells.length !== 1
-    )
-      return cuts;
+    if (!soleLowerShell(body, after.surfaces, selected)) return cuts;
   }
   return plan;
 }
