@@ -363,6 +363,15 @@ describe.each<[string, ISectionCut]>([
   });
 });
 
+const edgesOf = (mesh: readonly IMiniatureSurface[]) =>
+  mesh.flatMap(({ positions: p, indices }) =>
+    Array.from(indices, (v, i) => {
+      const next = indices[i % 3 === 2 ? i - 2 : i + 1];
+      const [from, to] = [v, next].map((n) => p.slice(3 * n, 3 * n + 3));
+      return from.join() + '>' + to.join();
+    }),
+  );
+
 it('gives each layer of doubled skin its cap', () => {
   const single = applyClipAndCapCut(cube, plainCut);
   assertClosedPlane(single.surfaces);
@@ -442,6 +451,43 @@ it('counts the faces in the plane that a box spares', () => {
   const result = applyClipAndCapCut(mesh, { ...level, bounds });
   assertClosedPlane(result.surfaces, 0);
   expect(result.capTriangles).toBe(1);
+});
+
+it('does not trade a new opening for an old one that it closes', () => {
+  // Two closed shells overlap in the plane. A third, away from them, is open
+  // there already. Capping that one must not outweigh a cap in a wrong place.
+  const shell = (positions: number[], indices: number[]) => ({
+    ...base,
+    positions: new Float32Array(positions),
+    normals: new Float32Array(positions.length),
+    indices: new Uint32Array(indices),
+  });
+  const mesh = [
+    shell(
+      [2, 0, 0, 6, 0, 0, 4, 2, 0, 4, 1, 3, 4, 1, -3],
+      [0, 1, 3, 1, 0, 4, 1, 2, 3, 2, 1, 4, 2, 0, 3, 0, 2, 4],
+    ),
+    shell(
+      [0, 0, 0, 4, 0, 0, 4, 4, 0, 0, 4, 0, 2, 2, 3, 2, 2, 5],
+      [
+        1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4, 0, 1, 2, 0, 2, 3, 0, 1, 5, 1, 2, 5,
+        2, 3, 5, 3, 0, 5,
+      ],
+    ),
+    shell(
+      [10, 0, 0, 14, 0, 0, 10, 4, 0, 11, 1, 2, 11, 1, -2, 11, 1, -4],
+      [
+        0, 1, 3, 1, 2, 3, 2, 0, 3, 1, 0, 4, 2, 1, 4, 0, 2, 4, 1, 0, 5, 2, 1, 5,
+        0, 2, 5,
+      ],
+    ),
+  ];
+  const bounds = { lo: [1, 0.75, -6], hi: [12, 2.5, 6] } as const;
+  const { surfaces } = applyClipAndCapCut(mesh, { ...level, bounds });
+  // No face may cross from one shell's outline to the other's.
+  const cap = surfaces.filter((s) => s.material === M.Frame);
+  expect(edgesOf(cap)).not.toContain('4,4,0>6,0,0');
+  expect(edgesOf(cap)).not.toContain('6,0,0>4,4,0');
 });
 
 it('leaves closed shells that meet in the plane out of a repaired outline', () => {

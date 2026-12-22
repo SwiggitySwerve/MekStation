@@ -199,6 +199,7 @@ function clipPlane(
 
   const boundary: (readonly [number, number])[] = [];
   const removedOnPlane = new Set<string>();
+  const removedEdges: (readonly [number, number])[] = [];
   const keptOnPlane: (readonly [number, number])[] = [];
   // Other edges that stay in the plane: of faces that lie in it, and of faces
   // that the box spares.
@@ -308,8 +309,10 @@ function clipPlane(
       }
       if (lo >= 0) {
         removedTriangles++;
-        for (const [pa, pb] of edgesInPlane(verts))
-          removedOnPlane.add(`${pa}>${pb}`);
+        for (const edge of edgesInPlane(verts)) {
+          removedOnPlane.add(`${edge[0]}>${edge[1]}`);
+          removedEdges.push(edge);
+        }
         continue;
       }
 
@@ -385,7 +388,9 @@ function clipPlane(
 
   // Everything kept that ends in the plane, whether or not this cut opened it.
   const kept = [...keptOnPlane, ...alsoOnPlane];
-  const rim = [...boundary, ...kept.map(([pa, pb]) => [pb, pa] as const)];
+  const facing = (edges: typeof kept) =>
+    edges.map(([pa, pb]) => [pb, pa] as const);
+  const rim = [...boundary, ...facing(kept)];
   // A face in the plane needs a cap beside it only where the other kept faces
   // do not already close it.
   const standing = split?.keepsFlat
@@ -430,7 +435,10 @@ function clipPlane(
         uv,
         contours,
       );
-      if (measured) open = uncappedLength(rim, tris, uv);
+      if (measured) {
+        const before = facing([...kept, ...removedEdges]);
+        open = uncappedLength(rim, tris, uv, before);
+      }
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(

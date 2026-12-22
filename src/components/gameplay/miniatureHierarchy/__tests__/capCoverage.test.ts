@@ -112,6 +112,17 @@ it('adds up an opening however finely its return is divided', () => {
   expect(uncappedLength([whole, whole, ...back], [], line)).toBeCloseTo(0.006);
 });
 
+it('leaves out what was open before the cut', () => {
+  const hole = ring(4, 5, 6, 7);
+  const outline = [...square, ...hole];
+  expect(uncappedLength(outline, filled, uv, hole)).toBe(0);
+  expect(uncappedLength(outline, [], uv, hole)).toBe(16);
+  // The same edges open the other way round, or once more, are new.
+  const turned = hole.map(([a, b]): Edge => [b, a]);
+  expect(uncappedLength(outline, filled, uv, turned)).toBe(4);
+  expect(uncappedLength([...outline, ...hole], filled, uv, hole)).toBe(4);
+});
+
 it('counts the part of an edge that a smaller cap leaves open', () => {
   // The cap fills only the left half: 2 + 4 + 2 stay open, and its own right
   // border of 4 meets no outline.

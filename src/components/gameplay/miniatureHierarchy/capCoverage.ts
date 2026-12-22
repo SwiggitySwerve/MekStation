@@ -72,24 +72,29 @@ function along(base: IRun, run: IRun) {
  * Compared stretch by stretch: a cap drops points on a straight line, a repair
  * shifts points by one rounding step, and a cap can close part of an edge.
  * Doubled skin needs a cap for each layer, and an open stretch counts once
- * however many layers it leaves open. */
+ * however many layers it leaves open. What was open `before` the cut does not
+ * count, so a repair cannot make up for a new opening by closing an old one. */
 export function uncappedLength(
   outline: readonly Edge[],
   cap: readonly Triangle[],
   uv: (node: number) => Uv2,
+  before: readonly Edge[] = [],
 ): number {
   const border = cap.flatMap(borderOf).map(([a, b]): Edge => [b, a]);
-  const runs = netEdges([...outline, ...border])
-    .map(([[a, b], copies]): IRun => {
-      const [from, to] = [uv(a), uv(b)];
-      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      return { from, to, length, copies };
-    })
-    .filter(({ length }) => length > 0);
+  const [had, has] = [before, [...outline, ...border]].map((edges) =>
+    netEdges(edges)
+      .map(([[a, b], copies]): IRun => {
+        const [from, to] = [uv(a), uv(b)];
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        return { from, to, length, copies };
+      })
+      .filter(({ length }) => length > 0),
+  );
   let total = 0;
-  for (const run of runs) {
-    const beside = runs.flatMap((other) => along(run, other) ?? []);
-    const stops = beside
+  for (const run of has) {
+    const beside = has.flatMap((other) => along(run, other) ?? []);
+    const earlier = had.flatMap((other) => along(run, other) ?? []);
+    const stops = [...beside, ...earlier]
       .flatMap(({ start, end }) => [start, end])
       .concat(0, run.length)
       .filter((x) => x >= 0 && x <= run.length)
@@ -104,12 +109,18 @@ export function uncappedLength(
       // Two edges that meet here both end here, give or take a rounding step.
       if (step < ROUNDING) continue;
       const middle = (stops[i - 1] + stops[i]) / 2;
-      const here = beside.filter((b) => b.start <= middle && middle <= b.end);
-      if (here.reduce((n, b) => n + b.copies, 0)) {
+      const over = (all: typeof beside) =>
+        all.filter(({ start, end }) => start <= middle && middle <= end);
+      const copies = (all: typeof beside) =>
+        over(all).reduce((n, b) => n + b.copies, 0);
+      if (copies(beside) > Math.max(0, copies(earlier))) {
         bare += step;
-        // Every edge long enough to count comes by this stretch once.
-        const long = here.filter(({ start, end }) => end - start > SAME_LINE);
-        share += step / Math.max(1, long.length);
+        // Every edge that is open this way, and long enough to count, comes by
+        // this stretch once.
+        const sharing = over(beside).filter(
+          (b) => b.copies > 0 && b.end - b.start > SAME_LINE,
+        );
+        share += step / Math.max(1, sharing.length);
       } else finish();
     }
     finish();
