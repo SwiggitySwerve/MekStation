@@ -451,6 +451,7 @@ for (const level of LEVELS) {
           fitArcherHeadRearSeat(
             { table: short, issues, moved: [] },
             rows,
+            [L.HEAD],
             verifier,
             () => [],
           ),
@@ -473,6 +474,7 @@ for (const level of LEVELS) {
         fitArcherHeadRearSeat(
           { table, issues, moved: [] },
           rows,
+          [L.HEAD],
           { ...verifier, checkLoadout },
           floating,
         ),
@@ -492,12 +494,13 @@ for (const level of LEVELS) {
         ...table,
         hardpoints: table.hardpoints.filter((s) => s.id !== 'hd-rear'),
       };
-      // The rows decide, whether or not the table has the seat.
+      // The recorded rear mounts decide, whether or not the table has the seat.
       for (const given of [table, without]) {
         const before = { table: given, issues: [], moved: [] };
-        expect(fitArcherHeadRearSeat(before, rows, verifier, () => [])).toBe(
-          before,
-        );
+        for (const rear of [undefined, [], [L.CENTER_TORSO]])
+          expect(
+            fitArcherHeadRearSeat(before, rows, rear, verifier, () => []),
+          ).toBe(before);
       }
     },
     600000,
