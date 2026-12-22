@@ -12,13 +12,13 @@ import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry
 import { frameErrors } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-import type { IHeldTool } from './heldTool';
-import type { IStripMesh } from './stripMesh';
+import type { IHeldTool, IHeldToolInput } from './heldTool';
 
 import { contactPoints, crosses, meshTree, sweptSeats } from '../mounts/checks';
 import { barrelFaces } from './barrelAxis';
 import { coversCircle, section } from './barrelSections';
 import { distance } from './seats';
+import { galleryBounds, type IStripMesh } from './stripMesh';
 import { fragmentTree, shellTree } from './stripShellGeometry';
 
 type Body = readonly IMiniatureSurface[];
@@ -56,6 +56,22 @@ export function pairedGrip(
     within(distance(studio.grip.forward, board.grip.forward), 0.1)
   )
     return { studio, board };
+}
+
+/** A tool is read only from the design's own print, studio level first. */
+export function pairedOwnPrint(
+  input: IHeldToolInput,
+  instanceId: string,
+  extract: (
+    input: IHeldToolInput,
+    level: MountLevel,
+    instanceId: string,
+  ) => IHeldTool | undefined,
+): Readonly<Record<MountLevel, IHeldTool>> | undefined {
+  if (input.asset.designId !== input.asset.id) return;
+  const studio = extract(input, MountLevel.Studio, instanceId);
+  const board = studio && extract(input, MountLevel.Board, instanceId);
+  return pairedGrip(studio, board, galleryBounds(input.studio).height);
 }
 
 function opposedGrip(hits: readonly Vector3[], grip: IFrame): boolean {

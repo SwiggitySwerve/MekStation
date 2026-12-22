@@ -23,7 +23,7 @@ import { envelope, supportedHand } from './repairArm';
 import { galleryBounds, stripMesh, StripEdits } from './stripMesh';
 import { span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
-import { clearsLegs, inToolHand, pairedGrip } from './toolGrip';
+import { clearsLegs, inToolHand, pairedOwnPrint } from './toolGrip';
 import { createSectionGeometryCheck } from './verifySections';
 
 type Shell = IStripMesh['shells'][number];
@@ -108,10 +108,7 @@ export function pairedHeldMace(
   input: IHeldToolInput,
   instanceId: string,
 ): Readonly<Record<MountLevel, IHeldTool>> | undefined {
-  if (input.asset.designId !== input.asset.id) return;
-  const studio = extract(input, MountLevel.Studio, instanceId);
-  const board = studio && extract(input, MountLevel.Board, instanceId);
-  return pairedGrip(studio, board, galleryBounds(input.studio).height);
+  return pairedOwnPrint(input, instanceId, extract);
 }
 
 export function heldMacePlan(

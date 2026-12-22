@@ -20,7 +20,7 @@ import { span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
 import { wellGraph } from './stripWells';
 import { continuousToolClearance } from './toolClearance';
-import { clearsLegs, pairedGrip } from './toolGrip';
+import { clearsLegs, pairedOwnPrint } from './toolGrip';
 
 type Shell = IStripMesh['shells'][number];
 
@@ -141,7 +141,7 @@ export function pairedRetractableBlade(
   input: IHeldToolInput,
   instanceId: string,
 ): Readonly<Record<MountLevel, IHeldTool>> | undefined {
-  const { asset, geometry, roster } = input;
+  const { geometry, roster } = input;
   if (
     roster.unresolved.includes(instanceId) ||
     !roster.warnings.includes('missing-style:' + instanceId) ||
@@ -150,14 +150,7 @@ export function pairedRetractableBlade(
     )
   )
     return;
-  const studio = recoverRetractableBlade(
-    asset,
-    input.studio,
-    MountLevel.Studio,
-    instanceId,
+  return pairedOwnPrint(input, instanceId, (print, level, id) =>
+    recoverRetractableBlade(print.asset, print[level], level, id),
   );
-  const board =
-    studio &&
-    recoverRetractableBlade(asset, input.board, MountLevel.Board, instanceId);
-  return pairedGrip(studio, board, galleryBounds(input.studio).height);
 }

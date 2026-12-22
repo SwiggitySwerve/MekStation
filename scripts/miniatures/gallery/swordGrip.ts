@@ -41,7 +41,7 @@ import { fragmentTree, span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
 import { swordArm, swordTorsoPlan } from './swordArm';
 import { continuousToolClearance } from './toolClearance';
-import { clearsLegs, inToolHand, pairedGrip } from './toolGrip';
+import { clearsLegs, inToolHand, pairedOwnPrint } from './toolGrip';
 
 type Body = IHeldTool['body'];
 
@@ -256,23 +256,10 @@ export function pairedSwordGrip(
   location: L.LEFT_ARM | L.RIGHT_ARM,
 ): Readonly<Record<MountLevel, IHeldTool>> | undefined {
   const trial = pose(input.asset.id);
-  if (
-    !trial ||
-    input.asset.designId !== input.asset.id ||
-    !!trial.raised !== (location === L.LEFT_ARM)
-  )
-    return;
-  const studio = fit(
-    input.asset,
-    input.studio,
-    MountLevel.Studio,
-    instanceId,
-    trial,
+  if (!trial || !!trial.raised !== (location === L.LEFT_ARM)) return;
+  return pairedOwnPrint(input, instanceId, (print, level, id) =>
+    fit(print.asset, print[level], level, id, trial),
   );
-  const board =
-    studio &&
-    fit(input.asset, input.board, MountLevel.Board, instanceId, trial);
-  return pairedGrip(studio, board, galleryBounds(input.studio).height);
 }
 
 export function swordGripPlan(
