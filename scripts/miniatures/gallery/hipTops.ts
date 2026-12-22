@@ -7,8 +7,8 @@
  *
  * A piece the torso keeps counts as hip when it lies wholly on one side of
  * centre, starts lower than the highest top taken from that side, and shares
- * some of those tops' front-to-back span. Losing that arm or side torso may
- * take none of it. Not covered: hip detail that is part of a shell crossing
+ * some of those tops' front-to-back span. No loss may take any of
+ * it. Not covered: hip detail that is part of a shell crossing
  * the centre, that starts above the tops, or that sits wholly in front of or
  * behind them, which is where collar and chin pieces sit.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
@@ -26,7 +26,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 
 import { BODY_SIDES, sideOf } from './bodySides';
 import { moveShells } from './moveShells';
-import { loseSections, type ISectionLoss } from './sectionLoss';
+import { loseSections } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';
 
@@ -46,13 +46,10 @@ type Place = (body: Surfaces) => readonly ISectionCut[];
 
 /** Losses that must stay closed once the hip tops belong to the legs. */
 export const HIP_LOSSES: readonly (readonly S[])[] = [
-  [S.LEFT_UPPER_ARM],
-  [S.RIGHT_UPPER_ARM],
-  [S.LEFT_TORSO],
-  [S.RIGHT_TORSO],
-  [S.LEFT_TORSO, S.RIGHT_TORSO],
-  [S.LEFT_TORSO, S.LEFT_THIGH],
-  [S.RIGHT_TORSO, S.RIGHT_THIGH],
+  ...BODY_SIDES.map((side) => [side.arm]),
+  ...BODY_SIDES.map((side) => [side.torso]),
+  BODY_SIDES.map((side) => side.torso),
+  ...BODY_SIDES.map((side) => [side.torso, side.thigh]),
 ];
 
 function refusal(label: string) {
@@ -133,8 +130,9 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
 };
 
 /** Under these cuts: every side has handed a top to the legs, every loss
- * stays closed, no arm or torso loss takes a piece of hip, and each top stays
- * or goes whole, with the casting it stands on. */
+ * stays closed, no loss cuts a hip piece left on the torso, and each top stays
+ * whole with the casting it stands on. Only losing its own leg may take the
+ * two. */
 export function checkHipTops(
   print: Surfaces,
   body: Surfaces,
@@ -158,42 +156,24 @@ export function checkHipTops(
     return { ...side, taken };
   });
 
-  // One damaged body per loss, however often it is asked for.
-  const done = new Map<string, ISectionLoss>();
-  const lose = (lost: readonly S[]) => {
-    const key = lost.join('+');
-    const found = done.get(key) ?? loseSections(body, lost, cuts);
-    done.set(key, found);
-    return found;
-  };
-  for (const lost of HIP_LOSSES) {
-    const { after, selected } = lose(lost);
-    const open = countOpenSeams(body, after, selected);
-    if (open) refuse(lost.join('+'), `${open} open edges`);
-  }
-
   const torsoMesh = stripMesh(body, G.Upper);
-  for (const { name, sign, arm, torso, taken } of sides) {
+  const pieces = sides.flatMap(({ name, sign, taken }) => {
     const height = Math.max(...taken.map((t) => t.shell.hi[2])),
       back = Math.min(...taken.map((t) => t.shell.lo[1])),
       front = Math.max(...taken.map((t) => t.shell.hi[1]));
-    const pieces = torsoMesh.shells.filter(
-      (s) =>
-        sideOf(s) === sign &&
-        s.lo[2] < height &&
-        s.lo[1] <= front &&
-        s.hi[1] >= back,
-    );
-    for (const section of [arm, torso]) {
-      const left = new Set(faceKeys(numbers, lose([section]).after, G.Upper));
-      if (
-        pieces.some((s) =>
-          shellFaces(numbers, torsoMesh, s).some((c) => !left.has(faceKey(c))),
-        )
+    return torsoMesh.shells
+      .filter(
+        (s) =>
+          sideOf(s) === sign &&
+          s.lo[2] < height &&
+          s.lo[1] <= front &&
+          s.hi[1] >= back,
       )
-        refuse(name, `losing ${section} cuts a hip piece left on the torso`);
-    }
-  }
+      .map((s) => ({
+        name,
+        own: shellFaces(numbers, torsoMesh, s).map(faceKey),
+      }));
+  });
 
   // The casting a top stands on is every leg face sharing an edge with it.
   const legs = faces(numbers, print, G.Lower).map((c) => ({
@@ -202,9 +182,12 @@ export function checkHipTops(
     points: c,
   }));
   const legPoints = new Set(legs.flatMap((leg) => leg.points));
-  const standing = tops.map(({ own }) => {
+  const standing = tops.map(({ shell, own }) => {
     const rim = new Set(own.flatMap(edgeKeys));
+    const side = BODY_SIDES.find((b) => b.sign === sideOf(shell));
     return {
+      name: side?.name ?? 'centre',
+      goes: (lost: readonly S[]) => lost.some((s) => s === side?.thigh),
       own: own.map(faceKey),
       apart: own.flat().filter((point) => !legPoints.has(point)),
       casting: legs
@@ -212,20 +195,32 @@ export function checkHipTops(
         .map((leg) => leg.face),
     };
   });
-  for (const { name, thigh } of BODY_SIDES) {
-    const after = faces(numbers, lose([thigh]).after, G.Lower);
-    const kept = new Set(after.map(faceKey)),
-      points = new Set(after.flat());
-    for (const { own, apart, casting } of standing) {
-      const whole = [...own, ...casting].every((f) => kept.has(f));
+
+  for (const lost of [
+    ...BODY_SIDES.map((side) => [side.thigh]),
+    ...HIP_LOSSES,
+  ]) {
+    const { after, selected } = loseSections(body, lost, cuts);
+    const open = countOpenSeams(body, after, selected);
+    if (open) refuse(lost.join('+'), `${open} open edges`);
+
+    const losing = 'losing ' + lost.join('+');
+    const torso = new Set(faceKeys(numbers, after, G.Upper));
+    for (const { name, own } of pieces)
+      if (own.some((f) => !torso.has(f)))
+        refuse(name, losing + ' cuts a hip piece left on the torso');
+
+    const left = faces(numbers, after, G.Lower);
+    const kept = new Set(left.map(faceKey)),
+      points = new Set(left.flat());
+    for (const { name, goes, own, apart, casting } of standing) {
+      const both = [...own, ...casting];
       const gone =
-        ![...own, ...casting].some((f) => kept.has(f)) &&
+        goes(lost) &&
+        !both.some((f) => kept.has(f)) &&
         !apart.some((point) => points.has(point));
-      if (!whole && !gone)
-        refuse(
-          name,
-          `losing ${thigh} slices a hip top or parts it from its casting`,
-        );
+      if (!gone && !both.every((f) => kept.has(f)))
+        refuse(name, losing + ' cuts a hip top or parts it from its casting');
     }
   }
 }

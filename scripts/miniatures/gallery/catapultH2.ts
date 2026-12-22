@@ -211,19 +211,19 @@ function adjustCuts(
   const { shells } = mesh;
   const support = (id: string) =>
     shells[slots.find((s) => s.id === id)!.support];
-  const chin = envelope([support('left-chin'), support('right-chin')]);
+  const chins = ['left-chin', 'right-chin'].map(
+    (id) => slots.find((s) => s.id === id)!,
+  );
+  const chin = envelope(chins.map((s) => shells[s.support]));
   const hips = envelope([shells[19], shells[20]]);
   const upper = envelope(shells);
   const gap = upper.hi[2] / 500;
   const floor = hips.hi[2] + gap;
   // The torso wall stands just outboard of all the hull that reaches down
   // to the hip trim, so it leaves the trim whole and no strip hanging.
-  const inboard = [
-    ...['left-chin', 'right-chin'].flatMap((id) => {
-      const slot = slots.find((s) => s.id === id)!;
-      return [slot.support, ...slot.shells].map((n) => shells[n]);
-    }),
-  ];
+  const inboard = chins
+    .flatMap((slot) => [slot.support, ...slot.shells])
+    .map((n) => shells[n]);
   const wall = (sign: number) => {
     let reach = 0;
     const p = mesh.positions;

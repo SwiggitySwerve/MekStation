@@ -70,6 +70,9 @@ const drum = (sign: number, width: readonly [number, number] = [3, 5]) =>
   box(mirrored(sign, width), [-1, 1], [5, 10]);
 const leg = (sign: number) => box(mirrored(sign, [3, 5]), [-1, 1], [0, 4]);
 const top = (sign: number) => box(mirrored(sign, [3, 5]), [-1, 1], [10, 12]);
+/** A box outboard of the drum: a second casting, or a piece standing on one. */
+const outboard = (sign: number, z: readonly [number, number]) =>
+  box(mirrored(sign, [6, 7]), [-1, 1], z);
 
 function hips(
   upper: readonly V[][][] = [top(-1), top(1), centre.plate, hull],
@@ -142,17 +145,15 @@ it('pairs each side with its own sections', () => {
 });
 
 it('checks each arm and torso, both torsos, and each torso with its leg', () => {
-  expect(HIP_LOSSES).toEqual(
-    expect.arrayContaining([
-      ['left-upper-arm'],
-      ['right-upper-arm'],
-      ['left-torso'],
-      ['right-torso'],
-      ['left-torso', 'right-torso'],
-      ['left-torso', 'left-thigh'],
-      ['right-torso', 'right-thigh'],
-    ]),
-  );
+  expect(HIP_LOSSES).toEqual([
+    ['left-upper-arm'],
+    ['right-upper-arm'],
+    ['left-torso'],
+    ['right-torso'],
+    ['left-torso', 'right-torso'],
+    ['left-torso', 'left-thigh'],
+    ['right-torso', 'right-thigh'],
+  ]);
 });
 
 it('leaves a body whole when its table has no cut for the loss, as the app does', () => {
@@ -230,10 +231,8 @@ describe('handing the hip tops to the legs', () => {
 
   it('sends a top on a thigh casting away with that leg', () => {
     // A second casting on each side reaches the waist and hangs lower.
-    const casting = (sign: number) =>
-      box(mirrored(sign, [6, 7]), [-1, 1], [-4, 10]);
-    const onCasting = (sign: number) =>
-      box(mirrored(sign, [6, 7]), [-1, 1], [10, 11]);
+    const casting = (sign: number) => outboard(sign, [-4, 10]);
+    const onCasting = (sign: number) => outboard(sign, [10, 11]);
     const body = hips(
       [top(-1), top(1), onCasting(-1), onCasting(1), centre.plate, hull],
       [centre.pelvis, drum(-1), drum(1), casting(-1), casting(1)],
@@ -243,6 +242,23 @@ describe('handing the hip tops to the legs', () => {
     const gone = shapes([surface(G.Lower, casting(1), onCasting(1))]);
     expect(shapes(surfaces)).toEqual(
       shapes(moved).filter((s) => !gone.includes(s)),
+    );
+  });
+
+  it('refuses a leg loss that takes a top from the other side', () => {
+    const casting = outboard(1, [-4, 10]);
+    const body = hips(
+      [top(-1), top(1), outboard(1, [10, 11]), centre.plate, hull],
+      [centre.pelvis, drum(-1), drum(1), casting],
+    );
+    const planned = cuts(4, 8, 7);
+    const wide = planned.map((c) =>
+      c.section === S.LEFT_THIGH
+        ? { ...c, bounds: { lo: c.bounds!.lo, hi: [20, 5, 10] as const } }
+        : c,
+    );
+    expect(() => handOver(body, planned, 'test studio', () => wide)).toThrow(
+      /test studio right: losing left-thigh .*hip top/,
     );
   });
 
@@ -397,6 +413,47 @@ describe('handing the hip tops to the legs', () => {
     expect(() => checkHipTops(body, body, plan, 'test studio')).toThrow(
       /test studio left: no hip top was handed/,
     );
+  });
+
+  /** A second cut for the right torso, just above the waist. */
+  const low = (group: G, at: number, outward: -1 | 1): ISectionCut => ({
+    section: S.RIGHT_TORSO,
+    group,
+    mode: Mode.CLIP_AND_CAP,
+    clipBounds: true,
+    plane: { point: [at, 0, 0], normal: [outward, 0, 0] },
+    bounds: {
+      lo: [outward < 0 ? -20 : at, -5, 10.5],
+      hi: [outward < 0 ? at : 20, 5, 13],
+    },
+  });
+
+  it('refuses a torso cut that slices a top the legs carry', () => {
+    const shipped = [...plan, low(G.Lower, 4, 1)];
+    expect(() => handOver(hips(), plan, 'test studio', () => shipped)).toThrow(
+      /test studio right: losing right-torso .*hip top/,
+    );
+  });
+
+  it('refuses a torso cut that slices a hip piece on the other side', () => {
+    const body = hips([
+      top(-1),
+      top(1),
+      ...beside([-1, 1]),
+      centre.plate,
+      hull,
+    ]);
+    // Walls at 6 and 7 clear the pieces, which span 5.2 to 5.8.
+    const clear = cuts(6, 7);
+    expect(() =>
+      handOver(body, plan, 'test studio', () => clear),
+    ).not.toThrow();
+    expect(() =>
+      handOver(body, plan, 'test studio', () => [
+        ...clear,
+        low(G.Upper, -5.5, -1),
+      ]),
+    ).toThrow(/test studio left: losing right-torso .*hip piece/);
   });
 
   it('holds the cuts that ship to the hip rules', () => {
