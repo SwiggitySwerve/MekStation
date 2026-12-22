@@ -65,16 +65,22 @@ function sharesVertex(a: IMiniatureSurface, b: IMiniatureSurface): boolean {
   );
 }
 
-export function reachesCut(
+/** How far the box extends past the plane; negative when it stays behind. */
+export function reachPastPlane(
   box: ISectionCutBounds,
   { normal, point }: ISectionCutPlane,
-): boolean {
-  return (
-    normal.reduce(
-      (d, n, k) => d + n * ((n > 0 ? box.hi[k] : box.lo[k]) - point[k]),
-      0,
-    ) > 0
+): number {
+  return normal.reduce(
+    (d, n, k) => d + n * ((n > 0 ? box.hi[k] : box.lo[k]) - point[k]),
+    0,
   );
+}
+
+export function reachesCut(
+  box: ISectionCutBounds,
+  plane: ISectionCutPlane,
+): boolean {
+  return reachPastPlane(box, plane) > 0;
 }
 
 /** An independent limb outside the box keeps its original triangulation.

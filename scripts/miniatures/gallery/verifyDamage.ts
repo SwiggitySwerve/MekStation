@@ -13,6 +13,7 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { reachPastPlane } from '@/components/gameplay/miniatureHierarchy/boundedClip';
 import {
   HardpointFacing,
   SectionCutMode,
@@ -39,20 +40,17 @@ import { countOpenSeams } from './verifySeams';
  * clipped geometry a part clear of the removed volume keeps its contact. */
 function canReach(cut: ISectionCut, box: Box3) {
   if (cut.mode === SectionCutMode.REMOVE_SHELLS) return true;
-  const { point, normal } = cut.plane;
-  let furthest = 0;
-  for (let axis = 0; axis < 3; axis++) {
-    const lo = box.min.getComponent(axis),
-      hi = box.max.getComponent(axis);
-    if (
-      cut.clipBounds &&
-      cut.bounds &&
-      (hi < cut.bounds.lo[axis] || lo > cut.bounds.hi[axis])
-    )
-      return false;
-    furthest += ((normal[axis] < 0 ? lo : hi) - point[axis]) * normal[axis];
-  }
-  return furthest >= 0;
+  const lo = box.min.toArray(),
+    hi = box.max.toArray(),
+    { bounds, clipBounds, plane } = cut;
+  if (
+    clipBounds &&
+    bounds &&
+    lo.some((v, axis) => hi[axis] < bounds.lo[axis] || v > bounds.hi[axis])
+  )
+    return false;
+  // Armor that only touches the plane can still lose its contact.
+  return reachPastPlane({ lo, hi }, plane) >= 0;
 }
 
 export function createDamageCheck(
