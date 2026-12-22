@@ -147,7 +147,7 @@ The checks now have one owner each. The racks follow the same 1.25 size threshol
 - An edge on the Atlas skull.
 - The Catapult K2 and K5 hip stubs: these are the hip actuators.
 
-**C1 head-loss cap:** head loss on the C1 body is now capped through a head-only opt-in in the table validator. The head-only opt-in left 690 Wasp and 552 Panther damaged states unchanged in an installed replay. Separately, corrected thigh cuts now remove the matching hip caps when a Wasp or C1 loses a leg, and the Wasp torso cuts moved by about 0.001 units. Panther damage is unchanged. The intact C1 still matches its approved files.
+**C1 head-loss cap:** head loss on the C1 body is now capped through a head-only opt-in in the table validator. The head-only opt-in left 690 Wasp and 552 Panther damaged states unchanged in an installed replay. Separately, corrected thigh cuts now remove the matching hip caps when a Wasp or C1 loses a leg, and the Wasp torso cuts moved by about 0.001 units. That small move closes a side torso cut that was open before. On 2026-12-21 the owner compared the released and corrected looks on the WSP-1L and chose the new closed cuts. Panther damage is unchanged. The intact C1 still matches its approved files.
 
 **UrbanMech:** a flush armour plate now covers the trimmed lens.
 
