@@ -16,8 +16,9 @@ import { legChainsForConfiguration } from '@/components/gameplay/miniatureHierar
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { stripMesh, type IStripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
+import type { IStripMesh } from './stripMesh';
+
+import { soleLowerShell } from './soleShell';
 
 interface ILegChain {
   readonly root: ISectionCut;
@@ -75,8 +76,7 @@ export function bipedLegs(
   return { floor: lower.lo[2], waist, center, legs };
 }
 
-/** The pelvis left when both legs go. It must be a single shell with every
- * seam closed. A closed seam alone can hide a loose fragment beside it. */
+/** The pelvis left when both legs go, if it is one closed shell. */
 export function solePelvis(
   surfaces: readonly IMiniatureSurface[],
   selected: readonly ISectionCut[],
@@ -86,10 +86,5 @@ export function solePelvis(
     selected.map((c) => c.section),
     selected,
   );
-  const bridge = stripMesh(result.surfaces, G.Lower);
-  if (
-    bridge.shells.length === 1 &&
-    !countOpenSeams(surfaces, result.surfaces, selected)
-  )
-    return bridge;
+  return soleLowerShell(surfaces, result.surfaces, selected);
 }

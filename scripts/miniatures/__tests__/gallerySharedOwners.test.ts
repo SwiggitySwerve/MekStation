@@ -31,6 +31,7 @@ import type { GalleryTable } from '../gallery/refine';
 
 import { bipedLegs, solePelvis } from '../gallery/bipedLegCuts';
 import { assembleOwnPrint, ownPrintTreatment } from '../gallery/ownPrint';
+import { soleLowerShell } from '../gallery/soleShell';
 import { fitsCarrier, isSurfaceHash } from '../gallery/stockHash';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { readRecipes } from '../recipes';
@@ -155,6 +156,37 @@ describe('biped leg chains', () => {
     ],
   ])('rejects %s', (_label, mesh, row) => {
     expect(bipedLegs(mesh, row)).toBeUndefined();
+  });
+});
+
+describe('the one closed lower shell a loss may leave', () => {
+  const body = [box(G.Lower, [0, 0, 0], [1, 1, 1])];
+  // Upper shells are not part of the count.
+  const after = [
+    ...body,
+    box(G.Upper, [3, 0, 0], [4, 1, 1]),
+    box(G.Upper, [6, 0, 0], [7, 1, 1]),
+  ];
+  const cuts: readonly ISectionCut[] = [];
+
+  it('is returned after its seams are compared with the intact body', () => {
+    expect(soleLowerShell(body, after, cuts)!.shells).toHaveLength(1);
+    const [intact, damaged, used] = jest.mocked(countOpenSeams).mock.lastCall!;
+    expect(intact).toBe(body);
+    expect(damaged).toBe(after);
+    expect(used).toBe(cuts);
+  });
+
+  it.each([
+    ['a second lower shell', [...body, box(G.Lower, [3, 0, 0], [4, 1, 1])]],
+    ['no lower shell', after.slice(1)],
+  ])('rejects %s', (_label, damaged) => {
+    expect(soleLowerShell(body, damaged, cuts)).toBeUndefined();
+  });
+
+  it('rejects an open seam', () => {
+    jest.mocked(countOpenSeams).mockReturnValueOnce(1);
+    expect(soleLowerShell(body, after, cuts)).toBeUndefined();
   });
 });
 
