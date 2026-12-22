@@ -206,8 +206,9 @@ export const CLOSURE_GATES = {
   },
   // Miniature model tests: the Jest files that read model bytes (they import
   // modelFiles.test-support). Git holds only the two pack manifests, so unit
-  // shard 4 fetches the pack and runs them with the pack required
-  // (scripts/ci/miniature-model-tests.mjs).
+  // shard 4 fetches the pack and runs the pr part of them with the pack
+  // required (scripts/ci/miniature-model-tests.mjs; Nightly Validation runs
+  // the gallery part).
   miniatures: {
     entries(root) {
       return modelTestFiles(root);

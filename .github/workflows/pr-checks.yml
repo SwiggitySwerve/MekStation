@@ -754,8 +754,8 @@ jobs:
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
   #   - shard 4 runs the roadmap project when the roadmap gate is on (moved
   #     from Static Checks, its critical path, in P1b lever 2), then fetches
-  #     the miniature model pack and runs the model tests when the miniatures
-  #     gate is on.
+  #     the miniature model pack and runs the pr part of the model tests when
+  #     the miniatures gate is on.
   # The shard planner gives each shard less Jest work for that extra work
   # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
@@ -926,8 +926,10 @@ jobs:
       # the release pinned in config/miniature-packs.json (every file checked
       # against the manifests) and the tests run with the pack required:
       # scripts/ci/miniature-model-tests.mjs fails if a file did not run or a
-      # test was skipped. No Actions cache: the pack is 1.7 GB and the cache
-      # holds 10 GB for the whole repository.
+      # test was skipped. It runs the pr part only: the gallery tests under
+      # scripts/miniatures rebuild model bodies for hours, so Nightly
+      # Validation runs them (gallery-model-tests). No Actions cache: the pack
+      # is 1.7 GB and the cache holds 10 GB for the whole repository.
       - name: Fetch the miniature model pack
         if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
@@ -935,7 +937,7 @@ jobs:
       - name: Miniature model tests
         if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
         run: >-
-          node scripts/ci/miniature-model-tests.mjs
+          node scripts/ci/miniature-model-tests.mjs --part pr
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         # The same env as "Run unit test shard": these are unit files run a
         # second time with the model pack present.

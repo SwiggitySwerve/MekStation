@@ -98,7 +98,7 @@ The owner decided on 19 December 2026: "Yeah we need to package the models elsew
 - `config/miniature-packs.json` pins the repository, the tag, the download address and the hash and size of `index.json`. It is the one place those facts live.
 - `npm run miniatures:fetch` reads the index, checks it against the pin, downloads the bundles it needs, checks every file against the index and the manifests, and writes only files that pass. It can fetch named bodies only, and `--from` reads a folder or a mirror instead of the pinned release.
 - Without the files the app still runs. The Workshop lists every design from the manifests, draws a placeholder for a thumbnail that cannot load, and says that some model files are missing once the server confirms a thumbnail does not exist (a 404). A development build names the fetch command; any other build says the files are not included in it. A battle draws the built-in pieces, as it already does when a model fails to load.
-- Tests that read model bytes are skipped unless `MEKSTATION_REQUIRE_MODELS=1`, which turns a missing file into an error. One CI job fetches the pack and runs them.
+- Tests that read model bytes are skipped unless `MEKSTATION_REQUIRE_MODELS=1`, which turns a missing file into an error. PR Checks fetches the pack and runs them, except the gallery builder tests, which are too slow for a pull request and run in Nightly Validation shards (`scripts/ci/miniature-model-tests.mjs` owns the split).
 - Not in this change: downloading the files from inside an installed app. Until that exists, a build made without running the fetch first ships no model files.
 
 - Rejected: keep the files in git. They add about 1.6 GiB to every clone.

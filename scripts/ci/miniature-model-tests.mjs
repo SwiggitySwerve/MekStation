@@ -5,17 +5,24 @@
 // Git holds only the two pack manifests; `npm run miniatures:fetch` downloads
 // the model files. A test that reads model bytes imports the model-files
 // helper and is skipped when the files are absent, so the unit shards pass
-// without the pack. This runner is the other half: it runs every such file
-// with the pack required (a missing file is then an error) and fails unless
-// every file ran, at least one test ran, and none was skipped or failed.
+// without the pack. This runner is the other half: it runs such files with
+// the pack required (a missing file is then an error) and fails unless every
+// selected file ran, at least one test ran, and none was skipped or failed.
 //
-// Usage: node scripts/ci/miniature-model-tests.mjs [--list] [-- <jest args>]
+// The files are split in two parts, and this script owns the split. The
+// gallery part (isGalleryPartFile) rebuilds model bodies and takes hours, so
+// Nightly Validation runs it in shards. The pr part is every other file; PR
+// Checks runs it.
+//
+// Usage: node scripts/ci/miniature-model-tests.mjs --part pr|gallery
+//   [--shard k/n] [--report <file>] [--list] [-- <jest args>]
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 /** A test file reads model bytes when it imports this helper. */
 export const MODEL_FILES_HELPER = 'modelFiles.test-support';
@@ -47,6 +54,42 @@ export function modelTestFiles(root) {
     throw error;
   }
   return listed.split('\n').filter(Boolean).sort();
+}
+
+/** True for a model test that runs in Nightly Validation, not in PR Checks. */
+export function isGalleryPartFile(file) {
+  return /^scripts\/miniatures\/__tests__\/(gallery[^/]*|reviewStock)\.test\.ts$/.test(
+    file,
+  );
+}
+
+/**
+ * The files of one part, or of its shard `k/n`. A shard takes every n-th file
+ * of the sorted list, so neighbouring names land on different shards. Throws
+ * rather than select by a value it does not understand, or select nothing.
+ */
+export function selectModelFiles(files, { part, shard }) {
+  if (part !== 'pr' && part !== 'gallery') {
+    throw new Error(`--part must be pr or gallery, not ${part ?? 'absent'}`);
+  }
+  let selected = files.filter(
+    (file) => isGalleryPartFile(file) === (part === 'gallery'),
+  );
+  if (shard !== undefined) {
+    const [, k, n] = (/^([1-9]\d*)\/([1-9]\d*)$/.exec(shard) ?? []).map(Number);
+    if (!n || k > n) {
+      throw new Error(`--shard must be k/n with 1 <= k <= n, not "${shard}"`);
+    }
+    selected = selected.filter((_, index) => index % n === k - 1);
+  }
+  if (selected.length === 0) {
+    const which = shard === undefined ? '' : ` shard ${shard}`;
+    throw new Error(
+      `no model test file in part ${part}${which} ` +
+        `(of ${files.length} that import ${MODEL_FILES_HELPER})`,
+    );
+  }
+  return selected;
 }
 
 /** The Jest command line and environment for `files`. */
@@ -95,25 +138,50 @@ export function reportProblem(root, report, files) {
   return null;
 }
 
+/** The runner's options and, after `--`, Jest's. Unknown options throw. */
+function parseCommandLine(argv) {
+  const split = argv.indexOf('--');
+  const { values } = parseArgs({
+    args: split === -1 ? argv : argv.slice(0, split),
+    options: {
+      part: { type: 'string' },
+      shard: { type: 'string' },
+      report: { type: 'string' },
+      list: { type: 'boolean' },
+    },
+  });
+  return { ...values, jestArgs: split === -1 ? [] : argv.slice(split + 1) };
+}
+
 function main(argv) {
   const root = process.cwd();
-  const files = modelTestFiles(root);
-  if (argv.includes('--list')) {
+  let options;
+  let files;
+  try {
+    options = parseCommandLine(argv);
+    files = selectModelFiles(modelTestFiles(root), options);
+  } catch (error) {
+    console.error(`miniature model tests: FAIL: ${error.message}`);
+    return 1;
+  }
+  if (options.list) {
     for (const file of files) console.log(file);
     return 0;
   }
-  if (files.length === 0) {
-    console.error(
-      `miniature model tests: FAIL: ${reportProblem(root, {}, [])}`,
-    );
-    return 1;
-  }
-  const split = argv.indexOf('--');
-  const jestArgs = split === -1 ? [] : argv.slice(split + 1);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'miniature-model-tests-'));
-  const reportFile = path.join(dir, 'report.json');
+  const reportFile = path.resolve(
+    root,
+    options.report ?? path.join(dir, 'report.json'),
+  );
   try {
-    const { args, env } = jestInvocation(root, files, reportFile, jestArgs);
+    // A kept report from an earlier run must not stand in for this one.
+    fs.rmSync(reportFile, { force: true });
+    const { args, env } = jestInvocation(
+      root,
+      files,
+      reportFile,
+      options.jestArgs,
+    );
     const run = spawnSync(process.execPath, args, {
       cwd: root,
       env,
