@@ -201,8 +201,7 @@ function measure(
 }
 
 /** Arm pods detach outside the center hull. Each torso also takes its
- * rear plates, roof housing and outer hull, leaving the chin collars and
- * hip trim. */
+ * rear plates, roof housing and outer hull, leaving the chin collars. */
 function adjustCuts(
   mesh: IStripMesh,
   cuts: readonly ISectionCut[],
@@ -215,12 +214,14 @@ function adjustCuts(
     (id) => slots.find((s) => s.id === id)!,
   );
   const chin = envelope(chins.map((s) => shells[s.support]));
+  // The hip tops. The hand-over moves them to the legs; here they only set
+  // how far down the arm and torso cuts reach.
   const hips = envelope([shells[19], shells[20]]);
   const upper = envelope(shells);
   const gap = upper.hi[2] / 500;
   const floor = hips.hi[2] + gap;
-  // The torso wall stands just outboard of all the hull that reaches down
-  // to the hip trim, so it leaves the trim whole and no strip hanging.
+  // The torso wall stands just outboard of all the hull that reaches below
+  // that floor, so it leaves no strip hanging.
   const inboard = chins
     .flatMap((slot) => [slot.support, ...slot.shells])
     .map((n) => shells[n]);
@@ -287,7 +288,7 @@ function adjustCuts(
         lo: [right ? at : upper.lo[0], upper.lo[1], floor],
         hi: [right ? upper.hi[0] : at, upper.hi[1], upper.hi[2]],
       },
-      // Keeps the hull below the trim whole, and closes both cut faces.
+      // Keeps the hull below the floor whole, and closes both cut faces.
       clipBounds: true,
     };
     return [detach, trim];
