@@ -1,6 +1,6 @@
 /**
- * Read a damaged miniature the way a player sees it: loose pieces, visor glass
- * and helmet armor left standing over the stump. Shared by the tests that
+ * Read a damaged miniature the way a player sees it: gaps in the skin, loose
+ * pieces, visor glass and helmet armor left standing over the stump. Shared by the tests that
  * prove what a head loss removes.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -21,6 +21,77 @@ type Shell = IStripMesh['shells'][number];
 const span = (s: Shell): number => Math.max(...s.hi.map((h, k) => h - s.lo[k]));
 const shellKey = (s: Shell): string =>
   [s.triangles.length, ...s.lo, ...s.hi].map((n) => n.toFixed(2)).join();
+
+type Point = readonly number[];
+type Edge = readonly [Point, Point];
+
+/** Edges that belong to an odd number of faces: the rims of holes. */
+function rims(mesh: Mesh, group: MechPartGroup): Map<string, Edge> {
+  const faces = new Map<string, number>();
+  const edges = new Map<string, Edge>();
+  for (const { group: owner, positions, indices } of mesh) {
+    if (owner !== group) continue;
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = [0, 1, 2].map((e) =>
+        [0, 1, 2].map((k) => positions[3 * indices[i + e] + k]),
+      );
+      const keys = corners.map((p) => p.map((n) => n.toFixed(4)).join());
+      if (new Set(keys).size < 3) continue;
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ]) {
+        const key = [keys[a], keys[b]].sort().join('|');
+        faces.set(key, (faces.get(key) ?? 0) + 1);
+        edges.set(key, [corners[a], corners[b]]);
+      }
+    }
+  }
+  return new Map([...edges].filter(([key]) => faces.get(key)! % 2));
+}
+
+const minus = (a: Point, b: Point): number[] => a.map((n, k) => n - b[k]);
+const dot = (a: Point, b: Point): number =>
+  a.reduce((sum, n, k) => sum + n * b[k], 0);
+
+/** Rims of `mesh` that `before` did not have. A cut can split one long edge
+ * into pieces that still meet it, or shorten the rim of a hole that was
+ * already there; neither opens a gap, so an edge counts only where no other
+ * rim runs along it. Returns each gap by its two ends. */
+export function newGaps(
+  before: Mesh,
+  mesh: Mesh,
+  group: MechPartGroup,
+): string[] {
+  const old = rims(before, group);
+  const now = rims(mesh, group);
+  const cover = [...old, ...[...now].filter(([key]) => !old.has(key))];
+  const gaps: string[] = [];
+  for (const [key, [from, to]] of now) {
+    if (old.has(key)) continue;
+    const along = minus(to, from);
+    const length = Math.hypot(...along);
+    const unit = along.map((n) => n / length);
+    const at = (p: Point) => dot(minus(p, from), unit);
+    const beside = (p: Point) =>
+      Math.hypot(
+        ...minus(
+          minus(p, from),
+          unit.map((n) => n * at(p)),
+        ),
+      ) < 0.004;
+    const spans = cover
+      .filter(([other, edge]) => other !== key && edge.every(beside))
+      .map(([, edge]) => edge.map(at).sort((a, b) => a - b))
+      .sort((a, b) => a[0] - b[0]);
+    let reached = 0;
+    for (const [start, end] of spans)
+      if (start <= reached + 0.004) reached = Math.max(reached, end);
+    if (length - reached > 0.004) gaps.push(key);
+  }
+  return gaps;
+}
 
 /** Connected pieces that reach no large part of the hull through touching or
  * nested pieces. Some prints already carry a few, so compare two states. */
