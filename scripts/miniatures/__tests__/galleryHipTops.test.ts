@@ -1,0 +1,389 @@
+/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
+import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import {
+  type ISectionCut,
+  SectionCutMode as Mode,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  SectionId as S,
+  sectionSubtree,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+
+import {
+  HAND_OVER_BODIES,
+  checkHipTops,
+  handOver,
+  handOverHipTops,
+} from '../gallery/hipTops';
+import { moveShells } from '../gallery/moveShells';
+import { stripMesh } from '../gallery/stripMesh';
+import { countOpenSeams } from '../gallery/verifySeams';
+import { exactStockFit } from '../reviewStock';
+import { box, drawnTriangles, surface, type V } from './catapult.test-support';
+
+const sides = [
+  [-1, S.LEFT_UPPER_ARM, S.LEFT_TORSO, S.LEFT_THIGH],
+  [1, S.RIGHT_UPPER_ARM, S.RIGHT_TORSO, S.RIGHT_THIGH],
+] as const;
+const mirrored = (
+  sign: number,
+  [a, b]: readonly [number, number],
+): [number, number] => (sign < 0 ? [-b, -a] : [a, b]);
+
+/** Side walls for both torsos and arms, and a thigh cut under each drum. */
+function cuts(wall: number, arm: number, knee = 4.5): ISectionCut[] {
+  return sides.flatMap(([sign, upper, torso, thigh]): ISectionCut[] => {
+    const side = (section: S, x: number): ISectionCut => ({
+      section,
+      group: G.Upper,
+      mode: Mode.CLIP_AND_CAP,
+      plane: { point: [sign * x, 0, 0], normal: [sign, 0, 0] },
+    });
+    const x = mirrored(sign, [0, 20]);
+    return [
+      side(torso, wall),
+      side(upper, arm),
+      {
+        section: thigh,
+        group: G.Lower,
+        mode: Mode.REMOVE_SHELLS,
+        plane: { point: [0, 0, knee], normal: [0, 0, -1] },
+        bounds: { lo: [x[0], -5, 0], hi: [x[1], 5, 10] },
+      },
+    ];
+  });
+}
+
+const hull = box([-8, 8], [-2, 2], [14, 20]);
+const centre = {
+  pelvis: box([-1, 1], [-1, 1], [6, 10]),
+  plate: box([-1, 1], [-1, 1], [10, 11]),
+};
+const drum = (sign: number, width: readonly [number, number] = [3, 5]) =>
+  box(mirrored(sign, width), [-1, 1], [5, 10]);
+const leg = (sign: number) => box(mirrored(sign, [3, 5]), [-1, 1], [0, 4]);
+const top = (sign: number) => box(mirrored(sign, [3, 5]), [-1, 1], [10, 12]);
+
+function hips(
+  upper: readonly V[][][] = [top(-1), top(1), centre.plate, hull],
+  lower: readonly V[][][] = [centre.pelvis, drum(-1), drum(1), leg(-1), leg(1)],
+) {
+  return [surface(G.Lower, ...lower), surface(G.Upper, ...upper)];
+}
+
+const lose = (
+  body: readonly IMiniatureSurface[],
+  plan: readonly ISectionCut[],
+  lost: S,
+) => {
+  const omitted = sectionSubtree(lost);
+  const selected = plan.filter((c) => omitted.includes(c.section));
+  return {
+    surfaces: segmentBodySurfaces(body, omitted, selected).surfaces,
+    selected,
+  };
+};
+const shapes = (surfaces: readonly IMiniatureSurface[], group?: G) =>
+  drawnTriangles(surfaces.filter((s) => !group || s.group === group))
+    .map((t) => t.shape)
+    .sort();
+const upperReach = (surfaces: readonly IMiniatureSurface[], sign: number) =>
+  Math.max(
+    ...surfaces
+      .filter((s) => s.group === G.Upper)
+      .flatMap((s) =>
+        Array.from(
+          { length: s.positions.length / 3 },
+          (_, i) => sign * s.positions[3 * i],
+        ),
+      ),
+  );
+
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
+
+itWithModels(
+  'hands over the tops of every body on the list',
+  async () => {
+    for (const id of HAND_OVER_BODIES) {
+      // The same preparation the stock review runs for this body.
+      const { fit } = await exactStockFit(id);
+      for (const level of LEVELS) {
+        const { original, stock } = fit.levels[level];
+        const printed = new Set(shapes(original, G.Lower));
+        const legs = new Set(shapes(stock.surfaces, G.Lower));
+        const handed = shapes(original, G.Upper).some(
+          (s) => legs.has(s) && !printed.has(s),
+        );
+        expect({ id, level, handed }).toEqual({ id, level, handed: true });
+      }
+    }
+  },
+  240000,
+);
+
+describe('handing the hip tops to the legs', () => {
+  const plan = cuts(4, 6);
+
+  it('slices the hip tops with the side torso until they are handed over', () => {
+    const body = hips();
+    expect(upperReach(lose(body, plan, S.RIGHT_TORSO).surfaces, 1)).toBe(4);
+    const moved = handOver(body, plan, 'test studio').body;
+    const handed = surface(G.Lower, top(-1), top(1));
+    expect(shapes(moved, G.Lower)).toEqual(
+      [...shapes(body, G.Lower), ...shapes([handed])].sort(),
+    );
+    // The centre plate stays on the torso, and nothing else changes.
+    expect(shapes(moved, G.Upper)).toEqual(
+      shapes([surface(G.Upper, centre.plate, hull)]),
+    );
+    for (const [, arm, torso] of sides)
+      for (const lost of [arm, torso]) {
+        const { surfaces, selected } = lose(moved, plan, lost);
+        const kept = shapes(surfaces);
+        expect(
+          shapes([surface(G.Lower, top(-1), top(1))]).every((s) =>
+            kept.includes(s),
+          ),
+        ).toBe(true);
+        expect(countOpenSeams(moved, surfaces, selected)).toBe(0);
+      }
+  });
+
+  it('keeps the drum and its top when the leg below it goes', () => {
+    const moved = handOver(hips(), plan, 'test studio').body;
+    const { surfaces } = lose(moved, plan, S.RIGHT_THIGH);
+    expect(shapes(surfaces)).toEqual(
+      shapes(moved).filter(
+        (s) => !shapes([surface(G.Lower, leg(1))]).includes(s),
+      ),
+    );
+  });
+
+  it('sends a top on a thigh casting away with that leg', () => {
+    // A second casting on each side reaches the waist and hangs lower.
+    const casting = (sign: number) =>
+      box(mirrored(sign, [6, 7]), [-1, 1], [-4, 10]);
+    const onCasting = (sign: number) =>
+      box(mirrored(sign, [6, 7]), [-1, 1], [10, 11]);
+    const body = hips(
+      [top(-1), top(1), onCasting(-1), onCasting(1), centre.plate, hull],
+      [centre.pelvis, drum(-1), drum(1), casting(-1), casting(1)],
+    );
+    const moved = handOver(body, cuts(4, 8, 7), 'test studio').body;
+    const { surfaces } = lose(moved, cuts(4, 8, 7), S.RIGHT_THIGH);
+    const gone = shapes([surface(G.Lower, casting(1), onCasting(1))]);
+    expect(shapes(surfaces)).toEqual(
+      shapes(moved).filter((s) => !gone.includes(s)),
+    );
+  });
+
+  it('refuses a hip top with one rim corner moved off the drum', () => {
+    const moved = top(1).map((face) =>
+      face.map(
+        (p): V =>
+          p[0] === 5 && p[1] === -1 && p[2] === 10 ? [5.01, -1, 10] : p,
+      ),
+    );
+    expect(() =>
+      handOver(hips([top(-1), moved, centre.plate, hull]), plan, 'test studio'),
+    ).toThrow(/test studio right: .*rim/);
+  });
+
+  it('refuses a side with no hip top starting on the waist', () => {
+    const fused = box([3, 5], [-1, 1], [10.5, 12]);
+    expect(() =>
+      handOver(hips([top(-1), fused, centre.plate, hull]), plan, 'test board'),
+    ).toThrow(/test board right: no hip top/);
+  });
+
+  it('refuses to hand a centre casting to the legs', () => {
+    const wide = box([-5, 5], [-1, 1], [10, 11]);
+    expect(() =>
+      handOver(
+        hips([wide, hull], [drum(-1), drum(1), box([-1, 1], [-1, 1], [6, 10])]),
+        plan,
+        'test board',
+      ),
+    ).toThrow(/test board .*centre/);
+  });
+
+  // Two blocks sharing one upright edge: the rim touches itself there.
+  const pinched = (z: readonly [number, number]) => [
+    ...box([3, 4], [-1, 0], z),
+    ...box([4, 5], [0, 1], z),
+  ];
+  const pinchedHips = (drumShape = pinched([5, 10])) =>
+    hips(
+      [top(-1), pinched([10, 12]), centre.plate, hull],
+      [centre.pelvis, drum(-1), drumShape, leg(-1)],
+    );
+  const rightTop = (body: readonly IMiniatureSurface[]) =>
+    stripMesh(body, G.Upper).shells.find((s) => s.lo[0] === 3)!.id;
+
+  it('accepts a rim that touches itself only when every edge matches', () => {
+    const body = pinchedHips();
+    expect(
+      moveShells(body, G.Upper, [rightTop(body)], 'leg-rim'),
+    ).toBeUndefined();
+    const joined = moveShells(
+      body,
+      G.Upper,
+      [rightTop(body)],
+      'leg-rim-pinched',
+    );
+    expect(joined).toBeDefined();
+    expect(stripMesh(joined!.surfaces, G.Lower).shells).toHaveLength(
+      stripMesh(body, G.Lower).shells.length,
+    );
+    // One drum corner a thousandth out of place is a near miss.
+    const near = pinchedHips(
+      pinched([5, 10]).map((face) =>
+        face.map(
+          (p): V =>
+            p[0] === 5 && p[1] === 1 && p[2] === 10 ? [5.001, 1, 10] : p,
+        ),
+      ),
+    );
+    expect(
+      moveShells(near, G.Upper, [rightTop(near)], 'leg-rim-pinched'),
+    ).toBeUndefined();
+  });
+
+  it('accepts a zero-length rim edge that the legs carry too', () => {
+    // A collapsed sliver on the waist, as the artist mesh has on one hip.
+    const sliver = (far: V): V[][] => [[[3, -1, 10], [3, -1, 10], far]];
+    const upper = [
+      top(-1),
+      [...top(1), ...sliver([3, -1, 12])],
+      centre.plate,
+      hull,
+    ];
+    const lower = (shape: readonly V[][]) => [
+      centre.pelvis,
+      drum(-1),
+      [...drum(1), ...shape],
+      leg(-1),
+    ];
+    const body = hips(upper, lower(sliver([3, -1, 5])));
+    expect(
+      moveShells(body, G.Upper, [rightTop(body)], 'leg-rim'),
+    ).toBeUndefined();
+    expect(
+      moveShells(body, G.Upper, [rightTop(body)], 'leg-rim-pinched'),
+    ).toBeDefined();
+    // Without its partner on the legs the edge is still refused.
+    const alone = hips(upper, lower([]));
+    expect(
+      moveShells(alone, G.Upper, [rightTop(alone)], 'leg-rim-pinched'),
+    ).toBeUndefined();
+  });
+
+  // Pieces beside the tops, starting a hundredth above the waist.
+  const beside = (y: readonly [number, number]) =>
+    [-1, 1].map((sign) => box(mirrored(sign, [5.2, 5.8]), y, [10.01, 12]));
+
+  it('refuses a hip piece just off the waist that a torso would slice', () => {
+    const body = hips([
+      top(-1),
+      top(1),
+      ...beside([-1, 1]),
+      centre.plate,
+      hull,
+    ]);
+    expect(() => handOver(body, cuts(4, 7), 'test studio')).toThrow(
+      /test studio left: .*hip piece/,
+    );
+  });
+
+  it('lets a torso take a piece that sits in front of the hip tops', () => {
+    const body = hips([top(-1), top(1), ...beside([3, 4]), centre.plate, hull]);
+    expect(() => handOver(body, cuts(4, 7), 'test studio')).not.toThrow();
+  });
+
+  /** Clips a thigh's legs outboard of x=4. */
+  const clip = (sign: number, section: S): ISectionCut => {
+    const [near, far] = mirrored(sign, [4, 20]);
+    return {
+      section,
+      group: G.Lower,
+      mode: Mode.CLIP_AND_CAP,
+      clipBounds: true,
+      plane: { point: [sign * 4, 0, 0], normal: [sign, 0, 0] },
+      bounds: { lo: [near, -5, -1], hi: [far, 5, 15] },
+    };
+  };
+  it('refuses a leg cut that slices a hip top', () => {
+    const slicing = [
+      ...cuts(4, 6).filter((c) => c.group === G.Upper),
+      clip(-1, S.LEFT_THIGH),
+      clip(1, S.RIGHT_THIGH),
+    ];
+    expect(() =>
+      handOver(hips([top(-1), top(1), hull]), slicing, 'test studio'),
+    ).toThrow(/test studio left: .*hip top/);
+  });
+
+  it('refuses an unchanged body, which was handed no hip top', () => {
+    const body = hips();
+    expect(() => checkHipTops(body, body, plan, 'test studio')).toThrow(
+      /test studio left: no hip top was handed/,
+    );
+  });
+
+  it('holds the cuts that ship to the hip rules', () => {
+    // Clipping the legs inward of x=4 slices a top once it rides the legs.
+    const slicing = [
+      ...plan.filter((c) => c.group === G.Upper),
+      clip(-1, S.LEFT_THIGH),
+      clip(1, S.RIGHT_THIGH),
+    ];
+    expect(() =>
+      handOver(
+        hips([top(-1), top(1), hull]),
+        plan,
+        'test studio',
+        () => slicing,
+      ),
+    ).toThrow(/test studio left: .*hip top/);
+  });
+
+  // A hull whose roof is missing over one thin strip on the right wall.
+  const slotted = [
+    ...box([-8, 3.995], [-2, 2], [14, 20]).slice(0, 10),
+    ...box([3.995, 4.005], [-2, 2], [14, 20]).filter(
+      (_, face) => face === 0 || face === 1 || (face >= 4 && face < 8),
+    ),
+    ...box([4.005, 8], [-2, 2], [14, 20]).filter(
+      (_, face) => face < 8 || face >= 10,
+    ),
+  ];
+
+  it('refuses a hand-over that leaves a loss open', () => {
+    expect(() =>
+      handOver(hips([top(-1), top(1), slotted]), plan, 'test studio'),
+    ).toThrow(/test studio right-torso: \d+ open edges/);
+  });
+
+  it('leaves an unlisted body as it was', () => {
+    const body = hips();
+    const result = handOverHipTops(
+      'atlas-as7-d',
+      MountLevel.Studio,
+      body,
+      plan,
+      () => plan,
+    );
+    expect(result.body).toBe(body);
+    expect(result.cuts).toBe(plan);
+  });
+});

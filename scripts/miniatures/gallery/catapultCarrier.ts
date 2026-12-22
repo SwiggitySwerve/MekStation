@@ -48,6 +48,7 @@ import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { readRecipes } from '../recipes';
 import { barrelFaces, firstHit, type IBarrelAxis } from './barrelAxis';
 import { galleryCutPlan } from './cuts';
+import { handOverHipTops } from './hipTops';
 import { galleryDir, inspectPrint, readGalleryLevel } from './inputs';
 import { readGalleryRoster, rosterStatus } from './rosters';
 import { candidateLibrary, stockPieceHardware } from './stockPieces';
@@ -421,10 +422,17 @@ function prepareLevel(
       surfaces: edits.removed(original),
     };
   });
-  const body = merge(remove.apply(original));
+  const stripped = merge(remove.apply(original));
   const { configuration, sections } = geometry;
-  const cuts = galleryCutPlan(body, geometry).refined;
-  const sectionCuts = spec.adjustCuts?.(mesh, cuts, sockets, level) ?? cuts;
+  const cuts = galleryCutPlan(stripped, geometry).refined;
+  const planned = spec.adjustCuts?.(mesh, cuts, sockets, level) ?? cuts;
+  const { body, cuts: sectionCuts } = handOverHipTops(
+    spec.id,
+    level,
+    stripped,
+    planned,
+    () => planned,
+  );
   const table: GalleryTable = {
     version: 1,
     chassisId: asset.id,
