@@ -37,6 +37,7 @@ import { readGalleryLevel, galleryDir } from './inputs';
 import { canFitMantisLance, verifiedMantisLance } from './mantisLance';
 import { OBSERVED_SWORD_WARNING } from './observedSword';
 import { recoverRetractableBlade } from './retractableBlade';
+import { isSurfaceHash } from './stockHash';
 import { complementaryTools, pairedWristKind } from './toolPair';
 import { verifiedVariantRail } from './variantRail';
 import { canFitVariantSword, verifiedVariantSword } from './variantSword';
@@ -46,8 +47,6 @@ type Level = Candidate['levels'][MountLevel];
 type Evidence = NonNullable<Level['heldTool']>;
 type Alternate = NonNullable<Level['alternateTools']>[number];
 
-const digest = (s: unknown) =>
-  typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
 function unitFrame(frame: IFrame | undefined): boolean {
   const errors: string[] = [];
   validateFrame(frame, 'gallery grip', errors);
@@ -80,7 +79,7 @@ function validPose(tool: Evidence): boolean {
     );
   if (
     !unitFrame(sourceToFit) ||
-    !digest(originalSurfaceHash) ||
+    !isSurfaceHash(originalSurfaceHash) ||
     originalSurfaceHash === surfaceHash ||
     !(tool.continuousGap > 0)
   )
@@ -158,7 +157,7 @@ function validGrip(
     Number.isFinite(tool.continuousGap) &&
     validPose(tool) &&
     tool.emptyHash !== tool.stockHash &&
-    [tool.surfaceHash, tool.stockHash, tool.emptyHash].every(digest) &&
+    [tool.surfaceHash, tool.stockHash, tool.emptyHash].every(isSurfaceHash) &&
     !fit.stockPlacements.some((p) => p.instanceId === tool.instanceId)
   );
 }

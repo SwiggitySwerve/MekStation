@@ -15,9 +15,9 @@ import type { IStripResult } from './types';
 
 import { pairedScorpionThighs } from './scorpionThighs';
 import { uprightSlices } from './shoulderContacts';
+import { soleLowerShell } from './soleShell';
 import { backs } from './stripCandidates';
 import { stripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
 import { createSectionGeometryCheck } from './verifySections';
 
 type Pair = NonNullable<ReturnType<typeof pairedQuadRoof>>;
@@ -84,11 +84,7 @@ export function receiverCut(
   if (createSectionGeometryCheck(surfaces)(cut).length) return;
   const all = [...right, cut];
   const damaged = segmentBodySurfaces(surfaces, [S.RIGHT_TORSO], all).surfaces;
-  if (
-    countOpenSeams(surfaces, damaged, all) ||
-    stripMesh(damaged, G.Lower).shells.length !== 1
-  )
-    return;
+  if (!soleLowerShell(surfaces, damaged, all)) return;
   // Classifying the housing as a new mounting region would move nearby
   // sockets. Add the damage boundary after projecting the intact hull.
   return { mesh, cut };

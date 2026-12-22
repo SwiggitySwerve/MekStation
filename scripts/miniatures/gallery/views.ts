@@ -40,7 +40,23 @@ const VIEWS = cameras.map(({ key }) => {
 });
 const PAD = 12;
 
-export function frameGalleryViews(input: IGalleryViews) {
+interface IGalleryViewFrame {
+  readonly pose: ReturnType<typeof studioPose>;
+  readonly project: ReturnType<typeof studioProjector>;
+  readonly cx: number;
+  readonly cy: number;
+  readonly scale: number;
+}
+
+interface IGalleryFrames {
+  readonly rows: readonly IGalleryViewFrame[];
+  readonly scale: number;
+  readonly locate: (
+    weapon: readonly IMiniatureSurface[],
+  ) => IStockAlignment['focus'];
+}
+
+export function frameGalleryViews(input: IGalleryViews): IGalleryFrames {
   // Each camera keeps its own center across all stages so removing a limb
   // does not shift the surviving parts or enlarge the damaged model.
   const rows = VIEWS.map((view) => {

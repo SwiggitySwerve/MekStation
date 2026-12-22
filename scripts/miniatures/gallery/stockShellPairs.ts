@@ -32,6 +32,20 @@ export interface IStockShellPair {
   readonly board: IStockShellFit;
 }
 
+interface IPairedShells {
+  readonly high: IStripResult;
+  readonly low: IStripResult;
+  readonly fitted: ReadonlyMap<IRemoval, IStockShellPair>;
+}
+type LevelSurfaces = ReturnType<typeof readGalleryLevel>;
+interface IReplayedShells {
+  readonly original: {
+    readonly studio: LevelSurfaces;
+    readonly board: LevelSurfaces;
+  };
+  readonly fitted: ReadonlyMap<IRemoval, IStockShellPair>;
+}
+
 type Args = Parameters<typeof pairedVentedCannons>;
 type Fitter = (
   ...args: Args
@@ -54,7 +68,7 @@ export function pairedStockShells(
   },
   pairs: Args[2],
   { high, low }: IArmStrips,
-) {
+): IPairedShells | undefined {
   const fit = fitter(input.stockId);
   if (
     !fit ||
@@ -110,7 +124,7 @@ export function replayStockShells(
   record: Candidate,
   pairs: Args[2],
   weapons: Args[4]['weapons'],
-) {
+): IReplayedShells | false | undefined {
   const fit = fitter(asset.designId);
   if (!fit) return;
   if (asset.designId !== record.stockId) return false;

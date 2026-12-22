@@ -34,7 +34,12 @@ import { galleryBounds, stripMesh, StripEdits } from './stripMesh';
 import { shellTree, span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
 import { wellGraph } from './stripWells';
-import { hatchetGrip, inToolHand, pairedGrip } from './toolGrip';
+import {
+  hatchetGrip,
+  inToolHand,
+  pairedGrip,
+  pairedOwnPrint,
+} from './toolGrip';
 import { createSectionGeometryCheck } from './verifySections';
 
 type Shell = IStripMesh['shells'][number];
@@ -154,16 +159,12 @@ export function pairedLeftHatchet(
   input: IHeldToolInput,
   instanceId: string,
 ): Readonly<Record<MountLevel, IHeldTool>> | undefined {
-  if (input.asset.designId !== input.asset.id) return;
-  const studio = extract(input, MountLevel.Studio, instanceId);
-  const board = studio && extract(input, MountLevel.Board, instanceId);
-  const height = galleryBounds(input.studio).height;
-  const pair = pairedGrip(studio, board, height);
+  const pair = pairedOwnPrint(input, instanceId, extract);
   if (!pair) return;
   const high = fitLeftHatchet(pair.studio);
   const low = high && fitLeftHatchet(pair.board);
   if (!high || !low || high.adjustment !== low.adjustment) return;
-  return pairedGrip(high, low, height);
+  return pairedGrip(high, low, galleryBounds(input.studio).height);
 }
 
 /** The shaft touches every finger. After ranged stripping, only the palm

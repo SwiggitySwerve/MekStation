@@ -31,6 +31,7 @@ import type { IArtistStock } from './stockPieces';
 import { ATLAS_STOCK_IDS, atlasHardware } from './atlasHardware';
 import { MARAUDER_STOCK_IDS, marauderHardware } from './marauderHardware';
 import { rosterStatus, toolCount } from './rosters';
+import { changesCarrier } from './stockHash';
 import { ARCHER_STOCK_IDS, archerHardware } from './variantArcher';
 import { createGalleryVerifier } from './verify';
 import { WARHAMMER_STOCK_IDS, warhammerHardware } from './warhammerHardware';
@@ -120,9 +121,7 @@ function fingerprint(
   if (
     !Array.isArray(hardpointIds) ||
     hardpointIds.length !== weapons.length ||
-    typeof stockHash !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(stockHash) ||
-    stockHash === carrierHash
+    !changesCarrier(stockHash, carrierHash)
   )
     return;
   const seats = customMountSeats(table);

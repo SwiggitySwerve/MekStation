@@ -52,7 +52,7 @@ export function joinedFlank(
   body: Body,
   cuts: readonly ISectionCut[],
   sign: number,
-) {
+): boolean {
   const after = segmentBodySurfaces(
     body,
     cuts.map((c) => c.section),

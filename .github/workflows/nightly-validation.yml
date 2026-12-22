@@ -10,6 +10,7 @@ name: Nightly Validation
 #   - Docker image health (`docker-health`): manual/release
 #   - Runtime parity (`parity-runtime-plan`, `parity-runtime`): manual/release
 #   - Scenario-pack recapture & subsystem lanes: manual/release
+#   - Gallery miniature model tests (`gallery-model-tests`): manual/release
 # ---------------------------------------------------------------
 # Full-size enforcement lane (2026-06-09 audit, cluster E;
 # remediation tracker W4.4). The PR pipeline targets <5 minutes, so
@@ -531,6 +532,58 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------
+  # Gallery miniature model tests: the gallery part of the Jest files that
+  # read model bytes (scripts/ci/miniature-model-tests.mjs owns the split).
+  # They rebuild model bodies and take hours in total, so PR Checks runs only
+  # the other part. Each shard downloads the pinned model pack, runs every
+  # sixth gallery file with the pack required, and fails unless each of its
+  # files ran, at least one test ran, and none was skipped or failed. The
+  # env is the unit shards': these are unit files. The Jest JSON report is
+  # uploaded so hosted durations can be read.
+  # ---------------------------------------------------------------
+  gallery-model-tests:
+    name: Gallery Model Tests (${{ matrix.shard }}/6)
+    needs: install-deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node + caches + install deps
+        uses: ./.github/actions/setup-node-and-install
+        with:
+          node-version: '22'
+          build-caches: 'false'
+
+      - name: Fetch the miniature model pack
+        run: npm run miniatures:fetch
+
+      - name: Gallery model tests
+        run: >-
+          node scripts/ci/miniature-model-tests.mjs
+          --part gallery --shard ${{ matrix.shard }}/6
+          --report gallery-model-tests-${{ matrix.shard }}.json
+          -- --ci --maxWorkers=4
+        env:
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
+
+      - name: Upload Jest report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-gallery-model-tests-${{ matrix.shard }}
+          path: gallery-model-tests-${{ matrix.shard }}.json
+          retention-days: 7
+
+  # ---------------------------------------------------------------
   # Production Docker image (release gate row 8, 1.0.84): nothing else outside
   # release.yml builds the image, which is how a broken build went unseen for
   # two weeks. Builds the production Dockerfile, runs the image as
@@ -634,6 +687,7 @@ jobs:
         parity-runtime-plan,
         parity-runtime,
         docker-health,
+        gallery-model-tests,
       ]
     if: failure() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -656,6 +710,6 @@ jobs:
             gh issue comment "$existing" --body "Nightly validation failed again: $RUN_URL"
             echo "Commented on existing issue #$existing"
           else
-            gh issue create --title "$title" --body "$(printf 'The scheduled nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, subsystem lanes, runtime parity (load and reopen), production Docker image health. See docs/audits/2026-06-09-remediation-tracker.md (W4.4) for what each lane enforces.' "$RUN_URL")"
+            gh issue create --title "$title" --body "$(printf 'The scheduled nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, subsystem lanes, runtime parity (load and reopen), production Docker image health, gallery miniature model tests. See docs/audits/2026-06-09-remediation-tracker.md (W4.4) for what each lane enforces.' "$RUN_URL")"
             echo "Opened new failure issue"
           fi

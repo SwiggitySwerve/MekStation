@@ -56,6 +56,7 @@ import type { IGalleryPrint } from './selection';
 
 import { galleryDir, readGalleryLevel } from './inputs';
 import { rayHits } from './rayHits';
+import { fitsCarrier } from './stockHash';
 import { createGalleryVerifier } from './verify';
 
 const model = 'orion-on1-k';
@@ -376,14 +377,11 @@ function consistent(record: ICandidate, variant: IVariant): boolean {
   return LEVELS.every((level) => {
     const row = proof[level];
     return (
-      row?.carrierHash === record.levels[level].surfaceHash &&
+      fitsCarrier(row, record.levels[level].surfaceHash) &&
       Array.isArray(row.seats) &&
       isDeepStrictEqual(row.seats, proof.studio.seats) &&
       row.seats.length === racks.length &&
-      row.seats.every((s, i) => s.id === racks[i].id) &&
-      row.stockHash !== row.carrierHash &&
-      typeof row.stockHash === 'string' &&
-      /^[a-f0-9]{64}$/.test(row.stockHash)
+      row.seats.every((s, i) => s.id === racks[i].id)
     );
   });
 }

@@ -97,8 +97,12 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
       JOB_ENVS.combatSuite,
     ],
     // The model tests are ordinary unit files, run again with the model
-    // pack present, so they keep the unit shard's env.
+    // pack present, so they keep the unit shard's env: the PR part on unit
+    // shard 4, the gallery part in Nightly Validation.
     'pr-checks.yml › unit-test-shards › Miniature model tests': [
+      JOB_ENVS.unitShard,
+    ],
+    'nightly-validation.yml › gallery-model-tests › Gallery model tests': [
       JOB_ENVS.unitShard,
     ],
     'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':

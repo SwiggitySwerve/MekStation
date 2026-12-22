@@ -106,3 +106,17 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 - **THEN** the command SHALL retain the same job identities, report order, calculations and image bytes
 - **AND** each weapon with a measured projection SHALL be inspectable at the same crop across the artist, removal, stock, custom and damaged views
 - **AND** an invalid worker result SHALL fail verification before its candidate is recorded
+
+### Requirement: Corrected damage cuts on reviewed bodies
+
+Corrected section cuts on a reviewed body SHALL change only damaged states. A prepared table SHALL cap the side walls of a cut only for a bounded upper clip-and-cap head cut.
+
+#### Scenario: Leg loss on a body split at the waist
+
+- **WHEN** a Wasp or Catapult C1 loses a thigh
+- **THEN** the upper caps sharing that thigh's rim SHALL be removed and all other upper geometry SHALL remain
+
+#### Scenario: Head loss on the Catapult C1
+
+- **WHEN** the Catapult C1 loses its head
+- **THEN** the opening SHALL be capped and both center torso lasers SHALL keep their housings
