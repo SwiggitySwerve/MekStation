@@ -14,10 +14,13 @@ import type { ISectionCut, ISectionCutBounds } from './hardpoints';
 
 import {
   clipBoundedVolume,
+  clipRepairedPlane,
   type IClipResult,
+  type IPlaneClip,
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
+import { hasLooseEnds, uncappedLength } from './capCoverage';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -157,14 +160,19 @@ export function applyClipAndCapCut(
   if (cut.clipBounds && cut.bounds) {
     return clipBoundedVolume(surfaces, cut, cut.bounds, clipPlane);
   }
-  return clipPlane(surfaces, cut);
+  // A plain plane that closes stays exactly as it always was. Where the print
+  // itself has a hole, the repair can close one part and open a longer one.
+  const plain = clipPlane(surfaces, cut);
+  if (!plain.open) return plain;
+  const repaired = clipRepairedPlane(surfaces, cut, clipPlane);
+  return repaired.open < plain.open ? repaired : plain;
 }
 
 function clipPlane(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
   split?: IPlaneSplit,
-) {
+): IPlaneClip {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
   let largest = 1;
   for (const s of surfaces) {
@@ -377,6 +385,7 @@ function clipPlane(
   }
 
   let capTriangles = 0;
+  let open = 0;
   if (boundary.length >= 3 && !split?.skipCaps) {
     // Distinct closed artist shells can share a directed edge along part
     // of the cut. Both loops need it. Opposite edges still cancel in pairs.
@@ -407,6 +416,7 @@ function clipPlane(
         uv,
         contours,
       );
+      if (hasLooseEnds(live.edges)) open = uncappedLength(boundary, tris, uv);
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(
@@ -421,5 +431,5 @@ function clipPlane(
       }
     }
   }
-  return { surfaces: out, removedTriangles, capTriangles };
+  return { surfaces: out, removedTriangles, capTriangles, open };
 }

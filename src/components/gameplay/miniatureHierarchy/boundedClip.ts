@@ -30,11 +30,16 @@ export interface IClipResult {
   readonly capTriangles: number;
 }
 
+export interface IPlaneClip extends IClipResult {
+  /** Length of the outline that the cap leaves open. */
+  readonly open: number;
+}
+
 type ClipPlane = (
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
   split: IPlaneSplit,
-) => { surfaces: IMiniatureSurface[] };
+) => IPlaneClip;
 
 function reverse(normal: FrameVec3): FrameVec3 {
   return [-normal[0], -normal[1], -normal[2]];
@@ -116,6 +121,43 @@ function selectSurfaces(
     }
   }
   return active;
+}
+
+/** Move every point of a repaired outline onto the point it now shares. */
+function snapPoints(
+  pieces: readonly IMiniatureSurface[],
+  snaps: ReadonlyMap<string, FrameVec3>,
+): void {
+  if (!snaps.size) return;
+  for (const { positions: p } of pieces) {
+    for (let i = 0; i < p.length; i += 3) {
+      const target = snaps.get(pointKey(p[i], p[i + 1], p[i + 2]));
+      if (target) p.set(target, i);
+    }
+  }
+}
+
+/** Clip by one plane without box walls, with the outline repair of a boxed
+ * cut. Neighboring faces can compute one crossing point with different last
+ * digits, and the plain clip then leaves the whole outline open. */
+export function clipRepairedPlane(
+  surfaces: readonly IMiniatureSurface[],
+  cut: ISectionCut,
+  clip: ClipPlane,
+): IPlaneClip {
+  const snaps = new Map<string, FrameVec3>();
+  const contour = edgeSplits();
+  const result = clip(surfaces, cut, {
+    caps: new WeakSet(),
+    snaps,
+    onContourSplit: contour.record,
+  });
+  const other = result.surfaces.filter((s) => s.group !== cut.group);
+  const pieces = merge(
+    result.surfaces.filter((s) => s.group === cut.group).map(contour.stitch),
+  );
+  snapPoints(pieces, snaps);
+  return { ...result, surfaces: [...other, ...pieces] };
 }
 
 export function clipBoundedVolume(
@@ -206,13 +248,7 @@ export function clipBoundedVolume(
   const count = (mesh: IMiniatureSurface[]) =>
     mesh.reduce((n, s) => n + s.indices.length / 3, 0);
   const pieces = merge([...untouched, ...kept.map(splits.stitch), ...walls]);
-  if (snaps.size)
-    for (const { positions: p } of pieces) {
-      for (let i = 0; i < p.length; i += 3) {
-        const target = snaps.get(pointKey(p[i], p[i + 1], p[i + 2]));
-        if (target) p.set(target, i);
-      }
-    }
+  snapPoints(pieces, snaps);
   return {
     surfaces: [...surfaces.filter((s) => s.group !== group), ...pieces],
     removedTriangles: count(source),

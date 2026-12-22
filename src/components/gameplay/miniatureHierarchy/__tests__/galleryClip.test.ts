@@ -251,6 +251,12 @@ const fullCut = {
   bounds: { lo: [-10, -10, -10], hi: [10, 10, 10] },
 } as const;
 
+const plainCut: ISectionCut = {
+  ...cut,
+  bounds: undefined,
+  clipBounds: undefined,
+};
+
 function assertClosedPlane(mesh: readonly IMiniatureSurface[], height = 0.4) {
   const balance = new Map<string, number>();
   for (const { positions: p, indices: idx } of mesh) {
@@ -274,47 +280,7 @@ function assertClosedPlane(mesh: readonly IMiniatureSurface[], height = 0.4) {
   expect([...balance].filter(([, n]) => n !== 0)).toEqual([]);
 }
 
-it.each([false, true])(
-  'welds complementary endpoints one float32 step apart per component (diagonal %s)',
-  (diagonal) => {
-    const result = applyClipAndCapCut(shiftedBack(2 ** -24, diagonal), fullCut);
-    expect(result.capTriangles).toBeGreaterThan(0);
-    assertClosedPlane(result.surfaces);
-  },
-);
-
-it('preserves the directed edge count where overlapping shells share one contour segment', () => {
-  // Same right panel, different left panel. Losing either occurrence of
-  // their shared directed edge opens one of the two otherwise closed loops.
-  const other = cube.map((s) => ({
-    ...s,
-    positions: s.positions.map((v, i) => (i % 3 === 0 && v < 0 ? 0 : v)),
-  }));
-  const result = applyClipAndCapCut([...cube, ...other], fullCut);
-  assertClosedPlane(result.surfaces);
-  expect(result.capTriangles).toBe(12);
-});
-
-it('does not span a real slit between separate source panels', () => {
-  expect(applyClipAndCapCut(shiftedBack(2 ** -22), fullCut).capTriangles).toBe(
-    0,
-  );
-});
-
-it('aligns overlapping copies of one edge only at equal opposite multiplicity', () => {
-  const layer = shiftedBack(2 ** -24);
-  const doubled = applyClipAndCapCut([...layer, ...layer], fullCut);
-  expect(doubled.capTriangles).toBe(12);
-  assertClosedPlane(doubled.surfaces);
-});
-
-it('leaves a repeated shell end open when only a single matching edge exists', () => {
-  const layer = shiftedBack(2 ** -24);
-  const unbalanced = applyClipAndCapCut([...layer, layer[1]], fullCut);
-  expect(unbalanced.capTriangles).toBe(0);
-});
-
-function panelJunction(subdivide: boolean, slope = 0) {
+function panelJunction(whole: ISectionCut, subdivide: boolean, slope = 0) {
   // At z=40 the converted print's coordinate precision is 2^-18. The
   // back panel differs by four float steps in y, but less than one in z.
   const height = 40.4;
@@ -330,24 +296,127 @@ function panelJunction(subdivide: boolean, slope = 0) {
     return { ...s, positions };
   });
   return applyClipAndCapCut(mesh, {
-    ...fullCut,
+    ...whole,
     plane: { ...cut.plane, point: [0, 0, height] },
-    bounds: { lo: [-2, -2, 38], hi: [2, 2, 42] },
+    ...(whole.bounds && { bounds: { lo: [-2, -2, 38], hi: [2, 2, 42] } }),
   });
 }
 
-it('aligns differently subdivided source edges that coincide across their overlap', () => {
-  const result = panelJunction(true);
+// A box around the whole model and no box at all describe the same cut, so
+// both must close the same outlines and leave the same ones open.
+describe.each<[string, ISectionCut]>([
+  ['a box', fullCut],
+  ['no box', plainCut],
+])('the outline of a cut with %s', (_, whole) => {
+  it.each([false, true])(
+    'welds complementary endpoints one float32 step apart per component (diagonal %s)',
+    (diagonal) => {
+      const result = applyClipAndCapCut(shiftedBack(2 ** -24, diagonal), whole);
+      expect(result.capTriangles).toBeGreaterThan(0);
+      assertClosedPlane(result.surfaces);
+    },
+  );
+
+  it('preserves the directed edge count where overlapping shells share one contour segment', () => {
+    // Same right panel, different left panel. Losing either occurrence of
+    // their shared directed edge opens one of the two otherwise closed loops.
+    const other = cube.map((s) => ({
+      ...s,
+      positions: s.positions.map((v, i) => (i % 3 === 0 && v < 0 ? 0 : v)),
+    }));
+    const result = applyClipAndCapCut([...cube, ...other], whole);
+    assertClosedPlane(result.surfaces);
+    expect(result.capTriangles).toBe(12);
+  });
+
+  it('does not span a real slit between separate source panels', () => {
+    expect(applyClipAndCapCut(shiftedBack(2 ** -22), whole).capTriangles).toBe(
+      0,
+    );
+  });
+
+  it('aligns overlapping copies of one edge only at equal opposite multiplicity', () => {
+    const layer = shiftedBack(2 ** -24);
+    const doubled = applyClipAndCapCut([...layer, ...layer], whole);
+    expect(doubled.capTriangles).toBe(12);
+    assertClosedPlane(doubled.surfaces);
+  });
+
+  it('leaves a repeated shell end open when only a single matching edge exists', () => {
+    const layer = shiftedBack(2 ** -24);
+    const unbalanced = applyClipAndCapCut([...layer, layer[1]], whole);
+    expect(unbalanced.capTriangles).toBe(0);
+  });
+
+  it('aligns differently subdivided source edges that coincide across their overlap', () => {
+    const result = panelJunction(whole, true);
+    expect(result.capTriangles).toBeGreaterThan(0);
+    assertClosedPlane(result.surfaces, 40.4);
+  });
+
+  it('preserves a narrow gap between equally divided source panels', () => {
+    expect(panelJunction(whole, false).capTriangles).toBe(0);
+  });
+
+  it('preserves distinct source edges that converge only at the cut plane', () => {
+    expect(panelJunction(whole, true, 0.00005).capTriangles).toBe(0);
+  });
+});
+
+it('keeps a plain cut that closes exactly as it was, doubled skin included', () => {
+  // The repair would cap each copy of the doubled skin. This outline already
+  // closes, so its look must not change.
+  const result = applyClipAndCapCut([...cube, ...cube], plainCut);
+  assertClosedPlane(applyClipAndCapCut(cube, plainCut).surfaces);
+  expect(result.capTriangles).toBe(6);
+});
+
+it('leaves a plain cut alone when the repair cannot close more of it', () => {
+  const upper = { ...walls, group: G.Upper };
+  const [, sides, back] = shiftedBack(2 ** -22);
+  const result = applyClipAndCapCut([upper, sides, upper, back], plainCut);
+  expect(result.capTriangles).toBe(0);
+  expect(result.surfaces.map((s) => s.group)).toEqual([
+    G.Upper,
+    G.Lower,
+    G.Upper,
+    G.Lower,
+  ]);
+});
+
+it('repairs a plain cut without touching the other half of the body', () => {
+  const upper = { ...walls, group: G.Upper };
+  const eye = { ...top, group: G.Upper, material: M.Eye };
+  const result = applyClipAndCapCut(
+    [upper, ...shiftedBack(2 ** -24), eye],
+    plainCut,
+  );
   expect(result.capTriangles).toBeGreaterThan(0);
-  assertClosedPlane(result.surfaces, 40.4);
+  expect(result.surfaces.filter((s) => s.group === G.Upper)).toEqual([
+    upper,
+    eye,
+  ]);
+  expect(result.surfaces.filter((s) => s === upper || s === eye)).toHaveLength(
+    2,
+  );
 });
 
-it('preserves a narrow gap between equally divided source panels', () => {
-  expect(panelJunction(false).capTriangles).toBe(0);
-});
-
-it('preserves distinct source edges that converge only at the cut plane', () => {
-  expect(panelJunction(true, 0.00005).capTriangles).toBe(0);
+it('faces the cap of a repaired plain cut outward and keeps it closed when cut again', () => {
+  const first = applyClipAndCapCut(shiftedBack(2 ** -24), plainCut);
+  const cap = first.surfaces.filter((s) => s.material === M.Frame);
+  const normals = cap.flatMap((s) => {
+    const up = Array.from(s.normals).filter((_, i) => i % 3 === 2);
+    const height = Array.from(s.positions).filter((_, i) => i % 3 === 2);
+    return up.filter((_, i) => Math.abs(height[i] - 0.4) < 1e-6);
+  });
+  expect(normals.length).toBeGreaterThan(0);
+  for (const z of normals) expect(z).toBeCloseTo(-1, 5);
+  const second = applyClipAndCapCut(first.surfaces, {
+    ...plainCut,
+    plane: { point: [0.25, 0, 0], normal: [1, 0, 0] },
+  });
+  expect(second.capTriangles).toBeGreaterThan(0);
+  assertClosedPlane(second.surfaces);
 });
 
 function capArea(mesh: readonly IMiniatureSurface[]) {
