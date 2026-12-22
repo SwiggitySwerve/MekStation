@@ -99,6 +99,12 @@ export interface IBodyCutConfig {
   }[];
   readonly emptyCovers?: Readonly<Record<string, IEmptyCoverSpec>>;
   readonly customSeats?: readonly ICustomSeatDef[];
+  /** Shell removals always run before clips, whatever the order here. A
+   * section's clips then apply in order, each to what the ones before it left.
+   * A side torso's two upright low boxes come before its upper wall box, and
+   * its sloped box after it: with the wall box first, the Catapult C1's studio
+   * meshes stay open once the walls move to |x| 5, as a rebuilt model could
+   * need. */
   readonly sectionCuts: readonly ISectionCut[];
 }
 
