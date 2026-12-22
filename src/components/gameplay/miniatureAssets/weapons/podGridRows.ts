@@ -4,11 +4,6 @@
  */
 import type { ModuleStyle } from './index';
 
-/**
- * Stock uses the artist's perimeter. A larger rack can occupy a taller
- * plate when the same pod has a measured, unobstructed mounting surface.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import {
   podBounds,
   rimClearance,
