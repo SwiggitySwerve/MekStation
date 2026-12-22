@@ -15,6 +15,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { crosses } from '../mounts/checks';
+import { CLINT_CHASSIS, clintHipCrown } from './clintHipCrown';
 import { selectedShells, selectsExactly } from './cutsShell';
 import { moveShells } from './moveShells';
 import { orionHipBlocks } from './orionHipBlocks';
@@ -161,7 +162,10 @@ export function verifiedLegDetail(
       1
   )
     return false;
-  const expected = legDetail(body, cuts, section, modelId);
+  const expected =
+    modelId === CLINT_CHASSIS
+      ? clintHipCrown(body, cuts, section)
+      : legDetail(body, cuts, section, modelId);
   return (
     !!expected?.bounds &&
     bounds.lo.every(
