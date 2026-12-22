@@ -1,5 +1,8 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import {
+  describeWithModels,
+  itWithModels,
+} from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -20,13 +23,17 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { boreBasis } from '../gallery/catapultCarrier';
+import { boreBasis, type ICatapultCandidate } from '../gallery/catapultCarrier';
 import { prepareCatapultK2 } from '../gallery/catapultK2';
 import { detailComparison } from '../gallery/registration';
 import { candidateLibrary, stockPieceHardware } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import {
+  expectWholeHipTops,
+  printedHipTops,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -164,10 +171,13 @@ itWithModels(
   60000,
 );
 
-itWithModels(
-  'recovers the K2 guns on their own housings and detaches only the damaged side',
-  async () => {
-    const result = await prepareCatapultK2(asset, id);
+describeWithModels('K2 artist carrier', () => {
+  let result: ICatapultCandidate;
+  beforeAll(async () => {
+    result = await prepareCatapultK2(asset, id);
+  }, 90000);
+
+  it('recovers the K2 guns on their own housings and detaches only the damaged side', () => {
     expect(result).toMatchObject({ stockId: id, modelId: id, approved: false });
     const comparisons = detailComparison(
       result.levels.studio.table.hardpoints,
@@ -198,16 +208,22 @@ itWithModels(
       const print = stripMesh(original, G.Upper);
       const bare = stripMesh(body, G.Upper);
       const restored = stripMesh(stock.surfaces, G.Upper);
-      expect(restored.shells).toHaveLength(print.shells.length);
+      // The hip tops travel with the legs, not with the torso.
+      const tops = printedHipTops(original).map((t) => t.id);
+      expect(restored.shells).toHaveLength(print.shells.length - tops.length);
       for (const s of print.shells)
-        expect(witnessedShell(restored, shellWitness(s))).toBeDefined();
+        expect(!!witnessedShell(restored, shellWitness(s))).toBe(
+          !tops.includes(s.id),
+        );
       // Six PPC shells and four torso tubes detach. The four overlapping
       // collar shells remain with the torso and must leave with their side.
       const detached = [14, 15, 16, 17, 26, 27, 28, 29, 30, 31];
-      expect(print.shells.length - bare.shells.length).toBe(detached.length);
+      expect(print.shells.length - bare.shells.length).toBe(
+        detached.length + tops.length,
+      );
       for (const shell of print.shells)
         expect(!!witnessedShell(bare, shellWitness(shell))).toBe(
-          !detached.includes(shell.id),
+          !detached.includes(shell.id) && !tops.includes(shell.id),
         );
       // Bounded clipping can subdivide a retained face. Check every original
       // collar vertex survives the cockpit cut, even on re-triangulated faces.
@@ -272,6 +288,10 @@ itWithModels(
         }
       }
     }
-  },
-  60000,
-);
+  }, 60000);
+
+  it('keeps the K2 hip tops whole when a side torso or an arm is lost', () => {
+    for (const level of ['studio', 'board'] as const)
+      expectWholeHipTops(result.levels[level], 3);
+  }, 240000);
+});

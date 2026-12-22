@@ -33,7 +33,9 @@ import { stripMesh, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';
 
 /** Bodies that opt in. Every other body passes through untouched. */
-export const HAND_OVER_BODIES: ReadonlySet<string> = new Set();
+export const HAND_OVER_BODIES: ReadonlySet<string> = new Set([
+  'catapult-cplt-k2',
+]);
 
 type Surfaces = readonly IMiniatureSurface[];
 type Shell = IStripMesh['shells'][number];
