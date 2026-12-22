@@ -46,6 +46,7 @@ import { barrelFaces, section } from './barrelAxis';
 import { clawWrists } from './clawArms';
 import { heldAssembly } from './heldAssembly';
 import { galleryDir, readGalleryLevel } from './inputs';
+import { isSurfaceHash } from './stockHash';
 import {
   galleryBounds,
   stripMesh,
@@ -471,10 +472,7 @@ export function verifiedMantisLance(
   )
     return false;
   const hashes = [p.carrierHash, p.emptyHash, p.stockHash];
-  if (
-    new Set(hashes).size !== 3 ||
-    hashes.some((h) => typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(h))
-  )
+  if (new Set(hashes).size !== 3 || hashes.some((h) => !isSurfaceHash(h)))
     return false;
   const parents = [
     ...new Set(carrier.table.sectionCuts?.map((c) => c.section)),
