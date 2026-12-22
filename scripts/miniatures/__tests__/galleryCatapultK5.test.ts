@@ -22,7 +22,11 @@ import { prepareCatapultK5 } from '../gallery/catapultK5';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import {
+  expectWholeHipTops,
+  printedHipTops,
+  vertices,
+} from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -84,12 +88,15 @@ describeWithModels('K5 artist carrier', () => {
       const print = stripMesh(original, G.Upper),
         bare = stripMesh(body, G.Upper),
         restored = stripMesh(stock.surfaces, G.Upper);
-      expect(restored.shells).toHaveLength(print.shells.length);
+      // The hip tops travel with the legs, not with the torso.
+      const tops = printedHipTops(original).map((t) => t.id);
+      expect(restored.shells).toHaveLength(print.shells.length - tops.length);
       for (const shell of print.shells) {
         const witness = shellWitness(shell);
-        expect(witnessedShell(restored, witness)).toBeDefined();
+        const hip = tops.includes(shell.id);
+        expect(!!witnessedShell(restored, witness)).toBe(!hip);
         expect(!!witnessedShell(bare, witness)).toBe(
-          ![18, 19, 30, 31].includes(shell.id),
+          !hip && ![18, 19, 30, 31].includes(shell.id),
         );
       }
       for (const { seat } of pieces.filter((p) => p.style === 'pulse.s2')) {
@@ -192,6 +199,12 @@ describeWithModels('K5 artist carrier', () => {
         );
       }
     },
+  );
+
+  it.each(LEVELS)(
+    'keeps the hip tops whole when a side torso or an arm is lost on %s',
+    (level) => expectWholeHipTops(result.levels[level], 3),
+    240000,
   );
 
   it.each(LEVELS)(
