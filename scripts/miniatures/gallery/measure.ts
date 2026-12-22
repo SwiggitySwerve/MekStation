@@ -34,6 +34,7 @@ import type { IGalleryJob } from './inputs';
 import type { IArtistStock } from './stockPieces';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
+import { fitArcherHeadRearSeat } from './archerHeadRearSeat';
 import { fitArcherSecondarySeat } from './archerSecondarySeats';
 import { fitArmPlug } from './armPlug';
 import { fitArmRail } from './armRail';
@@ -501,7 +502,12 @@ export async function measureLevel(
     );
   };
   const supported = refineSupport(
-    fitArcherSecondarySeat(fit, rows, verifier, samples),
+    fitArcherHeadRearSeat(
+      fitArcherSecondarySeat(fit, rows, verifier, samples),
+      rows,
+      verifier,
+      samples,
+    ),
     rows,
     verifier,
     (placed, id, omitted) =>
