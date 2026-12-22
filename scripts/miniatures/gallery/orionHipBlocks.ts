@@ -25,7 +25,7 @@ export function orionHipBlocks(
   upper: IStripMesh,
   parts: readonly IStripMesh['shells'][number][],
   thigh: ISectionCut,
-) {
+): IStripMesh['shells'][number][] | undefined {
   if (modelId !== 'orion-on1-k') return;
   const lower = stripMesh(body, G.Lower);
   const leaving = selectedShells(body, lower, thigh);
