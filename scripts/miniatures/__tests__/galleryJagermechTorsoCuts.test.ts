@@ -10,9 +10,10 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { jagermechTorsoCuts } from '../gallery/jagermechTorsoCuts';
+import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { loadJagermech, lose } from './jagermechBody.test-support';
+import { loadJagermech } from './jagermechBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -119,13 +120,19 @@ for (const level of LEVELS) {
     itWithModels(
       'leaves no loose JagerMech piece after ' + section + ' on ' + level,
       async () => {
-        const { original, body, cuts } = await loadJagermech(level);
+        const { original, body, cuts, configuration } =
+          await loadJagermech(level);
         if (original) expect(loose(original)).toEqual([]);
         expect(loose(body)).toEqual([]);
-        const { after, own } = lose(body, section, cuts);
+        const { after, selected } = loseSections(
+          body,
+          [section],
+          cuts,
+          configuration,
+        );
         expect(loose(after)).toEqual([]);
         expect(reach(after, sign)).toBeCloseTo(FACE[level][section], 2);
-        expect(countOpenSeams(body, after, own)).toBe(0);
+        expect(countOpenSeams(body, after, selected)).toBe(0);
       },
       600000,
     );
@@ -133,12 +140,14 @@ for (const level of LEVELS) {
     itWithModels(
       'keeps the JagerMech antenna after ' + section + ' on ' + level,
       async () => {
-        const { body, cuts } = await loadJagermech(level);
+        const { body, cuts, configuration } = await loadJagermech(level);
         const whole = antenna(body);
         // Both tips reach past the side torso planes.
         expect(whole.left).toBeLessThan(-6.5);
         expect(whole.right).toBeGreaterThan(6.5);
-        const left = antenna(lose(body, section, cuts).after);
+        const left = antenna(
+          loseSections(body, [section], cuts, configuration).after,
+        );
         expect(left.left).toBeCloseTo(whole.left, 3);
         expect(left.right).toBeCloseTo(whole.right, 3);
         expect(left.area).toBeCloseTo(whole.area, 2);

@@ -1,7 +1,7 @@
 /**
- * Read a damaged miniature the way a player sees it: gaps in the skin, loose
- * pieces, visor glass and helmet armor left standing over the stump. Shared by
- * the tests that prove what a head loss removes.
+ * Read a damaged miniature the way a player sees it: gaps in the skin, visor
+ * glass and helmet armor left standing over the stump. Shared by the tests
+ * that prove what a head loss removes.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -12,15 +12,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { type IStripMesh, stripMesh } from '../gallery/stripMesh';
-import { StripSupports } from '../gallery/stripSupports';
-
 type Mesh = readonly IMiniatureSurface[];
-type Shell = IStripMesh['shells'][number];
-
-const span = (s: Shell): number => Math.max(...s.hi.map((h, k) => h - s.lo[k]));
-const shellKey = (s: Shell): string =>
-  [s.triangles.length, ...s.lo, ...s.hi].map((n) => n.toFixed(2)).join();
 
 type Point = readonly number[];
 
@@ -117,26 +109,6 @@ export function newGaps(
     if (length - reached > 0.004) gaps.push(key);
   }
   return gaps;
-}
-
-/** Connected pieces that reach no large part of the hull through touching or
- * nested pieces. Some prints already carry a few, so compare two states. */
-export function loosePieces(mesh: Mesh, group: MechPartGroup): Set<string> {
-  const parts = stripMesh(mesh, group);
-  const contacts = new StripSupports(parts);
-  const widest = Math.max(...parts.shells.map(span));
-  const held = new Set(
-    parts.shells.filter((s) => span(s) > 0.3 * widest).map((s) => s.id),
-  );
-  for (const id of held) {
-    for (const next of contacts.neighbors(id)) held.add(next);
-    for (const { id: other } of parts.shells) {
-      if (held.has(other)) continue;
-      if (contacts.embedded(other, id) || contacts.embedded(id, other))
-        held.add(other);
-    }
-  }
-  return new Set(parts.shells.filter((s) => !held.has(s.id)).map(shellKey));
 }
 
 /** Triangles of the cockpit glass around the head. A released model has its

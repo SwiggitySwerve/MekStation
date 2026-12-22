@@ -24,22 +24,15 @@ import {
   assetIdentity,
   type IMiniatureAsset,
 } from '@/components/gameplay/miniatureAssets/pack';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { newlyLoose } from '../gallery/loosePieces';
+import { loseSections } from '../gallery/sectionLoss';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { LEVELS, type MountLevel } from '../mounts/geometry';
-import {
-  heightOver,
-  loosePieces,
-  newGaps,
-  visorTriangles,
-} from './headLoss.test-support';
+import { heightOver, newGaps, visorTriangles } from './headLoss.test-support';
 import { preparedBodyModels } from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
@@ -126,14 +119,12 @@ describeWithModels('head loss on the released prepared bodies', () => {
     const ceiling = (y: number) => stump.height - stump.rise * y;
     const models = releasedModels(id);
 
-    const sections = (roots: readonly S[]) => [
-      ...new Set(roots.flatMap((r) => sectionSubtree(r, table.configuration))),
-    ];
     const lose = (
       body: readonly IMiniatureSurface[],
-      omitted: readonly S[],
+      lost: readonly S[],
       using: readonly ISectionCut[] = cuts,
-    ) => segmentBodySurfaces(body, omitted, using).surfaces;
+    ) => loseSections(body, lost, using, table.configuration).after;
+
     it('slopes from the back of the head down to the front', () => {
       const [x, y, z] = headCut.plane.normal;
       expect(Math.hypot(x, y, z)).toBeCloseTo(1, 5);
@@ -157,14 +148,13 @@ describeWithModels('head loss on the released prepared bodies', () => {
     // Another loss can leave a hole of its own, so compare each model with
     // the same losses and its head still on.
     it.each(losses)('opens no gap on any model with %s lost', (_, roots) => {
-      const others = sections(roots);
       const faults: string[] = [];
       for (const model of models)
         for (const level of LEVELS) {
           const body = model.mesh(level);
           const gaps = newGaps(
-            others.length ? lose(body, others) : body,
-            lose(body, [S.HEAD, ...others]),
+            lose(body, roots),
+            lose(body, [S.HEAD, ...roots]),
             G.Upper,
           );
           if (gaps.length)
@@ -233,19 +223,16 @@ describeWithModels('head loss on the released prepared bodies', () => {
     it.each(losses)(
       'leaves no loose piece on any model with %s lost',
       (_, roots) => {
-        const others = sections(roots);
         const faults: string[] = [];
         for (const model of models)
           for (const level of LEVELS) {
             const body = model.mesh(level);
-            const before = loosePieces(
-              others.length ? lose(body, others) : body,
-              G.Upper,
-            );
-            const after = loosePieces(lose(body, [S.HEAD, ...others]), G.Upper);
-            for (const piece of after)
-              if (!before.has(piece))
-                faults.push(`${model.name} ${level}: ${piece}`);
+            const loose = newlyLoose(lose(body, roots), {
+              group: G.Upper,
+              longShellsOnly: true,
+            })(lose(body, [S.HEAD, ...roots]));
+            if (loose.length)
+              faults.push(`${model.name} ${level}: ${loose.length}`);
           }
         expect(faults).toEqual([]);
       },

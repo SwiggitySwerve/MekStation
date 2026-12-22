@@ -559,9 +559,12 @@ describe('handing the hip tops to the legs', () => {
     );
     const housing = box([5.5, 12], [-1, 1], [12.5, 16]);
     const upper = [top(-1), top(1), old, held, centre.plate, hull];
-    const loose = newlyLoose(hips([...upper, housing]));
-    expect(loose(hips([...upper, housing]))).toHaveLength(0);
-    expect(loose(hips(upper))).toHaveLength(1);
+    // The gallery reads both groups; the head test reads one.
+    for (const rule of [{}, { group: G.Upper, longShellsOnly: true }]) {
+      const loose = newlyLoose(hips([...upper, housing]), rule);
+      expect(loose(hips([...upper, housing]))).toHaveLength(0);
+      expect(loose(hips(upper))).toHaveLength(1);
+    }
   });
 
   it('holds the cuts that ship to the hip rules', () => {

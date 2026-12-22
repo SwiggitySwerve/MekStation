@@ -16,9 +16,10 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { jagermechWaistTrim } from '../gallery/jagermechWaistTrim';
+import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { loadJagermech, lose } from './jagermechBody.test-support';
+import { loadJagermech } from './jagermechBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -113,16 +114,21 @@ for (const level of LEVELS) {
     itWithModels(
       'leaves no strap block on the hip after ' + name + ' on ' + level,
       async () => {
-        const { body, cuts } = await loadJagermech(level);
+        const { body, cuts, configuration } = await loadJagermech(level);
         const lost = sides.map(([section]) => section);
         const today = cuts.filter((c) => !isTrim(c));
-        const before = lose(body, lost, today).after;
-        const { after, own } = lose(body, lost, cuts);
+        const before = loseSections(body, lost, today, configuration).after;
+        const { after, selected } = loseSections(
+          body,
+          lost,
+          cuts,
+          configuration,
+        );
         for (const side of sides) {
           expect(block(before, cuts, side)).toBeGreaterThan(1);
           expect(block(after, cuts, side)).toBeCloseTo(0, 2);
         }
-        expect(countOpenSeams(body, after, own)).toBe(0);
+        expect(countOpenSeams(body, after, selected)).toBe(0);
         // Nothing comes loose.
         expect(stripMesh(after, G.Lower).shells.length).toBe(
           stripMesh(body, G.Lower).shells.length,
@@ -140,10 +146,15 @@ for (const level of LEVELS) {
         ' on ' +
         level,
       async () => {
-        const { body, cuts } = await loadJagermech(level);
+        const { body, cuts, configuration } = await loadJagermech(level);
         const today = cuts.filter((c) => !isTrim(c));
-        const before = lose(body, section, today).after;
-        const { after } = lose(body, section, cuts);
+        const before = loseSections(
+          body,
+          [section],
+          today,
+          configuration,
+        ).after;
+        const { after } = loseSections(body, [section], cuts, configuration);
         const edge = wallEdge(cuts, side);
         for (const keep of [
           (p: readonly number[]) => sign * p[0] - DISC,
@@ -159,11 +170,17 @@ for (const level of LEVELS) {
   itWithModels(
     'keeps head, arm and leg losses as they were on ' + level,
     async () => {
-      const { body, cuts } = await loadJagermech(level);
+      const { body, cuts, configuration } = await loadJagermech(level);
       const today = cuts.filter((c) => !isTrim(c));
       for (const section of [S.HEAD, S.LEFT_UPPER_ARM, S.RIGHT_THIGH])
-        expect(surfaceDigest(lose(body, section, cuts).after)).toBe(
-          surfaceDigest(lose(body, section, today).after),
+        expect(
+          surfaceDigest(
+            loseSections(body, [section], cuts, configuration).after,
+          ),
+        ).toBe(
+          surfaceDigest(
+            loseSections(body, [section], today, configuration).after,
+          ),
         );
     },
     600000,
