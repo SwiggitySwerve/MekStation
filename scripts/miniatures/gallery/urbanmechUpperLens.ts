@@ -6,8 +6,12 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 
+import {
+  cross,
+  dot,
+  type FrameVec3,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -41,13 +45,6 @@ const sub = (a: FrameVec3, b: FrameVec3): FrameVec3 => [
   a[0] - b[0],
   a[1] - b[1],
   a[2] - b[2],
-];
-const dot = (a: FrameVec3, b: FrameVec3) =>
-  a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: FrameVec3, b: FrameVec3): FrameVec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
 ];
 
 /** One flat-shaded convex face, fanned and wound to face `normal`. */

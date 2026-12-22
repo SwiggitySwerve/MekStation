@@ -24,6 +24,8 @@ import { canFitWristPpc } from './variantWristPpc';
 
 type Inventory = ReturnType<typeof readGalleryJobs>;
 type Context = Omit<Inventory, 'jobs'> & { readonly views: boolean };
+/** `module` tells this file that it was loaded as a gallery worker. */
+type WorkerContext = Context & { readonly module: string };
 type Measurement = Awaited<ReturnType<typeof prepareBody>>;
 type Result = Measurement | { readonly error: string };
 
@@ -86,11 +88,22 @@ async function measure(
   }
 }
 
-if (require.main === module && parentPort) {
+const assigned = workerData as WorkerContext | null | undefined;
+if (parentPort && assigned?.module === __filename) {
   const port = parentPort;
   port.on('message', async (job: IGalleryJob) => {
-    port.postMessage(await measure(job, workerData));
+    port.postMessage(await measure(job, assigned));
   });
+}
+
+/** Node 22 ignores tsx's import hooks inside a worker and then cannot resolve
+ * this file's imports. Its require hook works on every supported version. */
+function startWorker(context: Context): Worker {
+  const load = [require.resolve('tsx/cjs'), __filename]
+    .map((path) => `require(${JSON.stringify(path)});`)
+    .join('');
+  const data: WorkerContext = { ...context, module: __filename };
+  return new Worker(load, { eval: true, workerData: data });
 }
 
 export async function measureGallery(
@@ -118,10 +131,7 @@ export async function measureGallery(
         reject(error);
       }
       function start() {
-        const worker = new Worker(__filename, {
-          execArgv: ['--import', 'tsx'],
-          workerData: context,
-        });
+        const worker = startWorker(context);
         pool.push(worker);
         let index: number | undefined;
         function dispatch() {

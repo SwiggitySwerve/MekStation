@@ -10,6 +10,7 @@ The gallery represents 173 chassis and weight combinations. Three have reviewed 
 - Represent the real leg layout of quads, QuadVees and tripods. Preserve rigid models' single motion group.
 - Compare original and replacement parts at fixed scale. Report yaw, pitch, roll, width, height and depth for each depicted stock weapon and identify uncertain axes.
 - Keep the axes and spacing of reviewed brackets when their loadouts are assembled on a prepared artist body. Preserve stock approvals and distinguish local measurements from release approval.
+- Correct the Wasp torso and thigh cuts and the Catapult C1 head, thigh and right-foot cuts used for battle damage.
 
 ## Capabilities
 

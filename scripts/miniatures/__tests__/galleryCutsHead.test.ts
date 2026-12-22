@@ -248,6 +248,11 @@ for (const [id, model, pieces] of [
             helmet.reduce((sum, s) => sum + s.triangles.length, 0),
           );
           expect(result.capTriangles).toBe(0);
+        } else if (model === 'victor-vtr-9d') {
+          // The closed helmet and its mast come off whole, so nothing is cut
+          // open. galleryVictorGauss pins which shells those are.
+          expect(head.mode).toBe(Mode.REMOVE_SHELLS);
+          expect(result.capTriangles).toBe(0);
         } else expect(result.capTriangles).toBeGreaterThan(0);
         expect(
           result.surfaces.some((s) => s.material === M.Eye && s.indices.length),

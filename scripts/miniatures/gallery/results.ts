@@ -14,6 +14,7 @@ import { GALLERY_SHEET } from './reviewLayout';
 import { placementClear, rosterStatus, toolCount } from './rosters';
 import { completeRemoval } from './selection';
 import { verifiedStockAdjustment } from './stockAdjustment';
+import { isSurfaceHash } from './stockHash';
 import { verifiedArmLaunchers } from './variantArmLaunchers';
 import { verifiedBackRack } from './variantBackRack';
 import { verifiedForearmPods } from './variantForearmPods';
@@ -138,7 +139,7 @@ export function verifyGalleryResult(
         piece.assetId !== asset.id ||
         piece.level !== level ||
         piece.sha256 !== source.sha256 ||
-        !/^[a-f0-9]{64}$/.test(piece.surfaceHash) ||
+        !isSurfaceHash(piece.surfaceHash) ||
         seen.has(piece.instanceId) ||
         !stockPlacements.some(
           (p) =>

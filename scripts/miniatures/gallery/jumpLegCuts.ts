@@ -16,8 +16,8 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { jumpContours } from './jumpCuts';
+import { soleLowerShell } from './soleShell';
 import { stripMesh } from './stripMesh';
-import { countOpenSeams } from './verifySeams';
 import { createSectionGeometryCheck } from './verifySections';
 
 export function jumpLegCuts(
@@ -132,11 +132,7 @@ export function jumpLegCuts(
     const gone = sectionSubtree(root, C.BIPED);
     const selected = plan.filter((c) => gone.includes(c.section));
     const after = segmentBodySurfaces(surfaces, gone, selected).surfaces;
-    if (
-      countOpenSeams(surfaces, after, selected) ||
-      stripMesh(after, G.Lower).shells.length !== 1
-    )
-      return cuts;
+    if (!soleLowerShell(surfaces, after, selected)) return cuts;
   }
   return plan;
 }

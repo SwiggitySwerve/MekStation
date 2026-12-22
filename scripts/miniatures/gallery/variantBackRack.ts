@@ -9,7 +9,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
-import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -42,6 +41,7 @@ import {
   type IRackPlacement,
 } from './jennerBackRack';
 import { rosterStatus } from './rosters';
+import { fitsCarrier } from './stockHash';
 import { matchesStockWeapons } from './stockWeapons';
 import { createGalleryVerifier } from './verify';
 import { attached } from './verifyFragments';
@@ -305,11 +305,8 @@ export function verifiedBackRack(
     return (
       !!seat &&
       validPlacement(seat, fit) &&
-      fit.carrierHash === row.surfaceHash &&
-      fit.hardwareHash === hardwareHash(seat, fit, level) &&
-      typeof fit.stockHash === 'string' &&
-      fit.stockHash !== fit.carrierHash &&
-      /^[a-f0-9]{64}$/.test(fit.stockHash)
+      fitsCarrier(fit, row.surfaceHash) &&
+      fit.hardwareHash === hardwareHash(seat, fit, level)
     );
   });
 }

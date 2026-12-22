@@ -117,6 +117,12 @@ itWithModels(
         (s) => s.id === 'ra-front',
       )!;
       const base = { ...seat, weaponLayouts: undefined };
+      // A seat with wrist layouts keeps its pairs at their ordinary reach.
+      // An estimated fit does too, so it is the reference for shared guns.
+      const shared = {
+        ...base,
+        barrelFit: { ...seat.barrelFit!, estimated: true },
+      } as const;
       const checker = createClearanceCheck(body, level);
       const pairs = [
         ['flamer.s1', 'flamer.s1'],
@@ -127,7 +133,11 @@ itWithModels(
       ] as const;
       const changed: string[] = [];
       for (const styles of [...MODULE_STYLES.map((s) => [s]), ...pairs]) {
-        const before = seatHardware(base, styles, level);
+        const before = seatHardware(
+          styles.length > 1 ? shared : base,
+          styles,
+          level,
+        );
         const after = seatHardware(seat, styles, level);
         const original = [...before.supports, ...before.weapons.flat()];
         const current = [...after.supports, ...after.weapons.flat()];

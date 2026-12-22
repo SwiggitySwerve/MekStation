@@ -4,6 +4,8 @@
  * with the old lens faces, and the plate leaves with the left arm.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { Vector3 } from 'three';
+
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -89,7 +91,7 @@ async function measure() {
     arm.board,
     studio.record.table.hardpoints,
   );
-  return { job, recipes, directory, input, bare, studio, board };
+  return { job, recipes, directory, input, bare, arm, studio, board };
 }
 let source: ReturnType<typeof measure> | undefined;
 
@@ -116,7 +118,7 @@ for (const level of ['studio', 'board'] as const)
   itWithModels(
     'plates the UrbanMech lens socket below the laser on ' + level,
     async () => {
-      const { bare, input, ...measured } = await (source ??= measure());
+      const { bare, arm, input, ...measured } = await (source ??= measure());
       const { surfaces: body, record, stockIssues } = measured[level];
       const { table, sectionIssues, customIssues, armOptic } = record;
       expect(sectionIssues).toEqual([]);
@@ -136,6 +138,20 @@ for (const level of ['studio', 'board'] as const)
       const plate = plateVertices(body);
       const keys = new Set(plate.map((p) => p.map((v) => v.toFixed(4)).join()));
       expect(keys.size).toBe(16);
+      // Every plate face is wound toward its own normal, so none of them
+      // is culled from the side it faces.
+      const added = arm[level].strip.surfaces.at(-1)!;
+      expect(added.indices.length).toBeGreaterThan(0);
+      for (let i = 0; i < added.indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) =>
+          new Vector3().fromArray(added.positions, 3 * added.indices[i + k]),
+        );
+        const normal = new Vector3().fromArray(
+          added.normals,
+          3 * added.indices[i],
+        );
+        expect(b.sub(a).cross(c.sub(a)).dot(normal)).toBeGreaterThan(0);
+      }
       expect(plate.filter((p) => Math.abs(ahead(p)) < 1e-3)).toHaveLength(
         plate.length / 2,
       );
