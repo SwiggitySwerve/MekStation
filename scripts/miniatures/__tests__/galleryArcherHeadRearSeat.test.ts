@@ -1,8 +1,9 @@
 /**
  * The ARC-6S and ARC-7S carry a head laser facing aft (mm-data 50f7efef,
- * data/mekfiles/meks/3085u/Phoenix/Archer ARC-6S.mtf, "mounted in the rear
- * of the head"). The Archer's cockpit is sunk into its torso, so the gun lies on
- * the raised deck behind it and still leaves with the head.
+ * data/mekfiles/meks/3085u/Phoenix/Archer ARC-6S.mtf:139-143 and
+ * Archer ARC-7S.mtf:138-142, both marked "(R)"). The Archer's cockpit is
+ * sunk into its torso, so the gun lies on the raised deck behind it and
+ * still leaves with the head.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';

@@ -1,8 +1,8 @@
 /**
  * Losing an Archer side torso leaves nothing of it behind: no half of a
  * front vent beside the neck and no hairline of loose belt plate at the
- * waist. The fit keeps its old cuts without saying so when one of its own
- * checks fails, so these assert the finished cut list.
+ * waist. The general section checks pass with both in place, so these
+ * assert the finished cut list and that the fit stops when it cannot apply.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -278,6 +278,15 @@ for (const level of LEVELS) {
       }
       const old = without(cuts);
       expect(archerCutLeftovers('other', body, old)).toBe(old);
+      // The fit must stop, not keep the old look, when it cannot be applied.
+      const wall = old.find((c) => isWall(c));
+      expect(() =>
+        archerCutLeftovers(
+          'archer-primitive',
+          body,
+          old.filter((c) => c !== wall),
+        ),
+      ).toThrow('no bounded wall');
     },
     600000,
   );

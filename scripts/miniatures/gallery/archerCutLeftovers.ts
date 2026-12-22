@@ -9,6 +9,8 @@
  * waist. Where the wall shaves the hidden plate, the plate's cross-section
  * leaves a hole in the cut face, so the whole plate leaves with that side
  * instead of being trimmed.
+ * The general checks pass with the leftovers in place, so stop when a later
+ * body no longer fits this.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -53,7 +55,8 @@ export function archerCutLeftovers(
         c.plane.normal[0] === sign,
     );
     const wall = cuts[index];
-    if (!wall?.bounds || !wall.clipBounds) return cuts;
+    if (!wall?.bounds || !wall.clipBounds)
+      throw Error('Archer cut leftovers: no bounded wall for ' + section);
     const { lo, hi } = wall.bounds;
     if (hi[1] < front)
       plan[index] = {
@@ -72,7 +75,8 @@ export function archerCutLeftovers(
         s.triangles.every((t) => mesh.materialByTriangle[t] === M.Armor)
       );
     });
-    if (loose.length !== 1) return cuts;
+    if (loose.length !== 1)
+      throw Error('Archer cut leftovers: no single belt plate in ' + section);
     const [plate] = loose;
     const remove: ISectionCut = {
       section,
@@ -84,14 +88,18 @@ export function archerCutLeftovers(
         hi: [plate.hi[0], plate.hi[1], plate.hi[2]],
       },
     };
-    if (!selectsExactly(surfaces, mesh, remove, loose)) return cuts;
+    if (!selectsExactly(surfaces, mesh, remove, loose))
+      throw Error('Archer cut leftovers: belt plate not separable, ' + section);
     plates.push(remove);
   }
   const result = [...plan, ...plates];
-  return plan.every(
-    (c, i) =>
-      c === cuts[i] || (!check(c).length && closedCascade(surfaces, result, c)),
+  if (
+    plan.some(
+      (c, i) =>
+        c !== cuts[i] &&
+        (check(c).length || !closedCascade(surfaces, result, c)),
+    )
   )
-    ? result
-    : cuts;
+    throw Error('Archer cut leftovers: the longer torso wall does not close');
+  return result;
 }

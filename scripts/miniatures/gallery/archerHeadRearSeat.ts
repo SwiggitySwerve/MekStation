@@ -47,7 +47,7 @@ export function fitArcherHeadRearSeat(
   if (table.chassisId !== 'archer-primitive') return fit;
   const seat = movableSeats(table).find((s) => s.id === 'hd-rear');
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
-  if (!seat || !front) return fit;
+  if (!seat || !front) throw Error('Archer rear head seat: seats missing');
   const { scale } = front.anchor.rest;
   // Look straight down on both owners of the spine, on this level's own mesh.
   const top = [L.HEAD, L.CENTER_TORSO].flatMap((location) =>
@@ -86,11 +86,12 @@ export function fitArcherHeadRearSeat(
     if (
       !trial ||
       trial.issues.some((row) => mentions(row, seat.id)) ||
-      mentions(verifier.checkLoadout(PAIR, trial.table), seat.id) ||
+      verifier.checkLoadout(PAIR, trial.table).length ||
       !noNewIssues(before, verifier.checkSections(trial.table))
     )
       continue;
     return trial;
   }
-  return fit;
+  // The general checks accept the old cheek seat, so do not fall back to it.
+  throw Error('Archer rear head seat: no clear spot on the deck');
 }
