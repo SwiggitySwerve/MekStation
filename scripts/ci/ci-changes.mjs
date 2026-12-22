@@ -38,7 +38,11 @@ import {
   changedUnitFiles,
   refsForFiles,
 } from '../playwright/unit-spec-refs.mjs';
-import { modelTestFiles } from './miniature-model-tests.mjs';
+import {
+  isGalleryPartFile,
+  modelTestFiles,
+  selectModelFiles,
+} from './miniature-model-tests.mjs';
 
 export const GATES = [
   'code',
@@ -204,21 +208,29 @@ export const CLOSURE_GATES = {
       /^config\/jest\//,
     ],
   },
-  // Miniature model tests: the Jest files that read model bytes (they import
-  // modelFiles.test-support). Git holds only the two pack manifests, so unit
-  // shard 4 fetches the pack and runs the pr part of them with the pack
-  // required (scripts/ci/miniature-model-tests.mjs; Nightly Validation runs
-  // the gallery part).
+  // Miniature model tests: the pr part of the Jest files that read model bytes
+  // (they import modelFiles.test-support). Git holds only the two pack
+  // manifests, so unit shard 4 fetches the pack and runs that part with the
+  // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
+  // runs the gallery part, so a change only that part can exercise leaves the
+  // gate off.
   miniatures: {
     entries(root) {
-      return modelTestFiles(root);
+      return selectModelFiles(modelTestFiles(root), { part: 'pr' });
     },
     data: [
       // The manifests name every model file; the pin names the pack to fetch.
       /^public\/(miniatures|miniature-mounts)\//,
       /^config\/miniature-packs\.json$/,
-      // Builders, recipes and the fetch command.
-      /^scripts\/miniatures\//,
+      // Builders, recipes and the fetch command. Gallery builders and gallery
+      // part tests stay out: the pr part reaches a builder it uses through its
+      // imports, which the closure above already holds.
+      {
+        test: (file) =>
+          file.startsWith('scripts/miniatures/') &&
+          !file.startsWith('scripts/miniatures/gallery/') &&
+          !isGalleryPartFile(file),
+      },
       // Mount and disclosure tests load stock unit records by id and resolve
       // their weapons from the equipment catalog files.
       /^public\/data\/(equipment|units)\//,
