@@ -13,10 +13,10 @@ import {
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
 import { HIP_LOSSES } from '../gallery/hipTops';
+import { loosePieces } from '../gallery/loosePieces';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { StripSupports } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 
 type Surfaces = readonly IMiniatureSurface[];
@@ -160,40 +160,6 @@ export function printedHipTops(original: Surfaces): IHipTop[] {
         ).join('|'),
       ),
     }));
-}
-
-/** Shells that neither touch nor sit inside the main body, both motion
- * groups together so a hip resting on the lower half is supported. */
-export function loosePieces(surfaces: Surfaces): Set<string> {
-  const mesh = stripMesh(
-    surfaces.map((s) => ({ ...s, group: G.Upper })),
-    G.Upper,
-  );
-  const supports = new StripSupports(mesh),
-    { shells } = mesh;
-  const span = (s: IStripMesh['shells'][number]) =>
-    Math.max(...s.hi.map((h, k) => h - s.lo[k]));
-  const widest = Math.max(...shells.map(span));
-  const most = Math.max(...shells.map((s) => s.triangles.length));
-  const held = new Set(
-    shells
-      .filter((s) => s.triangles.length === most || span(s) > 0.3 * widest)
-      .map((s) => s.id),
-  );
-  for (const id of held) {
-    for (const next of supports.neighbors(id)) held.add(next);
-    for (const other of shells)
-      if (
-        !held.has(other.id) &&
-        (supports.embedded(id, other.id) || supports.embedded(other.id, id))
-      )
-        held.add(other.id);
-  }
-  return new Set(
-    shells
-      .filter((s) => !held.has(s.id))
-      .map((s) => s.triangles.length + ':' + [...s.lo, ...s.hi].join(',')),
-  );
 }
 
 interface ILevel {

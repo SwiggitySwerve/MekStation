@@ -25,6 +25,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from './bodySides';
+import { loosePieces } from './loosePieces';
 import { moveShells } from './moveShells';
 import { loseSections } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
@@ -106,13 +107,6 @@ const faceKey = ([a, b, c]: Corners) => {
     high = Math.max(a, b, c);
   return (low * VERTICES + (a + b + c - low - high)) * VERTICES + high;
 };
-const edgeKeys = ([a, b, c]: Corners) =>
-  [
-    [a, b],
-    [b, c],
-    [c, a],
-  ].map(([p, q]) => Math.min(p, q) * VERTICES + Math.max(p, q));
-
 const faces = (numbers: Numbers, surfaces: Surfaces, group: G): Corners[] =>
   surfaces
     .filter((s) => s.group === group)
@@ -129,10 +123,30 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
-/** Under these cuts: every side has handed a top to the legs, every loss
- * stays closed, no loss cuts a hip piece left on the torso, and each top stays
- * whole with the casting it stands on. Only losing its own leg may take the
- * two. */
+/** One shell as a body of its own. The cutter judges each welded shell apart
+ * from the rest, so what it keeps of this is what the damaged body keeps. */
+function alone(mesh: IStripMesh, shell: Shell): Surfaces {
+  const at = shell.triangles.flatMap((t) => [
+    ...mesh.indices.subarray(3 * t, 3 * t + 3),
+  ]);
+  return [
+    {
+      group: mesh.group,
+      material: mesh.materialByTriangle[shell.triangles[0]],
+      positions: Float32Array.from(
+        at.flatMap((v) => [...mesh.positions.subarray(3 * v, 3 * v + 3)]),
+      ),
+      normals: new Float32Array(3 * at.length),
+      indices: Uint32Array.from(at, (_, i) => i),
+    },
+  ];
+}
+
+/** Under these cuts: every side has handed a top to the legs, and after every
+ * loss the cuts are closed, nothing new hangs loose, and each hip part is
+ * whole. A hip part is a leg shell that carries a top, with its complete
+ * casting, or a hip piece left on the torso. Only losing its own leg may take
+ * a leg shell, and then nothing of it may stay. */
 export function checkHipTops(
   print: Surfaces,
   body: Surfaces,
@@ -156,72 +170,61 @@ export function checkHipTops(
     return { ...side, taken };
   });
 
-  const torsoMesh = stripMesh(body, G.Upper);
-  const pieces = sides.flatMap(({ name, sign, taken }) => {
-    const height = Math.max(...taken.map((t) => t.shell.hi[2])),
-      back = Math.min(...taken.map((t) => t.shell.lo[1])),
-      front = Math.max(...taken.map((t) => t.shell.hi[1]));
-    return torsoMesh.shells
-      .filter(
-        (s) =>
-          sideOf(s) === sign &&
-          s.lo[2] < height &&
-          s.lo[1] <= front &&
-          s.hi[1] >= back,
+  const topFaces = new Set(tops.flatMap(({ own }) => own.map(faceKey)));
+  const torsoMesh = stripMesh(body, G.Upper),
+    legMesh = stripMesh(body, G.Lower);
+  const part = (mesh: IStripMesh, shell: Shell, what: string) => ({
+    what,
+    side: BODY_SIDES.find((side) => side.sign === sideOf(shell)),
+    group: mesh.group,
+    surfaces: alone(mesh, shell),
+    own: new Set(shellFaces(numbers, mesh, shell).map(faceKey)),
+    triangles: shell.triangles.length,
+  });
+  const parts = [
+    ...legMesh.shells
+      .filter((s) =>
+        shellFaces(numbers, legMesh, s).some((c) => topFaces.has(faceKey(c))),
       )
-      .map((s) => ({
-        name,
-        own: shellFaces(numbers, torsoMesh, s).map(faceKey),
-      }));
-  });
+      .map((s) => part(legMesh, s, 'a hip top or its casting')),
+    ...sides.flatMap(({ sign, taken }) => {
+      const height = Math.max(...taken.map((t) => t.shell.hi[2])),
+        back = Math.min(...taken.map((t) => t.shell.lo[1])),
+        front = Math.max(...taken.map((t) => t.shell.hi[1]));
+      return torsoMesh.shells
+        .filter(
+          (s) =>
+            sideOf(s) === sign &&
+            s.lo[2] < height &&
+            s.lo[1] <= front &&
+            s.hi[1] >= back,
+        )
+        .map((s) => part(torsoMesh, s, 'a hip piece left on the torso'));
+    }),
+  ];
 
-  // The casting a top stands on is every leg face sharing an edge with it.
-  const legs = faces(numbers, print, G.Lower).map((c) => ({
-    face: faceKey(c),
-    edges: edgeKeys(c),
-    points: c,
-  }));
-  const legPoints = new Set(legs.flatMap((leg) => leg.points));
-  const standing = tops.map(({ shell, own }) => {
-    const rim = new Set(own.flatMap(edgeKeys));
-    const side = BODY_SIDES.find((b) => b.sign === sideOf(shell));
-    return {
-      name: side?.name ?? 'centre',
-      goes: (lost: readonly S[]) => lost.some((s) => s === side?.thigh),
-      own: own.map(faceKey),
-      apart: own.flat().filter((point) => !legPoints.has(point)),
-      casting: legs
-        .filter((leg) => leg.edges.some((e) => rim.has(e)))
-        .map((leg) => leg.face),
-    };
-  });
-
+  const hanging = loosePieces(body);
   for (const lost of [
     ...BODY_SIDES.map((side) => [side.thigh]),
     ...HIP_LOSSES,
   ]) {
+    const where = lost.join('+');
+    for (const { what, side, group, surfaces, own, triangles } of parts) {
+      const kept = faceKeys(
+        numbers,
+        loseSections(surfaces, lost, cuts).after,
+        group,
+      );
+      const whole = kept.length === triangles && kept.every((f) => own.has(f));
+      const mayGo = group === G.Lower && lost.some((s) => s === side?.thigh);
+      if (!whole && !(mayGo && !kept.length))
+        refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
+    }
     const { after, selected } = loseSections(body, lost, cuts);
     const open = countOpenSeams(body, after, selected);
-    if (open) refuse(lost.join('+'), `${open} open edges`);
-
-    const losing = 'losing ' + lost.join('+');
-    const torso = new Set(faceKeys(numbers, after, G.Upper));
-    for (const { name, own } of pieces)
-      if (own.some((f) => !torso.has(f)))
-        refuse(name, losing + ' cuts a hip piece left on the torso');
-
-    const left = faces(numbers, after, G.Lower);
-    const kept = new Set(left.map(faceKey)),
-      points = new Set(left.flat());
-    for (const { name, goes, own, apart, casting } of standing) {
-      const both = [...own, ...casting];
-      const gone =
-        goes(lost) &&
-        !both.some((f) => kept.has(f)) &&
-        !apart.some((point) => points.has(point));
-      if (!gone && !both.every((f) => kept.has(f)))
-        refuse(name, losing + ' cuts a hip top or parts it from its casting');
-    }
+    if (open) refuse(where, `${open} open edges`);
+    const loose = [...loosePieces(after)].filter((p) => !hanging.has(p));
+    if (loose.length) refuse(where, `${loose.length} pieces hang loose`);
   }
 }
 

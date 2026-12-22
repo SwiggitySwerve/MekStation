@@ -456,6 +456,65 @@ describe('handing the hip tops to the legs', () => {
     ).toThrow(/test studio left: losing right-torso .*hip piece/);
   });
 
+  /** Clips the right leg above or below a height, and nothing on the left. */
+  const level = (section: S, z: number, up: -1 | 1): ISectionCut => ({
+    section,
+    group: G.Lower,
+    mode: Mode.CLIP_AND_CAP,
+    plane: { point: [0, 0, z], normal: [0, 0, up] },
+    bounds: { lo: [2, -5, up < 0 ? -1 : z], hi: [20, 5, up < 0 ? z : 15] },
+  });
+
+  it('refuses a leg loss that leaves a slice of a hip top floating', () => {
+    // Two clips keep only a band of the top, with none of its old corners.
+    const band = [
+      ...plan,
+      level(S.RIGHT_SHIN, 11, 1),
+      level(S.RIGHT_FOOT, 10.25, -1),
+    ];
+    expect(() => handOver(hips(), plan, 'test studio', () => band)).toThrow(
+      /test studio right: losing right-thigh .*hip top/,
+    );
+  });
+
+  it('refuses a leg loss that shortens the casting under a whole top', () => {
+    // The drum has a ring of corners at 9, so a cut at 8 misses its rim.
+    const ringed = [
+      ...box([3, 5], [-1, 1], [5, 9]).filter((_, i) => i !== 2 && i !== 3),
+      ...box([3, 5], [-1, 1], [9, 10]).slice(2),
+    ];
+    const body = hips(undefined, [
+      centre.pelvis,
+      drum(-1),
+      ringed,
+      leg(-1),
+      leg(1),
+    ]);
+    expect(() =>
+      handOver(body, plan, 'test studio', () => [
+        ...plan,
+        level(S.RIGHT_SHIN, 8, -1),
+      ]),
+    ).toThrow(/test studio right: losing right-thigh .*hip top/);
+  });
+
+  it('refuses a loss that takes the only support of a hip piece', () => {
+    // The piece hangs from a housing that leaves with the right arm.
+    const piece = box([5.2, 5.8], [-1, 1], [10.01, 13]);
+    const housing = box([5.5, 12], [-1, 1], [12.5, 16]);
+    const body = hips([top(-1), top(1), piece, housing, centre.plate, hull]);
+    const clear = cuts(6, 7);
+    expect(() =>
+      handOver(body, plan, 'test studio', () => clear),
+    ).not.toThrow();
+    const taking = clear.map((c) =>
+      c.section === S.RIGHT_UPPER_ARM ? { ...c, mode: Mode.REMOVE_SHELLS } : c,
+    );
+    expect(() => handOver(body, plan, 'test studio', () => taking)).toThrow(
+      /test studio right-upper-arm: .*loose/,
+    );
+  });
+
   it('holds the cuts that ship to the hip rules', () => {
     expect(() =>
       handOver(
