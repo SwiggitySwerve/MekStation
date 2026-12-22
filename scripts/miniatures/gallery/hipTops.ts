@@ -1,26 +1,36 @@
 /**
- * Keep the tops of the hips whole when a side torso or an arm is lost.
+ * Keep the tops of the hips on the legs and whole, through damage and torso
+ * twists.
  *
- * A hip top that is its own torso shell, standing on the waist split with a
- * rim that matches the legs, is handed to the legs. A listed body that does
- * not fit is an error.
+ * A hip top is a torso shell of its own that starts on the waist split and
+ * lies wholly on one side of centre. Each one is handed to the legs, whether
+ * or not a loss would cut it, and its rim must match the legs edge for edge.
+ * A shell on the waist that straddles the centre is a pelvis casting and
+ * stays; one that reaches more than twice as far to one side as to the other
+ * could be either, and is refused. A listed body that does not fit is an
+ * error.
  *
  * A piece the torso keeps counts as hip when it lies wholly on one side of
- * centre, starts lower than the highest top taken from that side, and shares
- * some of those tops' front-to-back span. No loss may take any of
- * it. Not covered: hip detail that is part of a shell crossing
- * the centre, that starts above the tops, or that sits wholly in front of or
- * behind them, which is where collar and chin pieces sit.
+ * centre, has its middle height below the highest top taken from that side,
+ * and shares some of those tops' front-to-back span. No loss may take any of
+ * it. Not covered: hip detail that is part of a shell crossing the centre,
+ * that stands mostly above the tops (as the H2's rear plates do, which go with
+ * their torso), or that sits wholly in front of or behind them, which is where
+ * collar and chin pieces sit. Nor is a twist: a piece that starts just above
+ * the waist split stays on the torso and turns with it.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import {
   groupBounds,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  SectionCutMode as Mode,
+  type ISectionCut,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
@@ -33,6 +43,7 @@ import { countOpenSeams } from './verifySeams';
 
 /** Bodies that opt in. Every other body passes through untouched. */
 export const HAND_OVER_BODIES: ReadonlySet<string> = new Set([
+  'catapult-cplt-h2',
   'catapult-cplt-k2',
   'catapult-cplt-k3',
   'catapult-cplt-k5',
@@ -53,18 +64,21 @@ export const HIP_LOSSES: readonly (readonly S[])[] = [
   ...BODY_SIDES.map((side) => [side.torso, side.thigh]),
 ];
 
-function refusal(label: string) {
-  return (where: string, reason: string): never => {
-    throw Error(`Hip tops refused for ${label} ${where}: ${reason}`);
-  };
+function refused(who: string, reason: string): never {
+  throw Error(`Hip tops refused for ${who}: ${reason}`);
 }
+
+const refusal =
+  (label: string) =>
+  (where: string, reason: string): never =>
+    refused(`${label} ${where}`, reason);
 
 /** Vertex numbers take 17 bits, so a face of three is one exact number. */
 const VERTICES = 2 ** 17;
 
 /** One number per distinct position, so faces compare without building text.
  * Positions are equal here exactly when their point keys are. */
-function vertexNumbers(): Numbers {
+function vertexNumbers(label: string): Numbers {
   const byX = new Map<number, Map<number, Map<number, number>>>();
   const read = new WeakMap<Float32Array, Int32Array>();
   let count = 0;
@@ -75,8 +89,7 @@ function vertexNumbers(): Numbers {
     if (!byZ) byY.set(y, (byZ = new Map()));
     let found = byZ.get(z);
     if (found === undefined) {
-      if (count === VERTICES)
-        throw Error('Hip tops: too many vertices to number');
+      if (count === VERTICES) refused(label, 'too many vertices to number');
       byZ.set(z, (found = count++));
     }
     return found;
@@ -123,30 +136,20 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
-/** One shell as a body of its own, so that a cut shows everything it leaves
- * of the shell. In a bigger body the same cut has a wider tolerance. */
-function alone(mesh: IStripMesh, shell: Shell): Surfaces {
-  const at = shell.triangles.flatMap((t) => [
-    ...mesh.indices.subarray(3 * t, 3 * t + 3),
-  ]);
-  return [
-    {
-      group: mesh.group,
-      material: mesh.materialByTriangle[shell.triangles[0]],
-      positions: Float32Array.from(
-        at.flatMap((v) => [...mesh.positions.subarray(3 * v, 3 * v + 3)]),
-      ),
-      normals: new Float32Array(3 * at.length),
-      indices: Uint32Array.from(at, (_, i) => i),
-    },
-  ];
+/** The shells of a torso mesh that start on the print's waist split, where
+ * the hip tops and the pelvis plates stand. */
+export function onWaist(print: Surfaces, torso: IStripMesh): Shell[] {
+  const waist = groupBounds(print, G.Lower).hi[2];
+  return torso.shells.filter((s) => s.lo[2] === waist);
 }
 
-/** Under these cuts: every side has handed a top to the legs, and after every
- * loss the cuts are closed, nothing new hangs loose, and each hip part is
- * whole. A hip part is a leg shell that carries a top, with its complete
+/** Under these cuts: every side has handed its tops to the legs, and after
+ * every loss the cuts are closed, nothing new hangs loose, and each hip part
+ * is whole. A hip part is a leg shell that carries a top, with its complete
  * casting, or a hip piece left on the torso. Only losing its own leg may take
- * a leg shell, and then nothing of it may stay. */
+ * a leg shell, and only by removing whole shells, so nothing of it can stay.
+ * Which other castings go with a lost leg is for `keepHipDrums` to check, when
+ * it places the cuts. */
 export function checkHipTops(
   print: Surfaces,
   body: Surfaces,
@@ -154,7 +157,7 @@ export function checkHipTops(
   label: string,
 ): void {
   const refuse = refusal(label);
-  const numbers = vertexNumbers();
+  const numbers = vertexNumbers(label);
 
   // The print's torso shells that the legs now carry.
   const upper = stripMesh(print, G.Upper);
@@ -162,24 +165,24 @@ export function checkHipTops(
   const tops = upper.shells
     .map((shell) => ({ shell, own: shellFaces(numbers, upper, shell) }))
     .filter(({ own }) => own.every((c) => carried.has(faceKey(c))));
+  const torsoMesh = stripMesh(body, G.Upper);
   const sides = BODY_SIDES.map((side) => {
     const taken = tops.filter((t) => sideOf(t.shell) === side.sign);
     // Without one there is no hip height, and nothing would count as hip.
     if (!taken.length)
       refuse(side.name, 'no hip top was handed to the legs on this side');
+    if (onWaist(print, torsoMesh).some((s) => sideOf(s) === side.sign))
+      refuse(side.name, 'a hip top is left on the torso');
     return { ...side, taken };
   });
 
   const topFaces = new Set(tops.flatMap(({ own }) => own.map(faceKey)));
-  const torsoMesh = stripMesh(body, G.Upper),
-    legMesh = stripMesh(body, G.Lower);
+  const legMesh = stripMesh(body, G.Lower);
   const part = (mesh: IStripMesh, shell: Shell, what: string) => ({
     what,
     side: BODY_SIDES.find((side) => side.sign === sideOf(shell)),
     group: mesh.group,
-    surfaces: alone(mesh, shell),
-    own: new Set(shellFaces(numbers, mesh, shell).map(faceKey)),
-    triangles: shell.triangles.length,
+    own: shellFaces(numbers, mesh, shell).map(faceKey),
   });
   const parts = [
     ...legMesh.shells
@@ -195,7 +198,7 @@ export function checkHipTops(
         .filter(
           (s) =>
             sideOf(s) === sign &&
-            s.lo[2] < height &&
+            s.lo[2] + s.hi[2] < 2 * height &&
             s.lo[1] <= front &&
             s.hi[1] >= back,
         )
@@ -203,6 +206,7 @@ export function checkHipTops(
     }),
   ];
 
+  const removals = cuts.filter((c) => c.mode === Mode.REMOVE_SHELLS);
   const looseAfter = newlyLoose(body);
   for (const lost of [
     ...BODY_SIDES.map((side) => [side.thigh]),
@@ -210,22 +214,23 @@ export function checkHipTops(
   ]) {
     const where = lost.join('+');
     const { after, selected } = loseSections(body, lost, cuts);
+    // Clips can leave a slice with none of its old faces, so a leg shell only
+    // counts as gone when the removal of whole shells takes it.
+    const unremoved = removals.length
+      ? new Set(
+          faceKeys(numbers, loseSections(body, lost, removals).after, G.Lower),
+        )
+      : carried;
     const damaged = new Map(
       [G.Upper, G.Lower].map((g) => [g, new Set(faceKeys(numbers, after, g))]),
     );
-    for (const { what, side, group, surfaces, own, triangles } of parts) {
-      const kept = faceKeys(
-        numbers,
-        loseSections(surfaces, lost, cuts).after,
-        group,
-      );
-      const still = [...own].filter((f) => damaged.get(group)!.has(f)).length;
-      const whole =
-        still === own.size &&
-        kept.length === triangles &&
-        kept.every((f) => own.has(f));
-      const mayGo = group === G.Lower && lost.some((s) => s === side?.thigh);
-      if (!whole && !(mayGo && !kept.length && !still))
+    for (const { what, side, group, own } of parts) {
+      const whole = own.every((f) => damaged.get(group)!.has(f));
+      const gone =
+        group === G.Lower &&
+        lost.some((s) => s === side?.thigh) &&
+        !own.some((f) => unremoved.has(f));
+      if (!whole && !gone)
         refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
     }
     const open = countOpenSeams(body, after, selected);
@@ -235,33 +240,38 @@ export function checkHipTops(
   }
 }
 
-/** Move to the legs every hip top that an arm or torso loss would cut. */
+/** Move every hip top to the legs. The `planned` cuts only show whether an
+ * arm or torso loss would take a pelvis casting. */
 function moveHipTops(
   surfaces: Surfaces,
-  cuts: readonly ISectionCut[],
+  planned: readonly ISectionCut[],
   label: string,
 ): Surfaces {
   const refuse = refusal(label);
-  const numbers = vertexNumbers();
-  const waist = groupBounds(surfaces, G.Lower).hi[2];
+  const numbers = vertexNumbers(label);
   const survivors = BODY_SIDES.flatMap((s) => [s.arm, s.torso]).map(
     (section) =>
       new Set(
         faceKeys(
           numbers,
-          loseSections(surfaces, [section], cuts).after,
+          loseSections(surfaces, [section], planned).after,
           G.Upper,
         ),
       ),
   );
   const print = stripMesh(surfaces, G.Upper);
-  const onWaist = (shell: Shell) =>
-    shell.lo[2] === waist &&
+  const standing = onWaist(surfaces, print);
+  const across = standing.filter((s) => !sideOf(s));
+  const cut = (shell: Shell) =>
     shellFaces(numbers, print, shell).some((c) =>
       survivors.some((set) => !set.has(faceKey(c))),
     );
-  if (print.shells.some((s) => !sideOf(s) && onWaist(s)))
+  if (across.some(cut))
     refuse('centre', 'a centre casting on the waist would be cut');
+  const lopsided = (s: Shell) =>
+    Math.max(-s.lo[0], s.hi[0]) > 2 * Math.min(-s.lo[0], s.hi[0]);
+  if (across.some(lopsided))
+    refuse('centre', 'cannot tell a pelvis casting from a hip top');
 
   // Pieces go together: one can rest on another.
   const move = (ids: readonly number[], where: string) =>
@@ -271,11 +281,8 @@ function moveHipTops(
     )?.surfaces ??
     refuse(where, 'the hip top rim does not match the legs edge for edge');
   const tops = BODY_SIDES.flatMap(({ name, sign }) => {
-    const ids = print.shells
-      .filter((s) => sideOf(s) === sign && onWaist(s))
-      .map((s) => s.id);
-    if (!ids.length)
-      refuse(name, 'no hip top standing on the waist is cut on this side');
+    const ids = standing.filter((s) => sideOf(s) === sign).map((s) => s.id);
+    if (!ids.length) refuse(name, 'no hip top stands on the waist here');
     // Try each side alone, so a refusal names the side that fails.
     move(ids, name);
     return ids;
@@ -286,13 +293,12 @@ function moveHipTops(
 }
 
 /** Hand the hip tops to the legs, let `place` set the cuts on the result, and
- * hold those cuts, the ones that ship, to the hip rules. `planned` cuts only
- * decide which tops an arm or torso loss would cut. */
+ * hold those cuts, the ones that ship, to the hip rules. */
 export function handOver(
   surfaces: Surfaces,
   planned: readonly ISectionCut[],
   label: string,
-  place: Place = () => planned,
+  place: Place,
 ): { readonly body: Surfaces; readonly cuts: readonly ISectionCut[] } {
   const body = moveHipTops(surfaces, planned, label);
   const cuts = place(body);

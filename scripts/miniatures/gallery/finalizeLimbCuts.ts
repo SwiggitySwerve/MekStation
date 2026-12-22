@@ -4,6 +4,7 @@ import type { SectionId } from '@/components/gameplay/miniatureHierarchy/section
 
 import type { GalleryTable } from './refine';
 
+import { archerCutLeftovers } from './archerCutLeftovers';
 import { atlasDishCuts } from './atlasDishCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
@@ -58,6 +59,7 @@ export function finalizeLimbCuts(
     atlasDishCuts,
     warhammerShoulderCuts,
     waistTrimCuts,
+    archerCutLeftovers,
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
