@@ -224,6 +224,7 @@
   "scripts/miniatures/__tests__/mountSignature.test.ts": 5060,
   "scripts/miniatures/__tests__/mountSlotClearance.test.ts": 1790,
   "scripts/miniatures/__tests__/mountTrim.test.ts": 1280,
+  "scripts/miniatures/__tests__/mountWaspTorso.test.ts": 30000,
   "scripts/miniatures/__tests__/mountWeaponFrames.test.ts": 1550,
   "scripts/miniatures/__tests__/pack.test.ts": 1650,
   "scripts/miniatures/__tests__/preparedCatapultTorsoLossLeft.test.ts": 53000,

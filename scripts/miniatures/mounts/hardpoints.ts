@@ -104,7 +104,8 @@ export interface IBodyCutConfig {
    * A side torso's two upright low boxes come before its upper wall box, and
    * its sloped box after it: with the wall box first, the Catapult C1's studio
    * meshes stay open once the walls move to |x| 5, as a rebuilt model could
-   * need. */
+   * need. A shell removal may find nothing on the bare body: the Wasp's take the
+   * chest guns that a mount adds. */
   readonly sectionCuts: readonly ISectionCut[];
 }
 
