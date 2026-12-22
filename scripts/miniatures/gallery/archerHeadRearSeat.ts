@@ -45,6 +45,8 @@ export function fitArcherHeadRearSeat(
 ): ISeatFit {
   const { table } = fit;
   if (table.chassisId !== 'archer-primitive') return fit;
+  // The seat exists only when one of the chosen variants needs it.
+  if (!table.hardpoints.some((s) => s.id === 'hd-rear')) return fit;
   const seat = movableSeats(table).find((s) => s.id === 'hd-rear');
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');
