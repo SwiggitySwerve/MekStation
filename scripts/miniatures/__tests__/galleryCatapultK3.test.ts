@@ -2,6 +2,7 @@
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
@@ -15,6 +16,7 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
   expectDrumOnly,
   HIP_DRUMS,
+  expectTorsoShells,
   expectWholeHipTops,
   printedHipTops,
   vertices,
@@ -66,11 +68,7 @@ describeWithModels('K3 artist carrier', () => {
       expect(empty.placements).toEqual([]);
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
       const print = stripMesh(original, G.Upper);
-      const restored = stripMesh(stock.surfaces, G.Upper);
       const bare = stripMesh(body, G.Upper);
-      // The hip tops travel with the legs, not with the torso.
-      const tops = printedHipTops(original).map((t) => t.id);
-      expect(restored.shells).toHaveLength(print.shells.length - tops.length);
       const hardware = pieces.map((p) => ({
         section: p.seat.section,
         shells: stripMesh(p.surfaces, G.Upper).shells.map(shellWitness),
@@ -82,17 +80,13 @@ describeWithModels('K3 artist carrier', () => {
       );
       expect(detached.has(undefined)).toBe(false);
       expect(detached.size).toBe(10);
-      expect(bare.shells.length + detached.size + tops.length).toBe(
-        print.shells.length,
+      expect(print.shells.length - bare.shells.length).toBe(
+        detached.size + printedHipTops(original).length,
       );
-      for (const shell of print.shells) {
-        const marker = shellWitness(shell);
-        const hip = tops.includes(shell.id);
-        expect(!!witnessedShell(restored, marker)).toBe(!hip);
-        expect(!!witnessedShell(bare, marker)).toBe(
-          !hip && !detached.has(shell),
-        );
-      }
+      expectTorsoShells(
+        level,
+        [...detached].map((shell) => shell!.id),
+      );
       const headless = vertices(
         stripMesh(assemble([S.HEAD]).surfaces, G.Upper),
       );
@@ -159,7 +153,7 @@ describeWithModels('K3 artist carrier', () => {
 
   it('leaves only the hip drum on the side of a lost K3 leg', () => {
     const { levels } = candidate;
-    for (const level of ['studio', 'board'] as const)
+    for (const level of LEVELS)
       expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k3'][level]);
   }, 240000);
 });

@@ -40,9 +40,10 @@ import type { IGalleryGeometry } from './types';
 
 import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { barrelFaces, firstHit, type IBarrelAxis } from './barrelAxis';
+import { BODY_SIDES, sideOf } from './bodySides';
 import { galleryCutPlan } from './cuts';
 import { selectsExactly } from './cutsShell';
-import { handOverHipTops, onSide } from './hipTops';
+import { handOverHipTops } from './hipTops';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';
 import { readGalleryRoster, rosterStatus } from './rosters';
@@ -184,17 +185,16 @@ export function keepHipDrums(
   };
   return cuts.map((cut): ISectionCut => {
     const { section, group, bounds } = cut;
-    const sign =
-      section === S.LEFT_THIGH ? -1 : section === S.RIGHT_THIGH ? 1 : 0;
+    const sign = BODY_SIDES.find((side) => side.thigh === section)?.sign;
     if (!sign) return cut;
     const [drum] = source.shells
-      .filter((s) => onSide(sign, s) && s.hi[2] === waist)
+      .filter((s) => sideOf(s) === sign && s.hi[2] === waist)
       .sort((a, b) => b.lo[2] - a.lo[2]);
     const mark = drum && at(corners(source, drum)[0]);
     const kept = legs.shells.find((s) =>
       corners(legs, s).some((p) => at(p) === mark),
     );
-    const going = legs.shells.filter((s) => onSide(sign, s) && s !== kept);
+    const going = legs.shells.filter((s) => sideOf(s) === sign && s !== kept);
     const unclear = () => Error('Catapult unclear hip drum ' + section);
     if (!kept || !going.length || !bounds) throw unclear();
     // The pelvis can hang below that plane inside the box. Pull the box's
@@ -218,7 +218,7 @@ export function keepHipDrums(
     const gone = new Set(going.flatMap((s) => corners(legs, s)).map(at));
     const stays = (s: Shell) =>
       !corners(source, s).every((p) => gone.has(at(p)));
-    if (source.shells.some((s) => s !== drum && onSide(sign, s) && stays(s)))
+    if (source.shells.some((s) => s !== drum && sideOf(s) === sign && stays(s)))
       throw unclear();
     return placed;
   });

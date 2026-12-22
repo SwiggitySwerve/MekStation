@@ -22,6 +22,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IFragmentRepair } from './repairFragments';
 import type { IRemoval } from './types';
 
+import { sideOf } from './bodySides';
 import { legContacts, nestedLeg, selectLegShells } from './cutsLegSeams';
 import { selectsExactly } from './cutsShell';
 import { moveShells } from './moveShells';
@@ -31,7 +32,6 @@ import { ShellContacts } from './stripSupports';
 import { createSectionGeometryCheck } from './verifySections';
 
 type Shell = IStripMesh['shells'][number];
-const side = (s: Shell) => (s.hi[0] < 0 ? -1 : s.lo[0] > 0 ? 1 : 0);
 
 /** A raked torso rack and a matching arm rack sit above a wide shared
  * pelvis. The horizontal conversion seam runs through the middle casting,
@@ -57,7 +57,7 @@ function repairBearingRims(
   const waist = groupBounds(body, G.Lower).hi[2];
   const upper = stripMesh(body, G.Upper);
   const caps = upper.shells.filter((s) => s.lo[2] === waist);
-  const core = caps.filter((s) => !side(s));
+  const core = caps.filter((s) => !sideOf(s));
   if (
     caps.length !== 5 ||
     core.length !== 3 ||
@@ -74,7 +74,7 @@ function repairBearingRims(
   const { surfaces } = joined;
   const lower = stripMesh(surfaces, G.Lower);
   const moved = movedShells(lower, joined.triangles);
-  const pelvis = moved.filter((s) => !side(s));
+  const pelvis = moved.filter((s) => !sideOf(s));
   if (
     moved.length !== caps.length ||
     pelvis.length !== core.length ||
@@ -96,8 +96,8 @@ function repairBearingRims(
   ];
   for (const chain of legChainsForConfiguration(C.BIPED)) {
     const sign = chain.location === L.LEFT_LEG ? -1 : 1;
-    const original = caps.find((s) => side(s) === sign);
-    const root = moved.find((s) => side(s) === sign);
+    const original = caps.find((s) => sideOf(s) === sign);
+    const root = moved.find((s) => sideOf(s) === sign);
     const [thigh, shin, foot] = [chain.thigh, chain.shin, chain.foot].map(
       (id) => cuts.find((c) => c.section === id),
     );
@@ -211,14 +211,14 @@ export function repairSplitHips(
     return;
   const upper = stripMesh(body, G.Upper);
   const waist = groupBounds(body, G.Lower).hi[2];
-  const caps = upper.shells.filter((s) => s.lo[2] === waist && side(s));
+  const caps = upper.shells.filter((s) => s.lo[2] === waist && sideOf(s));
   const plates = upper.shells.filter((s) => s.hi[2] < waist);
   const [plate] = plates;
   if (
     plates.length !== 1 ||
-    !side(plate) ||
+    !sideOf(plate) ||
     ![-1, 1].every(
-      (sign) => caps.filter((s) => side(s) === sign).length === 2,
+      (sign) => caps.filter((s) => sideOf(s) === sign).length === 2,
     ) ||
     new ShellContacts(upper).neighbors(plate.id).length
   )
@@ -242,7 +242,7 @@ export function repairSplitHips(
   const { surfaces } = guard;
   const lower = stripMesh(surfaces, G.Lower);
   const moved = movedShells(lower, joined.triangles + guard.triangles);
-  const middle = lower.shells.filter((s) => !side(s));
+  const middle = lower.shells.filter((s) => !sideOf(s));
   if (
     moved.length !== caps.length + 1 ||
     middle.length !== 1 ||
@@ -268,9 +268,9 @@ export function repairSplitHips(
       )
     )
       return;
-    const parts = lower.shells.filter((s) => side(s) === sign);
+    const parts = lower.shells.filter((s) => sideOf(s) === sign);
     const roots = parts.filter((s) => s.hi[2] > waist);
-    const source = [...caps, plate].filter((s) => side(s) === sign);
+    const source = [...caps, plate].filter((s) => sideOf(s) === sign);
     if (
       roots.length !== 2 ||
       roots.some(
@@ -279,7 +279,7 @@ export function repairSplitHips(
       component(roots[0], parts).length !== parts.length ||
       parts.some((s) => s.triangles.some((t) => lower.protectedFaces.has(t))) ||
       !parts.some((s) => s.lo[2] < foot.plane.point[2]) ||
-      moved.filter((s) => side(s) === sign).length !== source.length
+      moved.filter((s) => sideOf(s) === sign).length !== source.length
     )
       return;
     const bounds = envelope(parts);

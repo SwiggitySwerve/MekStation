@@ -6,7 +6,10 @@ import {
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   hardpointTableErrors,
   HardpointAnchorKind,
@@ -32,6 +35,7 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
   expectDrumOnly,
   HIP_DRUMS,
+  expectTorsoShells,
   expectWholeHipTops,
   printedHipTops,
   vertices,
@@ -209,24 +213,13 @@ describeWithModels('K2 artist carrier', () => {
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
       const print = stripMesh(original, G.Upper);
       const bare = stripMesh(body, G.Upper);
-      const restored = stripMesh(stock.surfaces, G.Upper);
-      // The hip tops travel with the legs, not with the torso.
-      const tops = printedHipTops(original).map((t) => t.id);
-      expect(restored.shells).toHaveLength(print.shells.length - tops.length);
-      for (const s of print.shells)
-        expect(!!witnessedShell(restored, shellWitness(s))).toBe(
-          !tops.includes(s.id),
-        );
       // Six PPC shells and four torso tubes detach. The four overlapping
       // collar shells remain with the torso and must leave with their side.
       const detached = [14, 15, 16, 17, 26, 27, 28, 29, 30, 31];
+      expectTorsoShells(result.levels[level], detached);
       expect(print.shells.length - bare.shells.length).toBe(
-        detached.length + tops.length,
+        detached.length + printedHipTops(original).length,
       );
-      for (const shell of print.shells)
-        expect(!!witnessedShell(bare, shellWitness(shell))).toBe(
-          !detached.includes(shell.id) && !tops.includes(shell.id),
-        );
       // Bounded clipping can subdivide a retained face. Check every original
       // collar vertex survives the cockpit cut, even on re-triangulated faces.
       const headless = vertices(
@@ -293,14 +286,14 @@ describeWithModels('K2 artist carrier', () => {
   }, 60000);
 
   it('keeps the K2 hip tops whole when a side torso or an arm is lost', () => {
-    for (const level of ['studio', 'board'] as const)
+    for (const level of LEVELS)
       // The rear right top stands on a thigh casting.
       expectWholeHipTops(result.levels[level], 3, { [S.RIGHT_THIGH]: 1 });
   }, 240000);
 
   it('leaves only the hip drum on the side of a lost K2 leg', () => {
     const { levels } = result;
-    for (const level of ['studio', 'board'] as const)
+    for (const level of LEVELS)
       expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k2'][level]);
   }, 240000);
 });

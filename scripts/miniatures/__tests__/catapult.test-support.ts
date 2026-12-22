@@ -4,19 +4,18 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { onSide, straddlesCentre } from '../gallery/hipTops';
+import { BODY_SIDES, sideOf } from '../gallery/bodySides';
+import { HIP_LOSSES } from '../gallery/hipTops';
+import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
+import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { StripSupports } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 
@@ -146,7 +145,7 @@ export function printedHipTops(original: Surfaces): IHipTop[] {
     .filter(
       (s) =>
         s.lo[2] === waist &&
-        !straddlesCentre(s) &&
+        sideOf(s) !== 0 &&
         Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > 6.7,
     )
     .map((shell) => ({
@@ -213,16 +212,31 @@ export function damage(
   level: Pick<ILevel, 'body' | 'table'>,
   lost: readonly S[],
 ): { readonly cuts: readonly ISectionCut[]; readonly surfaces: Surfaces } {
-  const omitted = lost.flatMap((s) =>
-    sectionSubtree(s, level.table.configuration),
-  );
-  const cuts = (level.table.sectionCuts ?? []).filter((c) =>
-    omitted.includes(c.section),
-  );
-  return {
-    cuts,
-    surfaces: segmentBodySurfaces(level.body, omitted, cuts).surfaces,
-  };
+  const { sectionCuts = [], configuration } = level.table;
+  const loss = loseSections(level.body, lost, sectionCuts, configuration);
+  return { cuts: loss.selected, surfaces: loss.after };
+}
+
+/** The assembled print has every torso shell the artist made, and the bare
+ * body has all but the `detached` weapons. Neither has the hip tops, which
+ * travel with the legs. */
+export function expectTorsoShells(
+  level: ILevel,
+  detached: readonly number[],
+): void {
+  const print = stripMesh(level.original, G.Upper);
+  const restored = stripMesh(level.stock.surfaces, G.Upper),
+    bare = stripMesh(level.body, G.Upper);
+  const tops = printedHipTops(level.original).map((t) => t.id);
+  expect(restored.shells).toHaveLength(print.shells.length - tops.length);
+  for (const shell of print.shells) {
+    const witness = shellWitness(shell);
+    const hip = tops.includes(shell.id);
+    expect(!!witnessedShell(restored, witness)).toBe(!hip);
+    expect(!!witnessedShell(bare, witness)).toBe(
+      !hip && !detached.includes(shell.id),
+    );
+  }
 }
 
 /** A side torso or an arm may be lost without slicing the top off a hip,
@@ -256,15 +270,7 @@ export function expectWholeHipTops(
       .map((t) => t.id);
   };
   const intact = loosePieces(level.body);
-  for (const lost of [
-    [S.LEFT_UPPER_ARM],
-    [S.RIGHT_UPPER_ARM],
-    [S.LEFT_TORSO],
-    [S.RIGHT_TORSO],
-    [S.LEFT_TORSO, S.RIGHT_TORSO],
-    [S.LEFT_TORSO, S.LEFT_THIGH],
-    [S.RIGHT_TORSO, S.RIGHT_THIGH],
-  ]) {
+  for (const lost of HIP_LOSSES) {
     const { surfaces, cuts } = damage(level, lost);
     expect({
       lost,
@@ -281,7 +287,7 @@ export function expectWholeHipTops(
   }
 
   // A lost leg takes only the tops that stand on a casting it takes.
-  for (const thigh of [S.LEFT_THIGH, S.RIGHT_THIGH]) {
+  for (const { thigh } of BODY_SIDES) {
     const { surfaces } = damage(level, [thigh]);
     expect({ thigh, tops: missing(surfaces).length }).toEqual({
       thigh,
@@ -309,19 +315,17 @@ export function expectDrumOnly(
 ): void {
   const waist = groupBounds(level.original, G.Lower).hi[2];
   const print = stripMesh(level.original, G.Lower);
-  const pelvis = print.shells.filter(straddlesCentre);
-  for (const [sign, thigh, triangles] of [
-    [-1, S.LEFT_THIGH, drums[0]],
-    [1, S.RIGHT_THIGH, drums[1]],
-  ] as const) {
+  const pelvis = print.shells.filter((s) => !sideOf(s));
+  for (const [i, { sign, thigh }] of BODY_SIDES.entries()) {
+    const triangles = drums[i];
     const pinned = print.shells.filter(
-      (s) => onSide(sign, s) && s.triangles.length === triangles,
+      (s) => sideOf(s) === sign && s.triangles.length === triangles,
     );
     expect(pinned).toHaveLength(1);
     const [drum] = pinned;
     expect(drum.hi[2]).toBe(waist);
     const lost = stripMesh(damage(level, [thigh]).surfaces, G.Lower);
-    const left = lost.shells.filter((s) => onSide(sign, s));
+    const left = lost.shells.filter((s) => sideOf(s) === sign);
     expect({ thigh, shells: left.map((s) => s.lo[2] >= drum.lo[2]) }).toEqual({
       thigh,
       shells: [true],
@@ -333,10 +337,10 @@ export function expectDrumOnly(
     expect({
       thigh,
       stays: print.shells
-        .filter((s) => onSide(sign, s) && whole(s))
+        .filter((s) => sideOf(s) === sign && whole(s))
         .map((s) => s.id),
     }).toEqual({ thigh, stays: [drum.id] });
-    const otherSide = print.shells.filter((s) => onSide(-sign, s));
+    const otherSide = print.shells.filter((s) => sideOf(s) === -sign);
     for (const shell of [...pelvis, ...otherSide])
       expect(whole(shell)).toBe(true);
   }

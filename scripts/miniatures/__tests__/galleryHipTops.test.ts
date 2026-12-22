@@ -14,15 +14,16 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { BODY_SIDES, sideOf } from '../gallery/bodySides';
 import {
   HAND_OVER_BODIES,
+  HIP_LOSSES,
   checkHipTops,
   handOver,
   handOverHipTops,
-  onSide,
-  straddlesCentre,
 } from '../gallery/hipTops';
 import { moveShells } from '../gallery/moveShells';
+import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { exactStockFit } from '../reviewStock';
@@ -35,14 +36,10 @@ import {
   type V,
 } from './catapult.test-support';
 
-const sides = [
-  [-1, S.LEFT_UPPER_ARM, S.LEFT_TORSO, S.LEFT_THIGH],
-  [1, S.RIGHT_UPPER_ARM, S.RIGHT_TORSO, S.RIGHT_THIGH],
-] as const;
-
 /** Side walls for both torsos and arms, and a thigh cut under each drum. */
 function cuts(wall: number, arm: number, knee = 4.5): ISectionCut[] {
-  return sides.flatMap(([sign, upper, torso, thigh]): ISectionCut[] => {
+  return BODY_SIDES.flatMap((body): ISectionCut[] => {
+    const { sign, torso, thigh } = body;
     const side = (section: S, x: number): ISectionCut => ({
       section,
       group: G.Upper,
@@ -52,7 +49,7 @@ function cuts(wall: number, arm: number, knee = 4.5): ISectionCut[] {
     const x = mirrored(sign, [0, 20]);
     return [
       side(torso, wall),
-      side(upper, arm),
+      side(body.arm, arm),
       {
         section: thigh,
         group: G.Lower,
@@ -112,25 +109,59 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 it.each([
   // Wholly right, wholly left, touching centre from each side, and across it.
-  [[0.001, 5], false, true, false],
-  [[-5, -0.001], true, false, false],
-  [[0, 5], false, false, true],
-  [[-5, 0], false, false, true],
-  [[-1, 5], false, false, true],
-] as const)(
-  'tells which side a piece spanning %j is on',
-  (x, left, right, across) => {
-    const [shell] = stripMesh(
-      [surface(G.Lower, box(x, [-1, 1], [0, 1]))],
-      G.Lower,
-    ).shells;
-    expect([
-      onSide(-1, shell),
-      onSide(1, shell),
-      straddlesCentre(shell),
-    ]).toEqual([left, right, across]);
-  },
-);
+  [[0.001, 5], 1],
+  [[-5, -0.001], -1],
+  [[0, 5], 0],
+  [[-5, 0], 0],
+  [[-1, 5], 0],
+] as const)('tells which side a piece spanning %j is on', (x, side) => {
+  const [shell] = stripMesh(
+    [surface(G.Lower, box(x, [-1, 1], [0, 1]))],
+    G.Lower,
+  ).shells;
+  expect(sideOf(shell)).toBe(side);
+});
+
+it('pairs each side with its own sections', () => {
+  expect(BODY_SIDES).toEqual([
+    {
+      name: 'left',
+      sign: -1,
+      arm: 'left-upper-arm',
+      torso: 'left-torso',
+      thigh: 'left-thigh',
+    },
+    {
+      name: 'right',
+      sign: 1,
+      arm: 'right-upper-arm',
+      torso: 'right-torso',
+      thigh: 'right-thigh',
+    },
+  ]);
+});
+
+it('checks each arm and torso, both torsos, and each torso with its leg', () => {
+  expect(HIP_LOSSES).toEqual(
+    expect.arrayContaining([
+      ['left-upper-arm'],
+      ['right-upper-arm'],
+      ['left-torso'],
+      ['right-torso'],
+      ['left-torso', 'right-torso'],
+      ['left-torso', 'left-thigh'],
+      ['right-torso', 'right-thigh'],
+    ]),
+  );
+});
+
+it('leaves a body whole when its table has no cut for the loss, as the app does', () => {
+  const body = hips();
+  const onlyLeftArm = cuts(4, 6).filter((c) => c.section === S.LEFT_UPPER_ARM);
+  const loss = loseSections(body, [S.RIGHT_UPPER_ARM], onlyLeftArm);
+  expect(loss.selected).toEqual([]);
+  expect(loss.after).toBe(body);
+});
 
 itWithModels(
   'hands over the tops of every body on the list',
@@ -167,7 +198,7 @@ describe('handing the hip tops to the legs', () => {
     expect(shapes(moved, G.Upper)).toEqual(
       shapes([surface(G.Upper, centre.plate, hull)]),
     );
-    for (const [, arm, torso] of sides)
+    for (const { arm, torso } of BODY_SIDES)
       for (const lost of [arm, torso]) {
         const { surfaces, selected } = lose(moved, plan, lost);
         const kept = shapes(surfaces);

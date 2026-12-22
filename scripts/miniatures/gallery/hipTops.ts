@@ -21,14 +21,12 @@ import {
   groupBounds,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { BODY_SIDES, sideOf } from './bodySides';
 import { moveShells } from './moveShells';
+import { loseSections, type ISectionLoss } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';
 
@@ -46,25 +44,8 @@ type Corners = readonly [number, number, number];
 type Numbers = (positions: Float32Array) => Int32Array;
 type Place = (body: Surfaces) => readonly ISectionCut[];
 
-const SIDES = [
-  {
-    name: 'left',
-    sign: -1,
-    arm: S.LEFT_UPPER_ARM,
-    torso: S.LEFT_TORSO,
-    thigh: S.LEFT_THIGH,
-  },
-  {
-    name: 'right',
-    sign: 1,
-    arm: S.RIGHT_UPPER_ARM,
-    torso: S.RIGHT_TORSO,
-    thigh: S.RIGHT_THIGH,
-  },
-] as const;
-
 /** Losses that must stay closed once the hip tops belong to the legs. */
-const CHECKED_LOSSES = [
+export const HIP_LOSSES: readonly (readonly S[])[] = [
   [S.LEFT_UPPER_ARM],
   [S.RIGHT_UPPER_ARM],
   [S.LEFT_TORSO],
@@ -77,19 +58,6 @@ const CHECKED_LOSSES = [
 function refusal(label: string) {
   return (where: string, reason: string): never => {
     throw Error(`Hip tops refused for ${label} ${where}: ${reason}`);
-  };
-}
-
-function damage(
-  surfaces: Surfaces,
-  lost: readonly S[],
-  cuts: readonly ISectionCut[],
-) {
-  const omitted = lost.flatMap((s) => sectionSubtree(s));
-  const selected = cuts.filter((c) => omitted.includes(c.section));
-  return {
-    selected,
-    after: segmentBodySurfaces(surfaces, omitted, selected).surfaces,
   };
 }
 
@@ -164,13 +132,6 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
-/** Whether a shell lies wholly on one side of centre, touching it nowhere. */
-export const onSide = (sign: number, shell: Shell): boolean =>
-  sign * shell.lo[0] > 0 && sign * shell.hi[0] > 0;
-/** Whether a shell reaches or crosses the centre, as the pelvis does. */
-export const straddlesCentre = (shell: Shell): boolean =>
-  !onSide(-1, shell) && !onSide(1, shell);
-
 /** Under these cuts: every side has handed a top to the legs, every loss
  * stays closed, no arm or torso loss takes a piece of hip, and each top stays
  * or goes whole, with the casting it stands on. */
@@ -189,8 +150,8 @@ export function checkHipTops(
   const tops = upper.shells
     .map((shell) => ({ shell, own: shellFaces(numbers, upper, shell) }))
     .filter(({ own }) => own.every((c) => carried.has(faceKey(c))));
-  const sides = SIDES.map((side) => {
-    const taken = tops.filter((t) => onSide(side.sign, t.shell));
+  const sides = BODY_SIDES.map((side) => {
+    const taken = tops.filter((t) => sideOf(t.shell) === side.sign);
     // Without one there is no hip height, and nothing would count as hip.
     if (!taken.length)
       refuse(side.name, 'no hip top was handed to the legs on this side');
@@ -198,14 +159,14 @@ export function checkHipTops(
   });
 
   // One damaged body per loss, however often it is asked for.
-  const done = new Map<string, ReturnType<typeof damage>>();
+  const done = new Map<string, ISectionLoss>();
   const lose = (lost: readonly S[]) => {
     const key = lost.join('+');
-    const found = done.get(key) ?? damage(body, lost, cuts);
+    const found = done.get(key) ?? loseSections(body, lost, cuts);
     done.set(key, found);
     return found;
   };
-  for (const lost of CHECKED_LOSSES) {
+  for (const lost of HIP_LOSSES) {
     const { after, selected } = lose(lost);
     const open = countOpenSeams(body, after, selected);
     if (open) refuse(lost.join('+'), `${open} open edges`);
@@ -218,7 +179,7 @@ export function checkHipTops(
       front = Math.max(...taken.map((t) => t.shell.hi[1]));
     const pieces = torsoMesh.shells.filter(
       (s) =>
-        onSide(sign, s) &&
+        sideOf(s) === sign &&
         s.lo[2] < height &&
         s.lo[1] <= front &&
         s.hi[1] >= back,
@@ -251,7 +212,7 @@ export function checkHipTops(
         .map((leg) => leg.face),
     };
   });
-  for (const { name, thigh } of SIDES) {
+  for (const { name, thigh } of BODY_SIDES) {
     const after = faces(numbers, lose([thigh]).after, G.Lower);
     const kept = new Set(after.map(faceKey)),
       points = new Set(after.flat());
@@ -278,10 +239,14 @@ function moveHipTops(
   const refuse = refusal(label);
   const numbers = vertexNumbers();
   const waist = groupBounds(surfaces, G.Lower).hi[2];
-  const survivors = SIDES.flatMap((s) => [s.arm, s.torso]).map(
+  const survivors = BODY_SIDES.flatMap((s) => [s.arm, s.torso]).map(
     (section) =>
       new Set(
-        faceKeys(numbers, damage(surfaces, [section], cuts).after, G.Upper),
+        faceKeys(
+          numbers,
+          loseSections(surfaces, [section], cuts).after,
+          G.Upper,
+        ),
       ),
   );
   const print = stripMesh(surfaces, G.Upper);
@@ -290,7 +255,7 @@ function moveHipTops(
     shellFaces(numbers, print, shell).some((c) =>
       survivors.some((set) => !set.has(faceKey(c))),
     );
-  if (print.shells.some((s) => straddlesCentre(s) && onWaist(s)))
+  if (print.shells.some((s) => !sideOf(s) && onWaist(s)))
     refuse('centre', 'a centre casting on the waist would be cut');
 
   // Pieces go together: one can rest on another.
@@ -300,9 +265,9 @@ function moveHipTops(
       moveShells(surfaces, G.Upper, ids, 'leg-rim-pinched')
     )?.surfaces ??
     refuse(where, 'the hip top rim does not match the legs edge for edge');
-  const tops = SIDES.flatMap(({ name, sign }) => {
+  const tops = BODY_SIDES.flatMap(({ name, sign }) => {
     const ids = print.shells
-      .filter((s) => onSide(sign, s) && onWaist(s))
+      .filter((s) => sideOf(s) === sign && onWaist(s))
       .map((s) => s.id);
     if (!ids.length)
       refuse(name, 'no hip top standing on the waist is cut on this side');

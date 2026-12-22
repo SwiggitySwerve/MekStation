@@ -21,12 +21,11 @@ import { barrelFaces, firstHit } from '../gallery/barrelAxis';
 import { prepareCatapultK5 } from '../gallery/catapultK5';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
-import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
   expectDrumOnly,
   HIP_DRUMS,
+  expectTorsoShells,
   expectWholeHipTops,
-  printedHipTops,
   vertices,
 } from './catapult.test-support';
 
@@ -65,15 +64,8 @@ describeWithModels('K5 artist carrier', () => {
     expect(comparison).toHaveLength(4);
     expect(comparison.filter((p) => p.issue)).toEqual([]);
     for (const level of LEVELS) {
-      const {
-        stock,
-        original,
-        empty,
-        body,
-        pieces,
-        stockIssues,
-        sectionIssues,
-      } = result.levels[level];
+      const { stock, empty, body, pieces, stockIssues, sectionIssues } =
+        result.levels[level];
       expect(stockIssues).toEqual([]);
       expect(sectionIssues).toEqual([]);
       expect(empty.placements).toEqual([]);
@@ -87,20 +79,7 @@ describeWithModels('K5 artist carrier', () => {
         ['left-chin', 'mount:Center Torso:medium-pulse-laser:0'],
         ['right-chin', 'mount:Center Torso:medium-pulse-laser:1'],
       ]);
-      const print = stripMesh(original, G.Upper),
-        bare = stripMesh(body, G.Upper),
-        restored = stripMesh(stock.surfaces, G.Upper);
-      // The hip tops travel with the legs, not with the torso.
-      const tops = printedHipTops(original).map((t) => t.id);
-      expect(restored.shells).toHaveLength(print.shells.length - tops.length);
-      for (const shell of print.shells) {
-        const witness = shellWitness(shell);
-        const hip = tops.includes(shell.id);
-        expect(!!witnessedShell(restored, witness)).toBe(!hip);
-        expect(!!witnessedShell(bare, witness)).toBe(
-          !hip && ![18, 19, 30, 31].includes(shell.id),
-        );
-      }
+      expectTorsoShells(result.levels[level], [18, 19, 30, 31]);
       for (const { seat } of pieces.filter((p) => p.style === 'pulse.s2')) {
         expect(seat.section).toBe(S.CENTER_TORSO);
         expect(seat.anchor.rest.forward[2]).toBeCloseTo(-0.08641, 4);
