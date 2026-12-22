@@ -6,6 +6,7 @@ import type { GalleryTable } from './refine';
 
 import { atlasDishCuts } from './atlasDishCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
+import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
 import { jumpArmCuts } from './jumpArmCuts';
 import { jumpLegCuts } from './jumpLegCuts';
@@ -59,6 +60,7 @@ export function finalizeLimbCuts(
     waistTrimCuts,
     orionCuts,
     jagermechTorsoCuts,
+    jagermechWaistTrim,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
