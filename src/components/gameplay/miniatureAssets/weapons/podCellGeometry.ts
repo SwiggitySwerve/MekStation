@@ -14,7 +14,7 @@ import type { ModuleStyle } from './styles';
 import { HEEL_INSET, type IPodFace } from '../../miniatureHierarchy/hardpoints';
 import { BodyRegion } from './layout';
 import { profileLayout } from './podProfile';
-import { CELL_DEPTH } from './racks';
+import { CELL_DEPTH, cellBoreRadius } from './racks';
 
 type Layout = ReturnType<typeof profileLayout>;
 
@@ -24,8 +24,9 @@ interface IPodCellGeometry {
   readonly grid: Layout['cells'];
   readonly plate: Layout['plate'];
   readonly measured: Layout['plate']['wells'];
-  readonly clearance: number;
   readonly recess: number;
+  /** Clear width of the first tube, as `cells` draws it. */
+  readonly mouth: number;
 }
 
 export function launcherRegion(location: MechLocation): BodyRegion {
@@ -75,5 +76,6 @@ export function podCellGeometry(
       ? clearance
       : Math.min(clearance, (plate.maxSleeveDepth * recessRatio) / CELL_DEPTH);
   const depthScale = Math.min(1, recess / sleeveDepth);
-  return { diameter, depthScale, grid, plate, measured, clearance, recess };
+  const mouth = 2 * cellBoreRadius(diameter, measured?.[0].radius);
+  return { diameter, depthScale, grid, plate, measured, recess, mouth };
 }

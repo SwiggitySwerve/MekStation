@@ -17,6 +17,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { crosses } from '../mounts/checks';
 import { selectedShells, selectsExactly } from './cutsShell';
 import { moveShells } from './moveShells';
+import { orionHipBlocks } from './orionHipBlocks';
 import { envelope } from './repairArm';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import {
@@ -104,6 +105,7 @@ export function legDetail(
   body: Body,
   cuts: readonly ISectionCut[],
   section: S,
+  modelId?: string,
 ): ISectionCut | undefined {
   const left = section === S.LEFT_THIGH;
   if (!left && section !== S.RIGHT_THIGH) return;
@@ -127,7 +129,8 @@ export function legDetail(
   );
   const selected =
     thigh.mode === Mode.REMOVE_SHELLS
-      ? waistCaps(body, upper, parts, thigh)
+      ? (orionHipBlocks(modelId, body, upper, parts, thigh) ??
+        waistCaps(body, upper, parts, thigh))
       : shin && kneeInserts(body, parts, thigh, shin);
   if (!selected?.length) return;
   const bounds = envelope(selected);
@@ -147,6 +150,7 @@ export function verifiedLegDetail(
   body: Body,
   cuts: readonly ISectionCut[],
   extra: ISectionCut,
+  modelId?: string,
 ): boolean {
   const { bounds, plane, section } = extra;
   if (
@@ -157,7 +161,7 @@ export function verifiedLegDetail(
       1
   )
     return false;
-  const expected = legDetail(body, cuts, section);
+  const expected = legDetail(body, cuts, section, modelId);
   return (
     !!expected?.bounds &&
     bounds.lo.every(

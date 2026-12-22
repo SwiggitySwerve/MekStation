@@ -167,7 +167,7 @@ export function verifySections(
     if (!role) issues.add('cut-group:' + id);
     if (
       role === GalleryCutRole.LEG_DETAIL &&
-      !verifiedLegDetail(body, cuts, cut)
+      !verifiedLegDetail(body, cuts, cut, table.chassisId)
     )
       issues.add('cut-ownership:' + id);
     const checked = review(cut);
