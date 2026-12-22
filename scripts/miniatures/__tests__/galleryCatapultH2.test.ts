@@ -1,9 +1,15 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import {
+  describeWithModels,
+  itWithModels,
+} from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   applyFrame,
   invertFrame,
@@ -12,12 +18,14 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
+import type { ICatapultCandidate } from '../gallery/catapultCarrier';
+
 import { prepareCatapultH2 } from '../gallery/catapultH2';
 import { detailComparison } from '../gallery/registration';
 import { readGalleryRoster } from '../gallery/rosters';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { vertices } from './catapult.test-support';
+import { expectDrumOnly, HIP_DRUMS, vertices } from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -222,3 +230,34 @@ itWithModels(
   },
   60000,
 );
+
+describeWithModels('H2 damage', () => {
+  let result: ICatapultCandidate;
+  beforeAll(async () => {
+    result = await prepareCatapultH2(asset, id);
+  }, 90000);
+
+  // Damage rules leave the intact print as it was.
+  it.each([
+    [
+      'studio',
+      '50fe459492be7a08ffb50578ae49a84f5c5767a6fdac3f97eb10422429703684',
+    ],
+    [
+      'board',
+      '262066aee263cb1fae631c493911fbf98bb3db742d03e87bc6052b2eb4c4cc86',
+    ],
+  ] as const)('keeps the intact %s print unchanged', (level, digest) => {
+    expect(surfaceDigest(result.levels[level].stock.surfaces)).toBe(digest);
+  });
+
+  it.each(LEVELS)(
+    'leaves only the hip drum on the side of a lost leg on %s',
+    (level) =>
+      expectDrumOnly(
+        result.levels[level],
+        HIP_DRUMS['catapult-cplt-h2'][level],
+      ),
+    60000,
+  );
+});

@@ -23,6 +23,8 @@ import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
+  expectDrumOnly,
+  HIP_DRUMS,
   expectWholeHipTops,
   printedHipTops,
   vertices,
@@ -203,8 +205,20 @@ describeWithModels('K5 artist carrier', () => {
 
   it.each(LEVELS)(
     'keeps the hip tops whole when a side torso or an arm is lost on %s',
-    (level) => expectWholeHipTops(result.levels[level], 3),
+    // The second left top stands on the thigh casting, so it goes with it.
+    (level) =>
+      expectWholeHipTops(result.levels[level], 3, { [S.LEFT_THIGH]: 1 }),
     240000,
+  );
+
+  it.each(LEVELS)(
+    'leaves only the hip drum on the side of a lost leg on %s',
+    (level) =>
+      expectDrumOnly(
+        result.levels[level],
+        HIP_DRUMS['catapult-cplt-k5'][level],
+      ),
+    60000,
   );
 
   it.each(LEVELS)(

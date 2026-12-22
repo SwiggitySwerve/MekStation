@@ -1,16 +1,24 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  HEEL_INSET,
+  SectionCutMode,
+  type ISectionCut,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import {
   bindCatapultSockets,
   catapultSeat,
+  keepHipDrums,
   prepareCatapultCarrier,
   type ICatapultSocket,
   type ICatapultCarrier,
 } from '../gallery/catapultCarrier';
+import { box, surface } from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -129,4 +137,60 @@ it('rejects an unrelated print even when handed its matching catalog digests', a
   await expect(
     prepareCatapultCarrier(spec, asset, id, 'not-read'),
   ).rejects.toThrow(/identity/i);
+});
+
+describe('keeping only the hip drum of a lost leg', () => {
+  // A pelvis, then a drum on each side with a casting and a foot under it.
+  const legs = surface(
+    G.Lower,
+    box([-1, 1], [-1, 1], [6, 10]),
+    ...[-1, 1].flatMap((sign) => {
+      const x = (a: number, b: number): [number, number] =>
+        sign < 0 ? [-b, -a] : [a, b];
+      return [
+        box(x(3, 5), [-1, 1], [6, 10]),
+        box(x(6, 7), [-1, 1], [2, 10]),
+        box(x(3, 5), [-1, 1], [0, 4]),
+      ];
+    }),
+  );
+  const thigh = (section: S, x: [number, number]): ISectionCut => ({
+    section,
+    group: G.Lower,
+    mode: SectionCutMode.REMOVE_SHELLS,
+    plane: { point: [0, 0, 1], normal: [0, 0, -1] },
+    bounds: { lo: [x[0], -5, 0], hi: [x[1], 5, 12] },
+  });
+  const cuts = (reach: number) => [
+    thigh(S.LEFT_THIGH, [-reach, 0]),
+    thigh(S.RIGHT_THIGH, [0, reach]),
+  ];
+
+  it('places a cut that takes every casting but the drum', () => {
+    const placed = keepHipDrums([legs], [legs], cuts(20));
+    for (const cut of placed) {
+      expect(cut.mode).toBe(SectionCutMode.REMOVE_SHELLS);
+      // Above the taller casting's middle (6), below the drum's (8).
+      expect(cut.plane.point[2]).toBeGreaterThan(6);
+      expect(cut.plane.point[2]).toBeLessThan(8);
+    }
+  });
+
+  it('keeps a low pelvis whose middle lies just inside a thigh cut', () => {
+    // As on the K prints: it hangs below the plane, a little right of centre.
+    const body = [legs, surface(G.Lower, box([-1, 1.6], [2, 3], [3, 10]))];
+    expect(() => keepHipDrums(body, body, cuts(20))).not.toThrow();
+  });
+
+  it('refuses a casting that a moved top welds to the drum', () => {
+    // It joins the right drum to its casting, so the pair would stay or go.
+    const welded = surface(G.Lower, box([5, 6], [-1, 1], [6, 10]));
+    expect(() => keepHipDrums([legs], [legs, welded], cuts(20))).toThrow(
+      /hip drum right-thigh/,
+    );
+  });
+
+  it('refuses a casting that the cut bounds would leave behind', () => {
+    expect(() => keepHipDrums([legs], [legs], cuts(5.5))).toThrow(/hip drum/);
+  });
 });

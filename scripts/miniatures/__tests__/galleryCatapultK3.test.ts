@@ -13,6 +13,8 @@ import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
+  expectDrumOnly,
+  HIP_DRUMS,
   expectWholeHipTops,
   printedHipTops,
   vertices,
@@ -149,7 +151,15 @@ describeWithModels('K3 artist carrier', () => {
 
   it('keeps the K3 hip tops whole when a side torso or an arm is lost', () => {
     // Board simplification leaves the right hip top in one more piece.
-    expectWholeHipTops(candidate.levels.studio, 4);
-    expectWholeHipTops(candidate.levels.board, 5);
+    // Two right tops stand on a thigh casting and go with it.
+    const leaving = { [S.RIGHT_THIGH]: 2 };
+    expectWholeHipTops(candidate.levels.studio, 4, leaving);
+    expectWholeHipTops(candidate.levels.board, 5, leaving);
+  }, 240000);
+
+  it('leaves only the hip drum on the side of a lost K3 leg', () => {
+    const { levels } = candidate;
+    for (const level of ['studio', 'board'] as const)
+      expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k3'][level]);
   }, 240000);
 });

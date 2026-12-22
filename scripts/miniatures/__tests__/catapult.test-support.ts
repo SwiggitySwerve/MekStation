@@ -273,31 +273,66 @@ export function expectWholeHipTops(
     }).toEqual({ lost, open: 0, loose: [] });
   }
 
-  // The lost leg still goes, and takes the same lower geometry as before.
-  const lower = (surfaces: Surfaces) =>
-    drawnTriangles(surfaces.filter((s) => s.group === G.Lower)).map(
-      (t) => t.shape,
-    );
-  const gone = (from: Surfaces, kept: Surfaces) => {
-    const stays = new Set(lower(kept));
-    return lower(from)
-      .filter((shape) => !stays.has(shape))
-      .sort();
-  };
+  // A lost leg takes only the tops that stand on a casting it takes.
   for (const thigh of [S.LEFT_THIGH, S.RIGHT_THIGH]) {
-    const { surfaces, cuts } = damage(level, [thigh]);
-    const print = segmentBodySurfaces(
-      level.original,
-      sectionSubtree(thigh, level.table.configuration),
-      cuts,
-    ).surfaces;
-    const removed = gone(level.original, print);
-    expect(removed.length).toBeGreaterThan(0);
-    const legs = gone(level.body, surfaces);
-    expect(legs.filter((shape) => !topShapes.has(shape))).toEqual(removed);
+    const { surfaces } = damage(level, [thigh]);
     expect({ thigh, tops: missing(surfaces).length }).toEqual({
       thigh,
       tops: leaving[thigh] ?? 0,
     });
+  }
+}
+
+/** Triangles in each print's two hip drums, left then right, measured from
+ * the original print; no other casting on that side has as many. The rule that
+ * picks the drum takes the side casting that reaches the waist and hangs down
+ * the least, so a thin plate lying on the waist would be taken instead. These
+ * counts catch that on these four prints only. */
+export const HIP_DRUMS = {
+  'catapult-cplt-h2': { studio: [856, 868], board: [218, 204] },
+  'catapult-cplt-k2': { studio: [1287, 1284], board: [404, 433] },
+  'catapult-cplt-k3': { studio: [1403, 1397], board: [424, 430] },
+  'catapult-cplt-k5': { studio: [1016, 1018], board: [320, 334] },
+} as const;
+
+/** Losing a leg leaves the hip drum on that side, and nothing else. */
+export function expectDrumOnly(
+  level: ILevel,
+  drums: readonly [number, number],
+): void {
+  const waist = groupBounds(level.original, G.Lower).hi[2];
+  const print = stripMesh(level.original, G.Lower);
+  const pelvis = print.shells.filter((s) => s.lo[0] <= 0 && s.hi[0] >= 0);
+  for (const [sign, thigh, triangles] of [
+    [-1, S.LEFT_THIGH, drums[0]],
+    [1, S.RIGHT_THIGH, drums[1]],
+  ] as const) {
+    const onSide = (s: IStripMesh['shells'][number]) =>
+      sign * s.lo[0] > 0 && sign * s.hi[0] > 0;
+    const pinned = print.shells.filter(
+      (s) => onSide(s) && s.triangles.length === triangles,
+    );
+    expect(pinned).toHaveLength(1);
+    const [drum] = pinned;
+    expect(drum.hi[2]).toBe(waist);
+    const lost = stripMesh(damage(level, [thigh]).surfaces, G.Lower);
+    const left = lost.shells.filter(onSide);
+    expect({ thigh, shells: left.map((s) => s.lo[2] >= drum.lo[2]) }).toEqual({
+      thigh,
+      shells: [true],
+    });
+    const points = vertices(lost);
+    const whole = (s: IStripMesh['shells'][number]) =>
+      [...vertices(print, s.triangles)].every((p) => points.has(p));
+    // Of this side's castings, only the drum is still there.
+    expect({
+      thigh,
+      stays: print.shells.filter((s) => onSide(s) && whole(s)).map((s) => s.id),
+    }).toEqual({ thigh, stays: [drum.id] });
+    const otherSide = print.shells.filter(
+      (s) => sign * s.lo[0] < 0 && sign * s.hi[0] < 0,
+    );
+    for (const shell of [...pelvis, ...otherSide])
+      expect(whole(shell)).toBe(true);
   }
 }

@@ -30,6 +30,8 @@ import { candidateLibrary, stockPieceHardware } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import {
+  expectDrumOnly,
+  HIP_DRUMS,
   expectWholeHipTops,
   printedHipTops,
   vertices,
@@ -292,6 +294,13 @@ describeWithModels('K2 artist carrier', () => {
 
   it('keeps the K2 hip tops whole when a side torso or an arm is lost', () => {
     for (const level of ['studio', 'board'] as const)
-      expectWholeHipTops(result.levels[level], 3);
+      // The rear right top stands on a thigh casting.
+      expectWholeHipTops(result.levels[level], 3, { [S.RIGHT_THIGH]: 1 });
+  }, 240000);
+
+  it('leaves only the hip drum on the side of a lost K2 leg', () => {
+    const { levels } = result;
+    for (const level of ['studio', 'board'] as const)
+      expectDrumOnly(levels[level], HIP_DRUMS['catapult-cplt-k2'][level]);
   }, 240000);
 });

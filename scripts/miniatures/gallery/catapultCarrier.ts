@@ -17,6 +17,7 @@ import {
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   applyFrame,
   frameErrors,
@@ -48,6 +49,7 @@ import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { readRecipes } from '../recipes';
 import { barrelFaces, firstHit, type IBarrelAxis } from './barrelAxis';
 import { galleryCutPlan } from './cuts';
+import { selectsExactly } from './cutsShell';
 import { handOverHipTops } from './hipTops';
 import { galleryDir, inspectPrint, readGalleryLevel } from './inputs';
 import { readGalleryRoster, rosterStatus } from './rosters';
@@ -181,6 +183,79 @@ export function kSeriesSockets(input: {
       style: 'machine-gun.s1',
     },
   ];
+}
+
+/** Losing a leg leaves its hip drum and takes every other casting on that
+ * side. The drum is the print's side casting that reaches the waist and hangs
+ * down the least. That fits these prints; a thin plate on the waist would be
+ * taken for it, so the tests pin each drum. Read the finished body: a hip top
+ * that joined a casting raises it. The plane's height is only a proposal,
+ * midway between the mean corner heights of the drum and of the highest
+ * casting to go; the app's own selector must then take exactly those
+ * castings, and every other casting the print has on that side must be among
+ * them. */
+export function keepHipDrums(
+  print: readonly IMiniatureSurface[],
+  body: readonly IMiniatureSurface[],
+  cuts: readonly ISectionCut[],
+): ISectionCut[] {
+  const source = stripMesh(print, G.Lower),
+    legs = stripMesh(body, G.Lower);
+  const waist = Math.max(...source.shells.map((s) => s.hi[2]));
+  type Shell = IStripMesh['shells'][number];
+  const corners = (mesh: IStripMesh, shell: Shell) =>
+    shell.triangles.flatMap((t) =>
+      [0, 1, 2].map((i) => {
+        const v = 3 * mesh.indices[3 * t + i];
+        return mesh.positions.subarray(v, v + 3);
+      }),
+    );
+  const at = (point: Float32Array) => pointKey(point[0], point[1], point[2]);
+  const height = (shell: Shell) => {
+    const points = corners(legs, shell);
+    return points.reduce((sum, p) => sum + p[2], 0) / points.length;
+  };
+  return cuts.map((cut): ISectionCut => {
+    const { section, group, bounds } = cut;
+    const sign =
+      section === S.LEFT_THIGH ? -1 : section === S.RIGHT_THIGH ? 1 : 0;
+    if (!sign) return cut;
+    const onSide = (s: Shell) => sign * s.lo[0] > 0 && sign * s.hi[0] > 0;
+    const [drum] = source.shells
+      .filter((s) => onSide(s) && s.hi[2] === waist)
+      .sort((a, b) => b.lo[2] - a.lo[2]);
+    const mark = drum && at(corners(source, drum)[0]);
+    const kept = legs.shells.find((s) =>
+      corners(legs, s).some((p) => at(p) === mark),
+    );
+    const going = legs.shells.filter((s) => onSide(s) && s !== kept);
+    const unclear = () => Error('Catapult unclear hip drum ' + section);
+    if (!kept || !going.length || !bounds) throw unclear();
+    // The pelvis can hang below that plane inside the box. Pull the box's
+    // inner face out to the castings that go. The box never grows, so a
+    // casting outside it still fails the check.
+    const lo: [number, number, number] = [...bounds.lo],
+      hi: [number, number, number] = [...bounds.hi];
+    if (sign > 0)
+      lo[0] = Math.max(lo[0], Math.min(...going.map((s) => s.lo[0])));
+    else hi[0] = Math.min(hi[0], Math.max(...going.map((s) => s.hi[0])));
+    const z = (height(kept) + Math.max(...going.map(height))) / 2;
+    const placed: ISectionCut = {
+      section,
+      group,
+      mode: SectionCutMode.REMOVE_SHELLS,
+      bounds: { lo, hi },
+      plane: { point: [0, 0, z], normal: [0, 0, -1] },
+    };
+    if (!selectsExactly(body, legs, placed, going)) throw unclear();
+    // A moved top can weld a casting to the drum, which would then stay.
+    const gone = new Set(going.flatMap((s) => corners(legs, s)).map(at));
+    const stays = (s: Shell) =>
+      !corners(source, s).every((p) => gone.has(at(p)));
+    if (source.shells.some((s) => s !== drum && onSide(s) && stays(s)))
+      throw unclear();
+    return placed;
+  });
 }
 
 /** Match equal styles by occurrence in canonical loadout order. A support
@@ -426,12 +501,14 @@ function prepareLevel(
   const { configuration, sections } = geometry;
   const cuts = galleryCutPlan(stripped, geometry).refined;
   const planned = spec.adjustCuts?.(mesh, cuts, sockets, level) ?? cuts;
+  // A lost leg leaves its hip drum, on every Catapult print. The hip rules
+  // are checked on those cuts, the ones that ship.
   const { body, cuts: sectionCuts } = handOverHipTops(
     spec.id,
     level,
     stripped,
     planned,
-    () => planned,
+    (handed) => keepHipDrums(stripped, handed, planned),
   );
   const table: GalleryTable = {
     version: 1,
