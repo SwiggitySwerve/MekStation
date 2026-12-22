@@ -13,6 +13,7 @@ import { locustHipCuts } from './locustHipCuts';
 import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
+import { orionCuts } from './orionCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
 import { waistTrimCuts } from './waistTrimCuts';
@@ -49,6 +50,7 @@ export function finalizeLimbCuts(
     atlasDishCuts,
     warhammerShoulderCuts,
     waistTrimCuts,
+    orionCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };

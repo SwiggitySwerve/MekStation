@@ -17,6 +17,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { crosses } from '../mounts/checks';
 import { selectedShells, selectsExactly } from './cutsShell';
 import { moveShells } from './moveShells';
+import { orionHipBlocks } from './orionHipBlocks';
 import { envelope } from './repairArm';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import {
@@ -128,7 +129,8 @@ export function legDetail(
   );
   const selected =
     thigh.mode === Mode.REMOVE_SHELLS
-      ? waistCaps(body, upper, parts, thigh)
+      ? (orionHipBlocks(modelId, body, upper, parts, thigh) ??
+        waistCaps(body, upper, parts, thigh))
       : shin && kneeInserts(body, parts, thigh, shin);
   if (!selected?.length) return;
   const bounds = envelope(selected);
