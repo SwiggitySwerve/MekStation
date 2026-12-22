@@ -273,10 +273,10 @@ describeWithModels(
                 .find((m) => m.name === GUN_MOUNT)
                 ?.mesh(level);
               expect(armed).toBeDefined();
-              expect(
-                segmentBodySurfaces(armed!, [cut.section], [cut])
-                  .removedTriangles,
-              ).toBeGreaterThan(0);
+              const taken = segmentBodySurfaces(armed!, [cut.section], [cut]);
+              expect(taken.removedTriangles).toBeGreaterThan(0);
+              expect(triCount(taken.surfaces)).toBeGreaterThan(0);
+              expect(taken.capTriangles).toBe(0);
               continue;
             }
             expect(afterTris).toBeGreaterThan(0);

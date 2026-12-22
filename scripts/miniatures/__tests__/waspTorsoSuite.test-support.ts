@@ -1,8 +1,9 @@
 /**
  * Side-torso loss on every released model of the Wasp body: the original print
  * and each weapon mount built on it, cut with the runtime's own segmentation at
- * both levels of detail. PR Checks reads the meshes in `PR_MESHES`; Nightly
- * Validation reads the rest, because together they take minutes.
+ * both levels of detail. PR Checks reads the meshes in `PR_MESHES`, because
+ * all of them take minutes. Nightly Validation reads the rest, and it has no
+ * schedule: dispatch it for a change to the Wasp's mounts or its cuts.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  *   Requirement: Corrected damage cuts on reviewed bodies
@@ -76,9 +77,9 @@ const CHEST_GUNS: Record<string, Record<MountLevel, [number, number]>> = {
 };
 /** The Wasp 1L: its launcher is in the leg. */
 const NO_CHEST_GUN = `${MOUNT}srm`;
-/** The models that lose every combination of sections: the print, and one
- * of the two mounts with guns on both sides. The others lose each side torso
- * alone. */
+/** The models that take every loss in `TORSO_LOSSES` with a side torso in it:
+ * the print, and one of the two mounts with guns on both sides. The others lose
+ * each side torso alone. */
 const EVERY_LOSS = [PRINT, `${MOUNT}wsp-1w`];
 
 interface IIntactWasp extends IIntactBody {

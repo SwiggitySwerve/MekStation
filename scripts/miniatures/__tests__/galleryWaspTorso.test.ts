@@ -1,6 +1,7 @@
 /**
  * Side-torso loss on the released Wasps that `mountWaspTorso.test.ts` leaves
- * out. The `gallery` name makes this a Nightly test.
+ * out. The `gallery` name leaves this to Nightly Validation, which runs only
+ * when it is dispatched.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  *   Requirement: Corrected damage cuts on reviewed bodies
