@@ -561,7 +561,7 @@ export async function measureLevel(
   // fitted against a face the artist did not sculpt. The stock, custom and
   // damaged assemblies, the sheet and the recorded hash use the closed body.
   // The probe, custom, stock and section checks above ran on the open one;
-  // galleryOrionFlankFaces.test.ts repeats all but the probe on the closed
+  // galleryOrionFlankFaces.test.ts repeats them all on the closed
   // body. Every other model gets back the array it gave.
   const closed = closeOrionFlanks(asset.id, surfaces, table.sectionCuts ?? []);
   const base = { ...source, bodySurfaces: closed, table };

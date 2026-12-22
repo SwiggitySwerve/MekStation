@@ -6,12 +6,16 @@ import {
   TABLETOP_DEPTH,
 } from '@/components/gameplay/HexMapDisplay/projection';
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
-import { type ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  HardpointFacing,
+  type ISectionCut,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   omittedSectionsForLocations,
   SectionId as S,
@@ -34,6 +38,7 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
 import { measureStock } from '../gallery/measureStock';
 import { closeOrionFlanks } from '../gallery/orionFlankFaces';
+import { exerciseLoadout } from '../gallery/refine';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
@@ -284,6 +289,12 @@ function box(surface: IMiniatureSurface) {
 itWithModels(
   'closes both Orion flank windows after the seats are fitted',
   async () => {
+    // The measurement probes every location on the open body only. A face
+    // that blocks a rear mount would show only in that probe.
+    const { configuration, rearLocations } = (await load()).print.geometry;
+    const probe = exerciseLoadout(configuration, rearLocations);
+    const probed: string[][] = [],
+      recorded: (readonly string[])[] = [];
     for (const name of LEVELS) {
       const { surfaces, record, open, faces, cuts } = await level(name);
       expect(faces).toHaveLength(2);
@@ -303,6 +314,24 @@ itWithModels(
         ...stock.map((row) => row.roster.loadout),
       ])
         expect(verifier.checkLoadout(loadout)).toEqual([]);
+      const rear = assembleCustomMount({
+        assetId: id,
+        level: name,
+        bodySurfaces: surfaces,
+        table: record.table,
+        loadout: probe,
+      }).placements.filter((p) =>
+        record.table.hardpoints.some(
+          (s) => s.id === p.hardpointId && s.facing === HardpointFacing.REAR,
+        ),
+      );
+      expect(rear.map((p) => p.hardpointId).sort()).toEqual([
+        'ct-rear',
+        'lt-rear',
+        'rt-rear',
+      ]);
+      probed.push(verifier.checkLoadout(probe));
+      recorded.push(record.probeIssues);
       const closed = closeOrionFlanks(id, open, cuts);
       expect(surfaceDigest(closed)).toBe(surfaceDigest(surfaces));
       expect(record.surfaceHash).toBe(surfaceDigest(surfaces));
@@ -310,6 +339,8 @@ itWithModels(
       // The variant pods are verified against this closed body.
       expect(verifier.checkSections()).toEqual([]);
     }
+    // Compared after the loop, so a failure reports both levels.
+    expect(probed).toEqual(recorded);
   },
   600000,
 );
