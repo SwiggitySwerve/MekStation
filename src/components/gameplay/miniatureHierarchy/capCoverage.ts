@@ -18,7 +18,7 @@ interface IRun {
   readonly cap: boolean;
   /** Copies that run this way, beyond those that run back. */
   readonly copies: number;
-  /** The other side has the same edge between the same two points. */
+  /** The other side has the same edge, equally often. */
   readonly matched: boolean;
 }
 
@@ -89,7 +89,7 @@ export function uncappedLength(
     [...edges].map(([key, [[a, b], copies]]): IRun => {
       const [from, to] = [uv(a), uv(b)];
       const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const matched = (side ? wanted : border).has(key);
+      const matched = (side ? wanted : border).get(key)?.[1] === copies;
       return { from, to, length, cap: side === 1, copies, matched };
     }),
   );

@@ -19,6 +19,7 @@ const points: readonly Uv2[] = [
   [2 + 2 ** -20, 2 ** -20],
   [2, 0.001],
   [2, 4],
+  [0, -4],
 ];
 const uv = (n: number) => points[n];
 type Edge = readonly [number, number];
@@ -85,6 +86,21 @@ it('ignores outline that doubles back on itself', () => {
     [6, 0],
   ];
   expect(uncappedLength([...square, ...spur], filled, uv)).toBe(0);
+});
+
+it('counts an edge that both sides have, but not equally often', () => {
+  // Two skins run along the bottom and one returns in two pieces. The cap
+  // fills one of the two and the return, so the bottom edge stays open.
+  const upper = ring(0, 1, 2);
+  const lower = ring(1, 8, 0, 12);
+  const cap = [
+    [0, 1, 2],
+    [1, 8, 12],
+    [8, 0, 12],
+  ] as const;
+  expect(uncappedLength([...upper, ...lower], cap, uv)).toBe(0);
+  const outline = [...upper, ...upper, ...lower];
+  expect(uncappedLength(outline, cap, uv)).toBeCloseTo(4);
 });
 
 it('counts the part of an edge that a smaller cap leaves open', () => {

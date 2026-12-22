@@ -94,15 +94,20 @@ const sameWay = (a: IRim, b: IRim): boolean =>
  * into pieces that still meet it, or shorten the rim of a hole that was
  * already there; neither opens a gap. So faces are counted along each stretch
  * of a new rim, those running back against those running with it, and only
- * more open faces than before make a gap. Returns each gap by its two ends. */
-export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
+ * more open faces than before make a gap. Returns the open length of each gap
+ * by the two ends of its rim: another skin can close part of a rim. */
+export function gapLengths(
+  before: Mesh,
+  mesh: Mesh,
+  group: G,
+): Map<string, number> {
   const [old, now] = [rims(before, group), rims(mesh, group)];
   const kept = (rim: IRim, other?: IRim) =>
     other && sameWay(other, rim) && other.surplus >= rim.surplus;
   const lost = [...old].flatMap(([key, rim]) =>
     kept(rim, now.get(key)) ? [] : [rim],
   );
-  const gaps: string[] = [];
+  const gaps = new Map<string, number>();
   for (const [key, rim] of now) {
     const { from, to } = rim;
     const along = minus(to, from);
@@ -142,15 +147,25 @@ export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
       .concat(0, length)
       .filter((x) => x >= 0 && x <= length)
       .sort((a, b) => a - b);
-    let bare = 0;
-    for (let i = 1; i < stops.length && bare <= 0.004; i++) {
+    let [bare, open] = [0, 0];
+    // One step past the last stop, to finish a stretch that is open there.
+    for (let i = 1; i <= stops.length; i++) {
       const middle = (stops[i - 1] + stops[i]) / 2;
-      const opened = openAt(has, middle) > Math.max(0, openAt(had, middle));
-      bare = opened ? bare + stops[i] - stops[i - 1] : 0;
+      if (openAt(has, middle) > Math.max(0, openAt(had, middle)))
+        bare += stops[i] - stops[i - 1];
+      else {
+        if (bare > 0.004) open += bare;
+        bare = 0;
+      }
     }
-    if (bare > 0.004) gaps.push(key);
+    if (open) gaps.set(key, open);
   }
   return gaps;
+}
+
+/** The rims of `gapLengths`, each by its two ends. */
+export function newGaps(before: Mesh, mesh: Mesh, group: G): string[] {
+  return [...gapLengths(before, mesh, group).keys()];
 }
 
 /** Triangles of the cockpit glass around the head. A released model has its

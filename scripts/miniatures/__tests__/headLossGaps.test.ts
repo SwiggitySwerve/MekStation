@@ -9,7 +9,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { newGaps } from './headLoss.test-support';
+import { gapLengths, newGaps } from './headLoss.test-support';
 
 type P = readonly [number, number, number];
 const A: P = [0, 0, 0];
@@ -84,6 +84,25 @@ it('finds every rim of a lone triangle, whatever its slope', () => {
 it('finds an unchanged rim whose differently divided return is gone', () => {
   const before = mesh(skin(1), ...split);
   expect(onAxis(newGaps(before, mesh(skin(1)), G.Upper))).toHaveLength(1);
+});
+
+it('measures only the open part of a rim', () => {
+  const half = gapLengths([], mesh(skin(1), split[1]), G.Upper);
+  const [gap] = onAxis([...half.keys()]);
+  expect(half.get(gap)).toBeCloseTo(1);
+  const both = gapLengths([], mesh(skin(1)), G.Upper);
+  expect(both.get(gap)).toBeCloseTo(2);
+});
+
+it('adds up the open parts of one rim', () => {
+  const inner: readonly [P, P, P] = [
+    [1.5, 0, 0],
+    [0.5, 0, 0],
+    [1, 0, 1],
+  ];
+  const ends = gapLengths([], mesh(skin(1), inner), G.Upper);
+  const [gap] = onAxis([...ends.keys()]);
+  expect(ends.get(gap)).toBeCloseTo(1);
 });
 
 it('accepts two skins that are each closed in two pieces', () => {
