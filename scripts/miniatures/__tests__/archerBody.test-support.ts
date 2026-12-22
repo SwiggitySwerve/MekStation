@@ -3,6 +3,8 @@
  * A test that loads it mocks EquipmentFileReader itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { type MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
@@ -12,7 +14,7 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
-export const archerId = (code: string) => 'archer-arc-' + code;
+export const archerId = (code: string): string => 'archer-arc-' + code;
 export const ARCHER = archerId('2r');
 /** Every variant checked on the Archer body. */
 export const ARCHER_VARIANTS = [
@@ -21,15 +23,25 @@ export const ARCHER_VARIANTS = [
 ].map(archerId);
 
 const print = galleryPrintFixture(ARCHER);
-async function prepare() {
+type ArcherRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
+type ArcherLevel = ArcherRecord['levels'][MountLevel];
+
+interface ILoadedArcher {
+  readonly record: ArcherRecord;
+  readonly body: readonly IMiniatureSurface[];
+  readonly info: ArcherLevel;
+  readonly table: ArcherLevel['table'];
+}
+
+async function prepare(): Promise<ArcherRecord> {
   const { job, recipes, directory } = exactGalleryPrint(ARCHER);
   const { record } = await prepareBody(job, recipes, directory, false);
   return record;
 }
-let cached: ReturnType<typeof prepare> | undefined;
+let cached: Promise<ArcherRecord> | undefined;
 
 /** The prepared record with the body and table it was made from. */
-export async function loadArcher(level: MountLevel) {
+export async function loadArcher(level: MountLevel): Promise<ILoadedArcher> {
   const record = await (cached ??= prepare());
   const body = (await print())[level].strip.surfaces;
   const info = record.levels[level];

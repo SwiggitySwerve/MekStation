@@ -9,7 +9,6 @@
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatFit, Loadout } from './refine';
@@ -17,7 +16,7 @@ import type { ISupportVerifier } from './refineSupport';
 import type { ISeatSample } from './seatProjection';
 
 import { mentions, movableSeats, noNewIssues, trySeat } from './refine';
-import { seatContact } from './seats';
+import { galleryFacings, seatContact } from './seats';
 
 /** Half width and depth below the bore of a small laser module, in seat
  * units, and how far the breech is let into the armor, in model units. */
@@ -41,19 +40,15 @@ const PAIR: Loadout = ['ER Small Laser', 'Small Pulse Laser'].map(
 export function fitArcherHeadRearSeat(
   fit: ISeatFit,
   rows: readonly Loadout[],
+  rearLocations: readonly L[] | undefined,
   verifier: ISupportVerifier,
   samples: (seat: ISeatHardpoint, fine?: boolean) => readonly ISeatSample[],
 ): ISeatFit {
   const { table } = fit;
   if (table.chassisId !== 'archer-primitive') return fit;
-  // Ask the loadouts, so that a table which lost the wanted seat does not
-  // pass as one that never needed it.
-  const wanted = rows.some((row) =>
-    row.some(
-      (m) => m.location === L.HEAD && m.isRearMounted && !!weaponModuleStyle(m),
-    ),
-  );
-  if (!wanted) return fit;
+  // Ask the recorded rear mounts, so that a table which lost the wanted seat
+  // does not pass as one that never needed it.
+  if (!galleryFacings(L.HEAD, rearLocations).includes(true)) return fit;
   const seat = movableSeats(table).find((s) => s.id === 'hd-rear');
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');

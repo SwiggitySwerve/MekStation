@@ -505,6 +505,7 @@ export async function measureLevel(
     fitArcherHeadRearSeat(
       fitArcherSecondarySeat(fit, rows, verifier, samples),
       rows,
+      rearLocations,
       verifier,
       samples,
     ),
