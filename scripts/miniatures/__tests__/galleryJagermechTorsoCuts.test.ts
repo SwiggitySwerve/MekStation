@@ -133,6 +133,25 @@ const FACE = {
   studio: { [S.LEFT_TORSO]: 6.199, [S.RIGHT_TORSO]: 6.387 },
 };
 
+/** The side torso cuts as they were measured: no height limit, and the studio
+ * left plane outside the fin. */
+function unfitted(
+  cuts: readonly ISectionCut[],
+  level: (typeof LEVELS)[number],
+): readonly ISectionCut[] {
+  return cuts.map((cut) => {
+    if (cut.section !== S.LEFT_TORSO && cut.section !== S.RIGHT_TORSO)
+      return cut;
+    const { bounds: _bounds, clipBounds: _clip, plane, ...rest } = cut;
+    const [x, y, z] = plane.point;
+    const moved = level === 'studio' && cut.section === S.LEFT_TORSO;
+    return {
+      ...rest,
+      plane: { ...plane, point: [moved ? -6.261431884765625 : x, y, z] },
+    };
+  });
+}
+
 function lose(
   body: readonly IMiniatureSurface[],
   section: S,
@@ -182,10 +201,14 @@ for (const level of LEVELS) {
   }
 
   itWithModels(
-    'leaves other bodies their own cuts on ' + level,
+    'refits the JagerMech cuts only on ' + level,
     async () => {
       const { body, cuts } = await load(level);
-      expect(jagermechTorsoCuts('atlas-r3', body, cuts)).toBe(cuts);
+      const original = unfitted(cuts, level);
+      expect(
+        jagermechTorsoCuts('jagermech-rangefinder', body, original),
+      ).toEqual(cuts);
+      expect(jagermechTorsoCuts('atlas-r3', body, original)).toBe(original);
     },
     600000,
   );
