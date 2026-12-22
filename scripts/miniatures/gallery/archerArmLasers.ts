@@ -25,6 +25,7 @@ import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
 import { trimProtrusion } from '../mounts/trim';
 import { isTrimError, TrimBoxFrame } from '../mounts/trimTypes';
+import { capArcherArms, type IArcherLug } from './archerArmCaps';
 import { batteryArms, confirmedArmStrips } from './armBatteryProof';
 import { boreProbe, roundRing, type Face } from './barrelAxis';
 import { mirroredBarrelAxesAgree } from './barrels';
@@ -225,13 +226,16 @@ function observe(
   return { axis, cut, rim };
 }
 
-function stripArms(strip: IStripResult): IStripResult | undefined {
+function stripArms(
+  strip: IStripResult,
+): { strip: IStripResult; lugs: readonly IArcherLug[] } | undefined {
   const { height } = galleryBounds(strip.surfaces);
   const mesh = stripMesh(strip.surfaces, G.Upper),
     graph = wellGraph(mesh),
     panels = plates(graph, 1, height);
   const edits = new StripEdits(mesh),
-    roots: IRemoval[] = [];
+    roots: IRemoval[] = [],
+    lugs: IArcherLug[] = [];
   for (const location of batteryArms) {
     const gun = observe(
       graph,
@@ -255,6 +259,7 @@ function stripArms(strip: IStripResult): IStripResult | undefined {
         !edits.trim(result)
       )
         return;
+      lugs.push({ location, ...cut.plane, width });
       roots.push({
         location,
         rear: false,
@@ -275,7 +280,7 @@ function stripArms(strip: IStripResult): IStripResult | undefined {
   if (!mirroredBarrelAxesAgree(roots[0].axis!, roots[1].axis!)) return;
   const surfaces = edits.apply(strip.surfaces);
   if (stripMesh(surfaces, G.Upper).shells.length !== mesh.shells.length) return;
-  return {
+  const stripped = {
     ...strip,
     surfaces,
     removals: [...strip.removals, ...roots],
@@ -283,6 +288,7 @@ function stripArms(strip: IStripResult): IStripResult | undefined {
       (w) => !batteryArms.some((a) => w === missing(a)),
     ),
   };
+  return { strip: stripped, lugs };
 }
 
 export function pairedArcherArmLasers(
@@ -306,9 +312,17 @@ export function pairedArcherArmLasers(
     )
       return;
   }
-  const high = stripArms(base.high),
-    low = high && stripArms(base.low);
-  if (!high || !low || !confirmedArmStrips(high, low, [1, 1])) return;
+  const studio = stripArms(base.high),
+    board = studio && stripArms(base.low);
+  if (
+    !studio ||
+    !board ||
+    !confirmedArmStrips(studio.strip, board.strip, [1, 1])
+  )
+    return;
+  const high = capArcherArms(studio.strip, studio.lugs),
+    low = high && capArcherArms(board.strip, board.lugs);
+  if (!high || !low) return;
   // The two sleeves set this print's full width. Keep the old section
   // planes so removing them cannot move a shoulder or a neighboring seat.
   return {
