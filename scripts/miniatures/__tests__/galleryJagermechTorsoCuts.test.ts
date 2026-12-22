@@ -5,59 +5,18 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import {
-  sectionSubtree,
-  SectionId as S,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { jagermechTorsoCuts } from '../gallery/jagermechTorsoCuts';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { loadJagermech, lose } from './jagermechBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-const id = 'jagermech-jm6-s';
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [id]);
-  const roster = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return { print, record };
-}
-let pending: ReturnType<typeof read> | undefined;
-
-async function load(level: (typeof LEVELS)[number]) {
-  const { print, record } = await (pending ??= read());
-  expect(record.modelId).toBe('jagermech-rangefinder');
-  const body = print[level].strip.surfaces;
-  const info = record.levels[level];
-  expect(surfaceDigest(body)).toBe(info.surfaceHash);
-  return {
-    original: print[level].original,
-    body,
-    cuts: info.table.sectionCuts!,
-  };
-}
 
 /** A loose piece is a welded upper-body shell under one square model unit.
  * The smallest separate piece of the artist print has 16.7. */
@@ -152,18 +111,6 @@ function unfitted(
   });
 }
 
-function lose(
-  body: readonly IMiniatureSurface[],
-  section: S,
-  cuts: readonly ISectionCut[],
-) {
-  const lost = sectionSubtree(section, C.BIPED);
-  return {
-    after: segmentBodySurfaces(body, lost, cuts).surfaces,
-    own: cuts.filter((c) => lost.includes(c.section)),
-  };
-}
-
 for (const level of LEVELS) {
   for (const [section, sign] of [
     [S.LEFT_TORSO, -1],
@@ -172,7 +119,7 @@ for (const level of LEVELS) {
     itWithModels(
       'leaves no loose JagerMech piece after ' + section + ' on ' + level,
       async () => {
-        const { original, body, cuts } = await load(level);
+        const { original, body, cuts } = await loadJagermech(level);
         if (original) expect(loose(original)).toEqual([]);
         expect(loose(body)).toEqual([]);
         const { after, own } = lose(body, section, cuts);
@@ -186,7 +133,7 @@ for (const level of LEVELS) {
     itWithModels(
       'keeps the JagerMech antenna after ' + section + ' on ' + level,
       async () => {
-        const { body, cuts } = await load(level);
+        const { body, cuts } = await loadJagermech(level);
         const whole = antenna(body);
         // Both tips reach past the side torso planes.
         expect(whole.left).toBeLessThan(-6.5);
@@ -203,11 +150,17 @@ for (const level of LEVELS) {
   itWithModels(
     'refits the JagerMech cuts only on ' + level,
     async () => {
-      const { body, cuts } = await load(level);
-      const original = unfitted(cuts, level);
+      const { body, cuts } = await loadJagermech(level);
+      // The waist trim comes after this step, in the lower group.
+      const fitted = cuts.filter(
+        (c) =>
+          c.group === G.Upper ||
+          (c.section !== S.LEFT_TORSO && c.section !== S.RIGHT_TORSO),
+      );
+      const original = unfitted(fitted, level);
       expect(
         jagermechTorsoCuts('jagermech-rangefinder', body, original),
-      ).toEqual(cuts);
+      ).toEqual(fitted);
       expect(jagermechTorsoCuts('atlas-r3', body, original)).toBe(original);
     },
     600000,
