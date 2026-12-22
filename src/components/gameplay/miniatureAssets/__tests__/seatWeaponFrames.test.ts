@@ -9,7 +9,10 @@ import {
   type ISeatHardpoint,
 } from '../../miniatureHierarchy/hardpoints';
 import { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '../../tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '../../tabletop/mechKitParts';
 import { seatHardware } from '../seatHardware';
 import { surfaceDigest } from '../surfaces';
 import { LEVELS, transformByFrame } from '../weaponGeometry';
@@ -114,3 +117,31 @@ describe.each(LEVELS)('weapon-specific carrier frames on %s', (level) => {
     }
   });
 });
+
+// The bearing block draws its corners as arcs of this radius. Without one
+// the outline repeats points and building the seat throws.
+it.each([0, -0.1, NaN])(
+  'rejects a carrier support with a corner rounding of %s',
+  (round) => {
+    const errors = (rounding: number) => {
+      const support = {
+        center: [0, 0, 0],
+        size: [1, 1, 1],
+        material: M.Frame,
+        edge: 0.05,
+        round: rounding,
+      };
+      const out: string[] = [];
+      validateSeatGeometry(
+        { ...base, weaponLayouts: [{ slots: [laser], support }] },
+        'turned',
+        out,
+      );
+      return out;
+    };
+    expect(errors(0.08)).toEqual([]);
+    expect(errors(round)).toEqual([
+      'turned weaponLayouts: invalid carrier support',
+    ]);
+  },
+);

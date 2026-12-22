@@ -160,7 +160,8 @@ export function validateLayouts(
         typeof block.material !== 'string' ||
         !MATERIAL_VALUES.has(block.material) ||
         !Number.isFinite(block.edge) ||
-        !Number.isFinite(block.round))
+        // The corner arcs need a radius, or the block has no simple rim.
+        !isPositiveFinite(block.round))
     )
       errors.push(where + ': invalid carrier support');
   }
