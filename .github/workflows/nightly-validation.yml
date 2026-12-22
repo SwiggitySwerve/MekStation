@@ -341,7 +341,9 @@ jobs:
     name: Coverage Thresholds
     needs: install-deps
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # One instrumented run of every unit file. On 2026-12-22 that was about
+    # 53 minutes on a fast hosted runner and 80 on the slowest one seen.
+    timeout-minutes: 100
 
     steps:
       - name: Checkout code

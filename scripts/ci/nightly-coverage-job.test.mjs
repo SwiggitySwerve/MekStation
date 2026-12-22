@@ -29,6 +29,14 @@ test('the coverage run keeps the full unit surface and the config thresholds', (
   assert.equal(job.strategy, undefined);
 });
 
+// No run has finished yet: six were cancelled at 45 minutes, after 1421 to
+// 4089 of 4619 files. Slow files run first, so don't scale those counts. The
+// fastest run points to about 53 minutes. The slowest took 1.57 times as long
+// to reach the same file count, so about 80.
+test('the job has time to finish the whole instrumented run', () => {
+  assert.equal(job['timeout-minutes'], 100);
+});
+
 test('the transform cache is its own, keyed by transform inputs and a UTC day', () => {
   const day = step('Pick the Jest transform cache day');
   assert.equal(day.id, 'jest-transform-day');

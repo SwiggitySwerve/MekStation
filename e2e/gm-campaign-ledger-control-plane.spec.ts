@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
+import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 test.setTimeout(120_000);
@@ -68,55 +69,6 @@ type CampaignBaseFixSnapshot = {
 type SavedCampaignRecord = {
   readonly version: number;
 };
-
-async function clearLiveCampaignClientState(page: Page): Promise<void> {
-  await waitForCampaignStoreExposure(page);
-  await page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: {
-            setState: (state: Record<string, unknown>) => void;
-          };
-          campaignRoster?: {
-            getState: () => { reset?: () => void };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store not exposed');
-    }
-
-    stores.campaign.setState({
-      campaign: null,
-      forcesStore: null,
-      missionsStore: null,
-      pendingBattleOutcomes: [],
-      processedBattleIds: [],
-      reviewedBattleIds: {},
-      outcomeApplyErrors: {},
-      activityLog: [],
-    });
-    stores.campaignRoster?.getState().reset?.();
-  });
-
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const stores = (
-          window as unknown as {
-            __ZUSTAND_STORES__?: {
-              campaign?: { getState: () => { campaign?: unknown } };
-            };
-          }
-        ).__ZUSTAND_STORES__;
-        return stores?.campaign?.getState().campaign ?? null;
-      }),
-    )
-    .toBeNull();
-}
 
 async function deleteServerCampaign(
   page: Page,
