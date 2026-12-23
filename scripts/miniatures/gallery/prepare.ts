@@ -88,6 +88,10 @@ export interface IMeasuredBodies {
   readonly modelId: string;
   readonly geometry: IGalleryPrint['geometry'];
   readonly surfaces: Readonly<Record<MountLevel, readonly IMiniatureSurface[]>>;
+  /** The artist's collars which each level's seats are matched with. */
+  readonly paired: Readonly<
+    Record<MountLevel, IGalleryPrint['studio']['paired']>
+  >;
 }
 
 /** For tools which go on working with a prepared mech. */
@@ -176,6 +180,10 @@ async function fitPrint(
     modelId: asset.id,
     geometry,
     surfaces: { studio: high.surfaces, board: low.surfaces },
+    paired: {
+      studio: (arm?.studio ?? choice.studio).paired,
+      board: (arm?.board ?? choice.board).paired,
+    },
   });
   const { levels, details } = registerPreviewContacts(
     geometry,

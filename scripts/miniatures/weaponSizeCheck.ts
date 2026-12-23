@@ -378,7 +378,8 @@ export function weaponSizeFailures(row: ISizedVariant): string[] {
   return Array.from(new Set([...faults.map((f) => f.text), ...wrong]));
 }
 
-const gapKey = ({ body, variant, location, gun, kind }: IStockGap) =>
+/** What makes two entries of the list the same entry. */
+export const gapKey = ({ body, variant, location, gun, kind }: IStockGap) =>
   JSON.stringify([body, variant, location, gun, kind]);
 
 /** The list as it is committed: body, variant, then one line per gun. */

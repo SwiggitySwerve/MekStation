@@ -111,21 +111,12 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
   ): ISeatPoint | string {
     const origins = {} as Record<MountLevel, FrameVec3>;
     for (const level of LEVELS) {
-      // A thin skin may leave part of the rear end in a hollow just behind
-      // it. The seat may then go forward, short of the armor's back edge.
-      const there = spots.at(level, aim, shape, x, z, location);
-      if (typeof there.foot === 'string')
-        return `at ${level} level, ${there.foot}`;
-      const { sample, depth, back } = there.foot;
-      if (sample.section !== foot.sample.section)
+      const there = spots.settle(level, aim, shape, x, z, location);
+      if (typeof there === 'string') return `at ${level} level, ${there}`;
+      if (there.foot.sample.section !== foot.sample.section)
         return 'the two detail levels disagree on the section';
-      const held = [0, 1, 2, 3]
-        .map((i) => depth + (i * Math.max(0, back - 0.06 - depth)) / 3)
-        .find((d) =>
-          spots.held(level, there.face, sample.group, shape, x, d, z),
-        );
-      if (held === undefined) return Refusal.Loose;
-      origins[level] = there.face.world(x, held, z);
+      if (there.held === undefined) return Refusal.Loose;
+      origins[level] = there.face.world(x, there.held, z);
     }
     const { section, group } = foot.sample;
     return {
@@ -154,6 +145,10 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
     const trial = judge.tables(next);
     if (typeof trial === 'string') {
       count(note.failed, trial);
+      return false;
+    }
+    if (!judge.sound(trial)) {
+      count(note.failed, 'it costs the gallery record a seat check');
       return false;
     }
     const gains = demanding.filter(
@@ -304,7 +299,7 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
         return id ? { ...p, id, anchor: { ...p.anchor, seatId: id } } : p;
       });
       const trial = judge.tables(next);
-      if (typeof trial === 'string') continue;
+      if (typeof trial === 'string' || !judge.sound(trial)) continue;
       const judged = new Map(
         groups.map((g) => [g, judge.judge(trial, g)] as const),
       );

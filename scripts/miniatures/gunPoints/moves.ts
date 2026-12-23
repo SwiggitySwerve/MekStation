@@ -1,6 +1,7 @@
 /**
  * Move a seat where two full size guns touch or a muzzle is blocked, by the
- * shortest step the gallery's check accepts. Nothing else moves a seat.
+ * shortest step the gallery's checks accept and which leaves the gun as well
+ * supported as before. Nothing else moves a seat.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -14,6 +15,7 @@ import {
 
 import type { ISeatPoint } from '../mounts/points';
 
+import { noLessSupported, type IBearing } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import {
   noWorse,
@@ -33,8 +35,11 @@ interface IShift {
   readonly z: number;
 }
 
+/** What a seat rested on before any move, by seat, level and gun shape. */
+const restedOn = new WeakMap<IGunShape, Map<string, IBearing>>();
+
 /** A seat moved in its own picture, at both levels; nothing when it cannot. */
-function shifted(
+export function shifted(
   { spots }: ISearchState,
   { seat, x: dx, along, z: dz }: IShift,
   shape: IGunShape,
@@ -50,7 +55,7 @@ function shifted(
     const [x, depth, z] = face.local(own);
     let next = depth + along;
     if ((dx || dz) && !keepDepth) {
-      const { foot } = spots.at(
+      const there = spots.settle(
         level,
         aim,
         shape,
@@ -58,14 +63,18 @@ function shifted(
         z + dz,
         seat.location,
       );
-      if (typeof foot === 'string') return;
-      next = foot.depth;
+      if (typeof there === 'string') return;
+      next = there.held ?? there.foot.depth;
     }
-    // A seat on a printed barrel never had its whole rear end in armor;
-    // for it the live check alone says whether the gun floats.
-    const inArmor = (px: number, pd: number, pz: number) =>
-      spots.held(level, face, seat.group, shape, px, pd, pz);
-    if (inArmor(x, depth, z) && !inArmor(x + dx, next, z + dz)) return;
+    // A seat on a printed barrel never had its whole rear end in armor, so
+    // a move is measured against what the seat rested on before.
+    const rests = (px: number, pd: number, pz: number) =>
+      spots.bearing(level, face, seat, shape, px, pd, pz);
+    let known = restedOn.get(shape);
+    if (!known) restedOn.set(shape, (known = new Map()));
+    let before = known.get(seat.id + level);
+    if (!before) known.set(seat.id + level, (before = rests(x, depth, z)));
+    if (!noLessSupported(before, rests(x + dx, next, z + dz))) return;
     origins[level] = face.world(x + dx, next, z + dz);
   }
   return {
@@ -197,15 +206,22 @@ function separate(state: ISearchState, ids: readonly string[]): void {
       ),
     ]),
   );
-  let tried = 0;
+  let tried = 0,
+    unsupported = 0,
+    costly = 0,
+    ended = false;
   for (const move of shifts(state, movable)) {
-    if (state.late()) break;
+    ended = state.late();
+    if (ended) break;
     // First with the seat snapped to the armor, then at its old depth.
     for (const keepDepth of [false, true]) {
       const moved = move.map((shift) =>
         shifted(state, shift, shapes.get(shift.seat.id)!, keepDepth),
       );
-      if (moved.some((p) => !p)) continue;
+      if (moved.some((p) => !p)) {
+        unsupported++;
+        continue;
+      }
       const why =
         ids.length > 1
           ? 'two full size guns touch here'
@@ -219,6 +235,10 @@ function separate(state: ISearchState, ids: readonly string[]): void {
       ];
       const trial = judge.tables(next);
       if (typeof trial === 'string') continue;
+      if (!judge.sound(trial)) {
+        costly++;
+        continue;
+      }
       tried++;
       const judged = state.judged();
       let left = 0;
@@ -234,9 +254,24 @@ function separate(state: ISearchState, ids: readonly string[]): void {
     }
     if (best && !best.left) break;
   }
-  if (best) return state.accept(best.next, best.trial, best.judged);
+  const counted =
+    `${tried} tried with the live check, ${unsupported} refused because ` +
+    `the gun would be less supported, ${costly} because the gallery record ` +
+    'would lose a seat check';
+  if (best) {
+    state.accept(best.next, best.trial, best.judged);
+    if (best.left)
+      cannot(
+        ended
+          ? `the time limit ended the search after a move which parted them in some variants only, ${counted}`
+          : `a move parted them in some variants only, ${counted}`,
+      );
+    return;
+  }
   cannot(
-    `no move of up to ${SHIFTS[SHIFTS.length - 1]} body units parted them, ${tried} tried with the live check`,
+    ended
+      ? `not found: the time limit ended the search, ${counted}`
+      : `no move of up to ${SHIFTS[SHIFTS.length - 1]} body units parted them, ${counted}`,
   );
 }
 

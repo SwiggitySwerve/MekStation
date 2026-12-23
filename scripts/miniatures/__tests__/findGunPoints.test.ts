@@ -3,12 +3,20 @@
  * spots, what it refuses in the armor, and one small print from end to end.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BoxGeometry, Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
@@ -16,11 +24,31 @@ import type { ISeatSample, ISeatView } from '../gallery/seatProjection';
 import type { IGunShape } from '../gunPoints/gunShape';
 
 import { findPoints, main, openPrints, parseArguments } from '../findGunPoints';
-import { faceOf, footprint, Refusal } from '../gunPoints/face';
-import { addsNothing, without } from '../gunPoints/mech';
+import { readGalleryJobs } from '../gallery/inputs';
+import {
+  faceOf,
+  footprint,
+  noLessSupported,
+  Refusal,
+  type IBearing,
+} from '../gunPoints/face';
+import { gunShape } from '../gunPoints/gunShape';
+import { createJudge, loadoutGroups } from '../gunPoints/judge';
+import {
+  addsNothing,
+  prepareMech,
+  printReferences,
+  recordFaults,
+  unmeasurableReason,
+  without,
+} from '../gunPoints/mech';
+import { shifted } from '../gunPoints/moves';
 import { spotScore, type ISpot } from '../gunPoints/rank';
+import { searchPoints } from '../gunPoints/search';
+import { sheetRows } from '../gunPoints/sheet';
 import { isBuried } from '../gunPoints/solid';
-import { aimsFor, mirrored, turned } from '../gunPoints/spots';
+import { aimsFor, createSpots, mirrored, turned } from '../gunPoints/spots';
+import { createState, seatPoint } from '../gunPoints/state';
 import { meshTree } from '../mounts/checks';
 import { MISSING_LIST, StockGapKind } from '../weaponSizeCheck';
 
@@ -83,10 +111,102 @@ describe('the proof', () => {
   });
 
   it('rejects a run with an entry or a fault more than before', () => {
-    const before = { gaps: [gap], wrong: [] };
-    expect(addsNothing(before, { gaps: [], wrong: [] })).toBe(true);
-    expect(addsNothing(before, { gaps: [gap, gap], wrong: [] })).toBe(false);
-    expect(addsNothing(before, { gaps: [], wrong: ['fault'] })).toBe(false);
+    const before = { gaps: [gap], wrong: [], faults: ['old'] };
+    const after = { gaps: [], wrong: [], faults: ['old'] };
+    expect(addsNothing(before, after)).toBe(true);
+    expect(addsNothing(before, { ...after, gaps: [gap, gap] })).toBe(false);
+    expect(addsNothing(before, { ...after, wrong: ['fault'] })).toBe(false);
+    expect(addsNothing(before, { ...after, faults: ['old', 'new'] })).toBe(
+      false,
+    );
+  });
+
+  it('reads the findings and failed checks of a gallery record', () => {
+    const record = {
+      variants: [{ stockId: 'one' }],
+      checks: {
+        removals: true,
+        sections: true,
+        custom: true,
+        registration: false,
+      },
+    } as unknown as Parameters<typeof recordFaults>[0];
+    expect(
+      recordFaults(record, {
+        issues: ['studio:seat-collar:Left Torso:front@1', 'one:studio:x'],
+      }),
+    ).toEqual(['studio:seat-collar:Left Torso:front@1', 'check:registration']);
+  });
+
+  it('counts a move as supported only if no share of it shrinks', () => {
+    const whole: IBearing = {
+      onLocation: true,
+      held: 1,
+      own: 1,
+      covered: 1,
+      clear: 1,
+    };
+    const barrel = { ...whole, held: 0.1, own: 0.3 };
+    expect(noLessSupported(whole, { ...whole, own: 0.7 })).toBe(true);
+    expect(noLessSupported(barrel, barrel)).toBe(true);
+    expect(noLessSupported(whole, { ...whole, held: 0.99 })).toBe(false);
+    expect(noLessSupported(barrel, { ...barrel, held: 0.05 })).toBe(false);
+    expect(noLessSupported(barrel, { ...barrel, own: 0.2 })).toBe(false);
+    expect(noLessSupported(whole, { ...whole, covered: 0.5 })).toBe(false);
+    expect(noLessSupported(whole, { ...whole, clear: 0.4 })).toBe(false);
+    expect(noLessSupported(barrel, { ...barrel, onLocation: false })).toBe(
+      false,
+    );
+  });
+
+  it('can prepare, or says why not, every print which is listed', () => {
+    const references = printReferences();
+    const measurable = openPrints().filter((id) => !unmeasurableReason(id));
+    expect(() =>
+      readGalleryJobs([
+        ...new Set(measurable.map((id) => references.get(id)!)),
+      ]),
+    ).not.toThrow();
+    expect(unmeasurableReason('catapult-cplt-k3')).toContain('approved mount');
+  });
+});
+
+describe('the picture', () => {
+  const row = (stockId: string, ...seats: string[]) => ({
+    stockId,
+    seats,
+    loadout: seats.map((seat) => ({
+      instanceId: seat,
+      name: 'Medium Laser',
+      equipmentId: 'medium-laser',
+      location: MechLocation.RIGHT_TORSO,
+    })),
+  });
+  const rows = [
+    row('a', 'one', 'x', 'y', 'z'),
+    row('b', 'two', 'x', 'y'),
+    row('c', 'three', 'x'),
+    row('d', 'four'),
+    row('e', 'five'),
+  ];
+  const drawn = (...marked: string[]) =>
+    sheetRows(
+      { rows } as unknown as Parameters<typeof sheetRows>[0],
+      new Set(),
+      new Set(marked),
+      (r) => (r as unknown as (typeof rows)[number]).seats,
+    ).map((r) => r.stockId);
+
+  it('has rows until every marked point is in one', () => {
+    expect(drawn('one', 'two', 'three', 'four', 'five', 'unused')).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+    ]);
+    expect(drawn('five')).toEqual(['a', 'b', 'e']);
+    expect(drawn()).toEqual(['a', 'b', 'c']);
   });
 });
 
@@ -264,6 +384,90 @@ describe('one small print', () => {
       } finally {
         rmSync(out, { recursive: true, force: true });
       }
+    },
+    240_000,
+  );
+});
+
+describe('a seat which would be moved off its support', () => {
+  itWithModels(
+    'is seen by the support measure, the seat checks and the proof',
+    async () => {
+      const id = 'trebaruna-tr-xb';
+      const mech = await prepareMech(id);
+      const judge = createJudge(mech);
+      const seat = customMountSeats(mech.tables.studio).find(
+        (s) => s.id === 'lt-front',
+      )!;
+      // The move which was once counted as solved: straight up.
+      const { forward, up, origin } = seat.anchor.rest;
+      const lifted = [origin[0], origin[1], origin[2] + 3.8] as const;
+      const point = {
+        ...seatPoint(seat, { forward, up }, { studio: lifted, board: lifted }),
+        existing: true,
+        moved: { from: origin, why: 'test' },
+      };
+
+      const spots = createSpots(mech);
+      const styles = loadoutGroups(mech).flatMap((group) =>
+        judge
+          .arrange(mech.tables, group)
+          .placed.filter((p) => p.seatId === seat.id)
+          .map((p) => p.gun.style),
+      );
+      const shape = gunShape([...new Set(styles)], {
+        tonnage: mech.tonnage,
+        chassisId: id,
+      });
+      const face = spots.face(MountLevel.Studio, { forward, up, angle: 0 })!;
+      const rests = (at: readonly number[]) => {
+        const [x, depth, z] = face.local(at);
+        return spots.bearing(MountLevel.Studio, face, seat, shape, x, depth, z);
+      };
+      expect(noLessSupported(rests(origin), rests(lifted))).toBe(false);
+      const state = createState(mech, 60);
+      const move = (z: number) =>
+        shifted(state, { seat, x: 0, along: 0, z }, shape, true);
+      expect(move(0)).toBeDefined();
+      expect(move(3.8)).toBeUndefined();
+
+      expect(judge.sound(mech.tables)).toBe(true);
+      const trial = judge.tables([point]);
+      expect(typeof trial).not.toBe('string');
+      if (typeof trial === 'string') return;
+      expect(judge.sound(trial)).toBe(false);
+
+      const out = mkdtempSync(join(tmpdir(), 'gun-points-test-'));
+      try {
+        writeFileSync(
+          join(out, id + '.json'),
+          JSON.stringify({
+            body: id,
+            surfaceHash: mech.surfaceHash,
+            seats: [point],
+          }),
+        );
+        const moved = await prepareMech(id, out);
+        expect(moved.live.faults).toContain('check:registration');
+        expect(addsNothing(mech.live, moved.live)).toBe(false);
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+
+      // A search which runs out of time does not claim to have tried all.
+      const reasons = [...searchPoints(mech, 0.001).stuck.values()];
+      expect(reasons.length).toBeGreaterThan(0);
+      for (const reason of reasons) expect(reason).toContain('time limit');
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'is not moved off its collar, however well the armor holds it',
+    async () => {
+      const mech = await prepareMech('jaguar-2');
+      const { tables } = searchPoints(mech, 120);
+      expect(createJudge(mech).sound(tables)).toBe(true);
     },
     240_000,
   );

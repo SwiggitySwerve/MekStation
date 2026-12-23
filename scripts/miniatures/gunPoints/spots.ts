@@ -27,9 +27,11 @@ import type { IMech } from './mech';
 import { seatScene } from '../gallery/seatProjection';
 import { meshTree } from '../mounts/checks';
 import {
+  bearing,
   faceOf,
   footprint,
   Refusal,
+  type IBearing,
   type IFace,
   type IFootprint,
 } from './face';
@@ -159,16 +161,26 @@ export interface ISpots {
     location: MechLocation,
   ): { face: IFace; foot: IFootprint | Refusal };
   face(level: MountLevel, aim: IAim): IFace | undefined;
-  /** Whether the whole rear end of a gun there is inside the body. */
-  held(
+  /** A spot at one level, and the depth at which the whole rear end of the
+   * gun is inside the body there, if there is one. */
+  settle(
+    level: MountLevel,
+    aim: IAim,
+    shape: IGunShape,
+    x: number,
+    z: number,
+    location: MechLocation,
+  ): { face: IFace; foot: IFootprint; held?: number } | Refusal;
+  /** What a seat of the body rests on with its bore at this place. */
+  bearing(
     level: MountLevel,
     face: IFace,
-    group: MechPartGroup,
+    seat: Pick<ISeatHardpoint, 'location' | 'section' | 'group'>,
     shape: IGunShape,
     x: number,
     depth: number,
     z: number,
-  ): boolean;
+  ): IBearing;
 }
 
 /** Free space between two guns which are stacked or side by side. */
@@ -236,11 +248,11 @@ export function createSpots(mech: IMech): ISpots {
     return { face: found, foot: footprint(found, shape, x, z, location) };
   }
 
-  function held(
+  /** Whether a point of the rear end of a gun there is inside the body. */
+  function inside(
     level: MountLevel,
     found: IFace,
     group: MechPartGroup,
-    shape: IGunShape,
     x: number,
     depth: number,
     z: number,
@@ -255,13 +267,60 @@ export function createSpots(mech: IMech): ISpots {
         )),
       );
     const along = new Vector3(...found.forward);
-    return shape.breechPoints.every((p) =>
+    const whole = tree;
+    return (p: IGunShape['breechPoints'][number]) =>
       isBuried(
-        tree,
+        whole,
         new Vector3(...found.world(x + p.x, depth + p.rear, z + p.z)),
         along,
-      ),
-    );
+      );
+  }
+
+  function settle(
+    level: MountLevel,
+    aim: IAim,
+    shape: IGunShape,
+    x: number,
+    z: number,
+    location: MechLocation,
+  ) {
+    const there = at(level, aim, shape, x, z, location);
+    const { foot } = there;
+    if (typeof foot === 'string') return foot;
+    // A thin skin may leave part of the rear end in a hollow just behind
+    // it. The seat may then go forward, short of the armor's back edge.
+    const { depth, back, sample } = foot;
+    const held = [0, 1, 2, 3]
+      .map((i) => depth + (i * Math.max(0, back - 0.06 - depth)) / 3)
+      .find((d) =>
+        shape.breechPoints.every(
+          inside(level, there.face, sample.group, x, d, z),
+        ),
+      );
+    return { face: there.face, foot, held };
+  }
+
+  function rests(
+    level: MountLevel,
+    found: IFace,
+    seat: Pick<ISeatHardpoint, 'location' | 'section' | 'group'>,
+    shape: IGunShape,
+    x: number,
+    depth: number,
+    z: number,
+  ): IBearing {
+    const { location, section, group } = seat;
+    const points = shape.breechPoints;
+    let held: number | undefined;
+    return {
+      ...bearing(found, shape, x, depth, z, location, section),
+      // Rays are dear, and most places fail on the armor's picture already.
+      get held() {
+        return (held ??=
+          points.filter(inside(level, found, group, x, depth, z)).length /
+          points.length);
+      },
+    };
   }
 
   /** Places worth trying in one picture: beside the guns there, mirrored,
@@ -423,5 +482,5 @@ export function createSpots(mech: IMech): ISpots {
     return { candidates: kept, looked, refused, aims: aims.length };
   }
 
-  return { find, mirror, at, face, held };
+  return { find, mirror, at, face, settle, bearing: rests };
 }

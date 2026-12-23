@@ -17,6 +17,7 @@ import type { IMech } from './mech';
 
 import { assembleCustomMount } from '../meshMemory';
 import { SheetCanvas, SHEET_INK, svgText } from '../mounts/shellSheet';
+import { placementsOf } from './report';
 
 type Color = readonly [number, number, number];
 
@@ -28,7 +29,8 @@ const ORANGE: Color = [244, 148, 40];
 const CELL = 460;
 const LABEL = 26;
 const HEADER = 40;
-const MOST_ROWS = 3;
+/** Rows of a sheet, unless more are needed to show every marked point. */
+const USUAL_ROWS = 3;
 
 /** Each view turns the mech so that the eye looks back along +Y. */
 const VIEWS: readonly {
@@ -142,28 +144,50 @@ function paint(
 const guns = ({ loadout }: IMech['rows'][number]) =>
   loadout.filter((m) => m.location && weaponModuleStyle(m));
 
-/** Variants worth showing first: those with a solved gun, then most guns. */
+/**
+ * The variants to draw: enough of them to show every marked seat which any
+ * variant uses, then more until there are three. Those with a solved gun and
+ * those with most guns come first.
+ */
 export function sheetRows(
-  mech: IMech,
+  mech: Pick<IMech, 'rows'>,
   solved: ReadonlySet<string>,
+  marked: ReadonlySet<string>,
+  seatsOf: (row: IMech['rows'][number]) => readonly string[],
 ): IMech['rows'][number][] {
-  const signatures = new Set<string>();
-  return [...mech.rows]
-    .sort(
-      (a, b) =>
-        Number(solved.has(b.stockId)) - Number(solved.has(a.stockId)) ||
-        guns(b).length - guns(a).length ||
-        a.stockId.localeCompare(b.stockId),
-    )
-    .filter((row) => {
-      const key = guns(row)
-        .map((m) => m.location + m.name)
-        .join();
-      if (signatures.has(key)) return false;
-      signatures.add(key);
-      return true;
-    })
-    .slice(0, MOST_ROWS);
+  const ranked = [...mech.rows].sort(
+    (a, b) =>
+      Number(solved.has(b.stockId)) - Number(solved.has(a.stockId)) ||
+      guns(b).length - guns(a).length ||
+      a.stockId.localeCompare(b.stockId),
+  );
+  const chosen = new Set<IMech['rows'][number]>();
+  const unseen = new Set(marked);
+  const shows = (row: IMech['rows'][number]) =>
+    new Set(seatsOf(row).filter((id) => unseen.has(id)));
+  while (unseen.size) {
+    let best: IMech['rows'][number] | undefined;
+    let most = new Set<string>();
+    for (const row of ranked) {
+      const own = shows(row);
+      if (own.size > most.size) [best, most] = [row, own];
+    }
+    if (!best) break;
+    chosen.add(best);
+    for (const id of most) unseen.delete(id);
+  }
+  const key = (row: IMech['rows'][number]) =>
+    guns(row)
+      .map((m) => m.location + m.name + !!m.isRearMounted)
+      .join();
+  const drawn = new Set(Array.from(chosen, key));
+  for (const row of ranked) {
+    if (chosen.size >= USUAL_ROWS) break;
+    if (drawn.has(key(row))) continue;
+    drawn.add(key(row));
+    chosen.add(row);
+  }
+  return ranked.filter((row) => chosen.has(row));
 }
 
 export async function drawSheet(
@@ -172,7 +196,11 @@ export async function drawSheet(
   solved: ReadonlySet<string>,
   file: string,
 ): Promise<void> {
-  const rows = sheetRows(mech, solved);
+  const seatsOf = (row: IMech['rows'][number]) =>
+    placementsOf(mech, row).map((p) => p.hardpointId);
+  const rows = sheetRows(mech, solved, marked, seatsOf);
+  const shown = new Set(rows.flatMap(seatsOf));
+  const unused = [...marked].filter((id) => !shown.has(id));
   const width = CELL * VIEWS.length;
   const canvas = new SheetCanvas(
     width,
@@ -197,7 +225,10 @@ export async function drawSheet(
   let labels = svgText(
     12,
     26,
-    `${mech.printId}  ${mech.tonnage} t    orange: new or moved point    sand: other guns`,
+    `${mech.printId}  ${mech.tonnage} t    orange: new or moved point    sand: other guns` +
+      (unused.length
+        ? `    in no picture, no stock variant uses it: ${unused.join(', ')}`
+        : ''),
     18,
     SHEET_INK.text,
     { bold: true },

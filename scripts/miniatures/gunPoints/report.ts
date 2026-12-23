@@ -140,6 +140,7 @@ export function unsolvedGap(
       .find(Boolean);
     return said(
       why ??
+        rejected ??
         'not found: no move was tried, the check of the plain build does not name these seats',
       'moves of the seats concerned across and along their bore',
     );

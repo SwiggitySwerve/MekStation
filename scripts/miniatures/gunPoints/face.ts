@@ -215,6 +215,71 @@ const OWN_SHARE = 0.6;
 const COVERED_SHARE = 0.8;
 const NICKED = 0.05;
 
+/** What a seat rests on, as shares of the gun which stands there. */
+export interface IBearing {
+  /** The armor under the bore is of the seat's own location. */
+  readonly onLocation: boolean;
+  /** Of the rear end: its points inside the body, and its cells over the
+   * seat's own location and section. */
+  readonly held: number;
+  readonly own: number;
+  /** Of the cross section: the cells with armor behind them, and the cells
+   * which the armor does not reach into. */
+  readonly covered: number;
+  readonly clear: number;
+}
+
+/**
+ * Whether a seat is supported at least as well as before: on its own
+ * location, as much of its rear end inside the body, and every other share
+ * either no smaller than before or enough for an extra point.
+ */
+export const noLessSupported = (before: IBearing, after: IBearing): boolean =>
+  after.onLocation &&
+  after.own >= Math.min(before.own, OWN_SHARE) &&
+  after.covered >= Math.min(before.covered, COVERED_SHARE) &&
+  after.clear >= Math.min(before.clear, 1 - NICKED) &&
+  // Last, since it alone casts rays.
+  after.held >= before.held;
+
+/** The armor under a gun which stands at this depth, without its held share. */
+export function bearing(
+  face: IFace,
+  shape: IGunShape,
+  x: number,
+  depth: number,
+  z: number,
+  location: MechLocation,
+  section: string,
+): Omit<IBearing, 'held'> {
+  const { samples } = face.view;
+  let total = 0,
+    own = 0,
+    back = Infinity;
+  across(face, shape.breech, x, z, (p) => {
+    total++;
+    const d = p < 0 ? -Infinity : face.view.depth[p];
+    if (d !== -Infinity) back = Math.min(back, d);
+    const at = samples[p];
+    if (at?.location === location && at.section === section) own++;
+  });
+  let covered = 0,
+    clear = 0;
+  for (const cell of shape.outline) {
+    const p = face.pixel(x + cell.x, z + cell.z);
+    const d = p < 0 ? -Infinity : face.view.depth[p];
+    if (d !== -Infinity && d >= back - HEEL_INSET) covered++;
+    if (d <= depth + Math.max(cell.allow, cell.rear)) clear++;
+  }
+  const cells = shape.outline.length;
+  return {
+    onLocation: samples[face.pixel(x, z)]?.location === location,
+    own: own / total,
+    covered: covered / cells,
+    clear: clear / cells,
+  };
+}
+
 /** What a gun of this shape finds with its bore at a spot, or why the spot
  * cannot take it. */
 export function footprint(

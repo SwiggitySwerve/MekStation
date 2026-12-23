@@ -8,6 +8,7 @@
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   LEVELS,
   MountLevel,
@@ -20,6 +21,7 @@ import {
 
 import type { IMech } from './mech';
 
+import { checkRegistration, detailComparison } from '../gallery/registration';
 import { createGalleryVerifier } from '../gallery/verify';
 import { assembleCustomMount } from '../meshMemory';
 import { mergePoints, type ISeatPoint } from '../mounts/points';
@@ -92,6 +94,9 @@ export interface IJudge {
   tables(points: readonly ISeatPoint[]): Tables | string;
   arrange(tables: Tables, group: ILoadoutGroup): IArrangement;
   judge(tables: Tables, group: ILoadoutGroup): IOutcome;
+  /** No artist collar loses its seat and no pair of levels drifts apart,
+   * beyond what the committed tables already have. */
+  sound(tables: Tables): boolean;
 }
 
 export function createJudge(mech: IMech): IJudge {
@@ -133,8 +138,34 @@ export function createJudge(mech: IMech): IJudge {
     return { placed, open };
   }
 
+  const stock = mech.rows.find((row) => row.stockId === mech.stockId);
+  if (!stock) throw Error('Missing stock variant ' + mech.stockId);
+  /** The gallery's own seat checks, which no loadout of a group shows. */
+  const seatFaults = (tables: Tables): string[] => [
+    ...LEVELS.flatMap((level) =>
+      checkRegistration(
+        mech.paired[level],
+        customMountSeats(tables[level]),
+        assembleCustomMount({
+          assetId: printId,
+          level,
+          bodySurfaces: [],
+          table: tables[level],
+          loadout: stock.loadout,
+          tonnage,
+        }).placements,
+      ).map((issue) => level + ':' + issue),
+    ),
+    ...detailComparison(
+      customMountSeats(tables.studio),
+      customMountSeats(tables.board),
+    ).flatMap((detail) => detail.issue ?? []),
+  ];
+  const committed = new Set(seatFaults(mech.tables));
+
   return {
     arrange,
+    sound: (tables) => seatFaults(tables).every((f) => committed.has(f)),
     tables(points) {
       if (!points.length) return mech.tables;
       const file = {

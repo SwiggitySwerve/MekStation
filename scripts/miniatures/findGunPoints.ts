@@ -26,7 +26,6 @@ import { parseArgs } from 'node:util';
 
 import {
   addsNothing,
-  gapKey,
   prepareMech,
   printReferences,
   Unmeasurable,
@@ -45,6 +44,7 @@ import { searchPoints, type ISearchResult } from './gunPoints/search';
 import { drawSheet } from './gunPoints/sheet';
 import { readPointsFile, type IPointsFile } from './mounts/points';
 import {
+  gapKey,
   MISSING_LIST,
   readMissingList,
   type IStockGap,
@@ -217,10 +217,19 @@ export async function findPoints(
   let points = search.points;
   let file: IPointsFile | undefined;
   let rejected: string | undefined;
+  const dropped = new Set<string>();
   // A second try leaves out the points of the locations which gained entries.
   for (let attempt = 0; attempt < 2 && points.length; attempt++) {
     const draft = pointsFile(mech, mech, points, committed);
-    const after = await prove(printId, draft);
+    let after: IMech;
+    try {
+      after = await prove(printId, draft);
+    } catch (error) {
+      if (!(error instanceof Unmeasurable)) throw error;
+      rejected =
+        'the proposed set was rejected: with it, ' + (error as Error).message;
+      break;
+    }
     if (addsNothing(mech.live, after.live)) {
       if (after.live.gaps.length < mech.live.gaps.length) {
         proved = after;
@@ -230,14 +239,19 @@ export async function findPoints(
     }
     const added = without(after.live.gaps, mech.live.gaps, gapKey);
     const wrong = without(after.live.wrong, mech.live.wrong, String);
+    const faults = without(after.live.faults, mech.live.faults, String);
     rejected =
-      'the proposed set added entries in the live check and was rejected: ' +
-      [...added.map((g) => `${g.variant} ${entryOf(g)}`), ...wrong]
+      'the proposed set added faults in the live check and was rejected: ' +
+      [...faults, ...added.map((g) => `${g.variant} ${entryOf(g)}`), ...wrong]
         .slice(0, 3)
         .join('; ');
-    const bad = points.filter((p) =>
-      added.some((g) => g.location.includes(p.location)),
+    process.stdout.write(`gun points ${printId}: ${rejected}\n`);
+    const bad = points.filter(
+      (p) =>
+        added.some((g) => g.location.includes(p.location)) ||
+        faults.some((f) => f.includes(p.location) || f.includes(p.id)),
     );
+    for (const p of bad.length ? bad : points) dropped.add(p.location);
     points = bad.length ? points.filter((p) => !bad.includes(p)) : [];
   }
   // Points which the proof did not confirm are not offered.
@@ -245,9 +259,11 @@ export async function findPoints(
 
   const solvedGaps = without(mech.live.gaps, proved.live.gaps, gapKey);
   const solved = solvedEntries(proved, solvedGaps, points);
-  const unsolved = proved.live.gaps.map((gap) =>
-    unsolvedGap(proved, gap, search, rejected),
-  );
+  const unsolved = proved.live.gaps.map((gap) => {
+    // After a second try the rejection explains only what it took out.
+    const lost = !file || [...dropped].some((l) => gap.location.includes(l));
+    return unsolvedGap(proved, gap, search, lost ? rejected : undefined);
+  });
   if (file)
     writeFileSync(
       join(out, printId + '.points.json'),
