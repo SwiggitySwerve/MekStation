@@ -361,15 +361,6 @@ describe('Lint and Test aggregator', () => {
       expect(gates[id]).toBeDefined();
       const gate = gates[id];
       for (const name of gate) expect(outputs).toContain(name);
-      if (id === 'e2e') {
-        // It starts without Detect Changes and spells `ready` from the event.
-        expect(gate).toEqual(['ready']);
-        expect(job.needs).toBeUndefined();
-        expect(job.if).toBe(
-          "github.event_name != 'pull_request' || !github.event.pull_request.draft",
-        );
-        continue;
-      }
       const detect = gate
         .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
         .join(' && ');
@@ -401,14 +392,14 @@ describe('Lint and Test aggregator', () => {
         'simulation-checks': { result: 'skipped' },
       }),
     ).toBe(1);
-    // The unit shards carry the step-gated corpus and combat suites, so they
-    // can never be skipped, whatever those gates say.
-    expect(
-      status({
-        ...detect({ code: 'false', corpus: 'false', combat: 'false' }),
-        'unit-test-shards': { result: 'skipped' },
-      }),
-    ).toBe(1);
+    // The catalog, combat and model suites skip together, on their own gate.
+    for (const suites of ['false', 'true'])
+      expect(
+        status({
+          ...detect({ code: 'false', suites, tests: 'true' }),
+          'catalog-and-model-tests': { result: 'skipped' },
+        }),
+      ).toBe(suites === 'false' ? 0 : 1);
     for (const code of [undefined, 'unknown', 'False'])
       expect(
         status({
@@ -439,7 +430,7 @@ describe('Lint and Test aggregator', () => {
   it('fails an ungated skip, a failure, a cancellation and a failed detection', () => {
     for (const [id, result] of [
       ['static-checks', 'skipped'],
-      ['unit-test-shards', 'failure'],
+      ['web-tests', 'failure'],
       ['build-test', 'cancelled'],
       ['detect-changes', 'failure'],
     ]) {

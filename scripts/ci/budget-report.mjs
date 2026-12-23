@@ -174,28 +174,20 @@ export function producerEnvelope(observation, inputs, artifacts) {
   });
 }
 
-// One artifact per unit shard, whatever the shard count, in shard order.
+/** Every Jest report of the test jobs, whose artifacts are `ci-budget-jest-*`. */
 export function readJestArtifacts(artifactRoot) {
-  const shards = fs
+  return fs
     .readdirSync(artifactRoot)
-    .map((name) => /^ci-budget-jest-([1-9]\d*)$/.exec(name)?.[1])
-    .filter(Boolean)
-    .map(Number)
-    .sort((a, b) => a - b);
-  const jest = [];
-  for (const shard of shards) {
-    for (const project of ['unit', 'corpus']) {
-      const entry = json(
-        path.join(
-          artifactRoot,
-          `ci-budget-jest-${shard}/jest-results-${project}-${shard}.json`,
-        ),
-        true,
-      );
-      if (entry) jest.push(entry);
-    }
-  }
-  return jest;
+    .filter((name) => name.startsWith('ci-budget-jest-'))
+    .sort()
+    .flatMap((name) => {
+      const dir = path.join(artifactRoot, name);
+      return fs
+        .readdirSync(dir)
+        .filter((file) => /^jest-results-.+\.json$/.test(file))
+        .sort()
+        .map((file) => json(path.join(dir, file)));
+    });
 }
 
 export async function reportRun({

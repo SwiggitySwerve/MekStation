@@ -166,7 +166,7 @@ export const STATIC_CHECKS = [
     run: [
       'npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"',
     ],
-    gates: ['code'],
+    gates: ['code', 'web'],
     seconds: 50,
   },
   {
@@ -182,7 +182,7 @@ const TEST_COMMAND =
 
 /**
  * The checks without their test commands; a check that only runs tests goes.
- * Tests are off during the repository split (see `tests` in pr-checks.yml).
+ * Used while the test switch is off (TESTS_ON in ci-changes.mjs).
  */
 function withoutTests(checks) {
   return checks
@@ -313,11 +313,13 @@ async function main(argv) {
     only.push(argv[i + 1]);
   }
   const hosted = process.env.GITHUB_ACTIONS === 'true';
-  const skipTests =
-    hosted && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch';
-  const list = skipTests ? withoutTests(STATIC_CHECKS) : STATIC_CHECKS;
+  const gates = process.env.CI_GATES
+    ? JSON.parse(process.env.CI_GATES)
+    : undefined;
+  const list =
+    gates?.tests === 'false' ? withoutTests(STATIC_CHECKS) : STATIC_CHECKS;
   const checks = selectChecks(list, {
-    gates: process.env.CI_GATES ? JSON.parse(process.env.CI_GATES) : undefined,
+    gates,
     only,
     pullRequest: process.env.GITHUB_EVENT_NAME === 'pull_request',
   });
