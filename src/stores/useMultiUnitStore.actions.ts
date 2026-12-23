@@ -1,3 +1,9 @@
+import {
+  IComponentSelections,
+  UnitTemplate,
+  MultiUnitState,
+  UnitTab,
+} from '@/stores/useMultiUnitStore.types';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -13,12 +19,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 
 import { createNewTab, duplicateTabData } from './useMultiUnitStore.helpers';
-import {
-  IComponentSelections,
-  UnitTemplate,
-  MultiUnitState,
-  UnitTab,
-} from './useMultiUnitStore.types';
 
 type SetFn = (
   partial:

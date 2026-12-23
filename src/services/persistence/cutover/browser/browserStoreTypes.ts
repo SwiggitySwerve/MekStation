@@ -5,7 +5,7 @@
  * stored, IndexedDB keys and values through the exact codec), so it can be
  * written to a backup file and checked again later without a browser.
  *
- * @spec src/services/persistence/cutover/RULES.md (Phase 5)
+ * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

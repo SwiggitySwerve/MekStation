@@ -33,7 +33,7 @@
     },
     {
       "id": "source",
-      "paths": ["src/utils/uuid.ts"],
+      "paths": ["packages/engine/src/utils/uuid.ts"],
       "typical": true,
       "reason": "Ordinary application source; both E2E shards and simulation run."
     },

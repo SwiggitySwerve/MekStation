@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { inEveryRoot } from '../lib/package-roots.cjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const registryPath = process.env.MEKSTATION_QC_REGISTRY_PATH
@@ -129,7 +131,7 @@ function isCommandLike(value) {
 function isPathLikeEvidence(value) {
   const normalized = value.trim();
   const repoPrefixPattern =
-    /^(docs|src|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
+    /^(docs|src|packages|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
   return repoPrefixPattern.test(normalized);
 }
 
@@ -186,15 +188,13 @@ function parseArgs(argv) {
   };
 }
 
+/** A `src/` folder or glob can be in any package root. */
 function repoReferenceExists(reference) {
-  const normalized = toRepoRelativePath(reference.trim());
-
-  if (hasGlob(normalized)) {
-    const matcher = globToRegExp(normalized);
+  return inEveryRoot(toRepoRelativePath(reference.trim())).some((place) => {
+    if (!hasGlob(place)) return repoEntrySet.has(place);
+    const matcher = globToRegExp(place);
     return repoEntries.some((entry) => matcher.test(entry));
-  }
-
-  return repoEntrySet.has(normalized);
+  });
 }
 
 function pathWithoutExtension(filePath) {

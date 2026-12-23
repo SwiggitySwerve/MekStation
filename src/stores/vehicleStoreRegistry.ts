@@ -7,17 +7,17 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import { logger } from '@/utils/logger';
-
-import { createVehicleStore, createNewVehicleStore } from './useVehicleStore';
-import { createStoreRegistry } from './utils/createStoreRegistry';
 import {
   VehicleStore,
   VehicleState,
   createDefaultVehicleState,
   CreateVehicleOptions,
-} from './vehicleState';
+} from '@/stores/vehicleState';
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import { logger } from '@/utils/logger';
+
+import { createVehicleStore, createNewVehicleStore } from './useVehicleStore';
+import { createStoreRegistry } from './utils/createStoreRegistry';
 
 const vehicleRegistry = createStoreRegistry<
   VehicleStore,

@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { isCompoundTechLevel } from '../../src/utils/construction/unitTechnology';
+import { isCompoundTechLevel } from '../../packages/engine/src/utils/construction/unitTechnology';
 import { readTrustedReferences } from '../unit-bv-provenance';
 import { ADVANCED_YEAR_OWNER } from '../unit-construction-advanced-year-behavior';
 import { buildQuantityReport } from '../unit-construction-quantities';

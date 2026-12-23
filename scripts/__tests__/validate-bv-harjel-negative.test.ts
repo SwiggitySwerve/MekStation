@@ -1,6 +1,6 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { resolveEquipmentBV } from '../../src/utils/construction/equipmentBVResolver';
+import { resolveEquipmentBV } from '../../packages/engine/src/utils/construction/equipmentBVResolver';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

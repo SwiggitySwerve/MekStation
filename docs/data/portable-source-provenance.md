@@ -93,7 +93,7 @@ lossless parse/JSON round trips over these documents:
 
 ```text
 npm run schema:gen-check
-npx jest --selectProjects unit --runInBand --runTestsByPath src/types/contracts/__tests__/source-provenance.contract.test.ts
+npx jest --selectProjects unit --runInBand --runTestsByPath packages/engine/src/types/contracts/__tests__/source-provenance.contract.test.ts
 ```
 
 Regenerate TypeScript validators with

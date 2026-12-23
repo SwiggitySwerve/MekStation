@@ -11,9 +11,10 @@ import path from 'node:path';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { REPLAY_FIDELITY_READER_MAX_QUERY as E2E_READER_MAX_QUERY } from '../../e2e/helpers/replayFidelity';
+import { locateAll } from '../lib/package-roots.cjs';
 
 const ROOT = path.resolve(__dirname, '../..');
-const SCANNED_DIRS = ['src', 'e2e', 'scripts'];
+const SCANNED_DIRS = [...locateAll(ROOT, 'src'), 'e2e', 'scripts'];
 const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const JEST_TEST_FILE = /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/;
 const CONSTANT_USE = '${REPLAY_FIDELITY_READER_MAX_QUERY}';

@@ -9,6 +9,20 @@ import {
   removeMountedEquipment,
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
+import { BV_AFFECTING_KEYS } from '@/stores/protoMechBvKeys';
+import {
+  ProtoMechState,
+  ProtoMechStore,
+  CreateProtoMechOptions,
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+  createProtoMechMountedEquipment,
+  createEmptyProtoMechArmorAllocation,
+} from '@/stores/protoMechState';
+import {
+  pickPersistedProtoMechState,
+  withUnitLibraryReceipt,
+} from '@/stores/unitDraftPersistence';
 import {
   createUnitIdentityActions,
   modificationPatch,
@@ -34,22 +48,7 @@ import {
   protoTonnageChangeError,
 } from '@/utils/construction/protomech';
 
-import { BV_AFFECTING_KEYS } from './protoMechBvKeys';
-import {
-  ProtoMechState,
-  ProtoMechStore,
-  CreateProtoMechOptions,
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-  createProtoMechMountedEquipment,
-  createEmptyProtoMechArmorAllocation,
-} from './protoMechState';
-import {
-  pickPersistedProtoMechState,
-  withUnitLibraryReceipt,
-} from './unitDraftPersistence';
-
-export type { ProtoMechStore } from './protoMechState';
+export type { ProtoMechStore } from '@/stores/protoMechState';
 
 /**
  * Create an isolated Zustand store for a single ProtoMech unit.

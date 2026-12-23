@@ -1,4 +1,4 @@
-import { MechLocation } from '../../types/construction/CriticalSlotAllocation';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 /**
  * Armor values per location for front, rear, and max armor.

@@ -10,6 +10,13 @@
 import { StoreApi } from 'zustand';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
+import {
+  AerospaceStore,
+  AerospaceState,
+  aerospaceEngineTypeForEngine,
+  createDefaultAerospaceState,
+  CreateAerospaceOptions,
+} from '@/stores/aerospaceState';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   AerospaceEngineType,
@@ -22,13 +29,6 @@ import {
 } from '@/utils/construction/aerospace/fuelCalculations';
 import { logger } from '@/utils/logger';
 
-import {
-  AerospaceStore,
-  AerospaceState,
-  aerospaceEngineTypeForEngine,
-  createDefaultAerospaceState,
-  CreateAerospaceOptions,
-} from './aerospaceState';
 import {
   createAerospaceStore,
   createNewAerospaceStore,

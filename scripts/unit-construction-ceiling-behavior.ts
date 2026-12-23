@@ -11,30 +11,30 @@
  * Uses type-only imports from `unit-construction-settings` to avoid any
  * circular runtime dependency when wired into `defaultLocalSetting`.
  */
-import type { IMountedEquipmentInstance } from '../src/types/equipment/MountedEquipment';
-import type { computeFixedWingSupportWeight } from '../src/utils/construction/aerospace/fixedWingSupportWeight';
-import type { calculateGyroWeight } from '../src/utils/construction/gyroCalculations';
+import type { IMountedEquipmentInstance } from '../packages/engine/src/types/equipment/MountedEquipment';
+import type { computeFixedWingSupportWeight } from '../packages/engine/src/utils/construction/aerospace/fixedWingSupportWeight';
+import type { calculateGyroWeight } from '../packages/engine/src/utils/construction/gyroCalculations';
 import type {
   ISettingContext,
   LocalSetting,
 } from './unit-construction-settings';
 
-import { CockpitType } from '../src/types/construction/CockpitType';
-import { MechLocation } from '../src/types/construction/CriticalSlotAllocation';
-import { EngineType } from '../src/types/construction/EngineType';
-import { GyroType } from '../src/types/construction/GyroType';
-import { HeatSinkType } from '../src/types/construction/HeatSinkType';
-import { InternalStructureType } from '../src/types/construction/InternalStructureType';
-import { TechBase } from '../src/types/enums/TechBase';
-import { EquipmentCategory } from '../src/types/equipment/EquipmentCategory';
-import { GroundMotionType } from '../src/types/unit/BaseUnitInterfaces';
-import { MechConfiguration } from '../src/types/unit/BattleMechInterfaces';
-import { resolveAerospaceSourceArmor } from '../src/utils/construction/aerospace/sourceArmor';
-import { getEditorMechWeight } from '../src/utils/construction/editorMechWeight';
+import { CockpitType } from '../packages/engine/src/types/construction/CockpitType';
+import { MechLocation } from '../packages/engine/src/types/construction/CriticalSlotAllocation';
+import { EngineType } from '../packages/engine/src/types/construction/EngineType';
+import { GyroType } from '../packages/engine/src/types/construction/GyroType';
+import { HeatSinkType } from '../packages/engine/src/types/construction/HeatSinkType';
+import { InternalStructureType } from '../packages/engine/src/types/construction/InternalStructureType';
+import { TechBase } from '../packages/engine/src/types/enums/TechBase';
+import { EquipmentCategory } from '../packages/engine/src/types/equipment/EquipmentCategory';
+import { GroundMotionType } from '../packages/engine/src/types/unit/BaseUnitInterfaces';
+import { MechConfiguration } from '../packages/engine/src/types/unit/BattleMechInterfaces';
+import { resolveAerospaceSourceArmor } from '../packages/engine/src/utils/construction/aerospace/sourceArmor';
+import { getEditorMechWeight } from '../packages/engine/src/utils/construction/editorMechWeight';
 import {
   computeVehicleStructureWeight,
   VehicleStructureType,
-} from '../src/utils/construction/vehicle/structure';
+} from '../packages/engine/src/utils/construction/vehicle/structure';
 import {
   probeMekGyroCeiling,
   probeSupportVehiclePatchworkArmorCeiling,
@@ -90,7 +90,7 @@ export interface ICeilingBehaviorProbeOptions {
 // --- 1. vehicles/TestTank :: getWeightCeilingStructure -----------------------
 
 const TANK_STRUCTURE_OWNER =
-  'src/utils/construction/vehicle/structure.ts:194-213 computeVehicleStructureWeight (wired via src/utils/construction/vehicle/weightComposition.ts:121-125)';
+  'packages/engine/src/utils/construction/vehicle/structure.ts:194-213 computeVehicleStructureWeight (wired via packages/engine/src/utils/construction/vehicle/weightComposition.ts:121-125)';
 
 /** Probe `vehicles/TestTank` `getWeightCeilingStructure` across Tank & VTOL. */
 export function probeTankStructureCeiling(
@@ -179,7 +179,7 @@ export function probeTankStructureCeiling(
 // --- 2. aerospace/TestAero :: getWeightCeilingArmor (patchwork) --------------
 
 const AERO_PATCHWORK_OWNER =
-  'src/utils/construction/aerospace/sourceArmor.ts:162-202,245-252 resolveAerospaceSourceArmor -> src/utils/construction/aerospace/armor.ts:270-284 aerospacePatchworkArmorWeight';
+  'packages/engine/src/utils/construction/aerospace/sourceArmor.ts:162-202,245-252 resolveAerospaceSourceArmor -> packages/engine/src/utils/construction/aerospace/armor.ts:270-284 aerospacePatchworkArmorWeight';
 
 function makePatchworkAsfSource(
   armor: readonly [number, number, number, number],
@@ -295,7 +295,7 @@ export function probeAeroPatchworkArmorCeiling(
 // --- 3. battlemechs/TestMek :: getWeightCeilingPowerAmp ----------------------
 
 const MEK_POWER_AMP_OWNER =
-  'src/utils/construction/editorMechWeight.ts:81-95 getEditorMechWeight -> src/utils/construction/retainedSystemWeight.ts:29-52,125-134 getRetainedSystemWeight -> src/utils/construction/vehicle/powerAmplifier.ts:47-53 computePowerAmplifierWeight';
+  'packages/engine/src/utils/construction/editorMechWeight.ts:81-95 getEditorMechWeight -> packages/engine/src/utils/construction/retainedSystemWeight.ts:29-52,125-134 getRetainedSystemWeight -> packages/engine/src/utils/construction/vehicle/powerAmplifier.ts:47-53 computePowerAmplifierWeight';
 
 function makeEnergyMount(
   instanceId: string,

@@ -9,6 +9,7 @@ import {
   getVehicleMaxTonnage,
   getVehicleMinTonnage,
 } from '@/services/construction/constructionConstants';
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -17,7 +18,6 @@ import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits
 import { formatTons } from '@/utils/formatting';
 
 import { createVehicleStore, VehicleStoreContext } from '../useVehicleStore';
-import { createDefaultVehicleState } from '../vehicleState';
 
 // C2's FU-55 contract: limits follow the construction owner, independently of
 // the current superheavy flag. BLKTankFile.java:94-123 and VTOL.java:729-730

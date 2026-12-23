@@ -11,6 +11,16 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import {
+  BattleArmorState,
+  BattleArmorStore,
+  CreateBattleArmorOptions,
+  createDefaultBattleArmorState,
+} from '@/stores/battleArmorState';
+import {
+  pickPersistedBattleArmorState,
+  withUnitLibraryReceipt,
+} from '@/stores/unitDraftPersistence';
+import {
   createUnitIdentityActions,
   modificationPatch,
 } from '@/stores/unitStoreIdentityActions';
@@ -22,22 +32,12 @@ import {
 } from '@/utils/construction/battlearmor/suitMass';
 
 import {
-  BattleArmorState,
-  BattleArmorStore,
-  CreateBattleArmorOptions,
-  createDefaultBattleArmorState,
-} from './battleArmorState';
-import {
-  pickPersistedBattleArmorState,
-  withUnitLibraryReceipt,
-} from './unitDraftPersistence';
-import {
   createBattleArmorCoreActions,
   createBattleArmorEquipmentActions,
 } from './useBattleArmorStore.actions';
 
 // Re-export types for convenience
-export type { BattleArmorStore } from './battleArmorState';
+export type { BattleArmorStore } from '@/stores/battleArmorState';
 
 // =============================================================================
 // Store Factory

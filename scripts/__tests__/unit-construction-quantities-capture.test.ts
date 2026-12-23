@@ -1,28 +1,28 @@
-import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
-import { resetEquipmentLoader } from '../../src/services/equipment/EquipmentLoaderService';
+import { resetEquipmentLoader } from '../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
-} from '../../src/services/equipment/EquipmentLookupService';
+} from '../../packages/engine/src/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
-} from '../../src/services/equipment/EquipmentRegistry';
-import aeroCapital from '../../src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
-import protos from '../../src/services/units/handlers/__tests__/fixtures/native-protomek.json';
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import supports from '../../src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
-import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
+} from '../../packages/engine/src/services/equipment/EquipmentRegistry';
+import aeroCapital from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
+import protos from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/native-protomek.json';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import supports from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
+import vehicles from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-} from '../../src/services/units/handlers/initializeHandlers';
+} from '../../packages/engine/src/services/units/handlers/initializeHandlers';
 import {
   getUnitTypeRegistry,
   resetUnitTypeRegistry,
-} from '../../src/services/units/UnitTypeRegistry';
-import { UnitType } from '../../src/types/unit/BattleMechInterfaces';
-import supportPayload from '../../src/utils/construction/vehicle/__tests__/supportPayload.pinned.json';
+} from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import { UnitType } from '../../packages/engine/src/types/unit/BattleMechInterfaces';
+import supportPayload from '../../packages/engine/src/utils/construction/vehicle/__tests__/supportPayload.pinned.json';
+import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
 import {
   captureConstructionQuantities,
   QUANTITY_KEYS,

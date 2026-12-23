@@ -1,7 +1,7 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV as calculateConstructionBV } from '../../src/utils/construction/mechBV/calculator';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+import { calculateUnitBV as calculateConstructionBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

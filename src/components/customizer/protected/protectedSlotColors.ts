@@ -4,9 +4,9 @@
  * The approved colour treatment for the Critical Slots view, kept as literals
  * so the guard test (`__tests__/protectedSlotColors.test.tsx`) fails if the
  * colour owners or the slot rows drift from it. The owners stay the source the
- * app reads: `src/utils/colors/slotColors.ts` (fixed systems),
- * `src/utils/colors/equipmentColors*.ts` (equipment) and
- * `src/utils/colors/slotFills.ts` (fills); each slot takes the hue token from
+ * app reads: `packages/engine/src/utils/colors/slotColors.ts` (fixed systems),
+ * `packages/engine/src/utils/colors/equipmentColors*.ts` (equipment) and
+ * `packages/engine/src/utils/colors/slotFills.ts` (fills); each slot takes the hue token from
  * its owner accent class. Tests import their expectations from here; change a
  * value only with a new `decisions` entry.
  *

@@ -84,7 +84,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { TransactionType } from '../../src/types/campaign/enums/TransactionType';
+import type { TransactionType } from '../../packages/engine/src/types/campaign/enums/TransactionType';
 
 import {
   manifestVersion,
@@ -95,16 +95,16 @@ import {
   QUARANTINE_OPEN_WORK,
   validateScenarioPackQuarantines,
 } from '../../e2e/scenario-packs/quarantine';
-import { type ComparableTransaction } from '../../src/lib/campaign/fastForward/invariants/comparableRunState';
-import { signFor } from '../../src/lib/campaign/fastForward/invariants/ledger';
-import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../src/lib/campaign/persistence/campaignMigration';
-import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
+import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
+import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../packages/play/src/lib/campaign/persistence/campaignMigration';
 import {
   campaignPackSchema,
   encounterPackSchema,
   MANIFEST_VERSION,
   type ManifestEntry,
-} from '../../src/lib/scenarioPacks/packSchemas';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
+import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
 import {
   type PackRecaptureResult,
   classifyGenesisSource,

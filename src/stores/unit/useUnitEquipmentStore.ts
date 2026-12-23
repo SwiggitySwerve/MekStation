@@ -5,6 +5,8 @@
  * Handles targeting computer recalculation on weapon changes.
  */
 
+import type { UnitEquipmentActions } from '@/stores/unit/unitEquipmentTypes';
+import type { UnitState } from '@/stores/unitState';
 import type {
   ICriticalSlotPart,
   IEquipmentSlotAllocation,
@@ -18,6 +20,10 @@ import {
   retainMountedEquipment,
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
+import {
+  createCalculatedEquipment,
+  recalculateTargetingComputers,
+} from '@/stores/unit/unitEquipmentAddition';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
@@ -30,15 +36,9 @@ import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
-import type { UnitState } from '../unitState';
-import type { UnitEquipmentActions } from './unitEquipmentTypes';
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 import { previewCatalogEquipmentPlacement } from './catalogEquipmentPlacement';
-import {
-  createCalculatedEquipment,
-  recalculateTargetingComputers,
-} from './unitEquipmentAddition';
 
 function conflictsWithFixedMount(
   state: UnitState,

@@ -1,4 +1,4 @@
-import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../../src/utils/construction/aerospace/fwsArmorIdentity';
+import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../../packages/engine/src/utils/construction/aerospace/fwsArmorIdentity';
 import {
   buildQuantityReport,
   QUANTITY_KEYS,

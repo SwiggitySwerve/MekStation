@@ -1,32 +1,32 @@
 import { createHash } from 'node:crypto';
 
-import type { VehicleWeightBreakdown } from '../../src/utils/construction/vehicle/weightComposition';
+import type { VehicleWeightBreakdown } from '../../packages/engine/src/utils/construction/vehicle/weightComposition';
 
-import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { resetEquipmentLoader } from '../../src/services/equipment/EquipmentLoaderService';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { resetEquipmentLoader } from '../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
-} from '../../src/services/equipment/EquipmentLookupService';
+} from '../../packages/engine/src/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
-} from '../../src/services/equipment/EquipmentRegistry';
-import aeroCapital from '../../src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import protoSources from '../../src/services/units/handlers/__tests__/fixtures/source-load-legality.json';
-import support from '../../src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
-import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
-import { resetHandlerInitialization } from '../../src/services/units/handlers/initializeHandlers';
-import { createSupportRegistryMass } from '../../src/services/units/handlers/supportRegistryMass';
-import { SupportVehicleUnitHandler } from '../../src/services/units/handlers/SupportVehicleUnitHandler';
-import { computeNativeVTOLWeight } from '../../src/services/units/handlers/vehicleHandlerWeight';
-import { VehicleUnitHandler } from '../../src/services/units/handlers/VehicleUnitHandler';
-import { VTOLUnitHandler } from '../../src/services/units/handlers/VTOLUnitHandler';
-import { resetUnitTypeRegistry } from '../../src/services/units/UnitTypeRegistry';
-import protoOracle from '../../src/utils/construction/protomech/__tests__/fixtures/weight-java.json';
-import { computeSupportVehicleWeight } from '../../src/utils/construction/vehicle/supportWeight';
+} from '../../packages/engine/src/services/equipment/EquipmentRegistry';
+import aeroCapital from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import protoSources from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/source-load-legality.json';
+import support from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
+import vehicles from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
+import { resetHandlerInitialization } from '../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { createSupportRegistryMass } from '../../packages/engine/src/services/units/handlers/supportRegistryMass';
+import { SupportVehicleUnitHandler } from '../../packages/engine/src/services/units/handlers/SupportVehicleUnitHandler';
+import { computeNativeVTOLWeight } from '../../packages/engine/src/services/units/handlers/vehicleHandlerWeight';
+import { VehicleUnitHandler } from '../../packages/engine/src/services/units/handlers/VehicleUnitHandler';
+import { VTOLUnitHandler } from '../../packages/engine/src/services/units/handlers/VTOLUnitHandler';
+import { resetUnitTypeRegistry } from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import protoOracle from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/weight-java.json';
+import { computeSupportVehicleWeight } from '../../packages/engine/src/utils/construction/vehicle/supportWeight';
+import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
 import { renderMechCalculations } from '../unit-construction-validity';
 import {
   captureConstructionWeights,

@@ -19,6 +19,12 @@ import { VEHICLE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.cons
 import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { VehicleStatusBar } from '@/components/customizer/vehicle/VehicleStatusBar';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
+import {
+  setCruiseMPLogic,
+  setEngineRatingLogic,
+} from '@/stores/useVehicleStore.actions';
+import { calculateFlankMP } from '@/stores/useVehicleStore.helpers';
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -27,13 +33,6 @@ import {
   validateVehicleEngine,
 } from '@/utils/construction/vehicle/engine';
 import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
-
-import {
-  setCruiseMPLogic,
-  setEngineRatingLogic,
-} from '../useVehicleStore.actions';
-import { calculateFlankMP } from '../useVehicleStore.helpers';
-import { createDefaultVehicleState } from '../vehicleState';
 
 jest.mock('@/stores/useVehicleStore');
 jest.mock('@/hooks/useEquipmentRegistry', () => ({

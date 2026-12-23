@@ -36,7 +36,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-import { BREAKPOINTS } from '../src/constants/layout';
+import { BREAKPOINTS } from '../packages/engine/src/constants/layout';
 import { FLOW_MANIFEST, type IFlowDefinition } from './flows/manifest';
 import {
   acceptFirstContractAction,

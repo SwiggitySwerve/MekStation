@@ -5,7 +5,7 @@
  * with a fixed `?seed=N` through live pre-battle auto-resolve, via independent
  * page loads, and asserts the two runs land on an identical winner, turn
  * count, and event count. This is the live-route companion to the jest-level
- * determinism proofs (`src/engine/__tests__/interactiveSessionDeterminism.test.ts`)
+ * determinism proofs (`packages/engine/src/engine/__tests__/interactiveSessionDeterminism.test.ts`)
  * — per design D6, equality is asserted only BETWEEN the two same-seed runs.
  * No literal winner/turn/event-count value is pinned anywhere in this spec
  * (an invariant proof, never a golden trace).

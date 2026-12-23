@@ -324,7 +324,7 @@ async function readMirroredRosterSnapshot(
  * recovery without id collision", "Recovery does not manufacture a
  * terminal outcome"). Fails if the #1019 recovery-side aliasing fix
  * (`adapted.push({ ...adaptedUnit, id: gameUnit.id })`,
- * `src/engine/InteractiveSession.recovery.ts`) is reverted — a bare
+ * `packages/engine/src/engine/InteractiveSession.recovery.ts`) is reverted — a bare
  * `unitRef` lookup would then resolve for BOTH deployed ids (or
  * neither would resolve at all).
  */
@@ -423,7 +423,7 @@ const SEEDED_PREFIX_LENGTH = 2;
  * the full event log the call just appended AND persisted (recovered
  * `InteractiveSession`s auto-persist every new event via
  * `appendAndPersistInteractiveSessionEvent`,
- * `src/engine/InteractiveSession.sessionEvents.ts`).
+ * `packages/engine/src/engine/InteractiveSession.sessionEvents.ts`).
  */
 interface ContinuationInteractiveSession {
   readonly advancePhase: () => void;

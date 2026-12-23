@@ -28,7 +28,7 @@ function loadAmmoCatalog(): AmmoCatalogEntry[] {
   return ammoCatalog;
 }
 
-import { normalizeEquipmentId } from '../src/utils/construction/equipmentBVResolver';
+import { normalizeEquipmentId } from '../packages/engine/src/utils/construction/equipmentBVResolver';
 
 function resolveAmmoBV(slotName: string): { bv: number; weaponType: string } {
   loadAmmoCatalog();

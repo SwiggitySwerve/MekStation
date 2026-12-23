@@ -3,6 +3,10 @@ import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import {
+  createCalculatedEquipment,
+  recalculateTargetingComputers,
+} from '@/stores/unit/unitEquipmentAddition';
+import {
   getPlacementRule,
   getSplitEquipmentRule,
 } from '@/types/equipment/EquipmentPlacement';
@@ -11,11 +15,6 @@ import {
   type IEquipmentPlacementOption,
 } from '@/utils/construction/slotOperations/placementOptions';
 import { tonnageDifference } from '@/utils/physical/tonnage';
-
-import {
-  createCalculatedEquipment,
-  recalculateTargetingComputers,
-} from './unitEquipmentAddition';
 
 export type CatalogPlacementState = Pick<
   UnitState,

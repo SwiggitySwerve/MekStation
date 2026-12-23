@@ -24,6 +24,10 @@ import {
 } from '@/engine/adapters/adaptAssignedDesign';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import {
+  freshAccess,
+  twoUnitCompany,
+} from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
@@ -51,10 +55,6 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import {
-  freshAccess,
-  twoUnitCompany,
-} from '../../lib/campaign/battle/__tests__/soloOperationsFixture';
 import {
   OPPONENT,
   PLAYER,

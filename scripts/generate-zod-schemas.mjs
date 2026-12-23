@@ -4,7 +4,7 @@
  *
  * Phase A schema-bridge generator. Reads each equipment-shape JSON Schema
  * under `public/data/equipment/_schema/` and emits a matching Zod module
- * under `src/types/contracts/generated/<name>.zod.ts`.
+ * under `packages/engine/src/types/contracts/generated/<name>.zod.ts`.
  *
  * Generated files are committed and never hand-edited. The companion
  * `--check` mode regenerates into a tmp directory and diffs against the
@@ -17,7 +17,7 @@
  * generated for completeness and consumed by PR-A2.
  *
  * Usage:
- *   node scripts/generate-zod-schemas.mjs           # write to src/types/contracts/generated
+ *   node scripts/generate-zod-schemas.mjs           # write to packages/engine/src/types/contracts/generated
  *   node scripts/generate-zod-schemas.mjs --check   # diff-only, no writes
  */
 
@@ -34,6 +34,7 @@ import {
   hoistUnionBranches,
   ONCE_DECLARATION,
 } from './hoist-union-branches.js';
+import { locate } from './lib/package-roots.cjs';
 import { createClauseRefiner } from './refine-conditional-clauses.mjs';
 import {
   routeSafeParseIssues,
@@ -46,7 +47,11 @@ const __dirname = dirname(__filename);
 const REPO_ROOT = resolve(__dirname, '..');
 
 const SCHEMA_DIR = join(REPO_ROOT, 'public', 'data', 'equipment', '_schema');
-const OUTPUT_DIR = join(REPO_ROOT, 'src', 'types', 'contracts', 'generated');
+const OUTPUT_PATH = locate(
+  REPO_ROOT,
+  'packages/engine/src/types/contracts/generated',
+);
+const OUTPUT_DIR = join(REPO_ROOT, OUTPUT_PATH);
 
 // PR-A1 ships only the weapon shape through to consumers; the other
 // shapes still get generated so PR-A2 can wire them with a single edit
@@ -243,15 +248,13 @@ function checkMode() {
       try {
         expected = readFileSync(expectedPath, 'utf-8');
       } catch {
-        console.error(
-          `MISSING committed file: src/types/contracts/generated/${fileName}`,
-        );
+        console.error(`MISSING committed file: ${OUTPUT_PATH}/${fileName}`);
         drift++;
         continue;
       }
       const actual = readFileSync(actualPath, 'utf-8');
       if (expected !== actual) {
-        console.error(`DRIFT in src/types/contracts/generated/${fileName}`);
+        console.error(`DRIFT in ${OUTPUT_PATH}/${fileName}`);
         // Emit a tiny first-difference excerpt to help the CI log.
         const eLines = expected.split('\n');
         const aLines = actual.split('\n');

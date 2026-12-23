@@ -72,6 +72,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { deferredMatcher } = require('../../config/jest/deferred-tests');
+const { aliasPaths, SOURCE_ROOTS } = require('../lib/package-roots.cjs');
 
 const KEY_VERSION = 1;
 const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
@@ -91,6 +92,7 @@ const GLOBAL_FILES = [
   'tsconfig.json',
   'jest.config.js',
   'next.config.ts',
+  'scripts/lib/package-roots.cjs', // jest.config.js reads the `@/` roots here
 ];
 const GLOBAL_PREFIXES = ['config/jest/'];
 // Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
@@ -130,13 +132,13 @@ const isUnsupportedJestOption = (arg) =>
 // not force a whole-repo key. Add to this list only with the reason.
 const HERMETIC_FS_READERS = new Set([
   // reads E2E fault sentinels from the runtime-created data/.e2e-fault dir
-  'src/lib/multiplayer/server/DurableMatchStore.ts',
+  'packages/server/src/lib/multiplayer/server/DurableMatchStore.ts',
   // renderer-only hook: declares IElectronAPI.readFile, never imports node:fs
   'src/components/settings/useElectron.ts',
   // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
   'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
   // reads back only the SQLite file it created in its own mkdtemp dir
-  'src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
+  'packages/server/src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database
@@ -748,7 +750,10 @@ function resolveAccessorLiterals(code, param, accessIndex) {
   return names;
 }
 
-/** One matcher per repo top-level name: [regex, prefix to digest]. */
+/**
+ * One matcher per repo top-level name: [regex, prefix to digest]. Naming `src`
+ * also names the packages: a file that walks the source reaches every root.
+ */
 function buildNameMatchers(index) {
   const names = new Map(); // name -> isDirectory
   for (const file of index.keys()) {
@@ -756,10 +761,21 @@ function buildNameMatchers(index) {
     if (slash === -1) names.set(file, names.get(file) ?? false);
     else names.set(file.slice(0, slash), true);
   }
-  return [...names].map(([name, isDir]) => [
-    new RegExp(`(?:['"\`]|[\\\\/])${escapeRegex(name)}(?:['"\`]|[\\\\/])`),
-    isDir ? `${name}/` : name,
-  ]);
+  const packages = new Set(
+    SOURCE_ROOTS.map((root) => root.split('/')[0]).filter(
+      (name) => name !== 'src' && names.has(name),
+    ),
+  );
+  return [...names].flatMap(([name, isDir]) => {
+    const matcher = new RegExp(
+      `(?:['"\`]|[\\\\/])${escapeRegex(name)}(?:['"\`]|[\\\\/])`,
+    );
+    const also = name === 'src' ? [...packages] : [];
+    return [
+      [matcher, isDir ? `${name}/` : name],
+      ...also.map((folder) => [matcher, `${folder}/`]),
+    ];
+  });
 }
 
 function analyzeSource(text, rel, nameMatchers) {
@@ -896,23 +912,27 @@ function createKeyer({
   }
 
   function planCandidates(spec, fromRel) {
-    let base;
+    let bases;
     if (spec.startsWith('.'))
-      base = path.posix.join(path.posix.dirname(fromRel), spec);
-    else if (spec.startsWith('@/')) base = `src/${spec.slice(2)}`;
+      bases = [path.posix.join(path.posix.dirname(fromRel), spec)];
+    else if (spec.startsWith('@/')) bases = aliasPaths(spec);
     else if (namedDirs.has(spec.split('/')[0]) && spec.includes('/'))
-      base = spec;
+      bases = [spec];
     else return 'external';
-    const stem = base.replace(/\.(?:[cm]?js|jsx)$/, '');
     // Every existing candidate joins the closure, whichever extension Jest's
     // moduleFileExtensions order would pick first (a .js and a .ts can coexist).
     return [
-      ...new Set([
-        base,
-        ...RESOLVE_EXTENSIONS.map((ext) => base + ext),
-        ...RESOLVE_EXTENSIONS.map((ext) => `${stem}${ext}`),
-        ...RESOLVE_EXTENSIONS.map((ext) => `${base}/index${ext}`),
-      ]),
+      ...new Set(
+        bases.flatMap((base) => {
+          const stem = base.replace(/\.(?:[cm]?js|jsx)$/, '');
+          return [
+            base,
+            ...RESOLVE_EXTENSIONS.map((ext) => base + ext),
+            ...RESOLVE_EXTENSIONS.map((ext) => `${stem}${ext}`),
+            ...RESOLVE_EXTENSIONS.map((ext) => `${base}/index${ext}`),
+          ];
+        }),
+      ),
     ];
   }
 

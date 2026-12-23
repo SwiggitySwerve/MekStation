@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import { SERVER_RUNTIME_BUNDLES } from '../../src/lib/server/serverRuntimeBundles.js';
+import { SERVER_RUNTIME_BUNDLES } from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
 import { inducedWorkflowCensus } from './budget-workflow.mjs';
 
 const workflowFile = '.github/workflows/nightly-validation.yml';

@@ -48,10 +48,10 @@
     "**/*.spec.ts",
     "**/*.spec.tsx",
     "src/pages/api/**",
-    "src/types/contracts/generated/**",
-    "src/utils/logger.ts",
+    "packages/engine/src/types/contracts/generated/**",
+    "packages/engine/src/utils/logger.ts",
     "e2e/**",
-    "src/services/conversion/ParityReportWriter.ts",
+    "packages/server/src/services/conversion/ParityReportWriter.ts",
     "next-env.d.ts"
   ],
   "rules": {
@@ -129,7 +129,12 @@
   },
   "overrides": [
     {
-      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "files": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "packages/*/src/**/*.ts",
+        "packages/*/src/**/*.tsx"
+      ],
       "rules": {
         "max-lines": [
           "warn",

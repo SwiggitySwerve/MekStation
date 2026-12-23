@@ -102,12 +102,12 @@ const slices = [
     description:
       'Roster eligibility, selected launch roster, blocked materialization, and Mek stable blocker-to-fix projection.',
     anchors: [
-      'src/lib/campaign/readiness/__tests__/missionReadinessProjection.test.ts',
+      'packages/play/src/lib/campaign/readiness/__tests__/missionReadinessProjection.test.ts',
       'src/__tests__/pages/gameplay/campaigns/mission-launch.coop.test.tsx',
       'src/components/campaign/bays/__tests__/MechBay.test.tsx',
-      'src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test.ts',
+      'packages/play/src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test.ts',
     ],
-    command: `${npmCommand} test -- --watchAll=false --runTestsByPath src/lib/campaign/readiness/__tests__/missionReadinessProjection.test.ts src/__tests__/pages/gameplay/campaigns/mission-launch.coop.test.tsx src/components/campaign/bays/__tests__/MechBay.test.tsx src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test.ts --runInBand`,
+    command: `${npmCommand} test -- --watchAll=false --runTestsByPath packages/play/src/lib/campaign/readiness/__tests__/missionReadinessProjection.test.ts src/__tests__/pages/gameplay/campaigns/mission-launch.coop.test.tsx src/components/campaign/bays/__tests__/MechBay.test.tsx packages/play/src/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test.ts --runInBand`,
   },
   {
     id: 'customizer-handoff',
@@ -130,10 +130,10 @@ const slices = [
     description:
       'Route preview, costs, time cascade, activity/finance commit, persistence refs, and blocked travel.',
     anchors: [
-      'src/lib/starmap/__tests__/starmapTravelPreview.test.ts',
+      'packages/play/src/lib/starmap/__tests__/starmapTravelPreview.test.ts',
       'src/stores/campaign/__tests__/useCampaignStore.travelToSystem.test.ts',
     ],
-    command: `${npmCommand} test -- --watchAll=false --runTestsByPath src/lib/starmap/__tests__/starmapTravelPreview.test.ts src/stores/campaign/__tests__/useCampaignStore.travelToSystem.test.ts --runInBand`,
+    command: `${npmCommand} test -- --watchAll=false --runTestsByPath packages/play/src/lib/starmap/__tests__/starmapTravelPreview.test.ts src/stores/campaign/__tests__/useCampaignStore.travelToSystem.test.ts --runInBand`,
   },
   {
     id: 'gm-redaction',
@@ -142,13 +142,13 @@ const slices = [
     description:
       'GM cascade preview/commit, action ledger public projection, multiplayer public replay, and private-rationale redaction.',
     anchors: [
-      'src/lib/interventions/__tests__/ActionLedger.test.ts',
-      'src/lib/interventions/__tests__/GmCascadePreviewPipeline.test.ts',
-      'src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts',
+      'packages/play/src/lib/interventions/__tests__/ActionLedger.test.ts',
+      'packages/play/src/lib/interventions/__tests__/GmCascadePreviewPipeline.test.ts',
+      'packages/play/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts',
       'src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx',
       'src/components/multiplayer/__tests__/NetworkedGameSurface.test.tsx',
     ],
-    command: `${npmCommand} test -- --watchAll=false --runTestsByPath src/lib/interventions/__tests__/ActionLedger.test.ts src/lib/interventions/__tests__/GmCascadePreviewPipeline.test.ts src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx src/components/multiplayer/__tests__/NetworkedGameSurface.test.tsx --runInBand`,
+    command: `${npmCommand} test -- --watchAll=false --runTestsByPath packages/play/src/lib/interventions/__tests__/ActionLedger.test.ts packages/play/src/lib/interventions/__tests__/GmCascadePreviewPipeline.test.ts packages/play/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx src/components/multiplayer/__tests__/NetworkedGameSurface.test.tsx --runInBand`,
   },
   {
     id: 'long-campaign-drift',

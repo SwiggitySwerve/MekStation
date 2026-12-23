@@ -9,7 +9,7 @@ import type { IDeltaRow } from './unit-bv-parity';
 import {
   calculationStage,
   type ICalculationStage,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import {
   auditBattleArmorTroopersAndSquad,
   isBattleArmorAudit,

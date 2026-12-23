@@ -12,14 +12,14 @@ import type { IReferenceIdentity } from './unit-bv-provenance';
 import {
   KILOGRAM_INCREMENT_TONS,
   TONNAGE_INCREMENT,
-} from '../src/utils/physical/tonnage';
+} from '../packages/engine/src/utils/physical/tonnage';
 import {
   type ICalculationStage,
   emptyCalculationCounts,
   isCalculationFinding,
   summarizeCalculations,
-} from '../src/utils/validation/calculationAudit';
-import { assessWeightWithAllowance } from '../src/utils/validation/unitWeight';
+} from '../packages/engine/src/utils/validation/calculationAudit';
+import { assessWeightWithAllowance } from '../packages/engine/src/utils/validation/unitWeight';
 import { FAMILIES, type IDeltaRow, sourceKey } from './unit-bv-parity';
 import { auditBattleValue } from './unit-numeric-bv';
 import {

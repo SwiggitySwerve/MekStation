@@ -33,6 +33,8 @@
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
+import { aliasPaths } from '../lib/package-roots.cjs';
+
 export interface IFacadeLeak {
   readonly file: string;
   readonly line: number;
@@ -58,7 +60,7 @@ const FALLBACK_CONFIG = {
     module: 'esnext',
     moduleResolution: 'bundler',
     strict: true,
-    paths: { '@/*': ['./src/*'] },
+    paths: { '@/*': aliasPaths('@/*').map((entry) => `./${entry}`) },
   },
 };
 

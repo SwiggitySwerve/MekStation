@@ -1,3 +1,8 @@
+import {
+  IComponentSelections,
+  UnitTab,
+  UnitTemplate,
+} from '@/stores/useMultiUnitStore.types';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -11,12 +16,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateEngineRating } from '@/utils/construction/engineCalculations';
-
-import {
-  IComponentSelections,
-  UnitTab,
-  UnitTemplate,
-} from './useMultiUnitStore.types';
 
 export function generateTabId(): string {
   return `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;

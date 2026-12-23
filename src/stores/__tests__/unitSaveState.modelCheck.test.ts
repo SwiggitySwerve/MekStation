@@ -1,3 +1,12 @@
+import {
+  createUnitLibrarySaveReceipt,
+  getUnitSaveState,
+  isUnitDraftModified,
+  LIBRARY_WRITER_VERSION,
+  transitionUnitSaveState,
+  type ILibrarySaveReceipt,
+  type SaveState,
+} from '@/stores/unitSaveState';
 /**
  * Exhaustive interleavings of editor edits, browser-draft writes and one
  * outstanding library save, driven through the pure save-state owner
@@ -28,16 +37,6 @@ import {
   verifyStateMachine,
   type IStateMachineSpec,
 } from '@/test-utils/stateMachineModelChecker';
-
-import {
-  createUnitLibrarySaveReceipt,
-  getUnitSaveState,
-  isUnitDraftModified,
-  LIBRARY_WRITER_VERSION,
-  transitionUnitSaveState,
-  type ILibrarySaveReceipt,
-  type SaveState,
-} from '../unitSaveState';
 
 type Draft = 'A' | 'B';
 

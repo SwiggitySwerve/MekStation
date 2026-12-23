@@ -21,39 +21,45 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { IAdaptedUnit } from '../../src/engine/types';
-import type { IReplaySurfaceBlockedEvent } from '../../src/lib/events/replay/ReplaySurfaceGate';
-import type { IHexGrid } from '../../src/types/gameplay/HexGridInterfaces';
-import type { D6Roller } from '../../src/utils/gameplay/diceTypes';
+import type { IAdaptedUnit } from '../../packages/engine/src/engine/types';
+import type { IReplaySurfaceBlockedEvent } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
+import type { IHexGrid } from '../../packages/engine/src/types/gameplay/HexGridInterfaces';
+import type { D6Roller } from '../../packages/engine/src/utils/gameplay/diceTypes';
 
-import { adaptUnitFromData } from '../../src/engine/adapters/CompendiumAdapter';
-import { GameEngine, InteractiveSession } from '../../src/engine/GameEngine';
-import { createGridFromTerrainPreset } from '../../src/engine/GameEngine.helpers';
+import { adaptUnitFromData } from '../../packages/engine/src/engine/adapters/CompendiumAdapter';
+import {
+  GameEngine,
+  InteractiveSession,
+} from '../../packages/engine/src/engine/GameEngine';
+import { createGridFromTerrainPreset } from '../../packages/engine/src/engine/GameEngine.helpers';
 import {
   InteractiveSessionRecoveryCorruptError,
   hydrateRecoverableSessionWithReport,
-} from '../../src/engine/InteractiveSession.persistence';
-import { bindLegacyObjectEvent } from '../../src/lib/events/replay/ReplayLegacySourceAdapters';
+} from '../../packages/engine/src/engine/InteractiveSession.persistence';
+import { bindLegacyObjectEvent } from '../../packages/engine/src/lib/events/replay/ReplayLegacySourceAdapters';
 import {
   REPLAY_SURFACE_REGISTRY,
   gateReplaySurfaceHistory,
-} from '../../src/lib/events/replay/ReplaySurfaceGate';
+} from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
 import {
-  deriveServerAdaptedUnits,
-  recoverServerInteractiveSession,
-} from '../../src/lib/multiplayer/server/matchUnitBootstrap';
-import { getNodeCanonicalUnitService } from '../../src/services/units/NodeCanonicalUnitService';
-import { SeededD6Roller, SeededRandom } from '../../src/simulation/core';
-import { TerrainPreset } from '../../src/types/encounter';
+  SeededD6Roller,
+  SeededRandom,
+} from '../../packages/engine/src/simulation/core';
+import { TerrainPreset } from '../../packages/engine/src/types/encounter';
 import {
   GamePhase,
   GameSide,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-} from '../../src/types/gameplay';
-import { hydrateGameSessionFromEvents } from '../../src/utils/gameplay/gameSession';
-import { deriveState } from '../../src/utils/gameplay/gameState';
+} from '../../packages/engine/src/types/gameplay';
+import { hydrateGameSessionFromEvents } from '../../packages/engine/src/utils/gameplay/gameSession';
+import { deriveState } from '../../packages/engine/src/utils/gameplay/gameState';
+import {
+  deriveServerAdaptedUnits,
+  recoverServerInteractiveSession,
+} from '../../packages/server/src/lib/multiplayer/server/matchUnitBootstrap';
+import { getNodeCanonicalUnitService } from '../../packages/server/src/services/units/NodeCanonicalUnitService';
 
 /** Bump when the way a prior log is played changes; it keys the cache. */
 const LOG_BUILDER_VERSION = 1;

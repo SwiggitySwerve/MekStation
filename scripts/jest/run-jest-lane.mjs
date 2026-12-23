@@ -5,20 +5,20 @@ import { fileURLToPath } from 'node:url';
 const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 const perfSensitiveTests = [
-  'src/simulation/__tests__/simulation.test.ts',
-  'src/simulation/__tests__/integration.test.ts',
-  'src/simulation/__tests__/simulation-combat-integration.test.ts',
-  'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
-  'src/simulation/__tests__/swarm-throughput.test.ts',
-  'src/simulation/__tests__/scenarioGenerator.test.ts',
+  'packages/engine/src/simulation/__tests__/simulation.test.ts',
+  'packages/engine/src/simulation/__tests__/integration.test.ts',
+  'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+  'packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+  'packages/engine/src/simulation/__tests__/swarm-throughput.test.ts',
+  'packages/engine/src/simulation/__tests__/scenarioGenerator.test.ts',
   'src/components/gameplay/__tests__/perfBudgets.test.tsx',
   // Stays in the unit shards for its functional assertions; its broadcast
   // wall-clock budget is asserted only here (SIMULATION_PERF_ASSERTIONS=true).
-  'src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
-  'src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
-  'src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
+  'packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
   'src/__tests__/performance.test.tsx',
-  'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+  'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
 ];
 
 const lanes = {
