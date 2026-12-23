@@ -6,10 +6,17 @@
  * @spec openspec/changes/full-combat-parity/specs/fall-mechanics/spec.md
  */
 
-import { CombatLocation, FiringArc } from '@/types/gameplay';
-import { Facing } from '@/types/gameplay';
+import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
-import { D6Roller, rollD6, determineHitLocation } from './hitLocation';
+import { CombatLocation, Facing, FiringArc } from '@/types/gameplay';
+
+import { scaleFallDamage } from './environmentalModifiers';
+import {
+  type D6Roller,
+  determineHitLocation,
+  roll2d6,
+  rollD6,
+} from './hitLocation';
 
 // =============================================================================
 // Types
@@ -18,6 +25,15 @@ import { D6Roller, rollD6, determineHitLocation } from './hitLocation';
 export interface IFallDamageCluster {
   readonly damage: number;
   readonly location: CombatLocation;
+  /** The location roll came up 2: this group may also cause a through-armor critical. */
+  readonly throughArmor: boolean;
+}
+
+export interface IFallOptions extends IFallDrop {
+  readonly gravity?: number;
+  /** Set when the fall direction is fixed instead of rolled. */
+  readonly fallRoll?: number;
+  readonly isTripod?: boolean;
 }
 
 export interface IFallResult {
@@ -25,7 +41,6 @@ export interface IFallResult {
   readonly clusters: readonly IFallDamageCluster[];
   readonly fallDirection: FallDirection;
   readonly newFacing: Facing;
-  readonly pilotDamage: number;
 }
 
 export type FallDirection = 'front' | 'right' | 'rear' | 'left';
@@ -34,13 +49,7 @@ export type FallDirection = 'front' | 'right' | 'rear' | 'left';
 // Fall Direction
 // =============================================================================
 
-/**
- * D6 roll to fall direction mapping:
- * 1 = forward, 2-3 = right, 4 = rear, 5-6 = left
- *
- * Note: per spec, 0-indexed: 0=front, 1-2=right, 3=rear, 4-5=left
- * We use 1d6 (1-6) and map: 1=front, 2-3=right, 4=rear, 5-6=left
- */
+/** The side a unit lands on, by its d6 roll. */
 const FALL_DIRECTION_TABLE: Record<number, FallDirection> = {
   1: 'front',
   2: 'right',
@@ -50,21 +59,10 @@ const FALL_DIRECTION_TABLE: Record<number, FallDirection> = {
   6: 'left',
 };
 
-export function determineFallDirection(diceRoller?: D6Roller): {
-  direction: FallDirection;
-  roll: number;
-} {
-  const roll = rollD6(diceRoller);
-  return {
-    direction: FALL_DIRECTION_TABLE[roll],
-    roll,
-  };
-}
-
 /**
  * Map fall direction to a firing arc for hit location table selection.
  */
-function fallDirectionToArc(direction: FallDirection): FiringArc {
+export function fallDirectionToArc(direction: FallDirection): FiringArc {
   switch (direction) {
     case 'front':
       return FiringArc.Front;
@@ -78,20 +76,14 @@ function fallDirectionToArc(direction: FallDirection): FiringArc {
 }
 
 /**
- * Determine new facing based on current facing and fall direction.
- * The unit's facing changes to match the fall direction relative to current facing.
+ * New facing after a fall: the unit turns clockwise by the fall roll less one
+ * (MegaMek TWRulesPSR.java:92-94), so a side fall turns one or two hexsides.
  */
 export function getNewFacingFromFall(
   currentFacing: Facing,
-  direction: FallDirection,
+  fallRoll: number,
 ): Facing {
-  const directionOffset: Record<FallDirection, number> = {
-    front: 0,
-    right: 1,
-    rear: 3,
-    left: 5,
-  };
-  return ((currentFacing + directionOffset[direction]) % 6) as Facing;
+  return ((currentFacing + fallRoll - 1) % 6) as Facing;
 }
 
 // =============================================================================
@@ -99,8 +91,8 @@ export function getNewFacingFromFall(
 // =============================================================================
 
 /**
- * Calculate total fall damage.
- * Formula: ceil(weight / 10) * (fallHeight + 1)
+ * Damage from a fall onto land: a tenth of the unit's mass, rounded, for each
+ * level fallen plus one (MegaMek 48fcb2f64 TWGameManager.java:24927).
  *
  * @param tonnage - Mech weight in tons
  * @param fallHeight - Height fallen (0 = standing fall, 1+ = elevation fall)
@@ -109,7 +101,35 @@ export function calculateFallDamage(
   tonnage: number,
   fallHeight: number = 0,
 ): number {
-  return Math.ceil(tonnage / 10) * (fallHeight + 1);
+  return Math.round(tonnage / 10) * (fallHeight + 1);
+}
+
+/**
+ * The two parts of a fall's damage: hitting the ground or the water surface,
+ * then hitting the bottom. A fall no higher than the water is deep does half
+ * damage. A higher fall does half for the drop to the surface and half for the
+ * water below it (TWRulesPSR.java:288-297). Gravity then scales and rounds
+ * each part on its own (TWGameManager.java:25007-25008).
+ */
+export function fallDamageParts(
+  tonnage: number,
+  { height = 0, waterDepth = 0 }: IFallDrop = {},
+  gravity: number = 1,
+): { readonly surface: number; readonly bottom: number } {
+  if (waterDepth <= 0) {
+    return {
+      surface: scaleFallDamage(calculateFallDamage(tonnage, height), gravity),
+      bottom: 0,
+    };
+  }
+  const halved = (levels: number): number =>
+    scaleFallDamage(
+      Math.floor(calculateFallDamage(tonnage, levels) / 2),
+      gravity,
+    );
+  return waterDepth >= height
+    ? { surface: 0, bottom: halved(height) }
+    : { surface: halved(height - waterDepth), bottom: halved(waterDepth) };
 }
 
 /**
@@ -131,62 +151,106 @@ export function splitIntoClusters(totalDamage: number): readonly number[] {
   return clusters;
 }
 
-/**
- * Apply fall damage as 5-point clusters to random hit locations.
- * Each cluster is rolled on the hit location table for the fall direction.
- */
-export function applyFallDamage(
-  tonnage: number,
-  fallHeight: number,
-  fallDirection: FallDirection,
-  diceRoller?: D6Roller,
-): readonly IFallDamageCluster[] {
-  const totalDamage = calculateFallDamage(tonnage, fallHeight);
-  const clusterSizes = splitIntoClusters(totalDamage);
-  const arc = fallDirectionToArc(fallDirection);
-
-  return clusterSizes.map((damage) => {
-    const hitResult = determineHitLocation(arc, diceRoller);
-    return {
-      damage,
-      location: hitResult.location,
-    };
-  });
-}
-
 // =============================================================================
 // Full Fall Resolution
 // =============================================================================
 
 /**
- * Resolve a complete fall sequence:
- * 1. Determine fall direction (D6)
- * 2. Calculate fall damage (ceil(weight/10) * (height+1))
- * 3. Apply damage in 5-point clusters to random locations
- * 4. Apply 1 point pilot damage
- * 5. Determine new facing
- *
- * @param tonnage - Mech weight in tons
- * @param currentFacing - Current unit facing
- * @param fallHeight - Height of fall (0 for standing fall)
- * @param diceRoller - Injectable dice roller
+ * Roll a fall: one d6 for the side the unit lands on (unless it is fixed),
+ * then 2d6 on that side's hit table for each 5-point group. The surface damage
+ * and the damage from the bottom are grouped separately
+ * (TWGameManager.java:24785-25174). Changes no state: `unitFallEvents` applies
+ * the result.
  */
 export function resolveFall(
   tonnage: number,
   currentFacing: Facing,
-  fallHeight: number = 0,
   diceRoller?: D6Roller,
+  options: IFallOptions = {},
 ): IFallResult {
-  const { direction } = determineFallDirection(diceRoller);
-  const totalDamage = calculateFallDamage(tonnage, fallHeight);
-  const clusters = applyFallDamage(tonnage, fallHeight, direction, diceRoller);
-  const newFacing = getNewFacingFromFall(currentFacing, direction);
+  const fallRoll = options.fallRoll ?? rollD6(diceRoller);
+  const fallDirection = FALL_DIRECTION_TABLE[fallRoll];
+  const arc = fallDirectionToArc(fallDirection);
+  const { surface, bottom } = fallDamageParts(
+    tonnage,
+    options,
+    options.gravity,
+  );
+  const clusters = [
+    ...splitIntoClusters(surface),
+    ...splitIntoClusters(bottom),
+  ].map((damage): IFallDamageCluster => {
+    const hit = determineHitLocation(arc, diceRoller, {
+      isTripod: options.isTripod,
+    });
+    return {
+      damage,
+      location: hit.location,
+      throughArmor: hit.roll.total === 2,
+    };
+  });
 
   return {
-    totalDamage,
+    totalDamage: surface + bottom,
     clusters,
-    fallDirection: direction,
-    newFacing,
-    pilotDamage: 1,
+    fallDirection,
+    newFacing: getNewFacingFromFall(currentFacing, fallRoll),
+  };
+}
+
+// =============================================================================
+// Pilot Damage
+// =============================================================================
+
+/** Implants that keep a fall from hurting the pilot (TWGameManager.java:25179-25181). */
+const FALL_PILOT_DAMAGE_IMMUNITY_IDS = [
+  'dermal_armor',
+  'dermal_camo_armor',
+  'tsm_implant',
+];
+
+export interface IFallPilotDamageAvoidanceResult {
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly dice: readonly number[];
+  readonly passed: boolean;
+  readonly pilotDamage: number;
+}
+
+/**
+ * The pilot's roll to avoid a wound in a fall. The target is the piloting
+ * target the unit just failed, without any automatic failure, plus one for
+ * each level fallen after the first (TWGameManager.java:25176-25275 and
+ * TWRulesPilot.java:122). An unconscious pilot is always hurt, with no roll.
+ */
+export function resolveFallPilotDamageAvoidance(
+  pilotingTarget: number,
+  fallHeight: number,
+  diceRoller: D6Roller,
+  pilotAbilities: readonly string[] = [],
+  pilotConscious: boolean = true,
+): IFallPilotDamageAvoidanceResult {
+  const targetNumber = pilotingTarget + Math.max(0, fallHeight - 1);
+  const immune = FALL_PILOT_DAMAGE_IMMUNITY_IDS.some((id) =>
+    pilotAbilities.includes(id),
+  );
+  if (immune || !pilotConscious) {
+    return {
+      targetNumber,
+      roll: immune ? Infinity : 0,
+      dice: [],
+      passed: immune,
+      pilotDamage: immune ? 0 : 1,
+    };
+  }
+
+  const roll = roll2d6(diceRoller);
+  const passed = roll.total >= targetNumber;
+  return {
+    targetNumber,
+    roll: roll.total,
+    dice: roll.dice,
+    passed,
+    pilotDamage: passed ? 0 : 1,
   };
 }

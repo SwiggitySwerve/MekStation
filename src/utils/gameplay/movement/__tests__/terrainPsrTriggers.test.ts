@@ -110,6 +110,8 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
         additionalModifier: modifier,
         terrainLevel: level,
         triggerSource: 'movement-step:0',
+        // Wading in from dry land falls to the bottom.
+        fallDrop: { height: level, waterDepth: level },
       });
     }
 

@@ -209,21 +209,37 @@ describe('Through-Armor Critical', () => {
       expect(result.hits.length).toBe(1);
     });
 
-    it('forces one TAC crit instead of rolling critical determination', () => {
-      const roller = makeDiceRoller([1, 3]);
-      const manifest = buildDefaultCriticalSlotManifest();
+    it.each([
+      [3, 4, 0],
+      [4, 5, 1],
+      [5, 6, 2],
+      [6, 6, 3],
+    ])('rolls %i and %i for %i criticals', (first, second, count) => {
+      const roller = makeDiceRoller([first, second, 1, 1, 1, 2, 1, 3]);
       const result = processTAC(
         'unit-1',
         'center_torso',
-        manifest,
+        buildDefaultCriticalSlotManifest(),
         DEFAULT_COMPONENT_DAMAGE,
         roller,
       );
 
-      expect(result.hits.length).toBe(1);
+      expect(result.hits).toHaveLength(count);
     });
 
-    it('passes edge_when_explosion options through forced TAC critical selection', () => {
+    it('takes a limb off on a 12', () => {
+      const result = processTAC(
+        'unit-1',
+        'left_arm',
+        buildDefaultCriticalSlotManifest(),
+        DEFAULT_COMPONENT_DAMAGE,
+        makeDiceRoller([6, 6]),
+      );
+
+      expect(result.locationBlownOff).toBe(true);
+    });
+
+    it('passes edge_when_explosion options through TAC critical selection', () => {
       const manifest = buildCriticalSlotManifest({
         right_torso: [
           {
@@ -240,7 +256,7 @@ describe('Through-Armor Critical', () => {
           },
         ],
       });
-      const roller = makeDiceRoller([1, 1, 1, 2]);
+      const roller = makeDiceRoller([4, 4, 1, 1, 1, 2]);
 
       const result = processTAC(
         'unit-1',

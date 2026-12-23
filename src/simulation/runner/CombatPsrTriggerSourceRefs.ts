@@ -82,7 +82,7 @@ export const MEGAMEK_MP_BOOSTER_FAILURE_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation runPSRPhase routes failed MASCFailure and SuperchargerFailure resolution through movement-enhancement failure critical-damage helpers.',
     'src/simulation/runner/phases/postCombatPsr.ts',
-    'L124-L168',
+    'L114-L158',
   ),
   mekstationDeviationRef(
     'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
@@ -141,9 +141,9 @@ export const STANDING_UP_PSR_SOURCE_REFS = [
     'L8539-L8599',
   ),
   mekstationDeviationRef(
-    'MekStation resolveRunnerStandUpAttempt emits PSRTriggered/PSRResolved/UnitStood and currently leaves failed stand-up attempts prone without emitting UnitFell or fall damage.',
+    'MekStation resolveRunnerStandUpAttempt emits PSRTriggered/PSRResolved, then UnitStood on success or a full fall with UnitFell, damage and the pilot roll on failure.',
     'src/simulation/runner/phases/movementStandUp.ts',
-    'L19-L99',
+    'L128-L225',
   ),
   mekstationDeviationRef(
     'MekStation createStandingUpPSR stamps Standing up with PSRTrigger.StandingUp reasonCode and optional movement-step triggerSource.',

@@ -10,6 +10,7 @@ import type {
 } from './GameSessionCoreTypes';
 import type {
   IINarcPodState,
+  IFallDrop,
   IPSRTriggerTarget,
 } from './GameSessionStateTypes';
 
@@ -514,6 +515,8 @@ export type IPSRTriggeredPayload = {
    * streams written before this field landed.
    */
   readonly reasonCode?: PSRTrigger;
+  /** The drop if the check fails; absent when the unit falls where it stands. */
+  readonly fallDrop?: IFallDrop;
 } & IPSRTriggerTarget;
 
 export type IPSRResolutionTarget =
@@ -566,11 +569,9 @@ export interface IUnitFellPayload {
    */
   readonly rolls?: readonly number[];
   /**
-   * Location at which the fall happened (e.g. `'left_leg'`, `'center_torso'`,
-   * or a hex-coordinate string when the trigger was terrain). Sourced from
-   * the PSR resolution context that caused the fall. Optional for
-   * back-compat with NDJSON event streams written before this field
-   * landed.
+   * Set by a missed death from above (`'dfa_miss'`), and by battles recorded
+   * when a fall was said to hit one place (`'center_torso'`). The damage
+   * events after a fall name the locations it hit.
    */
   readonly location?: string;
   /**

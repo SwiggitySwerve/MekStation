@@ -1,4 +1,5 @@
 import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   CombatLocation,
@@ -74,13 +75,13 @@ function cascadedArmForLocationDamage(
   return undefined;
 }
 
-export function emitLocationDamageEvents(input: {
-  readonly session: IGameSession;
+export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
   readonly damageResult: AttackDamageResult;
   readonly previousDestroyedLocations: readonly CombatLocation[];
   readonly turn: number;
   readonly targetId: string;
-}): IGameSession {
+}): Log {
   let currentSession = input.session;
   const newlyDestroyed = newlyDestroyedLocations(
     input.previousDestroyedLocations,
@@ -293,15 +294,15 @@ export function emitDamagePsrEvents(input: {
   return currentSession;
 }
 
-export function emitPilotAndDestructionEvents(input: {
-  readonly session: IGameSession;
+export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
   readonly phase?: GamePhase;
   readonly damageResult: AttackDamageResult;
   readonly turn: number;
   readonly targetId: string;
   /** Version-4 physical damage also records VDNI feedback rolled by `resolveDamage`. */
   readonly includeNeuralFeedback?: boolean;
-}): IGameSession {
+}): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
 

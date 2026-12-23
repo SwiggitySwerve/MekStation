@@ -2,7 +2,6 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   GamePhase,
-  IGameEvent,
   IGameState,
   IMovementCapability,
   MovementType,
@@ -32,6 +31,7 @@ import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,
 } from '../SimulationRunnerConstants';
+import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
 
 /**
  * Determine whether a prone runner unit can legally attempt an in-place
@@ -120,13 +120,18 @@ export function canAttemptRunnerStandUp(options: {
   );
 }
 
-export function resolveRunnerStandUpAttempt(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  unitId: string;
-  d6Roller: D6Roller;
-}): IGameState {
+/**
+ * Roll to stand. A failure is a fall where the unit stands, with the damage
+ * and pilot roll of any other (MegaMek 48fcb2f64
+ * MovePathHandler.java:3037-3066).
+ */
+export function resolveRunnerStandUpAttempt(
+  options: IRunnerFallContext & {
+    currentState: IGameState;
+    unitId: string;
+    d6Roller: D6Roller;
+  },
+): IGameState {
   const { currentState, d6Roller, events, gameId, unitId } = options;
   const unit = currentState.units[unitId];
   if (!unit?.prone || unit.destroyed) return currentState;
@@ -185,19 +190,26 @@ export function resolveRunnerStandUpAttempt(options: {
     }),
   );
 
-  if (result.passed) {
-    events.push(
-      createUnitStoodEvent(
-        gameId,
-        events.length,
-        currentState.turn,
-        phase,
-        unitId,
-        result.roll,
-        result.targetNumber,
-      ),
-    );
+  if (!result.passed) {
+    return applyRunnerUnitFall(currentState, options, {
+      unitId,
+      pilotingTarget: result.targetNumber,
+      d6Roller,
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+    });
   }
+  events.push(
+    createUnitStoodEvent(
+      gameId,
+      events.length,
+      currentState.turn,
+      phase,
+      unitId,
+      result.roll,
+      result.targetNumber,
+    ),
+  );
 
   return {
     ...currentState,
@@ -205,7 +217,7 @@ export function resolveRunnerStandUpAttempt(options: {
       ...currentState.units,
       [unitId]: {
         ...unit,
-        prone: result.passed ? false : unit.prone,
+        prone: false,
         pendingPSRs: [],
       },
     },

@@ -13,7 +13,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/engine/InteractiveSession.actions.ts#L326-L397':
     'src/engine/InteractiveSession.actions.battleArmor.ts#L119-L145',
   'src/engine/InteractiveSession.actions.ts#L80-L132':
-    'src/engine/InteractiveSession.actions.movement.ts#L81-L325',
+    'src/engine/InteractiveSession.actions.movement.ts#L83-L328',
   'src/lib/p2p/intentTranslation.ts#L187-L444':
     'src/lib/p2p/intentTranslation.ts#L285-L349',
   'src/lib/p2p/intentTranslation.ts#L189-L468':

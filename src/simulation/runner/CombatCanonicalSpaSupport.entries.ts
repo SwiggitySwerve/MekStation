@@ -156,7 +156,7 @@ export const CANONICAL_ONLY_SPA_SUPPORT: Readonly<
   ),
   dermal_armor: integrated(
     'dermal_armor',
-    'Canonical dermal_armor is catalog-visible as a damage pipeline implant; MekStation represents the BattleMech head-hit pilot-damage suppression slice in resolveDamage and the entity fall pilot-damage immunity slice in resolveDfaMissFallPilotDamageAvoidance, while non-BattleMech infantry, vehicle, and aerospace Dermal Armor branches are split out of this BattleMech matrix',
+    'Canonical dermal_armor is catalog-visible as a damage pipeline implant; MekStation represents the BattleMech head-hit pilot-damage suppression slice in resolveDamage and the entity fall pilot-damage immunity slice in resolveFallPilotDamageAvoidance, while non-BattleMech infantry, vehicle, and aerospace Dermal Armor branches are split out of this BattleMech matrix',
     [
       ...CANONICAL_DERMAL_ARMOR_HEAD_HIT_SOURCE_REFS,
       ...CANONICAL_DFA_FALL_PILOT_DAMAGE_IMMUNITY_SOURCE_REFS,
@@ -164,7 +164,7 @@ export const CANONICAL_ONLY_SPA_SUPPORT: Readonly<
   ),
   tsm_implant: integrated(
     'tsm_implant',
-    'Canonical tsm_implant is catalog-visible as a damage pipeline implant; MekStation represents the BattleMech-relevant entity fall pilot-damage immunity slice by consuming tsm_implant in resolveDfaMissFallPilotDamageAvoidance, while infantry TSM implant damage/divisor and aerospace/vehicle crew-hit branches are split out of this BattleMech matrix and ordinary BattleMech physical-weapon TSM damage remains modeled by equipment heat state rather than this SPA id',
+    'Canonical tsm_implant is catalog-visible as a damage pipeline implant; MekStation represents the BattleMech-relevant entity fall pilot-damage immunity slice by consuming tsm_implant in resolveFallPilotDamageAvoidance, while infantry TSM implant damage/divisor and aerospace/vehicle crew-hit branches are split out of this BattleMech matrix and ordinary BattleMech physical-weapon TSM damage remains modeled by equipment heat state rather than this SPA id',
     CANONICAL_DFA_FALL_PILOT_DAMAGE_IMMUNITY_SOURCE_REFS,
   ),
 };

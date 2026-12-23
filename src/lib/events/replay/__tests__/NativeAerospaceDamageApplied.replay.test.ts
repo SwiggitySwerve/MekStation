@@ -103,11 +103,14 @@ const d6Sequence = (values: readonly number[]) => {
 
 /**
  * Atlas PPC (25) into a 2-SI Stuka nose: hit roll [3,4] = Nose, 20 excess
- * removes both SI, control roll [1,1] passes on the damage modifier, crit
+ * removes both SI, control roll [1,1] fails, crit
  * [4,4] = engine (+5 heat), tiebreak 1. Produces SIReduced, ControlRoll,
  * ComponentDestroyed and UnitDestroyed (si_zero).
  */
-function resolveLiveAerospaceHit(maxSI: number): {
+function resolveLiveAerospaceHit(
+  maxSI: number,
+  controlDice: readonly [number, number] = [1, 1],
+): {
   readonly gameId: string;
   readonly events: readonly IGameEvent[];
 } {
@@ -174,7 +177,7 @@ function resolveLiveAerospaceHit(maxSI: number): {
     session,
     declared,
     () => ({ dice: [5, 5], total: 10, isSnakeEyes: false, isBoxcars: false }),
-    d6Sequence([3, 4, 1, 1, 4, 4, 1]),
+    d6Sequence([3, 4, ...controlDice, 4, 4, 1]),
   );
   return { gameId: session.id, events: resolved.events };
 }
@@ -238,7 +241,7 @@ describe('native aerospace DamageApplied replay', () => {
   });
 
   it('accepts a live hit the unit survives', () => {
-    const survived = resolveLiveAerospaceHit(3).events;
+    const survived = resolveLiveAerospaceHit(3, [6, 6]).events;
     const bytes = survived.map((event) => JSON.stringify(event)).join('\n');
     const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/survived');
     expect(loaded.kind).toBe('loaded');

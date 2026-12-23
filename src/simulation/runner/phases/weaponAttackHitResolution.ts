@@ -206,6 +206,12 @@ export function resolveWeaponHit(options: {
   const targetManifest = getOrSeedManifest(targetId);
   const targetComponentDamage =
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
+  const criticalHitModifier =
+    lowProfileCriticalHitModifier +
+    getPrototypeCriticalHitModifier(
+      targetBefore.unitQuirks,
+      targetBefore.unitType,
+    );
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,
@@ -213,12 +219,7 @@ export function resolveWeaponHit(options: {
       unitId: targetId,
       manifest: targetManifest,
       componentDamage: targetComponentDamage,
-      criticalHitModifier:
-        lowProfileCriticalHitModifier +
-        getPrototypeCriticalHitModifier(
-          targetBefore.unitQuirks,
-          targetBefore.unitType,
-        ),
+      criticalHitModifier,
       optionalRules,
     },
   };
@@ -248,6 +249,7 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
         turn: currentState.turn,
         unitId: targetId,
+        criticalHitModifier,
         optionalRules,
       },
     );

@@ -11,6 +11,7 @@ import {
   GameSide,
   type IGameState,
   type IGameCreatedPayload,
+  type IUnitFellPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
@@ -176,9 +177,20 @@ it.each([undefined, 'atlas-as7-d'])(
     expect(moved).toBeGreaterThan(0);
     expect(observed.size).toBe(result.turns);
     expect(tail.at(-1)?.type).toBe(GameEventType.GameEnded);
-    expect(poses(deriveState(first.gameId, result.events))).toEqual(
-      observed.get(result.turns),
-    );
+    // A deadly fall can end the battle after the last check. It turns the
+    // unit but does not move it.
+    const last = { ...observed.get(result.turns) };
+    for (const event of tail) {
+      if (event.turn !== result.turns || event.type !== GameEventType.UnitFell)
+        continue;
+      const { newFacing, unitId } = event.payload as IUnitFellPayload;
+      last[unitId] = {
+        ...last[unitId],
+        facing: newFacing,
+        secondaryFacing: newFacing,
+      };
+    }
+    expect(poses(deriveState(first.gameId, result.events))).toEqual(last);
   },
 );
 

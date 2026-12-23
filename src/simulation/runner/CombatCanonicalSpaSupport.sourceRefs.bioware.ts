@@ -256,8 +256,8 @@ export const CANONICAL_DFA_FALL_PILOT_DAMAGE_IMMUNITY_SOURCE_REFS = [
   ),
   canonicalSpaSourceRef(
     'mekstation-deviation',
-    'MekStation resolveDfaMissFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as missed-DFA fall pilot-damage immunity only.',
-    'src/utils/gameplay/physicalAttacks/damage.ts#L329-L347',
+    'MekStation resolveFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as fall pilot-damage immunity only.',
+    'src/utils/gameplay/fallMechanics.ts#L205-L256',
     'MekStation working-tree',
   ),
   canonicalSpaSourceRef(

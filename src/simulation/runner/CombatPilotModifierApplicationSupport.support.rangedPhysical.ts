@@ -189,7 +189,7 @@ export const PILOT_MODIFIER_RESOLVER_RANGED_PHYSICAL_SUPPORT = {
   ),
   'dfa-miss-bioware-pilot-damage-avoidance': integrated(
     'dfa-miss-bioware-pilot-damage-avoidance',
-    'resolveDfaMissFallPilotDamageAvoidance consumes canonical dermal_armor and tsm_implant as the represented missed-DFA fall pilot-damage immunity slice for BattleMech units; featureSupport.canonicalPilotAbilityScope.dermal_armor and featureSupport.canonicalPilotAbilityScope.tsm_implant are integrated for the BattleMech matrix while non-BattleMech implant branches remain split out of this scope',
+    'resolveFallPilotDamageAvoidance consumes canonical dermal_armor and tsm_implant as the represented fall pilot-damage immunity slice for BattleMech units; featureSupport.canonicalPilotAbilityScope.dermal_armor and featureSupport.canonicalPilotAbilityScope.tsm_implant are integrated for the BattleMech matrix while non-BattleMech implant branches remain split out of this scope',
     [
       ...CANONICAL_DFA_FALL_PILOT_DAMAGE_IMMUNITY_SOURCE_REFS,
       ...(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.dermal_armor.sourceRefs ?? []),

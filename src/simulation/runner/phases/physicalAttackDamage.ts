@@ -20,7 +20,6 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
-  type IPhysicalDamageCluster,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
@@ -195,37 +194,6 @@ export function applyPhysicalCriticalHits(options: {
     );
   }
 
-  return currentState;
-}
-
-export function applyPhysicalDamageClusterLocations(options: {
-  state: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  unitId: string;
-  clusters: readonly IPhysicalDamageCluster[];
-  d6Roller: () => number;
-  optionalRules?: readonly string[];
-  sourceUnitId?: string;
-  manifestsByUnit?: Map<string, CriticalSlotManifest>;
-}): IGameState {
-  let currentState = options.state;
-  for (const cluster of options.clusters) {
-    currentState = applyPhysicalDamage({
-      state: currentState,
-      events: options.events,
-      gameId: options.gameId,
-      unitId: options.unitId,
-      hitLocation: cluster.location,
-      damage: cluster.damage,
-      d6Roller: options.d6Roller,
-      optionalRules: options.optionalRules,
-      manifestsByUnit: options.manifestsByUnit,
-      ...(options.sourceUnitId !== undefined
-        ? { sourceUnitId: options.sourceUnitId }
-        : {}),
-    });
-  }
   return currentState;
 }
 

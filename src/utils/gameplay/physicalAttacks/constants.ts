@@ -15,7 +15,8 @@ export const DFA_DAMAGE_MULTIPLIER = 3;
 export const DFA_ATTACKER_DAMAGE_DIVISOR = 5;
 export const DFA_TARGET_PSR_MODIFIER = 2;
 export const DFA_HIT_ATTACKER_PSR_MODIFIER = 4;
-export const DFA_MISS_FALL_FACING_OFFSET = 3;
+/** The fall roll for landing on the back, turned to face the other way. */
+export const DFA_MISS_FALL_ROLL = 4;
 export const DFA_MISS_FALL_HEIGHT = 2;
 export const HATCHET_DAMAGE_DIVISOR = 5;
 export const SWORD_DAMAGE_DIVISOR = 10;

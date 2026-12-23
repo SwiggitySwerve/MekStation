@@ -126,6 +126,10 @@ function adaptedCombatSeedPatch(
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
   }
+  if (unit.tonnage === undefined && adapted.tonnage !== undefined) {
+    // A fall's damage follows from the unit's mass (unitFall.ts).
+    patch.tonnage = adapted.tonnage;
+  }
   if (unit.isQuad === undefined && adapted.isQuad === true) {
     patch.isQuad = true;
   }

@@ -28,13 +28,6 @@ import {
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import { IPhysicalAttackInput, isZweihanderPhysicalAttackType } from './types';
 
-export {
-  type IDfaMissFallDamageResult,
-  type IDfaMissFallPilotDamageAvoidanceResult,
-  type IPhysicalDamageCluster,
-  resolveDfaMissFallDamage,
-  resolveDfaMissFallPilotDamageAvoidance,
-} from './dfaMissDamage';
 export { getPhysicalMissConsequences } from './missConsequences';
 export { calculatePhysicalDamage } from './physicalDamage';
 export {

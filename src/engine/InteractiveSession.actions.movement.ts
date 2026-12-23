@@ -254,24 +254,25 @@ export function applyInteractiveSessionMovement(
       input.diceRoller,
       standUpMode,
       movementCapability,
+      input.grid,
+      (attempted) =>
+        commitFailedStandUpMovement({
+          session: attempted,
+          unitId: input.unitId,
+          from,
+          facing: unit.facing,
+          movementType: input.movementType,
+          movementCapability,
+          standUpMode,
+          pendingConversion,
+          pendingAltitudeControl,
+        }),
     );
     standUpSucceeded = session.events
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) {
-      return commitFailedStandUpMovement({
-        session,
-        unitId: input.unitId,
-        from,
-        facing: unit.facing,
-        movementType: input.movementType,
-        movementCapability,
-        standUpMode,
-        pendingConversion,
-        pendingAltitudeControl,
-      });
-    }
+    if (!standUpSucceeded) return session;
   }
 
   session = declareMovement(

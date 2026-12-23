@@ -189,23 +189,30 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
     expect(replayed.units['player-1'].pendingPSRs ?? []).toEqual([]);
   });
 
-  it('keeps a prone Walk-2/Run-3 Mek prone without fall damage or movement when stand-up PSR fails', () => {
+  it('drops a prone Walk-2/Run-3 Mek again, with no movement, when stand-up PSR fails', () => {
     const walk2Run3: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
     const bot = new BotPlayer(fixedBotRandom(0.8));
     const dice = countingD6Roller(1);
 
-    const { next, events } = runSingleTurn({
+    const { initial, next, events } = runSingleTurn({
       unitOverrides: { prone: true },
       capability: walk2Run3,
       botPlayer: bot,
       d6Roller: dice.roller,
     });
 
-    expect(dice.calls()).toBe(2);
-    expect(events.map((event) => event.type)).toEqual([
+    expect(events.slice(0, 3).map((event) => event.type)).toEqual([
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
+      GameEventType.UnitFell,
     ]);
+    expect(events.at(-1)).toMatchObject({
+      type: GameEventType.PilotHit,
+      payload: { source: 'fall', wounds: 1 },
+    });
+    const landed = events.reduce(applyEvent, initial).units['player-1'];
+    expect(landed.armor).toEqual(next.units['player-1'].armor);
+    expect(landed.pilotWounds).toBe(1);
     expect(events[1].payload as IPSRResolvedPayload).toMatchObject({
       unitId: 'player-1',
       reasonCode: PSRTrigger.StandingUp,

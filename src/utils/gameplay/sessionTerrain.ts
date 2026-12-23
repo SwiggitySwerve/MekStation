@@ -4,6 +4,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType } from '@/types/gameplay';
 import {
@@ -53,9 +54,7 @@ export function initialSessionTerrain(
   return (created?.payload as IGameCreatedPayload | undefined)?.hexTerrain;
 }
 
-export function createRecoveredGridFromSession(
-  session: IGameSession,
-): IHexGrid {
+export function createRecoveredGridFromSession(session: ICombatLog): IHexGrid {
   return applyTerrainOverridesToGrid(
     createGridFromHexTerrain(
       session.config.mapRadius,
@@ -70,9 +69,7 @@ export function createRecoveredGridFromSession(
  * Older boardless callers keep their limited forecast. Fogged matches must
  * still supply the authoritative grid before visibility can be established.
  */
-export function recordedSessionGrid(
-  session: IGameSession,
-): IHexGrid | undefined {
+export function recordedSessionGrid(session: ICombatLog): IHexGrid | undefined {
   const radius = session.config?.mapRadius;
   if (session.config?.fogOfWar || !Number.isSafeInteger(radius) || radius < 0) {
     return undefined;
@@ -109,7 +106,7 @@ export function applyChangedSessionTerrain(
  * A supplied live board is owned by the engine until it commits the phase.
  */
 export function effectiveSessionGrid(
-  session: IGameSession,
+  session: ICombatLog,
   grid?: IHexGrid,
 ): IHexGrid | undefined {
   if (!grid) return recordedSessionGrid(session);

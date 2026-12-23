@@ -39,6 +39,7 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { resolveFall } from '@/utils/gameplay/fallMechanics';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
@@ -48,13 +49,12 @@ import {
   createGameSession,
 } from '@/utils/gameplay/gameSessionCore';
 import { appendPhysicalAttackDamageEvents } from '@/utils/gameplay/gameSessionPhysicalDamageEvents';
-import { appendDfaMissFallDamage } from '@/utils/gameplay/gameSessionPhysicalDfaMiss';
+import { appendDfaMissFallDamage } from '@/utils/gameplay/gameSessionPhysicalFalls';
 import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { rollStuckRecoveryPSR } from '@/utils/gameplay/movement/stuckRecovery';
-import { resolveDfaMissFallDamage } from '@/utils/gameplay/physicalAttacks';
 import {
   createDamagePSR,
   resolveAllPSRs,
@@ -155,18 +155,15 @@ function tripodSession(attackerCatalogId = 'ares-ars-v1-zeus') {
 
 describe('S1: tripod DFA self-damage reaches the center leg', () => {
   it('missed-DFA fall clusters use the tripod leg split (rear 5 -> leg slot, d6 3 -> center_leg)', () => {
-    const fall = resolveDfaMissFallDamage(
-      60,
-      Facing.North,
-      cyclingD6([2, 3, 3]),
-      {
-        isTripod: true,
-      },
-    );
+    const drop = { height: 2, fallRoll: 4 };
+    const fall = resolveFall(60, Facing.North, cyclingD6([2, 3, 3]), {
+      ...drop,
+      isTripod: true,
+    });
     expect(fall.clusters.length).toBeGreaterThan(0);
     expect(fall.clusters.every((c) => c.location === 'center_leg')).toBe(true);
 
-    const biped = resolveDfaMissFallDamage(60, Facing.North, cyclingD6([2, 3]));
+    const biped = resolveFall(60, Facing.North, cyclingD6([2, 3]), drop);
     expect(biped.clusters.every((c) => c.location === 'right_leg')).toBe(true);
   });
 
@@ -174,11 +171,9 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
     const session = tripodSession();
     expect(session.currentState.units.attacker.isTripod).toBe(true);
     const next = appendDfaMissFallDamage(session, {
-      turn: 1,
       attackerId: 'attacker',
       attackerTonnage: 135,
       attackerPilotingSkill: 4,
-      attackerFacing: Facing.North,
       d6Roller: cyclingD6([2, 3, 3]),
     });
     const locations = damagedLocations(next.events, 'attacker');

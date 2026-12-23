@@ -169,6 +169,7 @@ export function attemptInteractiveSessionStandUp(
       diceRollerForInteractiveSessionResolvers(context),
       mode,
       movementCapability,
+      context.grid,
     ),
   );
   tryFinalizeAndPublishInteractiveSession(context);

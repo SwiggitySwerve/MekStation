@@ -144,14 +144,14 @@ export const BATTLEMECH_PSR_EVENT_SOURCE_REFS = [
     'MekStation interactive PSR resolver emits PSRResolved, UnitFell, UnitStuck, PilotHit, UnitDestroyed, and UnitStood paths.',
   ),
   mekstationDeviationSourceRef(
-    'MekStation runner PSR event helpers emit PSRResolved, UnitFell, and fall-sourced PilotHit events.',
+    'MekStation runner PSR event helpers emit PSRResolved for every queued check.',
     'src/simulation/runner/phases/postCombatPsrEvents.ts',
-    'L51-L132',
+    'L22-L74',
   ),
   mekstationDeviationSourceRef(
     'MekStation runner PSR phase resolves queued PSRs, failed falls, failed bog-down stuck outcomes, and pilot-death UnitDestroyed events.',
     'src/simulation/runner/phases/postCombatPsr.ts',
-    'L77-L244',
+    'L67-L282',
   ),
   mekstationDeviationSourceRef(
     'MekStation runner heat lifecycle emits shutdown checks and queues shutdown PSRs after heat shutdown.',

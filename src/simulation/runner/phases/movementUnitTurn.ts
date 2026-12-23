@@ -1,3 +1,5 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
 import {
   Facing,
   GameEventType,
@@ -67,6 +69,8 @@ interface MovementUnitTurnOptions {
   environmentalConditions?: IEnvironmentalConditions;
   optionalRules?: readonly string[];
   d6Roller: () => number;
+  /** Critical slots by unit; a failed stand-up can damage them. */
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }
 
 export function runMovementUnitTurn(
@@ -143,6 +147,10 @@ export function runMovementUnitTurn(
       gameId,
       unitId,
       d6Roller,
+      grid,
+      environmentalConditions,
+      optionalRules,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
 
