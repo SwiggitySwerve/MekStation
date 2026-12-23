@@ -470,8 +470,7 @@ Local sources, all existing owners:
 The verifier options and game year are compared once per family and verifier
 class. A change inside a cell is a finding. The ammunition technology level
 is compared per design. All 9,815 values matched in the December 13 run.
-The [integrated comparison](../docs/audits/2026-12-12-mekstation-direction.md#integrated-phase-2-verification)
-records 97 matched settings, 154 accepted as inapplicable and two unresolved.
+That comparison recorded 97 matched settings, 154 accepted as inapplicable and two unresolved.
 An unreviewed candidate or unavailable setting still fails the report.
 
 The comparison probes real rounding and validation behavior. At the pinned

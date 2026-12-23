@@ -66,7 +66,6 @@
         "Check keyboard and screen-reader reachable navigation"
       ],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 Chromium browser smoke passed `npx playwright test --project=chromium e2e/game.spec.ts --grep \"Game List Page\"`: `/gameplay/games` returned 200 and game-list navigation/new-game/empty-state checks passed after MatchLogService initializes SQLite on first server-side read.",
         "2026-06-24 `npm run verify:qc:app-shell` passed 28 Chromium checks across dashboard, onboarding, gameplay hub, quick game, pilots, forces, campaigns, encounters, games, repair, compendium hub/units/equipment/rules, custom units, create routes for pilots/forces/campaigns/encounters, customizer, compare, multiplayer, audit timeline, replay library, settings, settings hash deep link, desktop dropdown route alignment, and mobile bottom navigation active-state alignment. The proof asserts route-specific controls plus empty/list state affordances after direct navigation and refresh, and previously caught `/units` browser SQLite leakage through the unit-card barrel import plus `/compare` reload-abort logging.",
         "Archived OpenSpec change 2026-06-21-fix-navigation-and-playability-deadends retired from activeChangeRefs on 2026-06-23.",
@@ -113,7 +112,6 @@
       ],
       "manualChecks": [],
       "evidence": [
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "2026-06-23 Chromium browser smoke passed `npx playwright test --project=chromium e2e/compendium.spec.ts e2e/customizer.spec.ts e2e/campaign-flow.spec.ts e2e/playtest-coop-route-smoke.spec.ts e2e/replay-player.spec.ts --grep \"@smoke|timeline page loads|game replay page shows error|refresh button\"`: compendium hub, units, equipment, rules links, search/filter, and quick-reference checks passed.",
         "2026-06-24 Wave 4 validator requires asset/schema validators and representative family review scope to keep compendium data proof separated from non-BattleMech runtime support claims.",
         "2026-06-27 representative family data gate covers BattleMech, vehicle/VTOL, aerospace, battle armor, infantry, and ProtoMech catalog/handler/browser/customizer anchors with `qc:wave4:family-data:validate`, replacing the prior human-only family inspection checkpoint.",
@@ -166,7 +164,6 @@
       ],
       "manualChecks": [],
       "evidence": [
-        "docs/audits/2026-05-13-customizer-armor-megameklab-parity.md",
         "2026-06-23 Chromium browser smoke passed customizer navigation checks for aerospace and vehicle entry routes via the bounded Playwright smoke command; deeper representative family export remains tracked by the validator/manual lanes.",
         "2026-06-24 Wave 4 validator binds representative family BV/data validators into one checkpoint while keeping export and round-trip browser coverage as separate tracked work.",
         "2026-06-27 representative family data gate requires each supported family to keep customizer descriptor routing, record-sheet/export builder anchors, family BV/catalog validators, handler coverage, and browser/customizer proof discoverable through `qc:wave4:family-data:validate`.",
@@ -222,7 +219,6 @@
         "Start from encounter creation and reach a playable battle without hidden state assumptions"
       ],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 legacy encounter smoke passed force creation, encounter creation/configuration, launch affordances, auto-resolve, and game-session creation checks; this is superseded by strict continuity proof and is not sufficient for Wave 3 proof.",
         "2026-06-24 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 3 Chromium proofs: routed campaign encounter auto-resolve preserves campaign/mission/session linkage; interactive pre-battle launch reaches the tactical session, concedes through the UI, survives post-battle review reload, applies the queued outcome, and keeps `processedBattleIds` after campaign route reload; and attack-driven weapon destruction completes a tactical session through real engine resolution into queued post-battle review reload/application.",
         "2026-06-28 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 4 Chromium proofs, including a non-1v1 2v2 campaign encounter proof that assigns distinct player/opponent rosters, launches through the real pre-battle manual path, verifies both side rosters in the gameplay session, concedes, queues the campaign battle outcome, and applies it from post-battle review.",
@@ -294,7 +290,6 @@
         "Verify overlays use symbols/text/shape, not color alone"
       ],
       "evidence": [
-        "docs/audits/2026-05-22-tactical-map-rules-source-matrix.md",
         "2026-06-18 tactical review: targeted tactical-map Jest passed 9 suites / 250 tests against movement, combat, projection, terrain labels, camera, and interaction paths.",
         "2026-06-18 subagent review found shared tacticalMapProjectionLookup routing for terrain, movement, combat, selection, path, and LOS overlays.",
         "2026-06-18 Playwright tactical-map visual smoke passed 60 Chromium tests across top-down labels, isometric occlusion/rotation, movement constraints, LOS blockers, and combat-preview evidence.",
@@ -595,8 +590,6 @@
         "Inspect unsupported rows and ensure every suppressed failure remains visible as a named gap"
       ],
       "evidence": [
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "2026-06-18 combat review: validate:combat passed 76 suites / 2648 tests; gap summary total 0.",
         "2026-06-23 Wave 10 catalog/rules QC gate validates current combat parity surfaces, source anchors, stale active-change refs, zero unresolved BattleMech gaps, and the explicit 147-row non-BattleMech out-of-scope split.",
         "2026-06-18 damage source refs were repinned after the damage finalizer/location helper split; validate:combat reran green at 76 suites / 2648 tests.",
@@ -703,7 +696,6 @@
         "Spot-check behavior-class coverage against exported catalog rows, not helper names only"
       ],
       "evidence": [
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "2026-06-18 behavior review: validate:combat passed and an additional 15-suite integration slice passed 260 tests for session, objective, and UI-projection paths.",
         "2026-06-25 Wave 3 child closure: validate:combat now includes scenario objective engine, tactical physical command gating, and phase queue projection tests; focused phase queue projection passed 5 tests without React act warnings after act-wrapped store seeding; focused physical command gating passed 37 tests across every supported command."
       ],
@@ -859,7 +851,6 @@
       ],
       "evidence": [
         "2026-06-18 integration review found ejection damage preservation, command intent, and outcome support integrated in CombatIntegrationSupport.",
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
         "2026-06-23 `npm run validate:combat:gaps -- --format=summary` reported total=0 unresolved rows, and `npm run validate:combat` passed the ejection lifecycle integration lane. Manual review of `InteractiveSession.ejection.test.ts`, `ejectionLifecycle.integration.test.ts`, and utility eject command coverage confirmed eject intent/event/state/removal outcomes are represented in current tests rather than reopened from stale gap wording."
       ],
       "gaps": [
@@ -964,7 +955,6 @@
       ],
       "manualChecks": [],
       "evidence": [
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
         "2026-06-25 `npm run qc:known-gaps:validate` proves knownLimitations stays legacy-detector-only, trap coverage remains in validate:combat, and current QC docs avoid stale suppression wording."
       ],
       "gaps": [
@@ -1036,7 +1026,6 @@
         "Resolve a damaged post-battle unit through repair, acquisition, and salvage into usable assets"
       ],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "scripts/qc/validate-long-campaign-qc.mjs",
         "2026-06-24 `npx playwright test --project=chromium e2e/campaign-flow.spec.ts --workers=1` passed 7 strict Chromium checks after removing ambient campaign-card fallbacks: rostered wizard creation, required-name validation, roster reload, generated encounter linkage with explicit force-configuration block reasons, market contract mission reload, damaged roster/audit/repair/salvage carry-forward, and campaign-store active campaign identity.",
         "2026-06-24 `verify:qc:campaign-operations` guards the dashboard operations queue, keeping pending battle outcomes, salvage review, repair, medical, finance runway, contract, and GM audit handoffs visible from the campaign command center.",
@@ -1365,7 +1354,6 @@
         "During exploratory QA, confirm each player's tactical view shows side-owned units and no hidden GM/private fields leak through the multiplayer surface."
       ],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 Chromium browser smoke passed `npx playwright test --project=chromium e2e/playtest-coop-route-smoke.spec.ts`: host co-op campaign mounts dashboard/personnel/mech-bay/hiring/contract-market/finances with co-op badge, and single-player campaign hides co-op surfaces.",
         "2026-06-24 `verify:qc:multiplayer-reliability` groups browser route smoke, mock P2P sync, co-op route mounting, API fog/spectate contracts, server host/reconnect/spectator/fog behavior, turn ownership, and the Phase 4 capstone host/join/reconnect/outcome flow.",
         "2026-06-25 `npm run validate:multiplayer:packaged-socket` passed after `npm run build`: packaged server socket upgrade/replay succeeded, the process restarted against the same durable SQLite match store, the same match replayed after reconnect, and the co-op runtime proposal committed.",
@@ -1420,7 +1408,6 @@
       ],
       "manualChecks": [],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 Chromium browser smoke passed replay/timeline checks in `e2e/replay-player.spec.ts`: audit timeline filters load, timeline refresh remains functional, and nonexistent game replay shows user feedback.",
         "2026-06-24 `verify:qc:replay-recovery` adds deterministic browser proof that `/gameplay/games/:id` deep-links and refreshes a generated non-demo match from local match-log IndexedDB into a drivable interactive session.",
         "2026-06-24 Wave 4 validator requires replay recovery scripts and deterministic active-session recovery source anchors while keeping replay library upload/export tracked separately until browser proof exists.",
@@ -1474,7 +1461,6 @@
         "Run the packaged artifact audit after electron-builder output is created and inspect any failed app.asar, IPC, navigation, CSP, or standalone-server assertion."
       ],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 `npm run electron:test:build` passed: Next.js production build, Electron TypeScript build, standalone native rebuild via `@electron/rebuild`, Electron better-sqlite3 runtime check, build-output verification, and Windows electron-builder packaging all completed.",
         "2026-06-24 `npm run electron:test:security -- --json` passed 38/38 packaged artifact checks covering app.asar Electron entries, BrowserWindow hardening, external navigation limits, preload API exposure, IPC path sandboxing, CSP headers, loopback Next standalone loading, and Electron-ABI better-sqlite3 placement.",
         "Archived OpenSpec change 2026-06-21-harden-desktop-and-api-security retired from activeChangeRefs on 2026-06-23.",
@@ -1521,7 +1507,6 @@
       ],
       "manualChecks": [],
       "evidence": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "docs/qc/tsrs-side-check.md",
         "2026-06-27 `qc:openspec-ci:validate` makes PR workflow, branch-protection required contexts, top-level verify:qc wiring, strict OpenSpec status, combat/BV gates, schema bridge, tactical browser smoke, and desktop build matrix coverage machine-checkable.",
         "2026-06-27 PR #917 ran the protected CI contract green: Lint and Test plus Build Test / win, mac, and linux all passed before merge.",
