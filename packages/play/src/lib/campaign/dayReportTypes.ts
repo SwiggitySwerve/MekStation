@@ -108,5 +108,7 @@ export interface DayReport {
   readonly turnoverDepartures: readonly TurnoverDepartureEvent[];
   /** One sentence for each battle that found nobody able to deploy. */
   readonly battlesNotFought?: readonly string[];
+  /** What happened to people that day, one sentence each. */
+  readonly personnelNews?: readonly string[];
   readonly campaign: ICampaign;
 }

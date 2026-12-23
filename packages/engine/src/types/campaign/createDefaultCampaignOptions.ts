@@ -105,5 +105,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     unitMarketMethod: 'none',
     personnelMarketStyle: PersonnelMarketStyle.DISABLED,
     contractMarketMethod: 'atb_monthly',
+
+    permanentInjuries: true,
   };
 }

@@ -5,10 +5,8 @@
  * Renders `ICampaignInventory.medicalBay` — each injured pilot's injury
  * level, days-to-recover, and recovery status.
  *
- * The Medical Bay is READ-ONLY. Recovery is driven by `healingProcessor`
- * during day advancement, not by this UI — there is no healing control,
- * and the page copy makes that explicit (spec scenario "Medical Bay
- * exposes no healing controls").
+ * People get better as days pass (`healingProcessing.ts`). The page adds each
+ * patient's care, where the player picks the doctor and orders surgery.
  *
  * @module components/campaign/bays/MedicalBay
  */
@@ -63,13 +61,11 @@ function statusClasses(status: IMedicalBayItem['status']): string {
 interface MedicalBayRowProps {
   /** The medical-bay line item. */
   readonly item: IMedicalBayItem;
+  readonly care?: React.ReactNode;
 }
 
-/**
- * One Medical Bay row — a single injured pilot. Read-only: shows the
- * injury, recovery time, and status with no mutation control.
- */
-function MedicalBayRow({ item }: MedicalBayRowProps): React.ReactElement {
+/** One injured pilot: the injury, recovery time, status and care. */
+function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
   return (
     <CampaignListCard
       testId={`medical-bay-row-${item.pilotId}`}
@@ -90,6 +86,7 @@ function MedicalBayRow({ item }: MedicalBayRowProps): React.ReactElement {
                     item.daysToRecover === 1 ? 'day' : 'days'
                   } to recover`}
           </p>
+          {care}
         </>
       }
       right={
@@ -111,6 +108,8 @@ function MedicalBayRow({ item }: MedicalBayRowProps): React.ReactElement {
 export interface MedicalBayProps {
   /** The medical-bay line items from the campaign inventory. */
   readonly medicalBay: readonly IMedicalBayItem[];
+  /** The care controls of one patient. */
+  readonly renderCare?: (pilotId: string) => React.ReactNode;
 }
 
 /**
@@ -120,6 +119,7 @@ export interface MedicalBayProps {
  */
 export function MedicalBay({
   medicalBay,
+  renderCare,
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
@@ -132,18 +132,20 @@ export function MedicalBay({
 
   return (
     <div className="space-y-3" data-testid="medical-bay-list">
-      {/* Read-only note — recovery is driven by day advancement, not this
-          page (design D4 / spec "no healing controls" scenario). */}
       <p
         className="text-text-theme-muted text-xs italic"
         data-testid="medical-bay-recovery-note"
       >
-        Pilots recover automatically as the campaign advances day by day. There
-        is no manual healing — advance the day to progress recovery.
+        Wounds heal with rest in about a week each, and sooner with a doctor.
+        Advance the day to progress recovery.
       </p>
 
       {medicalBay.map((item) => (
-        <MedicalBayRow key={item.pilotId} item={item} />
+        <MedicalBayRow
+          key={item.pilotId}
+          item={item}
+          care={renderCare?.(item.pilotId)}
+        />
       ))}
     </div>
   );

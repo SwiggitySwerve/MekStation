@@ -3,7 +3,6 @@
  *
  * Provides surgical procedures for treating permanent injuries:
  * - performSurgery: Attempt to heal a permanent injury via surgery
- * - installProsthetic: Install a prosthetic at an injury location
  *
  * @module campaign/medical/surgery
  */
@@ -12,28 +11,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { ISurgeryResult } from '@/lib/campaign/medical/medicalTypes';
+import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
 import { roll2d6, RandomFn } from './standardMedical';
-
-/**
- * Gets medicine skill value for a surgeon.
- *
- * @stub Plan 7 - IPilot.skills only carries gunnery/piloting; medicine skill
- * will be added in a future change. Returns hardcoded 7 until then.
- *
- * @param _surgeonEntry - The surgeon's roster entry
- * @param _pilot - The surgeon's vault pilot (null for NPC surgeons)
- * @returns Medicine skill value (default 7)
- */
-function getMedicineSkillValue(
-  _surgeonEntry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-): number {
-  // @stub Plan 7 - Replace with actual skill lookup
-  return 7;
-}
 
 /**
  * Perform surgery on a permanent injury.
@@ -70,7 +52,7 @@ export function performSurgery(
     throw new Error('Injury must be permanent to perform surgery');
   }
 
-  const medicineSkill = getMedicineSkillValue(surgeonEntry, surgeonPilot);
+  const medicineSkill = medicineTarget(surgeonEntry, surgeonPilot);
   const surgeryDifficulty = 2;
 
   const modifiers: { name: string; value: number }[] = [
@@ -109,16 +91,5 @@ export function performSurgery(
     modifiers,
     permanentRemoved,
     prostheticInstalled,
-  };
-}
-
-export function installProsthetic(
-  injury: IInjury,
-  location: string,
-): IInjury & { hasProsthetic: boolean; prostheticLocation: string } {
-  return {
-    ...injury,
-    hasProsthetic: true,
-    prostheticLocation: location,
   };
 }

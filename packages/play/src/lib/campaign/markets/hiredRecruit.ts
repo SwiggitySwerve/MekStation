@@ -11,10 +11,14 @@ import { hiredPilotId } from './offerLifecycle';
 
 /**
  * `statblockData` keeps the skills of the offer until the pilot records have
- * the recruit (`campaignPilotRecords.ts`). Support staff have none.
+ * the recruit (`campaignPilotRecords.ts`). Support staff have none: their
+ * skills follow from the experience level (`supportSkills.ts`).
  */
 export function recruitRosterEntry(
-  offer: Pick<IPersonnelMarketOffer, 'id' | 'name' | 'role' | 'skills'>,
+  offer: Pick<
+    IPersonnelMarketOffer,
+    'id' | 'name' | 'role' | 'skills' | 'experienceLevel'
+  >,
   hireDate: Date,
 ): ICampaignRosterEntry {
   const { gunnery, piloting } = offer.skills;
@@ -33,6 +37,7 @@ export function recruitRosterEntry(
     campaignMissions: 0,
     hireDate,
     primaryRole: offer.role,
+    experienceLevel: offer.experienceLevel,
     rankIndex: 0,
   };
 }

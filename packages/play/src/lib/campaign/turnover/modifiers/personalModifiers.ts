@@ -104,7 +104,9 @@ export function getInjuryModifier(
   entry: ICampaignRosterEntry,
   _pilot: IPilot | null,
 ): number {
-  return (entry.injuries ?? []).filter((injury) => injury.permanent).length;
+  return (entry.injuries ?? []).filter(
+    (injury) => injury.permanent && !injury.hasProsthetic,
+  ).length;
 }
 
 /**

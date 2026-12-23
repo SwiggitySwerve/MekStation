@@ -13,6 +13,7 @@ import type { IPilotStatblock } from '@/types/pilot/PilotInterfaces';
 
 import type { CampaignPilotStatus } from './CampaignPilotStatus';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+import type { MarketExperienceLevel } from './markets/marketTypes';
 import type { Money } from './Money';
 import type { IInjury } from './Person';
 import type { IPersonTraits } from './progression/progressionTypes';
@@ -228,4 +229,32 @@ export interface ICampaignRosterEntry {
    * Additive optional — existing entries without it treated as non-commander.
    */
   readonly isCommander?: boolean;
+
+  // ===========================================================================
+  // The person: skills of support staff, care, age, second job
+  // ===========================================================================
+
+  /**
+   * How experienced someone was when hired. Support staff take their skills
+   * from it (`supportSkills.ts`); absent on people from older saves.
+   */
+  readonly experienceLevel?: MarketExperienceLevel;
+
+  /** The doctor the player chose for this patient; absent means automatic. */
+  readonly assignedDoctorId?: string;
+
+  /** Day of birth as `YYYY-MM-DD`; absent until the campaign has given one. */
+  readonly birthDate?: string;
+
+  /** The last birthday whose effects were applied, as an age in years. */
+  readonly agedTo?: number;
+
+  /** A second job, paid at half that job's base salary. */
+  readonly secondaryRole?: CampaignPersonnelRole;
+
+  /** Finished jobs since the last experience earned for them. */
+  readonly tasksTowardXp?: number;
+
+  /** Loyalty score, 3 to 18; higher is more loyal. */
+  readonly loyalty?: number;
 }

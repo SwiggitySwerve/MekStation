@@ -64,15 +64,15 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Medical,
     label: 'Tougher Healing',
     description:
-      'Standard medical checks get harder with each injury beyond two',
+      'A doctor finds each injury harder to heal for every injury beyond two.',
     type: 'boolean',
     defaultValue: defaults.tougherHealing,
   },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
     group: OptionGroupId.Medical,
-    label: 'Max Patients Per Doctor',
-    description: 'Maximum patients per doctor',
+    label: 'Patients Per Doctor',
+    description: 'How many patients one doctor can treat at a time.',
     type: 'number',
     min: 1,
     max: 100,
@@ -84,7 +84,7 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Medical,
     label: 'Doctors Use Administration',
     description:
-      'Whether doctors use administration skill to increase capacity',
+      'An experienced doctor can treat more patients, a green one fewer.',
     type: 'boolean',
     defaultValue: defaults.doctorsUseAdministration,
   },
@@ -144,5 +144,14 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: 'Code of the active rank system',
     type: 'string',
     defaultValue: defaults.rankSystemCode,
+  },
+  permanentInjuries: {
+    key: 'permanentInjuries',
+    group: OptionGroupId.Medical,
+    label: 'Permanent Injuries',
+    description:
+      'One in six injuries that heal without a doctor stays until surgery.',
+    type: 'boolean',
+    defaultValue: defaults.permanentInjuries,
   },
 };

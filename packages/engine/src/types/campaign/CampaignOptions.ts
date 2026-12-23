@@ -117,4 +117,10 @@ export interface ICampaignOptions {
   readonly unitMarketMethod?: 'none' | 'atb_monthly';
   readonly personnelMarketStyle?: PersonnelMarketStyle;
   readonly contractMarketMethod?: 'none' | 'atb_monthly' | 'cam_ops';
+
+  /**
+   * An injury that heals without a doctor can stay for good, which gives
+   * surgery something to do. Absent in older saves, where none does.
+   */
+  readonly permanentInjuries?: boolean;
 }

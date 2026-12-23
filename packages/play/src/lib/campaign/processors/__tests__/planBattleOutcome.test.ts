@@ -16,6 +16,7 @@ import {
 } from '../planBattleOutcome';
 import {
   battleScenarios,
+  CAMPAIGN_DATE,
   NOW_ISO,
   outcomeFixture,
   unitDelta,
@@ -62,6 +63,14 @@ describe('planBattleOutcome', () => {
       campaignKills: 3,
       campaignMissions: 3,
       recoveryTime: 28,
+      injuries: [0, 1].map((index) =>
+        expect.objectContaining({
+          id: `match-1:pilot-1:${index}`,
+          daysToHeal: 7,
+          permanent: false,
+          acquired: CAMPAIGN_DATE,
+        }),
+      ),
     });
     expect([...plan.pilotPatches.keys()]).toEqual(['pilot-1']);
     expect([...plan.battleRecords.entries()]).toEqual([

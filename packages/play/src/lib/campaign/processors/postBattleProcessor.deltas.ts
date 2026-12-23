@@ -150,6 +150,7 @@ export function applyOutcomeDeltas({
           };
     const pilotResult = applyPilotDelta({
       campaign,
+      matchId: outcome.matchId,
       pilotId: resolvedPilotId,
       delta: pilotDelta,
       outcomeWonByPlayer: wonByPlayer,
