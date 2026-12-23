@@ -203,7 +203,9 @@ describe.each([
     const created = await put(id, envelopeFor(id), 0);
 
     expect(created.res._getStatusCode()).toBe(200);
-    expect(created.res._getJSONData().body.houseRules).toEqual(V1);
+    expect(
+      (created.res._getJSONData() as SerializedCampaign).body.houseRules,
+    ).toEqual(V1);
     expect(storedRules(id)).toEqual(V1);
     const [receipt, ...extra] = receipts(id);
     expect(extra).toEqual([]);
@@ -267,11 +269,15 @@ describe.each([
 
   it('keeps the server selection when later saves omit or change it, across restart', async () => {
     const id = `later-${mode}`;
-    const first = (await put(id, envelopeFor(id), 0)).res._getJSONData();
+    const first = (
+      await put(id, envelopeFor(id), 0)
+    ).res._getJSONData() as SerializedCampaign;
 
     const omitted = await put(id, withoutRules(first), 1);
     expect(omitted.res._getStatusCode()).toBe(200);
-    expect(omitted.res._getJSONData().body.houseRules).toEqual(V1);
+    expect(
+      (omitted.res._getJSONData() as SerializedCampaign).body.houseRules,
+    ).toEqual(V1);
 
     resetSQLiteService();
     getSQLiteService({ path: file }).initialize();
@@ -279,7 +285,7 @@ describe.each([
 
     const changed = await put(
       id,
-      withRules(omitted.res._getJSONData(), HOSTILE),
+      withRules(omitted.res._getJSONData() as SerializedCampaign, HOSTILE),
       2,
     );
     expect(changed.res._getStatusCode()).toBe(200);

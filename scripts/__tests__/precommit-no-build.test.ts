@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import {
+  BOUNDARY_GATE,
   copyHookScripts,
   hookScripts,
   linkLintStaged,
@@ -103,6 +104,14 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
     );
     expect(used.length).toBeGreaterThan(0);
     expect([...new Set(used)].sort()).toEqual([...hookScripts()].sort());
+  });
+
+  // The behaviour fixtures use a stand-in gate, so pin the real one's path.
+  it('runs the package boundary gate, which exists', () => {
+    expect(
+      hookCommandLines().map((line) => line.replace(/^\d+: /, '')),
+    ).toContain(`node ${BOUNDARY_GATE} || exit $?`);
+    expect(fs.existsSync(path.join(repoRoot, BOUNDARY_GATE))).toBe(true);
   });
 
   it('runs its steps in order: partial-stage, lint-staged, staged parents, then one typecheck', () => {

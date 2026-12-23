@@ -19,7 +19,6 @@ import type {
   GroupingMode,
 } from './GlobalLoadoutTray.helpers';
 import type {
-  AvailableLocation,
   GlobalLoadoutTrayProps,
   LoadoutEquipmentItem,
 } from './GlobalLoadoutTray.types';

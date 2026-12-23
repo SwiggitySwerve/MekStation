@@ -471,7 +471,7 @@ A runner PSR fired while resolving a movement step (skid, leaping leg damage, ro
 
 ### Requirement: PSR Reason Code Discriminated Field
 
-`IPSRTriggeredPayload`, `IPSRResolvedPayload` and `IUnitFellPayload` SHALL carry optional `reasonCode?: PSRTrigger` from the 35-value enum in `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`; taxonomy from MegaMek `Server.processPilotingRolls` and `MovePathHandler.checkSkid`). The free-string `reason` SHALL stay unchanged for display (`EventLogDisplay`, `format-event-log.py`); filters and aggregators (`EventLogQuery`, `MetricsCollector`, scenario tests) read `reasonCode`. Every factory in `combatFactories.ts`, `damageFactories.ts`, `environmentFactories.ts`, `systemFactories.ts` and every adapter in `phaseChecks.ts` SHALL populate `reasonCode` on the `IPendingPSR`, and the event SHALL carry it alongside `reason`.
+`IPSRTriggeredPayload`, `IPSRResolvedPayload` and `IUnitFellPayload` SHALL carry optional `reasonCode?: PSRTrigger` from the 35-value enum in `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`; taxonomy from MegaMek `Server.processPilotingRolls` and `MovePathHandler.checkSkid`). The free-string `reason` SHALL stay unchanged for display (`EventLogDisplay`, `format-event-log.ts`); filters and aggregators (`EventLogQuery`, `MetricsCollector`, scenario tests) read `reasonCode`. Every factory in `combatFactories.ts`, `damageFactories.ts`, `environmentFactories.ts`, `systemFactories.ts` and every adapter in `phaseChecks.ts` SHALL populate `reasonCode` on the `IPendingPSR`, and the event SHALL carry it alongside `reason`.
 
 Codes by category:
 

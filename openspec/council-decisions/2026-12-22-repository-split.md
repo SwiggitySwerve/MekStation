@@ -2,7 +2,7 @@
 
 Council decision, 2026-12-22. Status: **plan agreed by the owner on 2026-12-22, no split work started.**
 
-The work happens on another machine. This page and the two files in [`2026-12-22-repository-split/`](./2026-12-22-repository-split/) are everything it needs. All counts are for main at `90b9321ecf`. The council's own notes stayed on the owner's PC and are not needed.
+The work happens on another machine. This page, [`survey.mjs`](./2026-12-22-repository-split/survey.mjs) and the package map in [`scripts/qc/boundaries/`](../../scripts/qc/boundaries/) are everything it needs. All counts are for main at `90b9321ecf`. The council's own notes stayed on the owner's PC and are not needed.
 
 ## Decision
 
@@ -42,7 +42,7 @@ Taken from these answers, not asked separately: this page replaces units U63 to 
 
 "Free" means the file's whole import chain, types included, already stays inside what its package may use.
 
-- **The exact map** is `packages.json`. It covers every production file.
+- **The exact map** is `scripts/qc/boundaries/packages.json`. It covers every production file.
 - **`engine/` and `simulation/` stay together.** They import each other in both directions. Merging their two battle loops would change behaviour and is not part of this work.
 - **Why `play` exists.** The browser really does host campaigns and matches, so that logic cannot live in the server. It cannot live in web either, because the server uses it. Folding it into engine would roughly quadruple the imports to fix before the engine is clean.
 - **Next needs `src/pages/api` where it is.** Those 105 route files stay as thin adapters that call the server package. The boundary script counts them as server.
@@ -162,6 +162,8 @@ Each step is one or a few pull requests, leaves main working, and is worth havin
 
 ### 1. Make `Lint and Test` stand alone
 
+_Implemented 2026-12-22. The text below describes the state before it._
+
 Today `lint-and-test-guard`, `ci-budget-approval`, `ci-budget-label-approval` and `ci-budget-reconcile` also publish a `Lint and Test` status, and hold it at pending unless every browser job succeeded. **Skipping browser tests before fixing this would block every docs pull request.**
 
 - Remove the budget approval steps from the `lint-and-test` job in `pr-checks.yml`, and make that job fail when the pull request is a draft.
@@ -206,7 +208,7 @@ Wait until open pull requests have refreshed, because older runs load main's cop
 
 - `budget-aggregate.mjs` is the `Lint and Test` check itself, and `mac-retry-gate.mjs` uses it. Move it and its job list to a plainly named file.
 - `budget-workflow.mjs` also reads workflow files for ten other tests, such as `unit-shards` and `storybook-gate`. Move that reader out.
-- The release workflow runs `budget-artifacts.mjs`, which needs `budget-config.mjs` and the Python helpers.
+- The release workflow runs `budget-artifacts.mjs`, which needs `budget-config.mjs`, `budget-census.mjs` and `zip.mjs`.
 - The parity workflows need `ci-report-github.mjs` and whatever it imports.
 - `release.yml` runs `generate-v220-steps.mjs` for v2.2 releases. Remove that step or keep the script and its data.
 - `scripts/next/run-dev.mjs` uses `scripts/qc/machine-idle.mjs`.
@@ -224,6 +226,13 @@ Then turn the Nightly schedule back on for main. It has only run by hand, and 15
 - **Keep the existing import rules** in `scripts/qc/check-agent-invariants.mjs`, `scripts/qc/check-domain-ownership.ts` and `src/kernel/__tests__/KernelBoundary.test.ts`. Most are finer than four packages can express. For example, battle screens may not import the engine at all, and the server may not import React. Remove an old rule only when the new gate rejects the same import, shown with a planted violation. That keeps one owner per rule.
 
 _Proof:_ plant one violation of each kind and see each fail.
+
+**Built.** `npm run qc:boundaries` runs `scripts/qc/boundaries/check-boundaries.mjs`; `npm run test:boundaries` plants the violations.
+
+- `exceptions.json` lists each excepted import as `importer -> target` without the `src/` or `packages/*/src/` prefix, so a move between roots keeps its entry. Renaming or splitting a file that has one does not: fix the import in that pull request.
+- "Only shrinks" means the gate compares the list with the one at `git merge-base HEAD origin/main`. A fixed entry warns; `npm run qc:boundaries -- --write` removes it.
+- To mark a package finished, add it to `finished` in `packages.json`.
+- It does not check imports that leave `src/` and `packages/`, such as the engine's imports into `scripts/` and `public/data`.
 
 ### 5. An engine that runs alone
 

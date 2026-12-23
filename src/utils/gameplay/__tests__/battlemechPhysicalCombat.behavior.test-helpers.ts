@@ -1,28 +1,17 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
-  GameEventType,
   GamePhase,
   GameSide,
   type IComponentDamageState,
-  type IDamageAppliedPayload,
   type IGameSession,
   type IGameUnit,
-  type IPhysicalAttackDeclaredPayload,
-  type IPilotHitPayload,
-  type IPhysicalAttackResolvedPayload,
-  type IPSRTriggeredPayload,
-  type IUnitDestroyedPayload,
-  type IUnitFellPayload,
   type IUnitGameState,
   LockState,
   MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { DiceRoller } from '../diceTypes';
+import type { PhysicalAttackType } from '../physicalAttacks';
 
 import {
   advancePhase,
@@ -32,16 +21,9 @@ import {
 } from '../gameSession';
 import {
   declarePhysicalAttack,
-  resolveAllPhysicalAttacks,
   type IPhysicalAttackContext,
 } from '../gameSessionPhysical';
-import { resolvePendingPSRs } from '../gameSessionPSR';
 import { createHexGrid, placeUnit } from '../hexGrid';
-import {
-  chooseBestPhysicalAttack,
-  getEligiblePhysicalAttacks,
-  type PhysicalAttackType,
-} from '../physicalAttacks';
 
 export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
   engineHits: 0,

@@ -1,12 +1,15 @@
 {
-  "measuredAt": "90b9321ecf30f5461f201f66e9cb58a323f72b7e",
   "mayImport": {
     "engine": [],
     "play": ["engine"],
     "server": ["engine", "play"],
     "web": ["engine", "play"]
   },
+  "finished": [],
   "paths": {
+    "packages/engine/src": "engine",
+    "packages/play/src": "play",
+    "packages/server/src": "server",
     "src": "web",
     "src/constants": "engine",
     "src/constants/appearance.ts": "web",

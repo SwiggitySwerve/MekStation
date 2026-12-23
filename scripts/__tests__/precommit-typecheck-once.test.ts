@@ -4,7 +4,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { copyHookScripts, linkLintStaged } from './support/hook-scripts';
+import {
+  BOUNDARY_GATE,
+  copyHookScripts,
+  linkLintStaged,
+} from './support/hook-scripts';
 import { spawnHookShell } from './support/spawn-hook-shell';
 
 // The pre-commit hook typechecks once per commit, outside lint-staged.
@@ -15,7 +19,9 @@ import { spawnHookShell } from './support/spawn-hook-shell';
 // forced and a counting stand-in for `npm run typecheck`.
 const repoRoot = path.resolve(__dirname, '../..');
 const hookPath = path.join(repoRoot, '.husky', 'pre-commit');
-const OLD_TASK = "bash -c 'npm run typecheck'";
+// The stand-in is named by path: lint-staged puts node's own directory ahead of
+// PATH for its tasks, so a bare `npm` there would be the real one.
+const OLD_TASK = "bash -c './bin/npm run typecheck'";
 const HOOK_TYPECHECK = /\n# Typecheck once per commit[\s\S]*?\nesac\n?$/;
 const posixPath = (value: string) => value.replaceAll('\\', '/');
 
@@ -136,6 +142,14 @@ describe('pre-commit hook typechecks once per commit', () => {
   it('runs no typecheck when no .ts or .tsx file is staged', () => {
     const { status, runs } = runHook(fixture(['data/only.json']), hookText());
     expect(status).toBe(0);
+    expect(runs).toBe(0);
+  });
+
+  it('refuses the commit, before typechecking, when the boundary gate fails', () => {
+    const cwd = fixture(tsFiles.slice(0, 1));
+    fs.writeFileSync(path.join(cwd, BOUNDARY_GATE), 'process.exit(4);\n');
+    const { status, runs } = runHook(cwd, hookText());
+    expect(status).toBe(4);
     expect(runs).toBe(0);
   });
 

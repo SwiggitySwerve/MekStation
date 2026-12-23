@@ -7,10 +7,7 @@
  * known-limitation filter hide the missing rule.
  */
 
-import type {
-  CombatFeatureSourceKind,
-  ICombatFeatureSourceReference,
-} from './CombatFeatureSourceReference';
+import type { ICombatFeatureSourceReference } from './CombatFeatureSourceReference';
 
 import { remapMekStationSourceRefs } from './CombatSourceRefAnchorRemap';
 
