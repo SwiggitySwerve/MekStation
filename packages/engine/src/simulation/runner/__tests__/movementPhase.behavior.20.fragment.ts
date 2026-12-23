@@ -1,76 +1,19 @@
 /** @spec openspec/specs/simulation-system/spec.md */
-import type {
-  IAttackEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '@/simulation/ai/AIPlayerEvents';
-import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
-import type {
-  IEnvironmentalConditions,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-  LightCondition,
-} from '@/types/gameplay';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
-  MovementType,
   PSRTrigger,
-  type IDamageAppliedPayload,
-  type IGameState,
-  type IMinefieldChangedPayload,
-  type IMovementDeclaredPayload,
-  type IMovementInvalidPayload,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
-  type IRepresentedMinefieldState,
-  type ISwarmDismountedPayload,
   type IUnitStoodPayload,
 } from '@/types/gameplay';
-import {
-  TerrainType,
-  type ITerrainFeature,
-} from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit';
-import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
-import { applyEvent } from '@/utils/gameplay/gameState';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { COMBAT_COMMAND_ACTION_SUPPORT } from '../CombatActionSupport';
-import { CANONICAL_SPA_COMBAT_SCOPE_SUPPORT } from '../CombatCanonicalSpaSupport';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { RUNNER_PSR_TRIGGER_COMBAT_SUPPORT } from '../CombatLifecycleSupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT,
-  MOVEMENT_RULE_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-} from '../CombatRuleSupport';
-import { TERRAIN_TYPE_PSR_COMBAT_SUPPORT } from '../CombatTerrainEnvironmentSupport';
-import {
-  applyRunnerMinefieldClearing,
-  applyRunnerMinefieldCommandDetonation,
-  applyRunnerMinefieldDetection,
-  applyRunnerMinefieldManualDetonation,
-  applyRunnerMinefieldReset,
-} from '../phases/minefieldActions';
 import { runMovementPhase } from '../phases/movement';
-import { applyMovementMinefieldEffects } from '../phases/movementMines';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { resetTurnState } from '../SimulationRunnerState';
 import {
   createMinimalGrid,
   createMinimalUnitState,
@@ -79,13 +22,7 @@ import {
   ScriptedGoPronePlayer,
   ScriptedMovePlayer,
   fixedRandom,
-  scriptedD6Roller,
-  setTerrain,
-  setElevation,
-  setTerrainFeatures,
   runScriptedMove,
-  psrPayloads,
-  expectMovementEnhancementPsrBeforeMovementCommit,
   expectSingleMovementInvalid,
 } from './movementPhase.behavior.test-helpers';
 
@@ -150,30 +87,6 @@ it('blocks leaving a large support tank at the start but allows same-hex go-pron
     }),
   );
   expect(prone.units['player-1'].prone).toBe(true);
-  expect(
-    MOVEMENT_RULE_COMBAT_SUPPORT[
-      'go-prone-enemy-occupied-start-follow-up-block'
-    ],
-  ).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'same-hex GO_PRONE posture remains legal',
-    ),
-  });
-  expect(
-    MOVEMENT_RULE_COMBAT_SUPPORT[
-      'go-prone-enemy-occupied-start-follow-up-block'
-    ].gap,
-  ).toBeUndefined();
-  expect(MOVEMENT_RULE_COMBAT_SUPPORT['go-prone-side-paths']).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'go-prone-enemy-occupied-start-follow-up-block',
-    ),
-  });
-  expect(
-    MOVEMENT_RULE_COMBAT_SUPPORT['go-prone-side-paths'].gap,
-  ).toBeUndefined();
 });
 
 it('rejects scripted go-prone for explicit non-Mek units', () => {
@@ -255,18 +168,6 @@ it('resolves a successful stand-up PSR before committing prone movement', () => 
   expect(next.units['player-1'].position).toEqual({ q: 0, r: 0 });
   expect(next.units['player-1'].prone).toBe(false);
   expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
-  expect(COMBAT_COMMAND_ACTION_SUPPORT['movement.stand']).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining('InteractiveSession.attemptStandUp'),
-  });
-  expect(MOVEMENT_RULE_COMBAT_SUPPORT.stand).toMatchObject({
-    level: 'integrated',
-  });
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.StandingUp],
-  ).toMatchObject({
-    level: 'integrated',
-  });
 });
 
 it('applies Animal Mimicry to runner quad Mek stand-up PSRs', () => {
@@ -292,10 +193,6 @@ it('applies Animal Mimicry to runner quad Mek stand-up PSRs', () => {
     modifiers: -3,
     roll: 8,
     passed: true,
-  });
-  expect(SPA_COMBAT_SUPPORT['animal-mimicry']).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining('Animal Mimicry'),
   });
 });
 

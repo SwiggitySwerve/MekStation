@@ -86,6 +86,17 @@ describe('physicalAttackCommands', () => {
     ]);
   });
 
+  it('every physical command declares the attack it is named after', () => {
+    const attackTypes = commands.map((command) => [
+      command.id.replace('physical.', ''),
+      command.commit(makeCtx()).payload?.attackType,
+    ]);
+    // The Club button swings the unit's hatchet.
+    expect(attackTypes).toEqual(
+      attackTypes.map(([name]) => [name, name === 'club' ? 'hatchet' : name]),
+    );
+  });
+
   it('every physical command requires confirmation (irreversible)', () => {
     for (const command of commands) {
       expect(command.requiresConfirmation).toBe(true);

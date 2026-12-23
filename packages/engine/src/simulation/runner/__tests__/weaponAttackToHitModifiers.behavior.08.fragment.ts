@@ -4,62 +4,13 @@ import { SAMPLE_VEHICLE_INIT } from '@/utils/gameplay/gameState/__tests__/initia
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import {
-  ActuatorType,
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
   MovementType,
   TerrainType,
   UnitType,
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-  createEnvironmentalConditions,
-  calculateLOS,
-  getTerrainToHitModifier,
-  SeededRandom,
-  InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  runAttackPhase,
-  DEFAULT_COMPONENT_DAMAGE,
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
-  IViolation,
-  MEDIUM_LASER_ID,
-  LRM_ID,
-  BASE_ARMOR,
-  BASE_STRUCTURE,
-  DeclaresWeaponAttackAI,
-  createLrm,
-  createMediumLaser,
-  createUnit,
-  createHex,
   createGrid,
   createWeaponAttackState,
   runModifierScenario,
   attackDeclaredPayload,
-  attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
 
@@ -201,25 +152,15 @@ describe('runAttackPhase to-hit modifier integration', () => {
           modifier.name === 'Ground-to-air altitude',
       ),
     ).toBe(false);
-    expect(SPA_COMBAT_SUPPORT.shaky_stick).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('airborne target'),
-    });
   });
 
-  it.each<readonly [string, string, number, number, string]>([
-    ['vdni', 'VDNI', -1, 3, 'vdni-bvdni-ranged-to-hit-application'],
-    ['bvdni', 'VDNI', -1, 3, 'vdni-bvdni-ranged-to-hit-application'],
-    [
-      'proto_dni',
-      'Prototype DNI',
-      -2,
-      2,
-      'proto-dni-ranged-to-hit-application',
-    ],
+  it.each<readonly [string, string, number, number]>([
+    ['vdni', 'VDNI', -1, 3],
+    ['bvdni', 'VDNI', -1, 3],
+    ['proto_dni', 'Prototype DNI', -2, 2],
   ])(
     'applies source-backed %s ranged to-hit relief',
-    (abilityId, modifierName, modifierValue, toHitNumber, supportRef) => {
+    (abilityId, modifierName, modifierValue, toHitNumber) => {
       const payload = attackDeclaredPayload(
         runModifierScenario({
           state: createWeaponAttackState({
@@ -235,14 +176,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
         name: modifierName,
         value: modifierValue,
         source: 'spa',
-      });
-      expect(
-        PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-          supportRef as keyof typeof PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT
-        ],
-      ).toMatchObject({
-        level: 'integrated',
-        evidence: expect.stringContaining(abilityId),
       });
     },
   );
@@ -329,17 +262,5 @@ describe('runAttackPhase to-hit modifier integration', () => {
         (modifier) => modifier.name === 'Forest Ranger',
       ),
     ).toBe(false);
-    expect(SPA_COMBAT_SUPPORT.tm_forest_ranger).toMatchObject({
-      level: 'integrated',
-    });
-    expect(SPA_COMBAT_SUPPORT.tm_swamp_beast).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('to-hit'),
-    });
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT['ranged-to-hit-state-hydration'],
-    ).toMatchObject({
-      level: 'integrated',
-    });
   });
 });

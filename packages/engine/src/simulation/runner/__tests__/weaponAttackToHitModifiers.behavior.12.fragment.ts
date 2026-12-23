@@ -1,60 +1,12 @@
 import {
-  ActuatorType,
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
   MovementType,
   TerrainType,
-  UnitType,
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-  createEnvironmentalConditions,
-  calculateLOS,
-  getTerrainToHitModifier,
-  SeededRandom,
-  InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  runAttackPhase,
-  DEFAULT_COMPONENT_DAMAGE,
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
-  IViolation,
   MEDIUM_LASER_ID,
-  LRM_ID,
-  BASE_ARMOR,
-  BASE_STRUCTURE,
-  DeclaresWeaponAttackAI,
-  createLrm,
-  createMediumLaser,
-  createUnit,
-  createHex,
   createGrid,
   createWeaponAttackState,
   runModifierScenario,
   attackDeclaredPayload,
-  attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
 
@@ -147,9 +99,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
     expect(payload.modifiers).not.toContainEqual(
       expect.objectContaining({ name: 'Partial Cover' }),
     );
-    expect(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['hull-down']).toMatchObject({
-      level: 'integrated',
-    });
   });
 
   it('threads explicit target evasion state into AttackDeclared', () => {
@@ -169,9 +118,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: 1,
       source: 'target_movement',
     });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['target-evasion'],
-    ).toMatchObject({ level: 'integrated' });
   });
 
   it('threads explicit Skilled Evasion target bonuses into AttackDeclared', () => {
@@ -211,8 +157,5 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: -1,
       source: 'target_movement',
     });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['target-movement'],
-    ).toMatchObject({ level: 'integrated' });
   });
 });

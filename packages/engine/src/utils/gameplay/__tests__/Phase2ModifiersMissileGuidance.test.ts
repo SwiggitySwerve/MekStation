@@ -26,7 +26,7 @@
  *   Artemis-capable ammo, Narc is never added, even when ECM or stealth
  *   cancels the Artemis bonus. `isGuidanceActive` (EquipmentActivation.java:
  *   248-256) does not consult ECM. The app's `hasArtemis*` flags are hydrated
- *   only with Artemis-capable ammo (CombatSpecialWeaponSupport.tagArtemis.ts:47).
+ *   only with Artemis-capable ammo (UnitHydrationArtemis.ts).
  *
  * The session and runner both use missileGuidance.ts to build shot context
  * and resolve the modifier. Phase2CombatAttackRoll also exercises the fired bin.
