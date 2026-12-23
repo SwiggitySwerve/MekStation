@@ -21,11 +21,14 @@ function activeContracts(lifecycleRulesVersion: unknown): readonly IContract[] {
   return store.getState().getActiveContracts();
 }
 
-it.each([2, 9, 'two', 0])(
+it.each([3, 9, 'two', 0])(
   'does not list a contract this build cannot process as active: rules version %s',
   (version) => expect(activeContracts(version)).toEqual([]),
 );
 
-it('lists a contract with rules version 1 as active', () => {
-  expect(activeContracts(1)).toHaveLength(1);
-});
+it.each([1, 2])(
+  'lists a contract with rules version %s as active',
+  (version) => {
+    expect(activeContracts(version)).toHaveLength(1);
+  },
+);
