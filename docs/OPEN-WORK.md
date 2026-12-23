@@ -81,7 +81,6 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 ## Desktop app and data
 
-- **Try one update by hand with an administrator prompt.** Automatic Windows tests cover 14 update cases, but not the one where Windows asks for an administrator: install for all users, play a match, update by double-clicking the installer, approve, and check that the match is still listed. If a different person's administrator account approves, the matches go to that account's profile. _Where:_ `desktop/installer/preserve-matches.nsh`.
 - **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../src/services/persistence/cutover/RULES.md).
 - **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.
