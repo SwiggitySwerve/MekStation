@@ -49,7 +49,7 @@ const START_DATE = new Date('3025-06-15T00:00:00Z');
 const PAST_END_DATE = new Date('3025-06-21T00:00:00Z');
 const APPLY_ISO = '3025-06-15T12:00:00.000Z';
 /** A lifecycle level above this build's reader, so the contract is inert. */
-const NEWER_RULES_VERSION = 2;
+const NEWER_RULES_VERSION = 3;
 
 /** Oracle payout table (base 400 + outcome payment), in C-bills. */
 const PAYOUT: Readonly<Record<string, number>> = {

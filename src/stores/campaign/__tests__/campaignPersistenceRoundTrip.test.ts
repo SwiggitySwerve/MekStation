@@ -297,6 +297,11 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
   });
   it('loads legacy acquisitions identically on server and local paths and stays identical after loading twice', () => {
     seedCampaign();
+    useCampaignStore()
+      .getState()
+      .updateCampaign({
+        finances: { transactions: [], balance: new Money(100_000) },
+      });
     addAcquisitionRequest({
       partName: 'PPC',
       quantity: 2,

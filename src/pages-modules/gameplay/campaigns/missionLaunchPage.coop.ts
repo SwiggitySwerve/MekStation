@@ -11,6 +11,7 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { contractBattleIds } from '@/types/campaign/Mission';
 
 import type {
   ILaunchMissionInput,
@@ -75,6 +76,8 @@ export async function joinRecordedCoopMission(
       localChoice === 'deploy'
         ? await readRecordedCoopEncounter(
             current.missions.get(missionKey)?.scenarioIds ?? [],
+            undefined,
+            contractBattleIds(current.missions.get(missionKey)),
           )
         : null;
     const navigated = await router.push(

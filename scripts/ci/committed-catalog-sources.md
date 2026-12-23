@@ -1,7 +1,7 @@
 # Committed catalog census source
 
 For the hosted unit-to-reference join, run from the repository root with
-Node 22.12+, the installed tsx dependency and Git:
+Node 24, the installed tsx dependency and Git:
 
 ```sh
 node --require tsx/cjs scripts/ci/committed-catalog-sources.ts \

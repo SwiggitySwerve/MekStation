@@ -4,7 +4,7 @@ Quick guide to setting up and running the MekStation locally.
 
 ## Prerequisites
 
-- **Node.js 22.12+** - [Download](https://nodejs.org/)
+- **Node.js 24** (the version in [`.nvmrc`](../../.nvmrc)) - [Download](https://nodejs.org/)
 - **npm** - Included with Node.js
 - **Git** - [Download](https://git-scm.com/)
 

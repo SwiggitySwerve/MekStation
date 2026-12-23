@@ -95,7 +95,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
 
       - name: Filter paths
         id: filter
@@ -129,7 +129,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           build-caches: 'false'
           fetch-assets: 'true'
 
@@ -218,7 +217,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           fetch-assets: 'true'
 
       # The two simulation steps and the coverage floors test the engine alone.
@@ -501,7 +499,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           build-caches: 'false'
           # The record-sheet tests, all in the web package, read the assets.
           fetch-assets: ${{ env.TEST_PACKAGE == 'web' && 'true' || 'false' }}
@@ -679,7 +676,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           build-caches: 'false'
           fetch-assets: 'true'
 
@@ -829,7 +825,6 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           # next.config.ts sets turbopackFileSystemCacheForBuild to false (on by
           # default since Next 16.3), so the Turbopack build never reads
           # .next/cache, and E2E packs no Electron.
@@ -1045,7 +1040,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           fetch-assets: 'true'
 
       - name: Validate assets
@@ -1131,7 +1125,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           skip-nextjs-cache: 'true'
 
       - name: Download build artifacts

@@ -11,9 +11,19 @@ export function coopMissionMatchId(
   campaignId: string,
   sessionId: string,
   missionId: string,
+  /** Battles the contract already counts: each one is a match of its own. */
+  battlesFought = 0,
 ): string {
   return (
-    prefix + sha256Sync(JSON.stringify([campaignId, sessionId, missionId]))
+    prefix +
+    sha256Sync(
+      JSON.stringify([
+        campaignId,
+        sessionId,
+        missionId,
+        ...(battlesFought > 0 ? [battlesFought] : []),
+      ]),
+    )
   );
 }
 export function isCoopMissionMatchId(value: unknown): value is string {

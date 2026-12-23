@@ -272,6 +272,49 @@ describe('durable hire-offer command', () => {
     );
   });
 
+  it('puts the recruit on the saved roster with the skills of the offer', async () => {
+    const roster = {
+      campaignId: CAMPAIGN_ID,
+      units: [],
+      pilots: [{ pilotId: 'veteran' }],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    };
+    seedSourceRecord({
+      personnelMarket: [
+        storedOffer(OFFER_ID, { skills: { gunnery: 2, piloting: 3 } }),
+      ],
+      rosterProjection: roster,
+    });
+    expect((await run(hireOffer(OFFER_ID), 'cmd-roster')).kind).toBe(
+      'committed',
+    );
+    expect((await run(hireOffer(OFFER_ID), 'cmd-roster')).kind).toBe(
+      'duplicate',
+    );
+    const { body } = JSON.parse(storedRow().payload) as {
+      body: { rosterProjection: { pilots: readonly unknown[] } };
+    };
+    expect(body.rosterProjection).toEqual({
+      ...roster,
+      pilots: [
+        { pilotId: 'veteran' },
+        expect.objectContaining({
+          pilotId: `hired-${OFFER_ID}`,
+          pilotName: `Recruit ${OFFER_ID}`,
+          primaryRole: 'pilot',
+          hireDate: NOW,
+          statblockData: {
+            name: `Recruit ${OFFER_ID}`,
+            gunnery: 2,
+            piloting: 3,
+          },
+        }),
+      ],
+    });
+  });
+
   it('refuses an offer the source market does not hold', async () => {
     seedSourceRecord({ personnelMarket: [storedOffer('offer-other')] });
     const before = storedRow();

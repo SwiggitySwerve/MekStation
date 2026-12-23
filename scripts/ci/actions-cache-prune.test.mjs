@@ -216,8 +216,8 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
       'Linux-jest-results-unit-3-main-48879456032',
     ],
     [
-      `Linux-ubuntu-26.04-X64-node22-modules-${h('4')}`,
-      `Linux-ubuntu-26.04-X64-node22-modules-${h('7')}`,
+      `Linux-ubuntu-26.04-X64-modules-${h('4')}`,
+      `Linux-ubuntu-26.04-X64-modules-${h('7')}`,
     ],
     [
       `Linux-storybook-${h('8')}-${'1'.repeat(40)}`,
@@ -237,8 +237,8 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
       'Linux-jest-results-unit-1-pr-48877375166',
     ],
     [
-      `Linux-ubuntu-24.04-X64-node22-modules-${h('7')}`,
-      `Linux-ubuntu-26.04-X64-node22-modules-${h('7')}`,
+      `Linux-ubuntu-24.04-X64-modules-${h('7')}`,
+      `Linux-ubuntu-26.04-X64-modules-${h('7')}`,
     ],
     [
       `electron-native-Linux-ubuntu26-20261129.15.1-${h('f')}-${h('b')}`,
@@ -363,7 +363,7 @@ test('per family the newest is kept, the one before it only while used in the la
   ];
   assert.deepEqual(deletedKeys(caches), [day('20261209')]);
   // An idle predecessor goes: an old lockfile hash nobody restores.
-  const modules = (hash) => `Windows-node22-modules-${hash.repeat(64)}`;
+  const modules = (hash) => `Windows-modules-${hash.repeat(64)}`;
   assert.deepEqual(
     deletedKeys([
       cache(modules('4'), {

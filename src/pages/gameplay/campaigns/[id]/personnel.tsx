@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 /**
  * Campaign Personnel Page
  * Manage pilot roster for the campaign.
@@ -28,7 +28,12 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import {
+  syncCampaignPilotRecords,
+  useSpendableXp,
+} from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 
 // =============================================================================
 // Pilot Roster Row
@@ -47,6 +52,7 @@ function PilotRosterRow({
   isSelected,
   onClick,
 }: PilotRosterRowProps): React.ReactElement {
+  const xp = useSpendableXp(pilot);
   return (
     <Card
       className={`cursor-pointer p-4 transition-colors ${
@@ -61,7 +67,7 @@ function PilotRosterRow({
             {pilot.pilotName}
           </h3>
           <p className="text-text-theme-secondary mt-1 text-xs">
-            {pilot.status} · XP {pilot.xp} · Wounds {pilot.wounds}/6
+            {pilot.status} · XP {xp} · Wounds {pilot.wounds}/6
           </p>
         </div>
         {pilot.assignedUnitId && (
@@ -83,6 +89,16 @@ export default function PersonnelPage(): React.ReactElement {
   const pilots = useCampaignRosterStore((state) => state.pilots);
   const units = useCampaignRosterStore((state) => state.units);
   const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
+  const openCampaignId = shell.campaign?.id;
+
+  // Loads the pilots as well: this page reads their skills and experience.
+  useEffect(() => {
+    if (!openCampaignId) return;
+    void syncCampaignPilotRecords().then(() => {
+      const vault = usePilotStore.getState();
+      return vault.vaultLoaded ? undefined : vault.loadPilots();
+    });
+  }, [openCampaignId, pilots]);
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Personnel',
@@ -92,6 +108,7 @@ export default function PersonnelPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
   const { intent, unit: intentUnitId } = shell.query;
+  const selected = pilots.find((pilot) => pilot.pilotId === selectedPilotId);
 
   return (
     <PageLayout
@@ -143,6 +160,15 @@ export default function PersonnelPage(): React.ReactElement {
                 pilotId={selectedPilotId}
                 isOpen={selectedPilotId !== null}
                 onClose={() => setSelectedPilotId(null)}
+                campaignTerms={{
+                  traits: selected?.traits,
+                  xpCostMultiplier: campaign.options.xpCostMultiplier,
+                }}
+                readOnlyReason={
+                  campaign.coopSession?.mode === 'guest'
+                    ? 'Only the host can spend experience in this campaign.'
+                    : undefined
+                }
               />
             ) : (
               <Card className="border-border-theme-subtle border-2 border-dashed p-8 text-center">
