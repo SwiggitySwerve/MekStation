@@ -14,7 +14,8 @@ import type {
   ShareableContentType,
 } from '@/types/vault';
 
-import { createSingleton } from '../core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
+
 import {
   VersionHistoryRepository,
   getVersionHistoryRepository,

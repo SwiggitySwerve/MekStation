@@ -8,12 +8,11 @@
 
 import type { IStoredIdentity, IEncryptedData } from '@/types/vault';
 
-import { getSQLiteService } from '@/services/persistence';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
+} from '@/services/core/createSingleton';
+import { getSQLiteService } from '@/services/persistence';
 
 // =============================================================================
 // Repository

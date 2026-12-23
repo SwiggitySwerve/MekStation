@@ -48,14 +48,13 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
-
-import type { MatchCommitExpectedRevision } from './matchCommitJournalHead';
-
 import {
   isLivePathBranchId,
   MATCH_BASELINE_BRANCH_ID,
-} from './matchAuthorityBaseline';
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+
+import type { MatchCommitExpectedRevision } from './matchCommitJournalHead';
 
 /** The stream type every match stream is keyed by. */
 export const MATCH_STREAM_TYPE = 'match';

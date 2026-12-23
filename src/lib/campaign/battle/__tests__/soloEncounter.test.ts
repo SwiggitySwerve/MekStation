@@ -11,6 +11,7 @@ import type {
  */
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { readSoloRules } from '@/lib/campaign/authority/soloCampaign';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   readCampaign,
   saveCampaign,
@@ -22,7 +23,6 @@ import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation } from '../campaignAction';
 import {
   chooseCampaignAction,
   playCampaignBattle,

@@ -30,13 +30,13 @@
  */
 
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
 import { RECONNECT_INITIAL_MS } from '@/types/multiplayer/Protocol';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
 import type { ServerMatchHost } from '../ServerMatchHost';
 
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import {
   connectCombatClient,
   dispatchedIntents,

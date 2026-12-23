@@ -19,12 +19,11 @@ import type {
   IEventHistoryBranch,
   IEventHistoryEffectiveHead,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-
 import type {
   CoordinatedCorrectionSagaState,
   ICoordinatedCorrectionSaga,
   ICoordinatedCorrectionSagaKey,
-} from './history/CoordinatedOutcomeCorrectionSaga';
+} from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionSaga';
 
 /** Convergence: a retained participant has not applied the live head. */
 export const PROGRESSION_BLOCKED_BEHIND = 'participants-behind' as const;

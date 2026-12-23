@@ -16,6 +16,7 @@ import {
   checkStoredOpening,
   readOpeningReceipt,
 } from '@/services/encounter/EncounterOpeningReceipt';
+import { captureBrowserStores } from '@/services/persistence/cutover/browser';
 import { GameSide, type IGameEvent } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import {
@@ -24,7 +25,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import { captureBrowserStores } from '../../browser';
 import {
   analyzeFileHistory,
   FileRecordKind,

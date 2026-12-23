@@ -21,12 +21,21 @@ import path from 'node:path';
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { ICorrectionLeaseHandle } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
+import {
+  nextMatchSequenceAfter,
+  revisionForMatchSequence,
+} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
@@ -45,22 +54,13 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import type { IMatchMeta } from '../IMatchStore';
 import type { IRewindRebuildHost } from '../ServerMatchHostRewindRebuild';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import {
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-} from '../history/matchStoreBranchSegmentReader';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
-import { foldMatchSession } from '../MatchSessionProjector';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
-import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 const MATCH_ID = 'rewind-rebuild-1';

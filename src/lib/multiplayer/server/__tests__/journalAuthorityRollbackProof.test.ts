@@ -10,8 +10,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { digestRetainedMatchHistory } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -20,10 +23,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
-import * as matchJournalAuthority from '../matchJournalAuthority';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';

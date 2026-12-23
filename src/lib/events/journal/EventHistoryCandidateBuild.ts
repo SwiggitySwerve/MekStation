@@ -43,18 +43,20 @@ import type {
   IBranchCreationSeam,
   IEventHistoryBranch,
   IEventHistoryStreamRef,
-} from './EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  assertSegmentAnchor,
+  resolveBranchPath,
+} from '@/lib/events/journal/EventHistoryBranchResolver';
+
 import type {
   IEventHistoryCorrectionLease,
   IHeldCorrectionLease,
 } from './EventHistoryCorrectionLeaseContract';
 import type { SQLiteEventHistoryCorrectionLeaseStore } from './SQLiteEventHistoryCorrectionLeaseStore';
 
-import { EventHistoryBranchError } from './EventHistoryBranchContract';
-import {
-  assertSegmentAnchor,
-  resolveBranchPath,
-} from './EventHistoryBranchResolver';
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 /**

@@ -4,9 +4,8 @@
  */
 import { createHash } from 'node:crypto';
 
+import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { IIntent } from '@/types/multiplayer/Protocol';
-
-import type { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
 
 export type MatchViewerHead = NonNullable<IIntent['expectedHead']>;
 

@@ -14,7 +14,8 @@ import {
   BrowserInventoryLinkKind as LinkKind,
   BrowserInventoryStatus,
   type IBrowserInventoryItem,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+
 import { joinCampaigns } from './reconcileCampaigns';
 import {
   block,

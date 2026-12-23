@@ -19,8 +19,9 @@
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { RollCapture } from '@/lib/multiplayer/server/RollCapture';
+
 import { CryptoDiceRoller, type IServerDiceRoller } from './CryptoDiceRoller';
-import { RollCapture } from './RollCapture';
 import { stampRollsOnNewEvents } from './ServerMatchHostEvents';
 
 export class ServerMatchHostCapture {

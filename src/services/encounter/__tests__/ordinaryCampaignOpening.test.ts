@@ -20,6 +20,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
@@ -39,7 +40,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import { getEncounterService } from '../EncounterService';
 import { buildGameConfigFromEncounter } from '../encounterToGameSession';
 
 withSoloDatabase();
@@ -170,7 +170,7 @@ it('never mints a replacement host identity while reading the rules', () => {
   const db = getSQLiteService().getDatabase();
   db.prepare('DELETE FROM campaign_host_instance').run();
   const { getEncounterRepository } = jest.requireActual<
-    typeof import('../EncounterRepository')
+    typeof import('@/services/encounter/EncounterRepository')
   >('../EncounterRepository');
   expect(() =>
     getEncounterRepository().battleRules(encounter, campaignId),

@@ -9,14 +9,17 @@
  * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
-export { applyCampaignEvent, replayCampaignEvents } from './applyCampaignEvent';
+export {
+  applyCampaignEvent,
+  replayCampaignEvents,
+} from '@/lib/campaign/sync/applyCampaignEvent';
 export { CampaignEventLog, getCampaignEvents } from './campaignEventLog';
 export {
   CAMPAIGN_EVENT_DEFAULT_SCOPE,
   assertCampaignEventScopeTableCompleteness,
   freezeCampaignEvent,
   resolveCampaignEventScope,
-} from './campaignEventScope';
+} from '@/lib/campaign/sync/campaignEventScope';
 export {
   CampaignEventSequenceCollisionError,
   type ICampaignEventStore,

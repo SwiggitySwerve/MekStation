@@ -9,7 +9,11 @@
  * there first they derive again from the winner's metadata.
  */
 
-import type { IMatchMeta, IMatchMetaPatch, IMatchStore } from '../IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchMetaPatch,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import { metaRevision } from '../matchRoomCodes';
 

@@ -19,23 +19,24 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivalenceHarness';
+
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { ReplayCheckpointError } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
+import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
+import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import type { IReplayEquivalenceEvent } from '../../replay/ReplayEquivalenceHarness';
 import type {
   IBranchCheckpointPipeline,
   IBranchHistoryReader,
 } from '../BranchCheckpointCache';
 
-import { canonicalizeJsonV1 } from '../../journal/EventJournalCanonicalizer';
-import { ReplayCheckpointError } from '../../replay/ReplayCheckpointCompatibility';
-import { runFullReplay } from '../../replay/ReplayEquivalenceHarness';
-import { ReplayProjector } from '../../replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '../../replay/ReplaySchemaRegistry';
 import {
   BranchCheckpointCache,
   BranchCheckpointError,

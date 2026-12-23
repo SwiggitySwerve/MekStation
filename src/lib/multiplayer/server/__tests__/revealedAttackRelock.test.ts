@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
@@ -33,8 +35,6 @@ import {
   lockMovement,
 } from '@/utils/gameplay/gameSession';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
-
-import type { IMatchStore } from '../IMatchStore';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';

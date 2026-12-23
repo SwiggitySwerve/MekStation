@@ -1,3 +1,4 @@
+import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -13,12 +14,10 @@ import {
   type ICampaignOutcomeVersionConflict,
 } from '@/lib/campaign/sync/ICampaignEventStore';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import type { ICampaignBatchCommitHost } from './campaignHostBatchCommit';
-import type { UnsequencedCampaignEvent } from './CampaignMatchHostIntent';
-
-import { validateCampaignIntent } from './CampaignMatchHostIntent';
 
 export type CampaignOutcomeConsequenceResult =
   | { readonly kind: 'committed'; readonly events: readonly ICampaignEvent[] }

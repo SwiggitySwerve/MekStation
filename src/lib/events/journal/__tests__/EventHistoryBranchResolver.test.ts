@@ -3,6 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type {
@@ -25,8 +27,6 @@ import {
   readEntityHistoryAtHead,
   resolveBranchPath,
 } from '../EventHistoryBranchResolver';
-import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
-import { SQLiteEventJournal } from '../SQLiteEventJournal';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const DIGEST_A = 'a'.repeat(64);

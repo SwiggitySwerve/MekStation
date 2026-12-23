@@ -25,6 +25,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
@@ -32,6 +33,12 @@ import type { IVaultIdentity } from '@/types/vault';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
+import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import {
@@ -60,8 +67,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -69,18 +74,12 @@ import {
 } from '../getDefaultMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { GmPrivatePreviewRecordWriter } from '../history/GmPrivatePreviewRecordWriter';
-import { revisionForMatchSequence } from '../history/matchStoreBranchSegmentReader';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
 import {
   _resetMatchHostRegistry,
   getMatchHostRegistry,
 } from '../MatchHostRegistry';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
-import { foldMatchSession } from '../MatchSessionProjector';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
-import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import {
   joinViewer,

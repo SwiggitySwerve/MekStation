@@ -19,10 +19,21 @@ import {
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
 import {
+  pickPersistedVehicleState,
+  withUnitLibraryReceipt,
+} from '@/stores/unitDraftPersistence';
+import {
   createUnitIdentityActions,
   modificationPatch,
 } from '@/stores/unitStoreIdentityActions';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
+import {
+  VehicleState,
+  VehicleStore,
+  CreateVehicleOptions,
+  createDefaultVehicleState,
+  createVehicleMountedEquipment,
+} from '@/stores/vehicleState';
 import {
   editSupportArmorType,
   editSupportBarMaterialRating,
@@ -35,20 +46,8 @@ import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
-import {
-  pickPersistedVehicleState,
-  withUnitLibraryReceipt,
-} from './unitDraftPersistence';
-import {
-  VehicleState,
-  VehicleStore,
-  CreateVehicleOptions,
-  createDefaultVehicleState,
-  createVehicleMountedEquipment,
-} from './vehicleState';
-
 // Re-export types for convenience
-export type { VehicleStore } from './vehicleState';
+export type { VehicleStore } from '@/stores/vehicleState';
 
 import {
   autoAllocateArmorLogic,
@@ -65,11 +64,11 @@ import {
   setTonnageLogic,
   setTurretTypeLogic,
   updateEquipmentLocationLogic,
-} from './useVehicleStore.actions';
+} from '@/stores/useVehicleStore.actions';
 import {
   withCrewDerivedOnSet,
   withDerivedVehicleCrew,
-} from './vehicleCrewDerivation';
+} from '@/stores/vehicleCrewDerivation';
 
 // =============================================================================
 // Store Factory

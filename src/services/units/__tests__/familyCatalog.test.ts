@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/enums/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
@@ -13,7 +14,6 @@ import {
   resetCanonicalUnitService,
 } from '../CanonicalUnitService';
 import { customUnitApiService } from '../CustomUnitApiService';
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 import { mapRawIndexRows, type RawUnitIndexEntry } from '../unitIndexMapper';
 import { UNIT_DEFINITION_FAMILIES } from '../unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '../unitLoaderService/loadUnitDefinition';

@@ -3,14 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { SQLiteService } from '@/services/persistence/SQLiteService';
-import { EVENT_HISTORY_GENESIS_DIGEST_LITERAL } from '@/services/persistence/SQLiteService.historyBranches.migration';
-import { sha256Sync } from '@/utils/events/hashUtils';
-
 import type {
   EventHistoryBranchErrorCode,
   IEventHistoryBranch,
-} from '../EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
 
 import {
   EVENT_HISTORY_BRANCH_STATUS_RANK,
@@ -21,8 +17,12 @@ import {
   PRODUCTION_BRANCH_CREATION_SEAM,
   _branchCreationSeamForTests,
   assertLegalBranchStatusTransition,
-} from '../EventHistoryBranchContract';
-import { canonicalizeJsonV1 } from '../EventJournalCanonicalizer';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { SQLiteService } from '@/services/persistence/SQLiteService';
+import { EVENT_HISTORY_GENESIS_DIGEST_LITERAL } from '@/services/persistence/SQLiteService.historyBranches.migration';
+import { sha256Sync } from '@/utils/events/hashUtils';
+
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 
 const DIGEST_A = 'a'.repeat(64);

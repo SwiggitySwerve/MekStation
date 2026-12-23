@@ -1,8 +1,8 @@
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
-import type { UnitSliceSetFn } from './unitSliceTypes';
+import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 
-import { modifiedPatch } from '../unitStoreIdentityActions';
+import type { UnitSliceSetFn } from './unitSliceTypes';
 
 export interface UnitFluffActions {
   setRole: (role: string) => void;

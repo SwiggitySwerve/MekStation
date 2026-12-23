@@ -23,6 +23,18 @@
 import type Database from 'better-sqlite3';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { CampaignReplicaClock } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaConnectionStatus } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaIngestResult } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaMutationResult } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaChainVerifyResult } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { ICampaignReplicaEnvelope } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { ICampaignReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { ICampaignReplicaReadResult } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { IDeliveryCursor } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaFold } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { CampaignReplicaRulesRecordResult } from '@/lib/campaign/replica/campaignReplicaTypes';
+import type { ICampaignReplicaCommittedRules } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type {
   IAppendEventBatch,
   IEventJournal,
@@ -32,26 +44,6 @@ import type {
 
 import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import {
-  EVENT_JOURNAL_MAX_PAGE_SIZE,
-  ROOT_EVENT_BRANCH_ID,
-} from '@/lib/events/journal/EventJournalContract';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
-import type { CampaignReplicaClock } from './campaignReplicaTypes';
-import type { CampaignReplicaConnectionStatus } from './campaignReplicaTypes';
-import type { CampaignReplicaIngestResult } from './campaignReplicaTypes';
-import type { CampaignReplicaMutationResult } from './campaignReplicaTypes';
-import type { CampaignReplicaChainVerifyResult } from './campaignReplicaTypes';
-import type { ICampaignReplicaEnvelope } from './campaignReplicaTypes';
-import type { ICampaignReplicaMutationIntent } from './campaignReplicaTypes';
-import type { ICampaignReplicaReadResult } from './campaignReplicaTypes';
-import type { IDeliveryCursor } from './campaignReplicaTypes';
-import type { CampaignReplicaFold } from './campaignReplicaTypes';
-import type { CampaignReplicaRulesRecordResult } from './campaignReplicaTypes';
-import type { ICampaignReplicaCommittedRules } from './campaignReplicaTypes';
-
-import {
   CAMPAIGN_REPLICA_RULES_EVENT_TYPE,
   campaignReplicaRulesEnvelope,
   campaignReplicaRulesStreamId,
@@ -59,19 +51,25 @@ import {
   latestCampaignReplicaRules,
   parseCampaignReplicaRulesEnvelope,
   planCampaignReplicaRulesRecord,
-} from './campaignReplicaCommittedRules';
+} from '@/lib/campaign/replica/campaignReplicaCommittedRules';
 import {
   EMPTY_CAMPAIGN_REPLICA_DURABLE,
   foldReplicaEnvelopes,
   type ICampaignReplicaDurable,
   parseCampaignReplicaEnvelope,
   replicaEnvelopeToDeliveryItem,
-} from './campaignReplicaEnvelope';
-import { evaluateReplicaMutationIntent } from './campaignReplicaOffline';
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from './campaignReplicaTypes';
-import { campaignReplicaStreamId } from './campaignReplicaTypes';
-import { planCampaignReplicaIngest } from './planCampaignReplicaIngest';
-import { verifyCampaignReplicaStoredChain } from './verifyCampaignReplicaChain';
+} from '@/lib/campaign/replica/campaignReplicaEnvelope';
+import { evaluateReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaOffline';
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { planCampaignReplicaIngest } from '@/lib/campaign/replica/planCampaignReplicaIngest';
+import { verifyCampaignReplicaStoredChain } from '@/lib/campaign/replica/verifyCampaignReplicaChain';
+import {
+  EVENT_JOURNAL_MAX_PAGE_SIZE,
+  ROOT_EVENT_BRANCH_ID,
+} from '@/lib/events/journal/EventJournalContract';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 /**
  * Principal recorded on replica ingest commands. authorityType is the

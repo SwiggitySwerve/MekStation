@@ -12,6 +12,8 @@
  * exercising the full SQLite transactional path.
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -27,8 +29,6 @@ import {
   type IIntent,
   type IServerMessage,
 } from '@/types/multiplayer/Protocol';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';

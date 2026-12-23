@@ -8,6 +8,10 @@
  */
 
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import {
   IForce,
   IForceWithHierarchy,
   IForceSummary,
@@ -18,10 +22,6 @@ import {
   canHaveSubForces,
 } from '@/types/force';
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 import { getPilotRepository } from '../pilots/PilotRepository';
 import {
   getForceRepository,

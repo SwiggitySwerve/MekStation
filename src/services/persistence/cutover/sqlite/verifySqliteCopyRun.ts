@@ -14,7 +14,7 @@ import type {
   ISqliteRunVerification,
   ISqliteVerificationScope,
   IVerifySqliteCopyRunOptions,
-} from './sqliteCopy.types';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 
 import { canonicalJson, sha256Hex } from './sqliteCanonical';
 import {

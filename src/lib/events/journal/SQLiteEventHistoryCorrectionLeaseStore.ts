@@ -33,7 +33,10 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IEventHistoryStreamRef } from './EventHistoryBranchContract';
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { validateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+
 import type {
   CorrectionLeaseStaleHeadReason,
   ICorrectionLeaseHandle,
@@ -54,7 +57,6 @@ import {
   mintCorrectionLeaseId,
 } from './EventHistoryCorrectionLeaseContract';
 import { readEffectiveStreamHead } from './EventHistoryEffectiveStreamHead';
-import { validateExpectedBranchHead } from './EventHistoryExpectedHead';
 
 const LEASE_COLUMNS = `stream_type AS streamType, stream_id AS streamId, lease_id AS leaseId, owner, actor, reason, fencing_epoch AS fencingEpoch, expected_branch_id AS expectedBranchId, expected_revision AS expectedRevision, expected_digest AS expectedDigest, expected_generation AS expectedGeneration, acquired_at_ms AS acquiredAtMs, expires_at_ms AS expiresAtMs, state`;
 

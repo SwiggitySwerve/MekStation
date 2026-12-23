@@ -10,9 +10,9 @@
  * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
+import { CryptoDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { RollCapture, SeededDiceRoller } from '../RollCapture';
 
 describe('RollCapture', () => {

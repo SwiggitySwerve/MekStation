@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -21,6 +22,7 @@ import {
   deriveAdaptedUnitsFromSession,
   InteractiveSession,
 } from '@/engine/InteractiveSession';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';
@@ -37,12 +39,9 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,

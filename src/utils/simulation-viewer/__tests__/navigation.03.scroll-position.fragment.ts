@@ -3,7 +3,7 @@ import {
   createDrillDownHandler,
   IDrillDownContext,
   TabType,
-} from '../navigation';
+} from '@/utils/simulation-viewer/navigation';
 
 describe('NavigationManager', () => {
   beforeEach(() => {

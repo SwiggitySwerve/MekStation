@@ -1,4 +1,5 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type {
   IGameEvent,
   IGameState,
@@ -9,6 +10,11 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import {
+  filterEventForPlayer,
+  filterEventForSpectator,
+  FogOfWarVisibilityCache,
+} from '@/lib/multiplayer/server/fogOfWar';
 import {
   answerReconnectRequest,
   type IGameSessionChannel,
@@ -31,7 +37,6 @@ import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 import type { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
-import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
   AuthorizedViewerError,
@@ -45,11 +50,6 @@ import {
   refuseFogSocket,
   FOG_REFUSAL,
 } from './fogMatchAdmission';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-  FogOfWarVisibilityCache,
-} from './fogOfWar';
 import { isSpectatorPlayer } from './lobby/spectatorSeats';
 import {
   createMatchWireSealedChoiceAudienceContext,

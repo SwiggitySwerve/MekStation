@@ -8,7 +8,7 @@
 import {
   MAX_VIEWER_UNACKED,
   ViewerDeliveryCursors,
-} from '../projection/ViewerDeliveryCursors';
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 
 describe('ViewerDeliveryCursors unacked bound', () => {
   it('discardAll drops delivered slots from the superseded history', () => {

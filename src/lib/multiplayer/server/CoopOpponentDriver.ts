@@ -11,6 +11,12 @@ import {
   isHistoryBranchStoreReady,
 } from '@/lib/events/storeCapabilityPorts';
 import {
+  hasMatchStreamRebuildReader,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
   GamePhase,
   GameSide,
   GameStatus,
@@ -22,9 +28,6 @@ import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
 
-import { hasMatchStreamRebuildReader, type IMatchMeta } from './IMatchStore';
-import { intentRefusalMessage as errorMessage } from './intentRefusal';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
 

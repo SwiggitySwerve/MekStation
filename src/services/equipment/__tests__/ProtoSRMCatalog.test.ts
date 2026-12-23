@@ -1,12 +1,14 @@
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { WeaponContract } from '@/types/contracts/generated/weapon.zod';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import srmCatalog from '../../../../public/data/equipment/official/weapons/missile-srm.json';
-import { readJsonFile } from '../EquipmentFileReader';
 import { EquipmentLoaderService } from '../EquipmentLoaderService';
 
-jest.mock('../EquipmentFileReader', () => ({ readJsonFile: jest.fn() }));
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.fn(),
+}));
 
 beforeEach(() => {
   jest.mocked(readJsonFile).mockImplementation(async (file) => {

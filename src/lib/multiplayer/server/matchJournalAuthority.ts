@@ -2,14 +2,13 @@
  * Combat journal-authority types and consume-apply seam (task 2.3).
  */
 
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-
-import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 
 import { resolveCombatJournalAuthorityMode } from './combatJournalAuthorityEnabled';
 

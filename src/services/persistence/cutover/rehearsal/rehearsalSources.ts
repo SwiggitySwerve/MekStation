@@ -7,8 +7,12 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
+import {
+  parseBrowserSnapshot,
+  type IBrowserStoreSnapshot,
+} from '@/services/persistence/cutover/browser';
+
 import { getSQLiteService } from '../../SQLiteService';
-import { parseBrowserSnapshot, type IBrowserStoreSnapshot } from '../browser';
 import {
   FileRecordKind,
   inventoryFiles,

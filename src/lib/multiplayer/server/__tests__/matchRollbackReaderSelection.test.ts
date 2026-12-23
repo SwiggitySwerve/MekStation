@@ -1,3 +1,4 @@
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   GameEventType,
   GamePhase,
@@ -10,7 +11,6 @@ import type {
   IMatchJournalAuthorityStarted,
 } from '../matchJournalAuthority';
 
-import { DurableMatchStore } from '../DurableMatchStore';
 import {
   MATCH_ROLLBACK_PRESERVED_FACTS,
   selectMatchRollbackReader,

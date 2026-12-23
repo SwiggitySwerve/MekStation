@@ -6,9 +6,9 @@
  * the per-file line limit without losing functionality.
  */
 
+import type { ChangeLogRepository } from '@/services/vault/ChangeLogRepository';
 import type { IChangeLogEntry, ISyncConflict } from '@/types/vault';
 
-import type { ChangeLogRepository } from './ChangeLogRepository';
 import type { ContentApplyFn } from './SyncEngine.types';
 
 /**

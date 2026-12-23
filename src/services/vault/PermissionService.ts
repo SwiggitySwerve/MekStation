@@ -14,12 +14,13 @@ import type {
   ContentCategory,
 } from '@/types/vault';
 
-import { createSingleton } from '../core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
+import { normalizeVaultExpiry } from '@/services/vault/vaultExpiry';
+
 import {
   getPermissionRepository,
   PermissionRepository,
 } from './PermissionRepository';
-import { normalizeVaultExpiry } from './vaultExpiry';
 
 // =============================================================================
 // Types

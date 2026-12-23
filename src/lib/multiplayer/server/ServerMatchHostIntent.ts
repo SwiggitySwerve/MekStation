@@ -1,4 +1,14 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  JournalAuthorityRecovery,
+  ShadowComparisonRecord,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
+import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
+import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
+import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type {
@@ -11,6 +21,32 @@ import {
   readUnitOwners,
   unitCommander,
 } from '@/lib/multiplayer/coopUnitControl';
+import {
+  AuthorizedViewerError,
+  type AuthorizedViewerResolver,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import {
+  HumanActionAuthorizationError,
+  authorizeHumanAction,
+} from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import {
+  intentRefusalMessage as errorMessage,
+  rejectAuditedIntent as rejectCommand,
+} from '@/lib/multiplayer/server/intentRefusal';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { isLobbyIntentKind } from '@/lib/multiplayer/server/matchIntentKinds';
+import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
+import {
+  refuseDuringHistoryRebuild,
+  refuseLiveBranchFromIntent,
+} from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
+import {
+  commandRequestFromIntent,
+  readActorUnitId,
+} from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
@@ -23,52 +59,17 @@ import {
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
-import type { IAuthorizedViewer } from './authorization/AuthorizedViewer';
-import type { IMatchStore } from './IMatchStore';
-import type {
-  JournalAuthorityRecovery,
-  ShadowComparisonRecord,
-} from './matchJournalAuthority';
-import type { MatchRollbackBlockedReason } from './matchRollbackReaderSelection';
 import type { MatchViewerHead } from './matchViewerHead';
-import type { AcceptedIntentTracker } from './reconnection/AcceptedIntentTracker';
-import type { IntentRateLimiter } from './reconnection/IntentRateLimiter';
-import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
 import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 
-import {
-  AuthorizedViewerError,
-  type AuthorizedViewerResolver,
-} from './authorization/AuthorizedViewer';
-import {
-  HumanActionAuthorizationError,
-  authorizeHumanAction,
-} from './authorization/HumanActionAuthorizationGate';
-import { MembershipSourceUnavailableError } from './authorization/MatchSeatMembershipSource';
-import {
-  intentRefusalMessage as errorMessage,
-  rejectAuditedIntent as rejectCommand,
-} from './intentRefusal';
 import {
   runLegacyShadowComparison,
   shadowAudienceInput,
 } from './journalAuthorityShadow';
-import { isSpectatorPlayer } from './lobby/spectatorSeats';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
-import { isLobbyIntentKind } from './matchIntentKinds';
-import { preflightMatchPublications } from './MatchPublicationReadability';
-import {
-  refuseDuringHistoryRebuild,
-  refuseLiveBranchFromIntent,
-} from './ServerMatchHostBranchAdmission';
 import { decideCommandBatch } from './ServerMatchHostDecision';
-import { dispatchToEngine } from './ServerMatchHostEngineDispatch';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
-import {
-  commandRequestFromIntent,
-  readActorUnitId,
-} from './ServerMatchHostIntentClaims';
 import {
   commitJournalAuthorityCommand,
   resumeCommittedCommand,
@@ -78,7 +79,6 @@ import {
   outboxCommitDeps,
 } from './ServerMatchHostPublication';
 import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
-import { sideOfPlayer } from './sideAssignments';
 
 /** Per-host journal-authority handle. Absent / disabled = live dispatch. */
 export interface IJournalAuthorityHostHandle {

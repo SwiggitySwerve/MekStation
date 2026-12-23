@@ -10,12 +10,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import {
+  RollCapture,
+  SeededDiceRoller,
+} from '@/lib/multiplayer/server/RollCapture';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
@@ -37,21 +44,17 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
-import type { IMatchMeta } from '../IMatchStore';
 import type { IRewindRebuildHost } from '../ServerMatchHostRewindRebuild';
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
-import { foldMatchSession } from '../MatchSessionProjector';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
   recoverServerInteractiveSession,
 } from '../matchUnitBootstrap';
-import { RollCapture, SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {

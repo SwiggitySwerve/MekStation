@@ -8,6 +8,8 @@ import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import type { ICampaignHostBatchDoors } from '@/lib/multiplayer/server/campaignHostDoors';
+
 import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRules';
 import * as selector from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
@@ -18,6 +20,8 @@ import {
 } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   bindCampaignSessionParticipant,
   listActiveCampaignSessionParticipants,
@@ -34,7 +38,6 @@ import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { ICampaignHostBatchDoors } from '../campaignHostDoors';
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
@@ -51,10 +54,8 @@ import {
   COORDINATED_CORRECTION_SAGA_TABLE,
   migrateCoordinatedCorrectionSaga,
 } from '../history/CoordinatedOutcomeCorrectionSaga';
-import { MatchStoreSequenceCollisionError } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
-import { foldMatchSession } from '../MatchSessionProjector';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 import {
   acceptFixtureParticipation,

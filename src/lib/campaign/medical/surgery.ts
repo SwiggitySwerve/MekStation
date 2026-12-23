@@ -11,10 +11,10 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { ISurgeryResult } from '@/lib/campaign/medical/medicalTypes';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
-import { ISurgeryResult } from './medicalTypes';
 import { roll2d6, RandomFn } from './standardMedical';
 
 /**

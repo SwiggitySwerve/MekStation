@@ -9,7 +9,8 @@ import {
   BrowserInventoryKind,
   computeDesignContentHash,
   type IBrowserInventoryItem,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+
 import { type IDesignIdentity, type ISqliteRecordRef } from '../links';
 import { text } from '../links/sqliteLinkReader';
 import {

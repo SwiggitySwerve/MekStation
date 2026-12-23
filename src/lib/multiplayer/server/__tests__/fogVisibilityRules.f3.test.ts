@@ -6,7 +6,11 @@
  * B14 fog containment (`b14FogContainment.test.ts` remains untouched and green).
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
+import { withVisibilityAssignments as withReplayVisibility } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -26,11 +30,7 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import type { IMatchMeta } from '../IMatchStore';
-
-import { filterEventForPlayer } from '../fogOfWar';
 import { withVisibilityAssignments as withBroadcastVisibility } from '../ServerMatchHostEvents';
-import { withVisibilityAssignments as withReplayVisibility } from '../ServerMatchHostReplay';
 
 const PLAYER_A = 'pid_player_a';
 const PLAYER_B = 'pid_player_b';

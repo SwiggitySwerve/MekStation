@@ -1,3 +1,4 @@
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { IAmmunition } from '@/types/equipment/AmmunitionTypes';
 import { IElectronics } from '@/types/equipment/ElectronicsTypes';
 import { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
@@ -22,7 +23,6 @@ import {
   type IRawPhysicalWeaponData,
   type IRawWeaponData,
 } from './EquipmentConverters';
-import { readJsonFile } from './EquipmentFileReader';
 import { isEquipmentReadAborted } from './equipmentLoadAbort';
 import {
   AMMUNITION_SHAPE,

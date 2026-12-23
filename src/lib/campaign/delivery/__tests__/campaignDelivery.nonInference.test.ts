@@ -9,13 +9,13 @@
  * reveal how many events were withheld.
  */
 
-import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
-
-import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import {
   CAMPAIGN_GRANT_PROJECTOR_VERSION,
   DELIVERY_EPOCH_STALE_MESSAGE,
-} from '../campaignDeliveryTypes';
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
+
+import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
 import {
   PARTICIPANT_GM,

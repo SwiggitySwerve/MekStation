@@ -16,24 +16,24 @@
  *    rejection contract has one shape rather than two.
  */
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type {
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
 
+import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { readCampaignJournalEvents } from '../../sync/campaignJournalReads';
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';
-import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '../campaignConflictDecision';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 const CAMPAIGN_ID = 'campaign-conflict';

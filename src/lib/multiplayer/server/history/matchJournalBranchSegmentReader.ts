@@ -36,12 +36,11 @@ import type {
 } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
+import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EVENT_JOURNAL_MAX_PAGE_SIZE } from '@/lib/events/journal/EventJournalContract';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchJournalEnvelope } from '../MatchStreamJournalMirror';
 
 /**
  * The fields of a journal event this reader carries across. Named

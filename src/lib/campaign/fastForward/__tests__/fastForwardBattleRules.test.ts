@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createLegacyMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -28,7 +29,6 @@ import {
   FastForwardRulesRefused,
   readFastForwardBattleRules,
 } from '../fastForwardBattleRules';
-import { buildFastForwardFixture } from '../fastForwardFixture';
 import { initializeInProcessApiDatabase } from '../inProcessApiRouter';
 
 beforeEach(() => {

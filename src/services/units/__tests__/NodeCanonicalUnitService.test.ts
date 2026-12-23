@@ -18,11 +18,10 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-
 import {
   NodeCanonicalUnitService,
   resetNodeCanonicalUnitService,
-} from '../NodeCanonicalUnitService';
+} from '@/services/units/NodeCanonicalUnitService';
 
 // =============================================================================
 // Helpers

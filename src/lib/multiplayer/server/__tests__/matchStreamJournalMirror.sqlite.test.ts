@@ -28,6 +28,14 @@ import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActiva
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
+import { nextMatchSequenceAfter } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  getProcessShadowMismatchCount,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -41,15 +49,7 @@ import {
 import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { nextMatchSequenceAfter } from '../history/matchStoreBranchSegmentReader';
-import { type IMatchMeta } from '../IMatchStore';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
 import { storeExpectedRevision } from '../matchCommitJournalHead';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
-} from '../matchJournalAuthority';
 import { mirrorMatchBatchToJournal } from '../MatchStreamJournalMirror';
 
 const MATCH_ID = 'match-journal-mirror';

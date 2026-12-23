@@ -18,13 +18,15 @@ import * as path from 'path';
 
 import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import {
+  NodeCatalogBVEnricher,
+  isValidCatalogBV,
+} from '@/services/units/nodeCatalogBV';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
-import { NodeCatalogBVEnricher, isValidCatalogBV } from '../nodeCatalogBV';
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../../../');
 

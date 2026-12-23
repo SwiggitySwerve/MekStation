@@ -40,6 +40,7 @@ import {
   toServerIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   VehicleLocation,
@@ -72,7 +73,6 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '../ServerMatchHostDecision';
-import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 
 const HOST_PLAYER = 'pid_host';
 const GUEST_PLAYER = 'pid_guest';

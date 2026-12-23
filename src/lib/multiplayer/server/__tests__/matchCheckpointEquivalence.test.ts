@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameEvent,
   IGameUnit,
@@ -24,6 +25,19 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
+import {
+  matchEventChainDigest,
+  nextMatchSequenceAfter,
+  revisionForMatchSequence,
+  type IMatchEventSource,
+} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+  MATCH_SESSION_SCHEMA_REGISTRY,
+} from '@/lib/multiplayer/server/MatchSessionProjector';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import {
   getSQLiteService,
@@ -36,22 +50,6 @@ import {
   advancePhase,
   lockMovement,
 } from '@/utils/gameplay/gameSession';
-
-import type { IMatchMeta } from '../IMatchStore';
-
-import {
-  matchEventChainDigest,
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-  type IMatchEventSource,
-} from '../history/matchStoreBranchSegmentReader';
-import { matchStoreHistoryReader } from '../MatchCheckpointHistory';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-  MATCH_SESSION_SCHEMA_REGISTRY,
-} from '../MatchSessionProjector';
 
 const MATCH_ID = 'match-ckpt-eq';
 const RECORDED_AT = '2026-09-02T00:00:00.000Z';

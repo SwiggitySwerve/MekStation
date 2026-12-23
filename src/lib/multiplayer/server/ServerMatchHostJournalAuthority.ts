@@ -5,8 +5,14 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import type { IJournalAuthorityPathResult } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { hasPublicationOutbox } from '@/lib/multiplayer/server/IMatchStore';
+import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import {
   prepareEventForSerialization,
@@ -14,22 +20,16 @@ import {
 } from '@/utils/gameplay/gameEvents/serialization';
 
 import type { IMatchCommandReceipt } from './matchCommandBatch';
-import type { IJournalAuthorityPathResult } from './matchJournalAuthority';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
 } from './ServerMatchHostIntent';
 
-import { hasPublicationOutbox } from './IMatchStore';
-import { intentRefusalMessage as errorMessage } from './intentRefusal';
 import {
   CommittedMatchMirrorError,
   matchesReceiptEvents,
 } from './matchCommandBatch';
 import { markMatchCompleted } from './matchCompletion';
-import * as matchJournalAuthority from './matchJournalAuthority';
-import { preflightMatchPublications } from './MatchPublicationReadability';
-import { foldMatchSession } from './MatchSessionProjector';
 import {
   digestCommandPostState,
   type ICommandDecision,

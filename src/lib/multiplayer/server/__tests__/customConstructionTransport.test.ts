@@ -5,6 +5,7 @@ import type {
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide, type IGameUnit } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -12,7 +13,6 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the

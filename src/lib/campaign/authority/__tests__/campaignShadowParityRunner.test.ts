@@ -10,6 +10,7 @@
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
+import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
@@ -17,7 +18,6 @@ import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventSt
 import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
-import { resolveCampaignAuthorityMode } from '../campaignAuthorityMode';
 import { runCampaignShadowParity } from '../campaignShadowParityRunner';
 
 const NOW = '3025-01-03T00:00:00.000Z';

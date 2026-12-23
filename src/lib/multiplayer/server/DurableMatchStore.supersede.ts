@@ -24,13 +24,14 @@ import type Database from 'better-sqlite3';
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
+
 import {
   COMMAND_RECEIPT_COLUMNS,
   migrateCommandReceiptIdentity,
   needsCommandReceiptMigration,
   RECEIPTS_SUPERSEDED_TABLE,
 } from './DurableMatchStore.commandReceipts';
-import { hasCommittedGameEnded } from './matchTerminalEvent';
 
 export { RECEIPTS_SUPERSEDED_TABLE };
 

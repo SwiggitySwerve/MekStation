@@ -11,26 +11,16 @@
  */
 
 import type { IBranchCreationSeam } from '@/lib/events/journal/EventHistoryBranchContract';
+import type { IMatchRecord } from '@/lib/multiplayer/server/InMemoryMatchStore.record';
+import type {
+  IMatchJournalAuthorityBaseline,
+  IMatchJournalAuthorityStarted,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { InMemoryStoreCapabilityPorts } from '@/lib/events/inMemoryStoreCapabilityPorts';
 import { deepFreeze, eventStorageCopy } from '@/lib/events/replay/eventValues';
-import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
-import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
-import { logger } from '@/utils/logger';
-
-import type { IMatchRecord } from './InMemoryMatchStore.record';
-import type {
-  IMatchCommandBatch,
-  IMatchCommandReceipt,
-  MatchBatchAppendResult,
-} from './matchCommandBatch';
-import type {
-  IMatchJournalAuthorityBaseline,
-  IMatchJournalAuthorityStarted,
-} from './matchJournalAuthority';
-
-import { nextMatchSequenceAfter } from './history/matchStoreBranchSegmentReader';
+import { nextMatchSequenceAfter } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import {
   RoomCodeCollisionError,
   MatchNotFoundError,
@@ -42,7 +32,18 @@ import {
   type IMatchStore,
   type IPublicationOutboxStore,
   type MatchMetaUpdateResult,
-} from './IMatchStore';
+} from '@/lib/multiplayer/server/IMatchStore';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
+import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
+import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
+import { logger } from '@/utils/logger';
+
+import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+  MatchBatchAppendResult,
+} from './matchCommandBatch';
+
 import {
   firstNonContiguousSequence,
   matchCommandFingerprint,
@@ -52,7 +53,6 @@ import {
   reusesSupersededCommand,
 } from './matchCommandBatch';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
-import { hasCommittedGameEnded } from './matchTerminalEvent';
 
 // =============================================================================
 // Store

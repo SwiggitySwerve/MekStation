@@ -1,3 +1,11 @@
+import {
+  createEmptyAerospaceArmorAllocation,
+  type AerospaceActions,
+  type AerospaceStore,
+  type AerospaceStoreSet,
+  type IAerospaceArmorAllocation,
+} from '@/stores/aerospaceState';
+import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 /** Single store boundary for aerospace armor and support rating edits. */
 import {
   editSupportArmorType,
@@ -20,15 +28,6 @@ import {
 } from '@/utils/construction/aerospace/fwsEditorArmor';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
-
-import {
-  createEmptyAerospaceArmorAllocation,
-  type AerospaceActions,
-  type AerospaceStore,
-  type AerospaceStoreSet,
-  type IAerospaceArmorAllocation,
-} from './aerospaceState';
-import { modifiedPatch } from './unitStoreIdentityActions';
 
 /** Single-owner patchwork check shared across aerospace armor actions. */
 export function isPatchworkAerospaceArmor(

@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -16,7 +17,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import { CanonicalUnitService } from '../CanonicalUnitService';
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 import { mapRawIndexEntry } from '../unitIndexMapper';
 
 const MECH_ROW = {

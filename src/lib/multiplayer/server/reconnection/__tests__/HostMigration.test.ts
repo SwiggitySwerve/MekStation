@@ -9,12 +9,12 @@
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { buildNetworkedTacticalAuthorityProjection } from '@/lib/command-screen/commandAuthorityProjection';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta } from '../../IMatchStore';
 
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
 import { bindCampaignGmHostProbe } from '../campaignGmHostProbe';
 import {
   migrateHostIfNeeded,

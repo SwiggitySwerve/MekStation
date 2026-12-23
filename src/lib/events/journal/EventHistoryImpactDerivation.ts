@@ -47,25 +47,27 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
+import type {
+  ICandidateVerificationOptions,
+  IProjectableBranchEvent,
+} from '@/lib/events/journal/EventHistoryCandidateVerification';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  materializeBranchPath,
+  resolveBranchPath,
+} from '@/lib/events/journal/EventHistoryBranchResolver';
+import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
+
 import type {
   IAffectedArtifact,
   IArtifactManifestHeader,
 } from './EventHistoryArtifactManifest';
-import type { IEventHistoryStreamRef } from './EventHistoryBranchContract';
-import type { IBranchSegmentReader } from './EventHistoryBranchResolver';
-import type {
-  ICandidateVerificationOptions,
-  IProjectableBranchEvent,
-} from './EventHistoryCandidateVerification';
 import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 import { SQLiteEventHistoryArtifactManifestStore } from './EventHistoryArtifactManifest';
-import { EventHistoryBranchError } from './EventHistoryBranchContract';
-import {
-  materializeBranchPath,
-  resolveBranchPath,
-} from './EventHistoryBranchResolver';
-import { verifyCandidatePath } from './EventHistoryCandidateVerification';
 
 /**
  * One viewer's view of a materialised head, reduced to a digest.

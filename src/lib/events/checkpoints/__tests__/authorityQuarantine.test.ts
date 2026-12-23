@@ -16,17 +16,19 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
-import type { IAuthorityEventIntegrity } from '../AuthorityQuarantine';
-import type { IAuthorityRecoverySource } from '../AuthorityRecoveryPort';
+import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';
 
-import {
-  ReplayQuarantineRegistry,
-  ReplayScopeQuarantinedError,
-} from '../../replay/ReplayQuarantineRegistry';
 import {
   detectAuthorityCorruption,
   quarantineAuthorityCorruption,
-} from '../AuthorityQuarantine';
+} from '@/lib/events/checkpoints/AuthorityQuarantine';
+import {
+  ReplayQuarantineRegistry,
+  ReplayScopeQuarantinedError,
+} from '@/lib/events/replay/ReplayQuarantineRegistry';
+
+import type { IAuthorityRecoverySource } from '../AuthorityRecoveryPort';
+
 import { referenceRecoveryPort } from '../AuthorityRecoveryPort';
 
 const DIGEST = (seed: string): string => seed.repeat(64).slice(0, 64);

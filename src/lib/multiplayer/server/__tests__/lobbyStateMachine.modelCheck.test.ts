@@ -2,12 +2,6 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
-  formatModelCheckFailure,
-  verifyStateMachine,
-} from '@/test-utils/stateMachineModelChecker';
-import { defaultSeats, isPlayingSeat } from '@/types/multiplayer/Lobby';
-
-import {
   canLaunch,
   leaveSeat,
   LobbyStateError,
@@ -16,12 +10,17 @@ import {
   setAiSlot,
   setHumanSlot,
   setReady,
-} from '../lobby/lobbyStateMachine';
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import {
   addSpectatorSeat,
   removeSpectatorSeat,
   SpectatorSeatError,
-} from '../lobby/spectatorSeats';
+} from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  formatModelCheckFailure,
+  verifyStateMachine,
+} from '@/test-utils/stateMachineModelChecker';
+import { defaultSeats, isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 const ALICE: IPlayerRef = { playerId: 'p1', displayName: 'Alice' };
 const BOB: IPlayerRef = { playerId: 'p2', displayName: 'Bob' };

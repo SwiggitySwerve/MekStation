@@ -16,6 +16,7 @@
 
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
@@ -24,7 +25,6 @@ import {
 
 import type { IMatchCommandBatch } from '../matchCommandBatch';
 
-import { type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   commitThenPublish,

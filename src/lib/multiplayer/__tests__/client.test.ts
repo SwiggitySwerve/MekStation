@@ -12,6 +12,7 @@
 
 import type { IVaultIdentity } from '@/types/vault';
 
+import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import {
   RECORDED_BATTLE_RELEASE,
@@ -26,7 +27,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { connect, type IClientWebSocket } from '../client';
-import { issuePlayerToken } from '../client/issuePlayerToken';
 import {
   credentialProtocols,
   fromBase64Url,

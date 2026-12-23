@@ -51,6 +51,7 @@ import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivale
 import type { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import type { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
   recoverState,
@@ -66,7 +67,6 @@ import type {
 
 import { EventHistoryBranchError } from './EventHistoryBranchContract';
 import { materializeBranchPath } from './EventHistoryBranchResolver';
-import { canonicalizeJsonV1 } from './EventJournalCanonicalizer';
 
 /**
  * A branch event a projector can actually consume.

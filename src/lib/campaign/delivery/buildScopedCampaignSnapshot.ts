@@ -31,32 +31,33 @@
  * @spec openspec/specs/campaign-replication/spec.md
  */
 
-import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
-import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
-
 import type {
   ICampaignGrantDeliveryItem,
   IProjectCampaignStreamPage,
   ProjectCampaignStreamResult,
-} from './campaignDeliveryTypes';
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type {
   IScopedCampaignSnapshot,
   IServedScopedCampaignSnapshot,
   ISnapshotCutRejected,
   ISnapshotGrantMismatch,
-} from './campaignGrantSnapshotTypes';
-import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
+import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
+import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 
-import { CAMPAIGN_GRANT_DELIVERY_REFUSED_REASON } from './campaignDeliveryTypes';
-import { MembershipSourceUnavailableError } from './CampaignGrantMembershipSource';
+import { CAMPAIGN_GRANT_DELIVERY_REFUSED_REASON } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import {
   CAMPAIGN_GRANT_SNAPSHOT_AUTHOR,
   SNAPSHOT_CUT_INVALID_REASON,
   SNAPSHOT_CUT_PAST_HEAD_REASON,
   SNAPSHOT_GRANT_MISMATCH_REASON,
-} from './campaignGrantSnapshotTypes';
-import { foldCampaignGrantDeliveryItems } from './foldCampaignGrantDelivery';
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
+import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+
+import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
+
+import { MembershipSourceUnavailableError } from './CampaignGrantMembershipSource';
 import {
   campaignGrantPageView,
   projectCampaignStreamForGrant,
@@ -67,13 +68,13 @@ export type {
   IServedScopedCampaignSnapshot,
   ISnapshotCutRejected,
   ISnapshotGrantMismatch,
-} from './campaignGrantSnapshotTypes';
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 export {
   CAMPAIGN_GRANT_SNAPSHOT_AUTHOR,
   SNAPSHOT_CUT_INVALID_REASON,
   SNAPSHOT_CUT_PAST_HEAD_REASON,
   SNAPSHOT_GRANT_MISMATCH_REASON,
-} from './campaignGrantSnapshotTypes';
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 
 export interface IBuildScopedCampaignSnapshotRequest {
   readonly principal: IVerifiedPrincipal;

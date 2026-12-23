@@ -8,17 +8,10 @@
  */
 
 import {
-  canonicalizeCampaignJson,
-  foldCampaignGrantDeliveryItems,
-} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import { projectCampaignStreamForGrant } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
-import {
   SNAPSHOT_WITHHELD_GM,
   SNAPSHOT_WITHHELD_PILOT,
   buildInterleavedLedger,
-} from '../../delivery/__tests__/campaignGrantSnapshot.test-helpers';
+} from '@/lib/campaign/delivery/__tests__/campaignGrantSnapshot.test-helpers';
 import {
   PARTICIPANT_PLAYER,
   appendCampaignEvent,
@@ -26,8 +19,15 @@ import {
   issueTestGrant,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
-} from '../../delivery/__tests__/grantProjectionHarness';
-import { SQLiteCampaignReplicaStore } from '../SQLiteCampaignReplicaStore';
+} from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
+import {
+  canonicalizeCampaignJson,
+  foldCampaignGrantDeliveryItems,
+} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { projectCampaignStreamForGrant } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
+import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
 import { countJournalStream } from './replicaTestHarness';
 
 const REPLICA_NOW = '2026-08-22T18:00:00.000Z';

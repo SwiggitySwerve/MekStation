@@ -14,6 +14,7 @@ import { renderHook } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { createISComponentTechBases } from '@/__tests__/helpers/storeTestHelpers';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
 import {
   decodeBlkArmorType,
@@ -28,7 +29,6 @@ import {
   isArmorTypeValid,
 } from '@/utils/techBaseValidation';
 
-import { createISComponentTechBases } from '../../../__tests__/helpers/storeTestHelpers';
 import { RulesLevel } from '../../enums/RulesLevel';
 import { TechBase } from '../../enums/TechBase';
 import {

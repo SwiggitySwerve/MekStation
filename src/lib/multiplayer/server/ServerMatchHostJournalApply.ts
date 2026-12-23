@@ -1,3 +1,7 @@
+import type {
+  IJournalAuthorityPathResult,
+  JournalAuthorityRecovery,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 /**
  * Apply a verified batch to the live host and record the outcome of the
  * journal path. Both fresh decisions and resumed receipts use these steps.
@@ -5,23 +9,20 @@
  */
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import {
+  committedOrderPendingMessage,
+  intentRefusalMessage as errorMessage,
+} from '@/lib/multiplayer/server/intentRefusal';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import type { IMatchCommandReceipt } from './matchCommandBatch';
-import type {
-  IJournalAuthorityPathResult,
-  JournalAuthorityRecovery,
-} from './matchJournalAuthority';
 import type { ICommandDecision } from './ServerMatchHostDecision';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
 } from './ServerMatchHostIntent';
 
-import {
-  committedOrderPendingMessage,
-  intentRefusalMessage as errorMessage,
-} from './intentRefusal';
 import { matchesReceiptEvents } from './matchCommandBatch';
-import * as matchJournalAuthority from './matchJournalAuthority';
 import { digestCommandPostState } from './ServerMatchHostDecision';
 
 export function finishJournalCommand(

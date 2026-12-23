@@ -28,15 +28,15 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IGmCampaignFundsTransactionEffect } from '@/types/interventions';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
 import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { campaignRecordRow } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { TransactionType } from '@/types/campaign/Transaction';
 
-import { addCampaignDays } from '../campaignCalendar';
-import { hiredPilotId } from '../markets/offerLifecycle';
-import { replayCampaignEvents } from '../sync/applyCampaignEvent';
 import {
   CAMPAIGN_STREAM_TYPE,
   type ICampaignJournalEnvelope,

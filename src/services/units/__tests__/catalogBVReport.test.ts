@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import * as prewarmerHelpers from '@/services/encounter/bvCatalogPrewarmer.helpers';
+import { isValidCatalogBV as nodeIsValidCatalogBV } from '@/services/units/nodeCatalogBV';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -30,7 +31,6 @@ import {
   resolveExplicitReportPath,
   type BVReportFile,
 } from '../catalogBVReport';
-import { isValidCatalogBV as nodeIsValidCatalogBV } from '../nodeCatalogBV';
 
 describe('catalogBVReport — pure browser-safe shared owner', () => {
   it('stays browser-safe with no Node fs/path imports or server-only guards', () => {

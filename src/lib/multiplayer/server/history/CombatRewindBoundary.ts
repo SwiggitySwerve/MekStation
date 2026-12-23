@@ -4,7 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 
-import type { IMatchStore } from '../IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { campaignHasTakenDelivery } from './CombatOutcomeDelivery';
 

@@ -1,6 +1,8 @@
+import {
+  DEPARTED_UNIT_STATUSES,
+  isDead,
+} from '@/lib/campaign/personnel/statusRules';
 import { PersonnelStatus } from '@/types/campaign/enums/PersonnelStatus';
-
-import { DEPARTED_UNIT_STATUSES, isDead } from './statusRules';
 
 export interface IStatusTransitionResult {
   readonly valid: boolean;

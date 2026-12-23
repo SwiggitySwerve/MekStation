@@ -1,5 +1,6 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -16,8 +17,6 @@ import {
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import {
   buildMatchHostBootstrapFromMeta,

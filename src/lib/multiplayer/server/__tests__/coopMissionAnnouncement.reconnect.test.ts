@@ -9,6 +9,9 @@ import { signCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { CampaignPublicAppliedViewStore } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import * as participation from '@/lib/multiplayer/server/authorizeCampaignParticipation';
+import { RESYNC_SNAPSHOT_GAP } from '@/lib/multiplayer/server/CampaignSyncSession';
+import { MAX_BUFFERED_BYTES } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 import {
@@ -18,7 +21,6 @@ import {
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 
-import * as participation from '../authorizeCampaignParticipation';
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import {
   createCampaignGrantChannelDepsFromSqlite,
@@ -29,10 +31,8 @@ import {
   getCampaignHostRegistry,
 } from '../CampaignHostRegistry';
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
-import { RESYNC_SNAPSHOT_GAP } from '../CampaignSyncSession';
 import * as grantAck from '../handleCampaignGrantAck';
 import * as grantJoin from '../handleCampaignGrantJoin';
-import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import {
   framesOf,
   grantJoinEnvelope,
@@ -52,11 +52,11 @@ import {
 
 // Preserve the real implementations while allowing completion observers on
 // SWC's otherwise non-configurable module exports. No delivery is mocked.
-jest.mock('../authorizeCampaignParticipation', () => ({
+jest.mock('@/lib/multiplayer/server/authorizeCampaignParticipation', () => ({
   __esModule: true,
-  ...jest.requireActual<typeof import('../authorizeCampaignParticipation')>(
-    '../authorizeCampaignParticipation',
-  ),
+  ...jest.requireActual<
+    typeof import('@/lib/multiplayer/server/authorizeCampaignParticipation')
+  >('../authorizeCampaignParticipation'),
 }));
 jest.mock('../handleCampaignGrantJoin', () => ({
   __esModule: true,

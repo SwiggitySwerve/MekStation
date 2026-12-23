@@ -25,11 +25,12 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
+import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+
 import type {
   EventHistoryBranchStatus,
   IEventHistoryStreamRef,
 } from './EventHistoryBranchContract';
-import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 /** What a refused client should do next. */
 export const EXPECTED_HEAD_RESYNC_ACTION = 'resync-to-active-head' as const;

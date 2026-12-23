@@ -1,3 +1,7 @@
+import {
+  createDefaultVehicleState,
+  type VehicleState,
+} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -7,7 +11,6 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { createVehicleStore } from '../useVehicleStore';
-import { createDefaultVehicleState, type VehicleState } from '../vehicleState';
 
 function makeStore(overrides: Partial<VehicleState> = {}) {
   return createVehicleStore({

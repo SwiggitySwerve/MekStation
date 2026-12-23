@@ -14,16 +14,15 @@
 
 import type Database from 'better-sqlite3';
 
-import { logger } from '@/utils/logger';
-
-import type { ViewerDeliveryPersist } from './projection/ViewerDeliveryCursors';
+import type { ViewerDeliveryPersist } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 
 import {
   hasViewerDeliveryStore,
   type IMatchStore,
   type IViewerDeliveryAcknowledgement,
   type IViewerDeliveryRecord,
-} from './IMatchStore';
+} from '@/lib/multiplayer/server/IMatchStore';
+import { logger } from '@/utils/logger';
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;
 

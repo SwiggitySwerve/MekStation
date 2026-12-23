@@ -4,6 +4,10 @@ import { cpSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type {
+  IMatchConfig,
+  IMatchCoopCampaignRegistration,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import {
   campaignLaunchHeadPorts,
@@ -18,6 +22,8 @@ import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaig
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { admitCampaignParticipation } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
+import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { claimCampaignSessionForce } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
@@ -30,14 +36,8 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
-import type {
-  IMatchConfig,
-  IMatchCoopCampaignRegistration,
-} from '../IMatchStore';
 
 import { canonicalTokenPayload } from '../auth';
-import { admitCampaignParticipation } from '../authorizeCampaignParticipation';
-import { derivePlayerId } from '../playerIdFromPublicKey';
 
 export const FIXTURE_AT = '2026-09-27T00:00:00.000Z';
 

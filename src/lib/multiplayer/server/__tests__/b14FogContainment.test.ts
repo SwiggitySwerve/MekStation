@@ -19,6 +19,14 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
+import {
+  matchLacksRevealProjection,
+  noPerViewerRevealProjection,
+  refuseFogSocket,
+} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -32,15 +40,7 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { connect, type IClientWebSocket } from '../../client';
-import {
-  matchLacksRevealProjection,
-  noPerViewerRevealProjection,
-  refuseFogSocket,
-} from '../fogMatchAdmission';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
-import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '../projection/ViewerPublicationBoundary';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 /**
@@ -537,9 +537,9 @@ describe('B14-0 fog containment', () => {
     }
   });
   it('runs against the real capability module, whose shape the seams match', async () => {
-    const actual = jest.requireActual<typeof import('../fogMatchAdmission')>(
-      '../fogMatchAdmission',
-    );
+    const actual = jest.requireActual<
+      typeof import('@/lib/multiplayer/server/fogMatchAdmission')
+    >('../fogMatchAdmission');
     expect(jest.isMockFunction(noPerViewerRevealProjection)).toBe(false);
     expect(jest.isMockFunction(matchLacksRevealProjection)).toBe(false);
     expect(jest.isMockFunction(refuseFogSocket)).toBe(false);

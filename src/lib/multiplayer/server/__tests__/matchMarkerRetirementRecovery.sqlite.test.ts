@@ -48,8 +48,23 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type {
+  IMatchJournalAuthorityBaseline,
+  IMatchJournalAuthorityStarted,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import {
+  MATCH_BASELINE_BRANCH_ID,
+  MATCH_BASELINE_FIRST_GENERATION,
+  digestRetainedMatchHistory,
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -59,23 +74,8 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
-import type {
-  IMatchJournalAuthorityBaseline,
-  IMatchJournalAuthorityStarted,
-} from '../matchJournalAuthority';
-
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import {
-  MATCH_BASELINE_BRANCH_ID,
-  MATCH_BASELINE_FIRST_GENERATION,
-  digestRetainedMatchHistory,
-} from '../matchAuthorityBaseline';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-} from '../matchJournalAuthority';
 import {
   selectRecoveredMatchRollbackReader,
   ServerMatchHost,

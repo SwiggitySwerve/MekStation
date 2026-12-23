@@ -40,6 +40,12 @@ import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHisto
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
+import { MATCH_BASELINE_BRANCH_ID as LIVE_BRANCH } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  getProcessShadowMismatchCount,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -54,13 +60,7 @@ import type { IMatchCommandBatch } from '../matchCommandBatch';
 import type { MatchCommitExpectedRevision } from '../matchCommitJournalHead';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { MATCH_BASELINE_BRANCH_ID as LIVE_BRANCH } from '../matchAuthorityBaseline';
 import { resolveMatchCommitExpectedRevision } from '../matchCommitJournalHead';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
-} from '../matchJournalAuthority';
 import { mirrorMatchBatchToJournal } from '../MatchStreamJournalMirror';
 
 const MATCH_ID = 'match-commit-journal-head';

@@ -6,14 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchJournalAuthorityStarted } from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchMeta } from '../IMatchStore';
-import type { IMatchJournalAuthorityStarted } from '../matchJournalAuthority';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 

@@ -31,8 +31,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { CombatJournalAuthorityMode } from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  getProcessShadowMismatchCount,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -43,18 +53,8 @@ import {
 } from '@/services/units/UnitRepository';
 import { type IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import type { IMatchMeta } from '../IMatchStore';
-import type { CombatJournalAuthorityMode } from '../matchJournalAuthority';
-
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
-import { journalHeadRevisionForNextMatchSequence } from '../history/matchStoreBranchSegmentReader';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
-} from '../matchJournalAuthority';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';

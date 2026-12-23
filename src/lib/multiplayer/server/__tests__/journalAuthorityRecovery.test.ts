@@ -16,6 +16,8 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { selectMatchRollbackReader } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -28,13 +30,11 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import * as matchJournalAuthority from '../matchJournalAuthority';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import {
   rebuildSessionFromEvents,
   recoverActiveMatches,
 } from '../MatchRecovery';
-import { selectMatchRollbackReader } from '../matchRollbackReaderSelection';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 

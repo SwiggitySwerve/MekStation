@@ -10,6 +10,8 @@ import type { IAdaptedUnit } from '@/engine/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { COMBAT_JOURNAL_AUTHORITY_ENABLED } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -29,8 +31,6 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import * as matchJournalAuthority from '../matchJournalAuthority';
-import { COMBAT_JOURNAL_AUTHORITY_ENABLED } from '../matchJournalAuthority';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 import {

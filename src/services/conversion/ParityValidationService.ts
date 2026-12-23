@@ -11,12 +11,24 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {
+  getMTFExportService,
+  MTFExportService,
+} from '@/services/conversion/MTFExportService';
+import {
+  getMTFParserService,
+  MTFParserService,
+} from '@/services/conversion/MTFParserService';
+import {
+  DiscrepancyCategory,
+  IUnitValidationResult,
+  IParityValidationOptions,
+  IValidationSummary,
+} from '@/services/conversion/types/ParityValidation';
+import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 
-import { getMTFExportService, MTFExportService } from './MTFExportService';
-import { getMTFParserService, MTFParserService } from './MTFParserService';
 import {
   compareAndCategorize,
   findMTFFiles,
@@ -24,12 +36,6 @@ import {
   getRelativePath,
   normalizeContent,
 } from './ParityValidationHelpers';
-import {
-  DiscrepancyCategory,
-  IUnitValidationResult,
-  IParityValidationOptions,
-  IValidationSummary,
-} from './types/ParityValidation';
 
 /**
  * Parity Validation Service

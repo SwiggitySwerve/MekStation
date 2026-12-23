@@ -1,15 +1,15 @@
+import type {
+  IEncounterReplayManifestEntry,
+  IQuickReplayManifestEntry,
+  IReplayManifestEntry,
+  ISwarmReplayManifestEntry,
+} from '@/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
-import type {
-  IEncounterReplayManifestEntry,
-  IQuickReplayManifestEntry,
-  IReplayManifestEntry,
-  ISwarmReplayManifestEntry,
-} from './types';
 
 export function buildSwarmEntry(
   gameId: string,

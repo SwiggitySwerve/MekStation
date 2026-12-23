@@ -15,6 +15,8 @@ import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
  * @spec openspec/specs/campaign-authority/spec.md
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import {
   customCombatSnapshotFamily,
   recordedCustomCombatSnapshotSchema,
@@ -28,8 +30,6 @@ import {
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
-import { isCustomCombatReference } from './customCombatDefinition';
-import { readServerCustomCombatDefinition } from './serverCustomCombatDefinition';
 import { getUnitRepository } from './UnitRepository';
 
 interface IDiscriminant {

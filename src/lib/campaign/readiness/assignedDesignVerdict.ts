@@ -3,6 +3,7 @@ import type {
   AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
+import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import {
   sameAssignedDesignIdentity,
@@ -10,8 +11,6 @@ import {
 } from '@/types/campaign/AssignedDesign';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-
-import { matchesAssignedConstruction } from '../assignedDesignIdentity';
 
 /**
  * What the campaign's stored assignment says about one roster instance

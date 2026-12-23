@@ -11,6 +11,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchEventSource } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameEvent,
   IGameUnit,
@@ -21,6 +26,18 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import {
+  nextMatchSequenceAfter,
+  revisionForMatchSequence,
+} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+} from '@/lib/multiplayer/server/MatchSessionProjector';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
@@ -34,27 +51,12 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import type { IMatchEventSource } from '../history/matchStoreBranchSegmentReader';
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import {
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-} from '../history/matchStoreBranchSegmentReader';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
-import { matchStoreHistoryReader } from '../MatchCheckpointHistory';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-} from '../MatchSessionProjector';
 
 const MATCH_ID = 'match-ckpt-eq';
 const RECORDED_AT = '2026-09-02T00:00:00.000Z';

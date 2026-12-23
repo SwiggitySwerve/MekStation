@@ -87,9 +87,9 @@ const TARGET_REVISION = 4;
 
 /** Load the reader under test. A missing module fails only the rows that ask. */
 async function loadReader(): Promise<
-  typeof import('../matchJournalBranchSegmentReader')
+  typeof import('@/lib/multiplayer/server/history/matchJournalBranchSegmentReader')
 > {
-  return import('../matchJournalBranchSegmentReader');
+  return import('@/lib/multiplayer/server/history/matchJournalBranchSegmentReader');
 }
 
 /**

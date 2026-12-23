@@ -27,13 +27,12 @@
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 
 import {
   CampaignGrantDeliverySchema,
   type ICampaignGrantDelivery,
 } from '@/types/multiplayer/CampaignGrantProtocol';
-
-import type { SQLiteCampaignReplicaStore } from './SQLiteCampaignReplicaStore';
 
 /** Minimal socket surface, so any ws implementation can drive this. */
 export interface IReplicaSyncSocket {

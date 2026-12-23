@@ -1,4 +1,8 @@
-import { RoomCodeCollisionError, type IMatchMeta } from '../IMatchStore';
+import {
+  RoomCodeCollisionError,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMatchWithRoomCodeRetry } from '../matchRoomCodes';
 
 const meta: IMatchMeta = {

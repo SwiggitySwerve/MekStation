@@ -22,6 +22,21 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type {
+  IUnitIndexEntry,
+  IUnitQueryCriteria,
+} from '@/services/common/types';
+
+import {
+  MISSING_FAMILY_TTL_MS,
+  type ICanonicalUnitService,
+  type IFullUnit,
+} from '@/services/units/CanonicalUnitService';
+import {
+  mapRawIndexRows,
+  type RawUnitIndexEntry,
+} from '@/services/units/unitIndexMapper';
+import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
   indexFamilies,
   parseUnitReference,
@@ -32,16 +47,7 @@ import {
 } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 
-import type { IUnitIndexEntry, IUnitQueryCriteria } from '../common/types';
-
-import {
-  MISSING_FAMILY_TTL_MS,
-  type ICanonicalUnitService,
-  type IFullUnit,
-} from './CanonicalUnitService';
 import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
-import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
-import { parseUnit } from './unitLoaderService/unitContractAdapter';
 
 const isJestRuntime =
   typeof process !== 'undefined' &&

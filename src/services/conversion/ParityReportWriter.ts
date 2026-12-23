@@ -10,17 +10,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
-
-import {
   IUnitValidationResult,
   IValidationSummary,
   IValidationManifest,
   IManifestEntry,
   IUnitIssueReport,
-} from './types/ParityValidation';
+} from '@/services/conversion/types/ParityValidation';
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
 
 /**
  * Parity Report Writer

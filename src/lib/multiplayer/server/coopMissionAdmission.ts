@@ -2,6 +2,11 @@
 import { createHash } from 'node:crypto';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type { CoopPinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
+import type {
+  IMatchCoopMission,
+  IMatchUnitBootstrapEntry,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
@@ -19,6 +24,7 @@ import {
   selectUnitReadiness,
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { listCampaignSessionForceClaims } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
@@ -32,17 +38,11 @@ import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
-import type { CoopPinnedCustomVersions } from './coopMissionCustomRevision';
-import type {
-  IMatchCoopMission,
-  IMatchUnitBootstrapEntry,
-} from './IMatchStore';
 
 import {
   assignedCatalogUnitsFor,
   readCoopAssignedDesigns,
 } from './coopMissionAssignedDesign';
-import { pinCoopCustomRevisions } from './coopMissionCustomRevision';
 
 export class CoopMissionRefusal extends Error {
   constructor(

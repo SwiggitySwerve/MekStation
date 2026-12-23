@@ -186,4 +186,4 @@ export function campaignLaunchHeadPorts(): ICampaignLaunchHeadPorts {
 }
 
 /** Lives in a module free of SQLite so the browser can share it. */
-export { sameCampaignHead } from './campaignHeadEquality';
+export { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';

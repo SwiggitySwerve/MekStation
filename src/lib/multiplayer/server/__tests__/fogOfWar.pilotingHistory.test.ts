@@ -16,6 +16,11 @@
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import {
+  classifyEventVisibility,
+  filterEventForPlayer,
+  filterEventForSpectator,
+} from '@/lib/multiplayer/server/fogOfWar';
+import {
   Facing,
   GamePhase,
   GameSide,
@@ -31,12 +36,6 @@ import {
   createPSRTriggeredEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
-
-import {
-  classifyEventVisibility,
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '../fogOfWar';
 
 const OWNER = 'pid_owner';
 const RIVAL = 'pid_rival';

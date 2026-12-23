@@ -1,10 +1,11 @@
 import type Database from 'better-sqlite3';
 
-import type * as Journal from '../EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import { _branchCreationSeamForTests } from '../EventHistoryBranchContract';
-import { canonicalizeEventDigestV1 } from '../EventJournalCanonicalizer';
-import { canonicalizeCommandIdentityV1 } from '../EventJournalCommandIdentity';
+import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBranchContract';
+import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
+
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import {
   openVerifiedSQLiteEventJournal,

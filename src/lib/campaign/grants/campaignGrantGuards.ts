@@ -11,12 +11,6 @@
 
 import { randomBytes } from 'node:crypto';
 
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
-import {
-  isCampaignEventScope,
-  type CampaignEventScope,
-} from '@/types/campaign/CampaignSync';
-
 import {
   CAMPAIGN_GRANT_ID_PATTERN,
   CampaignGrantError,
@@ -24,7 +18,12 @@ import {
   type CampaignGrantScopes,
   type ICampaignGrant,
   type IIssueCampaignGrant,
-} from './ICampaignGrantStore';
+} from '@/lib/campaign/grants/ICampaignGrantStore';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
+import {
+  isCampaignEventScope,
+  type CampaignEventScope,
+} from '@/types/campaign/CampaignSync';
 
 export interface ICampaignGrantRow {
   readonly grant_id: string;

@@ -14,11 +14,11 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
+import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { ICoopReconciliationResult } from './reconcileCoopBattle';
 
-import { getActiveCampaignSyncTransport } from './campaignSyncTransport';
 import { deriveCoopBattleConsequences } from './reconcileCoopBattle';
 
 // =============================================================================

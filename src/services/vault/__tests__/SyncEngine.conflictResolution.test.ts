@@ -21,7 +21,7 @@ import {
   resetSyncEngine,
   type ContentHashFn,
   type ContentDataFn,
-} from '../SyncEngine';
+} from '@/services/vault/SyncEngine';
 
 // =============================================================================
 // Mock Setup
@@ -50,7 +50,7 @@ const mockChangeLogRepository = {
   resolveConflict: mockResolveConflict,
 };
 
-jest.mock('../ChangeLogRepository', () => ({
+jest.mock('@/services/vault/ChangeLogRepository', () => ({
   ChangeLogRepository: jest
     .fn()
     .mockImplementation(() => mockChangeLogRepository),

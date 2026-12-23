@@ -7,6 +7,10 @@
  */
 
 import {
+  BattleArmorStore,
+  createBattleArmorMountedEquipment,
+} from '@/stores/battleArmorState';
+import {
   addMountedEquipment,
   clearMountedEquipment,
   removeMountedEquipment,
@@ -37,11 +41,6 @@ import {
 } from '@/utils/construction/battlearmor/propulsionSync';
 import { toPersonnelBattleArmorWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import { generateUUID } from '@/utils/uuid';
-
-import {
-  BattleArmorStore,
-  createBattleArmorMountedEquipment,
-} from './battleArmorState';
 
 export type BattleArmorStoreSet = (
   partial:

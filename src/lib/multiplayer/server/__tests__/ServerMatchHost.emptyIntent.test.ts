@@ -22,9 +22,9 @@
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { counts } from './recoveryDuel.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
 import {

@@ -1,3 +1,21 @@
+import {
+  restart,
+  setupSolo,
+  withSoloDatabase,
+} from '@/lib/campaign/battle/__tests__/soloFixture';
+import { advanceSoloStep } from '@/lib/campaign/battle/__tests__/soloPlayFixture';
+import { chooseCampaignAction } from '@/lib/campaign/battle/campaignAutomation';
+import {
+  CampaignActionRefused,
+  recoverCampaignBattle,
+  type ICampaignBattle,
+} from '@/lib/campaign/battle/campaignBattle';
+import {
+  commitSoloAction,
+  launchSoloEncounter,
+  loadSoloBattle,
+  previewSoloEncounter,
+} from '@/lib/campaign/battle/soloEncounter';
 /**
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/game-session-management/spec.md
@@ -9,25 +27,11 @@ import { EncounterStatus } from '@/types/encounter';
 import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 
-import { chooseCampaignAction } from '../campaignAutomation';
-import {
-  CampaignActionRefused,
-  recoverCampaignBattle,
-  type ICampaignBattle,
-} from '../campaignBattle';
 import { readCampaignBattleRecord } from '../campaignBattleRecord';
-import {
-  commitSoloAction,
-  launchSoloEncounter,
-  loadSoloBattle,
-  previewSoloEncounter,
-} from '../soloEncounter';
 import {
   createSoloVerifiedHistoryCache,
   SOLO_VERIFIED_HISTORY_LIMIT,
 } from '../soloHistoryCache';
-import { restart, setupSolo, withSoloDatabase } from './soloFixture';
-import { advanceSoloStep } from './soloPlayFixture';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
   const actual = jest.requireActual<
@@ -36,9 +40,11 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
   return { ...actual, decideCommandBatch: jest.fn(actual.decideCommandBatch) };
 });
 
-jest.mock('../campaignBattle', () => {
+jest.mock('@/lib/campaign/battle/campaignBattle', () => {
   const actual =
-    jest.requireActual<typeof import('../campaignBattle')>('../campaignBattle');
+    jest.requireActual<typeof import('@/lib/campaign/battle/campaignBattle')>(
+      '../campaignBattle',
+    );
   return {
     ...actual,
     recoverCampaignBattle: jest.fn(actual.recoverCampaignBattle),

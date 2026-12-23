@@ -8,19 +8,21 @@
 
 import { v4 as uuidv4 } from 'uuid';
 
+import { NotFoundError } from '@/services/common/errors';
+import { IUnitIndexEntry } from '@/services/common/types';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import {
+  getIndexedDBService,
+  STORES,
+} from '@/services/persistence/IndexedDBService';
+import { IFullUnit } from '@/services/units/CanonicalUnitService';
+import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
+import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
-
-import { NotFoundError } from '../common/errors';
-import { IUnitIndexEntry } from '../common/types';
-import { getIndexedDBService, STORES } from '../persistence/IndexedDBService';
-import { IFullUnit } from './CanonicalUnitService';
-import { getSavedUnitWeightClassFromData } from './customUnitMetadata';
-import { mapRowsSkippingFailures } from './unitIndexMapper';
 
 /**
  * Unit name entry for quick lookups

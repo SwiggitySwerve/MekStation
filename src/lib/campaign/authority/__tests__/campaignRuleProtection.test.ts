@@ -1,3 +1,4 @@
+import { diffCampaignFields } from '@/lib/campaign/authority/campaignCommandFieldSet';
 /**
  * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/specs/coop-campaign-sync/spec.md
@@ -14,8 +15,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
-
-import { diffCampaignFields } from '../campaignCommandFieldSet';
 
 const selection = {
   baseId: 'mekstation',

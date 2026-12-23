@@ -4,6 +4,12 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  COMBAT_JOURNAL_AUTHORITY_ENABLED,
+  COMBAT_JOURNAL_AUTHORITY_MODE,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -21,11 +27,6 @@ import {
   _setShadowDecideForTests,
   _setShadowReplayRollsForTests,
 } from '../journalAuthorityShadow';
-import * as matchJournalAuthority from '../matchJournalAuthority';
-import {
-  COMBAT_JOURNAL_AUTHORITY_ENABLED,
-  COMBAT_JOURNAL_AUTHORITY_MODE,
-} from '../matchJournalAuthority';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
@@ -33,7 +34,6 @@ import {
   digestCommandPostState,
   type IDecideCommandBatchDeps,
 } from '../ServerMatchHostDecision';
-import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const MATCH_ID = 'match-journal-shadow';

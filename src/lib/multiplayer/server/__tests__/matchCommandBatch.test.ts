@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
@@ -40,7 +41,6 @@ import type {
 } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta } from '../IMatchStore';
 
 const MATCH_ID = 'match-batch';
 

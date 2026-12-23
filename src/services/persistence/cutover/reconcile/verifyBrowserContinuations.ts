@@ -37,13 +37,13 @@ import { adaptAssignedCatalogUnits } from '@/engine/InteractiveSession.recovery'
 import { parseBootstrapEnvironmentalConditions } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import { deriveServerAdaptedUnits } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
-import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
-
 import {
   BrowserInventoryKind as Kind,
   BrowserInventoryStatus,
   type IBrowserStoreSnapshot,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
+
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 import { compareText, readItemValue } from './reconcileContext';
 import { verifySnapshot } from './reconcileInputs';

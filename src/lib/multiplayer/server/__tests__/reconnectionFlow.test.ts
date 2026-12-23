@@ -15,6 +15,7 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -30,7 +31,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
 

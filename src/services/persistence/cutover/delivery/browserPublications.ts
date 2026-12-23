@@ -23,8 +23,6 @@ import {
   outcomePublicationRecordSchema,
   type IOutcomePublicationRecord,
 } from '@/engine/combatOutcomeJournal';
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
-
 import {
   BrowserInventoryKind as Kind,
   BrowserInventoryLinkKind as LinkKind,
@@ -33,7 +31,9 @@ import {
   type IBrowserInventory,
   type IBrowserInventoryItem,
   type IBrowserStoreSnapshot,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+
 import { browserRef, readItemValue } from '../reconcile/reconcileContext';
 import { type IDeliveryContext, report } from './deliveryContext';
 import { DeliveryIssueCode as Code } from './deliveryTypes';

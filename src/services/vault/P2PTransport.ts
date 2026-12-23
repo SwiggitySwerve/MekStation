@@ -23,12 +23,11 @@ import type {
   IChangeLogEntry,
 } from '@/types/vault';
 
-import { logger } from '@/utils/logger';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
+} from '@/services/core/createSingleton';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Types

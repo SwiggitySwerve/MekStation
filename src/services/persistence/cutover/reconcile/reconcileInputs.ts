@@ -7,9 +7,13 @@
  */
 import type Database from 'better-sqlite3';
 
+import {
+  buildBrowserInventory,
+  type IBrowserInventory,
+} from '@/services/persistence/cutover/browser';
+
 import type { IReconcileBlocker } from './reconcileTypes';
 
-import { buildBrowserInventory, type IBrowserInventory } from '../browser';
 import { type IFileHistoryReport } from '../files';
 import {
   type ISqliteLinkInventory,

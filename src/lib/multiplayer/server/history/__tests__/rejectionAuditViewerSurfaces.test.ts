@@ -10,12 +10,21 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type {
+  IMembershipRecord,
+  IMembershipSource,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
+import { VIEWER_PLAYER_TIMELINE_KEYS } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
+import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
+import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -37,21 +46,11 @@ import {
   nowIso,
 } from '@/types/multiplayer/Protocol';
 
-import type {
-  IMembershipRecord,
-  IMembershipSource,
-} from '../../authorization/AuthorizedViewer';
-
 import { leakScan } from '../../__tests__/campaignGrantChannel.test-helpers';
 import { commandRejectionDigest } from '../../audit/CommandRejectionAudit';
-import { AuthorizedViewerResolver } from '../../authorization/AuthorizedViewer';
 import { SQLiteDeliveryEpochStore } from '../../delivery/SQLiteDeliveryEpochStore';
 import { DurableMatchStore } from '../../DurableMatchStore';
-import { ViewerAudienceProjectorRegistry } from '../../projection/ViewerAudienceProjector';
-import { ViewerProjectionService } from '../../projection/ViewerProjectionService';
 import { ServerMatchHost } from '../../ServerMatchHost';
-import { ViewerHistoryService } from '../ViewerHistoryService';
-import { VIEWER_PLAYER_TIMELINE_KEYS } from '../ViewerHistoryTypes';
 
 /**
  * The host's `campaignSessionId` IS its matchId (MatchSeatMembership-

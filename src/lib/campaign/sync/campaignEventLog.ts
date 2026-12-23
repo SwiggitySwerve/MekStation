@@ -29,13 +29,15 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import {
+  applyCampaignEvent,
+  replayCampaignEvents,
+} from '@/lib/campaign/sync/applyCampaignEvent';
+import {
   AuthorityRecoveryBlockedError,
   referenceRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 
 import type { ICampaignEventStore } from './ICampaignEventStore';
-
-import { applyCampaignEvent, replayCampaignEvents } from './applyCampaignEvent';
 
 export class CampaignEventLog {
   constructor(

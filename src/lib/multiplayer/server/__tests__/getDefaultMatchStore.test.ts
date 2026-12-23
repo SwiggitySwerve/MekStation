@@ -3,7 +3,7 @@
  * task 1.5: environment-aware store selection.
  */
 
-import type { IMatchStore } from '../IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import {

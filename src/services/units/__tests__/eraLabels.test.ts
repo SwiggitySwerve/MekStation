@@ -2,11 +2,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { Era, getEraForYear } from '@/types/temporal/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 
 import { CanonicalUnitService } from '../CanonicalUnitService';
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 import { mapRawIndexEntry } from '../unitIndexMapper';
 import { UnitSearchService } from '../UnitSearchService';
 

@@ -7,6 +7,9 @@
 
 import * as fs from 'fs';
 
+import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
+import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
+
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { STANDARD_LANCE, LIGHT_SKIRMISH } from '../generator/presets';
@@ -16,10 +19,8 @@ import {
   createDefaultTerrainWeights,
 } from '../generator/ScenarioGenerator';
 import { MetricsCollector } from '../metrics/MetricsCollector';
-import { ReportGenerator } from '../reporting/ReportGenerator';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { SnapshotManager } from '../snapshot/SnapshotManager';
 
 function readPositiveIntEnv(name: string, fallback: number): number {
   const parsed = Number.parseInt(process.env[name] ?? '', 10);

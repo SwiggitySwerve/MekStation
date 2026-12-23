@@ -1,10 +1,10 @@
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
   type IServerMessage,
 } from '@/types/multiplayer/Protocol';
-
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import {
   MAX_BUFFERED_BYTES,

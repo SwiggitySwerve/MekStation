@@ -48,6 +48,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignContractMarket } from '@/types/campaign/CampaignCommandExtensions';
 import type {
@@ -72,8 +73,6 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
-
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { appendDurableAcceptContract } from '../campaignAcceptContractCommand';
 import { importCampaignBaseline } from '../campaignAuthorityMigration';

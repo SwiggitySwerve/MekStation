@@ -9,9 +9,9 @@
 
 import path from 'node:path';
 
-import type { IFileCutoverFailure } from './fileCutoverTypes';
+import type { IFileCutoverFailure } from '@/services/persistence/cutover/files/fileCutoverTypes';
 
-import { FileCutoverFailureCode } from './fileCutoverTypes';
+import { FileCutoverFailureCode } from '@/services/persistence/cutover/files/fileCutoverTypes';
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 // Characters Windows refuses or reinterprets (`:` names a data stream).

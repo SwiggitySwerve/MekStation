@@ -6,6 +6,10 @@
 import * as fs from 'fs';
 
 import {
+  SnapshotManager,
+  ISnapshot,
+} from '@/simulation/snapshot/SnapshotManager';
+import {
   GamePhase,
   GameEventType,
   GameSide,
@@ -14,7 +18,6 @@ import {
 import { ISimulationConfig } from '../core/types';
 import { IViolation } from '../invariants/types';
 import { ISimulationRunResult } from '../runner/types';
-import { SnapshotManager, ISnapshot } from '../snapshot/SnapshotManager';
 
 const TEST_SNAPSHOT_DIR = 'src/simulation/__snapshots__/test-replay';
 
@@ -247,7 +250,7 @@ describe('Snapshot Replay Integration', () => {
 
   describe('Cleanup Utility', () => {
     it('should export cleanup function', async () => {
-      const snapshotModule = await import('../snapshot');
+      const snapshotModule = await import('@/simulation/snapshot');
 
       expect(typeof snapshotModule.cleanupOldSnapshots).toBe('function');
     });

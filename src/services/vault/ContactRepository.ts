@@ -12,13 +12,12 @@
 
 import type { IContact, IStoredContact } from '@/types/vault';
 
-import { getSQLiteService } from '@/services/persistence';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import { ICrudRepository } from '../core/ICrudRepository';
+} from '@/services/core/createSingleton';
+import { ICrudRepository } from '@/services/core/ICrudRepository';
+import { getSQLiteService } from '@/services/persistence';
 
 // =============================================================================
 // Repository

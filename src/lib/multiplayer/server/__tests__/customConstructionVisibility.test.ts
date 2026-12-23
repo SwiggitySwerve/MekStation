@@ -10,6 +10,10 @@
  */
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import {
+  filterEventForPlayer,
+  filterEventForSpectator,
+} from '@/lib/multiplayer/server/fogOfWar';
+import {
   GameEventType,
   GamePhase,
   GameSide,
@@ -17,8 +21,6 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
-
-import { filterEventForPlayer, filterEventForSpectator } from '../fogOfWar';
 
 type CreatedUnit = IGameCreatedPayload['units'][number];
 

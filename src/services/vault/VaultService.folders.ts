@@ -1,11 +1,10 @@
+import type { PermissionService } from '@/services/vault/PermissionService';
+import type { VaultFolderRepository } from '@/services/vault/VaultFolderRepository';
 import type {
   IVaultFolder,
   IFolderItem,
   ShareableContentType,
 } from '@/types/vault';
-
-import type { PermissionService } from './PermissionService';
-import type { VaultFolderRepository } from './VaultFolderRepository';
 
 export async function createFolder(
   folderRepo: VaultFolderRepository,

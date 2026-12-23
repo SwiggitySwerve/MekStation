@@ -24,6 +24,7 @@ import path from 'node:path';
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type {
   IAttackDeclaredPayload,
@@ -58,7 +59,6 @@ import {
 } from '@/utils/gameplay/gameSessionPhysicalHelpers';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchMeta } from '../IMatchStore';
 import type { IMatchHostBootstrap } from '../ServerMatchHostBootstrap';
 
 import atlasFixture from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';

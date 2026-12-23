@@ -13,10 +13,14 @@ import type {
   IAddContactResult,
 } from '@/types/vault';
 
-import { createSingleton } from '../core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
+import {
+  isValidFriendCode,
+  decodeFriendCode,
+} from '@/services/vault/IdentityService';
+
 import { ContactRepository, getContactRepository } from './ContactRepository';
 import { getIdentityRepository } from './IdentityRepository';
-import { isValidFriendCode, decodeFriendCode } from './IdentityService';
 
 // =============================================================================
 // Types

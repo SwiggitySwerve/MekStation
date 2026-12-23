@@ -8,9 +8,8 @@
  * match while everybody else waited behind its `send`.
  */
 
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
-
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import {
   MAX_BUFFERED_BYTES,

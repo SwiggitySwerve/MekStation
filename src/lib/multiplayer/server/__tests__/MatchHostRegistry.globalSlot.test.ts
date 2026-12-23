@@ -8,7 +8,7 @@
  * getDefaultMatchStore.test.ts pins the match store's slot.
  */
 
-import type { IMatchStore } from '../IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import {
   _resetDefaultMatchStore,

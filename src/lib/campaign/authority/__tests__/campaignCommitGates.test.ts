@@ -27,6 +27,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -34,6 +35,10 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { useCampaignE2eEnvironment } from '@/__tests__/api/campaigns/campaignE2eEnvironment';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  CampaignFundsScopeError,
+  resolveCampaignEventScope,
+} from '@/lib/campaign/sync/campaignEventScope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import idHandler from '@/pages/api/campaigns/[id]';
 import {
@@ -52,12 +57,7 @@ import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import { logger } from '@/utils/logger';
 
 import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
-import {
-  CampaignFundsScopeError,
-  resolveCampaignEventScope,
-} from '../../sync/campaignEventScope';
 import {
   CAMPAIGN_STREAM_TYPE,
   JournalCampaignEventStore,

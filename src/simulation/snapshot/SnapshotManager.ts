@@ -7,6 +7,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { ISimulationConfig } from '@/simulation/core/types';
+import { IViolation } from '@/simulation/invariants/types';
+import { ISimulationRunResult } from '@/simulation/runner/types';
 import {
   GameEventType,
   GamePhase,
@@ -23,10 +26,6 @@ import {
   cloneRecoveredGameConfig,
   copyStringList,
 } from '@/utils/gameplay/recoveredGameConfig';
-
-import { ISimulationConfig } from '../core/types';
-import { IViolation } from '../invariants/types';
-import { ISimulationRunResult } from '../runner/types';
 
 export interface ISnapshot {
   readonly seed: number;

@@ -36,6 +36,7 @@ import type { Database } from 'better-sqlite3';
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import {
   AuthorizedViewerError,
   isAuthorizedViewer,
@@ -45,7 +46,6 @@ import {
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
 
 import { CAMPAIGN_STREAM_TYPE } from '../sync/JournalCampaignEventStore';
-import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from './campaignDeliveryTypes';
 import {
   isCampaignGrantActive,
   MembershipSourceUnavailableError,

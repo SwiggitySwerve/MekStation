@@ -11,6 +11,10 @@
  */
 
 import {
+  hasPublicationOutbox,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+import {
   GameEventType,
   GamePhase,
   type IGameEvent,
@@ -19,7 +23,6 @@ import {
 import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { hasPublicationOutbox, type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 const MATCH_ID = 'match-outbox-contract';

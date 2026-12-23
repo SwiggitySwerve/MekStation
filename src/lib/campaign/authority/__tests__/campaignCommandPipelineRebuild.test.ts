@@ -19,6 +19,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -31,7 +32,6 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { CAMPAIGN_STREAM_TYPE } from '../../sync/JournalCampaignEventStore';
 import { importCampaignBaseline } from '../campaignAuthorityMigration';

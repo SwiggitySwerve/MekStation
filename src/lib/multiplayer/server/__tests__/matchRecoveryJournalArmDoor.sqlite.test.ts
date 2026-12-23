@@ -30,6 +30,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameEvent,
   IGameUnit,
@@ -39,6 +40,14 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+} from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -51,21 +60,11 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { revisionForMatchSequence } from '../history/matchStoreBranchSegmentReader';
-import { matchStoreHistoryReader } from '../MatchCheckpointHistory';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-} from '../MatchSessionProjector';
 
 const MATCH_ID = 'match-journal-arm-door';
 const STREAM = matchStreamRef(MATCH_ID);

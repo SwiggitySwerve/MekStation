@@ -1,3 +1,4 @@
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 /**
  * Exhaustive bounded model check of the live durable personnel hire command
  * (`executeCampaignCommand` -> `appendDurableHireOffer`) against real SQLite.
@@ -36,8 +37,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';

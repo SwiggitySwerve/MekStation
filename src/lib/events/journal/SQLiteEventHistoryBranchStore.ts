@@ -29,12 +29,6 @@
 
 import type Database from 'better-sqlite3';
 
-import {
-  isSqliteUniqueConstraintError,
-  sqliteConstraintMessage,
-} from '@/services/persistence/sqliteConstraintErrors';
-import { EVENT_HISTORY_GENESIS_BACKFILL_SQL } from '@/services/persistence/SQLiteService.historyBranches.migration';
-
 import type {
   EventHistoryBranchStatus,
   IBranchCreationSeam,
@@ -42,7 +36,7 @@ import type {
   IEventHistoryEffectiveHead,
   IEventHistoryStreamRef,
   IEventHistorySupersession,
-} from './EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
 
 import {
   EVENT_HISTORY_GENESIS_DIGEST,
@@ -50,7 +44,12 @@ import {
   PRODUCTION_BRANCH_CREATION_SEAM,
   assertLegalBranchStatusTransition,
   assertValidBranchRecord,
-} from './EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  isSqliteUniqueConstraintError,
+  sqliteConstraintMessage,
+} from '@/services/persistence/sqliteConstraintErrors';
+import { EVENT_HISTORY_GENESIS_BACKFILL_SQL } from '@/services/persistence/SQLiteService.historyBranches.migration';
 
 const BRANCH_COLUMNS = `stream_type AS streamType, stream_id AS streamId, branch_id AS branchId, parent_branch_id AS parentBranchId, ancestor_depth AS ancestorDepth, base_revision AS baseRevision, base_event_id AS baseEventId, base_digest AS baseDigest, status, created_by AS createdBy, reason, created_at AS createdAt`;
 /**

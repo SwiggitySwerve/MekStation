@@ -11,16 +11,16 @@
  * too, because they only exist as a database constraint.
  */
 
+import type { IMatchAuthorityBaseline } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import type { IMatchAuthorityBaseline } from '../matchAuthorityBaseline';
-
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta } from '../IMatchStore';
 import { IMPORTED_LEGACY_SOURCE_KIND } from '../importLegacyMatchEvents';
 
 const MATCH_ID = 'match-import';

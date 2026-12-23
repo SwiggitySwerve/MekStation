@@ -8,10 +8,11 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+
 import type { ICampaignCommandBatchInput } from '../sync/ICampaignEventStore';
 import type { CampaignCommandResult } from './campaignCommandPipeline';
 
-import { applyCampaignEvent } from '../sync/applyCampaignEvent';
 import { computeCampaignStateDigest } from '../sync/JournalCampaignEventStore';
 
 export function prepareCampaignCommand(

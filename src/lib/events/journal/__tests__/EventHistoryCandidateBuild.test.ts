@@ -4,14 +4,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { EventHistoryBranchErrorCode } from '../EventHistoryBranchContract';
 import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrectionLeaseContract';
 
 import { activateCandidateBranch } from '../EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
-import { EventHistoryBranchError } from '../EventHistoryBranchContract';
 import {
   createCorrectionCandidateBranch,
   readCandidateLeaseRef,

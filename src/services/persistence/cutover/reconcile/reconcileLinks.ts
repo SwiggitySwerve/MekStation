@@ -9,7 +9,8 @@ import {
   BrowserInventoryLinkKind as LinkKind,
   type IBrowserInventoryItem,
   type IBrowserInventoryLink,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+
 import { text } from '../links/sqliteLinkReader';
 import {
   block,

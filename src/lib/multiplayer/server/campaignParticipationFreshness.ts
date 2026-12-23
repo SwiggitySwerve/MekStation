@@ -34,9 +34,8 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.2)
  */
 
+import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';
-
-import type { ICampaignParticipationRecord } from './CampaignHostRegistry';
 
 /**
  * Whether a unit can still be taken on a mission.

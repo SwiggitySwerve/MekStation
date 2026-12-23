@@ -15,11 +15,10 @@
  * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
+import type { IServerDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-
-import type { IServerDiceRoller } from './CryptoDiceRoller';
 
 /**
  * Adapter so a `SeededRandom` can stand in for a `CryptoDiceRoller` on

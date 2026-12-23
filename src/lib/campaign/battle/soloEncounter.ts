@@ -22,6 +22,11 @@ import {
   type ISoloAuthority,
 } from '@/lib/campaign/authority/soloAuthority';
 import { assertWorkspaceOwner } from '@/lib/campaign/authority/soloWorkspace';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
+import { readCampaignBattleRecord } from '@/lib/campaign/battle/campaignBattleRecord';
+import { soloEncounterLinkIssue } from '@/lib/campaign/battle/soloEncounterLink';
+import { createSoloVerifiedHistoryCache } from '@/lib/campaign/battle/soloHistoryCache';
+import { assertReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 import {
   readSoloBattle,
   insertSoloBattle,
@@ -48,7 +53,6 @@ import {
 } from '@/utils/gameplay/houseRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation } from './campaignAction';
 import {
   playCampaignBattle,
   stepCampaignAutomation,
@@ -60,14 +64,10 @@ import {
   saveCampaignBattle,
   type ICampaignBattle,
 } from './campaignBattle';
-import { readCampaignBattleRecord } from './campaignBattleRecord';
-import { soloEncounterLinkIssue } from './soloEncounterLink';
 import {
   planSoloEncounter,
   type ISoloEncounterPreview,
 } from './soloEncounterPlan';
-import { createSoloVerifiedHistoryCache } from './soloHistoryCache';
-import { assertReviewedLaunch } from './soloReviewedLaunch';
 
 export {
   previewSoloEncounter,

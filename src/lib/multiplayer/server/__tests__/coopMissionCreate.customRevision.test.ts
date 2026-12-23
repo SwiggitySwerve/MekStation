@@ -13,10 +13,10 @@
 
 import assert from 'node:assert/strict';
 
+import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 
-import { pinCoopCustomRevisions } from '../coopMissionCustomRevision';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import {

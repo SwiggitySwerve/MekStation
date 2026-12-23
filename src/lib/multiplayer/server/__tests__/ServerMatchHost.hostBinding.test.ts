@@ -7,6 +7,10 @@
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { SeededD6Roller } from '@/simulation/core';
@@ -16,7 +20,6 @@ import {
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 import type { IMatchHostBootstrap } from '../ServerMatchHostBootstrap';
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';

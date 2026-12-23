@@ -28,14 +28,14 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '@/lib/campaign/sync/campaignViewerProjection';
 import {
   CAMPAIGN_BASELINE_EVENT_TYPES,
   CAMPAIGN_BASELINE_SCHEMA_PACK,
 } from '@/lib/events/replay/CampaignBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 
-import { freezeCampaignEvent } from '../sync/campaignEventScope';
-import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '../sync/campaignViewerProjection';
 import {
   appendCampaignCommandBatch,
   computeCampaignStateDigest,

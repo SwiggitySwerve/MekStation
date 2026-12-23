@@ -17,12 +17,16 @@ export {
   sealedDeclarationsRevealedBy,
 } from '@/lib/gameplay/sealedChoices';
 
+import {
+  canFogAudienceSeeUnit,
+  type IFogOfWarConfig,
+} from '@/lib/multiplayer/server/fogOfWar';
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IViewerAudienceRuntimeContext } from './ViewerAudienceProjector';
 
-import { canFogAudienceSeeUnit, type IFogOfWarConfig } from '../fogOfWar';
 import { isSpectatorPlayer } from '../lobby/spectatorSeats';
-import { sideOfPlayer } from '../sideAssignments';
 
 type AudienceState = IGameState & {
   readonly sideAssignments?: readonly {

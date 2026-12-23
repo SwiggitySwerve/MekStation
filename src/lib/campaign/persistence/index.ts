@@ -34,7 +34,7 @@ export {
   CURRENT_CAMPAIGN_SCHEMA_VERSION,
   migrateSerializedCampaign,
 } from './campaignMigration';
-export { getDeviceId } from './deviceId';
+export { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 export {
   deserializeCampaignBody,
   serializeCampaign,

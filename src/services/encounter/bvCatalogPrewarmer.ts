@@ -31,10 +31,9 @@
 
 import * as fs from 'fs';
 
-import type { IUnitIndexEntry } from '../../types/unit/UnitIndex';
-import type { ICanonicalUnitService } from '../units/CanonicalUnitService';
+import type { ICanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { calculateUnitBV } from '../../utils/construction/bvAdapter';
 import {
   applyPrewarmedBV,
   buildBVReportLookupFromJson,
@@ -44,7 +43,8 @@ import {
   resolveExplicitReportPath,
   type PrewarmSource,
   type ResolvedCatalogEntryIdentity,
-} from './bvCatalogPrewarmer.helpers';
+} from '@/services/encounter/bvCatalogPrewarmer.helpers';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 // =============================================================================
 // Public API

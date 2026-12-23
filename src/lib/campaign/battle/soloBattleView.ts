@@ -9,20 +9,23 @@ import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import {
+  soloPlayerView,
+  type ISoloPlayerView,
+} from '@/lib/campaign/battle/soloPlayerView';
+import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { readSoloSettlement } from '@/services/campaignPersistence/SoloSettlementStore';
 import { GameStatus, type IGameState } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { soloDatabase, readSoloAuthority } from '../authority/soloAuthority';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
-import { isBattleOutcomeApplied } from '../processors/planBattleOutcome';
 import {
   campaignOutcome,
   saveCampaignBattle,
   type ICampaignBattle,
 } from './campaignBattle';
 import { readSoloBattleSnapshot } from './soloEncounter';
-import { soloPlayerView, type ISoloPlayerView } from './soloPlayerView';
 
 export interface ISoloBattleView extends ISoloPlayerView {
   readonly report?: Omit<IPostBattleReport, 'log'>;

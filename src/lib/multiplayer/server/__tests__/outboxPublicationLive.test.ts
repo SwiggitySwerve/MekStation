@@ -24,6 +24,7 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -40,7 +41,6 @@ import {
   DurableMatchStore,
   _setFailAtHeadUpdateForTests,
 } from '../DurableMatchStore';
-import { type IMatchMeta } from '../IMatchStore';
 import {
   recoverActiveMatches,
   rebuildSessionFromEvents,

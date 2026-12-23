@@ -4,8 +4,12 @@
  * conflict re-derives from the winner's metadata, a bounded number of times.
  */
 
+import {
+  type IMatchMeta,
+  type IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta, type IMatchStore } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   SEAT_UPDATE_MAX_ATTEMPTS,

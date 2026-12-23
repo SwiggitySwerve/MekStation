@@ -25,7 +25,11 @@
  */
 
 import '@/lib/p2p/localBattleHost';
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
@@ -33,12 +37,9 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import type { IClientWebSocket } from '../client';
-import type { IMatchSocket } from '../server/ServerMatchSocketTypes';
 
 import { connect } from '../client';
 import { buildMirrorSession, orderGameEvents } from '../mirrorMatchSession';
-import { InMemoryMatchStore } from '../server/InMemoryMatchStore';
-import { ServerMatchHost } from '../server/ServerMatchHost';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.

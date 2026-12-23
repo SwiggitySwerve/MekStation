@@ -5,6 +5,7 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -12,8 +13,6 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';

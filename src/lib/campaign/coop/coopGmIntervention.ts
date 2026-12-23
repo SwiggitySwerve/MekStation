@@ -19,7 +19,7 @@ import type {
 import {
   campaignEventFromMessage,
   getActiveCampaignSyncTransport,
-} from './campaignSyncTransport';
+} from '@/lib/campaign/coop/campaignSyncTransport';
 
 /** The answer when the campaign's co-op match has no active host transport. */
 export const NO_LIVE_HOST = 'no live host connection';

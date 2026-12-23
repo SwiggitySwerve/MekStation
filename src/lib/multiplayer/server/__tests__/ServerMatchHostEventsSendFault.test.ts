@@ -8,6 +8,7 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -21,8 +22,6 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchStore } from '../IMatchStore';
 
 import {
   DurableMatchStore,

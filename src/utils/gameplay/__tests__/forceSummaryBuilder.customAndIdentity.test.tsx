@@ -44,16 +44,15 @@ import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {
+  buildForceSummary,
+  buildForceSummaryInput,
+  type IBuildForceSummaryArgs,
+} from '@/utils/gameplay/forceSummaryBuilder';
+import {
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
-
-import {
-  buildForceSummary,
-  buildForceSummaryInput,
-  type IBuildForceSummaryArgs,
-} from '../forceSummaryBuilder';
 
 const nodeCatalog = getNodeCanonicalUnitService();
 

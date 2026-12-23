@@ -15,12 +15,16 @@ import type {
   IFileReconciliation,
   IFileRecord,
   IFileRecordRequest,
-} from './fileCutoverTypes';
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
+
+import {
+  FileCutoverFailureCode,
+  FileRecordKind,
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
 
 import { probeFile, checkRoot } from './fileCutoverIo';
 import { aliasKey, checkRelativePath } from './fileCutoverPaths';
 import { recognizeFileShape } from './fileCutoverShapes';
-import { FileCutoverFailureCode, FileRecordKind } from './fileCutoverTypes';
 
 export interface IInventoriedFile {
   readonly record: IFileRecord;

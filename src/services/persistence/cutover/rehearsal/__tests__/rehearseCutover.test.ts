@@ -20,25 +20,25 @@ import { loadSoloBattle } from '@/lib/campaign/battle/soloEncounter';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import { deleteCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
-import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
-
 import {
   captureBrowserStores,
   reconcileBrowserStores,
   serializeBrowserSnapshot,
   stageBrowserStores,
   type IBrowserStoreSnapshot,
-} from '../../browser';
-import { memoryStorage } from '../../browser/__tests__/memoryStorage';
+} from '@/services/persistence/cutover/browser';
+import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
+import { measureBattleBehavior } from '@/services/persistence/cutover/campaign/battleBehavior';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
+
 import {
   archiveDeployment,
   closeArchive,
   enrollArchive,
   openArchive,
 } from '../../campaign/__tests__/campaignArchiveFixture';
-import { measureBattleBehavior } from '../../campaign/battleBehavior';
 import { verifySqliteCopyRun } from '../../sqlite';
 import { rehearseCutover } from '../rehearseCutover';
 import { makeCopies } from './rehearsalFixture';

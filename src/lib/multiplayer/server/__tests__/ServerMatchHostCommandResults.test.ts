@@ -8,6 +8,11 @@ import {
   extractPlayerSafeCommandResults,
   buildPlayerSafeCommandResultEvent,
 } from '@/lib/command-screen';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import {
+  ServerMatchHost,
+  type IMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
@@ -16,9 +21,6 @@ import {
   enableDiagnosticCapture,
   getCapturedDiagnostics,
 } from '@/utils/logger';
-
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.

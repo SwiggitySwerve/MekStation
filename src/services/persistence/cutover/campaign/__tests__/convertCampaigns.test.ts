@@ -26,6 +26,10 @@ import {
 import { installSoloOperations } from '@/services/campaignPersistence/SoloOperationStore';
 import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import {
+  measureBattleBehavior,
+  type ICampaignArchiveIdentity,
+} from '@/services/persistence/cutover/campaign/battleBehavior';
+import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
@@ -37,10 +41,6 @@ import { hashState } from '@/utils/events/hashUtils';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 
 import { createSqliteCopyRun, verifySqliteCopyRun } from '../../sqlite';
-import {
-  measureBattleBehavior,
-  type ICampaignArchiveIdentity,
-} from '../battleBehavior';
 import { prepareCampaignCutover } from '../prepareCampaignCutover';
 
 let root: string;

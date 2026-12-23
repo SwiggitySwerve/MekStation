@@ -21,15 +21,15 @@
  * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
 import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import type { ISentIntent } from './warmReconnectWire.test-helpers';
 
-import { AuthorizedViewerResolver } from '../authorization/AuthorizedViewer';
-import { MembershipSourceUnavailableError } from '../authorization/MatchSeatMembershipSource';
 import * as opponent from '../CoopOpponentDriver';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { historyOf, joinObserver } from './generationRecovery.test-helpers';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';

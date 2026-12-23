@@ -16,20 +16,20 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import type * as Journal from '../../journal/EventJournalContract';
-
-import { SQLiteEventJournal } from '../../journal/SQLiteEventJournal';
 import {
   ActionAuditError,
   type IAcceptedActionAuditInsert,
   type IActionAuditInsert,
   type IFailedActionAuditInsert,
-} from '../IActionAuditRepository';
+} from '@/lib/events/audit/IActionAuditRepository';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+
+import { SQLiteEventJournal } from '../../journal/SQLiteEventJournal';
 import { SQLiteActionAuditRepository } from '../SQLiteActionAuditRepository';
 
 const DIGEST_A = 'a'.repeat(64);

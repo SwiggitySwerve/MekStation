@@ -16,6 +16,9 @@
  * micro-benchmark.
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
+import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import {
   GameEventType,
   GamePhase,
@@ -26,10 +29,7 @@ import {
   INTENT_RATE_LIMIT_REFILL_PER_SEC,
 } from '@/types/multiplayer/Protocol';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
-import { IntentRateLimiter } from '../reconnection/IntentRateLimiter';
 
 // The append-latency ceiling is a wall-clock assertion. A multi-worker unit
 // shard measures CPU and disk contention, not the store, so it is asserted only

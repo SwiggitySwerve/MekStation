@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
-import { P2P_CONFIG } from './types';
+import { P2P_CONFIG } from '@/lib/p2p/types';
 
 // =============================================================================
 // Constants

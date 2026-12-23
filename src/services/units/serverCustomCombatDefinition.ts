@@ -11,6 +11,8 @@
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
 
+import { getUnitRepository } from '@/services/units/UnitRepository';
+import { getVersionRepository } from '@/services/units/VersionRepository';
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
 import {
   formatUnitReference,
@@ -22,8 +24,6 @@ import {
   isCustomCombatReference as isCustomCombatId,
 } from './customCombatDefinition';
 import { readCustomRevisionData } from './customCombatRevision';
-import { getUnitRepository } from './UnitRepository';
-import { getVersionRepository } from './VersionRepository';
 
 export function readServerCustomCombatDefinition(
   id: string,

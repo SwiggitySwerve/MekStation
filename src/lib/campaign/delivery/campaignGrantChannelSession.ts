@@ -9,6 +9,13 @@
  * @spec openspec/specs/campaign-replication/spec.md
  */
 
+import type {
+  CampaignGrantNullCursorBackfill,
+  CampaignGrantProjectionPosition,
+  ICampaignGrantDeliveryItem,
+  IProjectCampaignStreamPage,
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type {
   IDeliveryCursor,
@@ -17,25 +24,19 @@ import type {
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import type {
-  CampaignGrantNullCursorBackfill,
-  CampaignGrantProjectionPosition,
-  ICampaignGrantDeliveryItem,
-  IProjectCampaignStreamPage,
-} from './campaignDeliveryTypes';
-import type { IScopedCampaignSnapshot } from './campaignGrantSnapshotTypes';
+import {
+  grantChannelInternalFrame,
+  grantDeliveryRefusedFrame,
+  grantSnapshotMismatchFrame,
+} from '@/lib/campaign/delivery/campaignGrantChannelAuth';
+import { scopedSnapshotWireEvent } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
 
 import {
   buildScopedCampaignSnapshot,
   serveScopedCampaignSnapshot,
 } from './buildScopedCampaignSnapshot';
-import {
-  grantChannelInternalFrame,
-  grantDeliveryRefusedFrame,
-  grantSnapshotMismatchFrame,
-} from './campaignGrantChannelAuth';
-import { scopedSnapshotWireEvent } from './foldCampaignGrantDelivery';
 import { projectCampaignStreamForGrant } from './projectCampaignStreamForGrant';
 
 /**

@@ -28,10 +28,9 @@
 
 import { createHash } from 'node:crypto';
 
+import type { IMatchJournalAuthorityStarted } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
 
 /**
  * The one terminal outcome a combat match can offer to its authoritative

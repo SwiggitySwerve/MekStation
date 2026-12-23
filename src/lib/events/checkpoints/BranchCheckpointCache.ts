@@ -62,28 +62,28 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+import type { ICandidateCheckpointOffer } from '@/lib/events/journal/EventHistoryCandidateVerification';
+import type { IReplayCheckpointExpectation } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivalenceHarness';
+import type { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
+import type { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
+
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import {
+  ReplayCheckpointError,
+  digestReplayCheckpointState,
+} from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import {
+  recoverState,
+  runFullReplay,
+} from '@/lib/events/replay/ReplayEquivalenceHarness';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import type { IEventHistoryStreamRef } from '../journal/EventHistoryBranchContract';
-import type { ICandidateCheckpointOffer } from '../journal/EventHistoryCandidateVerification';
-import type { IReplayCheckpointExpectation } from '../replay/ReplayCheckpointCompatibility';
-import type { IReplayEquivalenceEvent } from '../replay/ReplayEquivalenceHarness';
-import type { ReplayProjector } from '../replay/ReplayProjectorRegistry';
-import type { ReplaySchemaRegistry } from '../replay/ReplaySchemaRegistry';
-
-import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
 import {
   duplicateCheckpointError,
   SQLiteReplayCheckpointRepository,
 } from '../journal/SQLiteReplayCheckpointRepository';
-import {
-  ReplayCheckpointError,
-  digestReplayCheckpointState,
-} from '../replay/ReplayCheckpointCompatibility';
-import {
-  recoverState,
-  runFullReplay,
-} from '../replay/ReplayEquivalenceHarness';
 
 export type BranchCheckpointErrorCode =
   /** The caller asked to cache something that cannot be a checkpoint. */

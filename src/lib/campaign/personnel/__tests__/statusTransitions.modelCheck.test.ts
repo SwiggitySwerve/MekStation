@@ -1,3 +1,4 @@
+import { isDead } from '@/lib/campaign/personnel/statusRules';
 import {
   formatModelCheckFailure,
   verifyStateMachine,
@@ -7,7 +8,6 @@ import {
   PersonnelStatus,
 } from '@/types/campaign/enums/PersonnelStatus';
 
-import { isDead } from '../statusRules';
 import {
   getTransitionSideEffects,
   validateStatusTransition,

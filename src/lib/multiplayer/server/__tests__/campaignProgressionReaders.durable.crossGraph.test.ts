@@ -16,6 +16,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import {
   appendCampaignCommandBatch,
   type ICampaignJournalEnvelope,
@@ -28,8 +30,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import {
   createDurableCampaignProgressionReaders,
@@ -212,7 +212,7 @@ interface ICampaignGraph {
   readonly applied: typeof import('@/lib/campaign/sync/campaignPublicAppliedView');
   readonly readers: typeof import('../campaignProgressionReaders.durable');
   readonly registry: typeof import('../CampaignHostRegistry');
-  readonly gate: typeof import('../CampaignProgressionGate');
+  readonly gate: typeof import('@/lib/multiplayer/server/CampaignProgressionGate');
   readonly db: Database.Database;
 }
 
@@ -227,7 +227,7 @@ function campaignGraph(dbPath: string): ICampaignGraph {
       applied: require('@/lib/campaign/sync/campaignPublicAppliedView'),
       readers: require('../campaignProgressionReaders.durable'),
       registry: require('../CampaignHostRegistry'),
-      gate: require('../CampaignProgressionGate'),
+      gate: require('@/lib/multiplayer/server/CampaignProgressionGate'),
     };
     /* eslint-enable @typescript-eslint/no-require-imports */
   });

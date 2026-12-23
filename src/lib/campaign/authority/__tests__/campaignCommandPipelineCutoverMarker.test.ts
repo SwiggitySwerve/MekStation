@@ -19,6 +19,7 @@
  * a world the production route does not live in.
  */
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import {
@@ -41,7 +42,6 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { JournalCampaignEventStore } from '../../sync/JournalCampaignEventStore';
 

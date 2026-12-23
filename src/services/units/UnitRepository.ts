@@ -12,6 +12,24 @@ import { v4 as uuidv4 } from 'uuid';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import {
+  customUnitNotFound,
+  customUnitVersionConflict,
+  validateCustomUnitBaseVersion,
+} from '@/services/units/customUnitCas';
+import {
+  type CustomUnitRow,
+  DEFAULT_CUSTOM_UNIT_METADATA,
+  mapCustomUnitRowToIndexEntry,
+  mapCustomUnitRowToRecord,
+  projectCustomUnitMetadata,
+} from '@/services/units/customUnitMetadata';
+import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
+import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
+import {
   ICustomUnitRecord,
   ICustomUnitIndexEntry,
   ICreateUnitRequest,
@@ -21,25 +39,7 @@ import {
   ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
-import {
-  customUnitNotFound,
-  customUnitVersionConflict,
-  validateCustomUnitBaseVersion,
-} from './customUnitCas';
-import {
-  type CustomUnitRow,
-  DEFAULT_CUSTOM_UNIT_METADATA,
-  mapCustomUnitRowToIndexEntry,
-  mapCustomUnitRowToRecord,
-  projectCustomUnitMetadata,
-} from './customUnitMetadata';
-import { mapRowsSkippingFailures } from './unitIndexMapper';
-import { isReadOnlyUnitDefinition } from './unitLoaderService/definitionTypes';
 
 /**
  * Unit Repository interface

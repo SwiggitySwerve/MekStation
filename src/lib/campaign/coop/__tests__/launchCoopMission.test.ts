@@ -13,6 +13,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type { ICampaignEncounterLauncherService } from '@/lib/campaign/encounter/launchCampaignEncounter';
 import type { IForce } from '@/types/campaign/Force';
 import type { IEncounter } from '@/types/encounter';
 
@@ -25,7 +26,6 @@ import {
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
-import type { ICampaignEncounterLauncherService } from '../../encounter/launchCampaignEncounter';
 import type { LaunchCoopMissionAdmission } from '../launchCoopMission';
 
 import {
@@ -48,10 +48,10 @@ const readTokenMock = readCoopCampaignToken as jest.MockedFunction<
 // without changing behaviour for the suites above. `jest.spyOn` cannot
 // be used here: the transpiled ESM export is non-configurable.
 const mockComposeCoopEncounter = jest.fn();
-jest.mock('../composeCoopEncounter', () => {
-  const actual = jest.requireActual<typeof import('../composeCoopEncounter')>(
-    '../composeCoopEncounter',
-  );
+jest.mock('@/lib/campaign/coop/composeCoopEncounter', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/coop/composeCoopEncounter')
+  >('../composeCoopEncounter');
   return {
     ...actual,
     composeCoopEncounter: (

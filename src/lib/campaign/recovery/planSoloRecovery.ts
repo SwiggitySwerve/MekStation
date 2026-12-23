@@ -1,3 +1,4 @@
+import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
 /**
  * Quote and apply the same projected day. The browser receives only the
  * quote. The service re-derives the order from the current source at commit.
@@ -15,6 +16,21 @@ import type {
 } from '@/types/campaign/SoloRecovery';
 import type { IPilot, IPilotSkills } from '@/types/pilot';
 
+import { isWithinOutcomeRetention } from '@/lib/campaign/appliedOutcomes';
+import { hasForeignCareer } from '@/lib/campaign/authority/soloRoster';
+import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import {
+  deserializeCampaignBody,
+  serializeFinances,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import {
+  recoverPilotOverTime,
+  soloPilotOrders,
+} from '@/lib/campaign/recovery/soloPilotRecovery';
+import { soloWorkshopOrders } from '@/lib/campaign/recovery/soloWorkshop';
+import { coolUnit } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -22,21 +38,8 @@ import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { hashState } from '@/utils/events/hashUtils';
 
 import type { ISoloAuthority } from '../authority/soloAuthority';
-import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
-import { isWithinOutcomeRetention } from '../appliedOutcomes';
 import { projectRosterUnits } from '../authority/campaignSourceGenesis';
-import { hasForeignCareer } from '../authority/soloRoster';
-import { selectSoloUnitReadiness } from '../battle/soloUnitReadiness';
-import { addCampaignDays } from '../campaignCalendar';
-import {
-  deserializeCampaignBody,
-  serializeFinances,
-} from '../persistence/serializeCampaign';
-import { projectReadinessAuthority } from '../readiness/selectUnitReadiness';
-import { coolUnit } from '../repair/repairTicketLifecycle';
-import { recoverPilotOverTime, soloPilotOrders } from './soloPilotRecovery';
-import { soloWorkshopOrders } from './soloWorkshop';
 
 export interface ISoloRecoveryPlan {
   readonly quote: ISoloRecoveryQuote;

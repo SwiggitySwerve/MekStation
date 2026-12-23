@@ -4,6 +4,10 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import {
+  MAX_VIEWER_UNACKED,
+  type ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -11,10 +15,6 @@ import { HEARTBEAT_TIMEOUT_MS } from '@/types/multiplayer/Protocol';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import {
-  MAX_VIEWER_UNACKED,
-  type ViewerDeliveryCursors,
-} from '../projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const ts = '2026-11-10T00:00:00.000Z';

@@ -21,6 +21,9 @@ import {
   hasHistoryBranchStore,
   isHistoryBranchStoreReady,
 } from '@/lib/events/storeCapabilityPorts';
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -37,9 +40,6 @@ import {
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 
-import { DurableMatchStore } from '../DurableMatchStore';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost } from '../ServerMatchHost';
 import {
   HISTORY_INTEGRITY_BLOCKED_REASON,
   LIVE_BRANCH_ADMISSION_PHRASING,

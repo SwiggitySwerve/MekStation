@@ -7,8 +7,9 @@
  * vacuously true of two empty ledgers.
  */
 
+import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
-import { campaignJsonEquals } from '../foldCampaignGrantDelivery';
 import {
   verifyScopedSnapshotEquivalence,
   verifyScopedSnapshotEquivalenceAtEveryCut,

@@ -36,7 +36,7 @@ jest.mock('fs', () => ({
 import {
   createValidationResult,
   createValidationSummary,
-} from './ParityReportWriter.test-helpers';
+} from '@/services/conversion/__tests__/ParityReportWriter.test-helpers';
 
 describe('ParityReportWriter', () => {
   let writer: ParityReportWriter;

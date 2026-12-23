@@ -33,11 +33,11 @@ import type {
 import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
-import { campaignDaysBetween } from '../campaignCalendar';
-import { freezeCampaignEvent } from '../sync/campaignEventScope';
 import {
   appendCampaignCommandBatch,
   computeCampaignStateDigest,

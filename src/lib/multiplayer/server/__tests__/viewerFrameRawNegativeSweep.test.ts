@@ -19,6 +19,16 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  AuthorizedViewerResolver,
+  mintVerifiedPrincipal,
+  type IAuthorizedViewer,
+  type IMembershipRecord,
+  type IMembershipSource,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
+import { projectEventForViewer } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -36,17 +46,7 @@ import {
   type IIntent,
 } from '@/types/multiplayer/Protocol';
 
-import {
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-  type IAuthorizedViewer,
-  type IMembershipRecord,
-  type IMembershipSource,
-} from '../authorization/AuthorizedViewer';
-import { filterEventForPlayer } from '../fogOfWar';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { projectEventForViewer } from '../projection/ViewerFrameProjector';
-import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '../projection/ViewerPublicationBoundary';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { commitThenPublish } from '../ServerMatchHostPublication';
 

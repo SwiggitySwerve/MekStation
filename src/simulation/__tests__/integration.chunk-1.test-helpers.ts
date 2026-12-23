@@ -10,6 +10,8 @@ import * as path from 'path';
 
 import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
 
+import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
+import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
 import { GameEventType } from '@/types/gameplay';
 
 import type { ISimulationRunResult } from '../runner/types';
@@ -29,10 +31,8 @@ import {
 } from '../invariants/checkers';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { MetricsCollector } from '../metrics/MetricsCollector';
-import { ReportGenerator } from '../reporting/ReportGenerator';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { SnapshotManager } from '../snapshot/SnapshotManager';
 
 function readPositiveIntEnv(name: string, fallback: number): number {
   const parsed = Number.parseInt(process.env[name] ?? '', 10);

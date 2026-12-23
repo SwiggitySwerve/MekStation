@@ -2,10 +2,17 @@
 /** Match lifecycle completion is a projection of committed terminal events. */
 import type Database from 'better-sqlite3';
 
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 // Not HostedEncounterLink: its solo-battle imports must stay out of this graph.
 import {
   completeHostedEncounter,
@@ -15,13 +22,8 @@ import {
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta, IMatchStore } from './IMatchStore';
-
 import { matchStreamRef } from './history/GmCombatRewindPreview';
-import { revisionForMatchSequence } from './history/matchStoreBranchSegmentReader';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
-import { hasCommittedGameEnded } from './matchTerminalEvent';
 
 export { hasCommittedGameEnded };
 

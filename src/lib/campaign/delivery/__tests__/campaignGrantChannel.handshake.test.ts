@@ -12,6 +12,7 @@
  * inside the handshake rather than hoping a timer lands there.
  */
 
+import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
@@ -21,7 +22,6 @@ import {
   ManualLiveSource,
 } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 
-import type { ICampaignGrantDeliveryItem } from '../campaignDeliveryTypes';
 import type { IProjectCampaignStreamDeps } from '../projectCampaignStreamForGrant';
 
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';

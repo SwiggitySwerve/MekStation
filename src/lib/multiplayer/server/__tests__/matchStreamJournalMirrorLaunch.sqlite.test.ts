@@ -40,10 +40,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { EventJournalCanonicalizationError } from '@/lib/events/journal/EventJournalCanonicalizer';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  getProcessShadowMismatchCount,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -54,16 +60,9 @@ import {
 } from '@/services/units/UnitRepository';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { storeExpectedRevision } from '../matchCommitJournalHead';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
-} from '../matchJournalAuthority';
 import { mirrorMatchBatchToJournal } from '../MatchStreamJournalMirror';
 import {
   buildMatchHostBootstrapFromMeta,

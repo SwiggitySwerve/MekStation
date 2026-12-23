@@ -1,3 +1,4 @@
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import {
   GameEventType,
@@ -7,7 +8,6 @@ import {
 } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation } from '../campaignAction';
 import {
   createCampaignBattle,
   resolveCampaignAction,

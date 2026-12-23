@@ -15,13 +15,15 @@ import type {
   ContentCategory,
 } from '@/types/vault';
 
-import { getSQLiteService } from '@/services/persistence';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import { isVaultExpiryValid, VALID_VAULT_EXPIRY_SQL } from './vaultExpiry';
+} from '@/services/core/createSingleton';
+import { getSQLiteService } from '@/services/persistence';
+import {
+  isVaultExpiryValid,
+  VALID_VAULT_EXPIRY_SQL,
+} from '@/services/vault/vaultExpiry';
 
 // =============================================================================
 // Constants

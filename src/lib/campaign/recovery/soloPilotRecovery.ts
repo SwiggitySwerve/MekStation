@@ -23,18 +23,18 @@ import {
   isValidWoundsValue,
   MIN_SKILL_VALUE,
 } from '@/constants/PilotConstants';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
-
-import type { ISoloRecoveryWork } from './soloRecoveryWork';
-
-import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import {
   canReturnToDuty,
   hasLeftoverWounds,
   isRosterPilotDeployable,
   isRosterPilotRecovering,
   RETURNED_TO_DUTY,
-} from '../personnel/statusRules';
+} from '@/lib/campaign/personnel/statusRules';
+import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+
+import type { ISoloRecoveryWork } from './soloRecoveryWork';
+
+import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { getSkillImprovementCostWithTraits } from '../progression/skillCostTraits';
 import { awardVocationalXP } from '../progression/xpAwards';
 

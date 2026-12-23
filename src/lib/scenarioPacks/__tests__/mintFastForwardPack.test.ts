@@ -64,6 +64,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { CapturedBattleOutcome } from '@/__tests__/integration/fastForwardTestSupport';
 import type {
   FastForwardBattleRunner,
   FastForwardBridgedScenarioHandoff,
@@ -75,6 +76,12 @@ import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
+import {
+  CANONICAL_COMBAT_SHEETS,
+  createCapturingRunner,
+  makeAdaptedUnit,
+  resetWorld,
+} from '@/__tests__/integration/fastForwardTestSupport';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
@@ -108,14 +115,6 @@ import { GameSide } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
-import type { CapturedBattleOutcome } from '../../../__tests__/integration/fastForwardTestSupport';
-
-import {
-  CANONICAL_COMBAT_SHEETS,
-  createCapturingRunner,
-  makeAdaptedUnit,
-  resetWorld,
-} from '../../../__tests__/integration/fastForwardTestSupport';
 import {
   buildFastForwardRosterProjectionSnapshot,
   dumpAndCanonicalizeFastForwardCampaign,

@@ -5,14 +5,15 @@
  */
 import Database from 'better-sqlite3';
 
-import type { ICopyPaths } from './prepareCopies';
-
-import { verifyCopiedAccess } from '../access';
 import {
   countSnapshotRecords,
   type IBrowserStoreSnapshot,
   type IReconciliationReport,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+
+import type { ICopyPaths } from './prepareCopies';
+
+import { verifyCopiedAccess } from '../access';
 import {
   inventoryAndVerifyDelivery,
   type ICopiedDeliveryVerification,

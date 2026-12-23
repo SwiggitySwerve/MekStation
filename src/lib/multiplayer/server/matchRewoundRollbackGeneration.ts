@@ -26,18 +26,18 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
-import type { IMatchStore } from './IMatchStore';
 
 import {
   readActivatedRewindPath,
   sameStoredEvents,
 } from './history/activatedRewindPath';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { readMatchSupersessionChain } from './matchSupersessionChain';
 
 export type RewoundGenerationProof =

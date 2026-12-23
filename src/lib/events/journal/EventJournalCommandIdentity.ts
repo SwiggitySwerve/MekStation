@@ -1,14 +1,14 @@
 /** @spec openspec/specs/event-store/spec.md */
 import { sha256 } from 'js-sha256';
 
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import { deepFreeze } from '../replay/eventValues';
 import {
   canonicalizeJsonV1,
   normalizeEntityRefsV1,
   normalizeStringSetV1,
-} from './EventJournalCanonicalizer';
+} from '@/lib/events/journal/EventJournalCanonicalizer';
+import { deepFreeze } from '@/lib/events/replay/eventValues';
 
 export interface ICanonicalCommandIdentity<TPayload = unknown> {
   readonly command: Journal.IAppendEventBatch<TPayload>;

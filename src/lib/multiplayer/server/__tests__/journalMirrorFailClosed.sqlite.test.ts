@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -19,7 +20,6 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import * as matchJournalAuthority from '../matchJournalAuthority';
 import * as mirrorModule from '../MatchStreamJournalMirror';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';

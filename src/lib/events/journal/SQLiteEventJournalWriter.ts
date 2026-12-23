@@ -1,18 +1,19 @@
 /** @spec openspec/specs/event-store/spec.md */
 import type Database from 'better-sqlite3';
 
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import {
   canonicalizeEventDigestV1,
   canonicalizeJsonV1,
-} from './EventJournalCanonicalizer';
-import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
+} from '@/lib/events/journal/EventJournalCanonicalizer';
+import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
 import {
   CURRENT_EVENT_CANONICALIZER_VERSION,
   ROOT_EVENT_BRANCH_ID,
-} from './EventJournalContract';
-import * as Schemas from './EventJournalSchemas';
+} from '@/lib/events/journal/EventJournalContract';
+import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
+
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import {
   EMPTY_SQLITE_EVENT_RELATIONS,

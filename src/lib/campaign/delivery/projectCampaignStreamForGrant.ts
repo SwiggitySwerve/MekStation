@@ -18,6 +18,15 @@
  */
 
 import type {
+  CampaignGrantClock,
+  CampaignGrantProjectionPosition,
+  ICampaignGrantDeliveryItem,
+  ICampaignGrantProjectedEvent,
+  IProjectCampaignStreamPage,
+  ProjectCampaignStreamResult,
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { ICampaignGrantStore } from '@/lib/campaign/grants/ICampaignGrantStore';
+import type {
   IEventJournal,
   IStoredEvent,
 } from '@/lib/events/journal/EventJournalContract';
@@ -35,6 +44,15 @@ import type {
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import {
+  CAMPAIGN_GRANT_DELIVERY_REFUSED_REASON,
+  CAMPAIGN_GRANT_PROJECTOR_VERSION,
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import {
+  campaignCommittedHouseRules,
+  withCommittedHouseRules,
+} from '@/lib/campaign/sync/campaignPublicHouseRules';
+import { campaignBaselineReachesViewer } from '@/lib/campaign/sync/campaignViewerProjection';
+import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
@@ -48,31 +66,13 @@ import {
   DeliveryEpochError,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 
-import type { ICampaignGrantStore } from '../grants/ICampaignGrantStore';
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
-import type {
-  CampaignGrantClock,
-  CampaignGrantProjectionPosition,
-  ICampaignGrantDeliveryItem,
-  ICampaignGrantProjectedEvent,
-  IProjectCampaignStreamPage,
-  ProjectCampaignStreamResult,
-} from './campaignDeliveryTypes';
 
 import { grantAllowsScope } from '../grants/campaignGrantGuards';
-import {
-  campaignCommittedHouseRules,
-  withCommittedHouseRules,
-} from '../sync/campaignPublicHouseRules';
-import { campaignBaselineReachesViewer } from '../sync/campaignViewerProjection';
 import {
   CAMPAIGN_STREAM_TYPE,
   envelopeOf,
 } from '../sync/JournalCampaignEventStore';
-import {
-  CAMPAIGN_GRANT_DELIVERY_REFUSED_REASON,
-  CAMPAIGN_GRANT_PROJECTOR_VERSION,
-} from './campaignDeliveryTypes';
 import {
   isCampaignGrantActive,
   MembershipSourceUnavailableError,

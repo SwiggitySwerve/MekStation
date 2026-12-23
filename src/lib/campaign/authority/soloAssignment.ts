@@ -8,24 +8,24 @@
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import {
+  betweenSoloMissions,
+  hasForeignCareer,
+  soloRoster,
+} from '@/lib/campaign/authority/soloRoster';
+import { seatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
 
-import { seatPilot } from '../personnel/pilotSeats';
-import { isRosterPilotDeployable } from '../personnel/statusRules';
 import {
   readSoloSource,
   assertSoloOperationHead,
   soloDatabase,
 } from './soloAuthority';
-import { SoloOperationConflict } from './soloOperationConflict';
 import { saveSoloProgress } from './soloProgress';
-import {
-  betweenSoloMissions,
-  hasForeignCareer,
-  soloRoster,
-} from './soloRoster';
 import { assertSoloWorkspace } from './soloWorkspace';
 
 export function assignSoloPilot(

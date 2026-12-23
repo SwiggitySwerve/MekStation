@@ -5,10 +5,7 @@ import { createHash } from 'node:crypto';
 
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
-
-import { createSingleton } from '../core/createSingleton';
-import { getIdentityRepository } from './IdentityRepository';
+import { createSingleton } from '@/services/core/createSingleton';
 import {
   encryptWithPassword,
   decryptWithPassword,
@@ -16,7 +13,10 @@ import {
   generateKeyPair,
   toBase64,
   signData,
-} from './IdentityService';
+} from '@/services/vault/IdentityService';
+import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { getIdentityRepository } from './IdentityRepository';
 import {
   LOCAL_SEAT_IDS,
   LocalSeatCredentialRepository,

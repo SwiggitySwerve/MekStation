@@ -1,3 +1,5 @@
+import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
+
 /**
  * Storage integrity and exact state reconstruction. Unknown histories
  * also require the command proof in recoverCampaignBattle.
@@ -8,8 +10,6 @@ import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-
-import type { ICampaignBattle } from './campaignBattle';
 
 export interface ICampaignBattleSave {
   readonly deployment: ICampaignBattle['deployment'];

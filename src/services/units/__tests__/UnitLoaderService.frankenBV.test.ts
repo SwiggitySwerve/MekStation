@@ -21,7 +21,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import { parseUnit } from '../unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '../unitLoaderService/unitLoader';
 
-jest.mock('../../equipment/EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
       readFileSync(

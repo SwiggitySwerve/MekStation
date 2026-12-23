@@ -18,6 +18,8 @@ import path from 'node:path';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
+import { createJournalNativeMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
+import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpointPorts';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
@@ -43,13 +45,11 @@ import {
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
 
-import { createJournalNativeMarker } from '../campaignAuthorityMigration';
 import {
   CAMPAIGN_CREATION_MISSION_ID,
   commitCampaignCreationCheckpoint,
   playerSlotPlaceholderId,
 } from '../campaignCreationCheckpoint';
-import { campaignCreationCheckpointPorts } from '../campaignCreationCheckpointPorts';
 
 const SESSION_ID = 'match-1';
 const GM_ID = 'pid_host';

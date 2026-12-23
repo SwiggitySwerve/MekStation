@@ -46,6 +46,7 @@ import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranch
 import { materializeBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { resolveBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { previewGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import {
@@ -57,7 +58,6 @@ import {
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { previewGmCombatRewind } from '../GmCombatRewindPreview';
 import {
   journalHeadRevisionForNextMatchSequence,
   matchStoreBranchSegmentReader,

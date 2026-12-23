@@ -6,12 +6,11 @@
  * the suite.
  */
 
-import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
-
 import {
   PendingPeerTracker,
   type IPendingPeerEntry,
-} from '../reconnection/PendingPeerTracker';
+} from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 
 // =============================================================================
 // Manual scheduler — gives tests deterministic control over timer firings.

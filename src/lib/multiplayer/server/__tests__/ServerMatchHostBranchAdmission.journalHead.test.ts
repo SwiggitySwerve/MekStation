@@ -27,6 +27,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   _branchCreationSeamForTests,
@@ -34,6 +36,16 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  COMBAT_JOURNAL_AUTHORITY_MODE,
+  getCombatJournalAuthorityMode,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  HISTORY_INTEGRITY_BLOCKED_REASON,
+  LIVE_BRANCH_ADMISSION_PHRASING,
+} from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -43,21 +55,9 @@ import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  COMBAT_JOURNAL_AUTHORITY_MODE,
-  getCombatJournalAuthorityMode,
-} from '../matchJournalAuthority';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
-import {
-  HISTORY_INTEGRITY_BLOCKED_REASON,
-  LIVE_BRANCH_ADMISSION_PHRASING,
-} from '../ServerMatchHostBranchAdmission';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const AT = '2026-09-15T00:00:00.000Z';

@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 /** The missing-family TTL agreed for S10 (30 seconds). */
 const MISSING_FAMILY_TTL_MS = 30_000;

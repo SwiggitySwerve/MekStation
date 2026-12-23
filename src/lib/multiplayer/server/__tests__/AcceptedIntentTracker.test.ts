@@ -3,13 +3,12 @@
  * design D7 / tasks 6.x.
  */
 
+import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import { AcceptedIntentTracker } from '../reconnection/AcceptedIntentTracker';
 
 function makeEvent(sequence: number, intentId?: string): IGameEvent {
   return {

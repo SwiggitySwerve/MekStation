@@ -13,13 +13,14 @@
  */
 
 import {
+  getActiveCampaignSyncTransport,
+  type ICampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
+
+import {
   EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
   type ICampaignAuthoritativeFold,
 } from './campaignAuthoritativeFold';
-import {
-  getActiveCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from './campaignSyncTransport';
 
 /** The cell the legacy fold and the receipt consumer both write. */
 export interface ICampaignHostFoldCell {

@@ -15,14 +15,14 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IMatchJournalEnvelope } from '../MatchStreamJournalMirror';
 
-import { isLivePathBranchId } from '../matchAuthorityBaseline';
 import { matchStreamRef } from './GmCombatRewindPreview';
-import { matchJournalBranchSegmentReader } from './matchJournalBranchSegmentReader';
 
 /** As stored: a JSON round trip, then the journal's canonical form. */
 const canonicalEvent = (event: IGameEvent): string =>

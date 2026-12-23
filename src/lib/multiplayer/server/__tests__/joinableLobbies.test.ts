@@ -10,6 +10,7 @@
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import {
   defaultSeats,
   type IMatchSeat,
@@ -18,7 +19,6 @@ import {
 
 import type { IMatchMeta, MatchStatus } from '../IMatchStore';
 
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { getJoinableLobbies, getSpectatableMatches } from '../joinableLobbies';
 import { occupySeat } from '../lobby/lobbyStateMachine';
 import { addSpectatorSeat } from '../lobby/spectatorSeats';

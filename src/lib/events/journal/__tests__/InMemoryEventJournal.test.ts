@@ -1,6 +1,7 @@
-import type * as Journal from '../EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import { canonicalizeEventDigestV1 } from '../EventJournalCanonicalizer';
+import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+
 import { InMemoryEventJournal } from '../InMemoryEventJournal';
 
 interface Payload {

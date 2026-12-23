@@ -37,6 +37,7 @@
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { MAX_BUFFERED_BYTES } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -50,7 +51,6 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-backpressure-facts';

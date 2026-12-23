@@ -20,6 +20,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CampaignSourcePrivateReplayReason } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import type { IStoredEvent } from '@/lib/events/journal/EventJournalContract';
 import type {
   ICampaignAuthoritativeState,
@@ -27,6 +28,12 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 
+import {
+  buildCampaignSourcePrivateEnvelope,
+  campaignSourcePrivateOf,
+  CampaignSourcePrivateReplayError,
+  replayCampaignSourceContracts,
+} from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
@@ -39,14 +46,6 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
-import type { CampaignSourcePrivateReplayReason } from '../../authority/campaignSourcePrivateEnvelope';
-
-import {
-  buildCampaignSourcePrivateEnvelope,
-  campaignSourcePrivateOf,
-  CampaignSourcePrivateReplayError,
-  replayCampaignSourceContracts,
-} from '../../authority/campaignSourcePrivateEnvelope';
 import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
   CampaignEventSequenceCollisionError,

@@ -3,6 +3,7 @@
  * `InMemoryMatchStore.ts` to keep that file under the repo's max-lines limit.
  */
 
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatch';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import type {
@@ -10,7 +11,6 @@ import type {
   IMatchMeta,
   IMatchPublication,
 } from './IMatchStore';
-import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type {
   IMatchJournalAuthorityBaseline,
   IMatchJournalAuthorityStarted,

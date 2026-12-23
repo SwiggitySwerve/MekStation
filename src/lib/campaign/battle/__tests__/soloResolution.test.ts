@@ -3,6 +3,10 @@
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import {
+  campaignActivation,
+  CampaignActionRefused,
+} from '@/lib/campaign/battle/campaignAction';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   GameEventType,
@@ -12,7 +16,6 @@ import {
 } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import { campaignActivation, CampaignActionRefused } from '../campaignAction';
 import { playCampaignBattle } from '../campaignAutomation';
 import {
   recoverCampaignBattle,

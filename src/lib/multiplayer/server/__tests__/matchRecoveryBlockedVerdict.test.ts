@@ -25,6 +25,7 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
@@ -38,8 +39,6 @@ import {
   GameEventSequenceError,
 } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';

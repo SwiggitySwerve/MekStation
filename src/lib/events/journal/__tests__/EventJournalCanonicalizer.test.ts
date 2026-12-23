@@ -1,13 +1,14 @@
 import { execFileSync } from 'node:child_process';
 
-import type { IStoredEvent } from '../EventJournalContract';
-
 import {
   EVENT_JOURNAL_CANONICALIZER_V1_EXPECTED_SHA256,
   EVENT_JOURNAL_CANONICALIZER_V1_EXPECTED_UTF8_HEX,
   EVENT_JOURNAL_CANONICALIZER_V1_FIXTURE,
   type ICanonicalizerFixturePayload,
-} from '../__fixtures__/EventJournalCanonicalizer.v1.fixture';
+} from '@/lib/events/journal/__fixtures__/EventJournalCanonicalizer.v1.fixture';
+
+import type { IStoredEvent } from '../EventJournalContract';
+
 import {
   canonicalizeEventDigestV1,
   canonicalizeJsonV1,

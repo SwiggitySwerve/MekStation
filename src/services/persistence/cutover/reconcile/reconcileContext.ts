@@ -1,3 +1,11 @@
+import {
+  decodeStructuredValue,
+  readBrowserInventorySource,
+  type IBrowserInventory,
+  type IBrowserInventoryItem,
+  type IBrowserStoreSnapshot,
+} from '@/services/persistence/cutover/browser';
+
 /**
  * Shared state for one reconciliation run: the verified inputs, the
  * blocker list and read access to browser values by their snapshot source.
@@ -19,13 +27,6 @@ import type {
   ReconcileBlockerCode,
 } from './reconcileTypes';
 
-import {
-  decodeStructuredValue,
-  readBrowserInventorySource,
-  type IBrowserInventory,
-  type IBrowserInventoryItem,
-  type IBrowserStoreSnapshot,
-} from '../browser';
 import {
   type FileHistoryRecord,
   FileRecordKind,

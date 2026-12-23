@@ -49,6 +49,15 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 
 import {
+  defaultArbiterTimers,
+  type ICampaignGmArbiterTimers,
+} from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import {
+  campaignProgressionLateRefusal,
+  isCampaignProgressionLateRefusal,
+} from '@/lib/multiplayer/server/CampaignProgressionGate';
+import {
   CAMPAIGN_STALE_HEAD,
   INVALID_CAMPAIGN_INTENT,
 } from '@/types/campaign/CampaignSync';
@@ -58,23 +67,14 @@ import { parseGuestProposal } from '@/types/campaign/coopCampaignSchemas';
 import type { CampaignMatchHost } from './CampaignMatchHost';
 import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
 
-import {
-  defaultArbiterTimers,
-  type ICampaignGmArbiterTimers,
-} from './campaignGmArbiterTimeout';
 import { resultOfDoor } from './CampaignMatchHost.doors';
-import { validateCampaignIntent } from './CampaignMatchHostIntent';
-import {
-  campaignProgressionLateRefusal,
-  isCampaignProgressionLateRefusal,
-} from './CampaignProgressionGate';
 
-export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from './campaignGmArbiterTimeout';
-export { describeProposalEffect } from './campaignGmProposalContext';
+export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+export { describeProposalEffect } from '@/lib/multiplayer/server/campaignGmProposalContext';
 import {
   describeProposalEffect,
   relevantStandingFor,
-} from './campaignGmProposalContext';
+} from '@/lib/multiplayer/server/campaignGmProposalContext';
 
 // =============================================================================
 // Pending proposal — the host review queue entry

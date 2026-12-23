@@ -25,12 +25,12 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
+
+import { readRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { IEventHistoryStreamRef } from './EventHistoryBranchContract';
-import type { StreamRebuildRefusal } from './EventHistoryCommandAdmission';
-
-import { readRebuildRefusal } from './EventHistoryCommandAdmission';
 import { readEffectiveStreamHead } from './EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from './SQLiteEventHistoryCorrectionLeaseStore';

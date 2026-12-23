@@ -4,21 +4,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { appendCampaignCommandBatch } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { EventHistoryArtifactManifestErrorCode } from '../EventHistoryArtifactManifest';
 import type { IAffectedArtifact } from '../EventHistoryArtifactManifest';
-import type { EventHistoryBranchErrorCode } from '../EventHistoryBranchContract';
 import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrectionLeaseContract';
 import type { IHeldCorrectionLease } from '../EventHistoryCorrectionLeaseContract';
 
 import { activateCandidateBranch } from '../EventHistoryActivation';
 import { EventHistoryArtifactManifestError } from '../EventHistoryArtifactManifest';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
-import { EventHistoryBranchError } from '../EventHistoryBranchContract';
 import { createCorrectionCandidateBranch } from '../EventHistoryCandidateBuild';
 import { EventHistoryCorrectionLeaseError } from '../EventHistoryCorrectionLeaseContract';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';

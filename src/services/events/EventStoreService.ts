@@ -6,17 +6,16 @@
  */
 
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import {
   IBaseEvent,
   IEventQueryFilters,
   IEventQueryOptions,
   IEventQueryResult,
   EventCategory,
 } from '@/types/events';
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 
 // =============================================================================
 // Event Store Service

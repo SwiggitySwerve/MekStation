@@ -32,15 +32,15 @@
  */
 
 import type {
+  AuthorityRecoveryBlockedReason,
+  AuthorityRecoveryVerdict,
+} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import type {
   IReplayAuthorityScope,
   IReplayQuarantineRecord,
   ReplayQuarantineReason,
   ReplayQuarantineRegistry,
-} from '../replay/ReplayQuarantineRegistry';
-import type {
-  AuthorityRecoveryBlockedReason,
-  AuthorityRecoveryVerdict,
-} from './AuthorityRecoveryPort';
+} from '@/lib/events/replay/ReplayQuarantineRegistry';
 
 /** The integrity facts one event contributes, as its authority carries them. */
 export interface IAuthorityEventIntegrity {

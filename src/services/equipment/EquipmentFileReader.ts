@@ -1,9 +1,8 @@
-import { logger } from '@/utils/logger';
-
 import {
   EQUIPMENT_READ_ABORTED,
   type EquipmentReadOutcome,
-} from './equipmentLoadAbort';
+} from '@/services/equipment/equipmentLoadAbort';
+import { logger } from '@/utils/logger';
 
 const isServer = typeof window === 'undefined';
 

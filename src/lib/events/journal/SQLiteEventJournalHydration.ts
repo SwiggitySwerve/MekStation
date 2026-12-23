@@ -1,15 +1,15 @@
 /** @spec openspec/specs/event-store/spec.md */
 import type Database from 'better-sqlite3';
 
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import {
   canonicalizeEventDigestV1,
   normalizeEntityRefsV1,
   normalizeStringSetV1,
-} from './EventJournalCanonicalizer';
-import { EVENT_JOURNAL_MAX_PAGE_SIZE } from './EventJournalContract';
-import * as Schemas from './EventJournalSchemas';
+} from '@/lib/events/journal/EventJournalCanonicalizer';
+import { EVENT_JOURNAL_MAX_PAGE_SIZE } from '@/lib/events/journal/EventJournalContract';
+import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
 
 const SQLITE_EVENT_JOURNAL_COLUMN_SPECS = [
   ['event_id', 'eventId'],

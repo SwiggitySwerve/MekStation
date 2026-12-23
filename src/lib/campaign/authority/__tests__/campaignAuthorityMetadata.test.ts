@@ -19,17 +19,17 @@ import path from 'node:path';
 import type { MigratableCampaignSnapshot } from '@/lib/campaign/persistence/campaignMigration';
 
 import {
+  assertSourceAuthority,
+  isSourceInstance,
+  parseCampaignAuthority,
+  sourceCampaignAuthority,
+} from '@/lib/campaign/authority/campaignAuthority';
+import {
   CURRENT_CAMPAIGN_SCHEMA_VERSION,
   migrateSerializedCampaign,
 } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_HOST_INSTANCE_MIGRATION } from '@/services/persistence/SQLiteService.campaignHostInstance.migration';
 
-import {
-  assertSourceAuthority,
-  isSourceInstance,
-  parseCampaignAuthority,
-  sourceCampaignAuthority,
-} from '../campaignAuthority';
 import { getOrCreateHostInstanceId } from '../campaignHostInstance';
 
 const HOST_ID = 'host-instance-under-test';

@@ -6,23 +6,22 @@
  * must continue with contiguous per-grant sequences.
  */
 
+import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import {
+  campaignJsonEquals,
+  foldCampaignGrantDeliveryItems,
+  hydrateCampaignGrantFromSnapshot,
+} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import {
   drain,
   ManualLiveSource,
 } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 
-import type { ICampaignGrantDeliveryItem } from '../campaignDeliveryTypes';
-import type { IScopedCampaignSnapshot } from '../campaignGrantSnapshotTypes';
-
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';
-import {
-  campaignJsonEquals,
-  foldCampaignGrantDeliveryItems,
-  hydrateCampaignGrantFromSnapshot,
-} from '../foldCampaignGrantDelivery';
 import {
   SNAPSHOT_WITHHELD_GM,
   buildInterleavedLedger,

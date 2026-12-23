@@ -14,16 +14,16 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import {
+  appendCampaignCommandBatch,
+  type ICampaignJournalEnvelope,
+} from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 
 import {
   CAMPAIGN_ENTITY_TYPES,
   campaignEventEntityRefs,
 } from '../campaignEventEntityRefs';
-import {
-  appendCampaignCommandBatch,
-  type ICampaignJournalEnvelope,
-} from '../JournalCampaignEventStore';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 

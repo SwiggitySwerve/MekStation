@@ -7,16 +7,17 @@ import type {
   IPermissionGrant,
 } from '@/types/vault';
 
-import { createSingleton } from '../core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
+import * as accessOps from '@/services/vault/VaultService.access';
+import * as folderOps from '@/services/vault/VaultService.folders';
+import * as publicOps from '@/services/vault/VaultService.public';
+
 import { PermissionService, getPermissionService } from './PermissionService';
 import {
   VaultFolderRepository,
   getVaultFolderRepository,
 } from './VaultFolderRepository';
-import * as accessOps from './VaultService.access';
 import * as bulkOps from './VaultService.bulk';
-import * as folderOps from './VaultService.folders';
-import * as publicOps from './VaultService.public';
 import * as sharingOps from './VaultService.sharing';
 
 export interface IVaultItem {

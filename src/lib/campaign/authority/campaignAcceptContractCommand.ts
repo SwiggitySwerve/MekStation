@@ -25,8 +25,15 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  isSourceInstance,
+  parseCampaignAuthority,
+} from '@/lib/campaign/authority/campaignAuthority';
+import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
@@ -40,15 +47,11 @@ import type {
   ICampaignCommandRequest,
 } from './campaignCommandPipeline';
 
-import { replayCampaignEvents } from '../sync/applyCampaignEvent';
-import { freezeCampaignEvent } from '../sync/campaignEventScope';
 import {
   computeCampaignStateDigest,
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import { isSourceInstance, parseCampaignAuthority } from './campaignAuthority';
-import { buildCampaignSourcePrivateEnvelope } from './campaignSourcePrivateEnvelope';
 
 /**
  * The branch a campaign command commits to.

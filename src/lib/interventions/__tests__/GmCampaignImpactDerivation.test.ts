@@ -19,12 +19,12 @@ import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHisto
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { CAMPAIGN_AFFECTED_FAMILIES } from '@/lib/interventions/GmCampaignAffectedFamilies';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { CAMPAIGN_AFFECTED_FAMILIES } from '../GmCampaignAffectedFamilies';
 import {
   deriveAndSealCampaignImpact,
   type CampaignFoldFact,

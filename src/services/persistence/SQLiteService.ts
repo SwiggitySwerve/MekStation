@@ -11,9 +11,9 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
+import { createSingleton } from '@/services/core/createSingleton';
 import { logger } from '@/utils/logger';
 
-import { createSingleton } from '../core/createSingleton';
 import { MIGRATIONS, type IMigration } from './SQLiteService.migrations';
 
 export type { IMigration } from './SQLiteService.migrations';

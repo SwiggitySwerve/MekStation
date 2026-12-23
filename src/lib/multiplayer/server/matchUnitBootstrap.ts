@@ -1,6 +1,11 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
+import type {
+  IMatchCoopMission,
+  IMatchMeta,
+  IMatchUnitBootstrapEntry,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameSession,
@@ -21,6 +26,10 @@ import {
   deriveAdaptedUnitsFromSession,
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
+import {
+  buildHostGameUnitFromAdapted,
+  parseBootstrapEnvironmentalConditions,
+} from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   readServerCustomCombatDefinition,
@@ -43,18 +52,9 @@ import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
 import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
-import type {
-  IMatchCoopMission,
-  IMatchMeta,
-  IMatchUnitBootstrapEntry,
-} from './IMatchStore';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
-import {
-  buildHostGameUnitFromAdapted,
-  parseBootstrapEnvironmentalConditions,
-} from './matchHostBootstrapSeeds';
 
 const DEFAULT_PLAYER_UNIT_REF = 'atlas-as7-d';
 const DEFAULT_OPPONENT_UNIT_REF = 'marauder-mad-3r';

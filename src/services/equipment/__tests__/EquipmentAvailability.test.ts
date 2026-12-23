@@ -19,7 +19,7 @@ import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import { getEquipmentLookupService } from '../EquipmentLookupService';
 
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
       readFileSync(

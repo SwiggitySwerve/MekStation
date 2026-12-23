@@ -19,12 +19,16 @@ import type {
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
+} from '@/services/core/createSingleton';
+import {
+  isVaultExpiryValid,
+  normalizeVaultExpiry,
+} from '@/services/vault/vaultExpiry';
+
 import {
   getShareLinkRepository,
   ShareLinkRepository,
 } from './ShareLinkRepository';
-import { isVaultExpiryValid, normalizeVaultExpiry } from './vaultExpiry';
 
 // =============================================================================
 // Types

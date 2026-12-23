@@ -17,6 +17,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { ICampaignArchiveIdentity } from '@/services/persistence/cutover/campaign/battleBehavior';
+
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import {
   freshAccess,
@@ -34,6 +36,7 @@ import {
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { installSoloOperations } from '@/services/campaignPersistence/SoloOperationStore';
 import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import { measureBattleBehavior } from '@/services/persistence/cutover/campaign/battleBehavior';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -46,7 +49,6 @@ import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { hashState } from '@/utils/events/hashUtils';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 
-import type { ICampaignArchiveIdentity } from '../../campaign/battleBehavior';
 import type { IConvertedCampaign } from '../../campaign/convertCampaignRules';
 
 import { compareCampaignConversion, type ICampaignConversionProof } from '..';
@@ -56,7 +58,6 @@ import {
   enrollArchive,
   openArchive,
 } from '../../campaign/__tests__/campaignArchiveFixture';
-import { measureBattleBehavior } from '../../campaign/battleBehavior';
 import { prepareCampaignCutover } from '../../campaign/prepareCampaignCutover';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 

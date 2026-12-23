@@ -3,6 +3,7 @@
  * count, and a snapshot built for one grant is refused for another.
  */
 
+import { canonicalizeCampaignJson } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 import { CampaignGrantSnapshotSchema } from '@/types/multiplayer/Protocol';
 
@@ -13,7 +14,6 @@ import {
   buildScopedCampaignSnapshot,
   serveScopedCampaignSnapshot,
 } from '../buildScopedCampaignSnapshot';
-import { canonicalizeCampaignJson } from '../foldCampaignGrantDelivery';
 import {
   SNAPSHOT_WITHHELD_GM,
   SNAPSHOT_WITHHELD_GM_B,

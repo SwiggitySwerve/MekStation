@@ -8,8 +8,12 @@
 import { type BigIntStats, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
+import {
+  SqliteCopyError,
+  SqliteCopyErrorCode,
+} from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+
 import { DATABASE_CONFIG } from '../../SQLiteService';
-import { SqliteCopyError, SqliteCopyErrorCode } from './sqliteCopyErrors';
 
 const LABEL_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 

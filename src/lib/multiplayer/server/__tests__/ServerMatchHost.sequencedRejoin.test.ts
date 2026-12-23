@@ -20,6 +20,7 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
  * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
+import { ALL_AVAILABLE_WEAPONS } from '@/lib/multiplayer/gameIntentMap';
 import {
   Facing,
   GameEventType,
@@ -35,7 +36,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 
-import { ALL_AVAILABLE_WEAPONS } from '../../gameIntentMap';
 import {
   activeUnit,
   coldJoin,

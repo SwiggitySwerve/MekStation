@@ -2,6 +2,8 @@
  * Room Code Tests
  */
 
+import { P2P_CONFIG } from '@/lib/p2p/types';
+
 import {
   generateRoomCode,
   formatRoomCode,
@@ -11,7 +13,6 @@ import {
   getRoomCodeHint,
   getRoomCodePlaceholder,
 } from '../roomCodes';
-import { P2P_CONFIG } from '../types';
 
 // =============================================================================
 // Generation Tests

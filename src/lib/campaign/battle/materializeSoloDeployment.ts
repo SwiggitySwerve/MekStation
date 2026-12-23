@@ -16,6 +16,10 @@ import {
   type ISoloAuthority,
 } from '@/lib/campaign/authority/soloAuthority';
 import {
+  SoloDeploymentCapacityError,
+  soloFormationFor,
+} from '@/lib/campaign/battle/soloDeploymentCapacity';
+import {
   selectOpponentUnits,
   type AssignedForceUnit,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
@@ -31,10 +35,6 @@ import {
 import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
 import { PilotType } from '@/types/pilot';
 
-import {
-  SoloDeploymentCapacityError,
-  soloFormationFor,
-} from './soloDeploymentCapacity';
 import { createSoloScenarioEncounter } from './soloScenario';
 
 export interface ISoloDeploymentRequest {

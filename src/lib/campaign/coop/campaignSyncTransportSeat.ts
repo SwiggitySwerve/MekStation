@@ -13,7 +13,7 @@ import {
   getActiveCampaignSyncTransport,
   subscribeActiveCampaignSyncTransport,
   type ICampaignSyncTransport,
-} from './campaignSyncTransport';
+} from '@/lib/campaign/coop/campaignSyncTransport';
 
 export interface ICampaignSyncSeat {
   readonly matchId: string;

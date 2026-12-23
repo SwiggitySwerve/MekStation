@@ -21,6 +21,7 @@ import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { readSupersededMatchEvents } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
 import { bindViewerDeliveryPersist } from '@/lib/multiplayer/server/DurableMatchStore.viewerDelivery';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import {
   getSQLiteService,
@@ -36,7 +37,6 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
-import { _setCombatJournalAuthorityModeForTests } from '../../matchJournalAuthority';
 import {
   blockCoordinatedCorrection,
   COORDINATED_CORRECTION_SAGA_TABLE,

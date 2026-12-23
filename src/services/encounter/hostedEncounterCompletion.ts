@@ -8,9 +8,9 @@
  */
 import type Database from 'better-sqlite3';
 
+import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 
-import { encounterTransitionError } from './EncounterLifecycle';
 import { rowToEncounter } from './EncounterRepository.helpers';
 import { writeEncounterStatus } from './encounterStatusWrite';
 

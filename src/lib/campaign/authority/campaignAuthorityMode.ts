@@ -29,7 +29,7 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
-import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 
 /** Why a campaign refuses to name an authority. */
 export const CAMPAIGN_AUTHORITY_BLOCKED_REASONS = {

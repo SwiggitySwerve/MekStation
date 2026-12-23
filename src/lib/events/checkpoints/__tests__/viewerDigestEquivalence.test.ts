@@ -34,9 +34,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
+import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
+import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { audienceDigest } from '@/lib/multiplayer/server/journalAuthorityShadow';
 import {
   getSQLiteService,
@@ -48,13 +53,8 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import type { IReplayEquivalenceEvent } from '../../replay/ReplayEquivalenceHarness';
 import type { IBranchCheckpointPipeline } from '../BranchCheckpointCache';
 
-import { canonicalizeJsonV1 } from '../../journal/EventJournalCanonicalizer';
-import { runFullReplay } from '../../replay/ReplayEquivalenceHarness';
-import { ReplayProjector } from '../../replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '../../replay/ReplaySchemaRegistry';
 import { BranchCheckpointCache } from '../BranchCheckpointCache';
 
 const FINGERPRINT = 'd'.repeat(64);

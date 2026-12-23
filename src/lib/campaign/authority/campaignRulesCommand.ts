@@ -19,6 +19,10 @@ import type {
   HouseRulesDraft,
 } from '@/types/gameplay/HouseRules';
 
+import {
+  campaignFieldOverlap,
+  diffCampaignFields,
+} from '@/lib/campaign/authority/campaignCommandFieldSet';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { campaignRecordRow } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { completeCampaignRuleDecision } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
@@ -33,10 +37,6 @@ import {
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import {
-  campaignFieldOverlap,
-  diffCampaignFields,
-} from './campaignCommandFieldSet';
 import {
   checkCampaignCommandProjection,
   prepareCampaignCommand,

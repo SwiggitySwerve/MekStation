@@ -9,12 +9,13 @@
  * other.
  */
 
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 
 import {
   createJournalNativeMarker,
   createLegacyMarker,
-} from '../campaignAuthorityMigration';
+} from '@/lib/campaign/authority/campaignAuthorityMigration';
+
 import { CAMPAIGN_AUTHORITY_BLOCKED_REASONS } from '../campaignAuthorityMode';
 import {
   campaignAcceptsCommands,

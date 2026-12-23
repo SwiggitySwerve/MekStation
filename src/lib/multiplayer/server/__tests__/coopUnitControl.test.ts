@@ -8,6 +8,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import '@/lib/p2p/localBattleHost';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
   GameEventType,
@@ -17,7 +18,6 @@ import {
 import { logger } from '@/utils/logger';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
-import { foldMatchSession } from '../MatchSessionProjector';
 import {
   CAMPAIGN_SESSION,
   CREW_MATCH,

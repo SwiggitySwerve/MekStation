@@ -12,6 +12,10 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import {
+  CAMPAIGN_GRANT_PROJECTOR_VERSION,
+  DELIVERY_EPOCH_STALE_MESSAGE,
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import {
   appendCampaignCommandBatch,
   CAMPAIGN_STREAM_TYPE,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -30,10 +34,6 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
-import {
-  CAMPAIGN_GRANT_PROJECTOR_VERSION,
-  DELIVERY_EPOCH_STALE_MESSAGE,
-} from '../campaignDeliveryTypes';
 import {
   CampaignGrantMembershipSource,
   MembershipSourceUnavailableError,

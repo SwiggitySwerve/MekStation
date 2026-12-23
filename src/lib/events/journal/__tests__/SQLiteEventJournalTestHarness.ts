@@ -2,9 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
+
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type * as Journal from '../EventJournalContract';
 import type { IEventJournalConformanceHarness } from './EventJournalConformance';
 
 import { openVerifiedSQLiteEventJournal } from '../SQLiteEventJournalRecovery';

@@ -54,10 +54,11 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
-import type { IAuthorityEventIntegrity } from './AuthorityQuarantine';
+import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';
 
-import { evaluateReplayTailContinuity } from '../replay/ReplayCheckpointCompatibility';
-import { detectAuthorityCorruption } from './AuthorityQuarantine';
+import { detectAuthorityCorruption } from '@/lib/events/checkpoints/AuthorityQuarantine';
+import { evaluateReplayTailContinuity } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+
 import { BranchCheckpointCache } from './BranchCheckpointCache';
 
 export type {

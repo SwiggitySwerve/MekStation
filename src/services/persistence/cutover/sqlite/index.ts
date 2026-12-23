@@ -18,8 +18,14 @@ export {
   compareSqliteInventories,
   inventorySqliteDatabase,
 } from './sqliteInventory';
-export { SqliteCopyError, SqliteCopyErrorCode } from './sqliteCopyErrors';
-export { SqliteCopyStage, SqliteOriginalRole } from './sqliteCopy.types';
+export {
+  SqliteCopyError,
+  SqliteCopyErrorCode,
+} from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+export {
+  SqliteCopyStage,
+  SqliteOriginalRole,
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 export type {
   ICreateSqliteCopyRunOptions,
   ICreateSqliteStagingCopyOptions,
@@ -43,4 +49,4 @@ export type {
   ISqliteWriteQuiescence,
   IVerifySqliteCopyRunOptions,
   SqliteTableKeys,
-} from './sqliteCopy.types';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';

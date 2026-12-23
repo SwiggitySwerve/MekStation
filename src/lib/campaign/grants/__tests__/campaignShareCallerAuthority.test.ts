@@ -22,6 +22,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
@@ -32,8 +33,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import type { ICampaignGrant } from '../ICampaignGrantStore';
 
 import {
   issueShareGrant,

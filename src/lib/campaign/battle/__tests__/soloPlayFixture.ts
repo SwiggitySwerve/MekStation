@@ -1,11 +1,14 @@
 /** @spec openspec/specs/campaign-combat-loop/spec.md */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import {
+  campaignActivation,
+  type CampaignAction,
+} from '@/lib/campaign/battle/campaignAction';
 import { GameSide } from '@/types/gameplay';
 import { getGameCreatedPayload } from '@/utils/gameplay/eventPayloads';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation, type CampaignAction } from '../campaignAction';
 import { chooseCampaignAction } from '../campaignAutomation';
 import { createCampaignBattle, type ICampaignBattle } from '../campaignBattle';
 import { commitSoloAction, stepSoloOpponent } from '../soloEncounter';

@@ -30,6 +30,8 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { authoritativePersonnelOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { hireTransactionId } from '@/lib/campaign/markets/offerLifecycle';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { materializeCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -39,8 +41,6 @@ import type {
   ICampaignCommandRequest,
 } from './campaignCommandPipeline';
 
-import { replayCampaignEvents } from '../sync/applyCampaignEvent';
-import { freezeCampaignEvent } from '../sync/campaignEventScope';
 import {
   computeCampaignStateDigest,
   toJournalBatch,

@@ -12,7 +12,7 @@ import type {
   ISqliteCopyDatabaseEntry,
   ISqliteCopyManifest,
   ISqliteCopyManifestBody,
-} from './sqliteCopy.types';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 
 import { canonicalJson, sha256Hex } from './sqliteCanonical';
 import { fsyncDir } from './sqliteCopyFiles';

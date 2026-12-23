@@ -6,13 +6,12 @@
  * under the per-file line limit.
  */
 
+import type { ChangeLogRepository } from '@/services/vault/ChangeLogRepository';
 import type {
   IChangeLogEntry,
   ISyncState,
   ShareableContentType,
 } from '@/types/vault';
-
-import type { ChangeLogRepository } from './ChangeLogRepository';
 
 /**
  * Check whether a change belongs to an item that lives in a given folder.

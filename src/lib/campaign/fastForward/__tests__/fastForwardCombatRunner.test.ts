@@ -35,6 +35,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 
@@ -45,6 +46,9 @@ import {
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
+import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
@@ -83,20 +87,15 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
-import type { FastForwardBattleRunner } from '../fastForwardCampaign';
-
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { deriveBattleSeed } from '../deriveBattleSeed';
 import {
   establishFastForwardCampaign,
   FastForwardRulesRefused,
 } from '../fastForwardBattleRules';
-import { fastForwardCampaign } from '../fastForwardCampaign';
 import {
   createFastForwardCombatRunner,
   runFastForwardBattle,
 } from '../fastForwardCombatRunner';
-import { buildFastForwardFixture } from '../fastForwardFixture';
 import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,

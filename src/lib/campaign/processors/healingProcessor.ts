@@ -26,6 +26,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import {
+  canReturnToDuty,
+  hasLeftoverWounds,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
+} from '@/lib/campaign/personnel/statusRules';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -38,14 +45,7 @@ import {
   IDayEvent,
 } from '../dayPipeline';
 import { getBestAvailableDoctor } from '../medical/doctorCapacity';
-import { MedicalSystem } from '../medical/medicalTypes';
 import { performMedicalCheck } from '../medical/performMedicalCheck';
-import {
-  canReturnToDuty,
-  hasLeftoverWounds,
-  isRosterPilotRecovering,
-  RETURNED_TO_DUTY,
-} from '../personnel/statusRules';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 // =============================================================================

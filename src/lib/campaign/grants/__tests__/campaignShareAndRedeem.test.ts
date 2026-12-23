@@ -20,6 +20,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -30,8 +31,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { generateKeyPair, signData } from '@/services/vault/IdentityService';
-
-import type { ICampaignGrant } from '../ICampaignGrantStore';
 
 import { canonicalGrantTokenPayload } from '../campaignGrantToken';
 import {

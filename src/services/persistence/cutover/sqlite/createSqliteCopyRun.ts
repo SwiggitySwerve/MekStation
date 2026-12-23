@@ -26,7 +26,6 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
-import { canonicalJson } from './sqliteCanonical';
 import {
   SqliteCopyStage,
   SqliteOriginalRole,
@@ -34,8 +33,13 @@ import {
   type ISqliteCopyDatabaseEntry,
   type ISqliteCopyRunResult,
   type ISqliteOriginalRecord,
-} from './sqliteCopy.types';
-import { SqliteCopyError, SqliteCopyErrorCode } from './sqliteCopyErrors';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
+import {
+  SqliteCopyError,
+  SqliteCopyErrorCode,
+} from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+
+import { canonicalJson } from './sqliteCanonical';
 import {
   contentFingerprint,
   copyDurable,

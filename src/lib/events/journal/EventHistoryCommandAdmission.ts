@@ -34,6 +34,9 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
+import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import type { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
+
 import type {
   EventHistoryBranchStatus,
   IEventHistoryStreamRef,
@@ -43,8 +46,6 @@ import type {
   IActiveBranchHead,
   IExpectedBranchHead,
 } from './EventHistoryExpectedHead';
-import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
-import type { SQLiteEventHistoryCorrectionLeaseStore } from './SQLiteEventHistoryCorrectionLeaseStore';
 
 import {
   EXPECTED_HEAD_RESYNC_ACTION,

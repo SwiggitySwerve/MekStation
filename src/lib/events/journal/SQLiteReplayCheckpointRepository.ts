@@ -33,19 +33,18 @@
 
 import type Database from 'better-sqlite3';
 
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
-
 import type {
   IReplayCheckpointExpectation,
   IReplayCheckpointMetadata,
-} from '../replay/ReplayCheckpointCompatibility';
+} from '@/lib/events/replay/ReplayCheckpointCompatibility';
 
 import {
   ReplayCheckpointError,
   createReplayCheckpointMetadata,
   digestReplayCheckpointState,
   evaluateReplayCheckpointCompatibility,
-} from '../replay/ReplayCheckpointCompatibility';
+} from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 export interface IRecordedReplayCheckpoint {
   readonly checkpointId: string;

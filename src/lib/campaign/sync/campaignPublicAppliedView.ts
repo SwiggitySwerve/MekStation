@@ -16,6 +16,7 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
+import { projectCampaignForViewer } from '@/lib/campaign/sync/campaignViewerProjection';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
   materializeBranchPath,
@@ -27,7 +28,6 @@ import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { selectCampaignMissionLaunches } from '@/lib/multiplayer/server/campaignMissionLaunchReplay';
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 
-import { projectCampaignForViewer } from './campaignViewerProjection';
 import {
   CAMPAIGN_STREAM_TYPE,
   envelopeOf,

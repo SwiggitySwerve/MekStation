@@ -35,6 +35,17 @@
  */
 
 import type {
+  CampaignRosterChangeKind,
+  ICampaignHostBatchDoors,
+  ICampaignRosterUnitChange,
+} from '@/lib/multiplayer/server/campaignHostDoors';
+import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
+import type {
+  ICampaignIntentContext,
+  UnsequencedCampaignEvent,
+} from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type {
   CampaignHostCommand,
   CampaignIntentResult,
   ICampaignAuthoritativeState,
@@ -50,34 +61,24 @@ import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
   type ICampaignEventStore,
 } from '@/lib/campaign/sync/ICampaignEventStore';
+import {
+  campaignIntentIdentityDeps,
+  intentCommandIdentity,
+  replayCommittedIntent,
+} from '@/lib/multiplayer/server/campaignIntentIdentity';
+import { CampaignSavedThrough } from '@/lib/multiplayer/server/campaignSavedThrough';
 
 import type {
   CampaignCommitOutcome,
   ICampaignBatchCommitHost,
   ICampaignCommitControls,
 } from './campaignHostBatchCommit';
-import type {
-  CampaignRosterChangeKind,
-  ICampaignHostBatchDoors,
-  ICampaignRosterUnitChange,
-} from './campaignHostDoors';
-import type { ICampaignIntentCommandIdentity } from './campaignIntentIdentity';
-import type {
-  ICampaignIntentContext,
-  UnsequencedCampaignEvent,
-} from './CampaignMatchHostIntent';
-import type { IMatchMeta } from './IMatchStore';
 
 import {
   commitCampaignEventBatch,
   commitCampaignEventsInSequence,
   throwCommitFailure,
 } from './campaignHostBatchCommit';
-import {
-  campaignIntentIdentityDeps,
-  intentCommandIdentity,
-  replayCommittedIntent,
-} from './campaignIntentIdentity';
 import {
   type CampaignDoorOutcome,
   type ICampaignMatchHostLockedContext,
@@ -94,7 +95,6 @@ import {
   outcomeInboxHostFrom,
   type CampaignOutcomeConsequenceResult,
 } from './CampaignMatchHostOutcomeInbox';
-import { CampaignSavedThrough } from './campaignSavedThrough';
 
 /**
  * A connected campaign-sync client. The host broadcasts every committed

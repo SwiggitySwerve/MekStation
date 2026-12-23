@@ -27,9 +27,12 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import { ReplaySource } from '@/types/gameplay';
+import type {
+  IQuickReplayManifestEntry,
+  IReplayManifestEntry,
+} from '@/replay-library/types';
 
-import type { IQuickReplayManifestEntry, IReplayManifestEntry } from './types';
+import { ReplaySource } from '@/types/gameplay';
 
 import { readRecordedBv } from './recordedBv';
 

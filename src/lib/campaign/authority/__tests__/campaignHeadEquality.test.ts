@@ -8,9 +8,10 @@
  */
 import type { SoloHead } from '@/types/campaign/SoloCampaign';
 
+import { sameCampaignHead as launchSameCampaignHead } from '@/lib/campaign/authority/campaignLaunchHead';
+import { sameSoloHead } from '@/lib/campaign/authority/soloAuthority';
+
 import { sameCampaignHead } from '../campaignHeadEquality';
-import { sameCampaignHead as launchSameCampaignHead } from '../campaignLaunchHead';
-import { sameSoloHead } from '../soloAuthority';
 
 const SNAPSHOT: SoloHead = { kind: 'snapshot', version: 4 };
 const BRANCH: SoloHead = {

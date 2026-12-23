@@ -7,11 +7,11 @@
  * at boot every persisted spectator seat is a leftover.
  */
 
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { type IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import { logger } from '@/utils/logger';
 
-import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchStore } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { SEAT_UPDATE_MAX_ATTEMPTS } from '../lobby/seatUpdate';
 import { releaseLeftoverSpectators } from '../lobby/spectatorBootSweep';

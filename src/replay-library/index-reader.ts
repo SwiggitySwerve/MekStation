@@ -17,10 +17,10 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
+import type { IReplayManifestEntry } from '@/replay-library/types';
+
 import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
-
-import type { IReplayManifestEntry } from './types';
 
 import { repairStoredManifestBv } from './index-writer';
 

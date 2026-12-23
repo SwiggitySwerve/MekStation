@@ -17,7 +17,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+
 import { UnitContractParseError } from '../unitLoaderService/unitContractAdapter';
 
 // Start with canonical data so the happy-path fixture keeps the full unit contract.

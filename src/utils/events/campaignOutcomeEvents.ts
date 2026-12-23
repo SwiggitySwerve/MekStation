@@ -1,7 +1,6 @@
 import { getEventStore } from '@/services/events';
 import { type IBaseEvent } from '@/types/events';
-
-import { createCampaignEvent } from './eventFactory';
+import { createCampaignEvent } from '@/utils/events/eventFactory';
 
 export const CampaignOutcomeEventTypes = {
   PendingOutcomeAdded: 'PendingOutcomeAdded',

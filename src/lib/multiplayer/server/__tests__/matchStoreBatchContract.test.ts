@@ -63,6 +63,11 @@ jest.mock(
   },
 );
 
+import {
+  MatchNotFoundError,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+
 import type {
   IMatchCommandBatch,
   MatchBatchAppendResult,
@@ -70,7 +75,6 @@ import type {
 
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
 import { DurableMatchStore } from '../DurableMatchStore';
-import { MatchNotFoundError, type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 const MATCH_ID = 'match-batch-contract';

@@ -1,4 +1,4 @@
-import type { ICampaignOptions } from '../../types/campaign/Campaign';
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
 
 export interface IValidationError {
   readonly field: keyof ICampaignOptions;

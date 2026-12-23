@@ -13,6 +13,7 @@ import type {
   IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
 
+import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso, type IClientMessage } from '@/types/multiplayer/Protocol';
@@ -30,7 +31,6 @@ import {
   type IMatchHostRegistryLike,
 } from '../bindMultiplayerSocketConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-import { derivePlayerId } from '../playerIdFromPublicKey';
 
 class MockWireSocket extends EventEmitter implements IMatchSocket {
   readonly sent: unknown[] = [];

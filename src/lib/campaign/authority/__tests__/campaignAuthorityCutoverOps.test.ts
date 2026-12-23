@@ -14,6 +14,8 @@
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
+import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
@@ -21,7 +23,6 @@ import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventSt
 import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 import type { ICampaignMarkerIo } from '../campaignLegacyAdoption';
 
-import { freezeCampaignEvent } from '../../sync/campaignEventScope';
 import { JournalCampaignEventStore } from '../../sync/JournalCampaignEventStore';
 import {
   rollbackCampaignAuthority,
@@ -33,7 +34,6 @@ import {
   importCampaignBaseline,
   recordFirstJournalAuthorityCommand,
 } from '../campaignAuthorityMigration';
-import { resolveCampaignAuthorityMode } from '../campaignAuthorityMode';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 const CAMPAIGN_ID = 'campaign-cutover-ops';

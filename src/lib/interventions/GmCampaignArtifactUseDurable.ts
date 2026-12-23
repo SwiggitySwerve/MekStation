@@ -16,17 +16,15 @@
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
-
-import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
 import type {
   ICampaignArtifactIdentity,
   InvalidatedCampaignArtifactRefusal,
-} from './GmCampaignArtifactUseGuard';
+} from '@/lib/interventions/GmCampaignArtifactUseGuard';
 
-import { consultCampaignArtifactUse } from './GmCampaignArtifactUseGuard';
+import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { consultCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 /**
  * Same signature as the durable reader, which is the default.

@@ -1,3 +1,7 @@
+import type {
+  IMatchCoopMission,
+  IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 /**
  * The stored-match recovery owner takes its readers explicitly: a bound
  * built-in reads its assigned copy through the injected reader, never
@@ -15,7 +19,6 @@ import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBat
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { BoundCatalogDesign } from '../coopMissionAssignedDesign';
-import type { IMatchCoopMission, IMatchMeta } from '../IMatchStore';
 
 import { AssignedCatalogRecoveryError } from '../coopMissionAssignedDesign';
 import {

@@ -10,6 +10,9 @@ import {
   coopMissionMatchId,
   isCoopMissionMatchId,
 } from '@/lib/campaign/coop/coopMissionMatchId';
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
+import { getEncounterService } from '@/services/encounter/EncounterService';
+import { linkHostedEncounter } from '@/services/encounter/HostedEncounterLink';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
@@ -20,10 +23,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import { getEncounterRepository } from '../EncounterRepository';
-import { getEncounterService } from '../EncounterService';
 import { buildGameConfigFromEncounter } from '../encounterToGameSession';
-import { linkHostedEncounter } from '../HostedEncounterLink';
 
 withSoloDatabase();
 

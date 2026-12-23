@@ -9,7 +9,7 @@ export {
   canCommitPreview,
   previewHasBlockingReasons,
   projectCommandResultForPlayer,
-} from './commandScreenProjection';
+} from '@/lib/command-screen/commandScreenProjection';
 
 export {
   COMMAND_DIAGNOSTIC_SERVICE,
@@ -20,7 +20,7 @@ export {
   logCommandReloadValidated,
   logInvalidCommandAction,
   logMalformedCommandPayload,
-} from './commandDiagnostics';
+} from '@/lib/command-screen/commandDiagnostics';
 export {
   buildPlayerSafeCommandResultEvent,
   extractPlayerSafeCommandResults,

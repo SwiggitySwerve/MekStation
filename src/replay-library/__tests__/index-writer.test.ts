@@ -16,13 +16,13 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { GameSide, ReplaySource } from '@/types/gameplay';
-
 import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
   ISwarmReplayManifestEntry,
-} from '../types';
+} from '@/replay-library/types';
+
+import { GameSide, ReplaySource } from '@/types/gameplay';
 
 import { readReplayIndex } from '../index-reader';
 import {

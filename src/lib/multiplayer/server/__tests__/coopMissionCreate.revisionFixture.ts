@@ -25,6 +25,7 @@ import {
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import handler from '@/pages/api/multiplayer/matches';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -57,7 +58,6 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
-import { _resetDefaultPlayerStore } from '../InMemoryPlayerStore';
 import {
   _resetMatchHostRegistry,
   getMatchHostRegistry,

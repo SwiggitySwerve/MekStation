@@ -23,7 +23,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchJournalAuthorityStarted } from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import {
+  MATCH_BASELINE_BRANCH_ID,
+  MATCH_BASELINE_FIRST_GENERATION,
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -35,18 +46,8 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IMatchCommandBatch } from '../matchCommandBatch';
-import type { IMatchJournalAuthorityStarted } from '../matchJournalAuthority';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta } from '../IMatchStore';
-import {
-  MATCH_BASELINE_BRANCH_ID,
-  MATCH_BASELINE_FIRST_GENERATION,
-} from '../matchAuthorityBaseline';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-} from '../matchJournalAuthority';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 
 const MATCH_ID = 'match-derived-started';

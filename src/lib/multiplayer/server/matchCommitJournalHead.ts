@@ -42,10 +42,10 @@ import type Database from 'better-sqlite3';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { getCombatJournalAuthorityMode } from '@/lib/multiplayer/server/matchJournalAuthority';
 
 import { matchStreamRef } from './history/GmCombatRewindPreview';
-import { journalHeadRevisionForNextMatchSequence } from './history/matchStoreBranchSegmentReader';
-import { getCombatJournalAuthorityMode } from './matchJournalAuthority';
 
 /**
  * The revision a committed batch declares, and where it came from.

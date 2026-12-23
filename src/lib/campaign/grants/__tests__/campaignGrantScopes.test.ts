@@ -8,13 +8,14 @@
  * see gm.
  */
 
+import { CampaignGrantError } from '@/lib/campaign/grants/ICampaignGrantStore';
+
 import {
   canonicalizeGrantScopes,
   createGmGrantScopes,
   grantAllowsScope,
   serializeGrantScopes,
 } from '../campaignGrantGuards';
-import { CampaignGrantError } from '../ICampaignGrantStore';
 
 describe('canonicalizeGrantScopes', () => {
   it('sorts and dedupes so one logical set has one serialization', () => {

@@ -1,7 +1,7 @@
 import {
   createDefaultCampaignOptions,
   ICampaignOptions,
-} from '../../types/campaign/Campaign';
+} from '@/types/campaign/Campaign';
 import {
   CampaignPreset,
   PRESET_CASUAL,
@@ -10,8 +10,8 @@ import {
   PRESET_CUSTOM,
   IPresetDefinition,
   ALL_PRESETS,
-} from '../../types/campaign/CampaignPreset';
-import { CampaignType } from '../../types/campaign/CampaignType';
+} from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
 
 export function getPresetDefinition(preset: CampaignPreset): IPresetDefinition {
   switch (preset) {

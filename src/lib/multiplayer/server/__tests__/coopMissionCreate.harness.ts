@@ -11,6 +11,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import handler from '@/pages/api/multiplayer/matches';
 import {
   getSQLiteService,
@@ -29,7 +30,6 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
-import { _resetDefaultPlayerStore } from '../InMemoryPlayerStore';
 import {
   _resetMatchHostRegistry,
   getMatchHostRegistry,

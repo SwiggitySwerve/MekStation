@@ -15,7 +15,7 @@ import type {
   ISqliteSchemaEntry,
   ISqliteTableInventory,
   SqliteTableKeys,
-} from './sqliteCopy.types';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 
 import {
   canonicalJson,

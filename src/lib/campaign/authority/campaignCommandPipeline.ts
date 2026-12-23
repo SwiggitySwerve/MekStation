@@ -37,6 +37,13 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import type {
+  CampaignConflictBase,
+  CampaignConflictRecoveryAction,
+  CampaignConflictRefusalReason,
+  ICampaignConflictHead,
+} from '@/lib/campaign/authority/campaignConflictDecision';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
@@ -52,22 +59,17 @@ import type {
   RuleReceipt,
 } from '@/types/campaign/SoloCampaign';
 
+import { diffCampaignFields } from '@/lib/campaign/authority/campaignCommandFieldSet';
+import { decideCampaignConflict } from '@/lib/campaign/authority/campaignConflictDecision';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { logger } from '@/utils/logger';
 
 import type { CampaignOfferDurabilityReason } from './campaignAcceptContractCommand';
-import type { CampaignAuthorityMode } from './campaignAuthorityMode';
-import type {
-  CampaignConflictBase,
-  CampaignConflictRecoveryAction,
-  CampaignConflictRefusalReason,
-  ICampaignConflictHead,
-} from './campaignConflictDecision';
 
-import { replayCampaignEvents } from '../sync/applyCampaignEvent';
-import { freezeCampaignEvent } from '../sync/campaignEventScope';
 import {
   appendCampaignCommandBatch,
   JournalCampaignEventStore,
@@ -79,12 +81,10 @@ import {
   lostRaceConflict,
 } from './campaignAcceptContractCommand';
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
-import { diffCampaignFields } from './campaignCommandFieldSet';
 import {
   checkCampaignCommandProjection,
   prepareCampaignCommand,
 } from './campaignCommandProjection';
-import { decideCampaignConflict } from './campaignConflictDecision';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
 import { appendDurableHireOffer } from './campaignHireOfferCommand';
 import { campaignStreamRef } from './campaignLaunchHead';

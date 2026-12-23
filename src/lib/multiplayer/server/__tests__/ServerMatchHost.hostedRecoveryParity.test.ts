@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameEvent,
   IGameSession,
@@ -26,6 +27,8 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
@@ -46,14 +49,10 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { isOwnedGameSession } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { revisionForMatchSequence } from '../history/matchStoreBranchSegmentReader';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
 import {

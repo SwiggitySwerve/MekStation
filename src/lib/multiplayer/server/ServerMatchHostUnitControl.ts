@@ -11,6 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameSession,
   IUnitControlChangedPayload,
@@ -27,7 +28,6 @@ import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
 import { logger } from '@/utils/logger';
 
-import type { IMatchStore } from './IMatchStore';
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
 
 import { acceptedHead } from './CoopOpponentDriver';

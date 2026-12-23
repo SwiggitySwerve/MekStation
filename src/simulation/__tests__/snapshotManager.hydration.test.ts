@@ -18,6 +18,10 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
+  type ISnapshot,
+  SnapshotManager,
+} from '@/simulation/snapshot/SnapshotManager';
+import {
   Facing,
   GameEventType,
   GamePhase,
@@ -37,7 +41,6 @@ import type { ISimulationConfig } from '../core/types';
 import type { ISimulationRunResult } from '../runner/types';
 
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type ISnapshot, SnapshotManager } from '../snapshot/SnapshotManager';
 
 const ENV: IEnvironmentalConditions = {
   light: 'dusk',

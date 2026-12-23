@@ -7,9 +7,8 @@ import type {
   IGameEvent,
 } from '@/types/gameplay';
 
+import { projectCommandResultForPlayer } from '@/lib/command-screen/commandScreenProjection';
 import { GameEventType } from '@/types/gameplay';
-
-import { projectCommandResultForPlayer } from './commandScreenProjection';
 
 export interface IBuildCommandResultPublishedEventInput {
   readonly gameId: string;

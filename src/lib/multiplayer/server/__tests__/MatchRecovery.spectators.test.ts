@@ -6,7 +6,8 @@
  * where a spectator may have just registered and not attached yet.
  */
 
-import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import {

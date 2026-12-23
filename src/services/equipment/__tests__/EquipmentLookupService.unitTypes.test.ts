@@ -10,7 +10,7 @@ import {
 } from '../EquipmentLookupService';
 
 // Exercise the official parser and lookup; replace only browser transport.
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (filePath: string) =>
     JSON.parse(
       readFileSync(

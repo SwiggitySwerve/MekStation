@@ -11,7 +11,8 @@ import {
   ParityValidationService,
   getParityValidationService,
   resetParityValidationService,
-} from '../ParityValidationService';
+} from '@/services/conversion/ParityValidationService';
+
 import { DiscrepancyCategory } from '../types/ParityValidation';
 
 // Mock fs and path modules

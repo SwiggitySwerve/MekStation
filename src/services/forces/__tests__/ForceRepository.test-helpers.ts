@@ -964,7 +964,7 @@ describe('ForceRepository', () => {
       // can't leak into a later "no encounter ref" test.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const cascade =
-        require('../ForceRepository.cascade') as typeof import('../ForceRepository.cascade');
+        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
       cascade.clearEncounterCascadeHook();
     });
 
@@ -1022,7 +1022,7 @@ describe('ForceRepository', () => {
       // Mirrors the production EncounterRepository.clearForceReference.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const cascade =
-        require('../ForceRepository.cascade') as typeof import('../ForceRepository.cascade');
+        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
       cascade.setEncounterCascadeHook((forceId: string) => {
         const db = getSQLiteService().getDatabase();
         const now = new Date().toISOString();
@@ -1063,7 +1063,7 @@ describe('ForceRepository', () => {
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const cascade =
-        require('../ForceRepository.cascade') as typeof import('../ForceRepository.cascade');
+        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
       cascade.setEncounterCascadeHook(() => {
         throw new Error('Simulated cascade failure');
       });

@@ -1,3 +1,4 @@
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import {
   VehicleLocation,
@@ -9,7 +10,6 @@ import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 import { createVehicleStore } from '../useVehicleStore';
-import { createDefaultVehicleState } from '../vehicleState';
 import {
   clearAllVehicleStores,
   hydrateOrCreateVehicle,

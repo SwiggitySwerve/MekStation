@@ -11,6 +11,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { NodeCatalogBVEnricher } from '@/services/units/nodeCatalogBV';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   getAmmunitionCatalogCache,
@@ -23,9 +25,6 @@ import {
   loadNameMappings,
   resetCatalogCache,
 } from '@/utils/construction/equipmentBV/catalogLoader';
-
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
-import { NodeCatalogBVEnricher } from '../nodeCatalogBV';
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../../../');
 

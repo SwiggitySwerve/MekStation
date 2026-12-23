@@ -21,13 +21,12 @@
 
 import type { NextApiRequest } from 'next';
 
+import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import {
   decodeTokenFromWire,
   type IPlayerToken,
   type IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
-
-import { derivePlayerId } from './playerIdFromPublicKey';
 
 // =============================================================================
 // Constants

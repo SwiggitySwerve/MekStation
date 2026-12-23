@@ -12,7 +12,7 @@
  *   - `battlevalue/BVCalculator.java:232-242` (`processBaseBV` legitimate zero BV)
  */
 
-import type { IUnitIndexEntry } from '../../types/unit/UnitIndex';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 export {
   buildBVReportLookupFromJson,
@@ -25,7 +25,7 @@ export {
   type BVReportEntry,
   type BVReportFile,
   type ResolvedCatalogEntryIdentity,
-} from '../units/catalogBVReport';
+} from '@/services/units/catalogBVReport';
 
 export type PrewarmSource = 'cache' | 'report' | 'fallback' | 'mixed';
 

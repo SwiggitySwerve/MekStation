@@ -6,12 +6,12 @@
  * read `player`.
  */
 
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeats, emptySpectatorSeat } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta } from '../../IMatchStore';
 
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
 import { MatchSeatMembershipSource } from '../MatchSeatMembershipSource';
 
 const MATCH_ID = 'match-seat-role';

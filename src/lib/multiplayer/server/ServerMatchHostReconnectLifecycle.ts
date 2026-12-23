@@ -6,6 +6,7 @@ import type {
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -17,7 +18,6 @@ import type {
 import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
 
 import { intentRefusalMessage } from './intentRefusal';
-import { sideOfPlayer } from './sideAssignments';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;

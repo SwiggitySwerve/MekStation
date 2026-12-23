@@ -61,7 +61,7 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   };
 });
 
-import type { IMatchMeta } from '../IMatchStore';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { DurableMatchStore } from '../DurableMatchStore';

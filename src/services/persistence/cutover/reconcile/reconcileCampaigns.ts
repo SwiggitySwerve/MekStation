@@ -1,3 +1,8 @@
+import {
+  BrowserInventoryKind as Kind,
+  BrowserInventoryLinkKind as LinkKind,
+  type IBrowserInventoryItem,
+} from '@/services/persistence/cutover/browser';
 /**
  * Campaigns, their rosters, battle outcomes and vault pilots. A browser
  * campaign body is compared with the SQLite envelope body of the same id
@@ -7,11 +12,6 @@
  */
 import { hashState } from '@/utils/events/hashUtils';
 
-import {
-  BrowserInventoryKind as Kind,
-  BrowserInventoryLinkKind as LinkKind,
-  type IBrowserInventoryItem,
-} from '../browser';
 import { type ICampaignIdentity } from '../links';
 import { text } from '../links/sqliteLinkReader';
 import {

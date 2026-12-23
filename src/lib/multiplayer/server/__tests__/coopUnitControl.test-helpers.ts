@@ -6,11 +6,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
@@ -30,8 +34,6 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -41,9 +43,6 @@ import {
 } from '../getDefaultMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { revisionForMatchSequence } from '../history/matchStoreBranchSegmentReader';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
-import { foldMatchSession } from '../MatchSessionProjector';
 import {
   buildMatchHostBootstrapFromMeta,
   recoverStoredMatchSession,

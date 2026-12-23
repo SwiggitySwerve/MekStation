@@ -18,12 +18,11 @@ import type {
 } from '@/types/vault';
 
 import { BUILD_VERSION } from '@/constants/appVersion';
-
 import {
   signMessage,
   verifyMessage,
   getPublicIdentity,
-} from './IdentityService';
+} from '@/services/vault/IdentityService';
 
 // =============================================================================
 // Constants

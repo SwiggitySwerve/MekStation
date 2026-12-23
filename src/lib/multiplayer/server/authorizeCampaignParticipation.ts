@@ -1,3 +1,7 @@
+import type {
+  ICampaignHostRegistryEntry,
+  ICampaignParticipationRecord,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { IForce } from '@/types/campaign/Force';
 import type {
   ICampaignParticipationPayload,
@@ -6,11 +10,6 @@ import type {
 
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
 import { FormationLevel } from '@/types/campaign/enums/FormationLevel';
-
-import type {
-  ICampaignHostRegistryEntry,
-  ICampaignParticipationRecord,
-} from './CampaignHostRegistry';
 
 export interface ICampaignParticipationBaseline {
   readonly playerId: string;

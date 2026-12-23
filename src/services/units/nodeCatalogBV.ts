@@ -22,13 +22,9 @@
 
 import * as fs from 'fs';
 
+import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitFamily, UnitLookupOptions } from '@/types/unit/UnitIndex';
-
-import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
-
-import type { IUnitIndexEntry } from '../common/types';
-import type { IFullUnit } from './CanonicalUnitService';
 
 import {
   buildBVReportLookupFromJson,
@@ -37,7 +33,9 @@ import {
   normalizeValidBV,
   resolveCatalogEntryIdentity,
   resolveExplicitReportPath,
-} from './catalogBVReport';
+} from '@/services/units/catalogBVReport';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
 const isJestRuntime =
   typeof process !== 'undefined' &&

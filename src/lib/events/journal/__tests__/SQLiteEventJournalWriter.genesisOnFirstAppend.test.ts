@@ -15,11 +15,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
+
+import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type * as Journal from '../EventJournalContract';
-
-import { EVENT_HISTORY_GENESIS_DIGEST } from '../EventHistoryBranchContract';
 import { readEffectiveStreamHead } from '../EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournalWriter } from '../SQLiteEventJournalWriter';

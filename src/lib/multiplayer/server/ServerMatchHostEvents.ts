@@ -1,43 +1,46 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { RollCapture } from '@/lib/multiplayer/server/RollCapture';
+import type { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import type { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
+import type {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
-import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
-import { buildVisibilityState } from '@/utils/gameplay/visibility';
-
-import type { IMatchMeta, IMatchStore } from './IMatchStore';
-import type { RollCapture } from './RollCapture';
-import type { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
-import type { ServerMatchSocketLifecycle } from './ServerMatchSocketLifecycle';
-import type { IMatchSocket } from './ServerMatchSocketTypes';
-
 import {
   mintVerifiedPrincipal,
   type AuthorizedViewerResolver,
   type IAuthorizedViewer,
-} from './authorization/AuthorizedViewer';
-import { throwForPostCommitSendFault } from './DurableMatchStore';
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   noPerViewerRevealProjection,
   refuseFogSocket,
-} from './fogMatchAdmission';
+} from '@/lib/multiplayer/server/fogMatchAdmission';
 import {
   filterEventForPlayer,
   filterEventForSpectator,
   FogOfWarVisibilityCache,
-} from './fogOfWar';
-import { isSpectatorPlayer } from './lobby/spectatorSeats';
-import { readReadableRevealedDeclarations } from './MatchPublicationReadability';
+} from '@/lib/multiplayer/server/fogOfWar';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { readReadableRevealedDeclarations } from '@/lib/multiplayer/server/MatchPublicationReadability';
 import {
   createMatchWireSealedChoiceAudienceContext,
   isMatchWireSealedDeclaration,
-} from './projection/MatchWireSealedChoices';
-import { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
-import { MATCH_WIRE_PUBLICATION_BOUNDARY } from './projection/ViewerPublicationBoundary';
+} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { buildVisibilityState } from '@/utils/gameplay/visibility';
+
+import type { IMatchSocket } from './ServerMatchSocketTypes';
+
+import { throwForPostCommitSendFault } from './DurableMatchStore';
 
 export function stampRollsOnNewEvents(
   capture: RollCapture,

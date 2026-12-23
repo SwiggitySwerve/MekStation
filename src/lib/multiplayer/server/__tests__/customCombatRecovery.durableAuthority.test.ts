@@ -14,6 +14,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   getSQLiteService,
@@ -33,8 +35,6 @@ import {
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';

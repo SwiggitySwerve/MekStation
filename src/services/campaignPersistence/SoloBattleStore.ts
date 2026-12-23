@@ -8,6 +8,7 @@ import type Database from 'better-sqlite3';
 import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattle';
 import type { IGameEvent } from '@/types/gameplay';
 
+import { encounterSessionEvidenceError } from '@/services/encounter/EncounterLifecycle';
 import {
   EncounterStatus,
   type IEncounter,
@@ -15,7 +16,6 @@ import {
 } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
-import { encounterSessionEvidenceError } from '../encounter/EncounterLifecycle';
 import { assignedCampaignIds } from '../forces/ForceAssignmentCampaigns';
 import { hasSoloBinding, hasSoloRegistry } from './SoloCampaignStore';
 import { installSoloReceipts } from './SoloSettlementStore';

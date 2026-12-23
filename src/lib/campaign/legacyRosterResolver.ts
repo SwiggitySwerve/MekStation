@@ -44,11 +44,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
+import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { ICampaignWithBridgeState } from './processors/scenarioEncounterBridgeProcessor';
-
-import { UNKNOWN_PILOT_REF } from './pilotRefPlaceholder';
 
 const SESSION_UNIT_ID = /^(player|opponent)-\d+-(.+)$/;
 

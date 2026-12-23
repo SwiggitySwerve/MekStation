@@ -1,10 +1,9 @@
 /** Shared fixtures for specs about spectator seats persisted on active matches. */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
-
-import type { IMatchMeta } from '../IMatchStore';
-
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 
 const AT = '2026-01-01T00:00:00.000Z';
 

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import type {
   ArmorAllocationType,
   ArmorData,
   ArmorFacing,
 } from './ArmorDiagram.types';
 
-import { MechLocation } from '../../types/construction/CriticalSlotAllocation';
 import {
   AutoAllocateControl,
   DesktopArmorLayout,

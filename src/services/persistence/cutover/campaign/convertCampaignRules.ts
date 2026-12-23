@@ -30,16 +30,16 @@ import {
 import { ensureRuleReceipts } from '@/services/campaignPersistence/CampaignRuleReceipts';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import {
+  compareBattleBehavior,
+  type ICampaignArchiveIdentity,
+  type RuleComparison,
+} from '@/services/persistence/cutover/campaign/battleBehavior';
+import {
   campaignHouseRulesSchema,
   DEFAULT_HOUSE_RULES_DRAFT,
 } from '@/types/gameplay/HouseRules';
 import { hashState } from '@/utils/events/hashUtils';
 
-import {
-  compareBattleBehavior,
-  type ICampaignArchiveIdentity,
-  type RuleComparison,
-} from './battleBehavior';
 import {
   autoPinCommandId,
   soloUnclaimed,

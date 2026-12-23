@@ -14,14 +14,13 @@
  * registry.
  */
 
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type {
   ICampaignApplicationAck,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import { logger } from '@/utils/logger';
-
-import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 /**
  * A socket whose write reports its own completion, as `ws` does. The

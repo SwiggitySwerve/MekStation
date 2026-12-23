@@ -14,6 +14,7 @@ import type {
   IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
 
+import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 import {
   decodeTokenFromWire,
@@ -21,7 +22,6 @@ import {
 } from '@/types/multiplayer/Player';
 
 import { canonicalTokenPayload, verifyPlayerToken } from '../auth';
-import { derivePlayerId } from '../playerIdFromPublicKey';
 
 function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');

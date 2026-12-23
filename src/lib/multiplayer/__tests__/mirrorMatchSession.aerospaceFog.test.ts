@@ -1,3 +1,4 @@
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 /**
  * Exercise the projection beneath fog admission and feed its actual JSON
  * frames through the client and replay gate. Private fog reads stay closed.
@@ -24,7 +25,6 @@ import {
 import { buildNativeDamageBatch } from '@/utils/gameplay/nativeAttackHitEvents';
 
 import { buildMirrorSessionGated } from '../mirrorMatchSession';
-import { filterEventForPlayer } from '../server/fogOfWar';
 import { projectEventForViewerClass } from '../server/projection/ViewerFrameProjector';
 import { openReadyClient } from './clientDeliveryFixture';
 

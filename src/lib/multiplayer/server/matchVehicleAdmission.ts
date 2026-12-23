@@ -1,3 +1,5 @@
+import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -7,8 +9,6 @@ import { readServerCustomCombatDefinition } from '@/services/units/serverCustomC
 import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-
-import type { IMatchUnitBootstrapEntry } from './IMatchStore';
 
 /**
  * Throws `UnsupportedBattleUnitError` for a vehicle no battle can use, so the

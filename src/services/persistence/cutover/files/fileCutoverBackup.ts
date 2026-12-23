@@ -12,7 +12,6 @@
 
 import path from 'node:path';
 
-import type { IInventoriedFile } from './fileCutoverInventory';
 import type {
   FileCutoverResult,
   IFileBackupReceipt,
@@ -20,7 +19,14 @@ import type {
   IFileCutoverFailure,
   IFileInventory,
   IFileRecordRequest,
-} from './fileCutoverTypes';
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
+
+import {
+  FileCutoverFailureCode,
+  FileRecordKind,
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
+
+import type { IInventoriedFile } from './fileCutoverInventory';
 
 import {
   inventoryFiles,
@@ -31,7 +37,6 @@ import {
 } from './fileCutoverInventory';
 import { checkRoot, probeFile, writeNewFile } from './fileCutoverIo';
 import { rootsOverlap } from './fileCutoverPaths';
-import { FileCutoverFailureCode, FileRecordKind } from './fileCutoverTypes';
 
 export const BACKUP_RECEIPT_NAME = 'file-cutover-receipt.json';
 export const BACKUP_FILES_DIR = 'files';

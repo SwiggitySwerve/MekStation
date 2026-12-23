@@ -4,6 +4,7 @@ import { createMocks } from 'node-mocks-http';
 import { randomUUID } from 'node:crypto';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameUnit } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay';
@@ -15,6 +16,23 @@ import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { createSealedChoiceReveal } from '@/lib/gameplay/sealedChoices';
 import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
 import { readUnitOwners } from '@/lib/multiplayer/coopUnitControl';
+import {
+  AuthorizedViewerResolver,
+  mintVerifiedPrincipal,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  MATCH_WIRE_PUBLICATION_BOUNDARY,
+  createMatchWireSealedChoiceAudienceContext,
+} from '@/lib/multiplayer/server/projection';
+import { sealedDeclarationsRevealedBy } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import {
+  handleGraceTimeout,
+  type IServerMatchHostReconnectContext,
+} from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -37,32 +55,13 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
-import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
-
-import {
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-} from '../authorization/AuthorizedViewer';
-import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
-import {
-  MATCH_WIRE_PUBLICATION_BOUNDARY,
-  createMatchWireSealedChoiceAudienceContext,
-} from '../projection';
-import { sealedDeclarationsRevealedBy } from '../projection/MatchWireSealedChoices';
-import { PendingPeerTracker } from '../reconnection/PendingPeerTracker';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import {
   handleLobbyIntent,
   type IServerMatchHostLobbyContext,
 } from '../ServerMatchHostLobbyIntents';
-import {
-  handleGraceTimeout,
-  type IServerMatchHostReconnectContext,
-} from '../ServerMatchHostReconnectLifecycle';
-import { sideOfPlayer } from '../sideAssignments';
 import { fixtureIdentity } from './coopMissionCreate.fixture';
 import {
   MissionReplySchema,

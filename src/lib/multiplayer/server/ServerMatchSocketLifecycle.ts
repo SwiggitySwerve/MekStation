@@ -33,6 +33,8 @@
  * dispatchers) without owning the wire-level bookkeeping itself.
  */
 
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
@@ -40,7 +42,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
-import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 /**
  * Per-socket bookkeeping kept in a side-Map. We don't subclass the

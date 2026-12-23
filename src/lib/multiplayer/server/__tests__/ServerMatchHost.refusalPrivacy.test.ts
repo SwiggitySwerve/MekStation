@@ -5,6 +5,18 @@ import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  AuthorizedViewerError,
+  AuthorizedViewerResolver,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import * as authorization from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { INTENT_REFUSAL_REASONS } from '@/lib/multiplayer/server/intentRefusal';
+import * as journalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
+import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
+import * as contexts from '@/lib/multiplayer/server/ServerMatchHostContexts';
+import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -22,26 +34,14 @@ import type {
   IServerMatchHostIntentContext,
 } from '../ServerMatchHostIntent';
 
-import {
-  AuthorizedViewerError,
-  AuthorizedViewerResolver,
-} from '../authorization/AuthorizedViewer';
-import * as authorization from '../authorization/HumanActionAuthorizationGate';
-import { MembershipSourceUnavailableError } from '../authorization/MatchSeatMembershipSource';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { INTENT_REFUSAL_REASONS } from '../intentRefusal';
-import * as journalAuthority from '../matchJournalAuthority';
-import { AcceptedIntentTracker } from '../reconnection/AcceptedIntentTracker';
-import { IntentRateLimiter } from '../reconnection/IntentRateLimiter';
 import { ServerMatchHost } from '../ServerMatchHost';
-import * as contexts from '../ServerMatchHostContexts';
 import * as decisions from '../ServerMatchHostDecision';
-import * as engine from '../ServerMatchHostEngineDispatch';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostContexts', () => {
   const actual = jest.requireActual<
-    typeof import('../ServerMatchHostContexts')
+    typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
   >('../ServerMatchHostContexts');
   return {
     ...actual,
@@ -57,7 +57,7 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
 });
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
-    typeof import('../ServerMatchHostEngineDispatch')
+    typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
   >('../ServerMatchHostEngineDispatch');
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
@@ -65,7 +65,7 @@ jest.mock(
   '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate',
   () => {
     const actual = jest.requireActual<
-      typeof import('../authorization/HumanActionAuthorizationGate')
+      typeof import('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate')
     >('../authorization/HumanActionAuthorizationGate');
     return {
       ...actual,
@@ -184,9 +184,9 @@ function envelope(playerId = 'p1'): IIntent {
   };
 }
 function overrideContext(patch: Partial<IServerMatchHostIntentContext>) {
-  const build = jest.requireActual<typeof import('../ServerMatchHostContexts')>(
-    '../ServerMatchHostContexts',
-  ).buildIntentContext;
+  const build = jest.requireActual<
+    typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
+  >('../ServerMatchHostContexts').buildIntentContext;
   jest
     .spyOn(contexts, 'buildIntentContext')
     .mockImplementation((host) => ({ ...build(host), ...patch }));
@@ -577,7 +577,7 @@ const cases: Case[] = [
     prepare: (_, i) => {
       i.intent = { kind: 'ForfeitMatch' };
       const build = jest.requireActual<
-        typeof import('../ServerMatchHostContexts')
+        typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
       >('../ServerMatchHostContexts').buildLobbyContext;
       jest.spyOn(contexts, 'buildLobbyContext').mockImplementation((host) => {
         jest.spyOn(host.session, 'concede').mockImplementation(() => {
@@ -603,23 +603,23 @@ describe('hosted refusal privacy with two players and a spectator', () => {
     jest
       .mocked(contexts.buildIntentContext)
       .mockImplementation(
-        jest.requireActual<typeof import('../ServerMatchHostContexts')>(
-          '../ServerMatchHostContexts',
-        ).buildIntentContext,
+        jest.requireActual<
+          typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
+        >('../ServerMatchHostContexts').buildIntentContext,
       );
     jest
       .mocked(contexts.buildLobbyContext)
       .mockImplementation(
-        jest.requireActual<typeof import('../ServerMatchHostContexts')>(
-          '../ServerMatchHostContexts',
-        ).buildLobbyContext,
+        jest.requireActual<
+          typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
+        >('../ServerMatchHostContexts').buildLobbyContext,
       );
     jest
       .mocked(engine.dispatchToEngine)
       .mockImplementation(
-        jest.requireActual<typeof import('../ServerMatchHostEngineDispatch')>(
-          '../ServerMatchHostEngineDispatch',
-        ).dispatchToEngine,
+        jest.requireActual<
+          typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
+        >('../ServerMatchHostEngineDispatch').dispatchToEngine,
       );
     jest
       .mocked(decisions.decideCommandBatch)
@@ -632,7 +632,7 @@ describe('hosted refusal privacy with two players and a spectator', () => {
       .mocked(authorization.authorizeHumanAction)
       .mockImplementation(
         jest.requireActual<
-          typeof import('../authorization/HumanActionAuthorizationGate')
+          typeof import('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate')
         >('../authorization/HumanActionAuthorizationGate').authorizeHumanAction,
       );
 

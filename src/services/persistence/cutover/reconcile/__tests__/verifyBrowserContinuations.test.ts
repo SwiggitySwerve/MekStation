@@ -32,6 +32,22 @@ import {
 } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
+  captureBrowserStores,
+  type IBrowserStoreSnapshot,
+} from '@/services/persistence/cutover/browser';
+/**
+ * Phase 5 browser resume proof: active local match logs in a trusted
+ * snapshot copy are checked through the gated history reader, the cold
+ * recovery hydrator, the recorded seed and dice, and unit rehydration from
+ * the installed catalog only. Battles are real engine sessions built from
+ * the on-disk catalog; the snapshot is written by the live match-log owner
+ * into a fake-indexeddb factory and captured by the browser rehearsal.
+ *
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
+ * @spec openspec/specs/campaign-persistence/spec.md
+ */
+import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
+import {
   resetSQLiteService,
   SQLiteService,
 } from '@/services/persistence/SQLiteService';
@@ -45,22 +61,6 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import { verifyBrowserContinuations } from '..';
-import {
-  captureBrowserStores,
-  type IBrowserStoreSnapshot,
-} from '../../browser';
-/**
- * Phase 5 browser resume proof: active local match logs in a trusted
- * snapshot copy are checked through the gated history reader, the cold
- * recovery hydrator, the recorded seed and dice, and unit rehydration from
- * the installed catalog only. Battles are real engine sessions built from
- * the on-disk catalog; the snapshot is written by the live match-log owner
- * into a fake-indexeddb factory and captured by the browser rehearsal.
- *
- * @spec src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
- */
-import { memoryStorage } from '../../browser/__tests__/memoryStorage';
 
 /** Every value the proof hashes, recorded on its way to the real encoder. */
 const mockHashed: unknown[] = [];

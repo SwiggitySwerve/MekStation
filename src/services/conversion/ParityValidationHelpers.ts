@@ -1,8 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import {
+  DiscrepancyCategory,
+  IDiscrepancy,
+} from '@/services/conversion/types/ParityValidation';
+
 import { compareCriticalSlots } from './ParityValidationCriticalSlots';
-import { DiscrepancyCategory, IDiscrepancy } from './types/ParityValidation';
 
 const ARMOR_FIELDS = [
   'LA armor',

@@ -8,18 +8,14 @@
  * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
-  defaultSeats,
-  isPlayingSeat,
-  playingSeatCount,
-  SPECTATOR_SIDE,
-} from '@/types/multiplayer/Lobby';
-
-import type { IMatchMeta } from '../IMatchStore';
-
-import { canLaunch, occupySeat, setReady } from '../lobby/lobbyStateMachine';
+  canLaunch,
+  occupySeat,
+  setReady,
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import {
   addSpectatorSeat,
   findSpectatorSeat,
@@ -31,7 +27,13 @@ import {
   removeSpectatorSeat,
   spectatorSeats,
   SpectatorSeatError,
-} from '../lobby/spectatorSeats';
+} from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  defaultSeats,
+  isPlayingSeat,
+  playingSeatCount,
+  SPECTATOR_SIDE,
+} from '@/types/multiplayer/Lobby';
 
 const ALICE: IPlayerRef = { playerId: 'pid_alice', displayName: 'Alice' };
 const BOB: IPlayerRef = { playerId: 'pid_bob', displayName: 'Bob' };

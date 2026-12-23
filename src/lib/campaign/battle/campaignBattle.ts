@@ -22,6 +22,17 @@ import type {
 } from '@/types/gameplay';
 
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import {
+  type CampaignAction,
+  CampaignActionRefused,
+  campaignIntent,
+  parseCampaignAction,
+} from '@/lib/campaign/battle/campaignAction';
+import {
+  readCampaignBattleRecord,
+  saveCampaignBattle,
+  type ICampaignBattleSave,
+} from '@/lib/campaign/battle/campaignBattleRecord';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
@@ -45,22 +56,10 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import {
-  type CampaignAction,
-  CampaignActionRefused,
-  campaignIntent,
-  parseCampaignAction,
-} from './campaignAction';
-import {
-  readCampaignBattleRecord,
-  saveCampaignBattle,
-  type ICampaignBattleSave,
-} from './campaignBattleRecord';
-
 export {
   saveCampaignBattle,
   type ICampaignBattleSave,
-} from './campaignBattleRecord';
+} from '@/lib/campaign/battle/campaignBattleRecord';
 
 export interface ICampaignDeployment {
   readonly playerAdapted: readonly IAdaptedUnit[];
@@ -203,7 +202,7 @@ export function createCampaignBattle(
   };
 }
 
-export { CampaignActionRefused } from './campaignAction';
+export { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 
 export function resolveCampaignAction(
   battle: ICampaignBattle,

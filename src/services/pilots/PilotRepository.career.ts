@@ -2,11 +2,12 @@ import { v4 as uuidv4 } from 'uuid';
 
 import type { IKillRecord, IMissionRecord, IPilot } from '@/types/pilot';
 
-import { getSQLiteService } from '../persistence/SQLiteService';
 import {
   PilotErrorCode,
   type IPilotOperationResult,
-} from './PilotRepository.types';
+} from '@/services/pilots/PilotRepository.types';
+
+import { getSQLiteService } from '../persistence/SQLiteService';
 
 export function recordKill(
   pilotId: string,

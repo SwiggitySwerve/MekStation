@@ -1,5 +1,6 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IJournalAuthorityPrivacyGateWiring } from '@/lib/multiplayer/server/journalAuthorityAdmission';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -11,13 +12,14 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { parseBootstrapEnvironmentalConditions } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import {
+  RollCapture,
+  SeededDiceRoller,
+} from '@/lib/multiplayer/server/RollCapture';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import type { IJournalAuthorityPrivacyGateWiring } from './journalAuthorityAdmission';
-
 import { CryptoDiceRoller, type IServerDiceRoller } from './CryptoDiceRoller';
-import { parseBootstrapEnvironmentalConditions } from './matchHostBootstrapSeeds';
-import { RollCapture, SeededDiceRoller } from './RollCapture';
 
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;

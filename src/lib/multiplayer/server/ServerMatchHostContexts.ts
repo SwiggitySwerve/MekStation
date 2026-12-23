@@ -17,6 +17,13 @@
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/CommandRejectionAudit';
+import type {
+  IJournalAuthorityHostHandle,
+  IServerMatchHostIntentContext,
+} from '@/lib/multiplayer/server/ServerMatchHostIntent';
+import type { IServerMatchHostLobbyContext } from '@/lib/multiplayer/server/ServerMatchHostLobbyIntents';
+import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
@@ -26,7 +33,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { AuthorizedViewerResolver } from './authorization/AuthorizedViewer';
 import type { IMatchStore } from './IMatchStore';
 import type { MatchRollbackBlockedReason } from './matchRollbackReaderSelection';
@@ -36,14 +42,8 @@ import type { IntentRateLimiter } from './reconnection/IntentRateLimiter';
 import type { PendingPeerTracker } from './reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
 import type { IPublishNetworkedCommandResultContext } from './ServerMatchHostCommandResults';
-import type {
-  IJournalAuthorityHostHandle,
-  IServerMatchHostIntentContext,
-} from './ServerMatchHostIntent';
-import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
 import type { IServerMatchHostReconnectContext } from './ServerMatchHostReconnectLifecycle';
 import type { IServerMatchHostReplayContext } from './ServerMatchHostReplay';
-import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 /**
  * The slice of `ServerMatchHost` the context builders need. The host

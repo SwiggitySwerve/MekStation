@@ -24,8 +24,12 @@ import {
   type ISqliteRestoreResult,
   type ISqliteStagingResult,
   type ISqliteVerificationScope,
-} from './sqliteCopy.types';
-import { SqliteCopyError, SqliteCopyErrorCode } from './sqliteCopyErrors';
+} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
+import {
+  SqliteCopyError,
+  SqliteCopyErrorCode,
+} from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+
 import {
   assertEmptyOrMissing,
   copyDurable,

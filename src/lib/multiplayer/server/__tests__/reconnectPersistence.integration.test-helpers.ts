@@ -56,6 +56,7 @@ if (typeof globalThis.structuredClone === 'undefined') {
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { AUTHORITY_ONLY_EVENT_FIELDS } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -74,7 +75,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { AUTHORITY_ONLY_EVENT_FIELDS } from '../projection/ViewerFrameProjector';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 interface IRecordedSend {

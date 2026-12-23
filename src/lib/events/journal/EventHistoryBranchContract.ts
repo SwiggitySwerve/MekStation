@@ -28,9 +28,8 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { sha256Sync } from '@/utils/events/hashUtils';
-
-import { canonicalizeJsonV1 } from './EventJournalCanonicalizer';
 
 /**
  * The genesis digest a root branch carries: the canonicalizer's digest of

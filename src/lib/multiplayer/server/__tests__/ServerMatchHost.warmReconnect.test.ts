@@ -31,13 +31,13 @@
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
 import { readReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
 import type { ServerMatchHost } from '../ServerMatchHost';
 
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { counts } from './recoveryDuel.test-helpers';
 import {

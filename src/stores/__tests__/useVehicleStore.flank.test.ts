@@ -1,5 +1,6 @@
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -18,7 +19,6 @@ import {
 } from '@/utils/construction/vehicle/vehicleBVMovement';
 
 import { createVehicleStore } from '../useVehicleStore';
-import { createDefaultVehicleState } from '../vehicleState';
 import {
   clearAllVehicleStores,
   duplicateVehicle,

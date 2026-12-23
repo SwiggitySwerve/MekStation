@@ -7,7 +7,7 @@
 import {
   buildPauseSnapshot,
   pauseRefusalReason,
-} from '../ServerMatchHostReconnectLifecycle';
+} from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
 
 const pending = [
   { playerId: 'guest', slotId: 'bravo-1', expiresAt: 61_000 },

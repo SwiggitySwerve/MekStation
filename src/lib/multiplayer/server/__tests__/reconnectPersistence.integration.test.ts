@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
 

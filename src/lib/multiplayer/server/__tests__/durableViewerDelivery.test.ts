@@ -16,6 +16,16 @@ import type { IAdaptedUnit } from '@/engine/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
+import {
+  hasViewerDeliveryStore,
+  type IMatchMeta,
+  type IViewerDeliveryRecord,
+} from '@/lib/multiplayer/server/IMatchStore';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  MAX_VIEWER_UNACKED,
+  ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -29,18 +39,8 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import {
-  hasViewerDeliveryStore,
-  type IMatchMeta,
-  type IViewerDeliveryRecord,
-} from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { recoverActiveMatches } from '../MatchRecovery';
-import {
-  MAX_VIEWER_UNACKED,
-  ViewerDeliveryCursors,
-} from '../projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 function adapted(

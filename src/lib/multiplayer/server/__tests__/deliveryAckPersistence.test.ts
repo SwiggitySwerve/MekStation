@@ -16,8 +16,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { hasViewerDeliveryAcknowledgementStore } from '@/lib/multiplayer/server/IMatchStore';
+
 import { DurableMatchStore } from '../DurableMatchStore';
-import { hasViewerDeliveryAcknowledgementStore } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 const MATCH_ID = 'm-ack';

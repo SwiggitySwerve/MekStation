@@ -14,18 +14,10 @@ import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_STORES,
 } from '@/lib/p2p/matchLogStorageSchema';
-import * as sqliteService from '@/services/persistence/SQLiteService';
-
-import {
-  DeliveryIssueCode as Code,
-  DeliveryIssueSeverity as Severity,
-  type ICopiedDeliveryVerification,
-  verifyCopiedDelivery,
-} from '..';
 import {
   captureBrowserStores,
   type IBrowserStoreSnapshot,
-} from '../../browser';
+} from '@/services/persistence/cutover/browser';
 /**
  * Read-only delivery proof over offline copies: hosted publication outbox
  * and command receipts, terminal outcomes against the campaign inbox and
@@ -36,7 +28,15 @@ import {
  * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-replication/spec.md
  */
-import { memoryStorage } from '../../browser/__tests__/memoryStorage';
+import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
+import * as sqliteService from '@/services/persistence/SQLiteService';
+
+import {
+  DeliveryIssueCode as Code,
+  DeliveryIssueSeverity as Severity,
+  type ICopiedDeliveryVerification,
+  verifyCopiedDelivery,
+} from '..';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 import {
   AT,

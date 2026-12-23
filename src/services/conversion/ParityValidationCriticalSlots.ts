@@ -1,4 +1,7 @@
-import { DiscrepancyCategory, IDiscrepancy } from './types/ParityValidation';
+import {
+  DiscrepancyCategory,
+  IDiscrepancy,
+} from '@/services/conversion/types/ParityValidation';
 
 const LOCATION_HEADERS: Record<string, string> = {
   'Left Arm:': 'LEFT_ARM',

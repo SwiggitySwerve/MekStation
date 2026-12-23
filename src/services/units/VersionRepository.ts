@@ -12,24 +12,24 @@ import type Database from 'better-sqlite3';
 import { v4 as uuidv4 } from 'uuid';
 
 import {
-  IVersionRecord,
-  IVersionMetadata,
-  IUnitOperationResult,
-  UnitErrorCode,
-} from '@/types/persistence/UnitPersistence';
-
-import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import { getSQLiteService } from '../persistence/SQLiteService';
+} from '@/services/core/createSingleton';
 import {
   DEFAULT_CUSTOM_UNIT_METADATA,
   hasCompleteCustomUnitMetadata,
   isUnitDataRecord,
   projectCustomUnitMetadata,
   resolveRevertFallbackMetadata,
-} from './customUnitMetadata';
+} from '@/services/units/customUnitMetadata';
+import {
+  IVersionRecord,
+  IVersionMetadata,
+  IUnitOperationResult,
+  UnitErrorCode,
+} from '@/types/persistence/UnitPersistence';
+
+import { getSQLiteService } from '../persistence/SQLiteService';
 import {
   getUnitRepository,
   malformedStoredUnitDataResult,

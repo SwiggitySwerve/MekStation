@@ -4,25 +4,32 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 
 import type {
+  IDerivedBaseFields,
+  IFileSummary,
+} from '@/replay-library/backfill-scan.types';
+import type {
+  IReplayManifestEntry,
+  ISwarmReplayManifestEntry,
+} from '@/replay-library/types';
+import type {
   GameEventType,
   IGameEndedPayload,
   IGameEvent,
 } from '@/types/gameplay';
-
-import { GameSide, ReplaySource } from '@/types/gameplay';
-import { logger } from '@/utils/logger';
-
-import type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
-import type { IReplayManifestEntry, ISwarmReplayManifestEntry } from './types';
 
 import {
   buildEncounterEntry,
   buildPlaceholderEntry,
   buildQuickEntry,
   buildSwarmEntry,
-} from './backfill-scan.builders';
-import { replayTurnCount, replayBvTotal } from './eventMetadata';
-export type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
+} from '@/replay-library/backfill-scan.builders';
+import { replayTurnCount, replayBvTotal } from '@/replay-library/eventMetadata';
+import { GameSide, ReplaySource } from '@/types/gameplay';
+import { logger } from '@/utils/logger';
+export type {
+  IDerivedBaseFields,
+  IFileSummary,
+} from '@/replay-library/backfill-scan.types';
 export interface IScanReplayDirectoryOptions {
   readonly cwd?: string;
 }

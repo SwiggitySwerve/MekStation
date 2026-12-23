@@ -7,6 +7,14 @@
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
+import { matchReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
+import { acceptContract } from '@/lib/campaign/contractMarket';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '@/lib/campaign/persistence/serializeCampaign';
 import { readSoloBattle } from '@/services/campaignPersistence/SoloBattleStore';
 import {
   readSoloOperation,
@@ -30,21 +38,14 @@ import {
   soloDatabase,
   assertSoloOperationHead,
 } from '../authority/soloAuthority';
-import { SoloOperationConflict } from '../authority/soloOperationConflict';
 import { saveSoloProgress } from '../authority/soloProgress';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
-import { acceptContract } from '../contractMarket';
-import {
-  deserializeCampaignBody,
-  serializeCampaign,
-} from '../persistence/serializeCampaign';
 import { materializeSoloDeployment } from './materializeSoloDeployment';
-import { SoloDeploymentCapacityError } from './soloDeploymentCapacity';
 import { previewSoloEncounter, previewSoloDeployment } from './soloEncounter';
-import { matchReviewedLaunch } from './soloReviewedLaunch';
-export { matchReviewedLaunch } from './soloReviewedLaunch';
+export { matchReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 export { launchSoloOperation } from './soloEncounter';
-import { soloContracts } from './soloOffers';
+import { soloContracts } from '@/lib/campaign/battle/soloOffers';
+
 import { withdrawSoloStaging } from './soloOperationWithdrawal';
 
 function acceptSoloOffer(

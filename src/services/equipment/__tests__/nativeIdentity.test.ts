@@ -25,7 +25,7 @@ import { getEquipmentLookupService } from '../EquipmentLookupService';
 import { EquipmentNameMapper } from '../EquipmentNameMapper';
 import { getEquipmentRegistry } from '../EquipmentRegistry';
 
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
       readFileSync(

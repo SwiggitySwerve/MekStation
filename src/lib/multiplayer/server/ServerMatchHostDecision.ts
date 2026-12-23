@@ -25,6 +25,11 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import {
+  RollCapture,
+  SeededDiceRoller,
+} from '@/lib/multiplayer/server/RollCapture';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -33,8 +38,6 @@ import {
 } from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
-import { RollCapture, SeededDiceRoller } from './RollCapture';
-import { dispatchToEngine } from './ServerMatchHostEngineDispatch';
 import { stampRollsOnNewEvents } from './ServerMatchHostEvents';
 
 export interface IDecideCommandBatchDeps {

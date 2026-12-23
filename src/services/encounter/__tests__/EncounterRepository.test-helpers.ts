@@ -9,6 +9,11 @@ import fs from 'fs';
 import path from 'path';
 
 import {
+  EncounterRepository,
+  getEncounterRepository,
+  EncounterErrorCode,
+} from '@/services/encounter/EncounterRepository';
+import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
@@ -21,12 +26,6 @@ import {
   IVictoryCondition,
   IOpForConfig,
 } from '@/types/encounter';
-
-import {
-  EncounterRepository,
-  getEncounterRepository,
-  EncounterErrorCode,
-} from '../EncounterRepository';
 
 // Test database path
 const TEST_DB_PATH = './data/test-encounter-repository.db';

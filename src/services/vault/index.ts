@@ -5,11 +5,11 @@
  */
 
 // Phase 1: Identity & Bundle Services
-export * from './IdentityService';
+export * from '@/services/vault/IdentityService';
 export * from './IdentityRepository';
-export * from './BundleService';
-export * from './ExportService';
-export * from './ImportService';
+export * from '@/services/vault/BundleService';
+export * from '@/services/vault/ExportService';
+export * from '@/services/vault/ImportService';
 
 // Phase 2: Permission & Share Link Services
 export * from './PermissionRepository';
@@ -24,7 +24,7 @@ export * from './VaultFolderRepository';
 export * from './VaultService';
 export * from './ChangeLogRepository';
 export * from './SyncEngine';
-export * from './P2PTransport';
+export * from '@/services/vault/P2PTransport';
 
 // Phase 4: Version History
 export * from './VersionHistoryRepository';

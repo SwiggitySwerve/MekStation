@@ -16,7 +16,8 @@ import {
   type IBrowserInventory,
   type IBrowserInventoryItem,
   type IBrowserStoreSnapshot,
-} from '../browser';
+} from '@/services/persistence/cutover/browser';
+
 import {
   analyzeEventHistory,
   type IEventHistoryAnalysis,

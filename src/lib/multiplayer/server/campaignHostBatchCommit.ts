@@ -32,6 +32,8 @@ import type {
   ICampaignAppendRefusal,
   ICampaignCommandBatchInput,
 } from '@/lib/campaign/sync/ICampaignEventStore';
+import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
+import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type {
   CampaignIntentResult,
   ICampaignAuthoritativeState,
@@ -44,12 +46,8 @@ import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { CampaignProjectionDivergenceError } from '@/lib/campaign/sync/ICampaignEventStore';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
+import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';
-
-import type { ICampaignIntentCommandIdentity } from './campaignIntentIdentity';
-import type { UnsequencedCampaignEvent } from './CampaignMatchHostIntent';
-
-import { CampaignIntentIdentityConflictError } from './campaignIntentIdentity';
 
 /**
  * The host state this commit reads and moves, passed explicitly.

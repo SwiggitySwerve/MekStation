@@ -20,6 +20,13 @@
 import type Database from 'better-sqlite3';
 
 import {
+  CampaignGrantError,
+  type ICampaignGrant,
+  type ICampaignGrantStore,
+  type IIssueCampaignGrant,
+} from '@/lib/campaign/grants/ICampaignGrantStore';
+
+import {
   assertIssueGrantInput,
   canonicalizeGrantScopes,
   generateOpaqueGrantId,
@@ -31,12 +38,6 @@ import {
   MAX_GRANT_ID_ATTEMPTS,
   type ICampaignGrantRow,
 } from './campaignGrantGuards';
-import {
-  CampaignGrantError,
-  type ICampaignGrant,
-  type ICampaignGrantStore,
-  type IIssueCampaignGrant,
-} from './ICampaignGrantStore';
 
 const ROW_COLUMNS = `grant_id, campaign_id, participant_id, issuer_public_key, scopes, issued_at, expires_at, revoked_at, created_at`;
 

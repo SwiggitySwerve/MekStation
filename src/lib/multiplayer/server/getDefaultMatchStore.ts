@@ -23,7 +23,7 @@
  * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
  */
 
-import type { IMatchStore } from './IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DurableMatchStore } from './DurableMatchStore';
 import { InMemoryMatchStore } from './InMemoryMatchStore';

@@ -16,11 +16,11 @@ import { createHash } from 'node:crypto';
 import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
 import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
-import { encounterTransitionError } from './EncounterLifecycle';
 import { writeEncounterStatus } from './encounterStatusWrite';
 import {
   HOSTED_ENCOUNTER_LINKS_TABLE,

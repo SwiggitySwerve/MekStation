@@ -7,6 +7,7 @@
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -17,7 +18,6 @@ import {
   untreatedAdvanced,
   rollD100,
 } from '../advancedMedical';
-import { MedicalSystem } from '../medicalTypes';
 
 // Roster entry factory — minimal required fields, null pilot (NPC path)
 function createMockRosterEntry(

@@ -11,13 +11,12 @@
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
+import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-import type { ICampaignBattle } from './campaignBattle';
 
 import { campaignActivation } from './campaignAction';
 

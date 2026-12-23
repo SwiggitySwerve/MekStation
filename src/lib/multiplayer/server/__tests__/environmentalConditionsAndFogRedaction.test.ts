@@ -19,6 +19,7 @@
  */
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type {
   IGameCreatedPayload,
@@ -32,6 +33,17 @@ import {
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {
+  AuthorizedViewerResolver,
+  mintVerifiedPrincipal,
+  type IMembershipRecord,
+  type IMembershipSource,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import {
+  filterEventForPlayer,
+  filterEventForSpectator,
+} from '@/lib/multiplayer/server/fogOfWar';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
   GameEventType,
   GamePhase,
   GameSide,
@@ -40,17 +52,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-import type { IMatchMeta } from '../IMatchStore';
-
-import {
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-  type IMembershipRecord,
-  type IMembershipSource,
-} from '../authorization/AuthorizedViewer';
 import { DurableMatchStore } from '../DurableMatchStore';
-import { filterEventForPlayer, filterEventForSpectator } from '../fogOfWar';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { fogMatchHistoryProjection } from '../projection/FogAwareMatchProjection';

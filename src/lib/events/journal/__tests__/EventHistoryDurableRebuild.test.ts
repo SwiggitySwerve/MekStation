@@ -3,14 +3,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IEventHistoryBranch } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import type { IEventHistoryBranch } from '../EventHistoryBranchContract';
-
-import { _branchCreationSeamForTests } from '../EventHistoryBranchContract';
 import { readDurableStreamRebuild } from '../EventHistoryDurableRebuild';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 

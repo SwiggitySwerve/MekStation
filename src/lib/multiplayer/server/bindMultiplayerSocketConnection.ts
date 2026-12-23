@@ -1,3 +1,4 @@
+import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
   ClientMessageSchema,
   HEARTBEAT_TIMEOUT_MS,
@@ -11,7 +12,6 @@ import {
 import type { ServerMatchHost } from './ServerMatchHost';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
-import { intentRefusalMessage } from './intentRefusal';
 import {
   getMatchHostRegistry,
   type MatchHostRegistry,

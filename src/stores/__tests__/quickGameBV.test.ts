@@ -1,5 +1,6 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
+import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { createQuickGameUnit } from '@/types/quickgame';
 import { calculateAdjustedBV } from '@/utils/construction/battleValuePilot';
 
@@ -7,7 +8,6 @@ import {
   applyQuickGameUnitSkills,
   createQuickGameUnitRecord,
 } from '../quickGameBV';
-import { useQuickGameStore } from '../useQuickGameStore';
 
 const atlasRequest: IQuickGameUnitRequest = {
   sourceUnitId: 'atlas-as7-d',

@@ -20,6 +20,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -32,7 +33,6 @@ import type {
   IBranchHistoryReader,
 } from '../AuthorityRecoveryPort';
 
-import { canonicalizeJsonV1 } from '../../journal/EventJournalCanonicalizer';
 import {
   AUTHORITY_HISTORY_START,
   AuthorityRecoveryBlockedError,

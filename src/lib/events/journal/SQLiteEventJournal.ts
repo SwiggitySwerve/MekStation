@@ -1,7 +1,8 @@
 /** @spec openspec/specs/event-store/spec.md */
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import * as Schemas from './EventJournalSchemas';
+import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
+
 import { scanSQLiteStreamPage } from './SQLiteEventJournalHydration';
 import {
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,

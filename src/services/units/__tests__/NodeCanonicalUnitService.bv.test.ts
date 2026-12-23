@@ -16,12 +16,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import type { RawUnitIndexEntry } from '../unitIndexMapper';
-
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../../../');
 

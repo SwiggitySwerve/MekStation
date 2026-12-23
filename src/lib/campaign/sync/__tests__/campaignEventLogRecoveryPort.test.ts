@@ -35,6 +35,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import {
   AuthorityRecoveryBlockedError,
   BranchCheckpointCache,
@@ -48,7 +49,6 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import { replayCampaignEvents } from '../applyCampaignEvent';
 import { CampaignEventLog } from '../campaignEventLog';
 import { InMemoryCampaignEventStore } from '../InMemoryCampaignEventStore';
 

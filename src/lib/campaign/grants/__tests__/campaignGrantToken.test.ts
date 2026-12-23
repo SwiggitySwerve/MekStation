@@ -14,18 +14,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
-
 import type {
   ICampaignGrant,
   ICampaignGrantReadStore,
   ICampaignGrantSigner,
   ICampaignGrantToken,
-} from '../ICampaignGrantStore';
+} from '@/lib/campaign/grants/ICampaignGrantStore';
+
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 
 import {
   canonicalizeGrantScopes,

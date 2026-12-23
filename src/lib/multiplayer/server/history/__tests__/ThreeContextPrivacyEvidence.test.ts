@@ -49,14 +49,13 @@ import {
   isHumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
+import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import { ViewerHistoryService } from '../ViewerHistoryService';
 
 const CREATED_AT = '2026-08-22T06:00:00.000Z';
 const RECORDED_AT = '2026-08-22T05:30:00.000Z';

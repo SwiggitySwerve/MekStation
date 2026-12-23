@@ -34,6 +34,14 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  getProcessShadowMismatchCount,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -49,16 +57,8 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
-} from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
-import { foldMatchSession } from '../MatchSessionProjector';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 

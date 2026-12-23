@@ -17,9 +17,14 @@ import type {
 import {
   createSingleton as createRepositorySingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
+} from '@/services/core/createSingleton';
+import { invokeEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
+import {
+  ForceErrorCode,
+  type IForceOperationResult,
+} from '@/services/forces/ForceRepository.types';
+
 import { getSQLiteService } from '../persistence/SQLiteService';
-import { invokeEncounterCascadeHook } from './ForceRepository.cascade';
 import {
   hydrateForce,
   type CanonicalUnitStatsResolver,
@@ -31,10 +36,6 @@ import {
   updateAssignmentOperation,
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
-import {
-  ForceErrorCode,
-  type IForceOperationResult,
-} from './ForceRepository.types';
 
 // =============================================================================
 // Result Types

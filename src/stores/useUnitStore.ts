@@ -15,4 +15,4 @@ export {
   useUnitStoreApi,
 } from './unit/useUnitStore';
 
-export type { UnitStore } from './unitState';
+export type { UnitStore } from '@/stores/unitState';

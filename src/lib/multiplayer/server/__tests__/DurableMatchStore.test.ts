@@ -19,6 +19,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  RoomCodeCollisionError,
+  MatchNotFoundError,
+  MatchStoreSequenceCollisionError,
+  type IMatchMeta,
+  type IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import {
   CombatEndReason,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
@@ -33,13 +40,6 @@ import {
   DurableMatchStore,
   _setFailAtHeadUpdateForTests,
 } from '../DurableMatchStore';
-import {
-  RoomCodeCollisionError,
-  MatchNotFoundError,
-  MatchStoreSequenceCollisionError,
-  type IMatchMeta,
-  type IMatchStore,
-} from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 function makeMeta(

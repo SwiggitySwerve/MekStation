@@ -58,17 +58,18 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IAffectedArtifact } from './EventHistoryArtifactManifest';
-import type { SQLiteEventHistoryArtifactManifestStore } from './EventHistoryArtifactManifest';
 import type {
   IEventHistoryStreamRef,
   IEventHistoryBranch,
-} from './EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import type { IAffectedArtifact } from './EventHistoryArtifactManifest';
+import type { SQLiteEventHistoryArtifactManifestStore } from './EventHistoryArtifactManifest';
 import type { IHeldCorrectionLease } from './EventHistoryCorrectionLeaseContract';
 import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import type { SQLiteEventHistoryCorrectionLeaseStore } from './SQLiteEventHistoryCorrectionLeaseStore';
-
-import { EventHistoryBranchError } from './EventHistoryBranchContract';
 
 /** The typed refusal the spec names when the generation cannot advance. */
 export const GENERATION_EXHAUSTED = 'generation-exhausted' as const;

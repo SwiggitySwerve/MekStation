@@ -1,10 +1,10 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { IInjury } from '@/types/campaign/Person';
 
-import { MedicalSystem } from '../medicalTypes';
 /* oxlint-disable @typescript-eslint/no-unsafe-assignment */
 import { performSurgery, installProsthetic } from '../surgery';
 

@@ -1,12 +1,11 @@
+import type { PermissionService } from '@/services/vault/PermissionService';
+import type { VaultFolderRepository } from '@/services/vault/VaultFolderRepository';
 import type {
   PermissionLevel,
   ShareableContentType,
   ContentCategory,
   IPermissionGrant,
 } from '@/types/vault';
-
-import type { PermissionService } from './PermissionService';
-import type { VaultFolderRepository } from './VaultFolderRepository';
 
 export async function makePublic(
   permissionService: PermissionService,

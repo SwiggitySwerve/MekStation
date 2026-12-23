@@ -27,7 +27,8 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
-import { replayCampaignEvents } from '../sync/applyCampaignEvent';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+
 import {
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,

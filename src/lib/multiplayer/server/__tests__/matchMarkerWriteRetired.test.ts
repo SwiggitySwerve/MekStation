@@ -34,6 +34,11 @@ import path from 'node:path';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  _setSkipPublishForTests,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
@@ -45,11 +50,6 @@ import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  _setSkipPublishForTests,
-} from '../matchJournalAuthority';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const AT = '2026-09-15T00:00:00.000Z';

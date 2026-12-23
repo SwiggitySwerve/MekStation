@@ -16,7 +16,7 @@
  * @jest-environment jsdom
  */
 
-import { exposeStoresForE2E } from '../e2e/storeExposure';
+import { exposeStoresForE2E } from '@/lib/e2e/storeExposure';
 
 describe('exposeStoresForE2E (PT-004)', () => {
   const originalE2EMode = process.env.NEXT_PUBLIC_E2E_MODE;

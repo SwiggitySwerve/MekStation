@@ -11,17 +11,18 @@ import type {
   CampaignLaunchVerdict,
   CampaignLaunchView,
 } from '@/lib/campaign/sync/campaignPublicAppliedView';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
-
 import type {
   IMatchMeta,
   IMatchStore,
   MatchPreparedCreateResult,
-} from './IMatchStore';
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
@@ -34,7 +35,6 @@ import {
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
-import { samePinnedCustomVersions } from './coopMissionCustomRevision';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {

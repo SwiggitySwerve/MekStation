@@ -11,6 +11,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { planAutoAwards } from '@/lib/campaign/awards/planAutoAwards';
+import { planSoloSettlement } from '@/lib/campaign/battle/planSoloSettlement';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
   closeSoloOperation,
@@ -25,7 +26,6 @@ import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceS
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { campaignOutcome } from './campaignBattle';
-import { planSoloSettlement } from './planSoloSettlement';
 import { readSoloBattleForSettlement } from './soloEncounter';
 import { soloSettlementDesignDigest } from './soloSettlementDesign';
 

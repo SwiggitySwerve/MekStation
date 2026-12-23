@@ -8,6 +8,7 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -27,8 +28,6 @@ import { nowIso, type IServerMessage } from '@/types/multiplayer/Protocol';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';

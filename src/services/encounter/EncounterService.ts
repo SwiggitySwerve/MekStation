@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 
+import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 import type { IGameEvent } from '@/types/gameplay';
 /**
  * Encounter Service
@@ -18,6 +19,20 @@ import {
 } from '@/engine/InteractiveSession.recovery';
 import { EncounterRulesRefused } from '@/lib/campaign/authority/encounterRules';
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import {
+  encounterSessionEvidenceError,
+  normalizeLaunchId,
+  validateContractLaunchLinkage,
+} from '@/services/encounter/EncounterLifecycle';
+import {
+  buildEncounterMeta,
+  buildGameConfigFromEncounter,
+  buildGameUnitsFromEncounter,
+} from '@/services/encounter/encounterToGameSession';
+import {
   IEncounter,
   ICreateEncounterInput,
   IUpdateEncounterInput,
@@ -31,12 +46,6 @@ import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
-import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
 import {
@@ -45,20 +54,10 @@ import {
   type IEncounterWithForces,
 } from './encounterHydration';
 import {
-  encounterSessionEvidenceError,
-  normalizeLaunchId,
-  validateContractLaunchLinkage,
-} from './EncounterLifecycle';
-import {
   getEncounterRepository,
   EncounterRepository,
   IEncounterOperationResult,
 } from './EncounterRepository';
-import {
-  buildEncounterMeta,
-  buildGameConfigFromEncounter,
-  buildGameUnitsFromEncounter,
-} from './encounterToGameSession';
 
 // =============================================================================
 // Launch Options

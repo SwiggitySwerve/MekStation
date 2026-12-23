@@ -7,8 +7,10 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IViewerDeliveryAcknowledgement } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { MAX_VIEWER_UNACKED } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -21,10 +23,7 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IViewerDeliveryAcknowledgement } from '../IMatchStore';
-
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { MAX_VIEWER_UNACKED } from '../projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-viewer-unacked-bound';

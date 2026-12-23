@@ -10,13 +10,16 @@
 import type Database from 'better-sqlite3';
 
 import {
+  type IMatchMeta,
+  type IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { type IMatchMeta, type IMatchStore } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import oldShapeRows from './fixtures/matchMetaOldShape.json';
 

@@ -32,6 +32,11 @@ import * as path from 'node:path';
 import type { ISerializedArmor } from '@/types/unit/UnitSerialization';
 
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+import { resetForceRepository } from '@/services/forces/ForceRepository';
+import {
+  installNodeCanonicalUnitStatsResolver,
+  resolveNodeCanonicalUnitStats,
+} from '@/services/forces/ForceRepository.helpers.server';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -51,12 +56,7 @@ import {
   resetCatalogCache,
 } from '@/utils/construction/equipmentBV/catalogLoader';
 
-import { resetForceRepository } from '../ForceRepository';
 import { ForceUnitBVCache } from '../ForceRepository.bvCache.server';
-import {
-  installNodeCanonicalUnitStatsResolver,
-  resolveNodeCanonicalUnitStats,
-} from '../ForceRepository.helpers.server';
 
 const actualBVAdapter = jest.requireActual<
   typeof import('@/utils/construction/bvAdapter')

@@ -12,6 +12,8 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (10.1)
  */
 
+import type { ICampaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpoint';
+
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { claimCampaignSessionForce } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
@@ -20,8 +22,6 @@ import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedD
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
-
-import type { ICampaignCreationCheckpointPorts } from './campaignCreationCheckpoint';
 
 /**
  * The durable ports, or `null` when there is no database to commit to.

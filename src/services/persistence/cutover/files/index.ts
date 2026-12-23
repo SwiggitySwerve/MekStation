@@ -24,7 +24,10 @@ export {
   reconcileInventories,
   requestsFor,
 } from './fileCutoverInventory';
-export { FileCutoverFailureCode, FileRecordKind } from './fileCutoverTypes';
+export {
+  FileCutoverFailureCode,
+  FileRecordKind,
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
 export type {
   FileCutoverResult,
   FileShapeSummary,
@@ -35,9 +38,9 @@ export type {
   IFileReconciliation,
   IFileRecord,
   IFileRecordRequest,
-} from './fileCutoverTypes';
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
 export { FILE_HISTORY_LIMITS, analyzeFileHistory } from './fileHistoryAnalysis';
-export { FileHistoryStatus } from './fileHistoryTypes';
+export { FileHistoryStatus } from '@/services/persistence/cutover/files/fileHistoryTypes';
 export type {
   FileHistoryInput,
   FileHistoryRecord,
@@ -49,4 +52,4 @@ export type {
   IReplayStreamIdentity,
   ISnapshotHistory,
   IVaultExportHistory,
-} from './fileHistoryTypes';
+} from '@/services/persistence/cutover/files/fileHistoryTypes';

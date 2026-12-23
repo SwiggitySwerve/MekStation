@@ -20,6 +20,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { setImmediate as drainMicrotasks } from 'node:timers/promises';
 import { deserialize, serialize } from 'node:v8';
 
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   flushMatchLogWrites,
   matchLogStorage,
@@ -27,8 +28,6 @@ import {
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 import type { IWarmReconnectFiles } from './warmReconnectStorage.test-helpers';
-
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {

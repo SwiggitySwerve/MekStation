@@ -17,7 +17,7 @@ export {
   CAMPAIGN_GRANT_DELIVERY_REFUSED_REASON,
   CAMPAIGN_GRANT_PROJECTOR_VERSION,
   DELIVERY_EPOCH_STALE_MESSAGE,
-} from './campaignDeliveryTypes';
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
 export type {
   CampaignGrantClock,
   CampaignGrantNullCursorBackfill,
@@ -29,23 +29,23 @@ export type {
   IProjectCampaignStreamRefused,
   IProjectCampaignStreamStaleEpoch,
   ProjectCampaignStreamResult,
-} from './campaignDeliveryTypes';
+} from '@/lib/campaign/delivery/campaignDeliveryTypes';
 export {
   applyCampaignGrantDelivery,
   campaignGrantDeliveryIdentity,
   emptyCampaignGrantReplicaState,
-} from './applyCampaignGrantDelivery';
+} from '@/lib/campaign/delivery/applyCampaignGrantDelivery';
 export type {
   ApplyCampaignGrantDeliveryResult,
   IApplyCampaignGrantDeliveryInput,
   ICampaignGrantReplicaApplyState,
-} from './applyCampaignGrantDelivery';
+} from '@/lib/campaign/delivery/applyCampaignGrantDelivery';
 export {
   GRANT_CHANNEL_AUTH_ERROR_CODE,
   GRANT_CHANNEL_INFRA_ERROR_CODE,
   grantSnapshotMismatchFrame,
   grantTokenFailureFrame,
-} from './campaignGrantChannelAuth';
+} from '@/lib/campaign/delivery/campaignGrantChannelAuth';
 export type { ICampaignGrantLiveSource } from './campaignGrantChannelSession';
 export { startCampaignGrantChannelSession } from './campaignGrantChannelSession';
 export {
@@ -66,7 +66,7 @@ export {
   SNAPSHOT_CUT_INVALID_REASON,
   SNAPSHOT_CUT_PAST_HEAD_REASON,
   SNAPSHOT_GRANT_MISMATCH_REASON,
-} from './campaignGrantSnapshotTypes';
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 export {
   campaignGrantItemToReplayEvent,
   campaignJsonEquals,
@@ -75,7 +75,7 @@ export {
   hydrateCampaignGrantFromSnapshot,
   scopedSnapshotHydrationEvent,
   scopedSnapshotWireEvent,
-} from './foldCampaignGrantDelivery';
+} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 export {
   ScopedSnapshotEquivalenceError,
   verifyScopedSnapshotEquivalence,

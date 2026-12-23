@@ -7,7 +7,11 @@
  * The competing write uses the store's unwrapped `updateMatchMeta`.
  */
 
-import type { IMatchMeta, IMatchMetaPatch, IMatchStore } from '../IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchMetaPatch,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 type MetaWriter = (...args: unknown[]) => Promise<unknown>;
 

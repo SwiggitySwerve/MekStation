@@ -14,6 +14,7 @@ import type {
 } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
 
+import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
@@ -39,7 +40,6 @@ import {
 import { hashState } from '@/utils/events/hashUtils';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import { resolveCampaignAuthorityMode } from './campaignAuthorityMode';
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import {
   campaignLaunchHeadPorts,

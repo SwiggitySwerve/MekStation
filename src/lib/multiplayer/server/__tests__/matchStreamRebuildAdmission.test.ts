@@ -31,6 +31,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -42,8 +44,6 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';

@@ -1,5 +1,5 @@
-import { ISimulationConfig } from '../core/types';
-import { IAggregateMetrics } from '../metrics/types';
+import { ISimulationConfig } from '@/simulation/core/types';
+import { IAggregateMetrics } from '@/simulation/metrics/types';
 
 export interface IReportViolation {
   readonly seed: number;

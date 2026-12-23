@@ -13,6 +13,9 @@
 
 import path from 'node:path';
 
+import type { FileShapeSummary } from '@/services/persistence/cutover/files/fileCutoverTypes';
+
+import { FileRecordKind } from '@/services/persistence/cutover/files/fileCutoverTypes';
 import {
   BUNDLE_FILE_EXTENSION,
   isBundleVersionCompatible,
@@ -22,10 +25,7 @@ import { ReplaySource } from '@/types/gameplay';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { deserializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
-import type { FileShapeSummary } from './fileCutoverTypes';
-
 import { resolveManifestLink } from './fileCutoverPaths';
-import { FileRecordKind } from './fileCutoverTypes';
 
 export const REPLAY_INDEX_BASENAME = 'replay-index.json';
 

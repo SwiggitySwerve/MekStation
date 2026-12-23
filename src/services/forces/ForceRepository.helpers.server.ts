@@ -3,6 +3,10 @@ import {
   type ICampaignUnitConstruction,
   readCampaignUnitConstruction,
 } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+import {
+  ForceUnitBVCache,
+  serializeValidatedPlainJson,
+} from '@/services/forces/ForceRepository.bvCache.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   parseUnitReference,
@@ -18,10 +22,6 @@ import {
   getForceRepository,
   setForceRepositoryCanonicalStatsResolver,
 } from './ForceRepository';
-import {
-  ForceUnitBVCache,
-  serializeValidatedPlainJson,
-} from './ForceRepository.bvCache.server';
 import {
   type CalculatedUnitStats,
   type CanonicalUnitStatsResolver,

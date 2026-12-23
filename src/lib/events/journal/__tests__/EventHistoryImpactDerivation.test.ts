@@ -3,13 +3,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
+import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { EventHistoryArtifactManifestErrorCode } from '../EventHistoryArtifactManifest';
-import type { EventHistoryBranchErrorCode } from '../EventHistoryBranchContract';
-import type { IProjectableBranchEvent } from '../EventHistoryCandidateVerification';
 import type {
   IDerivedCandidateImpact,
   IViewerProjectionProbe,
@@ -17,8 +20,6 @@ import type {
 
 import { EventHistoryArtifactManifestError } from '../EventHistoryArtifactManifest';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
-import { EventHistoryBranchError } from '../EventHistoryBranchContract';
-import { journalBranchSegmentReader } from '../EventHistoryBranchResolver';
 import { deriveAndSealCandidateImpact } from '../EventHistoryImpactDerivation';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '../SQLiteEventJournal';

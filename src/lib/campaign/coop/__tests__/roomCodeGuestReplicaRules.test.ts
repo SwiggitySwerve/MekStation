@@ -13,13 +13,12 @@ import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaig
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
 import {
   buildRoomCodeGuestHydration,
   foldRoomCodeGuestReplica,
-} from '../roomCodeGuestHydration';
+} from '@/lib/campaign/coop/roomCodeGuestHydration';
+import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-room-code-rules';
 const TS = '2026-08-22T16:30:00.000Z';

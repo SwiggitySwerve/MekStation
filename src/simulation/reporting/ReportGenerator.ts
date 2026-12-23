@@ -1,9 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { BUILD_VERSION } from '../../constants/appVersion';
-import { ISimulationConfig } from '../core/types';
-import { ISimulationMetrics, IAggregateMetrics } from '../metrics/types';
+import { BUILD_VERSION } from '@/constants/appVersion';
+import { ISimulationConfig } from '@/simulation/core/types';
+import {
+  ISimulationMetrics,
+  IAggregateMetrics,
+} from '@/simulation/metrics/types';
+
 import { ISimulationReport, IReportViolation } from './types';
 
 export class ReportGenerator {

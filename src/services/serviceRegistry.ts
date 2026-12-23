@@ -1,12 +1,16 @@
-import { getCalculationService, getValidationService } from './construction';
+import {
+  getCalculationService,
+  getValidationService,
+} from '@/services/construction';
 import {
   getEquipmentLoader,
   getEquipmentNameMapper,
   getEquipmentRegistry,
-} from './equipment';
+} from '@/services/equipment';
+import { getUnitFactory } from '@/services/units';
+
 import { getFileService, getIndexedDBService } from './persistence';
 import { getPilotRepository, getPilotService } from './pilots';
-import { getUnitFactory } from './units';
 
 export const services = {
   persistence: {

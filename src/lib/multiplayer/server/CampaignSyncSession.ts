@@ -34,6 +34,7 @@
  *       (Campaign Progression Requires Convergence)
  */
 
+import type { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
@@ -41,8 +42,6 @@ import { projectCampaignForViewer } from '@/lib/campaign/sync/campaignViewerProj
 import { generateRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
-
-import type { CampaignMatchHost } from './CampaignMatchHost';
 
 import { replayCampaignMissionLaunches } from './campaignMissionLaunchReplay';
 import { CampaignPauseSignal } from './CampaignPauseSignal';

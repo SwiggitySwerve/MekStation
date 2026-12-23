@@ -12,6 +12,8 @@ import type {
 } from '@/types/campaign/SoloCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
+import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -20,7 +22,6 @@ import { authenticateSoloOwner } from '@/services/campaignPersistence/SoloCampai
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
 
-import { resolveCampaignAuthorityMode } from './campaignAuthorityMode';
 import {
   campaignLaunchHeadPorts,
   campaignStreamRef,
@@ -29,7 +30,6 @@ import {
 } from './campaignLaunchHead';
 import { isCampaignSourceHere, isSharedCampaign } from './localCampaignSource';
 import { readSoloJournalState, soloJournalMarker } from './soloJournal';
-import { SoloOperationConflict } from './soloOperationConflict';
 
 export function soloDatabase(): Database.Database {
   return getSQLiteService().getDatabase();

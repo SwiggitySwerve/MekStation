@@ -1,3 +1,4 @@
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { WeaponContract } from '@/types/contracts/generated/weapon.zod';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -6,11 +7,12 @@ import { TechBase } from '@/types/enums/TechBase';
 import electronics from '../../../../public/data/equipment/official/electronics/other.json';
 import machineguns from '../../../../public/data/equipment/official/weapons/ballistic-machinegun.json';
 import lasers from '../../../../public/data/equipment/official/weapons/energy-laser.json';
-import { readJsonFile } from '../EquipmentFileReader';
 import { EquipmentLoaderService } from '../EquipmentLoaderService';
 import { nativeClanWeapons } from './NativeClanWeapons.test.helpers';
 
-jest.mock('../EquipmentFileReader', () => ({ readJsonFile: jest.fn() }));
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.fn(),
+}));
 
 beforeEach(() => {
   jest.mocked(readJsonFile).mockImplementation(async (file) => {

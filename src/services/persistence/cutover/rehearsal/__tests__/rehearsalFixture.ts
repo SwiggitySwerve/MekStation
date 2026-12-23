@@ -4,6 +4,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+  captureBrowserStores,
+  serializeBrowserSnapshot,
+} from '@/services/persistence/cutover/browser';
 import { GameSide } from '@/types/gameplay';
 import {
   createGameSession,
@@ -13,7 +17,6 @@ import {
 
 import type { IRehearsalInput } from '../rehearsalSources';
 
-import { captureBrowserStores, serializeBrowserSnapshot } from '../../browser';
 import {
   openArchive,
   closeArchive,

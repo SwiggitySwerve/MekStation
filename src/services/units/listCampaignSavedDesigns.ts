@@ -1,4 +1,5 @@
-import { customUnitApiService } from './CustomUnitApiService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+
 import { getCustomUnitService } from './CustomUnitService';
 
 export interface ICampaignSavedDesign {

@@ -1,12 +1,15 @@
 /** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { isDeepStrictEqual } from 'node:util';
 
+import type {
+  IMatchMeta,
+  IMatchMetaPatch,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+
+import { RoomCodeCollisionError } from '@/lib/multiplayer/server/IMatchStore';
 import { generateRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchStatusTransition } from '@/types/multiplayer/MatchStatus';
-
-import type { IMatchMeta, IMatchMetaPatch, IMatchStore } from './IMatchStore';
-
-import { RoomCodeCollisionError } from './IMatchStore';
 
 /** The compare-and-swap token; rows written before it existed read as 0. */
 export function metaRevision(meta: Pick<IMatchMeta, 'revision'>): number {

@@ -6,6 +6,10 @@
  */
 
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import {
   IBaseEvent,
   IEventChunk,
   ICheckpoint,
@@ -18,11 +22,6 @@ import {
   verifyChunk,
   IChainVerificationResult,
 } from '@/utils/events/hashUtils';
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 
 // =============================================================================
 // Chunk Manager Service

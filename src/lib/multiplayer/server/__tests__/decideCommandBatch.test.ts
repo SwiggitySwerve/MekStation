@@ -12,6 +12,7 @@
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
@@ -21,7 +22,6 @@ import {
   digestCommandPostState,
   type IDecideCommandBatchDeps,
 } from '../ServerMatchHostDecision';
-import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 import {
   digestLockRoster,
   expectOnlyApprovedLockDelta,

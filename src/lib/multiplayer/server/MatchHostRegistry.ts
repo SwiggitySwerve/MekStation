@@ -10,10 +10,11 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import { logger } from '@/utils/logger';
 
-import type { IMatchStore } from './IMatchStore';
 import type {
   IDeferredCheckpointWrite,
   IMatchRecoveryBlock,

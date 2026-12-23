@@ -11,7 +11,7 @@ import {
 } from '../EquipmentLookupService';
 
 // Replace only browser file transport; load/convert/cache the real official corpus.
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (filePath: string) =>
     JSON.parse(
       readFileSync(

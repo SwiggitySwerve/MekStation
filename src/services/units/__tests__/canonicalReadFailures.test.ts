@@ -2,8 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+
 import { CanonicalUnitService } from '../CanonicalUnitService';
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 import { loadUnitDefinition } from '../unitLoaderService/loadUnitDefinition';
 
 describe('canonical source read failures', () => {

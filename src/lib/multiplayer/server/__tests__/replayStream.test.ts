@@ -5,13 +5,12 @@
  * standing up a host or socket.
  */
 
+import { streamReplay } from '@/lib/multiplayer/server/reconnection/replayStream';
 import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
-
-import { streamReplay } from '../reconnection/replayStream';
 
 // =============================================================================
 // Helpers

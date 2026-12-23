@@ -34,6 +34,7 @@
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
@@ -57,8 +58,6 @@ import {
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {

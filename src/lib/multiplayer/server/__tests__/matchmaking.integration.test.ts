@@ -14,11 +14,24 @@
  */
 
 import type {
+  IMatchMeta,
+  MatchStatus,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type {
   IEventMessage,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  getJoinableLobbies,
+  getSpectatableMatches,
+} from '@/lib/multiplayer/server/joinableLobbies';
+import {
+  occupySeat,
+  setReady,
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -34,12 +47,7 @@ import {
   type TeamLayout,
 } from '@/types/multiplayer/Lobby';
 
-import type { IMatchMeta, MatchStatus } from '../IMatchStore';
-
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { getJoinableLobbies, getSpectatableMatches } from '../joinableLobbies';
-import { occupySeat, setReady } from '../lobby/lobbyStateMachine';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the

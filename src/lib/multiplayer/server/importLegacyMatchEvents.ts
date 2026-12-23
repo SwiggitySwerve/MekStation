@@ -32,11 +32,10 @@
 
 import { sha256 as sha256Pure } from 'js-sha256';
 
+import type { IMatchAuthorityBaseline } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
-
-import type { IMatchAuthorityBaseline } from './matchAuthorityBaseline';
 
 import { firstNonContiguousSequence } from './matchCommandBatch';
 

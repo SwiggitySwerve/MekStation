@@ -18,7 +18,7 @@ import {
 } from '../EquipmentLookupService';
 import { filterEquipmentByCriteria } from '../EquipmentSearch';
 
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
       readFileSync(

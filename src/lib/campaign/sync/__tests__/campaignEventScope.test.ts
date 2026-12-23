@@ -21,6 +21,10 @@ import type {
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
 
+import {
+  appendCampaignCommandBatch,
+  type ICampaignJournalEnvelope,
+} from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
@@ -36,10 +40,6 @@ import {
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '../campaignEventScope';
-import {
-  appendCampaignCommandBatch,
-  type ICampaignJournalEnvelope,
-} from '../JournalCampaignEventStore';
 
 const CAMPAIGN_ID = 'campaign-scope';
 const NOW = '3025-01-03T00:00:00.000Z';

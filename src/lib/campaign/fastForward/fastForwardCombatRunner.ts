@@ -42,6 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBridgedScenarioHandoff } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -61,6 +62,8 @@ import {
   ownedForcesFromAuthority,
   requestLaunchAuthority,
 } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
+import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import {
   type CanonicalCombatCatalogSnapshot,
   admitCampaignLaunch,
@@ -90,10 +93,6 @@ import { createMission } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
-import type { FastForwardBridgedScenarioHandoff } from './fastForwardCampaign';
-
-import { assertSessionInflictedDamage } from './assertSessionInflictedDamage';
-import { deriveBattleSeed } from './deriveBattleSeed';
 import { readFastForwardBattleRules } from './fastForwardBattleRules';
 import { prepareFastForwardDesigns } from './fastForwardDesigns';
 import { createInProcessApiFetch } from './inProcessApiRouter';

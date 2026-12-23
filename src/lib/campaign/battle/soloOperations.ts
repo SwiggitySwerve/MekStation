@@ -10,6 +10,16 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
+import {
+  soloContracts,
+  describeSoloOffer,
+} from '@/lib/campaign/battle/soloOffers';
+import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
 import {
   readSoloOperation,
@@ -21,17 +31,10 @@ import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
-import { SoloOperationConflict } from '../authority/soloOperationConflict';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
-import { betweenSoloMissions } from '../authority/soloRoster';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
-import { deserializeCampaignBody } from '../persistence/serializeCampaign';
-import { projectReadinessAuthority } from '../readiness/selectUnitReadiness';
-import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
 import { readSoloEncounterSnapshot } from './soloEncounter';
-import { soloContracts, describeSoloOffer } from './soloOffers';
 import { matchReviewedLaunch } from './soloOperationReview';
-import { selectSoloUnitReadiness } from './soloUnitReadiness';
 export {
   prepareSoloOperation,
   launchSoloOperation,

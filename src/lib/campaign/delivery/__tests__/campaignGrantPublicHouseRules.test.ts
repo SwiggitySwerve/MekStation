@@ -13,6 +13,7 @@
  * @spec openspec/specs/campaign-authority/spec.md
  */
 
+import type { IProjectCampaignStreamPage } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -20,6 +21,7 @@ import type {
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { getCampaignEvents } from '@/lib/campaign/sync/campaignEventLog';
 import {
   campaignViewerFactsDigest,
@@ -33,12 +35,9 @@ import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSessio
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
-import type { IProjectCampaignStreamPage } from '../campaignDeliveryTypes';
-
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';
-import { foldCampaignGrantDeliveryItems } from '../foldCampaignGrantDelivery';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
 import { verifyScopedSnapshotEquivalenceAtEveryCut } from '../verifyScopedSnapshotEquivalence';
 import {

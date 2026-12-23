@@ -6,12 +6,11 @@
  * behavior is deterministic and no `jest.useFakeTimers()` is needed.
  */
 
+import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import {
   INTENT_RATE_LIMIT_CAPACITY,
   INTENT_RATE_LIMIT_REFILL_PER_SEC,
 } from '@/types/multiplayer/Protocol';
-
-import { IntentRateLimiter } from '../reconnection/IntentRateLimiter';
 
 describe('IntentRateLimiter', () => {
   it('allows a first burst up to the bucket capacity', () => {

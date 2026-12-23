@@ -14,7 +14,16 @@ import type { IForce } from '@/types/campaign/Force';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  launchCoopMission,
+  type ICoopMissionLaunchProgress,
+} from '@/lib/campaign/coop/launchCoopMission';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { archiveRouteFixture } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import {
+  openRouteFixture,
+  post,
+} from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import encounterByIdHandler from '@/pages/api/encounters/[id]';
 import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import encountersHandler from '@/pages/api/encounters/index';
@@ -25,16 +34,6 @@ import {
   TerrainPreset,
   type IEncounter,
 } from '@/types/encounter';
-
-import { archiveRouteFixture } from '../../../multiplayer/server/__tests__/coopMissionCreate.fixture';
-import {
-  openRouteFixture,
-  post,
-} from '../../../multiplayer/server/__tests__/coopMissionCreate.harness';
-import {
-  launchCoopMission,
-  type ICoopMissionLaunchProgress,
-} from '../launchCoopMission';
 
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
   readCoopCampaignToken: jest.fn(),

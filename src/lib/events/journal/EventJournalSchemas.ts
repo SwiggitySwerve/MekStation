@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import type * as JournalContract from './EventJournalContract';
+import type * as JournalContract from '@/lib/events/journal/EventJournalContract';
 
 import {
   EVENT_ACTOR_KINDS,
   EVENT_JOURNAL_MAX_PAGE_SIZE,
-} from './EventJournalContract';
+} from '@/lib/events/journal/EventJournalContract';
 
 const DurableIdSchema = z.string().trim().min(1);
 const SafeNonnegativeIntegerSchema = z

@@ -20,10 +20,10 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { IReplayManifestEntry } from '@/replay-library/types';
+
 import { GameEventType, GameSide, ReplaySource } from '@/types/gameplay';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
-
-import type { IReplayManifestEntry } from '../types';
 
 import { scanReplayDirectory } from '../backfill-scan';
 

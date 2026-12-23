@@ -24,11 +24,12 @@
 import type { IEventHistorySupersession } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
-import { matchStreamRef } from './history/GmCombatRewindPreview';
 import {
   isLivePathBranchId,
   MATCH_BASELINE_FIRST_GENERATION,
-} from './matchAuthorityBaseline';
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+
+import { matchStreamRef } from './history/GmCombatRewindPreview';
 
 export type MatchSupersessionChain =
   | {

@@ -12,12 +12,29 @@
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type {
+  CampaignRosterChangeKind,
+  ICampaignRosterUnitChange,
+} from '@/lib/multiplayer/server/campaignHostDoors';
+import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
+import type {
+  ICampaignIntentContext,
+  UnsequencedCampaignEvent,
+} from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type {
   CampaignHostCommand,
   CampaignIntentResult,
   ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import {
+  CampaignIntentIdentityConflictError,
+  campaignIntentIdentityDeps,
+  intentCommandIdentity,
+  replayCommittedIntent,
+} from '@/lib/multiplayer/server/campaignIntentIdentity';
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -26,25 +43,8 @@ import type {
   CampaignCommitOutcome,
   ICampaignCommitControls,
 } from './campaignHostBatchCommit';
-import type {
-  CampaignRosterChangeKind,
-  ICampaignRosterUnitChange,
-} from './campaignHostDoors';
-import type { ICampaignIntentCommandIdentity } from './campaignIntentIdentity';
-import type {
-  ICampaignIntentContext,
-  UnsequencedCampaignEvent,
-} from './CampaignMatchHostIntent';
-import type { IMatchMeta } from './IMatchStore';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
-import {
-  CampaignIntentIdentityConflictError,
-  campaignIntentIdentityDeps,
-  intentCommandIdentity,
-  replayCommittedIntent,
-} from './campaignIntentIdentity';
-import { validateCampaignIntent } from './CampaignMatchHostIntent';
 
 /**
  * The host facts a locked door reads and moves. Named so a later edit

@@ -12,6 +12,7 @@
  */
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { CampaignAffectedFamily } from '@/lib/interventions/GmCampaignAffectedFamilies';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -20,15 +21,12 @@ import type {
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
-import type { CampaignAffectedFamily } from './GmCampaignAffectedFamilies';
-
 import {
   CAMPAIGN_ROOT_FIELDS,
   UNDERIVABLE_AFFECTED_FAMILIES,
   declareAffectedFamilies,
-} from './GmCampaignAffectedFamilies';
+} from '@/lib/interventions/GmCampaignAffectedFamilies';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 export type GmCampaignRewindImpactRefusal =
   | 'not-gm'

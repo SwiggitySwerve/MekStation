@@ -4,6 +4,11 @@
  * untouched. Mismatch is diagnostic only.
  */
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IShadowAudienceDigestComparison,
+  ShadowComparisonRecord,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
   IGameEvent,
   IGameState,
@@ -13,20 +18,18 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import {
+  filterEventForPlayer,
+  FogOfWarVisibilityCache,
+} from '@/lib/multiplayer/server/fogOfWar';
+import { projectEventForViewerClass } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { sha256Sync } from '@/utils/events/hashUtils';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
-import type { IMatchStore } from './IMatchStore';
-import type {
-  IShadowAudienceDigestComparison,
-  ShadowComparisonRecord,
-} from './matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 
-import { filterEventForPlayer, FogOfWarVisibilityCache } from './fogOfWar';
-import { projectEventForViewerClass } from './projection/ViewerFrameProjector';
 import {
   decideCommandBatch,
   digestCommandPostState,

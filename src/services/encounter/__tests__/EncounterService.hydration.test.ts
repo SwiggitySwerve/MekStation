@@ -34,14 +34,14 @@ import { logger } from '@/utils/logger';
 const mockEncounters = new Map<string, IEncounter>();
 const mockForces = new Map<string, IForce>();
 
-jest.mock('../../forces/ForceRepository', () => ({
+jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
     getAllForces: () => Array.from(mockForces.values()),
   }),
 }));
 
-jest.mock('../EncounterRepository', () => ({
+jest.mock('@/services/encounter/EncounterRepository', () => ({
   getEncounterRepository: () => ({
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
     getAllEncounters: () => Array.from(mockEncounters.values()),
@@ -52,7 +52,7 @@ jest.mock('../EncounterRepository', () => ({
   EncounterRepository: class {},
 }));
 
-jest.mock('../../pilots/PilotService', () => ({
+jest.mock('@/services/pilots/PilotService', () => ({
   getPilotService: () => ({ getPilot: () => null }),
 }));
 
@@ -60,7 +60,7 @@ jest.mock('../../pilots/PilotService', () => ({
 import {
   getEncounterService,
   resetEncounterService,
-} from '../EncounterService';
+} from '@/services/encounter/EncounterService';
 
 // =============================================================================
 // Fixtures

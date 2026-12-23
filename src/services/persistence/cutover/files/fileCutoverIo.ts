@@ -13,10 +13,11 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import type { IFileCutoverFailure } from './fileCutoverTypes';
+import type { IFileCutoverFailure } from '@/services/persistence/cutover/files/fileCutoverTypes';
+
+import { FileCutoverFailureCode } from '@/services/persistence/cutover/files/fileCutoverTypes';
 
 import { checkRelativePath, resolveUnderRoot } from './fileCutoverPaths';
-import { FileCutoverFailureCode } from './fileCutoverTypes';
 
 export interface IReadFile {
   readonly bytes: Uint8Array;

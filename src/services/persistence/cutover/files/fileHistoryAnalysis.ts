@@ -13,8 +13,20 @@
 
 import path from 'node:path';
 
+import type {
+  IFileInventory,
+  IFileRecord,
+} from '@/services/persistence/cutover/files/fileCutoverTypes';
+import type {
+  FileHistoryRecord,
+  IFileHistoryIssue,
+  IFileHistoryReport,
+  IReplayLogHistory,
+} from '@/services/persistence/cutover/files/fileHistoryTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { FileRecordKind } from '@/services/persistence/cutover/files/fileCutoverTypes';
+import { FileHistoryStatus } from '@/services/persistence/cutover/files/fileHistoryTypes';
 import {
   isBundleVersionCompatible,
   parseBundle,
@@ -24,22 +36,13 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { deserializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 import type { IInventoriedFile } from './fileCutoverInventory';
-import type { IFileInventory, IFileRecord } from './fileCutoverTypes';
-import type {
-  FileHistoryRecord,
-  IFileHistoryIssue,
-  IFileHistoryReport,
-  IReplayLogHistory,
-} from './fileHistoryTypes';
 
 import {
   inventoryFilesWithBytes,
   reconcileInventories,
   requestsFor,
 } from './fileCutoverInventory';
-import { FileRecordKind } from './fileCutoverTypes';
 import { analyzeEventHistory, historyIssue } from './fileHistoryEvents';
-import { FileHistoryStatus } from './fileHistoryTypes';
 
 /** Most decisive first: a record reports its highest-ranked issue. */
 const STATUS_RANK: readonly FileHistoryStatus[] = [

@@ -7,7 +7,7 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IMatchJournalAuthorityBaseline } from './matchJournalAuthority';
+import type { IMatchJournalAuthorityBaseline } from '@/lib/multiplayer/server/matchJournalAuthority';
 
 export const JOURNAL_AUTHORITY_BASELINE_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS mp_journal_authority_baseline (

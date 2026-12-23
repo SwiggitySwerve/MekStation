@@ -28,6 +28,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -40,7 +41,6 @@ import { GameSide, GameStatus } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import hunchback from '../../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json';
-import { campaignActivation } from '../campaignAction';
 import { chooseCampaignAction } from '../campaignAutomation';
 import { campaignOutcome, type ICampaignBattle } from '../campaignBattle';
 import {

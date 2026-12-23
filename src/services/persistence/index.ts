@@ -9,11 +9,15 @@ export {
   getIndexedDBService,
   _resetIndexedDBService,
   STORES,
-} from './IndexedDBService';
-export type { IIndexedDBService } from './IndexedDBService';
+} from '@/services/persistence/IndexedDBService';
+export type { IIndexedDBService } from '@/services/persistence/IndexedDBService';
 
-export { FileService, getFileService, _resetFileService } from './FileService';
-export type { IFileService } from './FileService';
+export {
+  FileService,
+  getFileService,
+  _resetFileService,
+} from '@/services/persistence/FileService';
+export type { IFileService } from '@/services/persistence/FileService';
 
 export {
   SQLiteService,

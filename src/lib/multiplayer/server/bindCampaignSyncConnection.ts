@@ -4,6 +4,7 @@ import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantS
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
+import type { IMatchProgressionReservation } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   CampaignHostCommand,
   ICampaignEvent,
@@ -18,6 +19,22 @@ import type {
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
+import {
+  admitBoundCampaignParticipation,
+  captureCampaignConnectionBaseline,
+} from '@/lib/multiplayer/server/authorizeCampaignParticipation';
+import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import {
+  formatCampaignProgressionRefusalReason,
+  isCampaignProgressionLateRefusal,
+  PROGRESSION_BLOCKED_BEHIND,
+} from '@/lib/multiplayer/server/CampaignProgressionGate';
+import { campaignRulesNoticeHub } from '@/lib/multiplayer/server/campaignRulesNotice';
+import {
+  ServerMatchBroadcaster,
+  type ICallbackMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { CAMPAIGN_STALE_HEAD } from '@/types/campaign/CampaignSync';
 import {
@@ -37,13 +54,8 @@ import type {
   ICampaignHostRegistryEntry,
 } from './CampaignHostRegistry';
 import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
-import type { IMatchProgressionReservation } from './IMatchStore';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
-import {
-  admitBoundCampaignParticipation,
-  captureCampaignConnectionBaseline,
-} from './authorizeCampaignParticipation';
 import {
   CampaignApplicationConnection,
   errorFrame,
@@ -51,19 +63,12 @@ import {
   NOT_OFFERED,
   send,
 } from './campaignApplicationConnection';
-import { campaignEventWireFrame } from './campaignEventWireFrame';
 import {
   createCampaignGrantChannelDepsFromSqlite,
   createCampaignReplicaStoreFromSqlite,
 } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { resultOfDoor } from './CampaignMatchHost.doors';
-import {
-  formatCampaignProgressionRefusalReason,
-  isCampaignProgressionLateRefusal,
-  PROGRESSION_BLOCKED_BEHIND,
-} from './CampaignProgressionGate';
-import { campaignRulesNoticeHub } from './campaignRulesNotice';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
@@ -75,11 +80,6 @@ import {
   type ICampaignGrantChannelDeps,
 } from './handleCampaignGrantJoin';
 import { handleRoomCodeGuestJoin } from './handleRoomCodeGuestJoin';
-import {
-  ServerMatchBroadcaster,
-  type ICallbackMatchSocket,
-} from './ServerMatchBroadcaster';
-import { ServerMatchSocketLifecycle } from './ServerMatchSocketLifecycle';
 
 export interface IWireCampaignSocket extends ICallbackMatchSocket {
   on(event: 'message', listener: (data: unknown) => void): this;

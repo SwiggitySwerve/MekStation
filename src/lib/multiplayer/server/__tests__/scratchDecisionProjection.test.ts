@@ -45,14 +45,14 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
-import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
-import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 
 const MATCH_ID = 'match-scratch-decision';
 /** The scratch's own dice, as a decide scratch without the live capture. */

@@ -11,7 +11,8 @@
  */
 import type Database from 'better-sqlite3';
 
-import type { IBrowserStoreSnapshot } from '../browser';
+import type { IBrowserStoreSnapshot } from '@/services/persistence/cutover/browser';
+
 import type { ISqliteLinkTableDigest, ISqliteRecordRef } from '../links';
 import type { IBrowserRecordRef } from '../reconcile';
 

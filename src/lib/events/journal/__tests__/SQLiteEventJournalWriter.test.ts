@@ -4,14 +4,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
+
+import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import type * as Journal from '../EventJournalContract';
-
-import { canonicalizeCommandIdentityV1 } from '../EventJournalCommandIdentity';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournalWriter } from '../SQLiteEventJournalWriter';
 

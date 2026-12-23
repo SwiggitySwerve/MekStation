@@ -1,3 +1,4 @@
+import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 /**
  * Encounter Service Tests
@@ -24,7 +25,6 @@ import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { IEncounterOperationResult } from '../EncounterRepository';
 
 // =============================================================================
 // Mock Data Storage
@@ -47,7 +47,7 @@ const DEFAULT_MAP_CONFIG: IMapConfiguration = {
 // Mock Force Repository
 // =============================================================================
 
-jest.mock('../../forces/ForceRepository', () => ({
+jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
     getAllForces: () => Array.from(mockForces.values()),
@@ -58,7 +58,7 @@ jest.mock('../../forces/ForceRepository', () => ({
 // Mock Pilot Service — launchEncounter resolves pilots through PilotService
 // =============================================================================
 
-jest.mock('../../pilots/PilotService', () => ({
+jest.mock('@/services/pilots/PilotService', () => ({
   getPilotService: () => ({
     getPilot: () => null,
   }),
@@ -248,7 +248,7 @@ function updateMockEncounter(
 // =============================================================================
 
 const mockCompleteEncounter = jest.fn();
-jest.mock('../EncounterRepository', () => ({
+jest.mock('@/services/encounter/EncounterRepository', () => ({
   getEncounterRepository: () => ({
     battleRules: (_encounter: IEncounter, campaignId?: string | null) => {
       if (!campaignId) return undefined;
@@ -303,7 +303,7 @@ jest.mock('../EncounterRepository', () => ({
 }));
 
 // Import after mocks
-import { EncounterService } from '../EncounterService';
+import { EncounterService } from '@/services/encounter/EncounterService';
 
 // =============================================================================
 // Helper Functions

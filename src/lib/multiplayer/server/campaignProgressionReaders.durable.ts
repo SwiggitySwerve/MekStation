@@ -12,6 +12,12 @@
 
 import type Database from 'better-sqlite3';
 
+import type {
+  CampaignManifestVerdict,
+  ICampaignProgressionReaders,
+} from '@/lib/multiplayer/server/CampaignProgressionGate';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import {
   CampaignLaunchView,
@@ -23,18 +29,13 @@ import {
   type IEventHistoryStreamRef,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { evaluateCampaignProgressionClauses } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { listActiveCampaignSessionParticipants } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import type {
-  CampaignManifestVerdict,
-  ICampaignProgressionReaders,
-} from './CampaignProgressionGate';
 import type { DurableMatchStore } from './DurableMatchStore';
 import type { ICoordinatedCorrectionSaga } from './history/CoordinatedOutcomeCorrectionSaga';
-import type { IMatchStore } from './IMatchStore';
 
-import { evaluateCampaignProgressionClauses } from './CampaignProgressionGate';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
   readCoordinatedCorrectionSagaByOutcomeId,

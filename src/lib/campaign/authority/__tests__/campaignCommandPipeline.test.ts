@@ -8,13 +8,13 @@
  * the ordering that stop being safe if rearranged for convenience.
  */
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
 
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';

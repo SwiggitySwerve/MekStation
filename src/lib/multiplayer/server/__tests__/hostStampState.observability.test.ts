@@ -1,7 +1,9 @@
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
@@ -10,10 +12,7 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { generateGameLog } from '@/utils/gameplay/gameSessionReplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,

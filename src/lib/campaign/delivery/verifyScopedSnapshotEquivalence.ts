@@ -10,19 +10,20 @@
  * @spec openspec/specs/campaign-replication/spec.md
  */
 
+import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
-import type { ICampaignGrantDeliveryItem } from './campaignDeliveryTypes';
-import type { IScopedCampaignSnapshot } from './campaignGrantSnapshotTypes';
-import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
-
-import { buildScopedCampaignSnapshot } from './buildScopedCampaignSnapshot';
 import {
   campaignJsonEquals,
   foldCampaignGrantDeliveryItems,
   hydrateCampaignGrantFromSnapshot,
-} from './foldCampaignGrantDelivery';
+} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+
+import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
+
+import { buildScopedCampaignSnapshot } from './buildScopedCampaignSnapshot';
 import {
   campaignGrantPageView,
   projectCampaignStreamForGrant,

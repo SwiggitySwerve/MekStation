@@ -11,6 +11,17 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import {
+  betweenSoloMissions,
+  soloRoster,
+} from '@/lib/campaign/authority/soloRoster';
+import {
+  matchesAssignedMaxima,
+  sameMaxima,
+  unitMaxStateFromAdapted,
+} from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -18,15 +29,9 @@ import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
 import { logger } from '@/utils/logger';
 
 import {
-  matchesAssignedMaxima,
-  sameMaxima,
-  unitMaxStateFromAdapted,
-} from '../maxState/unitMaxStateResolver';
-import {
   planSoloRecovery,
   recoveryTransactionId,
 } from '../recovery/planSoloRecovery';
-import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
 import {
   assertSoloOperationHead,
   readSoloAuthority,
@@ -34,9 +39,7 @@ import {
   soloDatabase,
   type ISoloAuthority,
 } from './soloAuthority';
-import { SoloOperationConflict } from './soloOperationConflict';
 import { saveSoloProgress } from './soloProgress';
-import { betweenSoloMissions, soloRoster } from './soloRoster';
 import { assertSoloWorkspace } from './soloWorkspace';
 
 export class SoloRecoveryRefused extends Error {

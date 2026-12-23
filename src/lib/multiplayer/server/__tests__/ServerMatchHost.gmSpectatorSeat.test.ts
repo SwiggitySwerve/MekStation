@@ -7,14 +7,14 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeatsWithSpectatorHost } from '@/types/multiplayer/Lobby';
 
-import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
-import { type IMatchMeta } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 const MATCH_ID = 'match-gm-spectator-seat';

@@ -10,6 +10,11 @@ import {
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
+import {
+  campaignActivation,
+  type CampaignAction,
+} from '@/lib/campaign/battle/campaignAction';
+import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
@@ -24,8 +29,6 @@ import {
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { deriveBattleSeed } from '../fastForward/deriveBattleSeed';
-import { campaignActivation, type CampaignAction } from './campaignAction';
 import {
   CampaignActionRefused,
   type ICampaignBattle,

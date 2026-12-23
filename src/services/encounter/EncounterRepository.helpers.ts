@@ -1,3 +1,4 @@
+import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
 import {
   IEncounter,
   ICreateEncounterInput,
@@ -13,7 +14,6 @@ import {
 } from '@/types/encounter';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
-import { recalculateEncounterLifecycleStatus } from './EncounterLifecycle';
 
 interface EncounterRow {
   id: string;

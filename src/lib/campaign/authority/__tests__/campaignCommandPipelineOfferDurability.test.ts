@@ -20,11 +20,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignContractMarket } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 
+import {
+  CampaignSourcePrivateReplayError,
+  campaignSourcePrivateOf,
+  replayCampaignSourceContracts,
+} from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
@@ -40,15 +46,8 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
-import type { CampaignAuthorityMode } from '../campaignAuthorityMode';
-
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';
-import {
-  CampaignSourcePrivateReplayError,
-  campaignSourcePrivateOf,
-  replayCampaignSourceContracts,
-} from '../campaignSourcePrivateEnvelope';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 const CAMPAIGN_ID = 'campaign-offer-durability';

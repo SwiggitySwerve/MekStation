@@ -18,6 +18,7 @@ import {
   hasSoloBattle,
   soloEncounterEvidenceError,
 } from '@/services/campaignPersistence/SoloBattleStore';
+import { encounterSessionEvidenceError } from '@/services/encounter/EncounterLifecycle';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { hashState } from '@/utils/events/hashUtils';
 import {
@@ -25,7 +26,6 @@ import {
   isPublishedBattleHistory,
 } from '@/utils/gameplay/battleOpening';
 
-import { encounterSessionEvidenceError } from './EncounterLifecycle';
 import {
   checkStoredOpening,
   type IOpeningReceiptRow,

@@ -7,6 +7,10 @@
  * @spec openspec/specs/physical-attack-system/spec.md
  */
 
+import {
+  campaignActivation,
+  type CampaignAction,
+} from '@/lib/campaign/battle/campaignAction';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import {
   FiringArc,
@@ -18,7 +22,6 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance, hexNeighbors } from '@/utils/gameplay/hexMath';
 
-import { campaignActivation, type CampaignAction } from '../campaignAction';
 import {
   chooseCampaignAction,
   stepCampaignAutomation,

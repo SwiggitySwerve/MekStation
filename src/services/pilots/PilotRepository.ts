@@ -10,6 +10,21 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import { buildUpdateQuery } from '@/services/pilots/PilotRepository.queries';
+import {
+  PilotErrorCode,
+  type IPilotOperationResult,
+} from '@/services/pilots/PilotRepository.types';
+import {
+  canTransitionPilotStatus,
+  INVALID_PILOT_STATUS_ERROR,
+  parsePilotStatus,
+  PILOT_REVIVAL_ERROR,
+} from '@/services/pilots/pilotStatus';
+import {
   IPilot,
   IKillRecord,
   IMissionRecord,
@@ -20,10 +35,6 @@ import {
 } from '@/types/pilot';
 
 import { pilotsNamedByCampaigns } from '../campaignPersistence/CampaignRosterPilotReads';
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import * as careerOps from './PilotRepository.career';
 import {
@@ -32,17 +43,6 @@ import {
   rowToPilot,
   type PilotRow,
 } from './PilotRepository.helpers';
-import { buildUpdateQuery } from './PilotRepository.queries';
-import {
-  PilotErrorCode,
-  type IPilotOperationResult,
-} from './PilotRepository.types';
-import {
-  canTransitionPilotStatus,
-  INVALID_PILOT_STATUS_ERROR,
-  parsePilotStatus,
-  PILOT_REVIVAL_ERROR,
-} from './pilotStatus';
 
 function databaseErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

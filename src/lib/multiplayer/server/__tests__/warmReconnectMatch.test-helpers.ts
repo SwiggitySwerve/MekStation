@@ -12,6 +12,8 @@
 
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
@@ -22,7 +24,6 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
-import type { IMatchMeta } from '../IMatchStore';
 
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';

@@ -25,6 +25,9 @@
 
 import type Database from 'better-sqlite3';
 
+import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
+
+import { evaluateSourceMutationGate } from '@/lib/campaign/authority/campaignAuthority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   campaignHasAnyActiveSeat,
@@ -32,9 +35,6 @@ import {
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 
-import type { ICampaignGrant } from './ICampaignGrantStore';
-
-import { evaluateSourceMutationGate } from '../authority/campaignAuthority';
 import { SQLiteCampaignGrantStore } from './SQLiteCampaignGrantStore';
 
 /** Why a share operation was refused, distinct from a crash. */

@@ -5,7 +5,18 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  _resetProcessShadowStatsForTests,
+  _setCombatJournalAuthorityModeForTests,
+  COMBAT_JOURNAL_AUTHORITY_MODE,
+  getCombatJournalAuthorityMode,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -37,8 +48,6 @@ import {
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
   getCampaignHostRegistry,
@@ -51,20 +60,11 @@ import {
   _setDefaultMatchStoreForTests,
   _resetDefaultMatchStore,
 } from '../getDefaultMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
-import {
-  _resetProcessShadowStatsForTests,
-  _setCombatJournalAuthorityModeForTests,
-  COMBAT_JOURNAL_AUTHORITY_MODE,
-  getCombatJournalAuthorityMode,
-} from '../matchJournalAuthority';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
-import { foldMatchSession } from '../MatchSessionProjector';
 import {
   buildMatchHostBootstrapFromMeta,
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
-import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import * as hostDecision from '../ServerMatchHostDecision';
 import {

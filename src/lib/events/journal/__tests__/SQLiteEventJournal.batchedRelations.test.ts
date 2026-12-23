@@ -1,9 +1,9 @@
 /** @spec openspec/specs/event-store/spec.md */
 import Database from 'better-sqlite3';
 
-import { EVENT_JOURNAL_MIGRATION } from '@/services/persistence/SQLiteService.eventJournal.migration';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import type * as Journal from '../EventJournalContract';
+import { EVENT_JOURNAL_MIGRATION } from '@/services/persistence/SQLiteService.eventJournal.migration';
 
 import { SQLiteEventJournal } from '../SQLiteEventJournal';
 

@@ -10,6 +10,29 @@ import type {
 } from '@/types/gameplay';
 
 import {
+  open,
+  playerId,
+  opponentId,
+} from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import {
+  flags,
+  setupSolo,
+  withSoloDatabase,
+} from '@/lib/campaign/battle/__tests__/soloFixture';
+import { chooseCampaignAction } from '@/lib/campaign/battle/campaignAutomation';
+import {
+  type ICampaignBattle,
+  saveCampaignBattle,
+} from '@/lib/campaign/battle/campaignBattle';
+import {
+  commitSoloAction,
+  launchSoloEncounter,
+  loadSoloBattle,
+  previewSoloEncounter,
+  simulateSoloBattle,
+  stepSoloOpponent,
+} from '@/lib/campaign/battle/soloEncounter';
+import {
   GameEventType,
   GamePhase,
   GameSide,
@@ -20,19 +43,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { campaignActivation } from '../campaignAction';
-import { chooseCampaignAction } from '../campaignAutomation';
-import { type ICampaignBattle, saveCampaignBattle } from '../campaignBattle';
-import {
-  commitSoloAction,
-  launchSoloEncounter,
-  loadSoloBattle,
-  previewSoloEncounter,
-  simulateSoloBattle,
-  stepSoloOpponent,
-} from '../soloEncounter';
 import { soloPlayerView } from '../soloPlayerView';
-import { open, playerId, opponentId } from './campaignBattleFixture';
-import { flags, setupSolo, withSoloDatabase } from './soloFixture';
 
 withSoloDatabase();
 

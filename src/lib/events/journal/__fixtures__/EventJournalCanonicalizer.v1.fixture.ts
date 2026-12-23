@@ -1,4 +1,4 @@
-import type { IStoredEvent } from '../EventJournalContract';
+import type { IStoredEvent } from '@/lib/events/journal/EventJournalContract';
 
 export interface ICanonicalizerFixturePayload {
   readonly nested: Readonly<{ z: string; a: string }>;

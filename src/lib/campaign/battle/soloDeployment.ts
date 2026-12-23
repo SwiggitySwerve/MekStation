@@ -13,6 +13,10 @@ import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  selectSoloUnitReadiness,
+  soloDeploymentBlocker,
+} from '@/lib/campaign/battle/soloUnitReadiness';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
@@ -34,11 +38,6 @@ import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
 
 import type { ICampaignBattleInput } from './campaignBattle';
-
-import {
-  selectSoloUnitReadiness,
-  soloDeploymentBlocker,
-} from './soloUnitReadiness';
 
 function assignedSlots(force: IForce) {
   const slots = force.assignments.filter((slot) => slot.unitId);

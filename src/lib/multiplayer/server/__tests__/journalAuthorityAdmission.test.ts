@@ -8,6 +8,10 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { IMPORTED_LEGACY_SOURCE_KIND } from '@/lib/multiplayer/server/importLegacyMatchEvents';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import {
@@ -22,9 +26,6 @@ import type { IMatchMeta } from '../IMatchStore';
 
 import { AuthorizedViewerResolver } from '../authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
-import { DurableMatchStore } from '../DurableMatchStore';
-import { IMPORTED_LEGACY_SOURCE_KIND } from '../importLegacyMatchEvents';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   admitJournalAuthority,
   getJournalAuthorityAdmissionRefusal,
@@ -40,7 +41,6 @@ import {
   type IMatchJournalAuthorityBaseline,
 } from '../matchJournalAuthority';
 import { ViewerDeliveryCursors } from '../projection/ViewerDeliveryCursors';
-import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH_ID = 'match-journal-admission';
 

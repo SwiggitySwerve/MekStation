@@ -1,6 +1,7 @@
-import type * as Journal from '../EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import { EventJournalCanonicalizationError } from '../EventJournalCanonicalizer';
+import { EventJournalCanonicalizationError } from '@/lib/events/journal/EventJournalCanonicalizer';
+
 import { canonicalizeCommandIdentityV1 } from '../EventJournalCommandIdentity';
 
 const command: Journal.IAppendEventBatch<{

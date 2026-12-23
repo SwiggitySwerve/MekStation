@@ -14,10 +14,9 @@ import type { ICampaignReplicaCommittedRules } from '@/lib/campaign/replica/camp
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
+import { foldRoomCodeGuestReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
-import { foldRoomCodeGuestReplica } from '../roomCodeGuestHydration';
 
 const CAMPAIGN_ID = 'campaign-room-code-rules-fact';
 const TS = '2026-08-22T16:30:00.000Z';

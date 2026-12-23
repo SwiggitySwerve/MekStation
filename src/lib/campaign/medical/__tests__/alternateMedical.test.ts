@@ -14,13 +14,13 @@
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { createInjury } from '@/types/campaign/Person';
 
 import { alternateMedicalCheck } from '../alternateMedical';
-import { MedicalSystem } from '../medicalTypes';
 
 function createMockRosterEntry(
   overrides?: Partial<ICampaignRosterEntry>,

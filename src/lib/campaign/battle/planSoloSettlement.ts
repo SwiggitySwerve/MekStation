@@ -1,3 +1,7 @@
+import type {
+  ICampaignBattle,
+  ICampaignBattleOutcome,
+} from '@/lib/campaign/battle/campaignBattle';
 /**
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
@@ -18,8 +22,6 @@ import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
-
-import type { ICampaignBattle, ICampaignBattleOutcome } from './campaignBattle';
 
 import {
   assignedIdentity,

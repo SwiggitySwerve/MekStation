@@ -23,6 +23,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type {
   IGameEvent,
   IGameSession,
   IGameUnit,
@@ -36,6 +40,17 @@ import {
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteReplayCheckpointRepository } from '@/lib/events/journal/SQLiteReplayCheckpointRepository';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import {
+  matchEventChainDigest,
+  revisionForMatchSequence,
+} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+} from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -55,43 +70,33 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _setDefaultMatchStoreForTests,
   _resetDefaultMatchStore,
 } from '../getDefaultMatchStore';
 import {
-  matchEventChainDigest,
-  revisionForMatchSequence,
-} from '../history/matchStoreBranchSegmentReader';
-import { matchStoreHistoryReader } from '../MatchCheckpointHistory';
-import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
   writeDeferredRecoveryCheckpoints,
 } from '../MatchHostRegistry';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-} from '../MatchSessionProjector';
 
 // Pass-through, so the chain-once row can count links. The bundler's
 // export getters refuse jest.spyOn.
-jest.mock('../history/matchStoreBranchSegmentReader', () => {
-  const actual = jest.requireActual<
-    typeof import('../history/matchStoreBranchSegmentReader')
-  >('../history/matchStoreBranchSegmentReader');
-  return {
-    ...actual,
-    matchEventChainDigest: jest.fn(actual.matchEventChainDigest),
-  };
-});
+jest.mock(
+  '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader',
+  () => {
+    const actual = jest.requireActual<
+      typeof import('@/lib/multiplayer/server/history/matchStoreBranchSegmentReader')
+    >('../history/matchStoreBranchSegmentReader');
+    return {
+      ...actual,
+      matchEventChainDigest: jest.fn(actual.matchEventChainDigest),
+    };
+  },
+);
 
 const RECORDED_AT = '2026-11-19T00:00:00.000Z';
 

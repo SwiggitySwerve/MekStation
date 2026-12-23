@@ -1,4 +1,5 @@
-import { stagedContract } from '../../contracts/__tests__/contractCompletion.fixtures';
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
+
 import {
   judgeLifecycleGate,
   scanLifecycleRequirement,

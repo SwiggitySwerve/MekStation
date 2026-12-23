@@ -44,6 +44,7 @@
  *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,
@@ -54,8 +55,6 @@ import type {
   ICustomUnitRecord,
   IVersionRecord,
 } from '@/types/persistence/UnitPersistence';
-
-import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
 
 import {
   type IAdoptedUnitReference,

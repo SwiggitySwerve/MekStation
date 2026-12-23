@@ -23,13 +23,12 @@
 import fs from 'fs';
 import path from 'path';
 
+import { EncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
-
-import { EncounterRepository } from '../EncounterRepository';
 
 // =============================================================================
 // Test fixtures

@@ -36,12 +36,11 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { EVENT_HISTORY_ARTIFACT_KINDS } from '@/services/persistence/SQLiteService.artifactManifestKinds.migration';
 import { sha256Sync } from '@/utils/events/hashUtils';
-
-import type { IEventHistoryStreamRef } from './EventHistoryBranchContract';
-
-import { canonicalizeJsonV1 } from './EventJournalCanonicalizer';
 
 export type EventHistoryArtifactKind =
   (typeof EVENT_HISTORY_ARTIFACT_KINDS)[number];

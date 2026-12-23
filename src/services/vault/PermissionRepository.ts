@@ -14,14 +14,13 @@ import type {
   ContentCategory,
 } from '@/types/vault';
 
-import { getSQLiteService } from '@/services/persistence';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import { ICrudRepository } from '../core/ICrudRepository';
-import { VALID_VAULT_EXPIRY_SQL } from './vaultExpiry';
+} from '@/services/core/createSingleton';
+import { ICrudRepository } from '@/services/core/ICrudRepository';
+import { getSQLiteService } from '@/services/persistence';
+import { VALID_VAULT_EXPIRY_SQL } from '@/services/vault/vaultExpiry';
 
 // =============================================================================
 // Repository

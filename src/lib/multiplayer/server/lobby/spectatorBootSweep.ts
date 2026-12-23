@@ -15,12 +15,15 @@
  * spectator may have just registered and not attached yet.
  */
 
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+
+import { isAutoReleasableSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
-
 import { updateMatchSeats } from './seatUpdate';
-import { isAutoReleasableSpectatorSeat } from './spectatorSeats';
 
 const releasableCount = (meta: IMatchMeta): number =>
   (meta.seats ?? []).filter((seat) => isAutoReleasableSpectatorSeat(seat, meta))

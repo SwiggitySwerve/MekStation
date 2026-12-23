@@ -27,6 +27,12 @@ import {
   DayPhase,
   getDayPipeline,
 } from '@/lib/campaign/dayPipeline';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
@@ -43,17 +49,11 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { establishFastForwardCampaign } from '../fastForwardBattleRules';
 import {
   fastForwardCampaign,
   type FastForwardBattleRunner,
 } from '../fastForwardCampaign';
-import { createFastForwardCombatRunner } from '../fastForwardCombatRunner';
 import { buildFastForwardFixture } from '../fastForwardFixture';
-import {
-  createInProcessApiFetch,
-  initializeInProcessApiDatabase,
-} from '../inProcessApiRouter';
 
 interface BridgeCampaignView {
   readonly bridgedEncounters?: Readonly<Record<string, unknown>>;

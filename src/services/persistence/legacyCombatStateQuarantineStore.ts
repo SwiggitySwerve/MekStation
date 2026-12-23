@@ -8,7 +8,10 @@
 
 import type { ILegacyCombatStateQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
 
-import { getIndexedDBService, STORES } from './IndexedDBService';
+import {
+  getIndexedDBService,
+  STORES,
+} from '@/services/persistence/IndexedDBService';
 
 export interface ILegacyCombatStateQuarantineStore {
   /** Adds records; an identical record already stored is not duplicated. */

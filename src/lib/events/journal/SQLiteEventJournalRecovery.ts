@@ -1,8 +1,9 @@
 import type Database from 'better-sqlite3';
 
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
-import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
+import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
+
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from './SQLiteEventJournal';
 import {

@@ -15,14 +15,14 @@ import type {
   IP2PMessage,
 } from '@/types/vault';
 
+import { createSingleton } from '@/services/core/createSingleton';
+import { getP2PTransport } from '@/services/vault/P2PTransport';
 import { logger } from '@/utils/logger';
 
-import { createSingleton } from '../core/createSingleton';
 import {
   OfflineQueueRepository,
   getOfflineQueueRepository,
 } from './OfflineQueueRepository';
-import { getP2PTransport } from './P2PTransport';
 
 // =============================================================================
 // Types

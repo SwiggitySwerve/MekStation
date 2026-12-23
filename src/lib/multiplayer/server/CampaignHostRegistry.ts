@@ -23,20 +23,22 @@ function sqliteReady(): boolean {
   return getSQLiteService().isInitialized();
 }
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+
+import { participationIsFresh } from '@/lib/multiplayer/server/campaignParticipationFreshness';
+import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
-import type { IMatchStore } from './IMatchStore';
 
 import {
   CampaignGmArbiter,
   PRODUCTION_PROPOSAL_TIMEOUT_MS,
 } from './CampaignGmArbiter';
 import { CampaignMatchHost } from './CampaignMatchHost';
-import { participationIsFresh } from './campaignParticipationFreshness';
 import {
   createDurableCampaignLaunchView,
   createDurableCampaignProgressionReaders,
 } from './campaignProgressionReaders.durable';
-import { CampaignSyncSession } from './CampaignSyncSession';
 import { selectCampaignEventStore } from './getCampaignEventStore';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 

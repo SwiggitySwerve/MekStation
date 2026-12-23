@@ -2,6 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+
 import {
   _resetActiveCoopHosts,
   getActiveCoopHost,
@@ -19,7 +24,6 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 
 import {
   _resetCampaignHostRegistry,

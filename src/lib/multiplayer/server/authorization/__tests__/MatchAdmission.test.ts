@@ -18,11 +18,14 @@
 import type { IGameUnit } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import {
+  ServerMatchHost,
+  type IMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../../ServerMatchHost';
 import { MatchSeatMembershipSource } from '../MatchSeatMembershipSource';
 
 interface IRecorded {

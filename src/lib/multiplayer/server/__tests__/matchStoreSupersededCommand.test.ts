@@ -20,13 +20,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
+import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import type { IMatchMeta } from '../IMatchStore';
 import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -35,7 +37,6 @@ import {
   migrateMatchStoreSupersession,
   RECEIPTS_SUPERSEDED_TABLE,
 } from '../DurableMatchStore.supersede';
-import { MatchNotFoundError } from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { matchCommandFingerprint } from '../matchCommandBatch';
 

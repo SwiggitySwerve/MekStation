@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 
-import { buildChassisIndex } from './chassisIndex';
+import { buildChassisIndex } from '@/services/units/chassis/chassisIndex';
 
 export async function loadChassisIndex(): Promise<IChassisIndex> {
   const file = join(

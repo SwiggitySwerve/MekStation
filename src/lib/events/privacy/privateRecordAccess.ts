@@ -9,6 +9,14 @@
 
 import type Database from 'better-sqlite3';
 
+import type {
+  IPrivateRecordGateInput,
+  IPrivateRecordView,
+  PrivateAccessPurpose,
+  PrivateAccessReasonCode,
+  PrivateRecordActorRole,
+} from '@/lib/events/privacy/IPrivateRecordRepository';
+
 import {
   isAuthorizedViewer,
   type IAuthorizedViewer,
@@ -17,14 +25,6 @@ import {
   authorizeHumanAction,
   isHumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
-
-import type {
-  IPrivateRecordGateInput,
-  IPrivateRecordView,
-  PrivateAccessPurpose,
-  PrivateAccessReasonCode,
-  PrivateRecordActorRole,
-} from './IPrivateRecordRepository';
 
 import { isNonempty, throwAccessDenied } from './privateRecordGuards';
 

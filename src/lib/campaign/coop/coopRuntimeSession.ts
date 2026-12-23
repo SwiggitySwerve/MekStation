@@ -24,6 +24,8 @@ import type {
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type { IForce } from '@/types/campaign/Force';
 
+import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
+import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
 import { createDefaultCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import {
@@ -33,9 +35,6 @@ import {
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
-
-import { buildCampaignAuthoritativeState } from './campaignAuthoritativeState';
-import { registerActiveCoopHost } from './coopHostRegistry';
 
 // =============================================================================
 // Runtime session

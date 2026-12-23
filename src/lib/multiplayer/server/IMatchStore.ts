@@ -25,6 +25,11 @@ import type {
   IEventHistoryBranchPort,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatch';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
@@ -36,11 +41,6 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
-import type {
-  IMatchCommandBatch,
-  IMatchCommandReceipt,
-  MatchBatchAppendResult,
-} from './matchCommandBatch';
 import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
 
 // =============================================================================

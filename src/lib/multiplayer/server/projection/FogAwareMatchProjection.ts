@@ -54,45 +54,50 @@
  */
 
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import type { IGameEvent, IGameState } from '@/types/gameplay';
-
-import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
-
 import type {
   IAuthorizedViewer,
   IMembershipSource,
   ViewerRole,
-} from '../authorization/AuthorizedViewer';
-import type { IMatchConfig, IMatchMeta } from '../IMatchStore';
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type {
+  IMatchConfig,
+  IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IIdentifiedViewerFact,
   IViewerProjectionServiceDeps,
   IViewerProjectionWithIdentities,
-} from './ViewerProjectionService';
+} from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import type {
   IViewerProjectionRequest,
   JsonValue,
-} from './ViewerProjectionTypes';
+} from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
+import type { IGameEvent, IGameState } from '@/types/gameplay';
 
-import { isAuthorizedViewer } from '../authorization/AuthorizedViewer';
-import { noPerViewerRevealProjection, FOG_REFUSAL } from '../fogMatchAdmission';
+import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import {
+  noPerViewerRevealProjection,
+  FOG_REFUSAL,
+} from '@/lib/multiplayer/server/fogMatchAdmission';
 import {
   filterEventForPlayer,
   filterEventForSpectator,
   FogOfWarVisibilityCache,
-} from '../fogOfWar';
-import { isSpectatorPlayer } from '../lobby/spectatorSeats';
-import { MATCH_STREAM_TYPE } from '../MatchStreamJournalMirror';
+} from '@/lib/multiplayer/server/fogOfWar';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   createMatchWireSealedChoiceAudienceContext,
   isMatchWireSealedDeclaration,
-} from './MatchWireSealedChoices';
-import { projectEventForViewerClass } from './ViewerFrameProjector';
-import { ViewerProjectionService } from './ViewerProjectionService';
+} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { projectEventForViewerClass } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
+import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   VIEWER_PROJECTION_MESSAGES,
   ViewerProjectionError,
-} from './ViewerProjectionTypes';
+} from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
+import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+
+import { MATCH_STREAM_TYPE } from '../MatchStreamJournalMirror';
 
 /** The one match-store read this service needs: the fog flag and seats. */
 export interface IMatchHistoryMetaReader {

@@ -12,6 +12,11 @@
  */
 
 import type {
+  HistoryOutcome,
+  IFileHistoryIssue,
+  IReplayStreamIdentity,
+} from '@/services/persistence/cutover/files/fileHistoryTypes';
+import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
@@ -19,6 +24,7 @@ import type {
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { replayTurnCount } from '@/replay-library/eventMetadata';
+import { FileHistoryStatus } from '@/services/persistence/cutover/files/fileHistoryTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   RECORDED_BATTLE_RELEASE,
@@ -31,14 +37,7 @@ import {
   invalidBattleEventIndex,
 } from '@/utils/gameplay/battleOpening';
 
-import type {
-  HistoryOutcome,
-  IFileHistoryIssue,
-  IReplayStreamIdentity,
-} from './fileHistoryTypes';
-
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
-import { FileHistoryStatus } from './fileHistoryTypes';
 
 export interface IEventHistoryInput {
   /** Parsed events, already shape-checked by the inventory. */

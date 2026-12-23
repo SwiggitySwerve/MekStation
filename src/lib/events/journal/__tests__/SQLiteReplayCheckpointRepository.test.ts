@@ -25,14 +25,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  ReplayCheckpointError,
+  digestReplayCheckpointState,
+} from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import {
-  ReplayCheckpointError,
-  digestReplayCheckpointState,
-} from '../../replay/ReplayCheckpointCompatibility';
 import { SQLiteReplayCheckpointRepository } from '../SQLiteReplayCheckpointRepository';
 
 const FINGERPRINT = 'f'.repeat(64);

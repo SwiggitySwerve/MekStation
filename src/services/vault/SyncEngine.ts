@@ -8,6 +8,12 @@
  */
 
 import type {
+  ContentApplyFn,
+  ContentDataFn,
+  ContentHashFn,
+  ItemNameFn,
+} from '@/services/vault/SyncEngine.types';
+import type {
   IChangeLogEntry,
   ISyncState,
   ISyncConflict,
@@ -15,33 +21,27 @@ import type {
   ChangeType,
 } from '@/types/vault';
 
-import type {
-  ContentApplyFn,
-  ContentDataFn,
-  ContentHashFn,
-  ItemNameFn,
-} from './SyncEngine.types';
-
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import {
-  ChangeLogRepository,
-  getChangeLogRepository,
-} from './ChangeLogRepository';
+} from '@/services/core/createSingleton';
 import {
   mapPendingConflicts,
   resolveAcceptRemote as resolveAcceptRemoteHelper,
   resolveFork as resolveForkHelper,
-} from './SyncEngine.conflictResolution';
+} from '@/services/vault/SyncEngine.conflictResolution';
 import {
   buildFolderMembershipPayload,
   filterFolderChanges,
   getChangesForFolder as getChangesForFolderHelper,
   getFolderChangesForPeer as getFolderChangesForPeerHelper,
   getFoldersWithUnsyncedChanges as getFoldersWithUnsyncedChangesHelper,
-} from './SyncEngine.folders';
+} from '@/services/vault/SyncEngine.folders';
+
+import {
+  ChangeLogRepository,
+  getChangeLogRepository,
+} from './ChangeLogRepository';
 
 // =============================================================================
 // Types

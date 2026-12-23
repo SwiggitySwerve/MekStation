@@ -6,16 +6,16 @@
  */
 
 import {
+  MatchNotFoundError,
+  MatchStoreSequenceCollisionError,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  MatchNotFoundError,
-  MatchStoreSequenceCollisionError,
-  type IMatchMeta,
-} from '../IMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 function makeMeta(matchId: string): IMatchMeta {

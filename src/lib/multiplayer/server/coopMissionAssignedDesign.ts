@@ -1,4 +1,8 @@
 import type {
+  IMatchCoopMission,
+  IMatchUnitBootstrapEntry,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type {
   AssignedDesignResult,
   AssignedDesignUnit,
   IAssignedCatalogUnit,
@@ -6,11 +10,6 @@ import type {
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
-
-import type {
-  IMatchCoopMission,
-  IMatchUnitBootstrapEntry,
-} from './IMatchStore';
 
 export type BoundAssignedDesign = Extract<
   AssignedDesignResult,

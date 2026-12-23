@@ -18,6 +18,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  PRIVATE_RECORD_ACCESS_DENIED_CODE,
+  PRIVATE_RECORD_ACCESS_DENIED_MESSAGE,
+  PrivateRecordError,
+  type IPrivateRecordCreate,
+  type IPrivateRecordGateInput,
+} from '@/lib/events/privacy/IPrivateRecordRepository';
+import {
   AuthorizedViewerResolver,
   type IMembershipRecord,
   type IMembershipSource,
@@ -28,13 +35,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import {
-  PRIVATE_RECORD_ACCESS_DENIED_CODE,
-  PRIVATE_RECORD_ACCESS_DENIED_MESSAGE,
-  PrivateRecordError,
-  type IPrivateRecordCreate,
-  type IPrivateRecordGateInput,
-} from '../IPrivateRecordRepository';
 import { OPAQUE_REF_PATTERN } from '../privateRecordGuards';
 import { SQLitePrivateRecordRepository } from '../SQLitePrivateRecordRepository';
 

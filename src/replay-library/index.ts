@@ -17,4 +17,4 @@ export type {
   IReplayManifestEntry,
   IReplayManifestEntryBase,
   ISwarmReplayManifestEntry,
-} from './types';
+} from '@/replay-library/types';

@@ -13,12 +13,15 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import {
+  ServerMatchHost,
+  type IMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../../ServerMatchHost';
 import { AUTHORITY_ONLY_EVENT_FIELDS } from '../ViewerFrameProjector';
 
 interface IRecorded {

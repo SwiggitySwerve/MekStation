@@ -10,12 +10,13 @@
  * both of which the parity-report writer downstream depends on.
  */
 
+import { DiscrepancyCategory } from '@/services/conversion/types/ParityValidation';
+
 import {
   compareAndCategorize,
   getRelativePath,
   normalizeContent,
 } from '../ParityValidationHelpers';
-import { DiscrepancyCategory } from '../types/ParityValidation';
 
 describe('ParityValidationHelpers', () => {
   // ============================================================================

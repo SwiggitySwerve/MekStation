@@ -33,7 +33,8 @@ import {
   type IPrivateRecordView,
   type IPrivateRetentionConfig,
   type IPrivateRetentionRun,
-} from './IPrivateRecordRepository';
+} from '@/lib/events/privacy/IPrivateRecordRepository';
+
 import { PrivateRecordAccessLog } from './privateRecordAccess';
 import {
   assertPrivateRecordCreate,

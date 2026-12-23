@@ -13,14 +13,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { DurableMatchStore } from '../../DurableMatchStore';
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
 import { bindCampaignGmHostProbe } from '../campaignGmHostProbe';
 
 const CAMPAIGN_ID = 'campaign-gm-probe';

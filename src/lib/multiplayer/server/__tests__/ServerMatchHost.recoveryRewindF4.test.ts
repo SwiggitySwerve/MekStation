@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -31,6 +32,12 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import {
+  RollCapture,
+  SeededDiceRoller,
+} from '@/lib/multiplayer/server/RollCapture';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
@@ -54,24 +61,19 @@ import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFau
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
-import type { IMatchMeta } from '../IMatchStore';
-
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import * as matchJournalAuthority from '../matchJournalAuthority';
 import {
   rebuildSessionFromEvents,
   recoverActiveMatches,
 } from '../MatchRecovery';
-import { foldMatchSession } from '../MatchSessionProjector';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
   recoverServerInteractiveSession,
 } from '../matchUnitBootstrap';
-import { RollCapture, SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import { stepRecoveryTurn } from './interactiveRecoveryTurn.test-helpers';

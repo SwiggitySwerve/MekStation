@@ -1,3 +1,4 @@
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 /**
  * Phase 5.1 hosted sessions: scenario flags and server-resolved house rules
  * from stored match metadata to the host bootstrap and the actual opening.
@@ -15,8 +16,6 @@ import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelity
 /** @spec openspec/specs/multiplayer-server/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
-
-import type { IMatchMeta } from '../IMatchStore';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';

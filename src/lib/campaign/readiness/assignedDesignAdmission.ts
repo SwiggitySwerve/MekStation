@@ -18,6 +18,7 @@ import type {
   AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
+import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
@@ -29,7 +30,6 @@ import {
   type IAssignedDesignAdmissions,
   type IAssignedDesignEntry,
 } from './assignedDesignVerdict';
-import { refMatchesRecordedSource } from './rosterDesignReference';
 
 export type {
   AssignedDesignVerdict,

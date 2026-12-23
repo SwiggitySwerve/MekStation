@@ -8,8 +8,6 @@
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-
 import {
   canLaunch,
   leaveSeat,
@@ -19,8 +17,9 @@ import {
   setAiSlot,
   setHumanSlot,
   setReady,
-} from '../lobby/lobbyStateMachine';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 const ALICE: IPlayerRef = { playerId: 'pid_alice', displayName: 'Alice' };
 const BOB: IPlayerRef = { playerId: 'pid_bob', displayName: 'Bob' };

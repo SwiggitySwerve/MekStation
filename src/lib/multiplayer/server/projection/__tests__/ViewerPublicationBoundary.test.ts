@@ -14,6 +14,11 @@ import type { IGameEvent, IGameState, IGameUnit } from '@/types/gameplay';
 import type { IEventMessage, IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import {
+  ServerMatchHost,
+  type IMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -27,9 +32,7 @@ import {
   type IMembershipSource,
 } from '../../authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '../../authorization/MatchSeatMembershipSource';
-import { InMemoryMatchStore } from '../../InMemoryMatchStore';
 import { streamReplay } from '../../reconnection/replayStream';
-import { ServerMatchHost, type IMatchSocket } from '../../ServerMatchHost';
 import {
   MATCH_WIRE_PROJECTOR_VERSION,
   MATCH_WIRE_PUBLICATION_BOUNDARY,

@@ -1,11 +1,12 @@
-import type * as Journal from './EventJournalContract';
+import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import {
   canonicalizeEventDigestV1,
   canonicalizeJsonV1,
-} from './EventJournalCanonicalizer';
+} from '@/lib/events/journal/EventJournalCanonicalizer';
+import { CURRENT_EVENT_CANONICALIZER_VERSION } from '@/lib/events/journal/EventJournalContract';
+
 import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
-import { CURRENT_EVENT_CANONICALIZER_VERSION } from './EventJournalContract';
 import * as Schemas from './EventJournalSchemas';
 import {
   eventStreamKey,

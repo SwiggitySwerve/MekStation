@@ -24,11 +24,10 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
+import type { ICampaignGrantToken } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { verifySignature } from '@/services/vault/IdentityService';
-
-import type { ICampaignGrantToken } from './ICampaignGrantStore';
 
 import { canonicalGrantTokenPayload } from './campaignGrantToken';
 

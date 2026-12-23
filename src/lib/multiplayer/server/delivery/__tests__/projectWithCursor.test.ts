@@ -31,6 +31,7 @@ import {
   type IMembershipRecord,
   type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import {
   ViewerAudienceProjectorRegistry,
   type IViewerAudienceProjectorDefinition,
@@ -43,7 +44,6 @@ import {
 
 import { DELIVERY_EPOCH_STALE_MESSAGE } from '../IDeliveryEpochStore';
 import { projectWithCursor } from '../projectWithDelivery';
-import { SQLiteDeliveryEpochStore } from '../SQLiteDeliveryEpochStore';
 
 const CREATED_AT = '2026-08-21T23:00:00.000Z';
 const OCCURRED_AT = '2026-08-21T22:00:00.000Z';

@@ -11,6 +11,7 @@ import path from 'node:path';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import {
   materializeBranchPath,
   resolveBranchPath,
@@ -32,7 +33,6 @@ import {
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../../sync/JournalCampaignEventStore';
-import { campaignBranchSegmentReader } from '../campaignBranchSegmentReader';
 import {
   candidateScopedCommandId,
   replayCampaignReplacement,

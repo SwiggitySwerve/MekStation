@@ -37,6 +37,8 @@ import { campaignGrantPageView } from '@/lib/campaign/delivery/projectCampaignSt
 import { grantAllowsScope } from '@/lib/campaign/grants/campaignGrantGuards';
 import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { selectCampaignMissionLaunches } from '@/lib/multiplayer/server/campaignMissionLaunchReplay';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 
@@ -44,8 +46,6 @@ import type { ICampaignSessionMembershipPort } from './bindCampaignSyncConnectio
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { ICampaignGrantChannelDeps } from './handleCampaignGrantJoin';
 
-import { campaignEventWireFrame } from './campaignEventWireFrame';
-import { selectCampaignMissionLaunches } from './campaignMissionLaunchReplay';
 import { attachRoomCodeGuestLiveSession } from './roomCodeGuestLiveFanout';
 
 export type RoomCodeGuestJoinOutcome = 'served' | 'fallback' | 'rejected';

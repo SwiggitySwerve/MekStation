@@ -1,1 +1,1 @@
-import './EncounterService.test-helpers';
+import '@/services/encounter/__tests__/EncounterService.test-helpers';

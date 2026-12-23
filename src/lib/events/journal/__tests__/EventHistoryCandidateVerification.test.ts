@@ -3,6 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   createReplayCheckpointMetadata,
   digestReplayCheckpointState,
@@ -31,8 +33,6 @@ import {
   digestBranchPath,
   verifyCandidatePath,
 } from '../EventHistoryCandidateVerification';
-import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
-import { SQLiteEventJournal } from '../SQLiteEventJournal';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const AT = '2026-09-02T00:00:00.000Z';

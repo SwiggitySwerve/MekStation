@@ -15,6 +15,8 @@ import {
   CampaignPublicAppliedViewStore,
 } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import { formatCampaignProgressionRefusalReason } from '@/lib/multiplayer/server/CampaignProgressionGate';
+import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
@@ -32,11 +34,9 @@ import {
   CampaignHostRegistry,
   getCampaignHostRegistry,
 } from '../CampaignHostRegistry';
-import { formatCampaignProgressionRefusalReason } from '../CampaignProgressionGate';
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
 import { _setDefaultMatchStoreForTests } from '../getDefaultMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { PROGRESSION_ACK_WAIT_MS } from '../progressionAckWait';
 import { ObservedSocket } from './coopMissionAnnouncement.harness';
 import { openRouteFixture } from './coopMissionCreate.harness';
 

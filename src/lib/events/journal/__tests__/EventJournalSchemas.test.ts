@@ -5,7 +5,8 @@ import {
   type IAppendEventBatch,
   type IAppendEventCommand,
   type IEventToAppend,
-} from '../EventJournalContract';
+} from '@/lib/events/journal/EventJournalContract';
+
 import {
   AppendEventBatchSchema,
   AppendEventCommandSchema,

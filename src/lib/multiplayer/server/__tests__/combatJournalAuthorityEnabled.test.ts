@@ -15,6 +15,8 @@
  * already pass, because a stub that never arms is trivially closed.
  */
 
+import { resolveBootstrapJournalAuthority } from '@/lib/multiplayer/server/ServerMatchHost';
+
 import {
   COMBAT_JOURNAL_AUTHORITY_E2E_ENV,
   e2eCombatJournalAuthorityMode,
@@ -26,7 +28,6 @@ import {
   _setCombatJournalAuthorityModeForTests,
   getCombatJournalAuthorityMode,
 } from '../matchJournalAuthority';
-import { resolveBootstrapJournalAuthority } from '../ServerMatchHost';
 
 describe('combat journal-authority e2e arm', () => {
   const savedE2eMode = process.env.NEXT_PUBLIC_E2E_MODE;

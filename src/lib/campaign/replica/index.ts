@@ -12,7 +12,7 @@ export {
   campaignReplicaStreamId,
   REPLICA_INVALID_INTENT_REASON,
   REPLICA_OFFLINE_REFUSAL_REASON,
-} from './campaignReplicaTypes';
+} from '@/lib/campaign/replica/campaignReplicaTypes';
 export type {
   CampaignReplicaChainVerifyResult,
   CampaignReplicaClock,
@@ -27,12 +27,12 @@ export type {
   ICampaignReplicaMutationIntent,
   ICampaignReplicaReadResult,
   IDeliveryCursor,
-} from './campaignReplicaTypes';
-export { evaluateReplicaMutationIntent } from './campaignReplicaOffline';
-export { planCampaignReplicaIngest } from './planCampaignReplicaIngest';
-export { verifyCampaignReplicaStoredChain } from './verifyCampaignReplicaChain';
+} from '@/lib/campaign/replica/campaignReplicaTypes';
+export { evaluateReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaOffline';
+export { planCampaignReplicaIngest } from '@/lib/campaign/replica/planCampaignReplicaIngest';
+export { verifyCampaignReplicaStoredChain } from '@/lib/campaign/replica/verifyCampaignReplicaChain';
 export {
   canonicalReplicaDeliveryIdentity,
   parseCampaignReplicaEnvelope,
   replicaEnvelopeToDeliveryItem,
-} from './campaignReplicaEnvelope';
+} from '@/lib/campaign/replica/campaignReplicaEnvelope';

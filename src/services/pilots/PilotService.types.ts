@@ -1,3 +1,4 @@
+import type { IPilotOperationResult } from '@/services/pilots/PilotRepository';
 import type {
   IPilot,
   IPilotAbilityDesignation,
@@ -8,8 +9,6 @@ import type {
   ISPADesignation,
   PilotExperienceLevel,
 } from '@/types/pilot';
-
-import type { IPilotOperationResult } from './PilotRepository';
 
 export interface IPilotService {
   createPilot(options: ICreatePilotOptions): IPilotOperationResult;

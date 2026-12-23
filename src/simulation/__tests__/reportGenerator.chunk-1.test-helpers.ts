@@ -5,10 +5,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
+import { ISimulationReport } from '@/simulation/reporting/types';
+
 import { ISimulationConfig } from '../core/types';
 import { ISimulationMetrics, IAggregateMetrics } from '../metrics/types';
-import { ReportGenerator } from '../reporting/ReportGenerator';
-import { ISimulationReport } from '../reporting/types';
 
 describe('ReportGenerator', () => {
   let generator: ReportGenerator;

@@ -14,10 +14,13 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import {
+  IMedicalCheckResult,
+  MedicalSystem,
+} from '@/lib/campaign/medical/medicalTypes';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
-import { IMedicalCheckResult, MedicalSystem } from './medicalTypes';
 import { RandomFn } from './standardMedical';
 
 // =============================================================================

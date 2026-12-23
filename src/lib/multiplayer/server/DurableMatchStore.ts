@@ -50,6 +50,10 @@ import type {
   IHistoryBranchStoreReadiness,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type {
+  IMatchJournalAuthorityBaseline,
+  IMatchJournalAuthorityStarted,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -61,6 +65,33 @@ import {
   rejectPreparedThenable,
   SQLiteEventJournalWriter,
 } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import { nextMatchSequenceAfter } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import {
+  RoomCodeCollisionError,
+  MatchNotFoundError,
+  MatchStoreSequenceCollisionError,
+  type IMatchMeta,
+  type IMatchMetaPatch,
+  type IMatchCombatOutcomeOutbox,
+  type IMatchPublication,
+  type IMatchProgressionReservation,
+  type IMatchStore,
+  type IMatchStreamRebuildStore,
+  type JournalBatchRecovery,
+  type MatchMetaUpdateResult,
+  type MatchPreparedCreateResult,
+  type IPublicationOutboxStore,
+  type IViewerDeliveryAcknowledgement,
+  type IViewerDeliveryRecord,
+  type IViewerDeliveryStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  getCombatJournalAuthorityMode,
+  recordProcessShadowComparison,
+  verifyAppliedDigest,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import {
   isSqliteUniqueConstraintError,
@@ -79,10 +110,6 @@ import type {
   IMatchCommandReceipt,
   MatchBatchAppendResult,
 } from './matchCommandBatch';
-import type {
-  IMatchJournalAuthorityBaseline,
-  IMatchJournalAuthorityStarted,
-} from './matchJournalAuthority';
 
 import { bindDurableCapabilityPorts } from './durableCapabilityPorts';
 import {
@@ -124,33 +151,12 @@ import {
   sameStoredEvents,
 } from './history/activatedRewindPath';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
-import { nextMatchSequenceAfter } from './history/matchStoreBranchSegmentReader';
-import {
-  RoomCodeCollisionError,
-  MatchNotFoundError,
-  MatchStoreSequenceCollisionError,
-  type IMatchMeta,
-  type IMatchMetaPatch,
-  type IMatchCombatOutcomeOutbox,
-  type IMatchPublication,
-  type IMatchProgressionReservation,
-  type IMatchStore,
-  type IMatchStreamRebuildStore,
-  type JournalBatchRecovery,
-  type MatchMetaUpdateResult,
-  type MatchPreparedCreateResult,
-  type IPublicationOutboxStore,
-  type IViewerDeliveryAcknowledgement,
-  type IViewerDeliveryRecord,
-  type IViewerDeliveryStore,
-} from './IMatchStore';
 import {
   importLegacyMatchEvents,
   type IImportLegacyMatchEventsDeps,
   type ILegacyImportMarker,
   type LegacyEventImportResult,
 } from './importLegacyMatchEvents';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 import {
   CommittedMatchMirrorError,
   firstNonContiguousSequence,
@@ -164,13 +170,7 @@ import {
   resolveMatchCommitExpectedRevision,
   storeExpectedRevision,
 } from './matchCommitJournalHead';
-import {
-  getCombatJournalAuthorityMode,
-  recordProcessShadowComparison,
-  verifyAppliedDigest,
-} from './matchJournalAuthority';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
-import { foldMatchSession } from './MatchSessionProjector';
 import {
   mirrorMatchBatchToJournal,
   withoutUndefinedProperties,

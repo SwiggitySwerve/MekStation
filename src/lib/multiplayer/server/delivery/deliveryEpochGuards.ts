@@ -12,11 +12,6 @@ import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/A
 
 import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  isSqliteUniqueConstraintError,
-  sqliteConstraintMessage,
-} from '@/services/persistence/sqliteConstraintErrors';
-
-import {
   DELIVERY_EPOCH_ID_PATTERN,
   DELIVERY_EPOCH_MESSAGES,
   DELIVERY_EPOCH_STALE_MESSAGE,
@@ -26,7 +21,11 @@ import {
   type IDeliveryEpochBaseline,
   type IDeliveryEpochRequest,
   type IDeliveryMapping,
-} from './IDeliveryEpochStore';
+} from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
+import {
+  isSqliteUniqueConstraintError,
+  sqliteConstraintMessage,
+} from '@/services/persistence/sqliteConstraintErrors';
 
 export interface IDeliveryEpochRow {
   readonly delivery_epoch_id: string;

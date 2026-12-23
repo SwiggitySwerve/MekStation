@@ -5,6 +5,7 @@ import * as path from 'path';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
 import {
   GameEventType,
   GamePhase,
@@ -13,8 +14,6 @@ import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 
 import type { ISimulationConfig } from '../core/types';
 import type { ISimulationRunResult } from '../runner/types';
-
-import { SnapshotManager } from '../snapshot/SnapshotManager';
 
 const ENV: IEnvironmentalConditions = {
   light: 'night',

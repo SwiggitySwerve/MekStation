@@ -1,5 +1,8 @@
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
+import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -12,15 +15,12 @@ import { logger } from '@/utils/logger';
 
 import { viewerHeadFromFrames } from '../../../../../e2e/helpers/gmTwoPlayerViewerHead';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
-import { AcceptedIntentTracker } from '../reconnection/AcceptedIntentTracker';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import * as engine from '../ServerMatchHostEngineDispatch';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
-    typeof import('../ServerMatchHostEngineDispatch')
+    typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
   >('../ServerMatchHostEngineDispatch');
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
@@ -130,7 +130,7 @@ describe('unreadable accepted engine command is refused by the host', () => {
           .mockImplementation(() => {});
         const { dispatchToEngine: dispatch } = jest.requireActual<
           typeof engine
-        >('../ServerMatchHostEngineDispatch');
+        >('@/lib/multiplayer/server/ServerMatchHostEngineDispatch');
         const injected = jest
           .spyOn(engine, 'dispatchToEngine')
           .mockImplementationOnce((session, command) => {

@@ -23,6 +23,11 @@
 
 import { sha256 } from 'js-sha256';
 
+import type { CampaignGrantClock } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type {
+  ICampaignGrant,
+  ICampaignGrantStore,
+} from '@/lib/campaign/grants/ICampaignGrantStore';
 import type {
   IMembershipRecord,
   IMembershipSource,
@@ -30,12 +35,6 @@ import type {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-
-import type {
-  ICampaignGrant,
-  ICampaignGrantStore,
-} from '../grants/ICampaignGrantStore';
-import type { CampaignGrantClock } from './campaignDeliveryTypes';
 
 import { serializeGrantScopes } from '../grants/campaignGrantGuards';
 

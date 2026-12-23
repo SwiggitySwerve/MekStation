@@ -44,17 +44,16 @@
  * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
  */
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { IMatchStore } from './IMatchStore';
-
 import { matchStreamRef } from './history/GmCombatRewindPreview';
-import { revisionForMatchSequence } from './history/matchStoreBranchSegmentReader';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 import { deriveMatchJournalAuthorityStartedHead } from './matchJournalAuthorityStartedDerived';
 
 export type MatchRecoveryJournalConsult =

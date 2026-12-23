@@ -1,4 +1,11 @@
-﻿import { pickRandomSPA } from '@/lib/spa/random';
+import type { IPilotService } from '@/services/pilots/PilotService.types';
+
+import { pickRandomSPA } from '@/lib/spa/random';
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
 import {
   IPilot,
   IPilotAbilityDesignation,
@@ -21,12 +28,6 @@ import {
   XP_AWARDS,
 } from '@/types/pilot';
 
-import type { IPilotService } from './PilotService.types';
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '../core/createSingleton';
 import {
   getPilotRepository,
   IPilotOperationResult,
@@ -37,8 +38,7 @@ import {
   purchasePilotSPA,
   removePilotSPA,
 } from './PilotService.spa';
-import { canTransitionPilotStatus } from './pilotStatus';
-export type { IPilotService } from './PilotService.types';
+export type { IPilotService } from '@/services/pilots/PilotService.types';
 export class PilotService implements IPilotService {
   private repo = getPilotRepository();
   createPilot = (options: ICreatePilotOptions): IPilotOperationResult => {

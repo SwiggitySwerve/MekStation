@@ -1,6 +1,7 @@
 /** @spec openspec/specs/encounter-system/spec.md */
 import { v4 as uuidv4 } from 'uuid';
 
+import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 import type {
   ICreateEncounterInput,
   IEncounter,
@@ -9,23 +10,27 @@ import type {
 import type { IGameEvent } from '@/types/gameplay';
 
 import { readEncounterRules } from '@/lib/campaign/authority/encounterRules';
-import { EncounterStatus } from '@/types/encounter';
-
-import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
-
-import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
 import {
   createSingleton,
   type SingletonFactory,
-} from '../core/createSingleton';
-import { setEncounterCascadeHook } from '../forces/ForceRepository.cascade';
+} from '@/services/core/createSingleton';
+import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import {
+  EncounterErrorCode,
+  type IEncounterOperationResult,
+  type IEncounterRepository,
+  type IEncounterWithRawForceIds,
+} from '@/services/encounter/EncounterRepository.types';
+import { setEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
+import { EncounterStatus } from '@/types/encounter';
+
+import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
   canPublishEncounter,
   encounterOpeningError,
   hasOrdinaryBattle,
 } from './EncounterBattleOpening';
-import { encounterTransitionError } from './EncounterLifecycle';
 import {
   buildEncounterUpdateParts,
   clearEncounterForceReferenceRows,
@@ -34,12 +39,6 @@ import {
   recalculateEncounterStatus,
   rowToEncounter,
 } from './EncounterRepository.helpers';
-import {
-  EncounterErrorCode,
-  type IEncounterOperationResult,
-  type IEncounterRepository,
-  type IEncounterWithRawForceIds,
-} from './EncounterRepository.types';
 import { writeEncounterStatus } from './encounterStatusWrite';
 import { isHostedEncounterLink } from './HostedEncounterLink';
 
@@ -48,7 +47,7 @@ export type {
   IEncounterOperationResult,
   IEncounterRepository,
   IEncounterWithRawForceIds,
-} from './EncounterRepository.types';
+} from '@/services/encounter/EncounterRepository.types';
 
 interface EncounterRow {
   id: string;

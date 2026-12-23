@@ -14,15 +14,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  CAMPAIGN_GRANT_ID_PATTERN,
+  CampaignGrantError,
+} from '@/lib/campaign/grants/ICampaignGrantStore';
+import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
 import { serializeGrantScopes } from '../campaignGrantGuards';
-import {
-  CAMPAIGN_GRANT_ID_PATTERN,
-  CampaignGrantError,
-} from '../ICampaignGrantStore';
 import { SQLiteCampaignGrantStore } from '../SQLiteCampaignGrantStore';
 
 const CAMPAIGN_ID = 'campaign-alpha';

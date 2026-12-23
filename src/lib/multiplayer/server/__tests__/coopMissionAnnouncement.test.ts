@@ -5,19 +5,19 @@ import { EventEmitter, once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { ICampaignHostBatchDoors } from '@/lib/multiplayer/server/campaignHostDoors';
+
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CAMPAIGN_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CampaignBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
+import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   CampaignEventMessageSchema,
   ServerMessageSchema,
 } from '@/types/multiplayer/Protocol';
 
-import type { ICampaignHostBatchDoors } from '../campaignHostDoors';
-
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
-import { CampaignIntentIdentityConflictError } from '../campaignIntentIdentity';
 import { CampaignMatchHost } from '../CampaignMatchHost';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import {

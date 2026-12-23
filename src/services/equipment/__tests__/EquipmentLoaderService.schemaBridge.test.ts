@@ -29,13 +29,12 @@ import {
   resetEquipmentLoader,
 } from '../EquipmentLoaderService';
 
-jest.mock('../EquipmentFileReader', () => ({
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: jest.fn(),
 }));
 
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
-
-import { readJsonFile } from '../EquipmentFileReader';
 
 // The logger is silent under Jest unless a test asks for its output.
 beforeAll(enableTestMode);

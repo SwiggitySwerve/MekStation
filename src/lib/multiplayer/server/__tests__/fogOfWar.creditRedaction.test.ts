@@ -17,6 +17,11 @@
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatDamageBaselineSchemaPack';
 import {
+  filterEventForPlayer,
+  filterEventForSpectator,
+  FogOfWarVisibilityCache,
+} from '@/lib/multiplayer/server/fogOfWar';
+import {
   Facing,
   GameEventType,
   GamePhase,
@@ -35,12 +40,6 @@ import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { createCriticalHitEvent } from '@/utils/gameplay/gameEvents/statusCritical';
-
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-  FogOfWarVisibilityCache,
-} from '../fogOfWar';
 
 const PLAYER_A = 'pid_a';
 const PLAYER_B = 'pid_b';

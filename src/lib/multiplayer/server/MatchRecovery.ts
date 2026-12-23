@@ -30,6 +30,10 @@ import type {
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import type { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type {
   IGameEvent,
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -42,26 +46,24 @@ import {
   referenceRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { gateReplaySurfaceHistory } from '@/lib/events/replay/ReplaySurfaceGate';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
+import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+} from '@/lib/multiplayer/server/MatchSessionProjector';
+import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnreadableStoredEventError } from '@/utils/gameplay/gameEvents/serialization';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta, IMatchStore } from './IMatchStore';
-
-import { revisionForMatchSequence } from './history/matchStoreBranchSegmentReader';
 import { releaseLeftoverSpectators } from './lobby/spectatorBootSweep';
-import { matchStoreHistoryReader } from './MatchCheckpointHistory';
 import { markMatchCompleted } from './matchCompletion';
-import { preflightMatchPublications } from './MatchPublicationReadability';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-} from './MatchSessionProjector';
 import { recoverStoredMatchSession } from './matchUnitBootstrap';
-import { publishDurableCombatOutcome } from './publishDurableCombatOutcome';
 import { ServerMatchHost } from './ServerMatchHost';
 import {
   seatedPlayerIds,

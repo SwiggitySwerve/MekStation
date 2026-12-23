@@ -11,6 +11,21 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
 import {
+  captureBrowserStores,
+  type IBrowserStoreSnapshot,
+} from '@/services/persistence/cutover/browser';
+/**
+ * Phase 5 offline join of a browser snapshot with the SQLite link
+ * inventory and the file history report, proven on generated copies only:
+ * fake-indexeddb factories and in-memory Storage written by the live
+ * owners, SQLite stores built by the link inventory's own fixture, and
+ * replay files analysed by the file adapter in a fresh temp directory.
+ *
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
+ * @spec openspec/specs/campaign-persistence/spec.md
+ */
+import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
+import {
   getIndexedDBService,
   resetIndexedDBService,
   STORES,
@@ -36,21 +51,6 @@ import {
   ReconcileBlockerCode as Code,
   reconcileBrowserLinks,
 } from '..';
-import {
-  captureBrowserStores,
-  type IBrowserStoreSnapshot,
-} from '../../browser';
-/**
- * Phase 5 offline join of a browser snapshot with the SQLite link
- * inventory and the file history report, proven on generated copies only:
- * fake-indexeddb factories and in-memory Storage written by the live
- * owners, SQLite stores built by the link inventory's own fixture, and
- * replay files analysed by the file adapter in a fresh temp directory.
- *
- * @spec src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
- */
-import { memoryStorage } from '../../browser/__tests__/memoryStorage';
 import {
   analyzeFileHistory,
   FileRecordKind,

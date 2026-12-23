@@ -19,11 +19,12 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IEventHistoryStreamRef } from './EventHistoryBranchContract';
-import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 
-import { EVENT_HISTORY_GENESIS_DIGEST } from './EventHistoryBranchContract';
-import { ROOT_EVENT_BRANCH_ID } from './EventJournalContract';
+import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
+import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
+
+import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 export interface IEventHistoryEffectiveStreamHead {
   readonly branchId: string;

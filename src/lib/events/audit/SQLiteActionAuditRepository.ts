@@ -21,14 +21,14 @@ import {
   isUniqueViolation,
   sameTerminalIdentity,
   type IActionAuditRow,
-} from './actionAuditGuards';
+} from '@/lib/events/audit/actionAuditGuards';
 import {
   ActionAuditError,
   type ActionAuditWriteResult,
   type IActionAuditInsert,
   type IActionAuditRecord,
   type IActionAuditRepository,
-} from './IActionAuditRepository';
+} from '@/lib/events/audit/IActionAuditRepository';
 
 const ROW_COLUMNS = `command_id, campaign_session_id, match_id, stream_type, stream_id, command_digest, actor_principal_id, actor_participant_id, actor_role, lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at, published_receipt_id, committed_first_revision, committed_last_revision, committed_event_count`;
 

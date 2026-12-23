@@ -1,3 +1,4 @@
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
@@ -10,7 +11,6 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import lrmCatalog from '../../../../public/data/equipment/official/weapons/missile-lrm.json';
-import { readJsonFile } from '../EquipmentFileReader';
 import {
   EquipmentLoaderService,
   resetEquipmentLoader,
@@ -18,7 +18,9 @@ import {
 import { EquipmentLookupService } from '../EquipmentLookupService';
 import { nativeProtoLRMs } from './ProtoLRMCatalog.test.helpers';
 
-jest.mock('../EquipmentFileReader', () => ({ readJsonFile: jest.fn() }));
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.fn(),
+}));
 
 beforeEach(() => {
   resetEquipmentLoader();

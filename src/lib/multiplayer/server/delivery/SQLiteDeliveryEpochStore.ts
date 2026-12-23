@@ -23,6 +23,19 @@ import type Database from 'better-sqlite3';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import {
+  DELIVERY_EPOCH_MESSAGES,
+  DeliveryEpochError,
+  type DeliveryCursorValidation,
+  type DeliveryEpochClock,
+  type IDeliveryCursor,
+  type IDeliveryEpochBaseline,
+  type IDeliveryEpochRequest,
+  type IDeliveryEpochStore,
+  type IDeliveryMapping,
+  type IDeliverySequenceAssignment,
+} from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
+
+import {
   assertAuthorizedViewer,
   assertDeliveryCursor,
   assertDeliveryEpochRequest,
@@ -43,18 +56,6 @@ import {
   type IDeliveryEpochTuple,
   type IDeliveryMappingRow,
 } from './deliveryEpochGuards';
-import {
-  DELIVERY_EPOCH_MESSAGES,
-  DeliveryEpochError,
-  type DeliveryCursorValidation,
-  type DeliveryEpochClock,
-  type IDeliveryCursor,
-  type IDeliveryEpochBaseline,
-  type IDeliveryEpochRequest,
-  type IDeliveryEpochStore,
-  type IDeliveryMapping,
-  type IDeliverySequenceAssignment,
-} from './IDeliveryEpochStore';
 
 const EPOCH_COLUMNS = `delivery_epoch_id, principal_id, campaign_session_id,
   participant_id, membership_revision, stream_type, stream_id,

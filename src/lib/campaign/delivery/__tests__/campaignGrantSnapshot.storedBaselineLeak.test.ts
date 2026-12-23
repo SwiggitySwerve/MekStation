@@ -19,8 +19,9 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '@/lib/campaign/sync/campaignViewerProjection';
+
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
-import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '../../sync/campaignViewerProjection';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
 import {
   PARTICIPANT_GM,

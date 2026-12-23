@@ -1,4 +1,5 @@
-import { InMemoryEventJournal } from '../InMemoryEventJournal';
+import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
+
 import { defineEventJournalConformance } from './EventJournalConformance';
 
 defineEventJournalConformance('InMemoryEventJournal', () => {

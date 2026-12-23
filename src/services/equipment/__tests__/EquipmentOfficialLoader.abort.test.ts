@@ -8,9 +8,9 @@
  * network failure on a live signal must keep behaving exactly as it does today.
  */
 
+import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
-import { readJsonFile } from '../EquipmentFileReader';
 import { EQUIPMENT_READ_ABORTED } from '../equipmentLoadAbort';
 import {
   EquipmentLoaderService,

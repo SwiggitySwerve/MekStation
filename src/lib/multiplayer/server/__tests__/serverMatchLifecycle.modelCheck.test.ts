@@ -1,19 +1,19 @@
+import type { IServerMatchHostReconnectContext } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
+
+import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import {
+  buildPauseSnapshot,
+  handleGraceTimeout,
+  maybeResume,
+} from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
+import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import {
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
 
-import type { IServerMatchHostReconnectContext } from '../ServerMatchHostReconnectLifecycle';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
-import { PendingPeerTracker } from '../reconnection/PendingPeerTracker';
-import { ServerMatchBroadcaster } from '../ServerMatchBroadcaster';
-import {
-  buildPauseSnapshot,
-  handleGraceTimeout,
-  maybeResume,
-} from '../ServerMatchHostReconnectLifecycle';
-import { ServerMatchSocketLifecycle } from '../ServerMatchSocketLifecycle';
 
 interface ISocketEntryModel {
   readonly s1: 'none' | 'p1' | 'p2';

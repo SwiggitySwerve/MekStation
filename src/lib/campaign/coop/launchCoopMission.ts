@@ -1,10 +1,26 @@
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type {
+  CoopCompositionRejection,
+  ICoopEncounterComposition,
+  ICoopForceContribution,
+} from '@/lib/campaign/coop/composeCoopEncounter';
+import type {
+  ICampaignEncounterLauncherService,
+  ICampaignEncounterLaunchProgress,
+} from '@/lib/campaign/encounter/launchCampaignEncounter';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
 
+import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import {
+  createHostedEncounterApiLauncher,
+  type IHostedEncounterLaunchTarget,
+} from '@/lib/campaign/encounter/encounterApiLauncher';
+import { launchCampaignEncounter } from '@/lib/campaign/encounter/launchCampaignEncounter';
 import { assertOwnedForcesCurrent } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 /**
@@ -47,27 +63,10 @@ import {
   type ISelectUnitReadinessInput,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
 
-import type {
-  ICampaignEncounterLauncherService,
-  ICampaignEncounterLaunchProgress,
-} from '../encounter/launchCampaignEncounter';
-import type {
-  CoopCompositionRejection,
-  ICoopEncounterComposition,
-  ICoopForceContribution,
-} from './composeCoopEncounter';
-
-import {
-  createHostedEncounterApiLauncher,
-  type IHostedEncounterLaunchTarget,
-} from '../encounter/encounterApiLauncher';
-import { launchCampaignEncounter } from '../encounter/launchCampaignEncounter';
-import { composeCoopEncounter } from './composeCoopEncounter';
 import {
   readRecordedCoopEncounter,
   type CoopMissionLaunchOperation,
 } from './coopMissionLaunchAttempt';
-import { coopMissionMatchConfig } from './coopMissionMatchConfig';
 
 export interface LaunchCoopMissionAdmission {
   readonly snapshot: CampaignLaunchSnapshot;

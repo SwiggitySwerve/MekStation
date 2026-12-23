@@ -44,6 +44,8 @@
 export type { WebSocket as WsWebSocket } from 'ws';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+import type { IPublishNetworkedCommandResultInput } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IGameEvent,
   IGameSession,
@@ -51,6 +53,88 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import {
+  matchLacksRevealProjection,
+  refuseFogSocket,
+} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { FogOfWarVisibilityCache } from '@/lib/multiplayer/server/fogOfWar';
+import {
+  hasPublicationOutbox,
+  hasViewerDeliveryAcknowledgementStore,
+  hasViewerDeliveryStore,
+  type IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import {
+  getJournalAuthorityAdmissionRefusal,
+  isJournalAuthorityBaselineStore,
+  productionJournalAuthorityPrivacyGates,
+  resolveJournalAuthorityForNewMatch,
+  type IJournalAuthorityAdmissionRefusal,
+  type IJournalAuthorityPrivacyGateWiring,
+} from '@/lib/multiplayer/server/journalAuthorityAdmission';
+import {
+  holdsAutoReleasableSpectatorSeat,
+  removeSpectatorSeat,
+} from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  MATCH_BASELINE_BRANCH_ID,
+  MATCH_BASELINE_FIRST_GENERATION,
+  digestRetainedMatchHistory,
+  isLivePathBranchId,
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  getCombatJournalAuthorityMode,
+  recordProcessShadowComparison,
+  type IMatchJournalAuthorityHead,
+  type JournalAuthorityRecovery,
+  type ShadowComparisonRecord,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  MATCH_ROLLBACK_PRESERVED_FACTS,
+  selectMatchRollbackReader,
+  type MatchRollbackBlockedReason,
+  type MatchRollbackReaderDecision,
+} from '@/lib/multiplayer/server/matchRollbackReaderSelection';
+import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
+import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
+import {
+  bindCampaignGmHostProbe,
+  type ICampaignGmHostProbe,
+} from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
+import {
+  migrateHostIfNeeded,
+  type IHostMigrationResult,
+} from '@/lib/multiplayer/server/reconnection/HostMigration';
+import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
+import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import { publishNetworkedCommandResult } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
+import {
+  buildCommandResultContext,
+  buildIntentContext,
+  buildLobbyContext,
+  buildReconnectContext,
+  buildReplayContext,
+  type IServerMatchHostInternals,
+} from '@/lib/multiplayer/server/ServerMatchHostContexts';
+import { drainNewEvents } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
+import { ServerMatchHostOutcomePublisher } from '@/lib/multiplayer/server/ServerMatchHostOutcomePublisher';
+import {
+  buildPauseSnapshot,
+  maybeMarkPlayerPending,
+  maybeResume,
+  pauseRefusalReason,
+} from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
+import {
+  bindReconnectChannel,
+  getEventsFromSeq,
+  handleReconnectRequest,
+  handleSessionJoin,
+  sendReplay,
+} from '@/lib/multiplayer/server/ServerMatchHostReplay';
+import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import {
   type IGameSessionChannel,
   type IReconnectRequestEnvelope,
@@ -71,8 +155,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
-import type { CampaignSyncSession } from './CampaignSyncSession';
-import type { IPublishNetworkedCommandResultInput } from './ServerMatchHostCommandResults';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
@@ -83,92 +165,25 @@ import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { type IServerDiceRoller } from './CryptoDiceRoller';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
-import {
-  matchLacksRevealProjection,
-  refuseFogSocket,
-} from './fogMatchAdmission';
-import { FogOfWarVisibilityCache } from './fogOfWar';
-import {
-  hasPublicationOutbox,
-  hasViewerDeliveryAcknowledgementStore,
-  hasViewerDeliveryStore,
-  type IMatchStore,
-} from './IMatchStore';
-import {
-  getJournalAuthorityAdmissionRefusal,
-  isJournalAuthorityBaselineStore,
-  productionJournalAuthorityPrivacyGates,
-  resolveJournalAuthorityForNewMatch,
-  type IJournalAuthorityAdmissionRefusal,
-  type IJournalAuthorityPrivacyGateWiring,
-} from './journalAuthorityAdmission';
 import { updateMatchSeats } from './lobby/seatUpdate';
-import {
-  holdsAutoReleasableSpectatorSeat,
-  removeSpectatorSeat,
-} from './lobby/spectatorSeats';
-import {
-  MATCH_BASELINE_BRANCH_ID,
-  MATCH_BASELINE_FIRST_GENERATION,
-  digestRetainedMatchHistory,
-  isLivePathBranchId,
-} from './matchAuthorityBaseline';
-import {
-  getCombatJournalAuthorityMode,
-  recordProcessShadowComparison,
-  type IMatchJournalAuthorityHead,
-  type JournalAuthorityRecovery,
-  type ShadowComparisonRecord,
-} from './matchJournalAuthority';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
 } from './matchJournalAuthorityStartedDerived';
 import { proveRewoundEffectiveGeneration } from './matchRewoundRollbackGeneration';
 import {
-  MATCH_ROLLBACK_PRESERVED_FACTS,
-  selectMatchRollbackReader,
-  type MatchRollbackBlockedReason,
-  type MatchRollbackReaderDecision,
-} from './matchRollbackReaderSelection';
-import {
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,
   resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
 import { matchViewerHead } from './matchViewerHead';
-import { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
-import { publishDurableCombatOutcome } from './publishDurableCombatOutcome';
-import { AcceptedIntentTracker } from './reconnection/AcceptedIntentTracker';
-import {
-  bindCampaignGmHostProbe,
-  type ICampaignGmHostProbe,
-} from './reconnection/campaignGmHostProbe';
-import {
-  migrateHostIfNeeded,
-  type IHostMigrationResult,
-} from './reconnection/HostMigration';
-import { IntentRateLimiter } from './reconnection/IntentRateLimiter';
-import { PendingPeerTracker } from './reconnection/PendingPeerTracker';
-import { SeededDiceRoller } from './RollCapture';
-import { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
 import {
   bindBootstrapMatchId,
   buildHostSession,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
-import { publishNetworkedCommandResult } from './ServerMatchHostCommandResults';
-import {
-  buildCommandResultContext,
-  buildIntentContext,
-  buildLobbyContext,
-  buildReconnectContext,
-  buildReplayContext,
-  type IServerMatchHostInternals,
-} from './ServerMatchHostContexts';
 import { digestCommandPostState } from './ServerMatchHostDecision';
-import { drainNewEvents } from './ServerMatchHostEngineDispatch';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
@@ -177,21 +192,7 @@ import {
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
 import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
 import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
-import { ServerMatchHostOutcomePublisher } from './ServerMatchHostOutcomePublisher';
 import { resumePendingPublications } from './ServerMatchHostPublication';
-import {
-  buildPauseSnapshot,
-  maybeMarkPlayerPending,
-  maybeResume,
-  pauseRefusalReason,
-} from './ServerMatchHostReconnectLifecycle';
-import {
-  bindReconnectChannel,
-  getEventsFromSeq,
-  handleReconnectRequest,
-  handleSessionJoin,
-  sendReplay,
-} from './ServerMatchHostReplay';
 import {
   readEffectiveRewindBranchId,
   rebuildHostFromActivatedBranch,
@@ -199,7 +200,6 @@ import {
   type IRewindRebuildRequest,
 } from './ServerMatchHostRewindRebuild';
 import { ServerMatchHostUnitControl } from './ServerMatchHostUnitControl';
-import { ServerMatchSocketLifecycle } from './ServerMatchSocketLifecycle';
 
 type ReconnectMetadataReader = Pick<MatchLogStorage, 'getMatchMetadata'>;
 type PendingPeerSnapshot = {
@@ -236,9 +236,9 @@ import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
   type IAuthorizedViewer,
-} from './authorization/AuthorizedViewer';
-import { mintVerifiedPrincipal } from './authorization/AuthorizedViewer';
-import { MatchSeatMembershipSource } from './authorization/MatchSeatMembershipSource';
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 
 export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;

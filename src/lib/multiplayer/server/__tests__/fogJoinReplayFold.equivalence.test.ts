@@ -26,9 +26,18 @@
  * ('lead') must produce a DIFFERENT stream for the participants.
  */
 
+import type { ISideAssignment } from '@/lib/multiplayer/server/IMatchStore';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import {
+  handleSessionJoin,
+  type IServerMatchHostReplayContext,
+} from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -42,19 +51,10 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-import type { ISideAssignment } from '../IMatchStore';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
-import { AuthorizedViewerResolver } from '../authorization/AuthorizedViewer';
-import { MatchSeatMembershipSource } from '../authorization/MatchSeatMembershipSource';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { addSpectatorSeat } from '../lobby/spectatorSeats';
-import { ViewerDeliveryCursors } from '../projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '../ServerMatchHost';
-import {
-  handleSessionJoin,
-  type IServerMatchHostReplayContext,
-} from '../ServerMatchHostReplay';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.

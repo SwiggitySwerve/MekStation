@@ -1,21 +1,21 @@
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
-import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { ServerMatchHostCapture } from '../ServerMatchHostCapture';
-import * as engine from '../ServerMatchHostEngineDispatch';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
-    typeof import('../ServerMatchHostEngineDispatch')
+    typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
   >('../ServerMatchHostEngineDispatch');
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
@@ -95,7 +95,7 @@ it.each(['off', 'shadow', 'enabled'] as const)(
     const control = await fixture(`clean-${mode}`, mode === 'enabled');
     const subject = await fixture(`refused-${mode}`, mode === 'enabled');
     const { dispatchToEngine: dispatch } = jest.requireActual<typeof engine>(
-      '../ServerMatchHostEngineDispatch',
+      '@/lib/multiplayer/server/ServerMatchHostEngineDispatch',
     );
     try {
       const initialRandom = subject.random.snapshot();

@@ -15,7 +15,7 @@
  * tail and nothing they are not owed.
  */
 
-import { ViewerDeliveryCursors } from '../projection/ViewerDeliveryCursors';
+import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 
 describe('ViewerDeliveryCursors resume translation', () => {
   it('maps a delivery cursor to the first authority event missed', () => {

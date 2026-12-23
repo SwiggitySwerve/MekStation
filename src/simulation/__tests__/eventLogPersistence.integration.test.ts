@@ -21,12 +21,11 @@ import * as fsPromises from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
-import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
-
 import {
   writeEventLog,
   writeSwarmEventLog,
-} from '../runner/eventLogPersistence';
+} from '@/simulation/runner/eventLogPersistence';
+import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 
 jest.setTimeout(15_000);
 

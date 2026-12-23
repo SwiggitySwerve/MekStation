@@ -13,9 +13,8 @@
  * way the crash row needs.
  */
 
+import type { IMatchAuthorityBaseline } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchAuthorityBaseline } from '../matchAuthorityBaseline';
 
 import {
   IMPORTED_LEGACY_SOURCE_KIND,

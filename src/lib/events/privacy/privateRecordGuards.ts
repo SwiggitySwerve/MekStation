@@ -11,11 +11,6 @@
 import { randomBytes } from 'node:crypto';
 
 import {
-  isSqliteUniqueConstraintError,
-  sqliteConstraintMessage,
-} from '@/services/persistence/sqliteConstraintErrors';
-
-import {
   isPrivateAccessPurpose,
   isPrivateAccessReasonCode,
   isPrivatePayloadState,
@@ -33,7 +28,11 @@ import {
   type PrivateRecordActorRole,
   type PrivateRecordKind,
   type PrivateRetentionClass,
-} from './IPrivateRecordRepository';
+} from '@/lib/events/privacy/IPrivateRecordRepository';
+import {
+  isSqliteUniqueConstraintError,
+  sqliteConstraintMessage,
+} from '@/services/persistence/sqliteConstraintErrors';
 
 export interface IPrivateRecordRow {
   readonly opaque_ref: string;

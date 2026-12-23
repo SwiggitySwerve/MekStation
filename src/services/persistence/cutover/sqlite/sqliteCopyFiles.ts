@@ -18,8 +18,12 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
-import { SqliteOriginalRole } from './sqliteCopy.types';
-import { SqliteCopyError, SqliteCopyErrorCode } from './sqliteCopyErrors';
+import { SqliteOriginalRole } from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
+import {
+  SqliteCopyError,
+  SqliteCopyErrorCode,
+} from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+
 import { checkCopyFileWithSidecars } from './sqliteCopyPaths';
 
 export interface IFileDigest {

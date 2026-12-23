@@ -1,4 +1,11 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type {
+  IMatchMeta,
+  IMatchStore,
+  ISideAssignment,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
@@ -7,16 +14,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
-import { nowIso } from '@/types/multiplayer/Protocol';
-import { logger } from '@/utils/logger';
-
-import type { IMatchMeta, IMatchStore, ISideAssignment } from './IMatchStore';
-import type { PendingPeerTracker } from './reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
-
-import { intentRefusalMessage } from './intentRefusal';
+import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
   canLaunch,
   leaveSeat,
@@ -26,16 +24,21 @@ import {
   setAiSlot,
   setHumanSlot,
   setReady,
-} from './lobby/lobbyStateMachine';
-import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
-import { markMatchCompleted } from './matchCompletion';
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import {
   isLobbyIntentKind,
   lobbyIntentAllowedInStatus,
   MATCH_INTENT_KINDS,
   type LobbyIntentKind,
-} from './matchIntentKinds';
-import { sideOfPlayer } from './sideAssignments';
+} from '@/lib/multiplayer/server/matchIntentKinds';
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
+import { nowIso } from '@/types/multiplayer/Protocol';
+import { logger } from '@/utils/logger';
+
+import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
+import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;

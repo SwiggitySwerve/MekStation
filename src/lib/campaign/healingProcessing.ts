@@ -15,18 +15,18 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import {
+  canReturnToDuty,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
+} from '@/lib/campaign/personnel/statusRules';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
 import { HealedPersonEvent } from './dayReportTypes';
 import { getBestAvailableDoctor } from './medical/doctorCapacity';
-import { MedicalSystem } from './medical/medicalTypes';
 import { performMedicalCheck } from './medical/performMedicalCheck';
-import {
-  canReturnToDuty,
-  isRosterPilotRecovering,
-  RETURNED_TO_DUTY,
-} from './personnel/statusRules';
 
 /**
  * Process healing for all recovering roster entries.

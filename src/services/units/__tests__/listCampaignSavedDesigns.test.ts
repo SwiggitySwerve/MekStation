@@ -1,8 +1,9 @@
-import { customUnitApiService } from '../CustomUnitApiService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+
 import { getCustomUnitService } from '../CustomUnitService';
 import { listCampaignSavedDesigns } from '../listCampaignSavedDesigns';
 
-jest.mock('../CustomUnitApiService', () => ({
+jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: jest.fn() },
 }));
 

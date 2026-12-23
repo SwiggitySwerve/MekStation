@@ -17,12 +17,12 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
-
 import {
   campaignEventFromMessage,
   getActiveCampaignSyncTransport,
-} from './campaignSyncTransport';
+} from '@/lib/campaign/coop/campaignSyncTransport';
+import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
+
 import { NO_LIVE_HOST } from './coopGmIntervention';
 
 /**

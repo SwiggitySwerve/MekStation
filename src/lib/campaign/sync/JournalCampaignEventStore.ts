@@ -46,6 +46,8 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { resolveCampaignBranchId } from '@/lib/campaign/sync/campaignBranchRule';
+import { campaignEventEntityRefs } from '@/lib/campaign/sync/campaignEventEntityRefs';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
@@ -65,9 +67,7 @@ import { SOLO_CAMPAIGN_SNAPSHOT_VERSION } from '@/types/campaign/CampaignSync';
 
 import type { JournalCapabilityPortsBinder } from './journalCapabilityPorts';
 
-import { resolveCampaignBranchId } from './campaignBranchRule';
 import { appendCampaignCombatOutcomeBatch } from './campaignCombatOutcomeInbox';
-import { campaignEventEntityRefs } from './campaignEventEntityRefs';
 import {
   readCampaignJournalEvents,
   readCampaignJournalHead,
@@ -465,7 +465,7 @@ export {
  * the existing `CampaignEventLog` facade and host keep working unchanged
  * with the cutover flag on.
  */
-export { CampaignStaleBranchError } from './campaignBranchRule';
+export { CampaignStaleBranchError } from '@/lib/campaign/sync/campaignBranchRule';
 
 export class JournalCampaignEventStore implements ICampaignEventStore {
   // Port members are assigned only when a server site passes capabilityPorts; declare keeps them on the type with no runtime emit and no class/interface merge.

@@ -1,9 +1,9 @@
+import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
+
 import {
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
-
-import type { SQLiteCampaignReplicaStore } from '../SQLiteCampaignReplicaStore';
 
 import {
   CampaignReplicaSyncClient,

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
@@ -8,7 +9,6 @@ import { logger } from '@/utils/logger';
 import type { RawUnitIndexEntry } from '../unitIndexMapper';
 
 import { CanonicalUnitService } from '../CanonicalUnitService';
-import { NodeCanonicalUnitService } from '../NodeCanonicalUnitService';
 
 it.each([
   ['battlearmor', 'BattleArmor', 1188],

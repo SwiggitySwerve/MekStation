@@ -21,6 +21,13 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
+import type {
+  CampaignGrantVerifyResult,
+  ICampaignGrant,
+  ICampaignGrantReadStore,
+  ICampaignGrantSigner,
+  ICampaignGrantToken,
+} from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 
 import {
@@ -29,14 +36,6 @@ import {
   toBase64,
   verifySignature,
 } from '@/services/vault/IdentityService';
-
-import type {
-  CampaignGrantVerifyResult,
-  ICampaignGrant,
-  ICampaignGrantReadStore,
-  ICampaignGrantSigner,
-  ICampaignGrantToken,
-} from './ICampaignGrantStore';
 
 import {
   canonicalizeGrantScopes,

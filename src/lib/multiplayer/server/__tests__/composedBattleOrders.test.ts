@@ -3,6 +3,12 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
 import {
+  declareAttackIntent,
+  declareMovementIntent,
+  toServerIntent,
+} from '@/lib/multiplayer/gameIntentMap';
+import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
+import {
   GameEventType,
   GamePhase,
   GameSide,
@@ -13,13 +19,6 @@ import {
   AttackIntentSchema,
   MoveIntentSchema,
 } from '@/types/multiplayer/Protocol';
-
-import {
-  declareAttackIntent,
-  declareMovementIntent,
-  toServerIntent,
-} from '../../gameIntentMap';
-import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 
 const attack = {
   attackerId: 'red',

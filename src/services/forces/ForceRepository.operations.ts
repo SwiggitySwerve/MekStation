@@ -1,6 +1,14 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import {
+  ForceErrorCode,
+  type IForceOperationResult,
+} from '@/services/forces/ForceRepository.types';
+import {
+  INVALID_FORCE_STATUS_ERROR,
+  parseForceStatus,
+} from '@/services/forces/forceStatus';
+import {
   ICreateForceRequest,
   IUpdateForceRequest,
   IUpdateAssignmentRequest,
@@ -14,11 +22,6 @@ import {
   wouldCreateCycle,
   type AssignmentRow,
 } from './ForceRepository.helpers';
-import {
-  ForceErrorCode,
-  type IForceOperationResult,
-} from './ForceRepository.types';
-import { INVALID_FORCE_STATUS_ERROR, parseForceStatus } from './forceStatus';
 
 export function createForceOperation(
   request: ICreateForceRequest,

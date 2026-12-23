@@ -42,12 +42,12 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { AUTHORITY_ONLY_EVENT_FIELDS } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { AUTHORITY_ONLY_EVENT_FIELDS } from '../projection/ViewerFrameProjector';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the

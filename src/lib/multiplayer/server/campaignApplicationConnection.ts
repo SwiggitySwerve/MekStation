@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 
 import type { CampaignApplicationResult } from '@/lib/campaign/sync/campaignPublicAppliedView';
+import type { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import type {
   CampaignEventScope,
   ICampaignAuthoritativeState,
@@ -36,6 +37,9 @@ import {
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { selectCampaignMissionLaunches } from '@/lib/multiplayer/server/campaignMissionLaunchReplay';
+import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -44,12 +48,7 @@ import type {
   IWireCampaignSocket,
 } from './bindCampaignSyncConnection';
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
-import type { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
-
-import { campaignEventWireFrame } from './campaignEventWireFrame';
-import { selectCampaignMissionLaunches } from './campaignMissionLaunchReplay';
-import { campaignScopeAdmits } from './campaignWireScopeBoundary';
 
 /** The campaign database the P2CA applied-view owner commits on. */
 export interface ICampaignApplicationReceiptPort {

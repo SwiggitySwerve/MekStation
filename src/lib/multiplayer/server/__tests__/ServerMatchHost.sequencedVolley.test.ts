@@ -16,6 +16,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import {
   Facing,
   GameEventType,
@@ -30,7 +31,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 
-import { SeededDiceRoller } from '../RollCapture';
 import {
   activeUnit,
   coldJoin,
