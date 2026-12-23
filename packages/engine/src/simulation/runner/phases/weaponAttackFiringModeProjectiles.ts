@@ -2,6 +2,7 @@ import {
   clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
+  isStreakLauncher,
   lookupClusterHits,
   projectileDamageGroups,
   rollClusterParts,
@@ -24,10 +25,7 @@ import {
   sandblasterClusterModifier,
   type IMissileClusterModifierContext,
 } from './weaponAttackClusterModifiers';
-import {
-  isClusterSlugMode,
-  isStreakWeaponMount,
-} from './weaponAttackFiringModeClassifiers';
+import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
 export interface IResolvedShotWeapon {
@@ -189,7 +187,8 @@ function resolveStreakModeHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, shotWeapon } = options;
-  if (!isStreakWeaponMount(baseWeapon)) return { weapon: shotWeapon };
+  if (!isStreakLauncher(baseWeapon.id, baseWeapon.name))
+    return { weapon: shotWeapon };
 
   const projectileCount = missileRackSize(baseWeapon.id, baseWeapon.name);
   if (projectileCount === undefined) {

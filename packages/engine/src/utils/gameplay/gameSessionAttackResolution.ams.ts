@@ -23,7 +23,7 @@ import {
   clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
-  isStreakWeapon,
+  isStreakLauncher,
   rollClusterParts,
   countClusterHits,
   missileRackSize,
@@ -37,10 +37,6 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
-
-function isStreakMissile(weaponId: string, weaponName: string): boolean {
-  return isStreakWeapon(amsMountBaseId(weaponId)) || /streak/i.test(weaponName);
-}
 
 function canSelectedAMSIntercept(input: {
   readonly session: IGameSession;
@@ -184,7 +180,7 @@ export function resolveSelectedAMSCluster(input: {
   const rackSize = missileRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;
 
-  const streakClusterRoll = isStreakMissile(input.weaponId, input.weaponName);
+  const streakClusterRoll = isStreakLauncher(input.weaponId, input.weaponName);
   const clusterDice: number[] = [];
   const parts = rollClusterParts(rackSize, () => {
     const dice = streakClusterRoll ? [11] : diceRollToArray(input.diceRoller());
@@ -286,7 +282,7 @@ export function resolveMissileClusterDamage(input: {
   readonly damage: number;
   readonly diceRoller: DiceRoller;
 }): number | undefined {
-  if (isStreakMissile(input.weaponId, input.weaponName)) return undefined;
+  if (isStreakLauncher(input.weaponId, input.weaponName)) return undefined;
 
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;

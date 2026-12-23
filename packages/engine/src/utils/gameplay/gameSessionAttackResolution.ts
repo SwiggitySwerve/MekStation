@@ -17,6 +17,7 @@ import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
+import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import {
@@ -149,6 +150,7 @@ function processDeclaration(
     const weaponName = weaponData.weaponName;
 
     let ammoBinIdForResolved: string | null = null;
+    let spendRound: (() => void) | undefined;
     const attackerStateForAmmo = currentSession.currentState.units[attackerId];
     const ammoState = attackerStateForAmmo?.ammoState ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
@@ -186,24 +188,28 @@ function processDeclaration(
         );
         continue;
       }
-      const ammoSequence = currentSession.events.length;
-      const ammoTurn = currentSession.currentState.turn;
-      currentSession = appendEvent(
-        currentSession,
-        createAmmoConsumedEvent(
-          currentSession.id,
-          ammoSequence,
-          ammoTurn,
-          GamePhase.WeaponAttack,
-          attackerId,
-          ammoResult.event.binId,
-          ammoResult.event.weaponType,
-          ammoResult.event.roundsConsumed,
-          ammoResult.event.roundsRemaining,
-        ),
-      );
-      ammoBinIdForResolved = ammoResult.event.binId;
+      spendRound = () => {
+        const { binId, roundsConsumed, roundsRemaining, weaponType } =
+          ammoResult.event;
+        currentSession = appendEvent(
+          currentSession,
+          createAmmoConsumedEvent(
+            currentSession.id,
+            currentSession.events.length,
+            currentSession.currentState.turn,
+            GamePhase.WeaponAttack,
+            attackerId,
+            binId,
+            weaponType,
+            roundsConsumed,
+            roundsRemaining,
+          ),
+        );
+        ammoBinIdForResolved = binId;
+      };
     }
+    const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
+    if (firesOnMiss) spendRound?.();
 
     const weaponToHitNumber = weaponData.toHitNumber ?? toHitNumber;
     const attackRoll = diceRoller();
@@ -242,6 +248,7 @@ function processDeclaration(
         hit = false;
       }
     }
+    if (!firesOnMiss && hit) spendRound?.();
 
     const { turn } = currentSession.currentState;
 
@@ -295,12 +302,10 @@ function processDeclaration(
         currentSession = resolveWeaponHit(input);
       }
     } else {
-      // Miss — attacker still generates firing heat per canonical rules
-      // (TechManual p.68: heat is charged at weapon-firing time, not on
-      // hit). Pass weaponData.heat so the heat phase accumulates correctly,
-      // arcString so UI consumers see where the attack was fired from, and
-      // ammoBinIdForResolved so replay / UI can still trace which bin the
-      // shot drew from even on a miss.
+      // A miss still makes its firing heat (TechManual p.68: heat is charged
+      // when the weapon fires, not on a hit) unless the weapon held its fire.
+      // Pass arcString so UI consumers see where the attack was fired from,
+      // and ammoBinIdForResolved so replay / UI can trace the bin it drew from.
       const miss: CommitShot = (board) =>
         appendEvent(
           board,
@@ -316,7 +321,7 @@ function processDeclaration(
             false,
             undefined,
             undefined,
-            weaponData.heat,
+            firesOnMiss ? weaponData.heat : 0,
             arcString,
             ammoBinIdForResolved,
           ),

@@ -18,6 +18,26 @@ export function isStreakWeapon(weaponId: string): boolean {
   return weaponId.toLowerCase().includes('streak');
 }
 
+/** True for a Streak mount, by its id or display name. */
+export function isStreakLauncher(
+  weaponId: string,
+  weaponName: string,
+): boolean {
+  return isStreakWeapon(weaponId) || isStreakWeapon(weaponName);
+}
+
+/**
+ * Whether a missed shot still uses its round and makes its heat. A Streak
+ * launcher that fails to lock on does not fire, so it does neither (MegaMek
+ * 48fcb2f64 StreakHandler.java:160 useAmmo, :195 addHeat).
+ */
+export function missSpendsAmmoAndHeat(
+  weaponId: string,
+  weaponName: string,
+): boolean {
+  return !isStreakLauncher(weaponId, weaponName);
+}
+
 /**
  * Resolve a Streak missile attack.
  * All missiles hit the same location for Streak-2/4/6.

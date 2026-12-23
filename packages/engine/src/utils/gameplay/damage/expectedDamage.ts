@@ -29,7 +29,7 @@ import {
   weaponClusterModifier,
 } from '../clusterWeapons/missileRack';
 import { damageForProjectiles } from '../clusterWeapons/projectileDamage';
-import { isStreakWeapon } from '../clusterWeapons/streak';
+import { isStreakLauncher } from '../clusterWeapons/streak';
 import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
 import {
   getATMClusterBonus,
@@ -224,7 +224,7 @@ function clusterProfile(
  * is rackSize × damagePerMissile).
  */
 function isStreak(weapon: IWeapon): boolean {
-  return isStreakWeapon(weapon.id) || /streak/i.test(weapon.name);
+  return isStreakLauncher(weapon.id, weapon.name);
 }
 
 /**

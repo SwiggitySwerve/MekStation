@@ -11,14 +11,12 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
+import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
-import {
-  isClusterSlugMode,
-  isStreakWeaponMount,
-} from './weaponAttackFiringModeClassifiers';
+import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export {
   rateOfFireHits,
@@ -171,7 +169,7 @@ export function markWeaponJammed(
 }
 
 export function shouldSpendAmmoAndHeatOnMiss(weapon: IWeapon): boolean {
-  return !isStreakWeaponMount(weapon);
+  return missSpendsAmmoAndHeat(weapon.id, weapon.name);
 }
 
 export function selectedModeToHitModifier(

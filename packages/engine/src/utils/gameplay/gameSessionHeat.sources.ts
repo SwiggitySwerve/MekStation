@@ -139,7 +139,9 @@ function firingHeatForUnit(
       );
       if (
         slot?.status === 'rejected' ||
-        (slot === undefined && declared.wholeAttackRejected)
+        (slot === undefined && declared.wholeAttackRejected) ||
+        // The shot reports no heat: a Streak launcher that failed to lock on.
+        slot?.resolvedHeat === 0
       ) {
         continue;
       }

@@ -43,4 +43,9 @@ export {
 } from './missileRack';
 
 // Streak weapons
-export { isStreakWeapon, resolveStreakAttack } from './streak';
+export {
+  isStreakLauncher,
+  isStreakWeapon,
+  missSpendsAmmoAndHeat,
+  resolveStreakAttack,
+} from './streak';
