@@ -1,10 +1,10 @@
 import type { Config } from 'tailwindcss';
 
+import { SOURCE_ROOTS } from './scripts/lib/package-roots.cjs';
+
 const config: Config = {
   content: [
-    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/**/*.{js,ts,jsx,tsx,mdx}',
+    ...SOURCE_ROOTS.map((root) => `./${root}/**/*.{js,ts,jsx,tsx,mdx}`),
     './.storybook/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
