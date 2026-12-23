@@ -14,6 +14,7 @@ import {
 import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 import { QUAD_LOCATIONS } from '@/utils/mech/mechLocationRegistry';
 
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
@@ -46,7 +47,7 @@ function exteriorKind(name: string) {
 
 function exteriorName(cell: ICriticalSlotEntry): string | undefined {
   if (
-    (cell.componentType !== 'equipment' && cell.componentType !== 'jump_jet') ||
+    !['equipment', 'jump_jet', 'weapon'].includes(cell.componentType) ||
     cell.linkedCriticalWeaponId !== undefined ||
     cell.linkedCriticalWeaponName !== undefined ||
     cell.hotLoaded !== undefined ||
@@ -72,10 +73,13 @@ export function recordedFittings(
 ): readonly IRecordedFitting[] | undefined {
   if (!manifest || !rows?.length) return;
   const allowed = new Map<string, MechLocation>();
-  for (const { id, location } of rows) {
+  // A TAG or C3 master is fired like a weapon, but a figure shows it as a fitting.
+  const designators = new Set<string>();
+  for (const { id, name, location } of rows) {
     const where = typeof location === 'string' && mapMechLocation(location);
     if (!where || !id || allowed.has(id)) return;
     allowed.set(id, where);
+    if (isTagDesignatorWeapon({ id, name })) designators.add(id);
   }
   const bound = new Set<string>();
   const places = new Set<MechLocation>();
@@ -104,7 +108,7 @@ export function recordedFittings(
         )
           return;
         bound.add(weaponId);
-        continue;
+        if (!designators.has(weaponId)) continue;
       }
       const name = exteriorName(cell);
       if (name) fittings.push({ location, slotIndex, name });
