@@ -39,15 +39,20 @@ function expectedKickDamage(unit: IAIUnitState): number {
   );
 }
 
-/** Expected damage of all the unit's weapons from where it stands. */
-function expectedWeaponDamage(unit: IAIUnitState, enemy: IAIUnitState): number {
-  return unit.weapons.reduce(
-    (sum, weapon) =>
-      sum +
+/** Expected damage of the weapons that reach, from where the unit stands. */
+function expectedWeaponDamage(
+  unit: IAIUnitState,
+  enemy: IAIUnitState,
+  distance: number,
+): number {
+  let damage = 0;
+  for (const weapon of unit.weapons) {
+    if (distance > maximumWeaponRange(weapon)) continue;
+    damage +=
       weapon.damage *
-        estimateAIAttackToHit(unit, enemy, { weapon }).probability2d6,
-    0,
-  );
+      estimateAIAttackToHit(unit, enemy, { weapon }).probability2d6;
+  }
+  return damage;
 }
 
 /**
@@ -76,6 +81,7 @@ export class RangeEstimates {
           expectedWeaponDamage(
             { ...this.unit, position: { q, r: r + distance } },
             enemy,
+            distance,
           ) + (distance <= 1 ? this.kick : 0),
       );
       this.byEnemy.set(enemy.unitId, damage);
