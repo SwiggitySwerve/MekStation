@@ -3,7 +3,7 @@ import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { previewSoloEncounter, launchSoloEncounter } from '../soloEncounter';
 import { setupSolo, withSoloDatabase } from './soloFixture';
 withSoloDatabase();
-it.each([2, 'invalid'])(
+it.each([3, 'invalid'])(
   'refuses a contract with unsupported lifecycle rules %s when creating, reviewing or launching',
   async (version) => {
     const { access, selection, newEncounter } = setupSolo('snapshot');

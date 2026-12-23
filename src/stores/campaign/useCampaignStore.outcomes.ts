@@ -11,6 +11,7 @@ import {
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import { campaignDayStores } from './campaignDayStores';
+import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
@@ -232,6 +233,7 @@ function retryLoadedOutcome(
       result.events,
     );
     get().saveCampaign();
+    void syncCampaignPilotRecords();
     return result.summary.errors.length === 0;
   } catch (err) {
     set({

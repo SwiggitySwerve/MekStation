@@ -24,12 +24,22 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { recordFinishedCoopMissions } from '@/stores/campaign/coopMissionOutcomes';
+import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
+import {
+  recordCoopMissionOutcome,
+  recordFinishedCoopMissions,
+} from '@/stores/campaign/coopMissionOutcomes';
 import {
   type CampaignPersistenceSaveResult,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
+import {
+  contractBattleIds,
+  isContract,
+  type IMission,
+} from '@/types/campaign/Mission';
 
 import {
   coopDestination,
@@ -159,6 +169,19 @@ function surfacePageLaunchFailure(
   setLaunchError(failure.message);
 }
 
+/** A battle reads skills from the pilot records, so recruits must be there. */
+async function requirePilotRecords(): Promise<void> {
+  if (!(await syncCampaignPilotRecords()))
+    throw new Error(
+      'The pilot records could not be updated, so nobody was sent out. Try again.',
+    );
+}
+
+const isStagedContract = (mission: IMission | undefined): boolean =>
+  !!mission &&
+  isContract(mission) &&
+  hasContractLifecycleRule(mission, 'stagedCompletion');
+
 async function launchCoopMissionFromPage(
   input: ICoopLaunchMissionInput,
 ): Promise<void> {
@@ -176,13 +199,34 @@ async function launchCoopMissionFromPage(
     setLaunchError('The campaign clock is advancing. Try again in a moment.');
     return;
   }
+  // A contract holds several battles. The last one must be on it before the
+  // next launch, which would otherwise reopen the finished battle.
+  if (isStagedContract(campaign.missions.get(missionKey))) {
+    try {
+      await recordCoopMissionOutcome(campaign.id, missionKey);
+    } catch (error) {
+      surfacePageLaunchFailure(error, setLaunchError);
+      return;
+    }
+  }
+  const live = store.getState().campaign;
+  const latest: ICoopLaunchMissionInput =
+    live?.id === campaign.id && hasCoopSession(live)
+      ? { ...input, campaign: live }
+      : input;
   const outcome = await runCoopMissionLaunch({
     owner: store,
-    key: [campaign.id, matchId, missionKey],
+    key: [
+      campaign.id,
+      matchId,
+      missionKey,
+      ...contractBattleIds(latest.campaign.missions.get(missionKey)),
+    ],
     prepare: async () => {
       // The server starts each unit from its saved record.
       await recordFinishedCoopMissions(missionKey);
-      return prepareCoopMission(input);
+      await requirePilotRecords();
+      return prepareCoopMission(latest);
     },
     setIsLaunching,
     checkpoint: async (receipt, resync) => {
@@ -265,6 +309,7 @@ async function launchSinglePlayerMissionFromPage({
       return;
     }
 
+    await requirePilotRecords();
     const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
     const catalog = await fetchCanonicalCatalogSnapshot();
     const assignedDesigns = await readLaunchAssignedDesigns(

@@ -1,6 +1,6 @@
 /**
  * Co-op session start on a campaign that holds a contract above the reader
- * level (S1b answer 3): refused with a named reason until S6.
+ * level: refused with a named reason.
  *
  * The campaign sync path carries no version gate, and a host and guest would
  * each fold the contract with the legacy rules. The check reads the STORED

@@ -15,6 +15,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type { IPilotSkills } from '@/types/pilot';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import {
@@ -78,6 +79,8 @@ export interface IRosterSeed {
   readonly unitId: string;
   readonly unitRef: string;
   readonly sourceVersion?: number;
+  /** The pilot is a recruit with these skills and no record yet. */
+  readonly recruit?: IPilotSkills;
 }
 
 export function libraryPayload(leftArm: number): Record<string, unknown> {
@@ -153,8 +156,9 @@ async function seedCampaign(
       chassisVariant: 'Fixture',
       readiness: 'Ready',
     })),
-    pilots: units.map(({ unitId }) => ({
+    pilots: units.map(({ unitId, recruit }) => ({
       pilotId: `pilot-${unitId}`,
+      ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
       pilotName: unitId,
       status: CampaignPilotStatus.Active,
       primaryRole: CampaignPersonnelRole.PILOT,

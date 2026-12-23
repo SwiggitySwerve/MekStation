@@ -2,10 +2,6 @@ name: Setup Node + caches + install deps
 description: Standardized Node setup, caching, and dependency installation for MekStation CI.
 
 inputs:
-  node-version:
-    description: Node.js version to use
-    required: false
-    default: '22'
   skip-nextjs-cache:
     description: Skip Next.js build cache (use when downloading pre-built artifacts)
     required: false
@@ -39,7 +35,7 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: ${{ inputs.node-version }}
+        node-version-file: .nvmrc
 
     - name: Resolve native/browser cache platform
       id: cache-platform
@@ -55,7 +51,7 @@ runs:
         path: |
           node_modules
           desktop/node_modules
-        key: ${{ steps.cache-platform.outputs.key }}-node${{ inputs.node-version }}-modules-${{ hashFiles('package-lock.json', 'desktop/package-lock.json') }}
+        key: ${{ steps.cache-platform.outputs.key }}-modules-${{ hashFiles('.nvmrc', 'package-lock.json', 'desktop/package-lock.json') }}
 
     - name: Cache npm downloads (node_modules miss only)
       if: steps.node-modules-cache.outputs.cache-hit != 'true'
@@ -71,9 +67,8 @@ runs:
       uses: actions/cache@v5
       with:
         path: .next/cache
-        key: ${{ runner.os }}-nextjs-${{ inputs.node-version }}-${{ hashFiles('package-lock.json') }}
+        key: ${{ runner.os }}-nextjs-${{ hashFiles('.nvmrc', 'package-lock.json') }}
         restore-keys: |
-          ${{ runner.os }}-nextjs-${{ inputs.node-version }}-
           ${{ runner.os }}-nextjs-
 
     - name: Cache Electron downloads (desktop/.electron-cache)

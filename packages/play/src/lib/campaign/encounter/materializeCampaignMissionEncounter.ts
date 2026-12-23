@@ -21,6 +21,7 @@ import {
   type CampaignArtifactUseConsult,
   type InvalidatedCampaignArtifactRefusal,
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { contractBattleIds } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
@@ -29,6 +30,7 @@ import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
   encounterFieldsCurrentDesigns,
+  encounterWasFought,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -212,8 +214,10 @@ export async function materializeCampaignMissionEncounter({
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
+    const fought = contractBattleIds(mission);
     for (const scenarioId of mission?.scenarioIds ?? []) {
       if (await encounterExists(scenarioId, fetchImpl)) {
+        if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;
         const validation = await validateExistingEncounter(
           scenarioId,
           fetchImpl,
@@ -303,7 +307,12 @@ export async function materializeCampaignMissionEncounter({
         // Sized off the units actually fielded, not the caller roster -
         // two slots' union is what the OpFor has to answer.
         count: playerUnits.length,
-        seed: `${campaign.id}:${missionId}`,
+        // A contract's later battles meet other units.
+        seed: [
+          campaign.id,
+          missionId,
+          ...(fought.length ? [fought.length] : []),
+        ].join(':'),
       }),
       fetchImpl,
     });

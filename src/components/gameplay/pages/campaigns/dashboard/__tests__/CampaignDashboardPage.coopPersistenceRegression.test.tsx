@@ -267,7 +267,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
         `/api/campaigns/${encodeURIComponent(initial.id)}`,
         {
           cache: 'no-store',
-          headers: { 'X-MekStation-Lifecycle-Rules': '1' },
+          headers: { 'X-MekStation-Lifecycle-Rules': '2' },
         },
       );
     });

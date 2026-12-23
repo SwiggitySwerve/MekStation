@@ -781,7 +781,10 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).toHaveBeenCalledWith('pilot-1');
+    expect(mockPilotService.improveGunnery).toHaveBeenCalledWith(
+      'pilot-1',
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -802,13 +805,16 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       canImprove: false,
       cost: null,
     });
+    mockPilotService.improveGunnery.mockReturnValue({
+      success: false,
+      error: 'Gunnery is already at maximum (1)',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -827,13 +833,16 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       canImprove: false,
       cost: 200,
     });
+    mockPilotService.improveGunnery.mockReturnValue({
+      success: false,
+      error: 'Insufficient XP. Need 200, have 50',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -910,7 +919,10 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
 
     await improvePilotingHandler(req, res);
 
-    expect(mockPilotService.improvePiloting).toHaveBeenCalledWith('pilot-1');
+    expect(mockPilotService.improvePiloting).toHaveBeenCalledWith(
+      'pilot-1',
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -931,13 +943,16 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
       canImprove: false,
       cost: null,
     });
+    mockPilotService.improvePiloting.mockReturnValue({
+      success: false,
+      error: 'Piloting is already at maximum (1)',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improvePilotingHandler(req, res);
 
-    expect(mockPilotService.improvePiloting).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -955,6 +970,10 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
     mockPilotService.canImprovePiloting.mockReturnValue({
       canImprove: false,
       cost: 75,
+    });
+    mockPilotService.improvePiloting.mockReturnValue({
+      success: false,
+      error: 'Insufficient XP. Need 75, have 20',
     });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });

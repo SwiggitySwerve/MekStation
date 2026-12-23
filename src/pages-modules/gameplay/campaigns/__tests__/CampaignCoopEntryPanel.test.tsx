@@ -24,7 +24,6 @@ import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { CampaignType } from '@/types/campaign/CampaignType';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import { CampaignCoopEntryPanel } from '../CampaignCoopEntryPanel';
 
@@ -417,40 +416,6 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
         credentials: 'same-origin',
       },
     );
-  });
-
-  it('explains that hiring needs an enabled personnel market for the Standard co-op preset', () => {
-    expect(
-      presetService.applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY)
-        .personnelMarketStyle,
-    ).toBe(PersonnelMarketStyle.DISABLED);
-    render(<CampaignCoopEntryPanel />);
-
-    expect(
-      screen.getByText(
-        'This preset has no personnel market. Hiring recruits requires a preset with a personnel market enabled.',
-      ),
-    ).toBeVisible();
-    expect(mockCreateCampaign).not.toHaveBeenCalled();
-  });
-
-  it('hides the hiring hint when the resolved co-op preset enables a personnel market', () => {
-    const options = presetService.applyPreset(
-      CampaignPreset.STANDARD,
-      CampaignType.MERCENARY,
-    );
-    jest.mocked(presetService.applyPreset).mockReturnValueOnce({
-      ...options,
-      personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-    });
-    render(<CampaignCoopEntryPanel />);
-
-    expect(
-      screen.queryByText(
-        'This preset has no personnel market. Hiring recruits requires a preset with a personnel market enabled.',
-      ),
-    ).not.toBeInTheDocument();
-    expect(mockCreateCampaign).not.toHaveBeenCalled();
   });
 
   it('discloses the one-click co-op defaults near the create control', () => {

@@ -12,7 +12,10 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import {
+  hasContractLifecycleRule,
+  isContractInert,
+} from '@/types/campaign/ContractLifecycleRules';
 import { isTerminalMissionStatus, MissionStatus } from '@/types/campaign/enums';
 import { isContract } from '@/types/campaign/Mission';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -31,6 +34,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import { recordContractResult } from '../contracts/contractCompletion';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
 
@@ -496,6 +500,24 @@ export function applyContractDelta(
   // Later battles must not reopen a settled contract or trigger another payment.
   if (isTerminalMissionStatus(previousStatus)) {
     return { contract: mission, previousStatus, flippedToTerminal: false };
+  }
+
+  // A staged contract runs to its end date; a battle only counts towards it.
+  if (hasContractLifecycleRule(mission, 'stagedCompletion')) {
+    const recorded = recordContractResult(
+      mission,
+      {
+        matchId: outcome.matchId,
+        appliedOn: campaign.currentDate.toISOString(),
+        result:
+          outcome.endReason === CombatEndReason.Aborted
+            ? 'unscored'
+            : battleResultForSide(outcome.report.winner),
+      },
+      nowIso,
+    );
+    missions.set(recorded.id, recorded);
+    return { contract: recorded, previousStatus, flippedToTerminal: false };
   }
 
   // Only flip status on terminal end reasons. Withdrawal leaves the

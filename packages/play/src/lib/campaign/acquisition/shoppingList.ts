@@ -29,7 +29,12 @@ export function acquisitionInventoryId(requestId: string): string {
 export function createAcquisitionRequest(
   params: Pick<
     IAcquisitionRequest,
-    'partId' | 'partName' | 'quantity' | 'availability' | 'isConsumable'
+    | 'partId'
+    | 'partName'
+    | 'quantity'
+    | 'availability'
+    | 'isConsumable'
+    | 'price'
   >,
 ): IAcquisitionRequest {
   return {

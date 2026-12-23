@@ -87,6 +87,11 @@ export default function FinancesPage(): React.ReactElement {
           transactions={transactions}
           dailyCost={dailyCost}
           activeLoans={activeLoans}
+          loanRate={
+            campaign.options.useLoanSystem
+              ? campaign.options.defaultLoanRate
+              : null
+          }
           onTakeLoan={handleTakeLoan}
           isTakingLoan={isTakingLoan}
         />

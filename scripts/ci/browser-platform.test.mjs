@@ -105,7 +105,7 @@ test('browser caches consume the same release-scoped namespace as native modules
   );
   assert.equal(
     modules.with.key,
-    "${{ steps.cache-platform.outputs.key }}-node${{ inputs.node-version }}-modules-${{ hashFiles('package-lock.json', 'desktop/package-lock.json') }}",
+    "${{ steps.cache-platform.outputs.key }}-modules-${{ hashFiles('.nvmrc', 'package-lock.json', 'desktop/package-lock.json') }}",
   );
   assert.equal(modules.with['restore-keys'], undefined);
   const native = action.runs.steps.find(

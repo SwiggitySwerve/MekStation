@@ -205,6 +205,7 @@ describe('co-op host mutation persistence', () => {
       ...base,
       forces: new Map([[root.id, { ...root, unitIds: ['unit-refit'] }]]),
       refitOrders: orders,
+      finances: { transactions: [], balance: new Money(10_000_000) },
     };
     useCampaignStore().setState({ campaign });
     return campaign;

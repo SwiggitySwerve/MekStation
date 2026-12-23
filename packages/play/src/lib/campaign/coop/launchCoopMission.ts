@@ -61,6 +61,7 @@ import {
   selectUnitReadiness,
   type ISelectUnitReadinessInput,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { contractBattleIds } from '@/types/campaign/Mission';
 
 import {
   readRecordedCoopEncounter,
@@ -426,6 +427,8 @@ export async function prepareCoopMissionLaunch({
     throw new Error('The mission is no longer available. Resync the campaign.');
   const recorded = await readRecordedCoopEncounter(
     campaign.missions.get(missionKey)?.scenarioIds ?? [],
+    undefined,
+    contractBattleIds(campaign.missions.get(missionKey)),
   );
   if (recorded)
     return async () => ({
