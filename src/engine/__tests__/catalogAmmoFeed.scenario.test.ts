@@ -9,6 +9,11 @@ import type { IGameEvent } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
+import {
+  ammoFromWeapons,
+  hasAmmoForAI,
+  selectedAmmoWeaponType,
+} from '@/utils/gameplay/ammoTracking/weapons';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import {
@@ -64,6 +69,26 @@ describe('ammunition of a catalog BattleMech weapon in battle', () => {
     expect(fires(battle, 'rl10')).toEqual({ fired: true, consumed: 1 });
     battle.nextWeaponPhase();
     expect(fires(battle, 'rl10')).toEqual({ fired: false, consumed: 0 });
+  });
+
+  it('counts a spent rocket launcher as empty for the computer player', () => {
+    const battle = catalogBattle(find('Anubis ABS-3R'), 3);
+    const { weapons } = battle.attacker;
+    const id = weapons.find((entry) =>
+      entry.ammoWeaponType?.includes('rl10'),
+    )!.id;
+    const rounds = () =>
+      ammoFromWeapons(
+        weapons,
+        battle.session.getSession().currentState.units.attacker.ammoState ?? {},
+        selectedAmmoWeaponType,
+      )[id];
+    const launcher = weapons.find((entry) => entry.id === id)!;
+    expect(rounds()).toBe(1);
+    expect(hasAmmoForAI(launcher, rounds())).toBe(true);
+    battle.fire([id], HIT);
+    expect(rounds()).toBe(0);
+    expect(hasAmmoForAI(launcher, rounds())).toBe(false);
   });
 
   it('counts the full damage of a Streak round in an ammunition explosion', () => {
