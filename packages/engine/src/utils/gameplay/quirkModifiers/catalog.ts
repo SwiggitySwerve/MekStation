@@ -125,7 +125,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['large_dropper', 'Large Dropper', false],
   ['non_standard', 'Non-Standard Parts', false, 'campaign'],
   ['oversized', 'Oversized', false],
-  ['poor_performance', 'Poor Performance', false],
   ['poor_sealing', 'Poor Sealing', false],
   ['poor_work', 'Poor Workmanship', false],
   ['ramshackle', 'Ramshackle', false],
@@ -225,6 +224,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  poor_performance: {
+    id: 'poor_performance',
+    name: 'Poor Performance',
+    category: 'piloting',
+    pipelines: ['movement'],
+    combatEffect:
+      'Goes faster than a walk only after spending all its walking MP the turn before',
+    isPositive: false,
+  },
   animalistic: {
     id: 'animalistic',
     name: 'Animalistic',

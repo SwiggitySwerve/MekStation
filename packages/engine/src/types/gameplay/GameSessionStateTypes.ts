@@ -417,6 +417,12 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
+   * MP the unit's movement spent this turn and the turn before. Kept only for
+   * a unit with the Poor Performance quirk.
+   */
+  readonly movementMpThisTurn?: number;
+  readonly movementMpLastTurn?: number;
+  /**
    * Source-backed charge legality state derived from MovementDeclared.steps.
    * True when this turn's movement path included BACKWARDS or backward-lateral
    * steps, which MegaMek rejects for charge movement paths.

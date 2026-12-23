@@ -10,13 +10,14 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
+import { withPoorPerformance } from './poorPerformance';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
   type IRuntimeMovementCapabilityAdjustments,
 } from './runtimeCapabilityAdjustments';
 import {
-  isRuntimeConversionInProgress,
+  conversionModeJumpMP,
   movesInOtherMode,
   normalizedConversionMode,
   quadVeeRuntimeMovementHeatProfile,
@@ -328,20 +329,6 @@ function conversionModeMovementPoints(
   return undefined;
 }
 
-function conversionModeJumpMP(
-  unit: IUnitGameState,
-  profile: MovementUnitHeightProfile,
-): number | undefined {
-  const mode = normalizedConversionMode(unit.conversionMode, profile);
-  if (profile.kind === 'lam' && mode === 'fighter') return 0;
-  // MegaMek 48fcb2f64 `QuadVee.getJumpMP` (QuadVee.java:266-273): no jumping
-  // in vehicle mode or while `convertingNow`.
-  return profile.kind === 'quadvee' &&
-    (mode === 'vehicle' || isRuntimeConversionInProgress(unit))
-    ? 0
-    : undefined;
-}
-
 function conversionModeMovementHeatProfile(
   unit: IUnitGameState,
   capability: IMovementCapability,
@@ -421,12 +408,15 @@ export function resolveRuntimeMovementCapability(
   // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
   // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
   // so leg damage does not count there.
-  if (converted) return adjusted;
-  return withLegDamageRunLimits(
+  if (converted) return withPoorPerformance(unit, adjusted);
+  return withPoorPerformance(
     unit,
-    withArmedBoosters(
+    withLegDamageRunLimits(
       unit,
-      withActiveTSM(unit, withPartialWing(unit, adjusted)),
+      withArmedBoosters(
+        unit,
+        withActiveTSM(unit, withPartialWing(unit, adjusted)),
+      ),
     ),
   );
 }

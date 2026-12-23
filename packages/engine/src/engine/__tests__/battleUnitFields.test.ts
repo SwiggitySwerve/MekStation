@@ -37,6 +37,8 @@ const SOURCE = {
   facing: 'scenario',
   secondaryFacing: 'scenario',
   mountFacings: 'battle',
+  movementMpThisTurn: 'battle',
+  movementMpLastTurn: 'battle',
   boardId: 'nothing yet',
   controllerPlayerId: 'battle',
   isIlluminated: 'nothing yet',

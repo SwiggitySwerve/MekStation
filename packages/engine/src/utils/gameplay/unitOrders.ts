@@ -27,6 +27,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { infantryKind } from './infantry/identity';
+import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { isEarlyPhysical } from './physicalTiming';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
@@ -213,6 +214,11 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
     );
   }
   if (unit.isDodging) lines.push('Dodging');
+  if (hasPoorPerformance(unit)) {
+    lines.push(
+      `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
+    );
+  }
   return lines;
 }
 

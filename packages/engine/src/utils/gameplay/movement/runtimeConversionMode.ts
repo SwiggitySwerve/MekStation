@@ -134,6 +134,21 @@ export function isRuntimeConversionInProgress(
   return hasPendingConversionMovementCost(pendingConversionMovementCost(unit));
 }
 
+/** The jump MP a converted unit is left with; undefined leaves it as it was. */
+export function conversionModeJumpMP(
+  unit: IUnitGameState,
+  profile: MovementUnitHeightProfile,
+): number | undefined {
+  const mode = normalizedConversionMode(unit.conversionMode, profile);
+  if (profile.kind === 'lam' && mode === 'fighter') return 0;
+  // MegaMek 48fcb2f64 `QuadVee.getJumpMP` (QuadVee.java:266-273): no jumping
+  // in vehicle mode or while `convertingNow`.
+  return profile.kind === 'quadvee' &&
+    (mode === 'vehicle' || isRuntimeConversionInProgress(unit))
+    ? 0
+    : undefined;
+}
+
 /**
  * Single pure owner for QuadVee runtime movement heat profile
  * (pinned MegaMek `48fcb2f64` `QuadVee.java:311-343`):
