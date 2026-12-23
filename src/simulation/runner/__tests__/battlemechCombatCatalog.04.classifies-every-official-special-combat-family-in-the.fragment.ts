@@ -340,7 +340,7 @@ it('classifies every official special combat family in the catalog', () => {
     'nova-cews-c3-network-lifecycle',
     'plasma-cannon-battlemech-heat-phase-pending-bucket',
     'plasma-cannon-battlemech-target-heat',
-    'rac-jam-on-natural-two',
+    'rac-jam-by-rate-of-fire',
     'rac-rate-of-fire',
     'streak-lock-no-spend-on-miss',
     'streak-rack-projectiles',

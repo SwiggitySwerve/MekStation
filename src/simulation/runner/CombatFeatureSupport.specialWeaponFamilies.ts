@@ -48,12 +48,12 @@ const MEGAMEK_325B_LRM_ARTEMIS_INDIRECT_GUARD = combatFeatureSourceRef(
 export const SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT = {
   'ultra-ac': integrated(
     'ultra-ac',
-    'Exact official UAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + shouldJamOnNaturalTwo + markWeaponJammed + AIWeaponModeSelector',
+    'Exact official UAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + autocannonJamThreshold + markWeaponJammed + AIWeaponModeSelector',
     MEGAMEK_UAC_SOURCE_REFS,
   ),
   'rotary-ac': integrated(
     'rotary-ac',
-    'Exact official RAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + shouldJamOnNaturalTwo + markWeaponJammed + AIWeaponModeSelector',
+    'Exact official RAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + autocannonJamThreshold + markWeaponJammed + AIWeaponModeSelector',
     MEGAMEK_RAC_SOURCE_REFS,
   ),
   'lb-x-ac': integrated(

@@ -169,22 +169,26 @@ export function selectedModeToHitModifier(
   };
 }
 
-export function shouldJamOnNaturalTwo(
+/**
+ * Highest attack roll that jams an autocannon after `shotsFired` shots; 0 means
+ * it cannot jam. A single shot never jams. A Rotary autocannon jams more easily
+ * the faster it fires (MegaMek 48fcb2f64a1b RACHandler.java:122-129). Ultra and
+ * rapid-fire autocannons jam only on a 2 (UltraWeaponHandler.java:164-168).
+ */
+export function autocannonJamThreshold(
   weapon: IWeapon,
-  mode: IWeaponFiringMode | undefined,
-): boolean {
-  if (weapon.firingModes?.kind !== 'rate-of-fire' || mode === undefined) {
-    return false;
-  }
+  shotsFired: number,
+): number {
+  if (weapon.firingModes?.kind !== 'rate-of-fire' || shotsFired <= 1) return 0;
+  if (!isRotaryAutocannon(weapon) || shotsFired <= 3) return 2;
+  return shotsFired >= 6 ? 4 : 3;
+}
 
-  const baseId = weaponTypeFromMountId(weapon.id);
-  const isUltraAC =
-    /(?:^|-)uac-\d+/i.test(baseId) || /ultra\s*AC/i.test(weapon.name);
-  if (isUltraAC && mode.shotsPerTurn <= 1) {
-    return false;
-  }
-
-  return mode.shotsPerTurn >= 1;
+function isRotaryAutocannon(weapon: IWeapon): boolean {
+  return (
+    /(?:^|-)rac-\d+/i.test(weaponTypeFromMountId(weapon.id)) ||
+    /rotary\s*AC/i.test(weapon.name)
+  );
 }
 
 export interface ISandblasterRateOfFireShotCount {
@@ -198,10 +202,9 @@ function isAutocannonRateOfFireWeapon(weapon: IWeapon): boolean {
   const baseId = weaponTypeFromMountId(weapon.id);
   return (
     /(?:^|-)uac-\d+/i.test(baseId) ||
-    /(?:^|-)rac-\d+/i.test(baseId) ||
+    isRotaryAutocannon(weapon) ||
     /(?:^|-)ac-\d+/i.test(baseId) ||
     /ultra\s*AC/i.test(weapon.name) ||
-    /rotary\s*AC/i.test(weapon.name) ||
     /\bAC\s*\/\s*\d+\b/i.test(weapon.name) ||
     /\bAutocannon\s*\/\s*\d+\b/i.test(weapon.name)
   );

@@ -23,12 +23,12 @@ import {
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
+  autocannonJamThreshold,
   getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
   markWeaponJammed,
   resolveSpecialProjectileHit,
-  shouldJamOnNaturalTwo,
 } from './weaponAttackFiringModes';
 import { bracketToPayloadRange } from './weaponAttackHelpers';
 import { resolveWeaponHit } from './weaponAttackHitResolution';
@@ -164,12 +164,15 @@ export function runWeaponAttackShots(options: {
     });
 
     const attackRoll = d6Roller() + d6Roller();
-    const jammedOnNaturalTwo =
-      attackRoll === 2 && shouldJamOnNaturalTwo(baseWeapon, selectedMode);
-    if (jammedOnNaturalTwo) {
+    // The attack that jams the weapon still resolves: RACHandler.java:72-120
+    // marks the jam and carries on with the hit.
+    if (
+      attackRoll <=
+      autocannonJamThreshold(baseWeapon, selectedMode?.shotsPerTurn ?? 1)
+    ) {
       currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
     }
-    const hit = !jammedOnNaturalTwo && attackRoll >= declaredAttack.toHitNumber;
+    const hit = attackRoll >= declaredAttack.toHitNumber;
 
     if (!hit) {
       currentState = resolveWeaponAttackMiss({
