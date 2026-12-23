@@ -26,6 +26,7 @@ import {
   type IJudge,
   type ILoadoutGroup,
   type IOutcome,
+  type IPlacedOn,
   type Tables,
 } from './judge';
 import { createSpots, type IAim, type ISpots, type IStanding } from './spots';
@@ -52,6 +53,8 @@ export interface ISearchState {
   readonly points: readonly ISeatPoint[];
   /** Why guns which touch or are blocked stayed so, by seat. */
   readonly stuck: Map<string, string>;
+  /** Seats a person kept: not moved, lengthened or given a limit. */
+  readonly keptSeats: ReadonlySet<string>;
   tables(): Tables;
   outcome(group: ILoadoutGroup): IOutcome;
   /** A copy of what was judged, to add a trial's results to. */
@@ -109,6 +112,7 @@ export function createState(
   mech: IMech,
   seconds: number,
   refused: readonly IRefusedSpot[] = [],
+  keptSeats: ReadonlySet<string> = new Set(),
 ): ISearchState {
   const started = Date.now();
   const refuses = (location: string, origin: readonly number[]) =>
@@ -119,11 +123,16 @@ export function createState(
           REFUSED_WITHIN,
     );
   const gallery = createJudge(mech);
-  // Added and moved seats alike are asked about here.
+  // Added and moved seats alike are asked about here. A seat which keeps its
+  // place may be given a muzzle or a limit, wherever a spot was refused.
   const judge: IJudge = {
     ...gallery,
     tables: (next) =>
-      next.some((p) => refuses(p.location, p.anchor.rest.origin))
+      next.some(
+        (p) =>
+          (p.extraPoint || p.moved) &&
+          refuses(p.location, p.anchor.rest.origin),
+      )
         ? REFUSED
         : gallery.tables(next),
   };
@@ -136,21 +145,27 @@ export function createState(
   let tables: Tables = mech.tables;
   let outcomes = new Map<ILoadoutGroup, IOutcome>();
 
-  /** The guns which stand on seats in these groups, at their largest. */
+  /** The guns which stand on seats in these groups, at their largest. A seat
+   * whose every gun should leave it is still there to line up with. */
   function standing(of: readonly ILoadoutGroup[]): IStanding[] {
     const found = new Map<string, IStanding>();
     const all = customMountSeats(tables.studio);
-    for (const group of of)
-      for (const { seatId, gun } of judge.arrange(tables, group).placed) {
-        const seat = all.find((s) => s.id === seatId)!;
-        const box = gunExtents(gun.style, MountLevel.Studio, sizing);
-        const known = found.get(seatId);
-        found.set(seatId, {
-          seat,
-          width: Math.max(known?.width ?? 0, box.width),
-          height: Math.max(known?.height ?? 0, box.height),
-        });
-      }
+    const arranged = of.map((group) => judge.arrange(tables, group));
+    const add = ({ seatId, gun }: IPlacedOn, leaving: boolean) => {
+      const seat = all.find((s) => s.id === seatId)!;
+      const box = gunExtents(gun.style, MountLevel.Studio, sizing);
+      const known = found.get(seatId);
+      // Guns which stay are seen first, and the leaving ones add nothing.
+      if (leaving && known && !known.leaving) return;
+      found.set(seatId, {
+        seat,
+        width: Math.max(known?.width ?? 0, box.width),
+        height: Math.max(known?.height ?? 0, box.height),
+        ...(leaving ? { leaving } : {}),
+      });
+    };
+    for (const { placed } of arranged) for (const on of placed) add(on, false);
+    for (const { leaving } of arranged) for (const on of leaving) add(on, true);
     return [...found.values()];
   }
 
@@ -162,6 +177,7 @@ export function createState(
     seats: customMountSeats(mech.tables.studio),
     points,
     stuck: new Map(),
+    keptSeats,
     tables: () => tables,
     outcome(group) {
       let found = outcomes.get(group);

@@ -31,6 +31,10 @@ import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/lo
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
+  crowdingLimits,
+  isCrowded,
+} from '@/components/gameplay/miniatureAssets/crowdedSeats';
+import {
   lengthGiver,
   placedSizing,
 } from '@/components/gameplay/miniatureAssets/loadoutSizing';
@@ -473,6 +477,47 @@ export interface IWeaponSizeReport {
   readonly found: IStockGap[];
 }
 
+/** The limits which no stock variant of their body meets when its guns stand
+ * on the ordinary seats: they were measured for other guns or seats. */
+function unmetLimits(rows: readonly IStockRow[]): string[] {
+  const met = new Map<string, boolean>();
+  for (const { table, loadout, tonnage } of rows) {
+    const limits = crowdingLimits(customMountSeats(table));
+    if (!limits.size) continue;
+    const { chassisId } = table;
+    const { placements } = assembleCustomMount({
+      assetId: chassisId,
+      level: MountLevel.Studio,
+      bodySurfaces: [],
+      table: {
+        ...table,
+        hardpoints: table.hardpoints.filter((seat) => !seat.extraPoint),
+      },
+      loadout,
+      tonnage,
+    });
+    const gunOn = (seatId: string) => {
+      const gun = placements.find((p) => p.hardpointId === seatId);
+      return (
+        gun && gunExtents(gun.style, MountLevel.Studio, { tonnage, chassisId })
+      );
+    };
+    for (const [seatId, list] of limits)
+      for (const limit of list) {
+        const line = `${chassisId}: limit of ${seatId} ${limit.with ? 'with ' + limit.with : 'alone'}`;
+        const a = gunOn(seatId);
+        const b = limit.with ? gunOn(limit.with) : a;
+        met.set(
+          line,
+          !!met.get(line) || (!!a && !!b && isCrowded(limit, a, b)),
+        );
+      }
+  }
+  return Array.from(met)
+    .filter(([, found]) => !found)
+    .map(([line]) => line + ' is met by no stock variant');
+}
+
 /** The gaps of a run against the list of the known ones, for its bodies. */
 export function weaponSizeReport(
   rows: readonly IStockRow[],
@@ -501,6 +546,7 @@ export function weaponSizeReport(
         found.set(key, { gap, count, text: fault.text });
     }
   }
+  for (const line of unmetLimits(rows)) wrong.add(line);
   const bodies = new Set(rows.map((row) => row.table.chassisId));
   const wanted = new Map<string, { gap: IStockGap; count: number }>();
   for (const gap of listed) {

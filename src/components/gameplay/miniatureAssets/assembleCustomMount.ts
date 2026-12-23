@@ -28,6 +28,7 @@ import {
 } from '../miniatureHierarchy/hardpoints';
 import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
+import { crowdingLimits, relieve } from './crowdedSeats';
 import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
 import { isKnownTonnage } from './knownTonnage';
@@ -70,6 +71,9 @@ export interface ICustomMountResult {
   /** Instance IDs of weapons left off: no free point is large enough, or the
    * weapon has no location yet. */
   readonly leftOff: readonly string[];
+  /** Instance IDs of weapons drawn too close on a crowded seat, because no
+   * free extra point holds them. Absent when there is none. */
+  readonly crowdedOut?: readonly string[];
 }
 
 const EXACT_OPENINGS = 0;
@@ -217,7 +221,8 @@ function sharesPoint(
 /** One gun per connection point. Ordinary seats fill first. Extra points,
  * nearest first, take only the guns left over that they are large enough
  * for, so their presence changes no other build. A rear gun without a rear
- * seat takes a rear extra point before it falls back to the front. */
+ * seat takes a rear extra point before it falls back to the front. Last, a
+ * gun which passes the measured limit of a seat moves to a free extra point. */
 function assignSeats(
   present: readonly ISeatHardpoint[],
   loadout: readonly IMiniatureMount[],
@@ -358,6 +363,23 @@ function assignSeats(
       pairs,
     );
 
+  // Every gun which can be held is; now part the ones which stand too close.
+  // A body without limits skips this whole step.
+  const limits = crowdingLimits(present);
+  const limited = new Set(
+    present.filter((s) => limits.has(s.id)).map((s) => s.location),
+  );
+  const waiting = new Set(
+    Array.from(limited).flatMap((location) =>
+      relieve(
+        requests.filter((r) => r.mount.location === location),
+        at,
+        sizing,
+        limits,
+      ),
+    ),
+  );
+
   // The requests are in the caller's original order.
   const placed: Assigned[] = [];
   for (const request of requests) {
@@ -366,7 +388,10 @@ function assignSeats(
     if (seat) placed.push({ mount, style, seat: now.get(seat)! });
     else leftOff.push(mount);
   }
-  return { placed, leftOff };
+  const crowdedOut = requests
+    .filter((r) => waiting.has(r))
+    .map((r) => r.mount.instanceId);
+  return { placed, leftOff, crowdedOut };
 }
 
 /** One table may serve both levels with an origin of each. */
@@ -411,7 +436,11 @@ export function assembleCustomMount(
     tonnage: input.tonnage,
     chassisId: input.table.chassisId,
   };
-  const { placed, leftOff } = assignSeats(eligibleSeats, input.loadout, sizing);
+  const { placed, leftOff, crowdedOut } = assignSeats(
+    eligibleSeats,
+    input.loadout,
+    sizing,
+  );
   // Every gun of the intact mech counts, so losing one never changes another.
   const intact = new Map<ISeatHardpoint, ModuleStyle[]>();
   for (const { seat, style } of placed)
@@ -465,5 +494,6 @@ export function assembleCustomMount(
         return !section || !omittedSet.has(section);
       })
       .map((mount) => mount.instanceId),
+    ...(crowdedOut.length ? { crowdedOut } : {}),
   };
 }

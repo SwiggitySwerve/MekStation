@@ -1,7 +1,8 @@
 /**
  * Connection points measured per body, one committed file per mech in
- * `points/<body>.json`: extra seats, and corrected positions of ordinary
- * seats. A file applies only to the body surfaces it was measured on.
+ * `points/<body>.json`: extra seats, corrected positions of ordinary seats,
+ * and measured limits and muzzles. A file applies only to the body surfaces it
+ * was measured on.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -40,6 +41,9 @@ const FITTED = [
   'coveredLengths',
   'weaponLayouts',
 ] as const;
+/** What a file may state of a seat which keeps its place: the muzzle of a
+ * flush lens and the sizes above which the seat is crowded. */
+const STATED = ['muzzle', 'crowded'] as const;
 /** What an extra seat is made of; anything else was never measured. */
 const EXTRA_KEYS = [
   'id',
@@ -166,6 +170,7 @@ function moveSeat(
   for (const [key, value] of Object.entries(point)) {
     if (['anchor', 'existing', 'origins', 'moved'].includes(key)) continue;
     if (point.moved && (FITTED as readonly string[]).includes(key)) continue;
+    if ((STATED as readonly string[]).includes(key)) continue;
     if (!isDeepStrictEqual(value, seat[key as keyof IHardpoint]))
       throw Error(where + key + ' differs from the seat of the body');
   }
@@ -174,12 +179,18 @@ function moveSeat(
   const origin = (level && point.origins?.[level]) || next.origin;
   const turned = !near(next.forward, rest.forward) || !near(next.up, rest.up);
   if (!point.moved) {
+    const stated = Object.fromEntries(
+      STATED.flatMap((key) =>
+        point[key] === undefined ? [] : [[key, point[key]] as const],
+      ),
+    );
+    const kept = Object.keys(stated).length ? { ...seat, ...stated } : seat;
     // The file's frame is the studio seat's and a board seat lies a little
     // elsewhere: compare only with a board origin the file gives.
-    if (level === 'board' && !point.origins?.board) return seat;
+    if (level === 'board' && !point.origins?.board) return kept;
     if (turned || !near(origin, rest.origin))
       throw Error(where + 'is in another place without "moved"');
-    return seat;
+    return kept;
   }
   // `from` names the studio seat; the board seat lies a little elsewhere.
   if (level !== 'board' && !near(point.moved.from, rest.origin))
@@ -189,6 +200,8 @@ function moveSeat(
   const merged: IHardpoint = {
     ...seat,
     ...fittedAfterMove({ ...seat, anchor: seat.anchor }, point),
+    // A limit belongs to the place it was measured at.
+    crowded: point.crowded,
     anchor: {
       ...seat.anchor,
       // Guns ignore the seat scale; covers and layouts keep their size.

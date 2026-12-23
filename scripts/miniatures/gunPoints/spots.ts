@@ -58,6 +58,8 @@ export interface IStanding {
   readonly seat: ISeatHardpoint;
   readonly width: number;
   readonly height: number;
+  /** Every gun of the seat should leave it: it is in no new gun's way. */
+  readonly leaving?: boolean;
 }
 
 export interface ISpotCandidate {
@@ -441,8 +443,8 @@ export function createSpots(mech: IMech): ISpots {
       if (!other) return false;
       const [x, depth, z] = other.local(mirror(seat, location));
       if (typeof footprint(other, shape, x, z, twin) === 'string') return false;
-      return standing.every(({ seat: there, width: w, height: h }) => {
-        if (there.location !== twin) return true;
+      return standing.every(({ seat: there, width: w, height: h, leaving }) => {
+        if (there.location !== twin || leaving) return true;
         const [ox, along, oz] = other.local(there.anchor.rest.origin);
         return (
           Math.abs(along - depth) >= NEARBY ||
@@ -465,7 +467,7 @@ export function createSpots(mech: IMech): ISpots {
           ),
         )
       : -1;
-    const near = standing.flatMap(({ seat, width: w, height: h }) => {
+    const near = standing.flatMap(({ seat, width: w, height: h, leaving }) => {
       const { forward, origin } = seat.anchor.rest;
       // Only guns which point roughly the same way stand beside.
       const same = forward.reduce((s, v, i) => s + v * aim.forward[i], 0);
@@ -474,7 +476,7 @@ export function createSpots(mech: IMech): ISpots {
       const pixel = found.pixel(x, z);
       const own = seat.location === location;
       const first = own && !seat.extraPoint;
-      return [{ x, z, along, width: w, height: h, pixel, own, first }];
+      return [{ x, z, along, width: w, height: h, pixel, own, first, leaving }];
     });
     // What a gun of a one-sided location may line up with across.
     const lines = mirrored(location)
@@ -494,7 +496,7 @@ export function createSpots(mech: IMech): ISpots {
     return (x: number, z: number, foot: IFootprint): ISpot => {
       const neighbors: INeighbor[] = near
         // A gun far in front or behind does not crowd this one.
-        .filter((n) => Math.abs(n.along - foot.depth) < NEARBY)
+        .filter((n) => !n.leaving && Math.abs(n.along - foot.depth) < NEARBY)
         .map((n) => ({
           ...n,
           behind: n.along - foot.depth,

@@ -1,7 +1,8 @@
 /**
  * Move a seat where two full size guns touch or a muzzle is blocked, by the
  * shortest step the gallery's checks accept and which leaves the gun as well
- * supported as before. Nothing else moves a seat.
+ * supported as before. A group of three or more seats which touch is also
+ * moved apart evenly about its middle. Nothing else moves a seat.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -27,6 +28,8 @@ import { seatPoint, type ISearchState } from './state';
 
 /** How far a seat is moved, in body units. */
 const SHIFTS = [0.4, 0.8, 1.2, 1.7, 2.3, 3, 3.8, 4.7];
+/** How many times as far apart the seats of a group are put. */
+const SPREADS = [1.2, 1.35, 1.5, 1.7, 2, 2.3];
 
 interface IShift {
   readonly seat: ISeatHardpoint;
@@ -82,6 +85,41 @@ export function shifted(
     existing: true,
     moved: { from: origin, why: '' },
   };
+}
+
+/** Each place of a group moved out from its middle by one factor. */
+export function spreadOf(
+  places: readonly (readonly [number, number])[],
+  factor: number,
+): [number, number][] {
+  const middle = [0, 1].map(
+    (axis) => places.reduce((sum, p) => sum + p[axis], 0) / places.length,
+  );
+  return places.map(([x, z]) => [
+    (factor - 1) * (x - middle[0]),
+    (factor - 1) * (z - middle[1]),
+  ]);
+}
+
+/** Moves which take a whole group apart, least first. */
+function* spreads(
+  { spots }: ISearchState,
+  of: readonly ISeatHardpoint[],
+): Generator<IShift[]> {
+  const { forward, up } = of[0].anchor.rest;
+  const face = spots.face(MountLevel.Studio, { forward, up, angle: 0 });
+  if (!face) return;
+  const places = of.map((seat) => {
+    const [x, , z] = face.local(seat.anchor.rest.origin);
+    return [x, z] as const;
+  });
+  for (const factor of SPREADS)
+    yield spreadOf(places, factor).map(([x, z], i) => ({
+      seat: of[i],
+      x,
+      along: 0,
+      z,
+    }));
 }
 
 /** Moves which part two seats, or take one out of the way, shortest first. */
@@ -164,11 +202,15 @@ function separate(state: ISearchState, ids: readonly string[]): void {
       !s.extraPoint &&
       !s.podFace &&
       !s.moved &&
+      !state.keptSeats.has(s.id) &&
       !points.some((p) => p.id === s.id),
   );
+  // A group is only moved apart evenly when every seat of it may move.
+  const group = ids.length > 2;
+  if (group && movable.length < ids.length) return;
   if (!movable.length)
     return cannot(
-      'its seats are printed bays, extra points or seats already moved, which are not moved',
+      'its seats are printed bays, extra points, seats already moved or seats a person kept, which are not moved',
     );
   const affected = state.having(new Set(own.map((s) => s.location)));
   // A variant is helped only when its guns part at both detail levels.
@@ -194,12 +236,12 @@ function separate(state: ISearchState, ids: readonly string[]): void {
       gunShape(
         [
           ...new Set(
-            affected.flatMap((g) =>
-              judge
-                .arrange(state.tables(), g)
-                .placed.filter((p) => p.seatId === seat.id)
-                .map((p) => p.gun.style),
-            ),
+            affected.flatMap((g) => {
+              const { placed, leaving } = judge.arrange(state.tables(), g);
+              return [...placed, ...leaving]
+                .filter((p) => p.seatId === seat.id)
+                .map((p) => p.gun.style);
+            }),
           ),
         ],
         sizing,
@@ -210,7 +252,7 @@ function separate(state: ISearchState, ids: readonly string[]): void {
     unsupported = 0,
     costly = 0,
     ended = false;
-  for (const move of shifts(state, movable)) {
+  for (const move of (group ? spreads : shifts)(state, movable)) {
     ended = state.late();
     if (ended) break;
     // First with the seat snapped to the armor, then at its old depth.
@@ -260,7 +302,8 @@ function separate(state: ISearchState, ids: readonly string[]): void {
     'would lose a seat check';
   if (best) {
     state.accept(best.next, best.trial, best.judged);
-    if (best.left)
+    // The pairs of a group have said why their guns touch.
+    if (best.left && !group)
       cannot(
         ended
           ? `the time limit ended the search after a move which parted them in some variants only, ${counted}`
@@ -268,6 +311,7 @@ function separate(state: ISearchState, ids: readonly string[]): void {
       );
     return;
   }
+  if (group) return;
   cannot(
     ended
       ? `not found: the time limit ended the search, ${counted}`
@@ -275,6 +319,18 @@ function separate(state: ISearchState, ids: readonly string[]): void {
   );
 }
 
+/** The seats which touch each other, directly or through a third. */
+export function clusters(pairs: Iterable<readonly string[]>): string[][] {
+  let found: Set<string>[] = [];
+  for (const ids of pairs) {
+    const joined = found.filter((set) => ids.some((id) => set.has(id)));
+    found = found.filter((set) => !joined.includes(set));
+    found.push(new Set([...joined.flatMap((set) => [...set]), ...ids]));
+  }
+  return found.map((set) => [...set].sort()).filter((ids) => ids.length > 2);
+}
+
 export function separateTouching(state: ISearchState): void {
   for (const ids of conflicts(state).values()) separate(state, ids);
+  for (const ids of clusters(conflicts(state).values())) separate(state, ids);
 }

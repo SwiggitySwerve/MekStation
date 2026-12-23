@@ -1,9 +1,9 @@
 /**
  * Choose one set of connection points for a print which serves all its stock
- * variants: first move a seat where two full size guns touch or a muzzle is
- * blocked, then add extra points, one at a time, where guns have no point. A
- * step is kept only when the gallery's check finds something solved and
- * nothing new.
+ * variants: add extra points, one at a time, where guns have no point or should
+ * leave a crowded seat, and see to guns which touch or are blocked
+ * (relief.ts). A step is kept only when the gallery's check finds something
+ * solved and nothing new.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -25,7 +25,7 @@ import type { IMech } from './mech';
 import { Refusal } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import { noWorse, type IGun, type ILoadoutGroup, type Tables } from './judge';
-import { separateTouching } from './moves';
+import { relieveTouching } from './relief';
 import { mirrored, type IPoorSpot, type ISpotCandidate } from './spots';
 import { createState, REFUSED, seatPoint, type IRefusedSpot } from './state';
 
@@ -82,8 +82,9 @@ export function searchPoints(
   mech: IMech,
   seconds: number,
   refused: readonly IRefusedSpot[] = [],
+  keptSeats: ReadonlySet<string> = new Set(),
 ): ISearchResult {
-  const state = createState(mech, seconds, refused);
+  const state = createState(mech, seconds, refused, keptSeats);
   const { judge, spots, groups, sizing, seats, points, stuck } = state;
   const notes = new Map<string, ISearchNote>();
 
@@ -263,7 +264,8 @@ export function searchPoints(
 
   function fill(location: MechLocation, facing: HardpointFacing): void {
     const key = noteKey(location, facing);
-    const note = emptyNote(location, facing);
+    // A second pass, after limits, adds to what the first one saw.
+    const note = notes.get(key) ?? emptyNote(location, facing);
     const open = (g: ILoadoutGroup) => openAt(g, location, facing);
     for (let added = 0; added < MOST_EXTRAS; added++) {
       const demanding = waiting(location, facing);
@@ -359,20 +361,26 @@ export function searchPoints(
     }
   }
 
-  separateTouching(state);
-  const wanted = new Map<string, [MechLocation, HardpointFacing]>();
-  for (const group of groups)
-    for (const gun of state.outcome(group).open) {
-      const location = gun.mount.location as MechLocation;
-      wanted.set(noteKey(location, facingOf(gun)), [location, facingOf(gun)]);
-    }
   const rank = (location: string) =>
     ORDER.findIndex((part) => location.includes(part)) + 1 || ORDER.length + 1;
-  for (const [location, facing] of [...wanted.values()].sort(
-    ([a, f], [b, g]) =>
-      rank(a) - rank(b) || f.localeCompare(g) || a.localeCompare(b),
-  ))
-    fill(location, facing);
+  /** Fill every location which has open guns, or only those named. */
+  function fillOpen(only?: ReadonlySet<MechLocation>): void {
+    const wanted = new Map<string, [MechLocation, HardpointFacing]>();
+    for (const group of groups)
+      for (const gun of state.outcome(group).open) {
+        const location = gun.mount.location as MechLocation;
+        if (only && !only.has(location)) continue;
+        wanted.set(noteKey(location, facingOf(gun)), [location, facingOf(gun)]);
+      }
+    for (const [location, facing] of [...wanted.values()].sort(
+      ([a, f], [b, g]) =>
+        rank(a) - rank(b) || f.localeCompare(g) || a.localeCompare(b),
+    ))
+      fill(location, facing);
+  }
+
+  const settleRelief = relieveTouching(state, mech, fillOpen);
   renumber();
+  settleRelief();
   return { points, tables: state.tables(), notes, stuck };
 }

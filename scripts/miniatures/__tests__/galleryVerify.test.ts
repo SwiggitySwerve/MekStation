@@ -578,6 +578,29 @@ describe('gallery section verification', () => {
     ).toEqual([]);
   });
 
+  it('probes each ordinary seat of a body whose seats have crowding limits', () => {
+    const [port, pod] = mixed.hardpoints as ISeatHardpoint[];
+    const crowded = {
+      ...mixed,
+      hardpoints: [
+        port,
+        { ...pod, crowded: [{ with: port.id, width: 0.01, height: 0.01 }] },
+        {
+          ...seat('port-extra-1', [-3, -0.2, 10]),
+          extraPoint: { width: 100, height: 100, length: 100 },
+        },
+      ],
+    };
+    expect(
+      createGalleryVerifier(
+        body,
+        crowded,
+        MountLevel.Board,
+        TONNAGE,
+      ).checkSections(),
+    ).toEqual([]);
+  });
+
   it('uses the selected receiver and backing for intact and surviving section probes', () => {
     const mount: typeof seatHardware = (hp, styles, level) => {
       const hardware = seatHardware(hp, styles, level, SIZING);

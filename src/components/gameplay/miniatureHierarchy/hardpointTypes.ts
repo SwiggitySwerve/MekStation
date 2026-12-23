@@ -116,6 +116,16 @@ export interface IBarrelFit {
   readonly estimated?: true;
 }
 
+/** A measured limit: larger guns stand too close on this seat. */
+export interface ICrowding {
+  /** The other seat. Absent: a gun alone on this seat is in the way. */
+  readonly with?: string;
+  /** Body units. For two guns their mean width and mean height, for one gun
+   * its own. Both have to be passed. */
+  readonly width: number;
+  readonly height: number;
+}
+
 /** A flat patch of the body in seat coordinates and body units. */
 export interface ICoverPlate {
   /** x, y, z per corner. */
@@ -174,13 +184,16 @@ export interface IHardpoint {
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
   /** Marks an extra connection point: the largest gun measured clear there,
-   * in body units. Used only once every ordinary seat of its location and
-   * facing has a gun, and never by a larger gun. */
+   * in body units. Used by a gun left over once every ordinary seat of its
+   * location and facing has one, or by a gun which leaves a crowded seat,
+   * and never by a larger gun. */
   readonly extraPoint?: {
     readonly width: number;
     readonly height: number;
     readonly length: number;
   };
+  /** Gun sizes above which this seat is crowded. See crowdedSeats.ts. */
+  readonly crowded?: readonly ICrowding[];
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;
   /** Body units from the seat origin to the muzzle of the artist's print,

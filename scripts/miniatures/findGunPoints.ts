@@ -326,7 +326,7 @@ export async function findPoints(
     LEAST_SEARCH,
     seconds - (keep ? 3 : 2) * prepared - 10,
   );
-  const search = searchPoints(mech, budget, refused);
+  const search = searchPoints(mech, budget, refused, new Set(kept));
 
   let proved = mech;
   let points = search.points;
