@@ -1,8 +1,10 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { IGameState, IUnitGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+
+import type { AIPlayerFactory } from '../../ai/IAIPlayer';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
@@ -44,7 +46,10 @@ function corpusHydration(): ReadonlyMap<string, IHydratedUnitData> {
   return hydration;
 }
 
-export function runReplayCorpusSample(seed: number) {
+export function runReplayCorpusSample(
+  seed: number,
+  aiPlayerFactory?: AIPlayerFactory,
+) {
   let endPhaseState: IGameState | undefined;
   let lastObservedState: IGameState | undefined;
   const invariants = new InvariantRunner();
@@ -63,7 +68,7 @@ export function runReplayCorpusSample(seed: number) {
     seed,
     invariants,
     undefined,
-    undefined,
+    aiPlayerFactory,
     undefined,
     corpusHydration(),
   ).run({ seed, ...RUNNER_REPLAY_CONFIG });
@@ -114,13 +119,7 @@ export function runReplayCorpusSample(seed: number) {
 
 export type RunnerReplaySample = ReturnType<typeof runReplayCorpusSample>;
 
-export function replayMismatchCount(
-  sample: RunnerReplaySample,
-  field: keyof IUnitGameState,
-): number {
-  return Object.values(sample.runnerState.units).filter(
-    (unit) =>
-      JSON.stringify(unit[field]) !==
-      JSON.stringify(sample.replayState.units[unit.id][field]),
-  ).length;
+/** Events of the last turn, in order. */
+export function lastTurnEvents({ result }: RunnerReplaySample) {
+  return result.events.filter((event) => event.turn === result.turns);
 }
