@@ -125,15 +125,6 @@ export function getTotalEquipmentWeight(
 }
 
 /**
- * Calculate total equipment critical slots
- */
-export function getTotalEquipmentSlots(
-  equipment: readonly IMountedEquipmentInstance[],
-): number {
-  return equipment.reduce((total, item) => total + item.criticalSlots, 0);
-}
-
-/**
  * Get equipment count by category
  */
 export function getEquipmentByCategory(

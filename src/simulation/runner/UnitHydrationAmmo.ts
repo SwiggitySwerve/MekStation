@@ -9,6 +9,7 @@ import {
 } from '@/utils/construction/battleValueAmmo';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
 import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
 
@@ -34,9 +35,12 @@ function slotEquipmentName(slotText: string): string {
  * Whether the slot holds ammunition, by its exact name. MegaMek looks the name
  * up as it stands (MtfFile.java:1052, 48fcb2f64), so `CLStreakSRM6` is only
  * ever the launcher and `Clan Streak SRM 6 Ammo` only ever its ammunition.
+ * A superheavy slot may name two bins, `X Ammo|X Ammo`.
  */
 export function isAmmunitionCriticalSlot(slotText: string): boolean {
-  return isAmmunitionEquipmentId(slotEquipmentName(slotText));
+  return parsePipeSeparatedCritEntry(slotText).every((name) =>
+    isAmmunitionEquipmentId(slotEquipmentName(name)),
+  );
 }
 
 function ammoLookupCandidates(slotText: string): readonly string[] {
@@ -101,16 +105,33 @@ function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   return weaponTypeFromAmmoId(ammo.id);
 }
 
-export function ammoBinIdForCriticalSlot(
+function ammoBinIdForCriticalSlot(
   sourceLocation: string,
   slotIndex: number,
   ammoId: string,
+  bin: number,
 ): string | undefined {
   const runnerLocation =
     runnerCriticalLocationFromCatalogLocation(sourceLocation);
   return runnerLocation !== undefined
-    ? `${runnerLocation}-${slotIndex}-${ammoId}`
+    ? `${runnerLocation}-${slotIndex}-${ammoId}${bin > 0 ? `-${bin + 1}` : ''}`
     : undefined;
+}
+
+/** The bins one slot holds: none, one, or both of a superheavy pair, each a
+ * full ton of its own (MtfFile.java:1044-1049 and 1130-1150, 48fcb2f64). */
+export function ammoBinsForCriticalSlot(
+  slotText: string,
+  sourceLocation: string,
+  slotIndex: number,
+  ammoLookup: AmmoLookup,
+): readonly { readonly binId: string; readonly ammo: ICatalogAmmoStats }[] {
+  return parsePipeSeparatedCritEntry(slotText).flatMap((name, bin) => {
+    const ammo = ammoStatsForCriticalSlot(name, ammoLookup);
+    const binId =
+      ammo && ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id, bin);
+    return ammo && binId ? [{ binId, ammo }] : [];
+  });
 }
 
 export function ammoStatsForCriticalSlot(
@@ -158,26 +179,26 @@ export function hydrateAmmoStateFromFullUnit(
     for (let slotIndex = 0; slotIndex < sourceSlots.length; slotIndex++) {
       const slotText = sourceSlots[slotIndex];
       if (typeof slotText !== 'string') continue;
-      const ammo = ammoStatsForCriticalSlot(slotText, ammoLookup);
-      if (!ammo) continue;
-      if (!Number.isFinite(ammo.shotsPerTon) || ammo.shotsPerTon <= 0) continue;
-      const binId = ammoBinIdForCriticalSlot(
+      for (const { binId, ammo } of ammoBinsForCriticalSlot(
+        slotText,
         sourceLocation,
         slotIndex,
-        ammo.id,
-      );
-      if (binId === undefined) continue;
-      const weaponType = weaponTypeFromAmmoStats(ammo);
-      if (weaponType === undefined) continue;
+        ammoLookup,
+      )) {
+        if (!Number.isFinite(ammo.shotsPerTon) || ammo.shotsPerTon <= 0)
+          continue;
+        const weaponType = weaponTypeFromAmmoStats(ammo);
+        if (weaponType === undefined) continue;
 
-      ammoState[binId] = {
-        binId,
-        weaponType,
-        location: runnerLocation,
-        remainingRounds: ammo.shotsPerTon,
-        maxRounds: ammo.shotsPerTon,
-        isExplosive: ammo.isExplosive,
-      };
+        ammoState[binId] = {
+          binId,
+          weaponType,
+          location: runnerLocation,
+          remainingRounds: ammo.shotsPerTon,
+          maxRounds: ammo.shotsPerTon,
+          isExplosive: ammo.isExplosive,
+        };
+      }
     }
   }
 

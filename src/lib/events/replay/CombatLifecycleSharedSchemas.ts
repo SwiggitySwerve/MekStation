@@ -317,6 +317,7 @@ const criticalSlotEntrySchema = z
     actuatorType: z.nativeEnum(ActuatorType).optional(),
     weaponId: z.string().optional(),
     ammoBinId: z.string().optional(),
+    pairedAmmoBinId: z.string().optional(),
     hotLoaded: z.boolean().optional(),
     linkedCriticalWeaponId: z.string().optional(),
     linkedCriticalWeaponName: z.string().optional(),

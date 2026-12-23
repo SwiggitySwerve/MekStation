@@ -24,10 +24,10 @@ import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
-import { getTotalEquipmentSlots } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
+import { countEquipmentSlots } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
 import type { UnitData } from '../../../../scripts/validate-bv-types';
@@ -91,7 +91,7 @@ it('loads Danielle at 100 tons with four placed bins and no missing-ammunition w
   ).toBe(100);
   expect(state.equipment).toHaveLength(22);
   expect(
-    result.current.totalSystemSlots + getTotalEquipmentSlots(state.equipment),
+    result.current.totalSystemSlots + countEquipmentSlots(state.equipment),
   ).toBe(66);
   const withoutAmmo = {
     ...state,

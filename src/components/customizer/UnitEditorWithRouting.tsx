@@ -80,6 +80,7 @@ export function UnitEditorWithRouting({
   const engineType = useUnitStore((s) => s.engineType);
   const gyroType = useUnitStore((s) => s.gyroType);
   const cockpitType = useUnitStore((s) => s.cockpitType);
+  const tonnage = useUnitStore((s) => s.tonnage);
   const equipment = useUnitStore((s) => s.equipment);
   const isOmni = useUnitStore((s) => s.isOmni);
   const removeEquipment = useUnitStore((s) => s.removeEquipment);
@@ -255,6 +256,7 @@ export function UnitEditorWithRouting({
       gyroType,
       armActuators,
       cockpitType,
+      tonnage,
     ).length > 0;
   const tabIssueNotice =
     activeTabId === 'overview' ||

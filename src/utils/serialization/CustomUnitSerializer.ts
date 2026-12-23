@@ -79,6 +79,10 @@ import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 import {
+  joinPairedSlotTexts,
+  pairedSlotTexts,
+} from '@/utils/construction/superheavyAmmoPairs';
+import {
   isVehicleClanEngine,
   projectVehicleEditorSourceIdentity,
   projectVehicleEquipmentId,
@@ -316,6 +320,7 @@ function serializeCriticalSlots(
   }
   preserveSourceSystemCells(state, result, topology);
 
+  const written = new Set<string>();
   for (const item of state.equipment) {
     if (!item.location || !item.slots) continue;
     for (const { location, slots } of getSlotParts(item)) {
@@ -325,10 +330,14 @@ function serializeCriticalSlots(
         Array.from({ length: LOCATION_SLOT_COUNTS[location] }, () => null);
       for (const slot of slots) {
         if (slot >= 0 && slot < locationSlots.length) {
-          locationSlots[slot] =
+          // A superheavy slot can hold a second ammunition bin.
+          const key = `${location}:${slot}`;
+          const first = written.has(key) ? locationSlots[slot] : null;
+          written.add(key);
+          const token =
             getMountedAmmoSourceToken(
               item,
-              sourceSlots?.[slot],
+              pairedSlotTexts(sourceSlots?.[slot] ?? '')[first ? 1 : 0],
               state.techBase,
               state.techBaseMode,
             ) ??
@@ -345,6 +354,9 @@ function serializeCriticalSlots(
                 sourceSlots?.[slot],
               ) +
               getMountedSourceSystemSuffix(state, item, location, slot);
+          locationSlots[slot] = first
+            ? joinPairedSlotTexts(first, token)
+            : token;
         }
       }
       result[location] = locationSlots;

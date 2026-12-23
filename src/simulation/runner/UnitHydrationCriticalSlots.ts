@@ -20,8 +20,7 @@ import {
   type ICriticalSlotWeaponBinding,
 } from './criticalSlotWeaponIdentity';
 import {
-  ammoBinIdForCriticalSlot,
-  ammoStatsForCriticalSlot,
+  ammoBinsForCriticalSlot,
   defaultCatalogAmmoLookup,
 } from './UnitHydrationAmmo';
 import {
@@ -63,14 +62,10 @@ function criticalSlotEntryFromText(
     equipmentEntries,
     weaponBinding !== undefined ? { weaponBinding } : undefined,
   );
-  const ammo =
+  const [bin, pairedBin] =
     classification.componentType === 'ammo'
-      ? ammoStatsForCriticalSlot(slotText, ammoLookup)
-      : null;
-  const ammoBinId =
-    ammo !== null
-      ? ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id)
-      : undefined;
+      ? ammoBinsForCriticalSlot(slotText, sourceLocation, slotIndex, ammoLookup)
+      : [];
 
   return {
     slotIndex,
@@ -92,7 +87,8 @@ function criticalSlotEntryFromText(
     ...(classification.hotLoaded !== undefined
       ? { hotLoaded: classification.hotLoaded }
       : {}),
-    ...(ammoBinId !== undefined ? { ammoBinId } : {}),
+    ...(bin ? { ammoBinId: bin.binId } : {}),
+    ...(pairedBin ? { pairedAmmoBinId: pairedBin.binId } : {}),
     ...(classification.explosionDamage !== undefined
       ? { explosionDamage: classification.explosionDamage }
       : {}),
