@@ -10,14 +10,16 @@ import type {
   IChassisHardpointTable,
   ISectionCut,
 } from '../miniatureHierarchy/hardpoints';
-import type { SectionId } from '../miniatureHierarchy/sectionHierarchy';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IMechPart } from '../tabletop/mechKitParts';
 
 import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
 import { partsFromSurfaces } from '../miniatureAssets/decode';
 import { segmentBodySurfaces } from '../miniatureHierarchy/bodySegmentation';
-import { omitSectionParts } from '../miniatureHierarchy/sectionHierarchy';
+import {
+  omitSectionParts,
+  SectionId,
+} from '../miniatureHierarchy/sectionHierarchy';
 import { boardScale } from './boardScale';
 
 export type ArtistSurfaceSource =
@@ -36,6 +38,20 @@ export type ArtistSurfaceSource =
       readonly loadout: readonly IMiniatureMount[];
       readonly tonnage: number;
     };
+
+/** Losses that look worse with a repaired cut. The guessed plane slices a part
+ * lengthwise that is one piece with the hull, or a gun beside the head. A print
+ * leaves this list when it gets cuts of its own. */
+const UNREPAIRED: Readonly<Record<string, readonly SectionId[] | undefined>> = {
+  'anzu-zu-g60': [SectionId.HEAD],
+  'assassin-asn-22': [SectionId.LEFT_UPPER_ARM],
+  'hauptmann-ha1-od': [SectionId.HEAD],
+  'mongoose-mon-66b': [SectionId.LEFT_UPPER_ARM],
+  'rifleman-primitive-50-t': [
+    SectionId.LEFT_UPPER_ARM,
+    SectionId.RIGHT_UPPER_ARM,
+  ],
+};
 
 const cache = new WeakMap<
   readonly IMechPart[],
@@ -78,7 +94,7 @@ export function omittedParts<T extends IMechPart>(
       source.surfaces,
       omitted,
       source.sectionCuts,
-      { repair: true },
+      { repair: true, unrepaired: UNREPAIRED[source.assetId] },
     );
     next = boardScale(
       partsFromSurfaces(source.assetId, segmented.surfaces),

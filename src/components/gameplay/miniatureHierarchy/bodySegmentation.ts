@@ -290,6 +290,8 @@ export interface ISegmentationOptions {
    * guessed planes. Gallery tools must not: they look for planes that close
    * without help, and a plane that does gives the same result either way. */
   readonly repair?: boolean;
+  /** Sections whose cut is left as it is all the same. */
+  readonly unrepaired?: readonly SectionId[];
 }
 
 /** Segments real artist mesh surfaces for the given omitted SectionIds.
@@ -298,7 +300,7 @@ export function segmentBodySurfaces(
   surfaces: readonly IMiniatureSurface[],
   omitted: readonly SectionId[],
   cuts?: readonly ISectionCut[],
-  { repair }: ISegmentationOptions = {},
+  { repair, unrepaired }: ISegmentationOptions = {},
 ): ISegmentationResult {
   if (omitted.length === 0)
     return { surfaces, removedTriangles: 0, capTriangles: 0 };
@@ -329,8 +331,14 @@ export function segmentBodySurfaces(
       current = step.surfaces;
       removedTriangles += step.removedTriangles;
     } else {
-      const step = applyClipAndCapCut(current, cut, repair);
-      current = step.repaired ? dropScraps(step.surfaces, cut) : step.surfaces;
+      const step = applyClipAndCapCut(
+        current,
+        cut,
+        repair && !unrepaired?.includes(cut.section),
+      );
+      current = step.plain
+        ? dropScraps(step.surfaces, cut, step.plain)
+        : step.surfaces;
       removedTriangles += step.removedTriangles;
       capTriangles += step.capTriangles;
     }

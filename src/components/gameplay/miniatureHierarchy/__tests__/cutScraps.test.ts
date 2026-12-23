@@ -44,24 +44,41 @@ const cut: ISectionCut = {
   group: G.Upper,
   plane: { point: [1, 0, 0], normal: [2, 0, 0] },
 };
+/** The mesh without its faces in the plane, as a cut that finds no cap leaves it. */
+const open = (mesh: readonly IMiniatureSurface[]): IMiniatureSurface[] =>
+  mesh.map((s) => ({
+    ...s,
+    indices: s.indices.filter((_, i) => {
+      const corners = s.indices.subarray(i - (i % 3), i - (i % 3) + 3);
+      return corners.some((v) => s.positions[3 * v] !== 1);
+    }),
+  }));
 const triangles = (mesh: readonly IMiniatureSurface[]) =>
   mesh.reduce((n, s) => n + s.indices.length / 3, 0);
 
 it('drops a shell that is thin behind its cut face and keeps a thick one', () => {
   // Faces of 4 x 4, so a scrap is thinner than 0.35 x 4.
   const [thin, thick] = [1.3, 1.5].map((d) => box([1 - d, 0, 0], [1, 4, 4]));
-  expect(dropScraps(thin, cut)).toEqual([]);
-  expect(dropScraps(thick, cut)).toEqual(thick);
+  expect(dropScraps(thin, cut, open(thin))).toEqual([]);
+  expect(dropScraps(thick, cut, open(thick))).toEqual(thick);
+});
+
+it('keeps a thin shell that the cut closed without the repair', () => {
+  const scrap = box([0.5, 0, 0], [1, 4, 4]);
+  const other = box([0.5, 10, 0], [1, 14, 4]);
+  const mesh = [...scrap, ...other];
+  expect(dropScraps(mesh, cut, mesh)).toEqual(mesh);
+  expect(dropScraps(mesh, cut, [...scrap, ...open(other)])).toEqual(scrap);
 });
 
 it('leaves a thin shell alone when it does not end at the plane', () => {
   const plate = box([0, 0, 0], [0.5, 4, 4]);
-  expect(dropScraps(plate, cut)).toEqual(plate);
+  expect(dropScraps(plate, cut, open(plate))).toEqual(plate);
 });
 
 it('leaves the other half of the body alone', () => {
   const legs = box([0.5, 0, 0], [1, 4, 4], { group: G.Lower });
-  expect(dropScraps(legs, cut)).toEqual(legs);
+  expect(dropScraps(legs, cut, open(legs))).toEqual(legs);
 });
 
 it('takes a scrap out of a surface that it shares, with its unused points', () => {
@@ -76,7 +93,7 @@ it('takes a scrap out of a surface that it shares, with its unused points', () =
       ...Array.from(scrap[n].indices, (i) => i + 8),
     ]),
   }));
-  const left = dropScraps(joined, cut);
+  const left = dropScraps(joined, cut, open(joined));
   expect(triangles(left)).toBe(12);
   for (const s of left) {
     expect(Math.max(...s.positions)).toBe(4);
@@ -88,12 +105,13 @@ it('takes a scrap out of a surface that it shares, with its unused points', () =
 it('keeps a scrap that is welded to a thick shell', () => {
   // They share the corner line at y = 4.
   const mesh = [...box([-4, 0, 0], [1, 4, 4]), ...box([1, 4, 0], [0.5, 8, 4])];
-  expect(triangles(dropScraps(mesh, cut))).toBe(24);
+  expect(triangles(dropScraps(mesh, cut, open(mesh)))).toBe(24);
 });
 
 describe('a lost section', () => {
   const hull = box([-4, 0, 0], [3, 4, 4], { shift: 2 ** -21 });
   const arm = box([0.5, 10, 0], [3, 14, 4]);
+  const torn = box([0.5, 10, 0], [3, 14, 4], { shift: 2 ** -20 });
   const lose = (mesh: readonly IMiniatureSurface[], repair: boolean) =>
     segmentBodySurfaces(mesh, [cut.section], [cut], { repair }).surfaces;
   const reach = (mesh: readonly IMiniatureSurface[]) =>
@@ -103,12 +121,13 @@ describe('a lost section', () => {
       ),
     );
 
-  it('takes its thin scraps along when the outline needed a repair', () => {
-    expect(reach(lose([...hull, ...arm], true))).toBeLessThan(5);
+  it('takes its thin scraps along when their outline needed a repair', () => {
+    expect(reach(lose([...hull, ...torn], true))).toBeLessThan(5);
+    expect(reach(lose([...hull, ...arm], true))).toBe(14);
   });
 
   it('keeps them without the repair, and where the plain cut closes', () => {
-    expect(reach(lose([...hull, ...arm], false))).toBe(14);
+    expect(reach(lose([...hull, ...torn], false))).toBeCloseTo(14, 4);
     const whole = [...box([-4, 0, 0], [3, 4, 4]), ...arm];
     expect(lose(whole, true)).toEqual(lose(whole, false));
     expect(reach(lose(whole, true))).toBe(14);

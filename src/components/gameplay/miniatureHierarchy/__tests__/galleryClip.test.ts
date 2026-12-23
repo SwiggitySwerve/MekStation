@@ -752,8 +752,8 @@ it('repairs a plain cut only when asked to', () => {
   const broken = shiftedBack(2 ** -24);
   const plain = clipAndCap(broken, plainCut);
   expect(plain.capTriangles).toBe(0);
-  expect(plain.repaired).toBeUndefined();
-  expect(clipAndCap(broken, plainCut, true).repaired).toBe(true);
+  expect(plain.plain).toBeUndefined();
+  expect(clipAndCap(broken, plainCut, true).plain).toEqual(plain.surfaces);
   // An outline that closes by itself is the same either way.
   expect(clipAndCap(cube, plainCut, true)).toEqual(clipAndCap(cube, plainCut));
   expect(clipAndCap(broken, fullCut, true)).toEqual(
