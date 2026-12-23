@@ -19,6 +19,11 @@ import {
   SAMPLE_OFFERS,
 } from '@/components/campaign/command/__fixtures__/commandFixtures';
 import { createLoan } from '@/lib/finances/loanService';
+import {
+  selectActiveLoans,
+  selectBalance,
+  selectVisibleContractOffers,
+} from '@/stores/campaign/campaignCommandSelectors';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import {
   createHostCoopSession,
@@ -34,11 +39,6 @@ import {
   removeAcquisitionRequest,
   takeLoan,
 } from '../campaignCommandActions';
-import {
-  selectActiveLoans,
-  selectBalance,
-  selectVisibleContractOffers,
-} from '../campaignCommandSelectors';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';

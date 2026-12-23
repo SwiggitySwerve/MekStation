@@ -38,6 +38,7 @@ import type { GalleryTable } from './refine';
 import type { IMeasuredMouth } from './stockPieces';
 import type { IGalleryGeometry } from './types';
 
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { barrelFaces, firstHit, type IBarrelAxis } from './barrelAxis';
 import { BODY_SIDES, sideOf } from './bodySides';
@@ -415,6 +416,7 @@ function prepareLevel(
   directory: string,
   geometry: IGalleryGeometry,
   roster: Awaited<ReturnType<typeof readGalleryRoster>>,
+  tonnage: number,
   reference?: IOwnPrintLevel,
 ): IOwnPrintLevel {
   const original = readGalleryLevel(asset, level, directory);
@@ -488,7 +490,15 @@ function prepareLevel(
   };
   return assembleOwnPrint(
     { name: 'Catapult', scope: asset.id + ' ' + level },
-    { original, body, table, level, selected, loadout: roster.loadout },
+    {
+      original,
+      body,
+      table,
+      level,
+      selected,
+      loadout: roster.loadout,
+      tonnage,
+    },
   );
 }
 
@@ -518,6 +528,7 @@ export async function prepareCatapultCarrier(
     sections: physicalSectionsForBody(id, configuration),
   };
   const roster = await readGalleryRoster(stockId, configuration);
+  const { tonnage } = checkedGalleryUnit(stockId, configuration);
   const studio = prepareLevel(
     spec,
     asset,
@@ -525,6 +536,7 @@ export async function prepareCatapultCarrier(
     directory,
     geometry,
     roster,
+    tonnage,
   );
   const board = prepareLevel(
     spec,
@@ -533,6 +545,7 @@ export async function prepareCatapultCarrier(
     directory,
     geometry,
     roster,
+    tonnage,
     studio,
   );
   return {

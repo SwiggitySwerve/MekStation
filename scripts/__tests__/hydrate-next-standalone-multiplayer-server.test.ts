@@ -91,6 +91,10 @@ function prepareStandaloneFixture(root: string): void {
   writeFile(path.join(root, '.next/static/css/app.css'), 'body{}');
   writeFile(
     path.join(root, 'server.js'),
+    "require('./packages/server/src/lib/server/multiplayerHttpServer.js');",
+  );
+  writeFile(
+    path.join(root, 'packages/server/src/lib/server/multiplayerHttpServer.js'),
     [
       "server.on('upgrade', () => undefined);",
       "const socketPath = '/api/multiplayer/socket';",

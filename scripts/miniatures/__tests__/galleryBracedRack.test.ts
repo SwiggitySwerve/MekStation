@@ -22,6 +22,7 @@ import { prepareBody } from '../gallery/prepare';
 import { distance, seatContact } from '../gallery/seats';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -198,8 +199,14 @@ itWithModels(
     expect(wall[1].plane.point[0]).toBeLessThan(head.bounds!.lo[0]);
     expect(wall[1].plane.point[0]).toBeGreaterThan(wall[0].plane.point[0]);
     expect(record.details.filter((d) => d.issue)).toEqual([]);
-    expect(record.checks.registration).toBe(true);
-    expect(record.checks.geometry).toBe(true);
+    await expectListedGaps(record);
+    expect(record.review).toEqual([]);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      custom: true,
+      registration: true,
+    });
     expect(record.approved).toBe(false);
   },
   60_000,

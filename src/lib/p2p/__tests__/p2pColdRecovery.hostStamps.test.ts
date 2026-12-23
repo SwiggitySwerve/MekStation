@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
+import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededD6Roller } from '@/simulation/core';
 import {
   GameEventType,
@@ -30,7 +31,6 @@ import {
   type HostIntentRouterResult,
 } from '../hostIntentRouter';
 import { buildEndPhaseIntent } from '../intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '../matchLogStorage';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 describe('P2P channel logs cold-recover after an accepted dice command', () => {

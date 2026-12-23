@@ -3,6 +3,7 @@ import { useStore, type StoreApi } from 'zustand';
 
 import type { UnitStore } from '@/stores/unitState';
 
+import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { useToast } from '@/components/shared/Toast';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
@@ -47,6 +48,8 @@ export function StoreEditControls({
     },
     [history, showToast],
   );
+  usePageMenuCommand('edit:undo', state.canUndo, () => perform('undo'));
+  usePageMenuCommand('edit:redo', state.canRedo, () => perform('redo'));
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent): void => {

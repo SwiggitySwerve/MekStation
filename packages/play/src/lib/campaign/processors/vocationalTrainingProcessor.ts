@@ -20,10 +20,10 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   IDayProcessor,
@@ -104,6 +104,7 @@ function applyVocationalResults(
   events: IDayEvent[],
   timerUpdates: ReadonlyMap<string, number>,
   rosterEntries: readonly ICampaignRosterEntry[],
+  stores: ICampaignDayStores,
 ): ICampaign {
   if (events.length === 0 && timerUpdates.size === 0) {
     return campaign;
@@ -137,7 +138,7 @@ function applyVocationalResults(
   }
 
   if (patches.size > 0) {
-    useCampaignRosterStore.getState().applyPilotPatches(patches);
+    stores.roster.getState().applyPilotPatches(patches);
   }
 
   return campaign;
@@ -150,12 +151,13 @@ function applyVocationalResults(
 /**
  * Processes vocational training for all eligible personnel.
  * Per PR4 of `wire-iperson-hard-cutover`: reads entries from
- * `useCampaignRosterStore` (canonical source) and commits XP + timer
+ * `stores.roster` (canonical source) and commits XP + timer
  * updates as roster patches via `applyPilotPatches`.
  */
 export function processVocationalTraining(
   campaign: ICampaign,
   random: RandomFn,
+  stores: ICampaignDayStores,
 ): { updatedCampaign: ICampaign; events: IDayEvent[] } {
   const events: IDayEvent[] = [];
   const options = campaign.options;
@@ -164,8 +166,8 @@ export function processVocationalTraining(
   const checkFrequency = options.vocationalXPCheckFrequency ?? 30;
 
   // Pre-join vault once so isEligibleForVocational gets O(1) pilot lookups.
-  const rosterEntries = useCampaignRosterStore.getState().pilots;
-  const vault = usePilotStore.getState().pilots;
+  const rosterEntries = stores.roster.getState().pilots;
+  const vault = stores.vault.getState().pilots;
   const pilotsByPilotId = buildPilotLookup(vault);
 
   // timerUpdates maps pilotId -> new timer value; committed via applyPilotPatches.
@@ -212,6 +214,7 @@ export function processVocationalTraining(
     events,
     timerUpdates,
     rosterEntries,
+    stores,
   );
 
   return { updatedCampaign, events };
@@ -221,25 +224,32 @@ export function processVocationalTraining(
 // Day Processor Implementation
 // =============================================================================
 
-export const vocationalTrainingProcessor: IDayProcessor = {
-  id: 'vocational-training',
-  phase: DayPhase.EVENTS,
-  displayName: 'Vocational Training',
+export function createVocationalTrainingProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'vocational-training',
+    phase: DayPhase.EVENTS,
+    displayName: 'Vocational Training',
 
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    const { updatedCampaign, events } = processVocationalTraining(
-      campaign,
-      // D-10 (2026-06-09 audit, W3.4): vocational XP rolls draw from the
-      // campaign's seeded daily stream so days are replayable.
-      createDailyRandom(campaign, date, 'vocational-training'),
-    );
-    return { events, campaign: updatedCampaign };
-  },
-};
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      const { updatedCampaign, events } = processVocationalTraining(
+        campaign,
+        // D-10 (2026-06-09 audit, W3.4): vocational XP rolls draw from the
+        // campaign's seeded daily stream so days are replayable.
+        createDailyRandom(campaign, date, 'vocational-training'),
+        stores,
+      );
+      return { events, campaign: updatedCampaign };
+    },
+  };
+}
 
 /**
  * Registers the vocational training processor in the day pipeline.
  */
-export function registerVocationalTrainingProcessor(): void {
-  getDayPipeline().register(vocationalTrainingProcessor);
+export function registerVocationalTrainingProcessor(
+  stores: ICampaignDayStores,
+): void {
+  getDayPipeline().register(createVocationalTrainingProcessor(stores));
 }

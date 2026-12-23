@@ -164,7 +164,8 @@ export function muzzle(
   const profile: XY[] =
     !light && r > 0.58
       ? [
-          ...(f.close
+          // The map crown of a scatter gun keeps the gallery taper.
+          ...(f.close || kind === 'scatter'
             ? outside
             : ([
                 [0, 0.928],

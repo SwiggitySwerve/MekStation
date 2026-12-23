@@ -3,29 +3,6 @@ import { autoUpdater } from 'electron-updater';
 
 import { IUpdateAvailableInfo } from './main.config';
 
-export async function importUnitFile(
-  mainWindow: BrowserWindow | null,
-  sendToRenderer: (channel: string, ...args: unknown[]) => Promise<void>,
-): Promise<void> {
-  try {
-    if (!mainWindow) return;
-    const result = await dialog.showOpenDialog(mainWindow, {
-      filters: [
-        { name: 'MegaMek Files', extensions: ['mtf'] },
-        { name: 'MekStation Files', extensions: ['bte', 'json'] },
-        { name: 'All Files', extensions: ['*'] },
-      ],
-      properties: ['openFile'],
-    });
-
-    if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
-      await sendToRenderer('import-unit-file', result.filePaths[0]);
-    }
-  } catch (error) {
-    console.error('Unit import failed:', error);
-  }
-}
-
 export async function notifyUpdateAvailable(
   mainWindow: BrowserWindow | null,
   info: IUpdateAvailableInfo,

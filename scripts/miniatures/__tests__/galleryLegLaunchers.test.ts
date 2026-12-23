@@ -157,6 +157,8 @@ for (const { id, model, locations, openings, load } of cases) {
           return seat;
         });
         const base = {
+          // The mech's tonnage sets every gun's size.
+          tonnage: body.tonnage,
           assetId: asset.id,
           bodySurfaces: strip.surfaces,
           level,

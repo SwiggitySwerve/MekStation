@@ -169,7 +169,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           <div className="text-text-theme-secondary text-xs">
             {launchReady
               ? 'All seats ready — you can launch the match.'
-              : 'Waiting for every seat to be filled and ready.'}
+              : 'Waiting for every seat to be filled and ready, with at least one player.'}
           </div>
           <div className="flex gap-2">
             <button

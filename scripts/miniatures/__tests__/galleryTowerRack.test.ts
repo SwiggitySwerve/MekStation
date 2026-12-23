@@ -13,6 +13,7 @@ import { prepareBody } from '../gallery/prepare';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { pairedTowerRack } from '../gallery/towerRack';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -104,7 +105,13 @@ itWithModels(
     const { record } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('anzu-zu-g60');
     expect(record.checks.paired).toBe(4);
-    expect(record.checks.geometry).toBe(true);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      custom: true,
+      registration: true,
+    });
+    expect(record.review).toEqual([]);
     expect(record.approved).toBe(false);
     for (const level of ['studio', 'board'] as const) {
       const item = record.levels[level];
@@ -158,7 +165,8 @@ itWithModels(
       expect(item.customIssues).toEqual([]);
       expect(item.probeIssues).toEqual([]);
     }
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(2);
+    expect(record.variants).toHaveLength(2);
+    await expectListedGaps(record);
   },
   60000,
 );

@@ -65,7 +65,7 @@ The system SHALL maintain a persistent list of recently opened units with releva
 - **GIVEN** a recent file entry references a unit that no longer exists
 - **WHEN** the user attempts to open that entry
 - **THEN** the system SHALL display an error message
-- **AND** offer to remove the invalid entry from the list
+- **AND** remove the invalid entry from the list
 
 ### Requirement: Native Application Menu
 
@@ -75,14 +75,14 @@ The system SHALL provide a native application menu bar with standard menus, keyb
 
 - **GIVEN** the application is running
 - **WHEN** the user accesses the File menu
-- **THEN** the menu SHALL display New, Open, Open Recent, Save, Save As, Import, Export, and Quit options
+- **THEN** the menu SHALL display New Unit, Open, Open Recent, Save, Import, Export, Print, and Quit options
 - **AND** each option SHALL have an appropriate keyboard shortcut
 
 #### Scenario: Display Edit menu
 
 - **GIVEN** the application is running
 - **WHEN** the user accesses the Edit menu
-- **THEN** the menu SHALL display Undo, Redo, Cut, Copy, Paste, and Select All options
+- **THEN** the menu SHALL display Undo, Redo, Cut, Copy, Paste, Select All, and Duplicate Unit options
 - **AND** each option SHALL have standard platform keyboard shortcuts
 
 #### Scenario: Display View menu
@@ -92,11 +92,11 @@ The system SHALL provide a native application menu bar with standard menus, keyb
 - **THEN** the menu SHALL display Zoom In, Zoom Out, Reset Zoom, and Toggle Fullscreen options
 - **AND** Developer Tools option SHALL be visible only in development mode
 
-#### Scenario: Display Unit menu
+#### Scenario: Grey out commands the page cannot run
 
-- **GIVEN** the application is running with a unit loaded
-- **WHEN** the user accesses the Unit menu
-- **THEN** the menu SHALL display New Unit, Duplicate Unit, Delete Unit, and Unit Properties options
+- **GIVEN** the open page has nothing for a command to act on
+- **WHEN** the user opens the menu
+- **THEN** that command SHALL be disabled
 
 #### Scenario: Display Help menu
 
@@ -108,8 +108,8 @@ The system SHALL provide a native application menu bar with standard menus, keyb
 
 - **GIVEN** the application is running
 - **WHEN** the user selects a menu item or uses its keyboard shortcut
-- **THEN** the system SHALL send the corresponding command to the renderer process
-- **AND** the renderer process SHALL execute the appropriate action
+- **THEN** the main process SHALL carry out application and window commands itself
+- **AND** the renderer process SHALL carry out commands that act on a unit
 
 ### Requirement: Startup Behavior Configuration
 

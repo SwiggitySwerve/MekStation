@@ -36,8 +36,10 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
+import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
+import { AuthorityRecoveryBlockedError } from '@/lib/events/checkpoints/AuthorityRecovery';
 import {
-  AuthorityRecoveryBlockedError,
   BranchCheckpointCache,
   checkpointRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
@@ -48,9 +50,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { sha256Sync } from '@/utils/events/hashUtils';
-
-import { CampaignEventLog } from '../campaignEventLog';
-import { InMemoryCampaignEventStore } from '../InMemoryCampaignEventStore';
 
 const CAMPAIGN_ID = 'campaign-recovery';
 const TS = '2026-09-02T00:00:00.000Z';

@@ -24,6 +24,7 @@ import {
   applyGmCampaignProjectedEffects,
   projectCampaignEffectsForRecord,
 } from '@/lib/interventions/GmCampaignInterventionProjection';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
@@ -214,10 +215,14 @@ describe('campaign repair lifecycle persistence', () => {
       date,
     ).campaign;
     expect(pruned.repairQueue).toEqual([]);
-    const reapplied = applyPostBattle(outcome(), {
-      ...roundTrip(pruned),
-      pendingBattleOutcomes: [outcome()],
-    }).campaign;
+    const reapplied = applyPostBattle(
+      outcome(),
+      {
+        ...roundTrip(pruned),
+        pendingBattleOutcomes: [outcome()],
+      },
+      campaignDayStores,
+    ).campaign;
     const rebuilt = repairQueueBuilderProcessor.process(
       reapplied,
       date,

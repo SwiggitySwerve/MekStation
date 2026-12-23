@@ -82,6 +82,23 @@ function getBaseUrl(): string {
   return baseUrl;
 }
 
+/**
+ * Reads one public JSON file by its site path (`/data/units/...`, not URL
+ * encoded). Resolves to undefined when the file does not exist.
+ */
+export type CatalogJsonReader = (sitePath: string) => Promise<unknown>;
+
+let catalogJsonReader: CatalogJsonReader | null = null;
+
+/**
+ * Read catalog files through `reader` instead of over HTTP. For a process that
+ * holds the files but does not serve them, where the request would go to
+ * itself and find nothing.
+ */
+export function installCatalogJsonReader(reader: CatalogJsonReader): void {
+  catalogJsonReader = reader;
+}
+
 /** Catalog file names may contain `#`, so encode each path segment. */
 function encodeSitePath(sitePath: string): string {
   return sitePath.split('/').map(encodeURIComponent).join('/');
@@ -118,7 +135,8 @@ export class CanonicalUnitService implements ICanonicalUnitService {
   }
 
   /**
-   * Load JSON data - works on both server and client side using fetch
+   * Load JSON data - through the installed reader when there is one, otherwise
+   * with fetch, which works on both server and client side
    */
   private async loadJson<T>(
     relativePath: string,
@@ -126,8 +144,15 @@ export class CanonicalUnitService implements ICanonicalUnitService {
     missingAllowed = false,
   ): Promise<T | null | undefined> {
     try {
+      if (catalogJsonReader) {
+        const json = await catalogJsonReader(relativePath);
+        if (json !== undefined) return json as T;
+        if (missingAllowed) return undefined;
+        if (strict) throw new Error('Canonical source request failed (404)');
+        return null;
+      }
       const baseUrl = getBaseUrl();
-      const url = `${baseUrl}${relativePath}`;
+      const url = `${baseUrl}${encodeSitePath(relativePath)}`;
       const response = await fetch(url);
       if (!response.ok) {
         if (missingAllowed && response.status === 404) return undefined;
@@ -236,7 +261,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
 
       try {
         const unit = await this.loadJson<IFullUnit>(
-          encodeSitePath(entry.filePath),
+          entry.filePath,
           options.strict,
         );
         if (!unit) {

@@ -7,7 +7,12 @@ import {
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { hardpointTableErrors } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { cabLaserLayout } from '@/components/gameplay/miniatureHierarchy/cabLaserLayout';
+import {
+  HEEL_INSET,
+  hardpointTableErrors,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId,
   sectionSubtree,
@@ -15,22 +20,31 @@ import {
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { measureLevel } from '../gallery/measure';
-import { contactPoints, crosses, meshTree } from '../mounts/checks';
+import { seatContact } from '../gallery/seats';
+import { frontFace } from '../gallery/stripCandidates';
+import { stripMesh } from '../gallery/stripMesh';
+import { contactPoints, meshTree } from '../mounts/checks';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedBuild } from './listedBuild.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 itWithModels.each([
-  ['araaa-ara-s-1-militiamech', 'arana-standard'],
-  ['tolva-unknown', 'tolva-standard'],
+  // The last number is where the bracket sits along the cab panel.
+  ['araaa-ara-s-1-militiamech', 'arana-standard', 0.25],
+  ['tolva-unknown', 'tolva-standard', 1.125],
 ] as const)(
-  'supports three enlarged cab lasers on %s without moving single replacements',
-  async (id, model) => {
+  'keeps the three-gun bracket off %s, as full-size cab lasers overlap in it',
+  async (id, model, shift) => {
     const { job } = exactGalleryPrint(id, model);
     const print = await galleryPrintFixture(
       id,
@@ -47,18 +61,37 @@ itWithModels.each([
     const loadout = input.loadouts[job.body.variantIds.indexOf(print.stockId)];
     let reference;
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
-      const { record, surfaces } = await measureLevel(
-        input,
-        level,
-        print[level],
-        reference,
-      );
+      const fit = await measureLevel(input, level, print[level], reference);
+      const { record, surfaces } = fit;
       const { table } = record;
+      await expectListedBuild(
+        table.chassisId,
+        TONNAGE,
+        print.stock.map((s) => s.id),
+        fit,
+      );
       const seat = table.hardpoints.find((s) => s.id === 'rt-front')!;
-      const plain = { ...seat, weaponLayouts: undefined };
-      const styles = record.stockPlacements.map((p) => p.style);
-      expect(styles).toEqual(['laser.er.s2', 'laser.er.s2', 'laser.er.s2']);
-      const hardware = seatHardware(seat, styles, level);
+      expect(seat.weaponLayouts).toBeUndefined();
+      expect(record.stockPlacements.map((p) => p.style)).toEqual([
+        'laser.er.s2',
+      ]);
+      const styles = ['laser.er.s2', 'laser.er.s2', 'laser.er.s2'] as const;
+      // Build the reviewed bracket on the measured cab panel.
+      const [x, y, z] = seatContact(seat);
+      const { scale } = seat.anchor.rest;
+      const panelAt = frontFace(
+        stripMesh(surfaces, seat.group),
+        undefined,
+        x + shift * scale,
+        z,
+        1,
+      );
+      const layout = cabLaserLayout(
+        shift,
+        HEEL_INSET + (panelAt.depth - y) / scale,
+      );
+      const bracketed = { ...seat, weaponLayouts: [layout] };
+      const hardware = seatHardware(bracketed, styles, level, SIZING);
       expect(hardware.slotFrames).toHaveLength(3);
       expect(record.issues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
@@ -66,13 +99,12 @@ itWithModels.each([
       const panel = meshTree(hardware.supports);
       const hull = meshTree(surfaces);
       const attached = contactPoints(panel, hull);
-      const bevel =
-        seat.weaponLayouts![0].support!.edge * seat.anchor.rest.scale;
+      const bevel = layout.support.edge * scale;
       expect(attached.length).toBeGreaterThan(0);
       expect(Math.max(...attached.map((p) => p.y))).toBeLessThan(
         panel.box.max.y - bevel,
       );
-      const old = seatHardware(plain, styles, level);
+      const gunWidth = gunExtents('laser.er.s2', level, SIZING).width;
       const width = (mesh: typeof hardware.supports) => {
         const { lo, hi } = groupBounds(mesh, seat.group);
         return hi[0] - lo[0];
@@ -81,33 +113,27 @@ itWithModels.each([
         (c) => c.section === SectionId.RIGHT_TORSO,
       )!;
       for (const [i, gun] of hardware.weapons.entries()) {
-        const tree = meshTree(gun);
-        expect(width(gun) / width(old.weapons[i])).toBeCloseTo(1.25, 4);
-        expect(crosses(tree, panel)).toBe(true);
-        expect(crosses(tree, hull)).toBe(false);
+        expect(width(gun)).toBeCloseTo(gunWidth, 4);
         const frame = hardware.slotFrames![i];
         expect(frame.forward).toEqual([0, 1, 0]);
         expect(frame.origin[0]).toBeGreaterThan(boundary.plane.point[0]);
+        // Neighbors stand closer than one gun is wide.
         if (i)
-          expect(crosses(tree, meshTree(hardware.weapons[i - 1]))).toBe(false);
-      }
-      if (reference) {
-        const prior = reference.find((s) => s.id === seat.id)!;
-        expect(hardware.slotFrames!.map((f) => f.origin[0])).toEqual(
-          seatHardware(prior, styles, MountLevel.Studio).slotFrames!.map(
-            (f) => f.origin[0],
-          ),
-        );
+          expect(
+            frame.origin[0] - hardware.slotFrames![i - 1].origin[0],
+          ).toBeLessThan(gunWidth);
       }
       reference = table.hardpoints;
-      const bare = (s: typeof seat) => seatHardware(s, ['ppc.s2'], level);
-      expect(surfaceDigest(bare(seat).weapons[0])).toBe(
-        surfaceDigest(bare(plain).weapons[0]),
+      const bare = (s: typeof seat) =>
+        seatHardware(s, ['ppc.s2'], level, SIZING);
+      expect(surfaceDigest(bare(bracketed).weapons[0])).toBe(
+        surfaceDigest(bare(seat).weapons[0]),
       );
-      expect(
-        seatHardware(seat, styles.slice(1), level).slotFrames,
-      ).toBeUndefined();
+      expect(() =>
+        seatHardware(bracketed, styles.slice(1), level, SIZING),
+      ).toThrow('One gun per connection point');
       const base = {
+        tonnage: TONNAGE,
         table,
         level,
         loadout,
@@ -118,7 +144,7 @@ itWithModels.each([
         const omittedSections = sectionSubtree(section, table.configuration);
         const result = assembleCustomMount({ ...base, omittedSections });
         expect(result.placements).toHaveLength(
-          section === SectionId.LEFT_TORSO ? 3 : 0,
+          section === SectionId.LEFT_TORSO ? 1 : 0,
         );
         if (section === SectionId.RIGHT_TORSO) {
           expect(surfaceDigest(result.surfaces)).toBe(
@@ -129,7 +155,14 @@ itWithModels.each([
           );
         }
       }
-      const layout = seat.weaponLayouts![0];
+      const withBracket = {
+        ...table,
+        hardpoints: table.hardpoints.map((s) => (s === seat ? bracketed : s)),
+      };
+      // The assembler never takes a bracket in which the guns overlap.
+      expect(
+        assembleCustomMount({ ...base, table: withBracket }).placements,
+      ).toHaveLength(1);
       const reject = (replacement: typeof layout) =>
         hardpointTableErrors({
           ...table,
@@ -138,7 +171,8 @@ itWithModels.each([
           ),
         });
       expect(reject(layout)).toEqual([]);
-      expect(reject({ ...layout, support: undefined })).not.toEqual([]);
+      const { support: _, ...unsupported } = layout;
+      expect(reject(unsupported as typeof layout)).not.toEqual([]);
       expect(
         reject({
           ...layout,

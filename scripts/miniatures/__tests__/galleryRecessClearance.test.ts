@@ -21,6 +21,10 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { fitBoreLimits } from '../gallery/recessClearance';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const stock = 'missile.srm.s1.r2';
 const replacement = 'missile.mml.s1.r3';
 const seat: ISeatHardpoint = {
@@ -101,11 +105,11 @@ it.each([MountLevel.Board, MountLevel.Studio])(
     expect(limits[0].maxBoreDepth).toBeGreaterThan(0.17);
     expect((limits[0].maxBoreDepth! * 0.35516) / 0.448).toBeLessThan(0.18);
     expect(limits[1].maxBoreDepth).toBeUndefined();
-    expect(seatHardware(fitted, [], level)).toEqual(
-      seatHardware(seat, [], level),
+    expect(seatHardware(fitted, [], level, SIZING)).toEqual(
+      seatHardware(seat, [], level, SIZING),
     );
-    expect(seatHardware(fitted, ['laser.s1'], level)).toEqual(
-      seatHardware(seat, ['laser.s1'], level),
+    expect(seatHardware(fitted, ['laser.s1'], level, SIZING)).toEqual(
+      seatHardware(seat, ['laser.s1'], level, SIZING),
     );
     expect(fitBoreLimits(fitted, body, level)).toEqual(fitted);
   },

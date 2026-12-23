@@ -2,16 +2,13 @@
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
-import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
+import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { Button } from '@/components/ui';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
-import { matchesUnitFamily } from '@/types/unit/UnitIndex';
 
 import { EditIcon } from './detail.icons';
+import { findLibraryEntry } from './findLibraryEntry';
 
 type DesignToOpen =
   | {
@@ -26,25 +23,6 @@ type DesignToOpen =
       readonly family?: unknown;
       readonly unitType: string;
     };
-
-/** Re-resolve the public index on click. A family can share an id with another family. */
-async function findEntry(
-  design: DesignToOpen,
-): Promise<IUnitIndexEntry | undefined> {
-  if (design.source === 'canonical') {
-    const entries = await getCanonicalUnitService().getIndex({
-      family: design.family,
-      strict: true,
-    });
-    return entries.find(
-      (entry) =>
-        entry.id === design.id && matchesUnitFamily(entry, design.family),
-    );
-  }
-  const entries = await customUnitApiService.list();
-  const saved = entries.find((entry) => entry.id === design.id);
-  return saved && mapCustomUnitIndexEntry(saved);
-}
 
 export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
   const router = useRouter();
@@ -64,7 +42,7 @@ export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
   const openFromLibrary = () => {
     setOpenError(null);
     setOpening(true);
-    void findEntry(design)
+    void findLibraryEntry(design)
       .then(async (entry) => {
         if (!entry || isReadOnlyUnitDefinition(entry) !== readOnly)
           throw new Error('The selected unit is no longer available.');

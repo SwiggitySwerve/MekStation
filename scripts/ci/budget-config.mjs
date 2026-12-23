@@ -31,11 +31,17 @@ export function packageMetricValues(metrics) {
   );
 }
 /**
- * A timeout is a safety stop, not a target. The unit shards usually skip tests
+ * A timeout is a safety stop, not a target. The test jobs usually skip tests
  * whose saved result still holds, so their median says nothing about a run that
  * finds none (new Jest config, the daily run); that run must still finish.
  */
-const MINIMUM_TIMEOUT_MINUTES = Object.freeze({ 'unit-test-shards': 20 });
+const MINIMUM_TIMEOUT_MINUTES = Object.freeze({
+  'engine-tests': 20,
+  'play-tests': 20,
+  'server-tests': 20,
+  'web-tests': 20,
+  'catalog-and-model-tests': 20,
+});
 
 /** The one allowed `timeout-minutes` of a job with this measured median. */
 export function timeoutMinutes(id, medianSeconds) {

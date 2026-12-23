@@ -7,6 +7,7 @@ import type {
   InterventionDomain,
 } from '@/types/interventions';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -229,6 +230,7 @@ describe('GM campaign intervention boundaries', () => {
     const state = makeRegisteredTimeState();
     const ledger = registerGmTimeCascadeInterventionImplementer(
       new InterventionLedger<IGmTimeCascadeInterventionState>(),
+      campaignDayStores,
     );
 
     const preview = createGmCascadePreview({

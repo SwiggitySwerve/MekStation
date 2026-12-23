@@ -6,6 +6,8 @@ import {
   FS_CLAN_INVASION_RAT,
 } from '../clanInvasionRats';
 import { PIRATES_GENERIC_RAT } from '../piratesRat';
+import { FACTION_OPTIONS, getRAT } from '../ratRegistry';
+import { Era } from '../ratTypes';
 import {
   DC_SUCCESSION_WARS_RAT,
   LC_SUCCESSION_WARS_RAT,
@@ -43,6 +45,18 @@ describe('scenario RAT unit references', () => {
         designation: entry.designation,
         sourceUnitId: entry.sourceUnitId,
         resolves: true,
+      });
+    }
+  });
+});
+
+describe('faction options', () => {
+  it('names a faction only when choosing it fields its own unit list', () => {
+    expect(FACTION_OPTIONS).not.toHaveLength(0);
+    for (const { value, label } of FACTION_OPTIONS) {
+      expect(getRAT(value, Era.LATE_SUCCESSION_WARS)).toMatchObject({
+        faction: value,
+        factionName: label,
       });
     }
   });

@@ -18,7 +18,7 @@ jest.mock(
   () => {
     const actual = jest.requireActual<
       typeof import('../../packages/engine/src/utils/construction/equipmentBVResolver')
-    >('../../src/utils/construction/equipmentBVResolver');
+    >('../../packages/engine/src/utils/construction/equipmentBVResolver');
     return {
       ...actual,
       resolveEquipmentBV: jest.fn(actual.resolveEquipmentBV),
@@ -287,7 +287,7 @@ describe('ProtoMech resolved-zero misc diagnostics', () => {
   beforeEach(() => {
     const actual = jest.requireActual<
       typeof import('../../packages/engine/src/utils/construction/equipmentBVResolver')
-    >('../../src/utils/construction/equipmentBVResolver');
+    >('../../packages/engine/src/utils/construction/equipmentBVResolver');
     jest
       .mocked(equipmentBV.resolveEquipmentBV)
       .mockImplementation(actual.resolveEquipmentBV);

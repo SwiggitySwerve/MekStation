@@ -8,9 +8,9 @@ import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAsse
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import { coverPlateSurface } from '@/components/gameplay/miniatureAssets/coverPlate';
 import {
   decodePieceLibrary,
   encodePieceLibrary,
@@ -22,6 +22,7 @@ import {
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { ChassisSource } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import type { IMeasuredMouth } from './measuredMouth';
 import type { GalleryTable } from './refine';
 import type { IStockShellFit } from './stockShellPairs';
 import type { IRemoval } from './types';
@@ -37,7 +38,10 @@ import { recoverShoulderShroud } from './shoulderShroud';
 import { turretHagTarget, turretMouths } from './stockProfiles';
 import { StripEdits, stripMesh, type IStripMesh } from './stripMesh';
 import { witnessedShell } from './stripShellGeometry';
+import { tableSized } from './tableSized';
 import { steppedBankMouths } from './tripodBanks';
+
+export type { IMeasuredMouth };
 
 interface IStockInput {
   readonly stockId: string;
@@ -48,12 +52,7 @@ interface IStockInput {
   readonly body: readonly IMiniatureSurface[];
   readonly paired: readonly IRemoval[];
   readonly placements: readonly ICustomWeaponPlacement[];
-}
-
-export interface IMeasuredMouth {
-  readonly origin: FrameVec3;
-  readonly direction: FrameVec3;
-  readonly radius: number;
+  readonly tonnage: number;
 }
 
 interface IStockPiece extends ICustomWeaponPlacement {
@@ -234,8 +233,15 @@ export function bindStockPieces(input: Omit<IStockInput, 'body'>):
     if (!mesh) meshes.set(seat.group, (mesh = stripMesh(original, seat.group)));
     const recovered = fromSource(root, seat, mesh, original);
     if (!recovered) continue;
-    const { surfaces, openings } = recovered;
+    const { openings } = recovered;
     const [placement] = atSeat;
+    const { surfaces, mouths } = tableSized(
+      recovered,
+      seat,
+      root.stockPiece.style,
+      level,
+      { tonnage: input.tonnage, chassisId: table.chassisId },
+    );
     bound.set(seat, {
       ...placement,
       assetId: asset.id,
@@ -244,7 +250,7 @@ export function bindStockPieces(input: Omit<IStockInput, 'body'>):
       surfaceHash: surfaceDigest(surfaces),
       openings,
       ...(recovered.closedPod ? { closedPod: true as const } : {}),
-      ...(recovered.mouths ? { mouths: recovered.mouths } : {}),
+      ...(mouths ? { mouths } : {}),
       ...(recovered.casingCuts ? { casingCuts: recovered.casingCuts } : {}),
     });
     parts.push({ key: placement.instanceId, surfaces });
@@ -267,20 +273,23 @@ export function stockPieceHardware(
     if (!surfaces || surfaceDigest(surfaces) !== p.surfaceHash)
       throw Error('Artist piece changed during encoding ' + p.instanceId);
   }
-  return (seat, styles, level) => {
+  return (seat, styles, level, sizing) => {
     const p = bound.get(seat);
     if (
       p &&
       level === library.level &&
       styles.length === 1 &&
       styles[0] === p.style
-    )
+    ) {
+      // Scaled to the table it can be thinner than the print, like a module.
+      const plate = coverPlateSurface(seat, p.style, sizing);
       return {
-        supports: [],
+        supports: plate ? [plate] : [],
         weapons: [[...library.pieces.get(p.instanceId)!]],
         mouths: p.mouths,
       };
-    return seatHardware(seat, styles, level);
+    }
+    return seatHardware(seat, styles, level, sizing);
   };
 }
 

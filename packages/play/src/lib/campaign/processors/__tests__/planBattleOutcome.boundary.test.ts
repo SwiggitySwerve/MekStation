@@ -147,7 +147,7 @@ describe('planBattleOutcome import boundary', () => {
     // The quarantine writer (IndexedDB store, campaign store registry) is
     // the browser wrapper's commit effect, never the plan's.
     expect(reached).not.toContain(
-      srcPath('packages/play/src/lib/campaign/quarantineUnappliedDeltas.ts'),
+      srcPath('src/lib/campaign/quarantineUnappliedDeltas.ts'),
     );
     expect(forbiddenChains()).toEqual([]);
   });

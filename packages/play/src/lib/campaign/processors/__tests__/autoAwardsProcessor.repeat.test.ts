@@ -13,6 +13,7 @@
 import type { IAward } from '@/types/award/AwardInterfaces';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
@@ -23,7 +24,9 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
-import { autoAwardsProcessor } from '../autoAwardsProcessor';
+import { createAutoAwardsProcessor } from '../autoAwardsProcessor';
+
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('@/types/award/AwardCatalog', () => {
   const actual = jest.requireActual<

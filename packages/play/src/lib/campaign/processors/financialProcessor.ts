@@ -11,11 +11,11 @@ import {
   calculateMonthlyOverhead,
   calculateFoodAndHousing,
 } from '@/lib/finances/taxService';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { DEFAULT_DAILY_MAINTENANCE } from '../dayAdvancement';
 import {
@@ -350,75 +350,86 @@ function processDailyMaintenance(
   };
 }
 
-export const financialProcessor: IDayProcessor = {
-  id: 'financial',
-  phase: DayPhase.FINANCES,
-  displayName: 'Financial Processing',
+export function createFinancialProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'financial',
+    phase: DayPhase.FINANCES,
+    displayName: 'Financial Processing',
 
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    // Salary and maintenance use mutually exclusive paths: this processor
-    // handles role-based costs, while dailyCosts skips its flat costs in
-    // that mode. Daily campaign-loan servicing always runs in dailyCosts;
-    // the monthly amortized loans below belong to the separate finances ledger.
-    if (!campaign.options.useRoleBasedSalaries) {
-      return { events: [], campaign };
-    }
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      // Salary and maintenance use mutually exclusive paths: this processor
+      // handles role-based costs, while dailyCosts skips its flat costs in
+      // that mode. Daily campaign-loan servicing always runs in dailyCosts;
+      // the monthly amortized loans below belong to the separate finances ledger.
+      if (!campaign.options.useRoleBasedSalaries) {
+        return { events: [], campaign };
+      }
 
-    const events: IDayEvent[] = [];
-    let updatedCampaign = campaign;
+      const events: IDayEvent[] = [];
+      let updatedCampaign = campaign;
 
-    // Per PR4 of `wire-iperson-hard-cutover`: read entries directly from
-    // the roster store and pilots from the vault store. The legacy
-    // `campaign.personnel` Map is gone.
-    const entries: readonly ICampaignRosterEntry[] =
-      useCampaignRosterStore.getState().pilots;
-    const vault = usePilotStore.getState().pilots;
-    const pilots: ReadonlyMap<string, IPilot> = new Map(
-      vault.map((p) => [p.id, p]),
-    );
-
-    if (isFirstOfMonth(date)) {
-      const salaryResult = processMonthlySalaries(
-        updatedCampaign,
-        date,
-        entries,
-        pilots,
+      // Per PR4 of `wire-iperson-hard-cutover`: read entries directly from
+      // the roster store and pilots from the vault store. The legacy
+      // `campaign.personnel` Map is gone.
+      const entries: readonly ICampaignRosterEntry[] =
+        stores.roster.getState().pilots;
+      const vault = stores.vault.getState().pilots;
+      const pilots: ReadonlyMap<string, IPilot> = new Map(
+        vault.map((p) => [p.id, p]),
       );
-      updatedCampaign = salaryResult.campaign;
-      events.push(...salaryResult.events);
 
-      const overheadResult = processOverhead(
-        updatedCampaign,
-        date,
-        entries,
-        pilots,
-      );
-      updatedCampaign = overheadResult.campaign;
-      events.push(...overheadResult.events);
+      if (isFirstOfMonth(date)) {
+        const salaryResult = processMonthlySalaries(
+          updatedCampaign,
+          date,
+          entries,
+          pilots,
+        );
+        updatedCampaign = salaryResult.campaign;
+        events.push(...salaryResult.events);
 
-      const foodResult = processFoodAndHousing(updatedCampaign, date, entries);
-      updatedCampaign = foodResult.campaign;
-      events.push(...foodResult.events);
+        const overheadResult = processOverhead(
+          updatedCampaign,
+          date,
+          entries,
+          pilots,
+        );
+        updatedCampaign = overheadResult.campaign;
+        events.push(...overheadResult.events);
 
-      const loanResult = processLoanPayments(updatedCampaign, date);
-      updatedCampaign = loanResult.campaign;
-      events.push(...loanResult.events);
+        const foodResult = processFoodAndHousing(
+          updatedCampaign,
+          date,
+          entries,
+        );
+        updatedCampaign = foodResult.campaign;
+        events.push(...foodResult.events);
 
-      const taxResult = processTaxes(updatedCampaign, date);
-      updatedCampaign = taxResult.campaign;
-      events.push(...taxResult.events);
-    }
+        const loanResult = processLoanPayments(updatedCampaign, date);
+        updatedCampaign = loanResult.campaign;
+        events.push(...loanResult.events);
 
-    if (campaign.options.payForMaintenance) {
-      const maintenanceResult = processDailyMaintenance(updatedCampaign, date);
-      updatedCampaign = maintenanceResult.campaign;
-      events.push(...maintenanceResult.events);
-    }
+        const taxResult = processTaxes(updatedCampaign, date);
+        updatedCampaign = taxResult.campaign;
+        events.push(...taxResult.events);
+      }
 
-    return { events, campaign: updatedCampaign };
-  },
-};
+      if (campaign.options.payForMaintenance) {
+        const maintenanceResult = processDailyMaintenance(
+          updatedCampaign,
+          date,
+        );
+        updatedCampaign = maintenanceResult.campaign;
+        events.push(...maintenanceResult.events);
+      }
 
-export function registerFinancialProcessor(): void {
-  getDayPipeline().register(financialProcessor);
+      return { events, campaign: updatedCampaign };
+    },
+  };
+}
+
+export function registerFinancialProcessor(stores: ICampaignDayStores): void {
+  getDayPipeline().register(createFinancialProcessor(stores));
 }

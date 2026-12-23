@@ -17,6 +17,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { winding } from '../gallery/shellWinding';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -45,7 +46,10 @@ itWithModels(
       geometry: false,
     });
     expect(record.approved).toBe(false);
-    expect(row.clear).toBe(job.body.variantIds.length);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      job.body.variantIds.length - listedVariants(record).length,
+    );
     for (const level of ['studio', 'board'] as const) {
       const fit = record.levels[level];
       expect(fit.probeIssues).toEqual([]);

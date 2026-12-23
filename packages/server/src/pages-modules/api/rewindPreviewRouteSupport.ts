@@ -7,7 +7,7 @@
 import type { NextApiResponse } from 'next';
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
-import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 

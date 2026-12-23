@@ -1,3 +1,5 @@
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
 import { toast } from '@/components/shared/Toast';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
@@ -8,30 +10,36 @@ import {
   logTravelNoCampaign,
   logTravelPreview,
 } from '@/lib/starmap/starmapTravelCommandDiagnostics';
-import {
-  buildStarmapTravelPreview,
-  departForSystem,
-  type IStarmapTravelPreview,
-} from '@/lib/starmap/starmapTravelPreview';
+import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 
 import {
   advanceDayLocally,
-  campaignDayFor,
   isPromiseLike,
   ONE_DAY,
   type CampaignGet,
   type CampaignSet,
   type ICampaignAdvance,
-  type IComputedDay,
 } from './campaignDayCommit';
+import { campaignDayStores } from './campaignDayStores';
+import { journeyAdvance } from './campaignJourney';
 import {
   advanceCoopDayThroughHost,
   coopHostTransport,
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
+import { finishOwedDay } from './owedDayCommit';
+
+type LoadPilotVault = (
+  campaign: ICampaign,
+  outcomes: readonly ICombatOutcome[],
+) => Promise<void> | null;
+
+/** loadPilotVaultFor over the app's own stores. */
+const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
+  loadPilotVaultFor(campaign, outcomes, campaignDayStores);
 
 export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
 
@@ -100,7 +108,7 @@ function advanceDayAction(
 function advanceOneDay(
   set: CampaignSet,
   get: CampaignGet,
-  loadVault: typeof loadPilotVaultFor = loadPilotVaultFor,
+  loadVault: LoadPilotVault = loadPilotVault,
   advance: ICampaignAdvance = ONE_DAY,
 ): MaybePromise<DayReport | null> {
   const { campaign } = get();
@@ -124,12 +132,19 @@ function advanceOneDay(
   return advanceHostOrLocalDay(set, get, campaign, advance);
 }
 
+/**
+ * One advance for a campaign that may move its clock: a day or a journey it
+ * still owes first (finishOwedDay, which leaves the date alone), otherwise
+ * `advance`.
+ */
 function advanceHostOrLocalDay(
   set: CampaignSet,
   get: CampaignGet,
   campaign: ICampaign,
   advance: ICampaignAdvance,
 ): MaybePromise<DayReport | null> {
+  const finished = finishOwedDay(set, get, campaign);
+  if (finished !== undefined) return finished;
   const transport = coopHostTransport(campaign);
   if (transport) {
     return advanceCoopDayThroughHost(set, get, transport, campaign, advance);
@@ -151,11 +166,11 @@ function advanceHostOrLocalDay(
  * with the clock lock held. The battle stays queued: applyOutcome refuses it
  * while the vault is unloaded. A later advance or retry loads again.
  */
-function loadVaultOncePerRun(): typeof loadPilotVaultFor {
+function loadVaultOncePerRun(): LoadPilotVault {
   let tried = false;
   return (campaign, outcomes) => {
     if (tried) return null;
-    const load = loadPilotVaultFor(campaign, outcomes);
+    const load = loadPilotVault(campaign, outcomes);
     tried = load !== null;
     return load;
   };
@@ -201,7 +216,7 @@ function advanceDaysAction(
 async function finishAsyncAdvanceDays(
   set: CampaignSet,
   get: CampaignGet,
-  loadVault: typeof loadPilotVaultFor,
+  loadVault: LoadPilotVault,
   firstPending: Promise<DayReport | null>,
   reports: DayReport[],
   nextIndex: number,
@@ -229,7 +244,8 @@ async function finishAsyncAdvanceDays(
  * day processor runs once per travel day and one owner moves the clock, the
  * host in co-op. Like a multi-day advance it does not stop for a battle, a
  * deadline or an empty balance. It is saved once: if any of its days fails
- * or the save is refused, the company is back where it left.
+ * or the save is refused, the company is back where it left. A journey the
+ * co-op host already made is finished first (finishOwedDay).
  */
 function travelToSystemAction(
   set: CampaignSet,
@@ -242,17 +258,19 @@ function travelToSystemAction(
         logTravelInvalidAction(get().campaign, systemId, preview);
         return false;
       }
+      // A campaign that owed work did that instead, so the report is this
+      // journey's only when the company is where it was going.
       const settle = (report: DayReport | null): boolean => {
-        if (!report) return false;
+        if (report?.campaign.currentSystemId !== systemId) return false;
         logTravelCommitSucceeded(report.campaign, preview);
         return true;
       };
-      const report = advanceOneDay(set, get, loadPilotVaultFor, {
-        days: preview.elapsedDays,
-        name: 'jump',
-        depart: (campaign) => departForSystem(campaign, preview),
-        arrive: (days) => emitTravelActivityEntries(get, preview, days),
-      });
+      const report = advanceOneDay(
+        set,
+        get,
+        loadPilotVault,
+        journeyAdvance(get, systemId, preview),
+      );
       return isPromiseLike(report) ? report.then(settle) : settle(report);
     });
 }
@@ -271,76 +289,14 @@ function previewTravelToSystemAction(
       return null;
     }
 
-    const preview = buildStarmapTravelPreview(campaign, systemId);
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      systemId,
+      campaignDayStores,
+    );
     logTravelPreview(campaign, systemId, preview);
     return preview;
   };
-}
-
-/**
- * The journey's own entries: the jump, its fee and the repairs finished on
- * the way. Each day's costs and recoveries are logged with the day.
- */
-function emitTravelActivityEntries(
-  get: CampaignGet,
-  preview: IStarmapTravelPreview,
-  days: readonly IComputedDay[],
-): void {
-  const { campaign } = get();
-  const destination = preview.destinationSystem;
-  if (!campaign || !destination) return;
-
-  const campaignDay = campaignDayFor(campaign);
-  const append = get().appendActivityLogEntry;
-  append({
-    id: `travel-${campaign.id}-${preview.generatedAt}-${destination.id}`,
-    timestamp: preview.generatedAt,
-    campaignDay,
-    category: 'travel',
-    message: `Jumped to ${destination.name} over ${preview.elapsedDays} days.`,
-    payload: {
-      event: 'jump',
-      fromSystemId: preview.fromSystem.id,
-      toSystemId: destination.id,
-      toSystemName: destination.name,
-    },
-  });
-
-  if (!preview.travelFees.isZero()) {
-    append({
-      id: `act-finances-travel-fee-${campaign.id}-${preview.generatedAt}-${destination.id}`,
-      timestamp: preview.generatedAt,
-      campaignDay,
-      category: 'finances',
-      message: `Travel fees: ${preview.travelFees.format()}`,
-      payload: {
-        event: 'spend',
-        amount: -preview.travelFees.amount,
-        currency: 'C-bills',
-        memo: `${preview.fromSystem.name} to ${destination.name}`,
-      },
-    });
-  }
-
-  days
-    .flatMap((day) => day.events)
-    .filter((event) => event.type === 'repair_completed')
-    .forEach((event, index) => {
-      const unitId =
-        typeof event.data?.unitId === 'string' ? event.data.unitId : 'unit';
-      append({
-        id: `act-technical-travel-repair-${campaign.id}-${preview.generatedAt}-${unitId}-${index}`,
-        timestamp: preview.generatedAt,
-        campaignDay,
-        category: 'technical',
-        message: event.description,
-        payload: {
-          event: 'repair-complete',
-          unitId,
-          unitName: unitId,
-        },
-      });
-    });
 }
 
 export function createCampaignDayActions(

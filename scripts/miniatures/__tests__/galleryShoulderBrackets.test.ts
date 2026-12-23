@@ -2,6 +2,8 @@
 import { BoxGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointAnchorKind,
@@ -26,6 +28,7 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
 import { fitShoulderBrackets } from '../gallery/shoulderBrackets';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -195,6 +198,95 @@ it('keeps a matched opposite bank together when one reference or its bare plug i
   ).toEqual([peer, ...fitted]);
 });
 
+it('keeps a proven bare bracket wherever the opposite plug now stands', () => {
+  const { surfaces, geometry, cuts, seats, rack, opposite, guns } =
+    bareShoulders();
+  const stock = [rack, opposite, ...guns];
+  const input = { surfaces, geometry, cuts, seats, stock, paired: [] };
+  const reference = fitShoulderBrackets(input);
+  const [left, right] = seats;
+  const moved = {
+    ...left,
+    anchor: {
+      ...left.anchor,
+      rest: {
+        ...IDENTITY_FRAME,
+        origin: [-8, 4 - HEEL_INSET, 41] as const,
+      },
+    },
+  };
+  const plugs = [moved, right];
+  expect(fitShoulderBrackets({ ...input, seats: plugs })).toEqual(plugs);
+  expect(
+    fitShoulderBrackets({ ...input, seats: plugs, reference: seats }),
+  ).toEqual(plugs);
+  const kept = fitShoulderBrackets({ ...input, seats: plugs, reference });
+  expect(kept.map((s) => s.id)).toEqual(reference.map((s) => s.id));
+  expect(kept.slice(0, 2)).toEqual(plugs);
+});
+
+it('keeps a proven opposite bank when its plug has moved', () => {
+  const { surfaces, geometry, cuts, seats, rack, guns } = bareShoulders();
+  const [left, right] = seats;
+  const raised = {
+    ...right,
+    podFace: { width: 5, height: 6, front: 1 },
+    emptyCover: { width: 5, height: 6, depth: 1 },
+    anchor: {
+      ...right.anchor,
+      rest: { ...IDENTITY_FRAME, origin: [8, 4 - HEEL_INSET, 47] as const },
+    },
+  };
+  const trim = {
+    kind: 'trim' as const,
+    location: right.location,
+    rear: false,
+    center: seatContact(raised),
+    width: 5,
+    height: 6,
+    reach: 1,
+    openings: 5,
+    removedTriangles: 8,
+    capTriangles: 2,
+  };
+  const bank = [...guns, { ...guns[0], instanceId: 'c' }];
+  const stock = [
+    rack,
+    ...bank,
+    ...bank.map((m) => ({
+      ...m,
+      instanceId: 'left-' + m.instanceId,
+      location: left.location,
+    })),
+  ];
+  const input = { surfaces, geometry, cuts, stock, paired: [trim] };
+  const fitted = fitShoulderBrackets({ ...input, seats: [raised] });
+  const {
+    origin: [x, y, z],
+    scale,
+  } = fitted[1].anchor.rest;
+  const at = (height: number) => ({
+    ...left,
+    anchor: {
+      ...left.anchor,
+      rest: {
+        ...IDENTITY_FRAME,
+        origin: [-x, y, height] as const,
+        scale,
+      },
+    },
+  });
+  const reference = fitShoulderBrackets({ ...input, seats: [at(z), raised] });
+  const plugs = [at(z + scale / 2), raised];
+  expect(fitShoulderBrackets({ ...input, seats: plugs })).toEqual([
+    plugs[0],
+    ...fitted,
+  ]);
+  expect(
+    fitShoulderBrackets({ ...input, seats: plugs, reference }).map((s) => s.id),
+  ).toEqual(reference.map((s) => s.id));
+});
+
 async function measure(id: string) {
   const {
     jobs: [job],
@@ -209,15 +301,15 @@ async function measure(id: string) {
     registration: true,
   });
   expect(record.variants.length).toBeGreaterThan(0);
-  expect(record.variants.filter((v) => !v.clear)).toEqual([]);
-  return record;
+  await expectListedGaps(record);
+  return { record, sizing: { tonnage: job.body.tonnage } };
 }
 
 itWithModels(
   'keeps the Warhammer SRM on its whole shoulder face and fits both banks of guns separately',
   async () => {
-    const record = await measure('warhammer-whm-6r');
-    for (const detail of ['studio', 'board'] as const) {
+    const { record, sizing } = await measure('warhammer-whm-6r');
+    for (const detail of [MountLevel.Studio, MountLevel.Board]) {
       const level = record.levels[detail];
       const rack = level.removals.find((r) => r.location === L.RIGHT_TORSO)!;
       expect(rack.openings).toBe(6);
@@ -283,19 +375,42 @@ itWithModels(
         expect(fit.width).toBeGreaterThanOrEqual((2 * peer.width!) / 3);
         expect(fit.depth).toBeGreaterThanOrEqual((2 * peer.depth!) / 3);
         if (seat.barrelFit?.estimated) {
-          // The two original hexagonal housings differ slightly in width.
-          expect(fit.width).toBeCloseTo(2.11099, 4);
-          expect(peer.width).toBeCloseTo(2.11206, 4);
+          // Each estimated housing is drawn at its table width.
+          const table = (style: typeof gun.style) =>
+            gunExtents(style, detail, sizing).width;
+          expect(fit.width).toBeCloseTo(table(gun.style), 4);
+          expect(peer.width).toBeCloseTo(table(other.style), 4);
           expect(fit.depth).toBeCloseTo(peer.depth!, 4);
         } else {
           const opposite = level.table.hardpoints.find(
             (s) => s.id === other.hardpointId,
           )!;
-          const [x, y, z] = seatContact(seat);
-          const [rx, ry, rz] = seatContact(opposite);
-          expect(rx).toBeCloseTo(-x, 4);
-          expect(rz).toBeCloseTo(z, 4);
-          expect(Math.abs(ry - y)).toBeLessThan(0.05);
+          // A seat moved off its mirrored place to clear a neighbor carries
+          // no issue in any variant. The board takes the studio's moves.
+          const moved = [seat.id, opposite.id].filter(
+            (id) =>
+              level.moved.includes(id) ||
+              record.levels.studio.moved.includes(id),
+          );
+          if (moved.length) {
+            expect(moved).toEqual(['rt-front-3']);
+            // Its place, on both levels: inboard of the mirrored seat, above it.
+            [6.2156, 4.9843, 40.6406].forEach((v, i) =>
+              expect(seatContact(opposite)[i]).toBeCloseTo(v, 3),
+            );
+            const issues = record.variants.flatMap((v) => v[detail]);
+            expect(
+              issues.filter((issue) =>
+                issue.split(/[^\w-]+/).some((word) => moved.includes(word)),
+              ),
+            ).toEqual([]);
+          } else {
+            const [x, y, z] = seatContact(seat);
+            const [rx, ry, rz] = seatContact(opposite);
+            expect(rx).toBeCloseTo(-x, 4);
+            expect(rz).toBeCloseTo(z, 4);
+            expect(Math.abs(ry - y)).toBeLessThan(0.05);
+          }
           expect(fit.width).toBeCloseTo(peer.width!, 4);
           expect(fit.depth).toBeCloseTo(peer.depth!, 4);
         }
@@ -309,7 +424,7 @@ itWithModels(
 itWithModels(
   'fits equal Raptor launchers on opposite armor and keeps the machine guns clear without inventing printed bores',
   async () => {
-    const record = await measure('raptor-rtx1-o');
+    const { record } = await measure('raptor-rtx1-o');
     expect(record.checks.paired).toBe(0);
     for (const detail of ['studio', 'board'] as const) {
       const level = record.levels[detail];

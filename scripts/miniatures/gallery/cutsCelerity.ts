@@ -9,9 +9,13 @@ import { Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
+import {
+  MODULE_STYLES,
+  type ModuleStyle,
+} from '@/components/gameplay/miniatureAssets/weapons/styles';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
@@ -60,9 +64,10 @@ function single(cuts: Cuts, id: S) {
     return { cut: c, bounds: c.bounds };
 }
 
-/** Move along the same horizontal line on the shoulder. The wide MRM
- * reaches the jaw even after the LRM clears it. Check the entire rack,
- * including its heel, at the unmodified scale and mounting depth. */
+/** Move along the same horizontal line on the shoulder. Check the entire
+ * rack, including its heel, at the unmodified scale and mounting depth.
+ * Not every table size clears this shoulder. Take the seat that clears the
+ * most launchers, the nearest one on a tie, and name the others. */
 function flankSeat(
   body: Body,
   geometry: IGalleryGeometry,
@@ -70,6 +75,7 @@ function flankSeat(
   { mesh, plate }: ICelerityShoulder,
   seats: Seats,
   level: MountLevel,
+  sizing: IGunSizing,
 ) {
   const left = seats.find((s) => s.id === 'lt-front');
   if (!left || left.section !== S.LEFT_TORSO || left.group !== G.Lower) return;
@@ -102,24 +108,32 @@ function flankSeat(
     mesh,
     mesh.shells.filter((s) => s !== plate),
   );
-  const { inspect } = createClearanceCheck(body, level);
+  const { inspect } = createClearanceCheck(body, level, sizing);
   const styles = MODULE_STYLES.filter(isLauncherStyle);
-  for (const seat of [left, ...choices.map((p) => makeSeat(p, left.id))]) {
-    const fits = styles.every((style) => {
-      const hardware = inspect({ seat, styles: [style] });
-      if (hardware.issues.length) return false;
-      const rack = meshTree(hardware.mesh);
-      if (crosses(rack, other)) return false;
-      const contacts = contactPoints(rack, bracket);
-      for (const axis of ['x', 'z'] as const) {
-        const values = contacts.map((p) => p[axis]);
-        if (Math.max(...values) - Math.min(...values) <= rest.scale)
-          return false;
-      }
-      return true;
+  const clears = (seat: ISeatHardpoint, style: ModuleStyle) => {
+    const hardware = inspect({ seat, styles: [style] });
+    if (hardware.issues.length) return false;
+    const rack = meshTree(hardware.mesh);
+    if (crosses(rack, other)) return false;
+    const contacts = contactPoints(rack, bracket);
+    return (['x', 'z'] as const).every((axis) => {
+      const values = contacts.map((p) => p[axis]);
+      return Math.max(...values) - Math.min(...values) > rest.scale;
     });
-    if (fits) return seat;
+  };
+  let best: { seat: ISeatHardpoint; blocked: ModuleStyle[] } | undefined;
+  for (const seat of [left, ...choices.map((p) => makeSeat(p, left.id))]) {
+    // A seat must clear at least one launcher, and beat every nearer one.
+    const fewest = best?.blocked.length ?? styles.length;
+    const blocked: ModuleStyle[] = [];
+    for (const style of styles) {
+      if (!clears(seat, style)) blocked.push(style);
+      if (blocked.length >= fewest) break;
+    }
+    if (blocked.length < fewest) best = { seat, blocked };
+    if (!blocked.length) break;
   }
+  return best;
 }
 
 export function fitCelerityCuts(
@@ -128,6 +142,7 @@ export function fitCelerityCuts(
   cuts: Cuts,
   geometry: IGalleryGeometry,
   level: MountLevel,
+  sizing: IGunSizing,
 ):
   | { readonly cuts: Cuts; place(seats: Seats, warnings: string[]): Seats }
   | undefined {
@@ -231,12 +246,22 @@ export function fitCelerityCuts(
   return {
     cuts: revised,
     place(seats, warnings) {
-      const fit = flankSeat(body, geometry, revised, shoulder, seats, level);
+      const fit = flankSeat(
+        body,
+        geometry,
+        revised,
+        shoulder,
+        seats,
+        level,
+        sizing,
+      );
       if (!fit) {
         warnings.push('shoulder-clearance:lt-front');
         return seats;
       }
-      return seats.map((s) => (s.id === fit.id ? fit : s));
+      for (const style of fit.blocked)
+        warnings.push('shoulder-clearance:lt-front@' + style);
+      return seats.map((s) => (s.id === fit.seat.id ? fit.seat : s));
     },
   };
 }

@@ -95,7 +95,9 @@ function describeProposalEffect(proposal: IGuestProposal): string {
     case 'AllocateSalvage':
       return `Allocate ${intent.payload.value.toLocaleString()} C-bills of salvage`;
     case 'AdvanceDay':
-      return `Advance ${intent.payload.days ?? 1} day`;
+      return intent.payload.travelToSystemId
+        ? `Jump to ${intent.payload.travelToSystemId} (${intent.payload.days ?? 1} days)`
+        : `Advance ${intent.payload.days ?? 1} day`;
     case 'RemoveParticipant':
       // Host-only; a guest proposal never carries it, but the union is
       // exhaustive and the label must exist for the compiler's sake.

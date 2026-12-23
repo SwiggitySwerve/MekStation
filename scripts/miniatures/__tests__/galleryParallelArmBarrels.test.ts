@@ -13,6 +13,7 @@ import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -57,8 +58,13 @@ itWithModels(
       [pick.studio, high],
       [pick.board, low],
     ] as const) {
-      const { record, stockIssues } = fit;
-      expect(stockIssues.flat()).toEqual([]);
+      const { record } = fit;
+      await expectListedBuild(
+        record.table.chassisId,
+        job.body.tonnage,
+        pick.stock.map((row) => row.id),
+        fit,
+      );
       expect(record.sectionIssues).toEqual([]);
       expect(record.probeIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);

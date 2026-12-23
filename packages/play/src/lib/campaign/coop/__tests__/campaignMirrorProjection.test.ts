@@ -18,6 +18,10 @@ import {
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import { applyAuthoritativeStateToGuestCampaign } from '../campaignMirrorProjection';
@@ -103,5 +107,55 @@ describe('applyAuthoritativeStateToGuestCampaign markets', () => {
 
     expect('personnelMarket' in projected).toBe(false);
     expect('contractMarket' in projected).toBe(false);
+  });
+});
+
+describe('applyAuthoritativeStateToGuestCampaign owed day work', () => {
+  const start = new Date('3025-07-01T00:00:00.000Z');
+  const campaignOn = (day: string, owedDayWork?: readonly string[]) => ({
+    ...createCampaign('Projection Co.', 'mercenary'),
+    id: 'campaign-projection',
+    campaignStartDate: start,
+    currentDate: new Date(day),
+    owedDayWork,
+  });
+  const stateOnDay = (day: number) => ({
+    ...createEmptyCampaignState('campaign-projection'),
+    day,
+  });
+
+  it('records each day the ledger moves the host over, once', () => {
+    const coopSession = createHostCoopSession('ABC234', 'match-1');
+    const moved = applyAuthoritativeStateToGuestCampaign(
+      { ...campaignOn('3025-07-02T00:00:00.000Z'), coopSession },
+      stateOnDay(3),
+    );
+    expect(moved.currentDate.toISOString()).toBe('3025-07-04T00:00:00.000Z');
+    expect(moved.owedDayWork).toEqual([
+      '3025-07-02T00:00:00.000Z',
+      '3025-07-03T00:00:00.000Z',
+    ]);
+    expect(
+      applyAuthoritativeStateToGuestCampaign(moved, stateOnDay(3)).owedDayWork,
+    ).toEqual(moved.owedDayWork);
+  });
+
+  it('owes nothing for a day the host already saved, and never on a guest', () => {
+    const saved = applyAuthoritativeStateToGuestCampaign(
+      {
+        ...campaignOn('3025-07-02T00:00:00.000Z'),
+        coopSession: createHostCoopSession('ABC234', 'match-1'),
+      },
+      stateOnDay(1),
+    );
+    expect(saved.owedDayWork).toBeUndefined();
+    const guest = applyAuthoritativeStateToGuestCampaign(
+      {
+        ...campaignOn('3025-07-02T00:00:00.000Z'),
+        coopSession: createGuestCoopSession('match-1', 'ABC234'),
+      },
+      stateOnDay(2),
+    );
+    expect(guest.owedDayWork).toBeUndefined();
   });
 });

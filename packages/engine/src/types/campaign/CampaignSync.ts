@@ -514,6 +514,8 @@ export interface IAllocateSalvageIntentPayload {
 export interface IAdvanceDayIntentPayload {
   /** Number of days to advance (defaults to 1 when omitted). */
   readonly days?: number;
+  /** The system the company jumps to, when the days are a journey. */
+  readonly travelToSystemId?: string;
 }
 
 /** `RemoveParticipant` intent payload. Only the authenticated GM may use it. */
@@ -615,6 +617,9 @@ export type CampaignHostCommand =
  * stable code; the specific cause is in `reason`. Per design D4.
  */
 export const INVALID_CAMPAIGN_INTENT = 'INVALID_CAMPAIGN_INTENT' as const;
+
+/** The refusal of an intent id already committed for different work. */
+export const INTENT_IDENTITY_CONFLICT_REASON = 'intent-identity-conflict';
 
 /**
  * Stable rejection reasons for an invalid campaign intent. `reason` on a

@@ -45,6 +45,7 @@ import type {
 } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
+import { campaignDayStores } from './campaignDayStores';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import {
   captureDayAdvanceSnapshot,
@@ -233,6 +234,8 @@ export interface ICampaignAdvance {
   readonly days: number;
   /** What a toast calls it when it is not saved. */
   readonly name: string;
+  /** Where the company goes when the days are a journey. */
+  readonly travelToSystemId?: string;
   /** Applied to the campaign before its first day (a travel fee). */
   readonly depart?: (campaign: ICampaign) => ICampaign;
   /** Runs once the days are in the stores, before the save. */
@@ -344,7 +347,7 @@ export function commitDay(
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
-    persistDayAwardGrants(day.events);
+    persistDayAwardGrants(day.events, campaignDayStores);
     return result.committed ? day.committedReport : null;
   };
   return isPromiseLike(saveResult)
@@ -372,7 +375,7 @@ export function computeDays(
   snapshot: IDayAdvanceSnapshot,
   advance: ICampaignAdvance,
 ): readonly IComputedDay[] {
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const { pendingBattleOutcomes, processedBattleIds, outcomeApplyErrors } =
     get();
   let start: IDayStart = {

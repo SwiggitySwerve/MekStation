@@ -9,6 +9,8 @@
  * @spec openspec/specs/customizer-tabs/spec.md
  */
 
+import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
+
 /** Section a notice can link to, and the words in the hint that name it. */
 export interface IssueTarget {
   /** Words inside the hint that become the link, e.g. "Cooling". */
@@ -32,12 +34,9 @@ const FOCUSABLE =
 export function focusIssueTarget(id: string): void {
   const section = document.getElementById(id);
   if (!section) return;
-  const reduceMotion = window.matchMedia?.(
-    '(prefers-reduced-motion: reduce)',
-  ).matches;
   section.scrollIntoView?.({
     block: 'center',
-    behavior: reduceMotion ? 'auto' : 'smooth',
+    behavior: getPrefersReducedMotion() ? 'auto' : 'smooth',
   });
   const focusId = section.dataset.focusTarget;
   const control =

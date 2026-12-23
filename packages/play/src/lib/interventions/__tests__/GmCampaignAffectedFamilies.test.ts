@@ -21,6 +21,7 @@
 
 import type { IGmTimeCascadeInterventionState } from '@/types/interventions/GmTimeCascadeInterventionTypes';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -128,6 +129,7 @@ describe('declared affected families', () => {
         correction: { family: 'time-advance', days: 2 },
       } as unknown as Parameters<typeof buildGmTimeCascadeProjectedEffect>[0],
       state,
+      campaignDayStores,
     );
 
     expect(result.effect).toBeDefined();

@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/Button';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { appendContractPaymentActivityEntries } from '@/stores/campaign/contractPaymentActivity';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -273,7 +274,9 @@ export default function PostBattleReviewPage(): React.ReactElement {
    */
   const handleApply = (): void => {
     const campaign = store.getState().campaign;
-    const vaultLoad = campaign ? loadPilotVaultFor(campaign, [outcome]) : null;
+    const vaultLoad = campaign
+      ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
+      : null;
     if (!vaultLoad) {
       applyOutcomeNow();
       return;
@@ -299,7 +302,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
       if (isOutcomeApplied(state, campaign, outcome.matchId)) return;
       let result: ReturnType<typeof applyPostBattle>;
       try {
-        result = applyPostBattle(outcome, campaign);
+        result = applyPostBattle(outcome, campaign, campaignDayStores);
       } catch (err) {
         // T3: a failed apply commits nothing and leaves the outcome queued,
         // so record the error and offer the retry instead of reviewing it.

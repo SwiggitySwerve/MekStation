@@ -32,6 +32,7 @@ import type { IGalleryPrint } from './selection';
 import type { IRemoval } from './types';
 
 import { pairedBarrel } from './barrels';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import { pairedBoardSocket } from './pods';
 import { collarMatches, pairedRemovals } from './registration';
 import { rosterStatus } from './rosters';
@@ -62,6 +63,8 @@ type Proof = Readonly<Record<MountLevel, IFit>>;
 interface IVariant {
   readonly stockId: string;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly weapons: Stock['status']['weapons'];
   readonly podLasers?: Proof;
 }
@@ -77,6 +80,12 @@ export function canFitPodLasers(
 ): boolean {
   return body.referenceId === donor && body.variantIds.includes(target);
 }
+
+/** The pod seats and the arm lasers are the fitting's own. */
+const ownParts = (slots: readonly ISlot[], weapons: IVariant['weapons']) => [
+  ...slots.map((s) => s.hardpointId),
+  ...weapons.flatMap((w) => (w.style === style ? [w.instanceId] : [])),
+];
 
 /** Never treat partial, rear-facing or mixed arm equipment as a pair. */
 function stockPair(weapons: IVariant['weapons']) {
@@ -182,12 +191,12 @@ function hardwareFor(
       anchor: { ...laser.anchor, rest: slot.frame },
     });
   }
-  return (seat, styles, l) => {
+  return (seat, styles, l, sizing) => {
     const optic = replacements.get(seat);
     if (!optic || l !== level || styles.length !== 1 || styles[0] !== style)
-      return seatHardware(seat, styles, l);
-    const { supports } = seatHardware(seat, [], level);
-    const { weapons } = seatHardware(optic, styles, level);
+      return seatHardware(seat, styles, l, sizing);
+    const { supports } = seatHardware(seat, [], level, sizing);
+    const { weapons } = seatHardware(optic, styles, level, sizing);
     return { supports, weapons, slotFrames: [optic.anchor.rest] };
   };
 }
@@ -199,6 +208,7 @@ export function fitVariantPodLasers(
   levels: Carriers,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     item.id !== target ||
@@ -230,15 +240,24 @@ export function fitVariantPodLasers(
       bodySurfaces,
       table,
       level,
+      body.tonnage,
       hardware,
     );
+    const own = ownParts(slots, item.status.weapons);
     if (
-      verifier.checkLoadout(loadout).length ||
+      !gate.allows(level, verifier.checkLoadout(loadout), own) ||
       verifier.checkSections().length
     )
       return;
     const { surfaces } = assembleCustomMount(
-      { assetId: donor, bodySurfaces, table, level, loadout },
+      {
+        assetId: donor,
+        bodySurfaces,
+        table,
+        level,
+        loadout,
+        tonnage: body.tonnage,
+      },
       hardware,
     );
     return {
@@ -264,7 +283,10 @@ export function verifiedPodLasers(
     record.stockId !== donor ||
     !record.selection.identified ||
     variant.stockId !== target ||
-    !variant.clear ||
+    !keepsOnlyGaps(
+      variant,
+      ownParts(proof.studio?.slots ?? [], variant.weapons),
+    ) ||
     !stockPair(variant.weapons)
   )
     return false;

@@ -20,6 +20,7 @@
  * entitled to every scope receives either.
  */
 
+import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { importCampaignBaseline } from '@/lib/campaign/authority/campaignAuthorityMigration';
@@ -32,8 +33,6 @@ import {
   createEmptyCampaignState,
   type ICampaignAuthoritativeState,
 } from '@/types/campaign/CampaignSync';
-
-import type { ICampaignEventStore } from '../../sync/ICampaignEventStore';
 
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';

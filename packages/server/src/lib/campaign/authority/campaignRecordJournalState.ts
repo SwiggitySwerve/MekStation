@@ -28,8 +28,12 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IGmCampaignFundsTransactionEffect } from '@/types/interventions';
 
-import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import {
+  addCampaignDays,
+  campaignDaysBetween,
+} from '@/lib/campaign/campaignCalendar';
 import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
+import { withOwedDayWork } from '@/lib/campaign/owedDayWork';
 import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
@@ -78,7 +82,8 @@ export function readCampaignJournalState(
  * campaign's stored record back at version + 1 with the balance, current
  * date and roster readiness of the journal's post-append state and, when
  * `batch` carries a GM intervention id, that intervention's history entries
- * (`withGmInterventionEntries`). Writes nothing when the campaign has no
+ * (`withGmInterventionEntries`). A batch that commits a journey also records
+ * the journey the moved days belong to (`withOwedJourney`). Writes nothing when the campaign has no
  * saved record, or when its cutover marker is not in journal state (then the
  * record, not the journal, is the campaign's authority and a save does not
  * checkpoint over the journal).
@@ -89,6 +94,7 @@ export function rewriteCampaignRecordAfterCommand(
   batch?: {
     readonly events: readonly ICampaignEvent[];
     readonly gmInterventionId?: string;
+    readonly travelToSystemId?: string;
   },
 ): void {
   const marker = readCampaignMigrationMarker(campaignId, db);
@@ -99,10 +105,15 @@ export function rewriteCampaignRecordAfterCommand(
     | { readonly version: number; readonly payload: string }
     | undefined;
   if (row === undefined) return;
-  const record = recordAtJournalState(
-    JSON.parse(row.payload) as SerializedCampaign,
-    row.version + 1,
-    readCampaignJournalState(db, campaignId),
+  const stored = JSON.parse(row.payload) as SerializedCampaign;
+  const record = withOwedJourney(
+    recordAtJournalState(
+      stored,
+      row.version + 1,
+      readCampaignJournalState(db, campaignId),
+    ),
+    stored.body.currentDate,
+    batch?.travelToSystemId,
   );
   campaignRecordRow.write(
     db,
@@ -110,6 +121,26 @@ export function rewriteCampaignRecordAfterCommand(
       ? record
       : withGmInterventionEntries(record, batch.gmInterventionId, batch.events),
   );
+}
+
+/**
+ * `record`, whose date a journey to `systemId` moved from `departs`, with
+ * that journey recorded: its fee and destination are owed with its days.
+ */
+function withOwedJourney(
+  record: SerializedCampaign,
+  departs: string,
+  systemId: string | undefined,
+): SerializedCampaign {
+  const days = campaignDaysBetween(
+    new Date(departs),
+    new Date(record.body.currentDate),
+  );
+  if (systemId === undefined || days <= 0) return record;
+  return {
+    ...record,
+    body: { ...record.body, owedJourney: { systemId, departs, days } },
+  };
 }
 
 /**
@@ -223,7 +254,8 @@ const STATUS_READINESS = {
  * `stored` at `version` with `state`'s balance and, when the stored date
  * does not already map to `state.day`, the campaign start date plus
  * `state.day` calendar days (the inverse of the projection's day). A record
- * with no start date keeps its date: its projected day is always 0. Each
+ * with no start date keeps its date: its projected day is always 0. The days
+ * the date moves over are recorded as owing their work (owedDayWork). Each
  * roster projection unit the journal also holds takes the readiness of its
  * journal status; a projection unit the journal lacks, the projection's
  * other fields and force membership are kept, and a record without a roster
@@ -255,6 +287,11 @@ function recordAtJournalState(
     start !== undefined && dayBetween(start, body.currentDate) !== state.day
       ? addCampaignDays(new Date(start), state.day).toISOString()
       : body.currentDate;
+  const owedDayWork = withOwedDayWork(
+    body.owedDayWork,
+    new Date(body.currentDate),
+    new Date(currentDate),
+  );
   const roster = body.rosterProjection;
   return {
     ...stored,
@@ -262,6 +299,7 @@ function recordAtJournalState(
     body: {
       ...body,
       currentDate,
+      ...(owedDayWork === undefined ? {} : { owedDayWork }),
       finances: { ...body.finances, balance: state.balance },
       ...withoutConsumedOffers(body, state),
       ...(roster === undefined

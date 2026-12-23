@@ -7,11 +7,12 @@
  * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
-import { P2P_CONFIG } from '@/lib/p2p/types';
-
 // =============================================================================
 // Constants
 // =============================================================================
+
+/** Room code length */
+export const ROOM_CODE_LENGTH = 6;
 
 /**
  * Characters used in room codes.
@@ -31,7 +32,7 @@ const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  */
 export function generateRoomCode(): string {
   let code = '';
-  const length = P2P_CONFIG.roomCodeLength;
+  const length = ROOM_CODE_LENGTH;
 
   // Use crypto.getRandomValues if available for better randomness
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
@@ -79,7 +80,7 @@ export function normalizeRoomCode(input: string): string {
   return input
     .replace(/[^A-Za-z0-9]/g, '') // Remove non-alphanumeric
     .toUpperCase()
-    .slice(0, P2P_CONFIG.roomCodeLength);
+    .slice(0, ROOM_CODE_LENGTH);
 }
 
 // =============================================================================
@@ -94,7 +95,7 @@ export function normalizeRoomCode(input: string): string {
  */
 export function isValidRoomCode(code: string): boolean {
   const normalized = normalizeRoomCode(code);
-  if (normalized.length !== P2P_CONFIG.roomCodeLength) {
+  if (normalized.length !== ROOM_CODE_LENGTH) {
     return false;
   }
 
@@ -127,7 +128,7 @@ export function parseRoomCode(input: string): string | null {
  * Get a description of the room code format for UI hints.
  */
 export function getRoomCodeHint(): string {
-  return `${P2P_CONFIG.roomCodeLength} characters (letters and numbers)`;
+  return `${ROOM_CODE_LENGTH} characters (letters and numbers)`;
 }
 
 /**

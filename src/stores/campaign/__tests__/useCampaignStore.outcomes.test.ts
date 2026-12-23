@@ -7,6 +7,7 @@ import {
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { getEventStore, resetEventStore } from '@/services/events';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   deserializeCampaign,
@@ -177,7 +178,11 @@ describe('useCampaignStore outcome queue persistence/events', () => {
     const outcome = makeOutcome('match-server', {
       unitDeltas: [makePlayerDelta('unit-server')],
     });
-    const applied = applyPostBattle(outcome, campaign).campaign;
+    const applied = applyPostBattle(
+      outcome,
+      campaign,
+      campaignDayStores,
+    ).campaign;
     const serverCampaign = deserializeCampaignBody(
       JSON.parse(JSON.stringify(serializeCampaign(applied))),
     );

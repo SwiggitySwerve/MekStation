@@ -23,6 +23,8 @@ import {
 } from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
 
+const TONNAGE = 65;
+
 function boxMesh(
   group: G,
   material: M,
@@ -306,6 +308,7 @@ function tiedBoreSeats(
     assetId: 'bores',
     level: 'board',
     bodySurfaces: testBodySurfaces(),
+    tonnage: TONNAGE,
     table: { ...template, hardpoints },
     loadout: weapons.map(([instanceId, equipmentId, name]) => ({
       instanceId,
@@ -356,6 +359,7 @@ describe('assembleCustomMount', () => {
         assetId: 'triple',
         level,
         bodySurfaces: testBodySurfaces(),
+        tonnage: TONNAGE,
         table: { ...template, hardpoints },
         loadout,
       };
@@ -416,6 +420,7 @@ describe('assembleCustomMount', () => {
           assetId: 'mixed',
           level: 'board' as const,
           bodySurfaces: testBodySurfaces(),
+          tonnage: TONNAGE,
           table: {
             ...template,
             source: ChassisSource.GALLERY_CANDIDATE,
@@ -473,6 +478,7 @@ describe('assembleCustomMount', () => {
       assetId: 'mixed',
       level: 'board' as const,
       bodySurfaces: testBodySurfaces(),
+      tonnage: TONNAGE,
       table: {
         ...template,
         source: ChassisSource.GALLERY_CANDIDATE,
@@ -511,6 +517,7 @@ describe('assembleCustomMount', () => {
       assetId: 'twin',
       level: 'board' as const,
       bodySurfaces: testBodySurfaces(),
+      tonnage: TONNAGE,
       table: { ...template, hardpoints: [distal, upper] },
       loadout: ['gun-a', 'gun-b', 'gun-c'].map((instanceId) => ({
         instanceId,
@@ -520,11 +527,12 @@ describe('assembleCustomMount', () => {
       })),
     };
     const intact = assembleCustomMount(base);
+    // Two points take two guns; the third is left off and named.
     expect(intact.placements.map((p) => p.hardpointId)).toEqual([
       'right-forearm',
       'right-upper',
-      'right-forearm',
     ]);
+    expect(intact.leftOff).toEqual(['gun-c']);
     const loss = {
       omittedSections: [SectionId.RIGHT_FOREARM, SectionId.RIGHT_HAND],
     };
@@ -549,7 +557,7 @@ describe('assembleCustomMount', () => {
     });
     expect(rear.placements).toEqual([]);
   });
-  it('mounts mixed custom weapons on PRIMARY seats only, skips internal gear and ALTERNATE/CLEAR_ONLY seats, and fans out overflow', () => {
+  it('mounts mixed custom weapons on PRIMARY seats only, skips internal gear and ALTERNATE/CLEAR_ONLY seats, and leaves off a gun with no point', () => {
     const body = testBodySurfaces();
     const table = testTable();
 
@@ -557,6 +565,7 @@ describe('assembleCustomMount', () => {
       assetId: 'custom-panther',
       level: 'board',
       bodySurfaces: body,
+      tonnage: TONNAGE,
       table,
       loadout: [
         {
@@ -599,12 +608,6 @@ describe('assembleCustomMount', () => {
         section: SectionId.RIGHT_FOREARM,
         style: 'gauss.s2',
       },
-      {
-        instanceId: 'ra-2',
-        hardpointId: 'right-forearm',
-        section: SectionId.RIGHT_FOREARM,
-        style: 'laser.s2',
-      },
       // Rear CT weapon fell back to front CT PRIMARY seat ('center-face')
       {
         instanceId: 'ct-rear',
@@ -614,18 +617,20 @@ describe('assembleCustomMount', () => {
       },
     ]);
 
+    // The arm has one point, so its second gun is named and not drawn.
+    expect(result.leftOff).toEqual(['ra-2']);
+
     // Unoccupied 'left-pod' received its flush emptyCover; occupied 'right-forearm' did not
     expect(result.emptyCovers).toEqual(['left-pod']);
     expect(result.parts.every((p) => p.assetId === 'custom-panther')).toBe(
       true,
     );
 
-    // The original 0.22 centre shift hid most of one gun inside the other.
-    // They must occupy disjoint spans within the original seat's width.
     const singleRa = assembleCustomMount({
       assetId: 'custom-panther',
       level: 'board',
       bodySurfaces: body,
+      tonnage: TONNAGE,
       table,
       loadout: [
         {
@@ -641,6 +646,7 @@ describe('assembleCustomMount', () => {
       assetId: 'custom-panther',
       level: 'board',
       bodySurfaces: body,
+      tonnage: TONNAGE,
       table,
       loadout: [
         {
@@ -659,24 +665,29 @@ describe('assembleCustomMount', () => {
         },
       ],
     });
-    const weaponSurfaceSingle = singleRa.surfaces.find(
-      (s) => s.group === G.Upper && s.material === M.Weapon,
-    )!;
-    const weaponSurfaceDouble = doubleRa.surfaces.find(
-      (s) => s.group === G.Upper && s.material === M.Weapon,
-    )!;
-    expect(weaponSurfaceDouble.positions.length).toBe(
-      weaponSurfaceSingle.positions.length * 2,
-    );
-    const x = (positions: Float32Array) =>
-      positions.filter((_, i) => i % 3 === 0);
-    const single = x(weaponSurfaceSingle.positions);
-    const pair = x(weaponSurfaceDouble.positions);
-    const first = pair.subarray(0, single.length);
-    const second = pair.subarray(single.length);
-    expect(Math.max(...first)).toBeLessThan(Math.min(...second));
-    expect(Math.min(...first)).toBeGreaterThanOrEqual(Math.min(...single));
-    expect(Math.max(...second)).toBeLessThanOrEqual(Math.max(...single));
+    // A second gun is never squeezed onto the same point.
+    expect(doubleRa.surfaces).toEqual(singleRa.surfaces);
+    expect(doubleRa.leftOff).toEqual(['ra-2']);
+  });
+
+  it('names a weapon without a location as left off, and no other equipment', () => {
+    const result = assembleCustomMount({
+      assetId: 'custom-panther',
+      level: 'board',
+      bodySurfaces: testBodySurfaces(),
+      tonnage: TONNAGE,
+      table: testTable(),
+      loadout: [
+        {
+          instanceId: 'loose',
+          equipmentId: 'small-laser',
+          name: 'Small Laser',
+        },
+        { instanceId: 'sink', equipmentId: 'heat-sink', name: 'Heat Sink' },
+      ],
+    });
+    expect(result.placements).toEqual([]);
+    expect(result.leftOff).toEqual(['loose']);
   });
 
   it('caps unoccupied emptyCover seats when all weapons are removed', () => {
@@ -684,6 +695,7 @@ describe('assembleCustomMount', () => {
       assetId: 'bare-panther',
       level: 'board',
       bodySurfaces: testBodySurfaces(),
+      tonnage: TONNAGE,
       table: testTable(),
       loadout: [],
     });
@@ -698,6 +710,7 @@ describe('assembleCustomMount', () => {
       assetId: 'panther-dmg',
       level: 'board',
       bodySurfaces: body,
+      tonnage: TONNAGE,
       table: testTable(),
       loadout: [
         {
@@ -721,6 +734,7 @@ describe('assembleCustomMount', () => {
       assetId: 'panther-dmg',
       level: 'board',
       bodySurfaces: body,
+      tonnage: TONNAGE,
       table: testTable(),
       loadout: [
         {
@@ -782,6 +796,7 @@ describe('assembleCustomMount', () => {
         assetId: 'bores',
         level: 'board',
         bodySurfaces: testBodySurfaces(),
+        tonnage: TONNAGE,
         table: { ...template, hardpoints },
         loadout: [laser, mg],
       }).placements.map((p) => [p.instanceId, p.hardpointId]);

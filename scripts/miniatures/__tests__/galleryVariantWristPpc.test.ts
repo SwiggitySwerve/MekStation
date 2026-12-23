@@ -10,6 +10,7 @@ import {
   LEVELS,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   sectionSubtree,
@@ -25,6 +26,11 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { wristPpcTable } from '../gallery/variantWristPpc';
+import { expectListedGaps } from './listedGaps.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -66,6 +72,14 @@ for (const level of LEVELS) {
       ).toEqual([target]);
       const variant = record.variants.find((v) => v.stockId === target)!;
       const proof = variant.wristPpc![level];
+      // The wrist PPC is fitted although three left torso lasers collide.
+      expect(variant.clear).toBe(false);
+      expect(variant[level]).toEqual([
+        'collision:lt-front[0]/lt-front-2[0]',
+        'collision:lt-front[0]/lt-front-3[0]',
+        'collision:lt-front-2[0]/lt-front-3[0]',
+      ]);
+      await expectListedGaps(record);
       const source = record.levels[level].table;
       for (const v of record.variants)
         if (v !== variant) expect(wristPpcTable(record, v, level)).toBe(source);
@@ -92,21 +106,29 @@ for (const level of LEVELS) {
       expect(seat.section).toBe(S.LEFT_FOREARM);
       expect(seat.anchor.rest.forward).toEqual(base.forward);
       expect(seat.anchor.rest.up).toEqual(base.up);
-      const gun = seatHardware(seat, ['ppc.er.s2'], level).weapons[0];
+      const gun = seatHardware(seat, ['ppc.er.s2'], level, SIZING).weapons[0];
       const { lo, hi } = groupBounds(
         transformByFrame(gun, inverse),
         seat.group,
       );
-      // Measure the rendered 10S in the lower sleeve frame. The larger
-      // housing grows outwards, leaving the palm edge at x=0.949. The
-      // board fist starts at x=1.05 and ends at y=3.83.
-      expect(hi[0] - lo[0]).toBeCloseTo(3.395, 3);
-      expect(hi[2] - lo[2]).toBeCloseTo(3.395, 3);
-      expect(hi[0]).toBeCloseTo(0.949, 3);
+      // Measure the rendered 10S in the lower sleeve frame. The gun has its
+      // table size and sits on the middle of the joined socket, which grows
+      // outwards from the lower sleeve. The board fist starts at x=1.05 and
+      // ends at y=3.83.
+      const box = gunExtents('ppc.er.s2', level, SIZING);
+      const middle =
+        (lower.barrelFit!.width * lower.anchor.rest.scale -
+          seat.barrelFit!.width * seat.anchor.rest.scale) /
+        2;
+      expect(hi[0] - lo[0]).toBeCloseTo(box.width, 3);
+      expect(hi[2] - lo[2]).toBeCloseTo(box.height, 3);
+      expect(hi[0]).toBeCloseTo(middle + box.width / 2, 3);
+      expect(hi[0]).toBeLessThan(1.05);
       expect(hi[1]).toBeCloseTo(5.859, 3);
       expect(lo[2]).toBeLessThan(0);
       expect(hi[2]).toBeGreaterThan(2.1);
       const input = {
+        tonnage: TONNAGE,
         assetId: record.modelId,
         level,
         bodySurfaces: print[level].strip.surfaces,

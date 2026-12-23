@@ -19,6 +19,10 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const rest = {
   origin: [14.25, -6, 11],
   forward: [0.6, 0.8, 0],
@@ -115,25 +119,28 @@ it.each(LEVELS)(
     const moved = composeFrames(rest, frame);
     const expected = { ...seat, anchor: { ...seat.anchor, rest: moved } };
     for (const { style } of [laser, rack]) {
-      const hardware = seatHardware(adjusted, [style], level);
+      const hardware = seatHardware(adjusted, [style], level, SIZING);
       expect(hardware.slotFrames).toEqual([moved]);
       expect(surfaceDigest(hardware.weapons[0])).toBe(
-        surfaceDigest(seatHardware(expected, [style], level).weapons[0]),
+        surfaceDigest(
+          seatHardware(expected, [style], level, SIZING).weapons[0],
+        ),
       );
       expect(surfaceDigest(hardware.weapons[0])).not.toBe(
-        surfaceDigest(seatHardware(seat, [style], level).weapons[0]),
+        surfaceDigest(seatHardware(seat, [style], level, SIZING).weapons[0]),
       );
     }
-    for (const styles of [
-      [],
-      ['flamer.s1'],
-      ['laser.s2', 'missile.lrm.s3.r20'],
-    ] as const) {
+    for (const styles of [[], ['flamer.s1']] as const) {
       const digest = (s: ISeatHardpoint) => {
-        const g = seatHardware(s, styles, level);
+        const g = seatHardware(s, styles, level, SIZING);
         return surfaceDigest([...g.supports, ...g.weapons.flat()]);
       };
       expect(digest(adjusted)).toBe(digest(seat));
     }
+    // A laser and a large rack have no two-slot bracket, shifted or not.
+    for (const s of [seat, adjusted])
+      expect(() =>
+        seatHardware(s, [laser.style, rack.style], level, SIZING),
+      ).toThrow('One gun per connection point: wrist');
   },
 );

@@ -232,6 +232,7 @@ export function verifiedPieceEvidence(
     return false;
   try {
     const binding = bindStockPieces({
+      tonnage: record.tonnage,
       stockId: record.stockId,
       asset,
       level,

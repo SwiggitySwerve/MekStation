@@ -26,8 +26,10 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { replaceSwordPod } from '../gallery/swordForearm';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
+import { StockGapKind } from '../weaponSizeCheck';
 import { readHeldPrint } from './galleryHeldTool.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -143,8 +145,11 @@ itWithModels(
       removals: true,
       geometry: false,
     });
+    // Only the OU keeps its sword back. The other gaps are guns.
     expect(
-      record.variants.filter((v) => !v.clear).map((v) => v.stockId),
+      listedGaps(record)
+        .filter((gap) => gap.kind === StockGapKind.Withheld)
+        .map((gap) => gap.variant),
     ).toEqual(['firestarter-fs9-ou']);
     const transferred = record.variants.filter((v) => v.rail);
     expect(transferred.map((v) => v.stockId)).toEqual([donorId]);
@@ -221,6 +226,7 @@ itWithModels(
         'Wrong gallery tool for ' + reference + ' ' + level,
       );
     }
+    await expectListedGaps(record);
   },
   240000,
 );

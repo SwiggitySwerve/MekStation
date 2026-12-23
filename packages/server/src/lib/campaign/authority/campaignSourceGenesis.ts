@@ -36,12 +36,12 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import {
   appendCampaignCommandBatch,
-  computeCampaignStateDigest,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { createJournalNativeMarker } from './campaignAuthorityMigration';

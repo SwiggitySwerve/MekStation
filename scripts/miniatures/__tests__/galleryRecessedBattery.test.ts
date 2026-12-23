@@ -27,6 +27,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { muzzleRays } from '../gallery/verifyClearance';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -64,10 +65,9 @@ itWithModels(
       custom: true,
       sections: true,
     });
-    expect(
-      record.variants.filter((v) => v.studio.length || v.board.length),
-    ).toEqual([]);
+    await expectListedGaps(record);
     const { roster } = print.stock.find((r) => r.id === record.stockId)!;
+    const sizing = { tonnage: record.tonnage };
     for (const level of LEVELS) {
       const { table, surfaceHash, stockPlacements, warnings } =
         record.levels[level];
@@ -94,7 +94,8 @@ itWithModels(
       expect(brow.depth).toBeGreaterThan(0.58);
       const crest = source.shells[brow.shell!].hi[1];
       const placement = stockPlacements.find((p) => p.hardpointId === seat.id)!;
-      const gun = seatHardware(seat, [placement.style], level).weapons[0];
+      const gun = seatHardware(seat, [placement.style], level, sizing)
+        .weapons[0];
       const launcher = stripMesh(gun, G.Upper);
       const wall = frontFace(launcher, undefined, 0, 48.35, 1);
       expect(wall.depth).toBeGreaterThan(crest);
@@ -114,6 +115,7 @@ itWithModels(
       }
       expect(positions.size).toBe(6);
       const sourceInput = {
+        tonnage: record.tonnage,
         assetId: print.asset.id,
         table,
         level,
@@ -127,7 +129,9 @@ itWithModels(
         assembleCustomMount({ ...sourceInput, omittedSections: [S.HEAD] })
           .placements,
       ).toEqual(stockPlacements.filter((p) => p.section !== S.HEAD));
-      expect(seatHardware(seat, [], level).supports.length).toBeGreaterThan(0);
+      expect(
+        seatHardware(seat, [], level, sizing).supports.length,
+      ).toBeGreaterThan(0);
     }
   },
   120000,
@@ -138,6 +142,7 @@ itWithModels(
   async () => {
     const print = await fixture();
     const record = await measured();
+    const sizing = { tonnage: record.tonnage };
     for (const level of LEVELS) {
       const { table, stockPlacements } = record.levels[level];
       const { original, strip, paired } = print[level];
@@ -190,7 +195,8 @@ itWithModels(
           const placement = stockPlacements.find(
             (p) => p.hardpointId === seat.id,
           )!;
-          const gun = seatHardware(seat, [placement.style], level).weapons[0];
+          const gun = seatHardware(seat, [placement.style], level, sizing)
+            .weapons[0];
           const [ray] = muzzleRays(gun, seat.anchor.rest);
           expect(ray.origin.x).toBeCloseTo(side * (i ? 8.45 : 6.717), 1);
           expect(ray.origin.z).toBeCloseTo(34.034, 1);

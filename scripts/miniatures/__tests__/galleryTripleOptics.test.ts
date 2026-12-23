@@ -18,6 +18,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { pairedTwinPlates } from '../gallery/twinPlates';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -50,13 +51,16 @@ itWithModels(
     expect(record.modelId).toBe('whitworth-wth-1');
     expect(record.approved).toBe(false);
     expect(record.variants).toHaveLength(10);
-    expect(record.variants.filter((r) => !r.clear)).toEqual([]);
+    await expectListedGaps(record);
     expect(record.checks).toMatchObject({
       paired: 5,
       requested: 5,
       removals: true,
-      geometry: true,
+      sections: true,
+      custom: true,
+      registration: true,
     });
+    expect(record.review).toEqual([]);
     for (const level of [record.levels.studio, record.levels.board]) {
       for (const { location, center, forward, cant } of arms) {
         const root = level.removals.find((r) => r.location === location);

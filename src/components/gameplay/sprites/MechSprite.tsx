@@ -9,7 +9,7 @@
  *     `currentColor`)
  *   - Rotate the sprite by `facing * 60deg` about its center
  *   - Smoothly animate facing changes over 150ms ease-out, snapping instantly
- *     when `prefers-reduced-motion` (OS) or the AccessibilityStore opts in
+ *     when the player prefers reduced motion (system or app setting)
  *   - Render a selection ring when the unit is selected
  *   - Collapse to a tiny archetype glyph below zoom 0.6 so the hex stays
  *     legible (pip ring is hidden by `ArmorPipRing` at the same threshold)
@@ -33,7 +33,7 @@ import React from 'react';
 import type { IMechToken } from '@/types/gameplay';
 
 import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
-import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
+import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { Facing, GameSide } from '@/types/gameplay';
 import {
   ARCHETYPE_GLYPHS,
@@ -169,36 +169,6 @@ function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
 }
 
 // =============================================================================
-// Reduced-motion detection
-// =============================================================================
-
-/**
- * Return true when the user has explicitly requested reduced motion, either
- * via the OS media query or the in-app accessibility store.
- *
- * @why Wrapped in a hook so the component re-renders when the setting flips
- *      at runtime (e.g. the user toggles it in AccessibilitySettings).
- */
-function useReducedMotion(): boolean {
-  const storeReduceMotion = useAccessibilityStore((s) => s.reduceMotion);
-  const [mediaReduce, setMediaReduce] = React.useState<boolean>(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handler = (e: MediaQueryListEvent): void => setMediaReduce(e.matches);
-    // `addEventListener` is the modern API; jsdom supports it.
-    mql.addEventListener?.('change', handler);
-    return () => mql.removeEventListener?.('change', handler);
-  }, []);
-
-  return storeReduceMotion || mediaReduce;
-}
-
-// =============================================================================
 // Component
 // =============================================================================
 
@@ -252,7 +222,7 @@ export const MechSprite = React.memo(function MechSprite({
   });
 
   const rotationDeg = facingToDegrees(token.facing);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = usePrefersReducedMotion();
 
   // CSS transition — the <g> that holds the silhouette rotates; animation
   // is disabled when reduced motion is requested (spec scenario "Facing

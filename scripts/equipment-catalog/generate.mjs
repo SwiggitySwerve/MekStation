@@ -15,7 +15,7 @@ import {
   verifyTechnologyExtraction,
 } from './technology-advancement.mjs';
 const { normalizeEquipmentId } = tsxRequire(
-  '../../src/utils/construction/equipmentBV/normalization.ts',
+  '../../packages/engine/src/utils/construction/equipmentBV/normalization.ts',
   import.meta.url,
 );
 // The app reads these facts, so they live with the rules that use them.

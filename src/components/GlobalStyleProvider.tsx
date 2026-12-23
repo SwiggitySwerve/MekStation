@@ -33,7 +33,9 @@ export function GlobalStyleProvider({
   const savedAccentColor = useAppearanceStore((s) => s.accentColor);
   const savedFontSize = useAppearanceStore((s) => s.fontSize);
   const savedUITheme = useAppearanceStore((s) => s.uiTheme);
+  const savedAnimationLevel = useAppearanceStore((s) => s.animationLevel);
   const reduceMotion = useAccessibilityStore((s) => s.reduceMotion);
+  const highContrast = useAccessibilityStore((s) => s.highContrast);
 
   // Use draft values for live preview if they exist
   const draftAppearance = useAppearanceStore((s) => s.draftAppearance);
@@ -42,6 +44,9 @@ export function GlobalStyleProvider({
   const accentColor = draftAppearance?.accentColor ?? savedAccentColor;
   const fontSize = draftAppearance?.fontSize ?? savedFontSize;
   const uiTheme = draftAppearance?.uiTheme ?? savedUITheme;
+  const animationLevel = draftAppearance?.animationLevel ?? savedAnimationLevel;
+  // Battle effects follow `usePrefersReducedMotion`; this stops the CSS too.
+  const stopTransitions = reduceMotion || animationLevel === 'none';
 
   useEffect(() => {
     const root = document.documentElement;
@@ -61,6 +66,7 @@ export function GlobalStyleProvider({
     for (const element of [root, body]) {
       themeClasses.forEach((cls) => element.classList.remove(cls));
       element.classList.add(`theme-${uiTheme}`);
+      element.classList.toggle('high-contrast', highContrast);
     }
     root.dataset.colorScheme = 'dark';
     document
@@ -70,13 +76,8 @@ export function GlobalStyleProvider({
         getComputedStyle(root).getPropertyValue('--surface-deep').trim(),
       );
 
-    // Apply reduce motion class
-    if (reduceMotion) {
-      body.classList.add('reduce-motion');
-    } else {
-      body.classList.remove('reduce-motion');
-    }
-  }, [accentColor, fontSize, uiTheme, reduceMotion]);
+    body.classList.toggle('reduce-motion', stopTransitions);
+  }, [accentColor, fontSize, uiTheme, highContrast, stopTransitions]);
 
   useEffect(() => {
     const syncAppearance = (event: StorageEvent) => {

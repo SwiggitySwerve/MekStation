@@ -12,6 +12,9 @@ import { SectionId as S } from '../../miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '../../tabletop/mechKitParts';
 import { seatHardware } from '../seatHardware';
 import { LEVELS } from '../weaponGeometry';
+import { gunFactors } from '../weaponSize';
+
+const SIZING = { tonnage: 65 };
 
 const outline = [
   [-2, -1],
@@ -58,7 +61,12 @@ it('mitres the buried side of a joined torso pair without translating or shrinki
         const geometry = (joined: boolean) => {
           const seat = plate(sign, joined);
           const local = invertFrame(seat.anchor.rest);
-          const { supports, weapons } = seatHardware(seat, styles, level);
+          const { supports, weapons } = seatHardware(
+            seat,
+            styles,
+            level,
+            SIZING,
+          );
           const mesh =
             styles.length === 1 && styles[0] === 'missile.srm.s1.r2'
               ? weapons[0]
@@ -92,7 +100,7 @@ it('requires an explicit seam on a measured flat plate with ordinary wells', () 
 });
 
 it.each(LEVELS)(
-  'matches individual stock bores and leaves room for a rim at %s',
+  'gives every printed bore the table tube size at %s',
   (level) => {
     const base = plate(1, false);
     const insert = {
@@ -107,7 +115,8 @@ it.each(LEVELS)(
     };
     const seat = { ...base, podFace: insert };
     const local = invertFrame(seat.anchor.rest);
-    const mesh = seatHardware(seat, ['missile.srm.s1.r2'], level).weapons[0];
+    const mesh = seatHardware(seat, ['missile.srm.s1.r2'], level, SIZING)
+      .weapons[0];
     const edges = [Infinity, Infinity];
     for (const { positions: p } of mesh)
       for (let i = 0; i < p.length; i += 3) {
@@ -116,13 +125,14 @@ it.each(LEVELS)(
         for (const [k, well] of insert.profile.wells.entries())
           edges[k] = Math.min(edges[k], Math.hypot(x - well.x, z - well.z));
       }
-    expect(edges[0]).toBeCloseTo(0.85, 5);
-    expect(edges[1]).toBeGreaterThan(0.92);
-    expect(edges[1]).toBeLessThan(0.95);
+    // The seat draws its face at 1.25, and the tube is a body size.
+    const tube = gunFactors('missile.srm.s1.r2', SIZING).mouth! / 1.25;
+    expect(edges[0]).toBeCloseTo(tube / 2, 5);
+    expect(edges[1]).toBeCloseTo(tube / 2, 5);
     // A different tube count has no measured counterparts.
     const replacement = ['missile.lrm.s1.r5'] as const;
-    expect(seatHardware(seat, replacement, level)).toEqual(
-      seatHardware(base, replacement, level),
+    expect(seatHardware(seat, replacement, level, SIZING)).toEqual(
+      seatHardware(base, replacement, level, SIZING),
     );
   },
 );
@@ -141,6 +151,7 @@ it.each(LEVELS)(
         },
         ['missile.srm.s1.r2'],
         level,
+        SIZING,
       ).weapons;
       let outer = 0,
         behind = Infinity,
@@ -158,7 +169,8 @@ it.each(LEVELS)(
       return outer;
     };
     const full = dimensions(2.2, 3);
-    expect(full).toBeGreaterThan(1.9);
+    // Outer edge of two table tubes, in the seat's own units.
+    expect(full).toBeGreaterThan(1.5);
     expect(dimensions(0.55, 0.85)).toBeCloseTo(full, 5);
   },
 );

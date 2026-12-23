@@ -13,6 +13,7 @@ import type {
 import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
@@ -38,9 +39,11 @@ import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest
 import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('../../prestige/applyOutcomePrestige', () => {
   const actual = jest.requireActual(
@@ -276,15 +279,21 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
     applyPostBattle(
       outcome('match-kia-status', { finalStatus: PilotFinalStatus.KIA }),
       campaign(),
+      campaignDayStores,
     );
     expect(records().map((r) => r.survived)).toEqual([false]);
   });
 
   it('records a draw as a draw, and a loss as a defeat', () => {
-    applyPostBattle(outcome('match-draw', {}, { winner: 'draw' }), campaign());
+    applyPostBattle(
+      outcome('match-draw', {}, { winner: 'draw' }),
+      campaign(),
+      campaignDayStores,
+    );
     applyPostBattle(
       outcome('match-loss', {}, { winner: GameSide.Opponent }),
       campaign(),
+      campaignDayStores,
     );
     expect(records().map((r) => [r.matchId, r.result])).toEqual([
       ['match-draw', 'draw'],
@@ -293,19 +302,27 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
   });
 
   it('records negative report kills as zero, like the roster tally', () => {
-    applyPostBattle(outcome('match-neg', {}, { vaultKills: -3 }), campaign());
+    applyPostBattle(
+      outcome('match-neg', {}, { vaultKills: -3 }),
+      campaign(),
+      campaignDayStores,
+    );
     expect(records().map((r) => r.kills)).toEqual([0]);
     expect(roster(VAULT).campaignKills).toBe(0);
   });
 
   it('a re-apply of the same matchId adds no record, even past the processed ledger', () => {
-    const first = applyPostBattle(outcome('match-1'), campaign());
+    const first = applyPostBattle(
+      outcome('match-1'),
+      campaign(),
+      campaignDayStores,
+    );
     expect(records()).toHaveLength(1);
 
-    applyPostBattle(outcome('match-1'), first.campaign);
+    applyPostBattle(outcome('match-1'), first.campaign, campaignDayStores);
     // A campaign save that never landed: the ledger lost the matchId, the
     // vault kept the record.
-    applyPostBattle(outcome('match-1'), campaign());
+    applyPostBattle(outcome('match-1'), campaign(), campaignDayStores);
 
     expect(records().map((r) => r.matchId)).toEqual(['match-1']);
   });
@@ -335,7 +352,7 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
   });
 
   it('applyPostBattle (review page, retry) saves the record at once', () => {
-    applyPostBattle(outcome('match-1'), campaign());
+    applyPostBattle(outcome('match-1'), campaign(), campaignDayStores);
     expect(saves.mock.calls).toEqual([[VAULT]]);
   });
 });
@@ -354,7 +371,7 @@ describe('invariant 1: one applied outcome moves both owners by exactly one', ()
     ],
     [
       'applyPostBattle (review page and retry)',
-      (o: ICombatOutcome) => applyPostBattle(o, campaign()),
+      (o: ICombatOutcome) => applyPostBattle(o, campaign(), campaignDayStores),
     ],
   ])('%s', (_path, apply) => {
     expect(roster(VAULT).campaignMissions).toBe(0);
@@ -379,7 +396,7 @@ describe('a co-op guest mirror writes no vault record (T9, 2.3.68 W2.3)', () => 
     });
 
   it('applyPostBattle on a guest writes and saves no record', () => {
-    applyPostBattle(outcome('match-guest'), guest());
+    applyPostBattle(outcome('match-guest'), guest(), campaignDayStores);
     expect(records()).toEqual([]);
     expect(saves).not.toHaveBeenCalled();
   });
@@ -398,6 +415,7 @@ describe('a co-op guest mirror writes no vault record (T9, 2.3.68 W2.3)', () => 
     applyPostBattle(
       outcome('match-host'),
       campaign({ coopSession: createHostCoopSession('ROOM-H', 'host-match') }),
+      campaignDayStores,
     );
     expect(records().map((r) => r.matchId)).toEqual(['match-host']);
   });
@@ -430,7 +448,7 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
 
   it('applyPostBattle throws before the commit point and sends no save', () => {
     expect(() =>
-      applyPostBattle(outcome('match-unloaded'), campaign()),
+      applyPostBattle(outcome('match-unloaded'), campaign(), campaignDayStores),
     ).toThrow(/pilot vault/i);
     expect(roster(VAULT).campaignMissions).toBe(0);
     expect(saves).not.toHaveBeenCalled();
@@ -440,6 +458,7 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
     applyPostBattle(
       outcome('match-guest-unloaded'),
       campaign({ coopSession: createGuestCoopSession('host-match', 'ROOM-G') }),
+      campaignDayStores,
     );
     expect(saves).not.toHaveBeenCalled();
     usePilotStore.setState({ pilots: [vaultPilot()] });

@@ -1,5 +1,9 @@
 {
   "panther-alley-cat-1": {
+    "muzzles": {
+      "right-forearm": 21.452,
+      "right-forearm-turned": 21.452
+    },
     "collarFronts": {
       "custom-head": 1.2
     },

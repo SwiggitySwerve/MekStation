@@ -32,7 +32,14 @@ function prepareFixture(root: string): void {
   writeFile(path.join(root, '.next/static/chunks/app.js'), 'static');
   writeFile(
     path.join(root, 'server.js'),
-    "server.on('upgrade', () => undefined); const socketPath = '/api/multiplayer/socket';",
+    "require('./packages/server/src/lib/server/multiplayerHttpServer.js');",
+  );
+  writeFile(
+    path.join(root, 'packages/server/src/lib/server/multiplayerHttpServer.js'),
+    [
+      "server.on('upgrade', () => undefined);",
+      "const socketPath = '/api/multiplayer/socket';",
+    ].join('\n'),
   );
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');

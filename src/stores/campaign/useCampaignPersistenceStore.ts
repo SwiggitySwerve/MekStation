@@ -11,6 +11,7 @@
 
 import { create, type StateCreator } from 'zustand';
 
+import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -21,7 +22,7 @@ import type {
 
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
-import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -56,7 +57,6 @@ import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState'
 import type {
   CampaignSaveEvent,
   CampaignSaveSnapshot,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
@@ -84,7 +84,6 @@ export type {
   CampaignFlushSkipReason,
   CampaignSaveState,
   ICampaignFlushSkip,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';

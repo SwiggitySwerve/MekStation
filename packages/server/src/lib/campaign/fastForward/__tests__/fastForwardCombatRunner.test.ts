@@ -35,10 +35,11 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { liveCampaignStores } from '@/__tests__/integration/fastForwardCampaignStores';
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -94,7 +95,8 @@ import {
 } from '../fastForwardBattleRules';
 import {
   createFastForwardCombatRunner,
-  runFastForwardBattle,
+  runFastForwardBattle as runBattleWithStores,
+  type FastForwardCombatRunnerOptions,
 } from '../fastForwardCombatRunner';
 import {
   createInProcessApiFetch,
@@ -238,6 +240,12 @@ function resetWorld(): void {
   // stands (pilotVaultReadiness).
   usePilotStore.setState({ vaultLoaded: true });
 }
+
+/** One battle against the app's own stores. */
+const runFastForwardBattle = (
+  handoff: Parameters<typeof runBattleWithStores>[0],
+  options: Omit<FastForwardCombatRunnerOptions, 'stores'> = {},
+) => runBattleWithStores(handoff, { stores: liveCampaignStores, ...options });
 
 describe('runFastForwardBattle', () => {
   beforeEach(() => {
@@ -1105,7 +1113,9 @@ describe('runFastForwardBattle', () => {
     // `createFastForwardCombatRunner()` itself matches the
     // `FastForwardBattleRunner` shape `fastForwardCampaign` expects —
     // proven by direct assignment (a type-level check that also runs).
-    const wired: FastForwardBattleRunner = createFastForwardCombatRunner();
+    const wired: FastForwardBattleRunner = createFastForwardCombatRunner({
+      stores: liveCampaignStores,
+    });
     expect(typeof wired).toBe('function');
   });
 

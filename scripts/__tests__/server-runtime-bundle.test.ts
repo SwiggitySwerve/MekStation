@@ -98,8 +98,10 @@ function writeStandaloneLayout(imageDir: string): void {
   fs.mkdirSync(path.join(imageDir, '.next'));
   for (const helper of [
     'devClientMiddlewareManifest.js',
+    'multiplayerHttpServer.js',
     'reservedPorts.js',
     'serverRuntimeBundles.js',
+    'socketCredential.js',
   ]) {
     const file = locate(repoRoot, `src/lib/server/${helper}`);
     const target = path.join(imageDir, file);

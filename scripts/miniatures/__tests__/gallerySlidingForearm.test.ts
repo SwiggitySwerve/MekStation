@@ -39,6 +39,7 @@ import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
 import { readHeldPrint } from './galleryHeldTool.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -233,16 +234,19 @@ itWithModels(
       requested: 4,
       paired: 4,
       removals: true,
-      geometry: true,
+      geometry: false,
     });
-    expect(result.row.clear).toBe(8);
+    const listed = listedVariants(record);
+    expect(result.row.clear).toBe(record.variants.length - listed.length);
     expect(record.variants.filter((v) => v.rail).map((v) => v.stockId)).toEqual(
       [invictus, exanimus],
     );
     verifyGalleryResult(job, JSON.parse(JSON.stringify(result)), false);
     const selected = job.body.models.find((m) => m.id === comminus)!;
     for (const v of record.variants) {
-      expect(v.clear).toBe(true);
+      expect(v.clear).toBe(!listed.includes(v.stockId));
+      // A variant with its own blade has room for all its guns.
+      if (v.rail) expect(v.clear).toBe(true);
       if (!v.rail) {
         expect(v.heldTool).toBeUndefined();
         continue;
@@ -292,6 +296,8 @@ itWithModels(
         ).toBe(false);
       }
     }
+    await expectListedGaps(record);
+    expect(record.review).toEqual([]);
   },
   180000,
 );

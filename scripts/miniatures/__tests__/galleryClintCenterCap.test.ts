@@ -46,7 +46,10 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
-import { sleeveLaserHardware } from '../gallery/variantSleeveLasers';
+import { expectListedGaps } from './listedGaps.test-support';
+
+/** A medium mech sizes the guns on the lone test seat. */
+const SIZING = { tonnage: 40 };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -102,7 +105,7 @@ describe('fitted barrel seat cover path', () => {
   it.each(LEVELS)(
     'draws a %s armour block from the heel to the cover face, with no podFace',
     (level) => {
-      const { supports, weapons } = seatHardware(covered, [], level);
+      const { supports, weapons } = seatHardware(covered, [], level, SIZING);
       expect(weapons).toEqual([]);
       expect(supports.length).toBeGreaterThan(0);
       expect(supports.every((s) => s.material === M.Armor)).toBe(true);
@@ -127,19 +130,22 @@ describe('fitted barrel seat cover path', () => {
   it.each(LEVELS)(
     'ignores the cover on %s while the seat holds a weapon',
     (level) => {
-      for (const styles of [
-        ['laser.s2'],
-        ['laser.s2', 'laser.s1'],
-        ['missile.srm.s1.r6'],
-      ] as const) {
-        const a = seatHardware(covered, styles, level);
-        const b = seatHardware(bare, styles, level);
+      for (const styles of [['laser.s2'], ['missile.srm.s1.r6']] as const) {
+        const a = seatHardware(covered, styles, level, SIZING);
+        const b = seatHardware(bare, styles, level, SIZING);
         expect(surfaceDigest(a.supports)).toBe(surfaceDigest(b.supports));
         expect(surfaceDigest(a.weapons.flat())).toBe(
           surfaceDigest(b.weapons.flat()),
         );
       }
-      expect(seatHardware(covered, ['laser.s2'], level).supports).toEqual([]);
+      expect(
+        seatHardware(covered, ['laser.s2'], level, SIZING).supports,
+      ).toEqual([]);
+      // One gun per connection point, with or without the cover.
+      for (const seat of [covered, bare])
+        expect(() =>
+          seatHardware(seat, ['laser.s2', 'laser.s1'], level, SIZING),
+        ).toThrow('One gun per connection point: ct-front');
     },
   );
 });
@@ -165,7 +171,7 @@ async function prepared() {
     new Map([[record.stockId, rosters.get(record.stockId)!]]),
     directory,
   );
-  return { record, rosters, print };
+  return { record, rosters, print, tonnage: job.body.tonnage };
 }
 let source: ReturnType<typeof prepared> | undefined;
 
@@ -189,11 +195,12 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
   itWithModels(
     'covers the empty Clint centre torso flush on ' + level,
     async () => {
-      const { record, rosters, print } = await (source ??= prepared());
+      const { record, rosters, print, tonnage } = await (source ??= prepared());
+      const sizing = { tonnage };
       expect(record.variants.map((v) => v.stockId).sort()).toEqual(
         [...CT_VARIANTS, EMPTY_CT].sort(),
       );
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       expect(record.checks).toMatchObject({
         sections: true,
         custom: true,
@@ -223,6 +230,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
             geometry: print.geometry,
             cuts,
             level,
+            sizing,
           },
         );
       const { width } = strip.estimatedLeftLaserSize!;
@@ -276,7 +284,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       ).not.toBe(M.Armor);
 
       // The cover hides the whole cap, inside the torso seams.
-      const coverMesh = seatHardware(ct, [], level).supports;
+      const coverMesh = seatHardware(ct, [], level, sizing).supports;
       const { lo, hi } = groupBounds(coverMesh, G.Upper);
       expect(lo[0]).toBeLessThan(cx - cap.width / 2);
       expect(hi[0]).toBeGreaterThan(cx + cap.width / 2);
@@ -288,20 +296,15 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       expect(hi[1]).toBeGreaterThan(capY + 0.005);
       expect(hi[1] - middle).toBeLessThan(FLUSH);
 
-      const covers = (
-        loadout: readonly IMiniatureMount[],
-        hardware?: typeof seatHardware,
-      ) =>
-        assembleCustomMount(
-          {
-            assetId: record.modelId,
-            bodySurfaces: body,
-            table,
-            level,
-            loadout,
-          },
-          hardware,
-        );
+      const covers = (loadout: readonly IMiniatureMount[]) =>
+        assembleCustomMount({
+          tonnage,
+          assetId: record.modelId,
+          bodySurfaces: body,
+          table,
+          level,
+          loadout,
+        });
       const flushOverCap = (surfaces: readonly IMiniatureSurface[]) => {
         const mesh = stripMesh(surfaces, G.Upper);
         const n = 12;
@@ -327,15 +330,9 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       // (a) CLNT-6S stock, through the runtime and the gallery's hardware.
       const empty = rosters.get(EMPTY_CT)!.loadout;
       expect(empty.some((m) => m.location === L.CENTER_TORSO)).toBe(false);
-      const variant = record.variants.find((v) => v.stockId === EMPTY_CT)!;
-      for (const hardware of [
-        undefined,
-        sleeveLaserHardware(record, variant, level),
-      ]) {
-        const stock = covers(empty, hardware);
-        expect(stock.emptyCovers).toEqual(['ct-front']);
-        flushOverCap(stock.surfaces);
-      }
+      const stock = covers(empty);
+      expect(stock.emptyCovers).toEqual(['ct-front']);
+      flushOverCap(stock.surfaces);
 
       // (c) A custom loadout without a centre-torso weapon behaves the same.
       const custom = rosters
@@ -357,6 +354,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
         expect(loadout.some((m) => m.location === L.CENTER_TORSO)).toBe(true);
         const now = covers(loadout);
         const old = assembleCustomMount({
+          tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
           table: before,
@@ -384,6 +382,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       for (const root of roots) {
         const omittedSections = sectionSubtree(root, C.BIPED);
         const lost = assembleCustomMount({
+          tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
           table,

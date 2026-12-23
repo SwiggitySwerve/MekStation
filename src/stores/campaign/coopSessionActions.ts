@@ -1,0 +1,160 @@
+/**
+ * Starting and stopping the co-op session of the campaign that is open in
+ * this browser. The server owns the session; these change it there first and
+ * the campaign's own record second, so a browser that dies in between finds
+ * out from the server and catches up (leaveEndedCoopSession).
+ */
+
+import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  clearCoopCampaignToken,
+  readCoopCampaignToken,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { markCoopSessionEnded } from '@/lib/campaign/coop/coopSessionEnded';
+import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
+import {
+  mintCoopCredential,
+  rememberCoopCredential,
+  type IMintedCoopCredential,
+} from '@/lib/campaign/coop/localSeatCredentialStore';
+import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import {
+  createHostCoopSession,
+  getCoopMatchId,
+} from '@/types/campaign/CoopSession';
+
+import {
+  coopRecordAuthHeaders,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from './useCampaignStore';
+
+/** Close the open campaign in this browser. Its saved record is untouched. */
+export function clearLiveCampaign(): void {
+  getCampaignStore().setState({
+    campaign: null,
+    forcesStore: null,
+    missionsStore: null,
+    pendingBattleOutcomes: [],
+    processedBattleIds: [],
+    reviewedBattleIds: {},
+    outcomeApplyErrors: {},
+    activityLog: [],
+  });
+  useCampaignPersistenceStore.getState().reset();
+}
+
+/** Save the open campaign to the server, or throw why it was not saved. */
+async function saveOrThrow(): Promise<void> {
+  const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+  if (saved.status === 'saved') return;
+  throw new Error(
+    saved.status === 'error'
+      ? `The campaign could not be saved first: ${saved.errorMessage}`
+      : 'The campaign could not be saved first. Check its save status, then try again.',
+  );
+}
+
+function storeHostToken(matchId: string, auth: IMintedCoopCredential): void {
+  storeCoopCampaignToken({
+    matchId,
+    playerId: auth.token.playerId,
+    wireToken: auth.wireToken,
+    displayName: auth.displayName,
+  });
+  rememberCoopCredential(matchId, 'primary', auth.token.playerId);
+}
+
+/** Whether ending `matchId` needs the host to sign in again first. */
+export function needsHostSignIn(matchId: string | undefined): boolean {
+  return matchId !== undefined && readCoopCampaignToken(matchId) === null;
+}
+
+/**
+ * End the co-op session this browser hosts: save unsaved edits, then ask the
+ * server, then let every open window react (leaveEndedCoopSession). Throws
+ * the reason, with the session still open, when the save or the server
+ * refuses. `password` signs the host in again when their sign-in is gone.
+ */
+export async function endHostedCoopSession(password: string): Promise<void> {
+  const campaign = getCampaignStore().getState().campaign;
+  const matchId = getCoopMatchId(campaign?.coopSession);
+  if (!campaign || !matchId) return;
+  if (password) {
+    storeHostToken(matchId, await mintCoopCredential('primary', password));
+  }
+  if (useCampaignPersistenceStore.getState().dirty) await saveOrThrow();
+  const response = await requestEnd(matchId, coopRecordAuthHeaders(campaign));
+  if (response.status === 401) {
+    clearCoopCampaignToken(matchId);
+    throw new Error('Your co-op sign-in has run out. Enter your password.');
+  }
+  // 404: the server no longer knows the session, so it is over there too.
+  if (!response.ok && response.status !== 404) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: string;
+    } | null;
+    throw new Error(body?.error ?? `The server answered ${response.status}.`);
+  }
+  markCoopSessionEnded(matchId);
+}
+
+function requestEnd(
+  matchId: string,
+  headers: Record<string, string>,
+): Promise<Response> {
+  return fetch(`/api/multiplayer/matches/${encodeURIComponent(matchId)}`, {
+    method: 'DELETE',
+    headers,
+  });
+}
+
+/**
+ * Let go of `matchId` in this browser once the server says it ended. The
+ * host keeps the campaign, now without a session; a guest's copy was only a
+ * view of the host's, so it is closed. Does nothing when the open campaign
+ * is not in that session.
+ */
+export async function leaveEndedCoopSession(matchId: string): Promise<void> {
+  const store = getCampaignStore();
+  const session = store.getState().campaign?.coopSession;
+  if (getCoopMatchId(session) !== matchId) return;
+  getActiveCampaignSyncTransport(matchId)?.close();
+  clearCoopCampaignToken(matchId);
+  if (session?.mode === 'guest') {
+    useCampaignMirrorStore.getState().reset();
+    clearLiveCampaign();
+    return;
+  }
+  await store.getState().updateCampaign({ coopSession: undefined });
+  await useCampaignPersistenceStore.getState().saveCampaign();
+}
+
+/**
+ * Host the open single-player campaign in a new co-op session. Throws the
+ * reason, with the campaign still single-player, when any step fails.
+ */
+export async function hostOpenCampaign(password: string): Promise<void> {
+  const store = getCampaignStore();
+  const auth = await mintCoopCredential('primary', password);
+  await saveOrThrow();
+  const campaign = store.getState().campaign;
+  if (!campaign) throw new Error('No campaign is open.');
+  const { matchId, roomCode } = await createCoopCampaignMatch(
+    campaign,
+    useCampaignRosterStore.getState().units,
+    auth,
+  );
+  storeHostToken(matchId, auth);
+  await store
+    .getState()
+    .updateCampaign({ coopSession: createHostCoopSession(roomCode, matchId) });
+  // updateCampaign takes the session back off when its save is refused.
+  if (getCoopMatchId(store.getState().campaign?.coopSession) !== matchId) {
+    await requestEnd(matchId, { Authorization: `Bearer ${auth.wireToken}` });
+    clearCoopCampaignToken(matchId);
+    throw new Error('The campaign could not be saved with its new session.');
+  }
+}

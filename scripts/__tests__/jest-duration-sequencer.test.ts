@@ -20,13 +20,7 @@ const planner = require('../../config/jest/shard-planner') as {
     files: string[],
     durations: Durations,
     shardCount: number,
-    preload?: number[],
   ) => { shardOf: Map<string, number>; loads: number[] };
-  preloadFor: (
-    displayNames: unknown[],
-    shardCount: number,
-  ) => number[] | undefined;
-  SHARD_PRELOAD_MS: Record<string, number[]>;
 };
 const DurationSequencer =
   require('../../config/jest/duration-sequencer') as new () => {
@@ -122,60 +116,6 @@ describe('planShards', () => {
   });
 });
 
-describe('shard preload (work a CI job does besides its Jest shard)', () => {
-  const durations = loadAll();
-  function loadAll(): Durations {
-    return planner.loadDurations();
-  }
-  const files = Object.keys(durations).filter((f) => /\.test\.tsx?$/.test(f));
-
-  it('looks the preload up by project name and shard count only', () => {
-    const unit = { name: 'unit', color: 'x' };
-    expect(planner.preloadFor([unit, unit], 8)).toEqual(
-      planner.SHARD_PRELOAD_MS['unit/8'],
-    );
-    expect(planner.preloadFor(['unit'], 8)).toEqual(
-      planner.SHARD_PRELOAD_MS['unit/8'],
-    );
-    expect(planner.preloadFor(['unit'], 3)).toBeUndefined();
-    expect(planner.preloadFor(['corpus'], 8)).toBeUndefined();
-    expect(planner.preloadFor([undefined], 8)).toBeUndefined();
-    // a run that mixes projects is never loaded, whatever the order
-    expect(planner.preloadFor([unit, 'a11y'], 8)).toBeUndefined();
-    expect(planner.preloadFor(['a11y', unit], 8)).toBeUndefined();
-    for (const [key, preload] of Object.entries(planner.SHARD_PRELOAD_MS)) {
-      expect(preload).toHaveLength(Number(key.split('/')[1]));
-    }
-  });
-
-  it('gives the preloaded shard less Jest work and still runs every file exactly once', () => {
-    const preload = planner.SHARD_PRELOAD_MS['unit/8'];
-    const even = planner.planShards(files, durations, 8);
-    const loaded = planner.planShards(files, durations, 8, preload);
-    expect([...loaded.shardOf.keys()].sort()).toEqual([...files].sort());
-    const jest = (plan: typeof even) =>
-      plan.loads.map((load, i) => load - (plan === loaded ? preload[i] : 0));
-    // shard 8, which carries the miniature model tests, takes far less Jest work,
-    // and a shard with no extra suite takes more
-    expect(jest(even)[7] - jest(loaded)[7]).toBeGreaterThan(450000);
-    expect(jest(loaded)[3] - jest(even)[3]).toBeGreaterThan(100000);
-    // and the totals of the others, preload included, end up level: shard 8
-    // is over that level already when only the recorded files are planned
-    const others = loaded.loads.slice(0, 7);
-    const spread = Math.max(...others) - Math.min(...others);
-    expect(spread).toBeLessThan(0.02 * Math.max(...others));
-  });
-
-  it('an unloaded plan is unchanged by an empty or wrong-length preload', () => {
-    const base = planner.planShards(files, durations, 4);
-    for (const preload of [undefined, [], [1, 2]]) {
-      const plan = planner.planShards(files, durations, 4, preload);
-      expect(plan.loads).toEqual(base.loads);
-      expect([...plan.shardOf]).toEqual([...base.shardOf]);
-    }
-  });
-});
-
 describe('DurationSequencer', () => {
   const rootDir = repoRoot;
   const fake = (repoPath: string): FakeTest => ({
@@ -186,43 +126,7 @@ describe('DurationSequencer', () => {
     },
   });
 
-  it('runs installed-paper suites exactly once on the unit shard with mm-data', () => {
-    // pr-checks.yml, unit-test shard 3 is the only one with fetched artwork.
-    const printing = 'src/__tests__/service/printing/';
-    const assetSuites = [
-      ...[
-        'bipedPipGeometry',
-        'bipedPipFidelity',
-        'smallUnitInventory',
-        'recordSheetPart3',
-        'capitalTemplated',
-      ].map((name) => printing + name + '.test.ts'),
-      printing + 'recordSheetCrafts.test.tsx',
-      'src/services/printing/svgRecordSheetRenderer/vehicle/__tests__/vehicleAdapter.test.ts',
-    ];
-    const suitePaths = assetSuites.map((name) => fake(name).path);
-    const tests = [...assetSuites, ...tail].map((file) => {
-      const test = fake(file);
-      Object.assign(test.context.config, { displayName: { name: 'unit' } });
-      return test;
-    });
-    const seen: string[] = [];
-    for (let shardIndex = 1; shardIndex <= 8; shardIndex++) {
-      const assigned = new DurationSequencer()
-        .shard(shardIndex % 2 ? tests : [...tests].reverse(), {
-          shardIndex,
-          shardCount: 8,
-        })
-        .map((item) => item.path);
-      expect(assigned.filter((p) => suitePaths.includes(p)).sort()).toEqual(
-        shardIndex === 3 ? [...suitePaths].sort() : [],
-      );
-      seen.push(...assigned);
-    }
-    expect(seen.sort()).toEqual(tests.map((item) => item.path).sort());
-  });
-
-  it('partitions a unit-only list with the preload, and a mixed-project list in any order', () => {
+  it('partitions a unit-only list and a mixed-project list, in any order', () => {
     const named = (repoPath: string, name: string): FakeTest => {
       const test = fake(repoPath);
       (test.context.config as Record<string, unknown>).displayName = {

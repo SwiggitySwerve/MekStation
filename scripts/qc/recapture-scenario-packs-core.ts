@@ -98,13 +98,13 @@ import {
 import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
 import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../packages/play/src/lib/campaign/persistence/campaignMigration';
+import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
   encounterPackSchema,
   MANIFEST_VERSION,
   type ManifestEntry,
 } from '../../packages/play/src/lib/scenarioPacks/packSchemas';
-import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
 import {
   type PackRecaptureResult,
   classifyGenesisSource,

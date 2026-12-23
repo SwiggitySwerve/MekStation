@@ -4,6 +4,11 @@ import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantS
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
+import type {
+  CampaignGuardedCommit,
+  ICampaignProposalReservation,
+} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import type { CampaignDoorOutcome } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import type { IMatchProgressionReservation } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   CampaignHostCommand,
@@ -24,6 +29,7 @@ import {
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { resultOfDoor } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import {
   formatCampaignProgressionRefusalReason,
   isCampaignProgressionLateRefusal,
@@ -46,14 +52,9 @@ import {
 
 import type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
 import type {
-  CampaignGuardedCommit,
-  ICampaignProposalReservation,
-} from './CampaignGmArbiter';
-import type {
   CampaignHostRegistry,
   ICampaignHostRegistryEntry,
 } from './CampaignHostRegistry';
-import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
@@ -68,7 +69,6 @@ import {
   createCampaignReplicaStoreFromSqlite,
 } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
-import { resultOfDoor } from './CampaignMatchHost.doors';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
@@ -91,6 +91,7 @@ export interface ICampaignHostRegistryLike {
   getOrCreate?(
     matchId: string | undefined,
   ): Promise<ICampaignHostRegistryEntry | null>;
+  hasEnded?(matchId: string): Promise<boolean>;
   readonly applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
 
@@ -165,7 +166,10 @@ export interface IBindCampaignSyncConnectionDeps {
   matchId: string;
   verifiedPlayerId: string;
   registry?:
-    | Pick<CampaignHostRegistry, 'get' | 'getOrCreate' | 'applicationReceipts'>
+    | Pick<
+        CampaignHostRegistry,
+        'get' | 'getOrCreate' | 'hasEnded' | 'applicationReceipts'
+      >
     | ICampaignHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
   /**
@@ -222,6 +226,15 @@ export type { ICampaignApplicationReceiptPort } from './campaignApplicationConne
 export interface IBoundCampaignSyncConnection {
   entry: ICampaignHostRegistryEntry;
 }
+
+const SESSION_ENDED = {
+  code: 'CAMPAIGN_SESSION_ENDED',
+  reason: 'host-ended-session',
+} as const;
+const UNKNOWN_CAMPAIGN_MATCH = {
+  code: 'UNKNOWN_MATCH',
+  reason: 'unknown-campaign-match',
+} as const;
 
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
 const timeoutOutcomeArmed = new WeakSet<ICampaignHostRegistryEntry>();
@@ -286,11 +299,11 @@ export async function bindCampaignSyncConnection({
     ? await registry.getOrCreate(matchId)
     : registry.get(matchId);
   if (!entry) {
+    const ended = (await registry.hasEnded?.(matchId)) ?? false;
     closeWithTypedError({
       socket,
       matchId,
-      code: 'UNKNOWN_MATCH',
-      reason: 'unknown-campaign-match',
+      ...(ended ? SESSION_ENDED : UNKNOWN_CAMPAIGN_MATCH),
       cleanup: () => undefined,
     });
     return null;
@@ -337,6 +350,12 @@ export async function bindCampaignSyncConnection({
       : null;
   lifecycle.attach(socket, verifiedPlayerId);
   cleanupFns.add(() => lifecycle.detach(socket));
+  cleanupFns.add(entry.connect());
+  cleanupFns.add(
+    entry.subscribeEnded(() =>
+      closeWithTypedError({ socket, matchId, cleanup, ...SESSION_ENDED }),
+    ),
+  );
 
   socket.on('message', (data) => {
     void handleInbound({
@@ -800,15 +819,16 @@ function readProposalIntentKind(proposal: unknown): string | null {
  * other intent kinds are deliberately never gated, so delivery
  * to healthy clients keeps flowing while someone lags. A behind verdict
  * first waits for acknowledgements already in flight
- * (`evaluateProgression`, shared with the guarded door), unless the
- * command is a `duplicate` of one already committed.
+ * (`evaluateProgression`, shared with the guarded door), unless it is a
+ * `duplicate` the arbiter answers without committing. A host command that
+ * already committed never comes here: its replay progresses nothing.
  */
 async function refuseUnconvergedProgression(
   entry: ICampaignHostRegistryEntry,
   socket: IWireCampaignSocket,
   matchId: string,
   correlationId: string | undefined,
-  duplicate: boolean,
+  duplicate = false,
 ): Promise<boolean> {
   const gate = await entry.syncSession.evaluateProgression(
     entry.syncSession.evaluateScenarioLaunch,
@@ -1002,12 +1022,12 @@ async function handleCampaignHostIntent({
   if (
     envelope.intent.kind === 'AdvanceDay' &&
     launch === null &&
+    !(await entry.host.hasCommittedIntent(envelope.intent)) &&
     (await refuseUnconvergedProgression(
       entry,
       socket,
       matchId,
       envelope.intent.intentId,
-      await entry.host.hasCommittedIntent(envelope.intent),
     ))
   ) {
     return;
@@ -1100,6 +1120,14 @@ async function handleCampaignHostIntent({
     // normal path completes the audit event, seat revoke, and retained-set
     // removal as one logical command operation.
     applyCommittedParticipantRemovals(entry, result.events, membership);
+    // The sender's own answer, for a fresh commit and for a replay of one
+    // alike: the broadcast event names no intent, and a replay has none.
+    send(socket, {
+      kind: 'IntentAck',
+      matchId,
+      ts: nowIso(),
+      intentId: envelope.intent.intentId,
+    });
   }
   if (!result.ok) {
     // A stale head is neither fatal nor the client's fault, so it keeps
@@ -1627,8 +1655,6 @@ async function handleCampaignDecision({
       socket,
       matchId,
       envelope.proposalId,
-      // Still pending, so nothing under it has committed.
-      false,
     ))
   ) {
     return;

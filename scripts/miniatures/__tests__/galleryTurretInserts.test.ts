@@ -19,6 +19,10 @@ import { stripMesh } from '../gallery/stripMesh';
 import { muzzleRays } from '../gallery/verifyClearance';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -59,6 +63,7 @@ itWithModels(
       const source = stripMesh(original, G.Upper);
       const body = stripMesh(strip.surfaces, G.Upper);
       const input = {
+        tonnage: TONNAGE,
         assetId: print.asset.id,
         bodySurfaces: strip.surfaces,
         table,
@@ -81,7 +86,8 @@ itWithModels(
         );
         expect(inserts).toHaveLength(1);
         const tip = inserts[0].hi[1];
-        const gun = seatHardware(seat, [placement.style], level).weapons[0];
+        const gun = seatHardware(seat, [placement.style], level, SIZING)
+          .weapons[0];
         expect(groupBounds(gun, G.Upper).hi[1]).toBeCloseTo(tip, 4);
         const [ray] = muzzleRays(gun, seat.anchor.rest);
         expect(ray.origin.x).toBeCloseTo(side * 7.614, 1);

@@ -912,7 +912,7 @@ As a safety net for orphans the cascade misses (raw SQL inserts, bugs, legacy ro
 
 ### Requirement: Encounter Game Event Log Persistence
 
-When an encounter session launched via `EncounterService.launchEncounter` reaches a terminal state (winner / draw / aborted), the system SHALL write its log to `simulation-reports/encounter/<gameId>.jsonl` and append an `IEncounterReplayManifestEntry` to `simulation-reports/replay-index.json`. The client SHALL persist through `POST /api/replay-library/encounter` (Node-side write). The pipeline at `src/components/encounter/persistEncounterGame.ts` (Node-only) SHALL mirror `src/components/quickgame/persistQuickGame.ts` line for line: the same three-gate `shouldPersistToDisk` guard, boundary post-stamp via `stampEncounterReplaySource`, NDJSON write, then `appendManifestEntry`.
+When an encounter session launched via `EncounterService.launchEncounter` reaches a terminal state (winner / draw / aborted), the system SHALL write its log to `simulation-reports/encounter/<gameId>.jsonl` and append an `IEncounterReplayManifestEntry` to `simulation-reports/replay-index.json`. The client SHALL persist through `POST /api/replay-library/encounter` (Node-side write). The pipeline at `packages/server/src/replay-library/persistEncounterGame.ts` (Node-only) SHALL mirror `packages/server/src/replay-library/persistQuickGame.ts` line for line: the same three-gate `shouldPersistToDisk` guard, boundary post-stamp via `stampEncounterReplaySource`, NDJSON write, then `appendManifestEntry`.
 
 The post-stamp SHALL set `ReplaySource.Encounter` only on events whose `replaySource` is `undefined`; explicit values are preserved.
 

@@ -39,6 +39,7 @@ import {
 } from '@/lib/campaign/processors';
 import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -191,13 +192,18 @@ interface IControlledHost {
   /** Called inside each sendHostIntent, before the host answers. */
   onIntent: (sent: ICampaignIntent) => void;
   /**
-   * The host commits the latest AdvanceDay: rewrite the record and send the
-   * event. An intent id it already committed is replayed from the host's
-   * receipt: nothing is rewritten and NO frame is sent, as the real host does
-   * (bindCampaignSyncConnection handleCampaignHostIntent; pinned on main by
-   * CampaignMatchHost.test.ts and bindCampaignSyncConnection.test.ts).
+   * The host commits the latest AdvanceDay: rewrite the record (the day it
+   * moved over is owed its work, as recordAtJournalState writes it), send the
+   * event, then acknowledge the intent. An intent id it already committed is
+   * replayed from the host's receipt: nothing is rewritten and only the
+   * acknowledgement is sent, as the real host does (pinned by
+   * coopDayComputeRealHost.test.ts).
    */
   readonly commit: () => void;
+  /** As `commit`, but every frame of the reply is lost on the way back. */
+  readonly commitWithLostReply: () => void;
+  /** Acknowledge an intent (again), as a late or repeated reply does. */
+  readonly acknowledge: (intentId: string) => void;
   /**
    * The host commits the latest AdvanceDay on a snapshot-authority campaign:
    * the event is sent and the record is not rewritten.
@@ -223,6 +229,13 @@ function controlledHost(server: IFakeServer): IControlledHost {
   const errorHandlers = new Set<(error: unknown) => void>();
   const emit = (message: IServerMessage): void =>
     [...handlers].forEach((handler) => handler(message));
+  const acknowledge = (intentId: string): void =>
+    emit({
+      kind: 'IntentAck',
+      matchId: MATCH_ID,
+      ts: new Date().toISOString(),
+      intentId,
+    });
   const emitDayAdvanced = (): void => {
     const ts = new Date().toISOString();
     emit({
@@ -240,48 +253,56 @@ function controlledHost(server: IFakeServer): IControlledHost {
       },
     } as IServerMessage);
   };
+  const commitLatest = (rewrite: boolean, reply: boolean): void => {
+    const advance = [...sent].reverse().find((i) => i.kind === 'AdvanceDay');
+    const intentId = advance?.intentId ?? '';
+    const systemId =
+      advance?.kind === 'AdvanceDay'
+        ? advance.payload.travelToSystemId
+        : undefined;
+    if (!committedIntentIds.has(intentId)) {
+      committedIntentIds.add(intentId);
+      const record = server.record as SerializedCampaign;
+      if (rewrite) {
+        server.record = {
+          ...record,
+          version: record.version + 1,
+          body: {
+            ...record.body,
+            currentDate: new Date(
+              Date.parse(record.body.currentDate) + daysOf(advance) * DAY_MS,
+            ).toISOString(),
+            owedDayWork: [
+              ...(record.body.owedDayWork ?? []),
+              ...Array.from({ length: daysOf(advance) }, (_, index) =>
+                new Date(
+                  Date.parse(record.body.currentDate) + index * DAY_MS,
+                ).toISOString(),
+              ),
+            ],
+            ...(systemId === undefined
+              ? {}
+              : {
+                  owedJourney: {
+                    systemId,
+                    departs: record.body.currentDate,
+                    days: daysOf(advance),
+                  },
+                }),
+          },
+        };
+      }
+      if (reply) emitDayAdvanced();
+    }
+    if (reply) acknowledge(intentId);
+  };
   const host: IControlledHost = {
     sent,
     onIntent: () => undefined,
-    commit: () => {
-      const ts = new Date().toISOString();
-      const advance = [...sent].reverse().find((i) => i.kind === 'AdvanceDay');
-      const intentId = advance?.intentId ?? '';
-      if (committedIntentIds.has(intentId)) return;
-      committedIntentIds.add(intentId);
-      const record = server.record as SerializedCampaign;
-      server.record = {
-        ...record,
-        version: record.version + 1,
-        body: {
-          ...record.body,
-          currentDate: new Date(
-            Date.parse(record.body.currentDate) + daysOf(advance) * DAY_MS,
-          ).toISOString(),
-        },
-      };
-      emit({
-        kind: 'CampaignEvent',
-        matchId: MATCH_ID,
-        ts,
-        event: {
-          sequence: 3,
-          campaignId: sent[sent.length - 1].campaignId,
-          ts,
-          authorPlayerId: 'host-player',
-          type: 'CampaignDayAdvanced',
-          scope: 'campaign',
-          payload: { newDay: sent.length },
-        },
-      } as IServerMessage);
-    },
-    commitWithoutRecordRewrite: () => {
-      const advance = [...sent].reverse().find((i) => i.kind === 'AdvanceDay');
-      const intentId = advance?.intentId ?? '';
-      if (committedIntentIds.has(intentId)) return;
-      committedIntentIds.add(intentId);
-      emitDayAdvanced();
-    },
+    commit: () => commitLatest(true, true),
+    commitWithLostReply: () => commitLatest(true, false),
+    acknowledge,
+    commitWithoutRecordRewrite: () => commitLatest(false, true),
     transportError: (message) =>
       [...errorHandlers].forEach((handler) => handler(new Error(message))),
     commitGuestRename: (name) => {
@@ -528,7 +549,7 @@ async function buildWorld(pending: readonly ICombatOutcome[] = []) {
   installCampaignPersistenceWiring();
   useCampaignPersistenceStore.getState().markDirty();
   await useCampaignPersistenceStore.getState().saveCampaign();
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   STUB_PROCESSORS.forEach(pipeline.register);
@@ -638,7 +659,7 @@ describe('T6 co-op host computes the day before the host commits it', () => {
     ).toEqual(['m-1']);
     expect(store.getState().processedBattleIds).toEqual([]);
     expect(toastMessages().join('\n')).toMatch(
-      /didn't confirm the day advance\. It may already have advanced\. Reload the campaign before trying again\./,
+      /didn't confirm the day advance, so nothing was changed here\. Try again: a day is never applied twice\./,
     );
 
     host.onIntent = () => host.commit();
@@ -835,13 +856,12 @@ describe('T6 co-op: save first, then compute (Q1)', () => {
   });
 });
 
-describe('T6 co-op: a stale compute is refused (cond 9, C4 ruling (b))', () => {
+describe('T6 co-op: another command lands with the day', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('(S1) a guest proposal committed between compute and commit makes the day stale: it is refused, nothing is saved here', async () => {
+  it('(S1) a guest proposal committed between compute and commit: the day runs once, on the record that holds the proposal', async () => {
     const { store, server, host, startVersion, startDate } = await buildWorld();
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
     host.onIntent = () => {
       host.commitGuestRename('Renamed by guest');
       host.commit();
@@ -850,19 +870,43 @@ describe('T6 co-op: a stale compute is refused (cond 9, C4 ruling (b))', () => {
     const report = await store.getState().advanceDay();
     await settle();
 
-    expect(report).toBeNull();
-    expect(processDay).toHaveBeenCalledTimes(1);
-    expect(campaignPuts(server)).toEqual([]);
-    expect(server.record!.version).toBe(startVersion + 2);
+    expect(report).not.toBeNull();
+    expect(campaignPuts(server)).toHaveLength(1);
+    expect(server.record!.version).toBe(startVersion + 3);
     expect(server.record!.body.name).toBe('Renamed by guest');
-    // The live campaign is the host's record; the computed day was taken back.
+    expect(server.record!.body.owedDayWork).toBeUndefined();
+    expect(recordDayMs(server)).toBe(startDate + DAY_MS);
     expect(store.getState().campaign!.name).toBe('Renamed by guest');
     expect(dayMs()).toBe(startDate + DAY_MS);
-    expect(currentPilot().xp).toBe(0);
-    expect(vaultAwards()).toBe(0);
+    expect(currentPilot().xp).toBe(10);
+    expect(vaultAwards()).toBe(1);
+    expect(pilotPuts(server)).toEqual([`PUT /api/pilots/${VAULT_ID}`]);
+  });
+
+  it('(TWO-WINDOWS) another window of the host finished the same day first: it is not applied again', async () => {
+    const { store, server, host, startVersion, startDate } = await buildWorld();
+    host.onIntent = () => {
+      host.commit();
+      const record = server.record as SerializedCampaign;
+      const { owedDayWork: _done, ...body } = record.body;
+      server.record = {
+        ...record,
+        version: record.version + 1,
+        body: { ...body, name: 'Finished elsewhere' },
+      };
+    };
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+
+    expect(campaignPuts(server)).toEqual([]);
     expect(pilotPuts(server)).toEqual([]);
+    expect(server.record!.version).toBe(startVersion + 2);
+    expect(store.getState().campaign!.name).toBe('Finished elsewhere');
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(currentPilot().xp).toBe(0);
     expect(toastMessages().join('\n')).toMatch(
-      /The campaign changed on the host while the day advanced/,
+      /already advanced in another window/,
     );
   });
 });
@@ -900,11 +944,10 @@ describe('T6 co-op: outcomes that arrive during the host wait (Q2)', () => {
     expect(currentPilot().campaignMissions).toBe(2);
   });
 
-  it('(Q2b) when the late outcome is itself committed before the day, the day is refused as stale and no outcome is dropped', async () => {
+  it('(Q2b) when the late outcome is itself committed before the day, both outcomes apply once with the day', async () => {
     const { store, server, host, startVersion, startDate } = await buildWorld([
       outcome('m-1'),
     ]);
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
     host.onIntent = (intent) => {
       if (intent.kind !== 'AdvanceDay') {
         // The host commits the outcome's reconcile intent: the record moves.
@@ -916,24 +959,17 @@ describe('T6 co-op: outcomes that arrive during the host wait (Q2)', () => {
       host.commit();
     };
 
-    expect(await store.getState().advanceDay()).toBeNull();
+    expect(await store.getState().advanceDay()).not.toBeNull();
 
-    expect(processDay).toHaveBeenCalledTimes(1);
     expect(dayMs()).toBe(startDate + DAY_MS);
-    // Neither outcome was applied, and neither was dropped.
-    expect(store.getState().processedBattleIds).toEqual([]);
-    expect(
-      store
-        .getState()
-        .pendingBattleOutcomes.map((o) => o.matchId)
-        .sort(),
-    ).toEqual(['m-1', 'm-late']);
-    expect(currentPilot().campaignMissions).toBe(0);
-    expect(currentPilot().xp).toBe(0);
-    expect(server.record!.version).toBe(startVersion + 2);
-    expect(toastMessages().join('\n')).toMatch(
-      /The campaign changed on the host while the day advanced/,
-    );
+    expect([...store.getState().processedBattleIds].sort()).toEqual([
+      'm-1',
+      'm-late',
+    ]);
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
+    expect(currentPilot().campaignMissions).toBe(2);
+    expect(currentPilot().xp).toBe(10);
+    expect(server.record!.version).toBe(startVersion + 3);
   });
 });
 
@@ -970,16 +1006,13 @@ describe('T6 co-op: a retry after the host committed late (r4)', () => {
     expect(store.getState().processedBattleIds).toEqual(['m-late']);
     expect(store.getState().pendingBattleOutcomes).toEqual([]);
     expect(currentPilot().campaignMissions).toBe(1);
-    // No "take server": no conflict was raised and nothing was rolled back.
+    expect(server.record!.body.owedDayWork).toBeUndefined();
     expect(useCampaignPersistenceStore.getState().saveState).not.toBe(
       'conflict',
     );
-    expect(toastMessages().join('\n')).not.toMatch(
-      /refused: the campaign changed elsewhere|local change was rolled back/i,
-    );
   }
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (L1) timeout, the host commits late, an outcome makes the campaign dirty, retry: the day completes once', async () => {
+  it('(L1) timeout, the host commits late, an outcome makes the campaign dirty, retry: the day completes once', async () => {
     const world = await buildWorld();
     const { store, host } = world;
     jest.useFakeTimers();
@@ -992,26 +1025,18 @@ describe('T6 co-op: a retry after the host committed late (r4)', () => {
     host.commit();
     host.onIntent = commitAdvanceOnly(host);
     store.getState().enqueueOutcome(outcome('m-late'));
-    // An ordinary unsaved edit as well.
-    store.setState({
-      campaign: { ...store.getState().campaign!, name: 'Edited live' },
-    });
     expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
     toast.mockClear();
 
     const report = await store.getState().advanceDay();
 
     expect(report).not.toBeNull();
-    const advances = host.sent.filter((i) => i.kind === 'AdvanceDay');
-    expect(advances).toHaveLength(2);
-    expect(advances[1].intentId).toBe(advances[0].intentId);
+    expect(host.sent.filter((i) => i.kind === 'AdvanceDay')).toHaveLength(1);
     await expectDayCompletedOnce(world);
-    // The dirty edits were saved with the day, not dropped.
-    expect(world.server.record!.body.name).toBe('Edited live');
     expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (L2) the host commits, the player switches away and back, an outcome makes the campaign dirty, retry: the day completes once', async () => {
+  it('(L2) the host commits, the player switches away and back, an outcome makes the campaign dirty, retry: the day completes once', async () => {
     const world = await buildWorld();
     const { store, host } = world;
     const original = store.getState().campaign!;
@@ -1035,40 +1060,66 @@ describe('T6 co-op: a retry after the host committed late (r4)', () => {
     const report = await store.getState().advanceDay();
 
     expect(report).not.toBeNull();
-    const advances = host.sent.filter((i) => i.kind === 'AdvanceDay');
-    expect(advances).toHaveLength(2);
-    expect(advances[1].intentId).toBe(advances[0].intentId);
+    expect(host.sent.filter((i) => i.kind === 'AdvanceDay')).toHaveLength(1);
     await expectDayCompletedOnce(world);
   });
-});
 
-describe('T6 co-op: residuals pinned', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  it('(LOST-REPLY) the host commits but its reply is lost: the same press finishes the day once', async () => {
+    const { store, server, host, startDate, startVersion } = await buildWorld();
+    host.onIntent = () => host.commitWithLostReply();
+    jest.useFakeTimers();
+    const pending = store.getState().advanceDay();
+    await jest.advanceTimersByTimeAsync(COOP_ADVANCE_TIMEOUT_MS);
+    const report = await pending;
+    jest.useRealTimers();
+    await settle();
 
-  it('(R-STALE-REFUSED) residual: a stale commit is refused; the host is at D+1 with the other command and day D\u2019s processors do not run', async () => {
+    expect(report).not.toBeNull();
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(recordDayMs(server)).toBe(startDate + DAY_MS);
+    expect(server.record!.version).toBe(startVersion + 2);
+    expect(currentPilot().xp).toBe(10);
+    expect(vaultAwards()).toBe(1);
+  });
+
+  it('(REPEATED-REPLY) a repeated reply to day D is not taken as the answer for D+1', async () => {
     const { store, server, host, startDate } = await buildWorld();
-    host.onIntent = () => {
-      host.commitGuestRename('Renamed by guest');
-      host.commit();
-    };
+    host.onIntent = () => host.commit();
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    const first = host.sent[0].intentId;
 
+    host.onIntent = () => {
+      host.acknowledge(first);
+      host.refuse('not now');
+    };
     expect(await store.getState().advanceDay()).toBeNull();
 
-    // The host holds D+1 and the guest's command; no processor result was
-    // saved with it (the status quo on main).
+    expect(dayMs()).toBe(startDate + DAY_MS);
     expect(recordDayMs(server)).toBe(startDate + DAY_MS);
-    expect(server.record!.body.name).toBe('Renamed by guest');
-    expect(
-      server.record!.body.rosterProjection?.pilots.find(
-        (p) => p.pilotId === PILOT_ID,
-      )?.xp,
-    ).toBe(0);
+    expect(currentPilot().xp).toBe(10);
+  });
+
+  it('(GUEST-DAY) a day the host approved for a guest gets its work on the next Advance, which moves no further', async () => {
+    const { store, server, host, startDate } = await buildWorld();
+    mountHostSurfaceFold(host);
+    // The approval commits an AdvanceDay this window never sent.
+    host.sent.push({
+      kind: 'AdvanceDay',
+      campaignId: store.getState().campaign!.id,
+      intentId: 'guest-proposal-day',
+      payload: { days: 1 },
+    } as ICampaignIntent);
+    host.commit();
+    await settle();
     expect(currentPilot().xp).toBe(0);
-    expect(vaultAwards()).toBe(0);
-    expect(toastMessages().join('\n')).toMatch(
-      /The campaign changed on the host while the day advanced/,
-    );
+    host.sent.length = 0;
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+
+    expect(host.sent).toEqual([]);
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(recordDayMs(server)).toBe(startDate + DAY_MS);
+    expect(currentPilot().xp).toBe(10);
   });
 });
 
@@ -1097,7 +1148,7 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(vaultAwards()).toBe(0);
     expect(pilotPuts(server)).toEqual([]);
     expect(toastMessages().join('\n')).toMatch(
-      /not saved here .*but the host has advanced the day\. Reload the campaign before you go on\./,
+      /not saved here .*but the host has advanced the day\. Advance the day again to finish it\./,
     );
   });
 
@@ -1117,11 +1168,11 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(currentPilot().xp).toBe(0);
     expect(vaultAwards()).toBe(0);
     expect(toastMessages().join('\n')).toMatch(
-      /The host advanced the day, but the campaign could not be re-read here, so the day was not applied\. Reload the campaign before you go on\./,
+      /The host advanced the day, but the campaign could not be re-read here\. Advance the day again to finish it\./,
     );
   });
 
-  it('(F4) a transport error is unconfirmed, not a refusal: nothing is saved, and the toast says reload', async () => {
+  it('(F4) a transport error is unconfirmed, not a refusal: nothing is saved, and the toast says it is safe to try again', async () => {
     const { store, server, host, startDate } = await buildWorld();
     host.onIntent = (intent) => {
       if (intent.kind === 'AdvanceDay') host.transportError('socket closed');
@@ -1138,7 +1189,7 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(shown).not.toMatch(/refused by the host/);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (F1b, F2) journal-native: the refresh after the commit fails, nothing is saved, the intent stays unsettled, and a dirty retry finishes day D once', async () => {
+  it('(F1b, F2) journal-native: the refresh after the commit fails, nothing is saved, and a dirty retry finishes day D once', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     host.onIntent = (intent) => {
@@ -1152,12 +1203,9 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(dayMs()).toBe(startDate);
     expect(currentPilot().xp).toBe(0);
     expect(vaultAwards()).toBe(0);
-    expect(toastMessages().join('\n')).toMatch(
-      /could not be confirmed with the host/i,
-    );
 
-    // The retry is dirty: only a kept intent skips the pre-save, which the
-    // row the host moved would refuse.
+    // The retry is dirty: its pre-save is refused by the row the host moved,
+    // which brings back the record that owes day D.
     server.getMode = 'ok';
     host.onIntent = commitAdvanceOnly(host);
     store.getState().enqueueOutcome(outcome('m-late'));
@@ -1176,10 +1224,9 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(useCampaignPersistenceStore.getState().saveState).not.toBe(
       'conflict',
     );
-    expect(toastMessages().join('\n')).not.toMatch(/rolled back/i);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (F4) a transport error after a late commit keeps the intent unsettled: a dirty retry finishes the day once, with no conflict', async () => {
+  it('(F4) a transport error after a late commit: the record says the day is owed, and that press finishes it once', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     jest.useFakeTimers();
@@ -1193,14 +1240,6 @@ describe('T6 co-op: re-review findings (r5)', () => {
     host.onIntent = (intent) => {
       if (intent.kind === 'AdvanceDay') host.transportError('socket closed');
     };
-    expect(await store.getState().advanceDay()).toBeNull();
-    expect(currentPilot().xp).toBe(0);
-
-    host.onIntent = commitAdvanceOnly(host);
-    store.getState().enqueueOutcome(outcome('m-late'));
-    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
-    toast.mockClear();
-
     expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
@@ -1208,21 +1247,35 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(server.record!.version).toBe(startVersion + 2);
     expect(currentPilot().xp).toBe(10);
     expect(vaultAwards()).toBe(1);
-    expect(store.getState().processedBattleIds).toEqual(['m-late']);
-    expect(useCampaignPersistenceStore.getState().saveState).not.toBe(
-      'conflict',
-    );
-    expect(toastMessages().join('\n')).not.toMatch(/rolled back/i);
   });
 
-  // F3 (C4 OPEN, pre-existing, not T6): the host route surface folds a late
-  // CampaignDayAdvanced into the live campaign. In the same session the held
-  // D campaign finishes the day (S1-PIN); after a reload the unsettled intent
-  // and the held campaign are gone (memory only), so the next advance starts
-  // D+1 and day D's processors never run.
-  it.skip('[C4 atomicity OPEN: reload] (F3) after a reload, a late commit the host surface folded in cannot be finished here', () => {
-    // Once C4's OPEN lands: after a reload, a late commit the surface folded
-    // in still runs day D's processors exactly once.
+  it('(F3) after a reload, the day the host advanced is finished from the record', async () => {
+    const { store, server, host, id, startDate, startVersion } =
+      await buildWorld();
+    host.onIntent = (intent) => {
+      if (intent.kind !== 'AdvanceDay') return;
+      host.commit();
+      server.putMode = 'fail';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+
+    // The reload: nothing in memory survives, only the server's record.
+    useCampaignPersistenceStore.getState().reset();
+    clientSafeStorage.removeItem('campaign-store');
+    store.setState({ campaign: null });
+    server.putMode = 'ok';
+    await useCampaignPersistenceStore.getState().loadCampaign(id);
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    host.sent.length = 0;
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+
+    expect(host.sent).toEqual([]);
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(server.record!.version).toBe(startVersion + 2);
+    expect(server.record!.body.owedDayWork).toBeUndefined();
+    expect(currentPilot().xp).toBe(10);
   });
 });
 
@@ -1230,7 +1283,8 @@ describe('T6 co-op: re-review findings (r5)', () => {
  * The host route surface's fold of a committed CampaignEvent, as
  * CampaignCoopRouteSurfaceConnected does it (:198-231): the fold is projected
  * onto the live campaign - for CampaignDayAdvanced, the date moves to the
- * fold's day (emulated: the hydrated host fold lives in the component) - and
+ * fold's day and the day it left is owed its work (emulated: the hydrated
+ * host fold lives in the component) - and
  * refreshSavedRecordAfterCommit, the production helper, re-reads the record.
  */
 function mountHostSurfaceFold(host: IControlledHost): () => void {
@@ -1245,6 +1299,7 @@ function mountHostSurfaceFold(host: IControlledHost): () => void {
           campaign: {
             ...live,
             currentDate: new Date(live.currentDate.getTime() + DAY_MS),
+            owedDayWork: [live.currentDate.toISOString()],
           },
         });
       }
@@ -1253,7 +1308,7 @@ function mountHostSurfaceFold(host: IControlledHost): () => void {
   });
 }
 
-describe('T6 co-op: a day the host committed is finished from the held D campaign (r6)', () => {
+describe('T6 co-op: a day the host committed is finished from the record (r6)', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
@@ -1284,7 +1339,7 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(currentPilot().xp).toBe(0);
   }
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (C8F1-500) the host commits, the day save fails 500, a retry replays D: day D runs once and D+1 is saved with it', async () => {
+  it('(C8F1-500) the host commits, the day save fails 500, a retry finishes D: day D runs once and D+1 is saved with it', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     host.onIntent = (intent) => {
@@ -1301,9 +1356,7 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
-    const ids = advanceIds(host);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(advanceIds(host)).toHaveLength(1);
     expect(dayMs()).toBe(startDate + DAY_MS);
     expect(recordDayMs(server)).toBe(startDate + DAY_MS);
     expect(server.record!.version).toBe(startVersion + 2);
@@ -1312,7 +1365,7 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(pilotPuts(server)).toEqual([`PUT /api/pilots/${VAULT_ID}`]);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (C8F1-409) a guest command lands between the refresh and the save, the save is refused 409, a retry replays D and is refused as stale: day D does not run here', async () => {
+  it('(C8F1-409) a guest command lands between the refresh and the save, the save is refused 409, a retry finishes D on the guest\u2019s record', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     host.onIntent = (intent) => {
@@ -1328,26 +1381,20 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(vaultAwards()).toBe(0);
 
     host.onIntent = commitAdvanceOnly(host);
-    toast.mockClear();
-    expect(await store.getState().advanceDay()).toBeNull();
+    expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
-    const ids = advanceIds(host);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(advanceIds(host)).toHaveLength(1);
     expect(dayMs()).toBe(startDate + DAY_MS);
     expect(recordDayMs(server)).toBe(startDate + DAY_MS);
-    expect(server.record!.version).toBe(startVersion + 2);
+    expect(server.record!.version).toBe(startVersion + 3);
     expect(server.record!.body.name).toBe('Renamed by guest');
-    expect(currentPilot().xp).toBe(0);
-    expect(vaultAwards()).toBe(0);
-    expect(pilotPuts(server)).toEqual([]);
-    expect(toastMessages().join('\n')).toMatch(
-      /The campaign changed on the host while the day advanced/,
-    );
+    expect(currentPilot().xp).toBe(10);
+    expect(vaultAwards()).toBe(1);
+    expect(pilotPuts(server)).toEqual([`PUT /api/pilots/${VAULT_ID}`]);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (S1-PIN) with the host surface mounted, a late commit it takes in is finished by replaying D from the held campaign', async () => {
+  it('(S1-PIN) with the host surface mounted, a late commit it takes in is finished by the next Advance', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     await lateCommitFoldedBySurface(world);
@@ -1357,9 +1404,7 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
-    const ids = advanceIds(host);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(advanceIds(host)).toHaveLength(1);
     expect(dayMs()).toBe(startDate + DAY_MS);
     expect(recordDayMs(server)).toBe(startDate + DAY_MS);
     expect(server.record!.version).toBe(startVersion + 2);
@@ -1369,80 +1414,23 @@ describe('T6 co-op: a day the host committed is finished from the held D campaig
     expect(currentPilot().campaignMissions).toBe(1);
   });
 
-  it.skip('[C4 atomicity OPEN: retry confirmation] (GUEST+1) a guest command landing at exactly +1 over the adopted commit during a replay takes the stale path and is refused', async () => {
+  it('(GUEST+1) a guest command this window has not read refuses the finishing save; the next Advance finishes the day once', async () => {
     const world = await buildWorld();
     const { store, server, host, startDate, startVersion } = world;
     await lateCommitFoldedBySurface(world);
-    expect(useCampaignPersistenceStore.getState().baseVersion).toBe(
-      startVersion + 1,
-    );
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
-    host.onIntent = (intent) => {
-      if (intent.kind !== 'AdvanceDay') return;
-      // One version past the commit the client already adopted.
-      host.commitGuestRename('Renamed by guest');
-      host.commit();
-    };
+    host.commitGuestRename('Renamed by guest');
 
     expect(await store.getState().advanceDay()).toBeNull();
+    expect(currentPilot().xp).toBe(0);
+    expect(vaultAwards()).toBe(0);
+    expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
-    expect(processDay).toHaveBeenCalledTimes(1);
-    const ids = advanceIds(host);
-    expect(ids[1]).toBe(ids[0]);
     expect(recordDayMs(server)).toBe(startDate + DAY_MS);
-    expect(server.record!.version).toBe(startVersion + 2);
+    expect(server.record!.version).toBe(startVersion + 3);
     expect(server.record!.body.name).toBe('Renamed by guest');
-    expect(campaignPuts(server)).toEqual([]);
-    expect(currentPilot().xp).toBe(0);
-    expect(vaultAwards()).toBe(0);
-    expect(toastMessages().join('\n')).toMatch(
-      /The campaign changed on the host while the day advanced/,
-    );
-  });
-
-  it.skip('[C4 atomicity OPEN: retry confirmation] (NO-LOOP) a second retry of a stale day replays D again and is refused again: no double patch, award or outcome, no hang', async () => {
-    const world = await buildWorld();
-    const { store, server, host, startVersion } = world;
-    await lateCommitFoldedBySurface(world);
-    // Queued after the fold, as the outcome bus queues it.
-    store.getState().enqueueOutcome(outcome('m-1'));
-    host.onIntent = (intent) => {
-      if (intent.kind !== 'AdvanceDay') return;
-      host.commitGuestRename('Renamed by guest');
-      host.commit();
-    };
-    expect(await store.getState().advanceDay()).toBeNull();
-
-    // The host replays its receipt; the record stays where the guest left it.
-    host.onIntent = commitAdvanceOnly(host);
-    toast.mockClear();
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
-
-    const ids = advanceIds(host);
-    expect(ids).toHaveLength(3);
-    expect(new Set(ids).size).toBe(1);
-    expect(server.record!.version).toBe(startVersion + 2);
-    expect(campaignPuts(server)).toEqual([]);
-    expect(pilotPuts(server)).toEqual([]);
-    expect(currentPilot().xp).toBe(0);
-    expect(currentPilot().campaignMissions).toBe(0);
-    expect(vaultAwards()).toBe(0);
-    expect(store.getState().processedBattleIds).toEqual([]);
-    expect(
-      store.getState().pendingBattleOutcomes.map((o) => o.matchId),
-    ).toEqual(['m-1']);
-    expect(
-      toastMessages().filter((m) =>
-        /The campaign changed on the host while the day advanced/.test(m),
-      ),
-    ).toHaveLength(1);
-  });
-
-  it.skip('[C4 atomicity OPEN: retry confirmation] (HELD-GONE) without the held D campaign, a retry at D+1 does not advance and says the host advanced the day', () => {
-    // Once C4's OPEN lands: with the host's D+1 live and day D unfinished
-    // here, Advance does not start D+1 and says the host advanced the day.
+    expect(currentPilot().xp).toBe(10);
+    expect(vaultAwards()).toBe(1);
   });
 });
 
@@ -1454,7 +1442,7 @@ describe('T6 co-op: advanceDays and the post-commit install tail (B-3, r8/r9)', 
     [
       'CAMPAIGN_NOT_CONVERGED',
       'participants-behind guest-player:0; requiredRevision 1',
-      /not every player has caught up with the campaign yet\. Nothing was saved here\. The host may already have advanced the day; reload the campaign before trying again\./,
+      /not every player has caught up with the campaign yet\. Nothing was changed\. Try again in a moment\./,
     ],
     [
       'CAMPAIGN_STALE_HEAD',
@@ -1588,7 +1576,7 @@ describe('T6 co-op: advanceDays and the post-commit install tail (B-3, r8/r9)', 
     expect(currentPilot().xp).toBe(0);
     expect(vaultAwards()).toBe(0);
     expect(toastMessages().join('\n')).toMatch(
-      /but the host has advanced the day\. Reload the campaign before you go on\./,
+      /but the host has advanced the day\. Advance the day again to finish it\./,
     );
   });
 
@@ -1620,13 +1608,14 @@ describe('T6 co-op: advanceDays and the post-commit install tail (B-3, r8/r9)', 
     expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
 
-    // No save carried day D after the host's commit.
+    // The press finished day D's work on D+1 and moved no further. No save
+    // carried day D after the host's commit.
     expect(
       server.putDates
         .slice(putsBefore)
         .filter((date) => Date.parse(date) === startDate),
     ).toEqual([]);
-    expect(recordDayMs(server)).toBe(startDate + 2 * DAY_MS);
+    expect(recordDayMs(server)).toBe(startDate + DAY_MS);
     expect(currentPilot().xp).toBe(10);
   });
 });
@@ -1649,7 +1638,7 @@ describe('co-op host journey: one command for the whole trip', () => {
     expect(host.sent).toEqual([
       expect.objectContaining({
         kind: 'AdvanceDay',
-        payload: { days: elapsedDays },
+        payload: { days: elapsedDays, travelToSystemId: 'outreach' },
       }),
     ]);
     expect(campaignPuts(server)).toHaveLength(1);
@@ -1662,6 +1651,52 @@ describe('co-op host journey: one command for the whole trip', () => {
     expect(store.getState().processedBattleIds).toEqual(['m-1']);
     expect(store.getState().pendingBattleOutcomes).toEqual([]);
   });
+
+  it.each([
+    ['the same press', false],
+    ['the next Advance, after an unread record', true],
+  ])(
+    'finishes a journey whose reply was lost once, on %s',
+    async (_when, readFails) => {
+      const { store, server, host, startDate } = await buildWorld();
+      const before = store.getState().campaign!.finances.balance.amount;
+      const preview = store.getState().previewTravelToSystem('outreach')!;
+      const { elapsedDays, travelFees } = preview;
+      host.onIntent = () => {
+        if (!readFails || host.sent.length > 1) host.commitWithLostReply();
+        host.transportError('socket dropped');
+      };
+
+      const travelled = await store.getState().travelToSystem('outreach');
+      if (readFails) {
+        // The host commits after this press gave up; the next Advance names
+        // the same date, so the host refuses it as another command.
+        host.commitWithLostReply();
+        host.onIntent = () => host.refuse('intent-identity-conflict');
+        await store.getState().advanceDay();
+      } else {
+        expect(travelled).toBe(true);
+      }
+      await settle();
+
+      const { body } = server.record!;
+      expect(recordDayMs(server)).toBe(startDate + elapsedDays * DAY_MS);
+      expect(body.currentSystemId).toBe('outreach');
+      expect(body.owedDayWork).toBeUndefined();
+      expect(body.owedJourney).toBeUndefined();
+      expect(currentPilot().xp).toBe(10 * elapsedDays);
+      expect(
+        store
+          .getState()
+          .campaign!.finances.transactions.filter((transaction) =>
+            transaction.id.startsWith('tx-travel-'),
+          ),
+      ).toHaveLength(1);
+      expect(
+        store.getState().campaign!.finances.balance.amount,
+      ).toBeLessThanOrEqual(before - travelFees.amount);
+    },
+  );
 
   it('leaves the company where it was when the host refuses the journey', async () => {
     const { store, server, host, startVersion, startDate } = await buildWorld();

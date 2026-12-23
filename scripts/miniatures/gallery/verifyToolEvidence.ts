@@ -33,6 +33,7 @@ import type { prepareBody } from './prepare';
 
 import { projectToolFrame, projectToolSize } from './alignment';
 import { recoverWristPair } from './armTools';
+import { keepsOnlyGaps } from './fittingIssues';
 import { readGalleryLevel, galleryDir } from './inputs';
 import { canFitMantisLance, verifiedMantisLance } from './mantisLance';
 import { OBSERVED_SWORD_WARNING } from './observedSword';
@@ -319,13 +320,11 @@ export function verifiedToolEvidence(
         v.armLaunchers !== undefined ||
         v.spikes !== undefined ||
         v.shieldFit !== undefined ||
-        !v.clear ||
         !v.heldTool ||
+        !keepsOnlyGaps(v, [v.heldTool]) ||
         v.secondTool !== undefined ||
         v.warnings.length ||
         v.unresolved.length ||
-        v.studio.length ||
-        v.board.length ||
         v.weapons.some((m) => m.instanceId === v.heldTool) ||
         !verifiedMantisLance(
           body,
@@ -340,7 +339,9 @@ export function verifiedToolEvidence(
         return false;
       continue;
     }
-    if (canFitMantisLance(body, v.stockId) && (v.clear || v.heldTool))
+    // Without a fit the variant still has no style for its melee weapon.
+    const claimed = !v.warnings?.some((w) => w.startsWith('missing-style:'));
+    if (canFitMantisLance(body, v.stockId) && (claimed || v.heldTool))
       return false;
     if (v.secondTool !== (v.heldTool ? selected?.secondTool : undefined))
       return false;
@@ -348,7 +349,7 @@ export function verifiedToolEvidence(
       if (
         v.rail !== undefined ||
         v.sword !== undefined ||
-        (v.clear &&
+        (claimed &&
           record.modelId === body.referenceId &&
           canFitVariantSword(body, v.stockId))
       )
@@ -371,9 +372,7 @@ export function verifiedToolEvidence(
         v.rail !== undefined ||
         v.armLaunchers !== undefined ||
         v.spikes !== undefined ||
-        !v.clear ||
-        v.studio.length ||
-        v.board.length ||
+        !keepsOnlyGaps(v, [v.heldTool]) ||
         v.unresolved.length ||
         v.stockId === record.stockId ||
         v.secondTool ||
@@ -391,10 +390,12 @@ export function verifiedToolEvidence(
       continue;
     }
     if (v.rail) {
+      const arm = v.rail[level]?.armSeat;
       if (
         shown ||
         v.stockId === record.stockId ||
         v.secondTool ||
+        !keepsOnlyGaps(v, [v.heldTool, ...(arm ? [arm.id] : [])]) ||
         !verifiedVariantRail(
           body,
           asset,

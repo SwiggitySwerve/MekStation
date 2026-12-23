@@ -19,6 +19,8 @@ import {
 import { MechPartGroup } from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
 
+const TONNAGE = 65;
+
 const location = MechLocation.RIGHT_ARM;
 
 function rack(openings: number, i: number): ISeatHardpoint {
@@ -73,6 +75,7 @@ function input(openings: number[], names: string[]) {
     table,
     level: 'board' as const,
     bodySurfaces: [],
+    tonnage: TONNAGE,
     loadout: names.map((name, i) => ({
       instanceId: String(i),
       name,
@@ -137,12 +140,12 @@ it('keeps the barrel for a gun when launcher matches are exhausted', () => {
   };
   expect(hardpointTableErrors(table)).toEqual([]);
   const fitted = assembleCustomMount({ ...request, table });
-  expect(fitted.placements.map((p) => p.hardpointId)).toEqual([
-    'rack-0',
-    'rack-0',
-    'rack-1',
-    'rack-2',
+  expect(fitted.placements.map((p) => [p.instanceId, p.hardpointId])).toEqual([
+    ['0', 'rack-0'],
+    ['2', 'rack-1'],
+    ['3', 'rack-2'],
   ]);
+  expect(fitted.leftOff).toEqual(['1']);
 });
 
 it('keeps table order on equal matches and spreads overflow across all available seats', () => {
@@ -155,14 +158,16 @@ it('keeps table order on equal matches and spreads overflow across all available
     'rack-2',
     'rack-1',
   ]);
-  expect(place([5, 10], ['LRM 5', 'LRM 5', 'LRM 10'])).toEqual([
-    'rack-0',
-    'rack-0',
-    'rack-1',
+  const short = assembleCustomMount(
+    input([5, 10], ['LRM 5', 'LRM 5', 'LRM 10']),
+  );
+  expect(short.placements.map((p) => [p.instanceId, p.hardpointId])).toEqual([
+    ['0', 'rack-0'],
+    ['2', 'rack-1'],
   ]);
+  expect(short.leftOff).toEqual(['1']);
   expect(place([5, 10], ['LRM 15', 'LRM 20', 'LRM 15'])).toEqual([
     'rack-0',
     'rack-1',
-    'rack-0',
   ]);
 });

@@ -7,7 +7,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
+import {
+  CampaignCoopRouteSurfaceConnected,
+  CoopSessionControls,
+} from '@/components/campaign/coop';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
 import { DeleteCampaignDialog } from '@/components/campaign/DeleteCampaignDialog';
@@ -35,6 +38,7 @@ import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/en
 import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
+import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import {
   coopRecordAuthHeaders,
   readSaveRefusal,
@@ -349,17 +353,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         );
       }
 
-      store.setState({
-        campaign: null,
-        forcesStore: null,
-        missionsStore: null,
-        pendingBattleOutcomes: [],
-        processedBattleIds: [],
-        reviewedBattleIds: {},
-        outcomeApplyErrors: {},
-        activityLog: [],
-      });
-      useCampaignPersistenceStore.getState().reset();
+      clearLiveCampaign();
       setShowDeleteConfirm(false);
       await router.push('/gameplay/campaigns');
     } catch (error) {
@@ -367,7 +361,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         error instanceof Error ? error.message : 'failed to delete campaign';
       setDeleteError(`Campaign could not be deleted: ${message}`);
     }
-  }, [campaign, router, store]);
+  }, [campaign, router]);
 
   if (!isClient || routeLoader.isLoadingCampaign) {
     return <CampaignLoadingState />;
@@ -416,6 +410,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         routeId="dashboard"
         dashboardMount
       />
+      <CoopSessionControls coopSession={campaign.coopSession} />
 
       {/*
        * Share surface (task 2.2). Reads the campaign's STORED authority,

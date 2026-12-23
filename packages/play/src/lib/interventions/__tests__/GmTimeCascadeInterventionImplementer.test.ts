@@ -14,6 +14,7 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -83,6 +84,7 @@ function makeState(
 function makeLedger(): InterventionLedger<IGmTimeCascadeInterventionState> {
   return registerGmTimeCascadeInterventionImplementer(
     new InterventionLedger<IGmTimeCascadeInterventionState>(),
+    campaignDayStores,
   );
 }
 

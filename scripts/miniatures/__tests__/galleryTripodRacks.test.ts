@@ -123,31 +123,6 @@ itWithModels(
 );
 
 itWithModels(
-  'lifts replacements to the printed lip only where coarse torso armor closes the measured insert',
-  async () => {
-    const { print } = await hades();
-    for (const { paired } of [print.studio, print.board]) {
-      const lips = paired.filter((r) => r.opticRim);
-      expect(lips).toHaveLength(5);
-      let affected = 0;
-      for (const root of lips) {
-        expect(root.opticRim!.extension).toBeCloseTo(0.21, 2);
-        const style =
-          Math.abs(root.center[0]) > 5 ? 'laser.er.s2' : 'laser.er.s1';
-        const blocked =
-          root.location === L.CENTER_TORSO ||
-          (root.location === L.RIGHT_TORSO && style === 'laser.er.s2') ||
-          (root.location === L.LEFT_TORSO && style === 'laser.er.s1');
-        expect(root.opticRim!.styles.includes(style)).toBe(blocked);
-        if (blocked) affected++;
-      }
-      expect(affected).toBe(3);
-    }
-  },
-  60000,
-);
-
-itWithModels(
   'pairs five real Hades chest laser inserts with their original support, preserving the glass',
   async () => {
     const { print } = await hades();

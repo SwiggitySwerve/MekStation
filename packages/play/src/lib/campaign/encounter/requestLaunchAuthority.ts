@@ -25,11 +25,22 @@ import type {
   IActiveBranchHead,
   IExpectedBranchHead,
 } from '@/lib/events/journal/EventHistoryExpectedHead';
-import type { ICampaignLaunchConflict } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 
 export type LaunchAuthorityRefusalCode = string;
+
+/** Launch heads and save row versions are distinct evidence, never interchangeable. */
+export interface ICampaignLaunchConflict {
+  readonly code: string;
+  readonly reason: string;
+  readonly activeHead: {
+    readonly branchId: string;
+    readonly revision: number;
+    readonly effectiveGeneration: number;
+  };
+  readonly resyncAction: string;
+}
 
 export type LaunchAuthority =
   /** Head is current; no co-op session, so the flat roster launches. */

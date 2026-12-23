@@ -9,6 +9,7 @@
 
 import React, { useCallback, useState } from 'react';
 
+import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { PaperSize } from '@/types/printing';
@@ -131,6 +132,9 @@ export function PreviewToolbar({
   const isBusy = pendingAction !== null;
   const isPrinting = pendingAction === 'print';
   const isExporting = pendingAction === 'export';
+  usePageMenuCommand('file:print', !isBusy && !exportBlocked, () => {
+    void runAction('print');
+  });
 
   const [optionsOpen, setOptionsOpen] = useState(false);
   const optionButton = React.useRef<HTMLButtonElement>(null);

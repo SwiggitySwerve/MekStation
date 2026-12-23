@@ -19,6 +19,7 @@ import {
   openCoopRuntimeSession,
   submitGuestProposalToHost,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -28,7 +29,6 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
-import { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '../CampaignGmArbiter';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
 
 const MATCH_ID = 'match-timeout-armed';
@@ -266,8 +266,9 @@ describe('production GM arbiter proposal timeout', () => {
     );
     expect(jest.getTimerCount()).toBeGreaterThan(baseline);
 
+    // Closing stops the session's own idle timer (the baseline) as well.
     registry.dispose(MATCH_ID);
-    expect(jest.getTimerCount()).toBe(baseline);
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it('R4: both production construction sites arm the exported production timeout', async () => {

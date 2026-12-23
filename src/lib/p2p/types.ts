@@ -105,7 +105,7 @@ export interface ISyncRoomOptions {
  * `balance >= 0` ledger invariant. Campaign state is synchronized
  * instead through the server-authoritative `CampaignMatchHost`
  * `intent → validate → commit → broadcast` loop
- * (`packages/server/src/lib/multiplayer/server/CampaignMatchHost.ts`). Do NOT introduce
+ * (`packages/play/src/lib/multiplayer/server/CampaignMatchHost.ts`). Do NOT introduce
  * a `'campaign'` member — that reintroduces the ledger-corruption bug
  * the Council's DP2 decision ruled out.
  */
@@ -268,8 +268,6 @@ export const P2P_CONFIG = {
   ] as const,
   /** Maximum number of peer connections */
   maxConnections: 20,
-  /** Room code length */
-  roomCodeLength: 6,
   /** Reconnection attempts before giving up */
   maxReconnectAttempts: 5,
   /** Base delay for exponential backoff (ms) */
