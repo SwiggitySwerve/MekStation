@@ -18,7 +18,6 @@ import type { IPilot } from '@/types/pilot';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
@@ -42,6 +41,7 @@ import {
   createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../processors/postBattleProcessor';
+import { campaignDayStores } from './campaignDayStores.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 

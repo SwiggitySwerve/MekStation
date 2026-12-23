@@ -3,8 +3,6 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ILoan } from '@/types/campaign/Loan';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -12,6 +10,10 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPhase, IDayEvent } from '../../dayPipeline';
 import { createDailyCostsProcessor } from '../dailyCostsProcessor';
 import { createFinancialProcessor } from '../financialProcessor';

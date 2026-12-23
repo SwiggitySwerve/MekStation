@@ -7,7 +7,6 @@
  */
 
 import { createLoan, makePayment } from '@/lib/finances/loanService';
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { Money } from '@/types/campaign/Money';
 
 import {
@@ -19,6 +18,7 @@ import {
 import { advanceDay } from '../dayAdvancement';
 import { buildPopulatedCampaign } from '../persistence/__tests__/campaignFixture';
 import { calculateAge, isBirthday } from '../progression/aging';
+import { campaignDayStores } from './campaignDayStores.test-helpers';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 

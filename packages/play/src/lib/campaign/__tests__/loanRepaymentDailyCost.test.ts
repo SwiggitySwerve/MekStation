@@ -12,10 +12,11 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { processDailyCosts } from '@/lib/campaign/dailyCostsProcessing';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { Money } from '@/types/campaign/Money';
+
+import { useCampaignRosterStore } from './campaignDayStores.test-helpers';
 
 /** A campaign with no personnel or units — isolates loan repayment. */
 function loanOnlyCampaign(): ICampaignWithCommand {

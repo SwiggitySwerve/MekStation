@@ -12,8 +12,6 @@
  *   combined processing, multiple days
  */
 
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -44,6 +42,10 @@ import {
   DEFAULT_DAILY_SALARY,
   DEFAULT_DAILY_MAINTENANCE,
 } from '../dayAdvancement';
+import {
+  useCampaignRosterStore,
+  usePilotStore,
+} from './campaignDayStores.test-helpers';
 
 // =============================================================================
 // Test Fixtures

@@ -7,12 +7,12 @@ import type {
   InterventionDomain,
 } from '@/types/interventions';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
 import type { IGmDeferredInterventionAttemptLog } from '../index';
 
+import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import {
   approveGmCascadePreview,
   createGmCascadePreview,

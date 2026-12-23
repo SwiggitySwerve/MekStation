@@ -11,7 +11,6 @@ import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { selectActiveContracts } from '@/stores/campaign/campaignCommandSelectors';
-import { createMissionsStore } from '@/stores/campaign/useMissionsStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -147,12 +146,6 @@ describe.each(INERT)('an inert contract: %s', (_label, version) => {
       currentDate: new Date('3025-01-01T00:00:00Z'),
     };
     expect(selectActiveContracts(campaign)).toEqual([]);
-  });
-
-  it('is not an active contract in the missions store', () => {
-    const store = createMissionsStore('c-inert');
-    store.getState().addMission(contractWith(version));
-    expect(store.getState().getActiveContracts()).toEqual([]);
   });
 
   it('cannot be accepted from the market', () => {

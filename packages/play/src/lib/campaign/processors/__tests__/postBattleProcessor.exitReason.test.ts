@@ -13,7 +13,6 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
@@ -28,6 +27,7 @@ import {
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import {
   applyPostBattle,

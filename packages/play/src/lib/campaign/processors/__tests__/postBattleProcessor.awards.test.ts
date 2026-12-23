@@ -15,10 +15,6 @@ import type {
 import type { IPilot } from '@/types/pilot';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -38,6 +34,11 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
 import * as autoAwardsModule from '../autoAwardsProcessor';
@@ -261,7 +262,6 @@ afterEach(() => {
   prestigeMock.mockClear();
   useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
   usePilotStore.setState({ pilots: [], savePilotAwards });
-  resetPilotRequestsForTests();
 });
 
 describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
