@@ -1,7 +1,5 @@
 /**
- * The schema check and its command. Port of
- * test_technology_advancements_schema.py, test_patchwork_tech_base_schema.py and
- * of the schema cases of test_unit_index.py and test_weapon_quirk_conversion.py.
+ * The schema check and its command.
  */
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

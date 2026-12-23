@@ -232,6 +232,8 @@
   "scripts/miniatures/__tests__/reviewStock.test.ts": 2710,
   "scripts/unit-conversion/__tests__/catalog.test.ts": 2060,
   "scripts/unit-conversion/__tests__/schema.test.ts": 12330,
+  "scripts/unit-sources/__tests__/source-inventory.test.ts": 2900,
+  "scripts/unit-sources/__tests__/source-provenance.test.ts": 2120,
   "src/__tests__/api/campaigns/campaignAuthorityBlocked.test.ts": 1330,
   "src/__tests__/api/campaigns/campaignCommandsRoute.staleHead.test.ts": 1190,
   "src/__tests__/api/campaigns/campaignCommandsRoute.test.ts": 1810,

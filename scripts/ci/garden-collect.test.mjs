@@ -8,7 +8,7 @@ import {
   collectGardenObservations,
   decodeObservationArtifact,
 } from './garden-collect.mjs';
-import { writeZip } from './zip.mjs';
+import { writeZip } from './zip.cjs';
 
 const filename = 'ci-observation-123-1.json';
 function archive(members, mode = 0o100644) {

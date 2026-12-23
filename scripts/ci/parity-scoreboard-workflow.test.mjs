@@ -25,15 +25,6 @@ test('scoreboard is main-push/dispatch only, read-only, coalesced, and bounded',
   });
   assert.equal(workflow.jobs.scoreboard['timeout-minutes'], 30);
   const steps = workflow.jobs.scoreboard.steps;
-  assert.equal(
-    steps.find((step) => step.uses?.startsWith('actions/setup-python@')).with[
-      'python-version'
-    ],
-    '3.12',
-  );
-  assert.ok(
-    steps.some((step) => /pip install --require-hashes/.test(step.run ?? '')),
-  );
   const checkouts = steps.filter((step) =>
     step.uses?.startsWith('actions/checkout@'),
   );

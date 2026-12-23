@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import { execFileSync } from 'node:child_process';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -572,51 +571,6 @@ describe('follow-up 43: unit service lows from the #2454 review', () => {
   it('getCatalogVersion still returns the index version', () => {
     expect(node.getCatalogVersion()).toBe('fixture');
   });
-});
-
-it('retains every field from the pinned ProtoMech converter fixtures', () => {
-  const fixtures: unknown = JSON.parse(
-    fs.readFileSync(
-      'scripts/__tests__/fixtures/protomechs.pinned.json',
-      'utf8',
-    ),
-  );
-  const output = execFileSync(
-    'python',
-    [
-      '-B',
-      '-c',
-      String.raw`
-import json, logging, sys, tempfile
-from pathlib import Path
-sys.path.insert(0, 'scripts/megameklab-conversion')
-from blk_protomech_converter import convert_protomech_blk
-units = []
-with tempfile.TemporaryDirectory() as directory:
-    source = Path(directory) / 'fixture.blk'
-    for fixture in json.load(sys.stdin):
-        source.write_text(fixture['blk'], encoding='utf-8')
-        units.append(convert_protomech_blk(source, logging.getLogger('contract')))
-print(json.dumps(units))
-`,
-    ],
-    {
-      input: JSON.stringify(fixtures),
-      encoding: 'utf8',
-      maxBuffer: 4 * 1024 * 1024,
-    },
-  );
-  const units: unknown[] = JSON.parse(output);
-  expect(units).toHaveLength(31);
-  for (const raw of units) {
-    const parsed = UnitContract.parse(raw);
-    expect(parsed.unitType).toBe('ProtoMech');
-    expect(parsed.armor?.sourceTechLevel).toEqual(expect.any(Number));
-    expect(parsed).toMatchObject(raw as Record<string, unknown>);
-    expect(parsed.equipment).toHaveLength(
-      (raw as { equipment: unknown[] }).equipment.length,
-    );
-  }
 });
 
 it.each([-1, 2])(

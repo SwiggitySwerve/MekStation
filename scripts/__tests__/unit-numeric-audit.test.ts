@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import definitions from '../megameklab-conversion/java-reference/bv-stages.json';
+import definitions from '../java-reference/bv-stages.json';
 import { buildDeltaReport, type IComputedRow } from '../unit-bv-parity';
 import { buildQuantityReport } from '../unit-construction-quantities';
 import { buildWeightReport } from '../unit-construction-weights';

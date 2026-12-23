@@ -2,7 +2,7 @@ import type { IFigure } from './unit-bv-parity';
 
 /**
  * Ordered BV stage table and reconstruction primitives.
- * Consumes scripts/megameklab-conversion/java-reference/bv-stages.json directly
+ * Consumes scripts/java-reference/bv-stages.json directly
  * as the single owner of stage names, fields and operations (MegaMek 48fcb2f64
  * BVCalculator.java:161-168, 274-291, 1159-1183, 1252-1284).
  */
@@ -11,7 +11,7 @@ import {
   type CalculationUnit,
   type ICalculationStage,
 } from '../src/utils/validation/calculationAudit';
-import bvStages from './megameklab-conversion/java-reference/bv-stages.json';
+import bvStages from './java-reference/bv-stages.json';
 
 export type StageOperation = '+' | '-' | '*';
 export type StageField =

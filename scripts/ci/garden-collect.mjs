@@ -6,7 +6,7 @@ import {
   SOURCE_WORKFLOW_PATH,
 } from './garden-run-provenance.mjs';
 import { DAY_MS } from './garden-week.mjs';
-import { readZip } from './zip.mjs';
+import { readZip } from './zip.cjs';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 

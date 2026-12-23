@@ -8722,7 +8722,7 @@
         "src/services/pilot-mech-card",
         "src/services/assets",
         "src/types/printing",
-        "scripts/megameklab-conversion",
+        "scripts/unit-conversion",
         "config",
         "scripts/mm-data",
         ".github/workflows/release.yml",
@@ -9013,7 +9013,7 @@
         },
         {
           "at": "2026-09-23T01:58:06.000Z",
-          "path": "scripts/megameklab-conversion",
+          "path": "scripts/unit-conversion",
           "units": "U79",
           "by": "the ledger-author lane for the parent, not directed by the parent, under OD-repo-split-boundaries-in-place (2026-09-23); the R1.archives precedent (a dated node ownership amendment)",
           "why": "The converter that generates the battlemech catalog. No node owns it, a parent of it or a path under it.",
@@ -9606,7 +9606,7 @@
     {
       "id": "R6.catalog-reproduce", "wave": 6, "title": "U79 bounded catalog/data fidelity", "kind": "implementation", "state": "planned",
       "dependsOn": [],
-      "ownershipPaths": ["scripts/megameklab-conversion", "scripts/qc", "scripts/__tests__"],
+      "ownershipPaths": ["scripts/unit-conversion", "scripts/qc", "scripts/__tests__"],
       "acceptance": ["Deliver only U79 behavior and required proof; genuine exact-main PASS/closure before dependent admission."],
       "owner": "Root; OFF L1/L2 critical path",
       "maxFiles": 15, "maxNonGeneratedLines": 500, "taskKeys": [], "receipt": null
@@ -9646,7 +9646,7 @@
     {
       "id": "R6.df-mech-rules", "wave": 6, "title": "DF-MECH-RULES bounded catalog/data fidelity", "kind": "implementation", "state": "blocked",
       "dependsOn": ["R6.catalog-untrack"],
-      "ownershipPaths": ["scripts/megameklab-conversion", "scripts/__tests__"],
+      "ownershipPaths": ["scripts/unit-conversion", "scripts/__tests__"],
       "acceptance": ["Deliver only DF-MECH-RULES behavior and required proof; genuine exact-main PASS/closure before dependent admission."],
       "owner": "Root; OFF L1/L2 critical path",
       "maxFiles": 15, "maxNonGeneratedLines": 500, "taskKeys": [], "receipt": null
@@ -9654,7 +9654,7 @@
     {
       "id": "R6.df-mech-center-leg", "wave": 6, "title": "DF-MECH-CONFIG bounded catalog/data fidelity", "kind": "implementation", "state": "blocked",
       "dependsOn": ["R6.df-mech-rules"],
-      "ownershipPaths": ["scripts/megameklab-conversion", "scripts/__tests__"],
+      "ownershipPaths": ["scripts/unit-conversion", "scripts/__tests__"],
       "acceptance": ["Deliver only DF-MECH-CONFIG behavior and required proof; genuine exact-main PASS/closure before dependent admission."],
       "owner": "Root; OFF L1/L2 critical path",
       "maxFiles": 15, "maxNonGeneratedLines": 500, "taskKeys": [], "receipt": null
@@ -9663,7 +9663,7 @@
       "id": "R6.df-mech-metadata", "wave": 6, "title": "DF-MECH-META bounded catalog/data fidelity", "kind": "implementation", "state": "blocked",
       "dependsOn": ["R6.df-mech-center-leg"],
       "ownershipPaths": [
-        "scripts/megameklab-conversion",
+        "scripts/unit-conversion",
         "scripts/__tests__",
         "public/data/equipment/_schema/unit-schema.json",
         "src/types/contracts/generated/unit.zod.ts",
@@ -9684,7 +9684,7 @@
     {
       "id": "R6.df-blk-engine", "wave": 6, "title": "DF-BLK-ENGINE bounded catalog/data fidelity", "kind": "implementation", "state": "blocked",
       "dependsOn": ["R6.df-mech-metadata"],
-      "ownershipPaths": ["scripts/megameklab-conversion", "scripts/__tests__"],
+      "ownershipPaths": ["scripts/unit-conversion", "scripts/__tests__"],
       "acceptance": ["Deliver only DF-BLK-ENGINE behavior and required proof; genuine exact-main PASS/closure before dependent admission."],
       "owner": "Root; OFF L1/L2 critical path",
       "maxFiles": 15, "maxNonGeneratedLines": 500, "taskKeys": [], "receipt": null

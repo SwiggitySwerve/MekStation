@@ -9,7 +9,7 @@
  * Generated files are committed and never hand-edited. The companion
  * `--check` mode regenerates into a tmp directory and diffs against the
  * committed output, exiting non-zero on drift. The CI `schema-bridge`
- * job runs `--check` to gate Python writers and TS readers against the
+ * job runs `--check` to hold the generated readers to the
  * canonical JSON Schemas.
  *
  * In PR-A1 only the weapon shape is wired through the full pipeline

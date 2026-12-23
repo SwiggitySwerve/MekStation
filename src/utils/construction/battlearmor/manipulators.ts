@@ -177,6 +177,11 @@ const BA_MANIPULATOR_INTERNAL_NAMES: ReadonlyMap<string, string> = new Map(
   ),
 );
 
+/** The internal names alone, without the aliases that the lookup above also takes. */
+export const BA_MANIPULATOR_ITEM_NAMES: ReadonlySet<string> = new Set(
+  BA_MANIPULATOR_INTERNAL_NAMES.values(),
+);
+
 /**
  * The manipulator internal name in each arm of a BA squad, from its BLK
  * mount lines in load order; null where the arm has none.

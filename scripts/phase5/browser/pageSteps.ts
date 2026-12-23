@@ -48,6 +48,22 @@ type StageSummary =
   | { readonly status: 'refused'; readonly report: IReconciliationReport }
   | { readonly status: 'interrupted' };
 
+/** What the page bundle puts on `window[PAGE_GLOBAL]`, as far as these steps use it. */
+interface IPageSteps {
+  readonly handles: object;
+  readonly api: {
+    stageBrowserStores(snapshot: unknown, target: object): Promise<StageResult>;
+    reconcileBrowserStores(
+      snapshot: unknown,
+      handles: object,
+      databaseNames: Readonly<Record<string, string>>,
+    ): Promise<IReconciliationReport>;
+    countSnapshotRecords(
+      snapshot: unknown,
+    ): IReconciliationReport['expectedCounts'];
+  };
+}
+
 export function stageInPage(
   page: Page,
   text: string,
@@ -55,7 +71,9 @@ export function stageInPage(
 ): Promise<StageSummary> {
   const input: IStepInput = { global: PAGE_GLOBAL, text, databaseNames };
   return page.evaluate(async ({ global, text, databaseNames }) => {
-    const { api, handles } = (window as unknown as Record<string, any>)[global];
+    const { api, handles } = (window as unknown as Record<string, IPageSteps>)[
+      global
+    ];
     const snapshot = JSON.parse(text);
     const result: StageResult = await api.stageBrowserStores(snapshot, {
       ...handles,
@@ -87,7 +105,9 @@ export function reconcileInPage(
 ): Promise<IReconciliationReport> {
   const input: IStepInput = { global: PAGE_GLOBAL, text, databaseNames };
   return page.evaluate(async ({ global, text, databaseNames }) => {
-    const { api, handles } = (window as unknown as Record<string, any>)[global];
+    const { api, handles } = (window as unknown as Record<string, IPageSteps>)[
+      global
+    ];
     return api.reconcileBrowserStores(JSON.parse(text), handles, databaseNames);
   }, input) as Promise<IReconciliationReport>;
 }

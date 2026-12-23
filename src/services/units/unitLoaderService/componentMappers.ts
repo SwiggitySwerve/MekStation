@@ -365,7 +365,7 @@ export function sidedArmorTechBase(
  * A mek's engine side. Precedence: an engine token that names a side wins
  * (`mapEngineType`: CLAN_XL is Clan; XL takes the unit side, Inner Sphere on a
  * Mixed mek, where the converter writes XL only for an Inner Sphere engine
- * line, `test_mixed_tech_sides.py`); then the stated component side; then a
+ * line, `battlemech.test.ts`); then the stated component side; then a
  * pure mek's tech base. A Mixed mek that states neither is unknown and this
  * returns `undefined`. Today its only caller, `deriveComponentTechBases`, falls
  * back to the binary editor default (Inner Sphere); C1's Stage A BV consumer is

@@ -64,7 +64,7 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   isbaheavyrecoillessrifle: 'baheavy-recoilless-rifle',
   'isheavy recoilless rifle': 'baheavy-recoilless-rifle',
   'isbaheavy recoilless rifle': 'baheavy-recoilless-rifle',
-  // Converter slugs (enum_mappings.py:366) for ISRifle{Light,Medium,Heavy}.java
+  // Converter slugs for ISRifle{Light,Medium,Heavy}.java
   // "Rifle (Cannon, ...)", 48fcb2f64.
   'light-rifle': 'rifle-cannon-light',
   'medium-rifle': 'rifle-cannon-medium',

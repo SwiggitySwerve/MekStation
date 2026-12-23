@@ -2427,7 +2427,6 @@
   "src/utils/construction/vehicle/__tests__/vehicleEquipmentValidation.pinned.test.ts",
   "src/utils/construction/vehicle/__tests__/vehicleValidation.availability.test.ts",
   "src/utils/construction/vehicle/__tests__/vtolStructureMass.pinned.test.ts",
-  "src/utils/construction/vehicle/__tests__/weightClass.parity.test.ts",
   "src/utils/construction/vehicle/__tests__/weightClass.test.ts",
   "src/utils/construction/vehicle/__tests__/weightComposition.test.ts",
   "src/utils/effects/__tests__/heatVisualMap.test.ts",

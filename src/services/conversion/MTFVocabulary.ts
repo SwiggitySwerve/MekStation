@@ -14,8 +14,8 @@ import {
  * Sources: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
  * Engine.java:317-346; MtfFile.java:387-466,867-905.
  * Gyro, cockpit, heat sink and rules level names live in
- * src/types/formats/mtf-component-vocabulary.json, which the Python converter
- * also loads (see MTF_COMPONENT_VOCABULARY.md).
+ * src/types/formats/mtf-component-vocabulary.json, which the catalog
+ * converter also loads (see MTF_COMPONENT_VOCABULARY.md).
  */
 const ENGINE_NAMES = [
   ['standard', 'FUSION', 'Fusion Engine'],

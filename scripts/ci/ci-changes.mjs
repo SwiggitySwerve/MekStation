@@ -40,6 +40,7 @@ import {
   changedUnitFiles,
   refsForFiles,
 } from '../playwright/unit-spec-refs.mjs';
+import { importClosure, resolveBase, toRel } from './import-closure.cjs';
 import {
   isGalleryPartFile,
   modelTestFiles,
@@ -117,7 +118,7 @@ const PACKAGING = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
-  /^scripts\/ci\/(budget-(artifacts|census|config)|zip)\.mjs$/,
+  /^scripts\/ci\/(budget-(artifacts|census|config)\.mjs|zip\.cjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];
@@ -189,7 +190,7 @@ export const CLOSURE_GATES = {
     },
     data: [
       /^public\/data\//,
-      /^scripts\/megameklab-conversion\//,
+      /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
       /^scripts\/validate-bv-[^/]*\.ts$/,
       /^config\/jest\//,
@@ -274,25 +275,6 @@ export const CLOSURE_GATES = {
   },
 };
 
-const RESOLVE_SUFFIXES = [
-  '',
-  '.ts',
-  '.tsx',
-  '.js',
-  '.jsx',
-  '.mjs',
-  '.cjs',
-  '.json',
-  '/index.ts',
-  '/index.tsx',
-  '/index.js',
-  '/index.jsx',
-  '/index.mjs',
-];
-
-const IMPORT_RE =
-  /(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|require\(\s*['"]([^'"]+)['"]\s*\)|jest\.(?:mock|requireActual)\(\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]/gm;
-
 function jestSuites(root) {
   return createRequire(import.meta.url)(
     path.join(root, 'config', 'jest', 'corpus-suites.js'),
@@ -327,70 +309,6 @@ function srcPathLiterals(root, files) {
     }
   }
   return [...found];
-}
-
-function toRel(root, abs) {
-  return path.relative(root, abs).split(path.sep).join('/');
-}
-
-/** Every file an import base could name, in resolution order. */
-function importCandidates(base) {
-  // The last two: a '.js' specifier that names a TypeScript source.
-  const stripped = base.replace(/\.(c|m)?js$/, '');
-  return [
-    ...RESOLVE_SUFFIXES.map((suffix) => base + suffix),
-    stripped + '.ts',
-    stripped + '.tsx',
-  ];
-}
-
-function resolveBase(root, base) {
-  return (
-    importCandidates(base).find(
-      (candidate) =>
-        fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
-    ) ?? null
-  );
-}
-
-function importBase(fromFile, root, specifier) {
-  if (specifier.startsWith('@/')) {
-    return path.join(root, 'src', specifier.slice(2));
-  }
-  if (specifier.startsWith('.')) {
-    return path.resolve(path.dirname(fromFile), specifier);
-  }
-  return null; // a package: covered by the package-lock.json global rule
-}
-
-/**
- * Repo-relative paths of every local file the entries import, transitively.
- * A local import that resolves to nothing (its file deleted in this change)
- * contributes every path it could have named, so the deletion still counts.
- */
-export function importClosure(root, entries) {
-  const seen = new Set();
-  const missing = new Set();
-  const stack = entries.map((entry) => path.resolve(root, entry));
-  while (stack.length > 0) {
-    const file = stack.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
-    if (!/\.(ts|tsx|js|jsx|mjs|cjs|mdx)$/.test(file)) continue;
-    const text = fs.readFileSync(file, 'utf8');
-    for (const m of text.matchAll(IMPORT_RE)) {
-      const specifier = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
-      const base = importBase(file, root, specifier);
-      if (!base) continue;
-      const resolved = resolveBase(root, base);
-      if (!resolved) {
-        for (const candidate of importCandidates(base)) missing.add(candidate);
-        continue;
-      }
-      if (!seen.has(resolved)) stack.push(resolved);
-    }
-  }
-  return new Set([...seen, ...missing].map((file) => toRel(root, file)));
 }
 
 // One process decides once, but the tests call decide() many times.

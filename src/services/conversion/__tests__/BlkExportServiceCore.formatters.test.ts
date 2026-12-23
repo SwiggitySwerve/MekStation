@@ -630,7 +630,7 @@ describe('BLK XL construction context', () => {
   });
 });
 
-/** The loader table is shared with the Python converter (BLK_ENGINE_SIDE). */
+/** The loader table is shared with the catalog converter. */
 describe('BLK untagged engine side by loader', () => {
   const loaders: Record<string, string> = vocabulary.blkEngineSide.loaders;
 
