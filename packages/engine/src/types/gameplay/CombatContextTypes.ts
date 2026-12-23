@@ -153,6 +153,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly hasIndustrialStructure?: boolean;
   /** Arm damage by weapon id, for the weapons in a damaged arm. */
   readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
+  /** What a shield on the arm adds, by weapon id. */
+  readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
   readonly isSpotting?: boolean;

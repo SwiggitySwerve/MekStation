@@ -18,6 +18,7 @@ import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { unitSensorHits } from '../sensorDamage';
+import { shieldToHitByWeapon } from '../shields';
 import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   deriveVehicleToHitContext,
@@ -119,6 +120,7 @@ export function buildWeaponAttackAttackerToHitState(
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
     armDamageByWeapon: armDamageByWeapon(unit, weapon),
+    shieldToHitByWeapon: shieldToHitByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
       hasRepresentedTripleCoreProcessorAimedShotCapability(

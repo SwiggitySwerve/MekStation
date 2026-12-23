@@ -163,6 +163,19 @@ export function calculateActuatorDamageModifier(
   };
 }
 
+/** A shield on the firing arm (ComputeAttackerToHitMods.java:304-307). */
+export function calculateShieldModifier(
+  value: number | undefined,
+): IToHitModifierDetail | null {
+  if (!value) return null;
+  return {
+    name: 'Shield',
+    value,
+    source: 'equipment',
+    description: `Shield on the firing arm: +${value}`,
+  };
+}
+
 /** ComputeAeroAttackerToHitMods.java:293-295. */
 export function calculateOutOfControlModifier(
   outOfControl: boolean | undefined,

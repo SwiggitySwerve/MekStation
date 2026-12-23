@@ -11,6 +11,7 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
+import { withShields } from '../shields';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -435,7 +436,7 @@ export function resolveRuntimeMovementCapability(
       unit,
       withArmedBoosters(
         unit,
-        withActiveTSM(unit, withPartialWing(unit, adjusted)),
+        withActiveTSM(unit, withShields(unit, withPartialWing(unit, adjusted))),
       ),
     ),
   );

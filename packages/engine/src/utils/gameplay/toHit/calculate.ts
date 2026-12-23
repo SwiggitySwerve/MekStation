@@ -36,6 +36,7 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
   calculateSpottingAttackerModifier,
@@ -333,6 +334,12 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateActuatorDamageModifier(
       weaponId ? attacker.armDamageByWeapon?.[weaponId] : undefined,
+    ),
+  );
+  appendModifier(
+    modifiers,
+    calculateShieldModifier(
+      weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
   );
   appendModifier(
