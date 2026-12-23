@@ -63,7 +63,7 @@ absent. See `ComputeTargetToHitMods.java:313–319`, `SmallCraft.java:157–160`
 and `Dropship.java:149–152`. Space combat is outside this calculation.
 The occupied sight and minimum range checks both use the flight lifecycle.
 Altitude tiers for attacks from the ground remain the local
-[deployment rule](../../../openspec/specs/aerospace-deployment/spec.md).
+[deployment rule](../../../../../openspec/specs/aerospace-deployment/spec.md).
 
 The [crew injury calculation](toHit/damageModifiers.ts) uses the actual
 pilot hits for ordinary aerospace units and a single point for an injured

@@ -55,9 +55,9 @@ library.
    through `deriveServerAdaptedUnits`. A unit that cannot be rehydrated
    gives `missing-units`.
 7. After validating the environmental conditions, the verifier calls
-   [`InteractiveSession.fromLocalSessionWithUnits`](../../../../engine/InteractiveSession.ts)
+   [`InteractiveSession.fromLocalSessionWithUnits`](../../../../../../engine/src/engine/InteractiveSession.ts)
    with the resolved units and an empty terminal publication reader.
-   [Local random evidence](../../../../engine/RULES.md) must prove complete
+   [Local random evidence](../../../../../../engine/src/engine/RULES.md) must prove complete
    batches, consistent dice and the position of the AI decision stream.
    Missing or inconsistent evidence gives `unresolved-provenance`.
 8. The recovered event count and last sequence must match the copied head.
@@ -82,5 +82,5 @@ their hashes are unchanged.
   installed catalog and the copy's assigned records before calling the
   same local continuation owner.
 - The copy verifier does not issue another command. Separate [continuation
-  tests](../../../../engine/__tests__/InteractiveSession.localRandomResume.test.ts)
+  tests](../../../../../../engine/src/engine/__tests__/InteractiveSession.localRandomResume.test.ts)
   compare the next actions with uninterrupted play.
