@@ -99,7 +99,10 @@ function OverviewContent({
 
         <CrewCard readOnly={readOnly} className="min-w-0 @4xl:col-span-2" />
 
-        <DesignQuirksCard className="min-w-0 @4xl:col-span-2" />
+        <DesignQuirksCard
+          readOnly={readOnly}
+          className="min-w-0 @4xl:col-span-2"
+        />
 
         {readOnly && (
           <div className={`${cs.panel.notice} @4xl:col-span-2`}>

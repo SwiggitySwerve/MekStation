@@ -22,6 +22,7 @@ import {
 } from '@/unit-editor/unitSaveStateAdapters';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
+import { withDesignQuirks } from '@/utils/serialization/designQuirks';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
 
@@ -300,7 +301,7 @@ export class UnitLoaderService {
     const sourceOnlyKeys = new Set(
       sourceOnlySlots.map(({ location, slot }) => `${location}\0${slot}`),
     );
-    return {
+    const loaded = {
       ...createUnitSession(
         {
           ...configuration,
@@ -328,6 +329,7 @@ export class UnitLoaderService {
       ...(originalBuildYear !== undefined ? { originalBuildYear } : {}),
       ...(failedEquipment.length > 0 ? { failedEquipment } : {}),
     };
+    return withDesignQuirks(loaded, serialized);
   }
 }
 

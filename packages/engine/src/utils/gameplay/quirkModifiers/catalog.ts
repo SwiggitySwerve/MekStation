@@ -194,7 +194,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Good Reputation (1)',
     category: 'campaign',
     pipelines: ['campaign'],
-    combatEffect: 'Sells for 1.1 times the price in a campaign',
+    combatEffect: 'Costs 10% more to buy and sells for 10% more in a campaign',
     isPositive: true,
   },
   good_rep_2: {
@@ -202,7 +202,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Good Reputation (2)',
     category: 'campaign',
     pipelines: ['campaign'],
-    combatEffect: 'Sells for 1.25 times the price in a campaign',
+    combatEffect: 'Costs 25% more to buy and sells for 25% more in a campaign',
     isPositive: true,
   },
   ...Object.fromEntries(

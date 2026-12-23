@@ -26,6 +26,12 @@ import {
   type ArmActuatorPart,
   type ArmLocation,
 } from '@/utils/construction/armActuators';
+import {
+  addUnitQuirk,
+  addWeaponQuirk,
+  removeUnitQuirk,
+  removeWeaponQuirk,
+} from '@/utils/serialization/designQuirks';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
@@ -66,6 +72,10 @@ export interface UnitStructureActions extends IdentityActions, ChassisActions {
   setGyroType: (type: GyroType) => void;
   setInternalStructureType: (type: InternalStructureType) => void;
   setCockpitType: (type: CockpitType) => void;
+  addQuirk: (catalogId: string) => void;
+  removeQuirk: (index: number) => void;
+  addWeaponQuirk: (instanceId: string, catalogId: string) => void;
+  removeWeaponQuirk: (owner: string, index: number) => void;
   setArmActuator: (
     location: ArmLocation,
     part: ArmActuatorPart,
@@ -205,6 +215,20 @@ export function createStructureSlice(
           cockpitType: type,
         }),
       ),
+
+    addQuirk: (catalogId) =>
+      set((state) => modifiedPatch(addUnitQuirk(state, catalogId))),
+
+    removeQuirk: (index) =>
+      set((state) => modifiedPatch(removeUnitQuirk(state, index))),
+
+    addWeaponQuirk: (instanceId, catalogId) =>
+      set((state) =>
+        modifiedPatch(addWeaponQuirk(state, instanceId, catalogId)),
+      ),
+
+    removeWeaponQuirk: (owner, index) =>
+      set((state) => modifiedPatch(removeWeaponQuirk(state, owner, index))),
 
     setArmActuator: (location, part, installed) =>
       set((state) => {

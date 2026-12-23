@@ -1,6 +1,6 @@
 # Quirk presentation
 
-`UnitQuirkSummary` owns the read-only quirk card. The unit detail pages, the
+`UnitQuirkSummary` owns the quirk card. The unit detail pages, the
 customizer and the battle record sheet use it. `quirkPresentation.ts` turns ids
 and weapon keys into words.
 
@@ -15,3 +15,7 @@ as it stands; never match it to a mount by name.
 The battle record sheet passes the unit's state, so a battle played without
 quirks shows none. The saved-detail parser omits a malformed `weaponQuirks` map
 without changing saved data.
+
+The customizer's `DesignQuirksCard` passes remove handlers and its add controls
+to the same card. `utils/serialization/designQuirkRules.ts` owns what is offered and `designQuirks.ts` what is
+edited and saved. Only BattleMechs can edit quirks.

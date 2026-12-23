@@ -153,6 +153,10 @@ export function createEmptySelectionMemory(): ISelectionMemory {
  */
 export interface UnitState {
   readonly bvContext?: IMechBVContext;
+  /** Design quirk ids as a unit file holds them. */
+  quirks?: readonly string[];
+  /** Weapon quirks of an older save that names no slot, by weapon name. */
+  namedWeaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Loader-owned loss notice; excluded from design, replay and edit fingerprints. */
   readonly unrecoveredCriticalSlots?: readonly IUnrecoveredCriticalSlot[];
   /** Loader-owned source equipment names that failed identity resolution (MtfFile.java:1193,1239; Entity.java:710). */
@@ -370,6 +374,10 @@ export interface UnitActions {
   setGyroType: (type: GyroType) => void;
   setInternalStructureType: (type: InternalStructureType) => void;
   setCockpitType: (type: CockpitType) => void;
+  addQuirk: (catalogId: string) => void;
+  removeQuirk: (index: number) => void;
+  addWeaponQuirk: (instanceId: string, catalogId: string) => void;
+  removeWeaponQuirk: (owner: string, index: number) => void;
   setArmActuator: (
     location: ArmLocation,
     part: ArmActuatorPart,
