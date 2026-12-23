@@ -9,6 +9,11 @@ import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
+import {
+  blueShieldActive,
+  holdsCharge,
+  ppcHitDamage,
+} from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
@@ -123,6 +128,7 @@ export function projectAIUnit(
     ...(unit.iNarcPods?.length
       ? { iNarcHomingTeams: iNarcHomingTeams(unit) }
       : {}),
+    ...(blueShieldActive(unit) ? { blueShieldActive: true } : {}),
     side: unit.side,
     ammoState: unit.ammoState,
     heatDissipation: heatDissipationForAI(unit),
@@ -135,8 +141,14 @@ export function projectAIUnit(
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
           // It does no damage, and the computer does not plan around a mark.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
+          .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
           .map((weapon) =>
-            workingMachineGunArray(weapon, locatedWeapons, unit),
+            holdsCharge(unit.ppcCapacitors?.[weapon.id])
+              ? {
+                  ...weapon,
+                  damage: ppcHitDamage(weapon.damage, weapon.name, true),
+                }
+              : weapon,
           ),
       ),
     ),

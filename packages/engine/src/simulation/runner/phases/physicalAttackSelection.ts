@@ -215,14 +215,14 @@ function botPhysicalAttackSelection(options: {
         ({ attackType }) => attackType,
       ),
       ...(toHitFor && {
-        toHitFor: (targetId, { attackType, limb }) => {
+        toHitFor: (targetId, { attackType, limb, twoHandedZweihander }) => {
           const target = options.enemies.find(({ id }) => id === targetId);
           if (!target) return null;
           return toHitFor({
             attackType,
             target,
             declaredLimb: limb,
-            declaredTwoHandedZweihander: false,
+            declaredTwoHandedZweihander: twoHandedZweihander === true,
             componentDamage,
             weaponUsage,
             movement,
