@@ -202,7 +202,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(107);
+    expect(found).toHaveLength(108);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });

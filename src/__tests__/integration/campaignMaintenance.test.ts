@@ -101,8 +101,13 @@ describe('regular maintenance', () => {
       expect(
         campaignStore()
           .getState()
-          .activityLog.filter(({ message }) =>
-            /^Maintenance (raised|lowered) the quality of unit-1/.test(message),
+          // The log also holds what earlier campaigns of this file reported.
+          .activityLog.filter(
+            ({ campaignId, message }) =>
+              campaignId === live().id &&
+              /^Maintenance (raised|lowered) the quality of unit-1/.test(
+                message,
+              ),
           ),
       ).toHaveLength(changes);
       quality = now;
