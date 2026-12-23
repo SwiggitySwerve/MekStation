@@ -63,7 +63,7 @@ export function participationIsFresh(
   rosterUnits: Readonly<Record<string, ICampaignRosterUnit>>,
 ): boolean {
   if (record.choice !== 'deploy') return true;
-  return record.force.unitIds.every((unitId) =>
+  return (record.force?.unitIds ?? []).every((unitId) =>
     unitIsDeployable(unitId, rosterUnits),
   );
 }

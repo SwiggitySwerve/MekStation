@@ -2,13 +2,9 @@ import type {
   CoopMissionLaunchReceipt,
   CoopMissionLaunchOperation,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-import {
-  getCoopMatchId,
-  getCoopRuntimeSessionByMatch,
-} from '@/lib/campaign/coop/coopRuntimeSession';
+import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -26,10 +22,10 @@ import {
 export function coopDestination(
   campaignId: string,
   missionId: string,
-  choice: CoopParticipationChoice,
+  showsBattle: boolean,
   receipt: Pick<CoopMissionLaunchReceipt, 'encounterId'>,
 ): string {
-  if (choice === 'command-hq') return `/gameplay/campaigns/${campaignId}`;
+  if (!showsBattle) return `/gameplay/campaigns/${campaignId}`;
   if (!receipt.encounterId)
     throw new Error('The host has not recorded this mission yet.');
   return campaignEncounterHref({
@@ -81,7 +77,7 @@ export async function joinRecordedCoopMission(
           )
         : null;
     const navigated = await router.push(
-      coopDestination(campaign.id, missionKey, localChoice, {
+      coopDestination(campaign.id, missionKey, localChoice === 'deploy', {
         encounterId: encounterId ?? undefined,
       }),
     );
@@ -95,48 +91,20 @@ export async function joinRecordedCoopMission(
 export async function prepareCoopMission(
   input: ICoopLaunchMissionInput,
 ): Promise<CoopMissionLaunchOperation> {
-  const {
-    campaign,
-    missionKey,
-    matchId,
-    store,
-    localForce,
-    localChoice,
-    localPlayerId,
-    otherRecord,
-  } = input;
+  const { campaign, missionKey, matchId, store, contributions } = input;
   const { launchCoopMission, prepareCoopMissionLaunch } =
     await import('@/lib/campaign/coop/launchCoopMission');
   useCampaignPersistenceStore.getState().clearLaunchConflict();
-  const runtime = getCoopRuntimeSessionByMatch(matchId);
+  // The browser's co-op session knows no design references; the roster does.
+  const roster = useCampaignRosterStore.getState();
   return prepareCoopMissionLaunch({
     campaign,
     missionKey,
     matchId,
     encounter: buildLaunchEncounter(campaign, missionKey, input.battleKey),
-    contributions: [
-      {
-        playerId: localPlayerId,
-        role: campaign.coopSession.mode,
-        force: localForce,
-        choice: localChoice,
-      },
-      otherRecord,
-    ].map((entry) => ({
-      playerId: entry.playerId,
-      role: entry.role,
-      force: entry.force,
-      participation: entry.choice,
-    })),
-    selectedUnits: Object.values(
-      runtime?.host.getState().rosterUnits ?? {},
-    ).map((unit) => ({
-      unitId: unit.unitId,
-      unitName: unit.designation,
-      unitRef: unit.unitRef,
-      unitSource: unit.unitSource,
-    })),
-    roster: useCampaignRosterStore.getState(),
+    contributions,
+    selectedUnits: roster.units,
+    roster,
     launch: launchCoopMission,
     beforeLaunch: () => {
       if (store.getState().dayAdvanceInFlight)

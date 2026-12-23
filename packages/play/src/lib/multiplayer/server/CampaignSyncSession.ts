@@ -850,6 +850,11 @@ export class CampaignSyncSession {
    * A removed member's connection goes quiet and is refused by name on
    * its next authenticated frame.
    */
+  /** Whether this participant has a live view of the session right now. */
+  isParticipantAttached = (participantId: string): boolean =>
+    this.liveByParticipant.has(participantId) ||
+    this.applicationViews.has(participantId);
+
   applyCommittedParticipantRemoval = (
     event: ICampaignEvent<'ParticipantRemoved'>,
   ): void => {
@@ -933,6 +938,29 @@ export class CampaignSyncSession {
       requiredRevision,
       behind,
     };
+  };
+
+  /**
+   * The participants who have applied everything, for a caller outside
+   * the socket: the GM, whose own commands are never waited for, and every
+   * retained participant at the head, after the same wait for
+   * acknowledgements in flight.
+   */
+  convergedParticipants = async (): Promise<ReadonlySet<string>> => {
+    const gate = await this.evaluateProgression(
+      this.evaluateScenarioLaunch,
+      (verdict) =>
+        verdict.ok ? null : verdict.behind.map((row) => row.participantId),
+      false,
+    );
+    const converged = new Set([
+      this.host.getHostPlayerId(),
+      ...Array.from(this.retained.keys()),
+    ]);
+    if (!gate.ok) {
+      for (const row of gate.behind) converged.delete(row.participantId);
+    }
+    return converged;
   };
 
   /**

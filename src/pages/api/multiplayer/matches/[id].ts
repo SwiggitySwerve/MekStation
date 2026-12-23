@@ -22,6 +22,7 @@ import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import {
   noPerViewerRevealProjection,
@@ -29,6 +30,7 @@ import {
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
+  isMatchNotFound,
   MatchNotFoundError,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -44,6 +46,8 @@ import {
 interface IGetMatchResponse {
   meta: IMatchMeta;
   outcome?: ICombatOutcome;
+  /** Whether the campaign record already counts the outcome. */
+  onCampaign?: boolean;
 }
 
 interface IDeleteMatchResponse {
@@ -114,10 +118,14 @@ async function handler(
         meta.hostPlayerId === auth.playerId
           ? await readCoopMissionOutcome(store, meta)
           : undefined;
-      res.status(200).json({ meta, ...(outcome ? { outcome } : {}) });
+      const onCampaign = outcome && (await settleCoopMission(store, meta));
+      res.status(200).json({
+        meta,
+        ...(outcome ? { outcome, onCampaign } : {}),
+      });
       return;
     } catch (e) {
-      if (e instanceof MatchNotFoundError) {
+      if (isMatchNotFound(e)) {
         res.status(404).json({ error: e.message });
         return;
       }
@@ -138,7 +146,7 @@ async function handler(
     try {
       meta = await store.getMatchMeta(id);
     } catch (e) {
-      if (e instanceof MatchNotFoundError) {
+      if (isMatchNotFound(e)) {
         res.status(404).json({ error: e.message });
         return;
       }

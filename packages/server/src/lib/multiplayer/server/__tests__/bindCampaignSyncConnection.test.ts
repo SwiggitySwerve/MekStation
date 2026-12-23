@@ -83,8 +83,18 @@ async function makeRegistry(
           unitRef: 'guest-mech',
           unitSource: 'canonical' as const,
         },
+        'unit-host': {
+          unitId: 'unit-host',
+          designation: 'Host Mech',
+          status: 'operational' as const,
+          unitRef: 'host-mech',
+          unitSource: 'canonical' as const,
+        },
       },
-      forceUnits: { 'force-guest': ['unit-guest'] },
+      forceUnits: {
+        'force-guest': ['unit-guest'],
+        'force-host': ['unit-host'],
+      },
     },
   });
   return registry;
@@ -515,6 +525,40 @@ describe('bindCampaignSyncConnection', () => {
     expect(socket.sent).not.toContainEqual(
       expect.objectContaining({ kind: 'CampaignSnapshot' }),
     );
+  });
+
+  it('takes a pick sent right behind the join that seats its player', async () => {
+    const registry = await makeRegistry();
+    const socket = new MockWireSocket();
+    await bindCampaignSyncConnection({
+      socket,
+      registry,
+      matchId: 'match-campaign',
+      verifiedPlayerId: 'pid_guest',
+      logger: quietLogger,
+      replicaStore: null,
+      membership: fakeMembership({ active: ['pid_guest'] }),
+    });
+    socket.inbound({
+      kind: 'CampaignJoin',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      role: 'guest',
+      roomCode: 'ABC234',
+    });
+    participate(socket, {
+      missionId: 'mission-alpha',
+      forceId: 'force-guest',
+      choice: 'deploy',
+    });
+    await flushAsyncHandlers();
+    expect(sawError(socket, 'AUTH_REJECTED')).toBe(false);
+    expect(
+      registry.get('match-campaign')?.getParticipationRecords('mission-alpha'),
+    ).toMatchObject([
+      { playerId: 'pid_guest', choice: 'deploy', force: { id: 'force-guest' } },
+    ]);
   });
 
   it('admits a returning member whose room code is now wrong', async () => {
@@ -1837,78 +1881,116 @@ describe('bindCampaignSyncConnection', () => {
     );
   });
 
-  it('honours durable force ownership from a previous process', async () => {
-    // The in-memory rule only knows about claims made THIS session. On
-    // the far side of a restart those records are gone and the force is
-    // free for the taking, so the durable holder is the only thing that
-    // can still say no.
+  it('lets players change their force and the game master set it', async () => {
+    const hostSocket = new MockWireSocket();
     const guestSocket = new MockWireSocket();
     const registry = await makeRegistry();
-    const asked: unknown[] = [];
-    const forceClaims = {
-      // Stands in for two different worlds rather than two forces: the
-      // first ask finds the force durably held by someone else, the
-      // second finds it free. Using one force id keeps the shared
-      // fixture untouched.
-      claim: (input: { forceId: string }) => {
-        asked.push(input);
-        return asked.length === 1
-          ? ({ kind: 'held-by-other' } as const)
-          : ({ kind: 'claimed' } as const);
-      },
+    for (const [socket, playerId, role] of [
+      [hostSocket, 'pid_host', 'host'],
+      [guestSocket, 'pid_guest', 'guest'],
+    ] as const) {
+      await bindCampaignSyncConnection({
+        socket,
+        registry,
+        matchId: 'match-campaign',
+        verifiedPlayerId: playerId,
+        logger: quietLogger,
+        replicaStore: null,
+      });
+      socket.inbound({
+        kind: 'CampaignJoin',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId,
+        role,
+        roomCode: 'ABC234',
+      });
+    }
+    await flushAsyncHandlers();
+    const picks = () =>
+      Object.fromEntries(
+        (
+          registry
+            .get('match-campaign')
+            ?.getParticipationRecords('mission-alpha') ?? []
+        ).map((record) => [record.playerId, record.force?.id ?? 'hq']),
+      );
+    const send = async (
+      socket: MockWireSocket,
+      playerId: string,
+      forceId: string | undefined,
+      extra: Record<string, unknown> = {},
+    ) => {
+      socket.inbound({
+        kind: 'CampaignParticipation',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId,
+        ...extra,
+        participation: {
+          missionId: 'mission-alpha',
+          choice: forceId ? 'deploy' : 'command-hq',
+          ...(forceId ? { forceId } : {}),
+        },
+      });
+      await flushAsyncHandlers();
     };
 
-    await bindCampaignSyncConnection({
-      socket: guestSocket,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: 'pid_guest',
-      logger: quietLogger,
-      replicaStore: null,
-      forceClaims,
-    });
-    guestSocket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: 'pid_guest',
-      role: 'guest',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-    const records = () =>
-      registry
-        .get('match-campaign')
-        ?.getParticipationRecords('mission-alpha') ?? [];
+    await send(hostSocket, 'pid_host', 'force-host');
+    await send(guestSocket, 'pid_guest', undefined);
+    expect(picks()).toEqual({ pid_host: 'force-host', pid_guest: 'hq' });
 
-    guestSocket.sent.length = 0;
-    participate(guestSocket, {
-      missionId: 'mission-alpha',
-      forceId: 'force-guest',
-      choice: 'deploy',
-    });
-    await flushAsyncHandlers();
-
-    expect(asked).toHaveLength(1);
+    // A change of mind is recorded; another player's force is not theirs.
+    await send(guestSocket, 'pid_guest', 'force-guest');
+    await send(guestSocket, 'pid_guest', 'force-host');
     expect(sawError(guestSocket, 'INVALID_INTENT', 'foreign-force')).toBe(true);
-    // Refused means not published: a broadcast would tell the GM this
-    // player is deploying a force they were just denied.
-    expect(records()).toHaveLength(0);
-
-    // Control: a force nobody durably holds still goes through, so the
-    // port cannot be refusing everything.
-    guestSocket.sent.length = 0;
-    participate(guestSocket, {
-      missionId: 'mission-alpha',
-      forceId: 'force-guest',
-      choice: 'deploy',
+    await send(guestSocket, 'pid_guest', undefined, {
+      forPlayerId: 'pid_host',
     });
-    await flushAsyncHandlers();
+    expect(sawError(guestSocket, 'INVALID_INTENT', 'host-only')).toBe(true);
+    expect(picks()).toEqual({
+      pid_host: 'force-host',
+      pid_guest: 'force-guest',
+    });
 
-    expect(sawError(guestSocket, 'INVALID_INTENT', 'foreign-force')).toBe(
-      false,
+    // The game master gives the guest the host's force: they swap.
+    hostSocket.sent.length = 0;
+    guestSocket.sent.length = 0;
+    await send(hostSocket, 'pid_host', 'force-host', {
+      forPlayerId: 'pid_guest',
+    });
+    expect(picks()).toEqual({
+      pid_host: 'force-guest',
+      pid_guest: 'force-host',
+    });
+    for (const socket of [hostSocket, guestSocket])
+      expect(
+        socket.sent.filter(
+          (frame) =>
+            (frame as { kind?: string }).kind === 'CampaignParticipation',
+        ),
+      ).toHaveLength(2);
+
+    // Opening the page again keeps what stands and hears it.
+    guestSocket.sent.length = 0;
+    await send(guestSocket, 'pid_guest', undefined, { asDefault: true });
+    expect(guestSocket.sent).toContainEqual(
+      expect.objectContaining({
+        kind: 'CampaignParticipation',
+        playerId: 'pid_guest',
+        participation: expect.objectContaining({ forceId: 'force-host' }),
+      }),
     );
-    expect(records()).toHaveLength(1);
+    expect(picks()).toMatchObject({ pid_guest: 'force-host' });
+
+    // Removing a player frees their force for the others.
+    await registry.get('match-campaign')?.host.applyHostIntent({
+      kind: 'RemoveParticipant',
+      campaignId: registry.get('match-campaign')?.campaignId ?? '',
+      intentId: 'remove-guest',
+      payload: { participantId: 'pid_guest' },
+    });
+    expect(picks()).toEqual({ pid_host: 'force-guest' });
   });
 
   it('broadcasts participation choices and records them in the registry', async () => {

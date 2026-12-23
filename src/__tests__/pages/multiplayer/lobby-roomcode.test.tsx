@@ -26,6 +26,7 @@ import {
   BattleViewportContext,
   type IBattleViewportController,
 } from '@/components/common/BattleViewport';
+import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
@@ -67,6 +68,7 @@ jest.mock('next/router', () => ({
 // swap the lobby status before render.
 let mockSession: IUseMultiplayerSessionResult;
 jest.mock('@/hooks/useMultiplayerSession', () => ({
+  ...jest.requireActual('@/hooks/useMultiplayerSession'),
   useMultiplayerSession: () => mockSession,
 }));
 
@@ -973,6 +975,74 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     expect(alert).toBeDefined();
     expect(screen.getByTestId('multiplayer-lobby-page')).toContainElement(
       alert ?? null,
+    );
+  });
+});
+
+describe('Multiplayer lobby page — a dropped player during a battle', () => {
+  beforeEach(() => {
+    mockFetch();
+    window.sessionStorage.clear();
+  });
+
+  function paused(hostPlayerId: string): IUseMultiplayerSessionResult {
+    const active = baseSession('active');
+    return {
+      ...active,
+      status: 'paused',
+      lobbyState: { ...lobbyState('active'), hostPlayerId },
+      pausedInfo: {
+        reason: 'peer-pending',
+        pendingSlots: ['bravo-1'],
+        graceRemainingMs: 30_000,
+        pendingExpiresAtMs: null,
+      },
+    };
+  }
+
+  it('lets the host give the seat to the computer', async () => {
+    mockSession = paused(PLAYER_ID);
+    render(<LobbyPage />);
+    await unlockVault();
+
+    const overlay = await screen.findByTestId('match-pause-overlay');
+    fireEvent.click(
+      within(overlay).getByRole('button', {
+        name: 'Let The Computer Play For Guest',
+      }),
+    );
+
+    expect(mockSession.sendIntent).toHaveBeenCalledWith({
+      kind: 'MarkSeatAi',
+      slotId: 'bravo-1',
+    });
+  });
+
+  it('does not offer it to a player who is not the host', async () => {
+    mockSession = paused('pid_someone_else');
+    render(<LobbyPage />);
+    await unlockVault();
+
+    const overlay = await screen.findByTestId('match-pause-overlay');
+    expect(within(overlay).queryByRole('button', { name: /Computer/ })).toBe(
+      null,
+    );
+  });
+
+  it('shows who took over as host above the pause', async () => {
+    mockSession = {
+      ...paused(PLAYER_ID),
+      intentError: {
+        kind: IntentNoticeKind.HostChanged,
+        reason: 'Guest is now the host.',
+      },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    const overlay = await screen.findByTestId('match-pause-overlay');
+    expect(within(overlay).getByRole('status')).toHaveTextContent(
+      'Guest is now the host.',
     );
   });
 });

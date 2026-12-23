@@ -9,6 +9,7 @@
  * public doors and `runBatchExclusive` without a re-entrant lock.
  */
 
+import type { MissionForceRefusal } from '@/lib/campaign/coop/missionForces';
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type {
   CampaignRosterChangeKind,
@@ -25,8 +26,13 @@ import type {
   CampaignIntentResult,
   ICampaignAuthoritativeState,
   ICampaignEvent,
+  IMissionForceChosenPayload,
 } from '@/types/campaign/CampaignSync';
 
+import {
+  decideMissionForce,
+  missionForcesOf,
+} from '@/lib/campaign/coop/missionForces';
 import {
   CampaignIntentIdentityConflictError,
   campaignIntentIdentityDeps,
@@ -279,6 +285,51 @@ export async function applyRosterUnitChangeLocked(
     },
   ]);
   return resultOfCommit(outcome);
+}
+
+/** What came of a player's (or the game master's) force pick. */
+export type MissionForceResult =
+  | { readonly ok: true; readonly unchanged: boolean }
+  | {
+      readonly ok: false;
+      readonly reason: MissionForceRefusal | 'session-closed' | 'lost-race';
+    };
+
+/**
+ * Record one force pick. The rule and the picks so far are read from the
+ * record under the lock, so two players asking for one force are answered in
+ * order, and asking again for what stands records nothing.
+ */
+export async function chooseMissionForceLocked(
+  host: ICampaignMatchHostLockedContext,
+  readEvents: () => Promise<readonly ICampaignEvent[]>,
+  input: {
+    readonly actorId: string;
+    readonly pick: IMissionForceChosenPayload;
+    readonly asDefault?: boolean;
+    readonly isParticipant: (playerId: string) => boolean;
+  },
+): Promise<MissionForceResult> {
+  if (host.isClosed()) return { ok: false, reason: 'session-closed' };
+  const decided = decideMissionForce({
+    ...input,
+    picks: missionForcesOf(await readEvents()),
+    forceUnits: host.readState().forceUnits ?? {},
+    gameMasterId: host.hostPlayerId,
+  });
+  if (!decided.ok || decided.unchanged) return decided;
+  const outcome = await host.commitEvents([
+    {
+      type: 'MissionForceChosen',
+      campaignId: host.campaignId,
+      authorPlayerId: input.actorId,
+      ts: nowIso(),
+      scope: 'campaign',
+      payload: input.pick,
+    },
+  ]);
+  if (outcome.kind === 'lost-race') return { ok: false, reason: 'lost-race' };
+  return outcome.kind === 'committed' ? decided : throwCommitFailure(outcome);
 }
 
 class CampaignMissionLaunchRefusal extends Error {

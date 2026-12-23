@@ -851,3 +851,51 @@ describe('useMultiplayerSession game surface', () => {
     unmount();
   });
 });
+
+describe('useMultiplayerSession host change', () => {
+  const lobbyMessage: IServerMessage = {
+    kind: 'LobbyUpdated',
+    matchId: 'match-1',
+    ts,
+    status: 'active',
+    hostPlayerId: 'pid_opp',
+    seats: [
+      {
+        slotId: 'alpha-1',
+        side: 'Alpha',
+        seatNumber: 1,
+        occupant: { playerId: 'pid_third', displayName: 'Theo' },
+        kind: 'human',
+        ready: true,
+      },
+    ],
+  };
+
+  function migrate(hostPlayerId: string) {
+    const view = mountLifecycleSession();
+    act(() => view.sockets[0].emit(lobbyMessage));
+    act(() =>
+      view.sockets[0].emit({
+        kind: 'HostMigrated',
+        matchId: 'match-1',
+        ts,
+        previousHostPlayerId: 'pid_opp',
+        hostPlayerId,
+      }),
+    );
+    return view;
+  }
+
+  it.each([
+    ['pid_third', 'Theo is now the host.'],
+    ['pid_host', 'You are now the host.'],
+    ['pid_unseated', 'Another player is now the host.'],
+  ])('follows the new host %s and says who it is', (hostPlayerId, notice) => {
+    const { result, unmount } = migrate(hostPlayerId);
+
+    expect(result.current.lobbyState?.hostPlayerId).toBe(hostPlayerId);
+    expect(result.current.intentError?.reason).toBe(notice);
+    expect(result.current.events).toEqual([]);
+    unmount();
+  });
+});

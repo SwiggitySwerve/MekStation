@@ -83,6 +83,7 @@ async function openLobby(layout: TeamLayout, hostSlot: string): Promise<void> {
 
 async function send(
   intent: IIntent['intent'],
+  playerId = 'host',
 ): Promise<readonly IServerMessage[]> {
   nextIntent += 1;
   const messages = await host!.handleIntent(
@@ -90,18 +91,21 @@ async function send(
       kind: 'Intent',
       matchId: MATCH,
       ts: new Date().toISOString(),
-      playerId: 'host',
+      playerId,
       intentId: `intent-${nextIntent}`,
       intent,
     },
-    'host-connection',
-    'host',
+    `${playerId}-connection`,
+    playerId,
   );
   return messages;
 }
 
-async function accept(intent: IIntent['intent']): Promise<void> {
-  const messages = await send(intent);
+async function accept(
+  intent: IIntent['intent'],
+  playerId = 'host',
+): Promise<void> {
+  const messages = await send(intent, playerId);
   expect(messages.filter((message) => message.kind === 'Error')).toEqual([]);
 }
 
@@ -123,6 +127,41 @@ async function playFirstTurn(ownUnits: readonly string[]): Promise<void> {
     }
   }
   throw new Error('the first turn never ended');
+}
+
+/** Seat each guest, launch, then drop every guest so the battle pauses. */
+async function launchThenDrop(
+  guests: readonly (readonly [playerId: string, slotId: string])[],
+  frames: IServerMessage[],
+): Promise<void> {
+  const sockets: Parameters<ServerMatchHost['detachSocket']>[0][] = [];
+  await host!.admitSocket(
+    {
+      readyState: 1,
+      send: (data: string) => frames.push(JSON.parse(data) as IServerMessage),
+      close: () => undefined,
+    },
+    'host',
+  );
+  for (const [playerId, slotId] of guests) {
+    await accept({ kind: 'OccupySeat', slotId }, playerId);
+    await accept({ kind: 'SetReady', slotId, ready: true }, playerId);
+    const socket = {
+      readyState: 1,
+      send: () => undefined,
+      close: () => undefined,
+    };
+    await host!.admitSocket(socket, playerId);
+    sockets.push(socket);
+  }
+  await accept({ kind: 'SetReady', slotId: 'alpha-1', ready: true });
+  await accept({ kind: 'LaunchMatch' });
+  for (const socket of sockets) host!.detachSocket(socket);
+  for (let step = 0; step < 100; step += 1) {
+    if (host!.getPendingPeersForTests().length === guests.length) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('the dropped players never became pending');
 }
 
 async function lockedUnits(): Promise<ReadonlySet<string | undefined>> {
@@ -180,6 +219,40 @@ it.each([
     );
   },
 );
+
+it('takes over a dropped player seat in a battle already running', async () => {
+  await openLobby('1v1', 'alpha-1');
+  await launchThenDrop([['guest', 'bravo-1']], []);
+  expect(host!.isPausedForReconnect()).toBe(true);
+
+  await accept({ kind: 'MarkSeatAi', slotId: 'bravo-1' });
+
+  const units = buildDefaultMatchUnitBootstrap('1v1', 8);
+  await playFirstTurn([units[0].unitId]);
+  expect(await lockedUnits()).toEqual(
+    new Set(units.map((unit) => unit.unitId)),
+  );
+});
+
+it('names only the seats still awaited after one is handed over', async () => {
+  const frames: IServerMessage[] = [];
+  await openLobby('2v2', 'alpha-1');
+  await accept({ kind: 'SetAiSlot', slotId: 'bravo-2' });
+  await launchThenDrop(
+    [
+      ['mate', 'alpha-2'],
+      ['rival', 'bravo-1'],
+    ],
+    frames,
+  );
+
+  await accept({ kind: 'MarkSeatAi', slotId: 'alpha-2' });
+
+  const pauses = frames.filter((frame) => frame.kind === 'MatchPaused');
+  expect(pauses[pauses.length - 1]).toMatchObject({
+    pendingSlots: ['bravo-1'],
+  });
+});
 
 it('refuses to launch a match no player sits in', async () => {
   await openLobby('1v1', 'alpha-1');

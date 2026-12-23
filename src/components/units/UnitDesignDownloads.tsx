@@ -11,10 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type {
-  IUnitDesignExportFile,
-  UnitDesignExportResult,
-} from '@/services/units/unitDesignExport';
+import type { UnitDesignExportResult } from '@/services/units/unitDesignExport';
 
 import { Button } from '@/components/ui';
 import {
