@@ -114,67 +114,67 @@
     {
       "id": "command:qc-journeys",
       "kind": "command",
-      "label": "npm.cmd run qc:journeys"
+      "label": "npm run qc:journeys"
     },
     {
       "id": "command:qc-campaign-long-stability",
       "kind": "command",
-      "label": "npm.cmd run qc:campaign-long:stability"
+      "label": "npm run qc:campaign-long:stability"
     },
     {
       "id": "command:qc-campaign-long-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:campaign-long:validate"
+      "label": "npm run qc:campaign-long:validate"
     },
     {
       "id": "command:verify-qc-campaign-long",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:campaign-long"
+      "label": "npm run verify:qc:campaign-long"
     },
     {
       "id": "command:qc-combat-4v4-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:combat-4v4:validate"
+      "label": "npm run qc:combat-4v4:validate"
     },
     {
       "id": "command:verify-qc-combat-4v4",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:combat-4v4"
+      "label": "npm run verify:qc:combat-4v4"
     },
     {
       "id": "command:verify-qc-campaign-economy-contracts",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:campaign-economy:contracts"
+      "label": "npm run verify:qc:campaign-economy:contracts"
     },
     {
       "id": "command:verify-qc-campaign-economy-browser",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:campaign-economy:browser"
+      "label": "npm run verify:qc:campaign-economy:browser"
     },
     {
       "id": "command:verify-qc-campaign-economy",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:campaign-economy"
+      "label": "npm run verify:qc:campaign-economy"
     },
     {
       "id": "command:qc-journeys-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:journeys:validate"
+      "label": "npm run qc:journeys:validate"
     },
     {
       "id": "command:qc-journeys-bugs",
       "kind": "command",
-      "label": "npm.cmd run qc:journeys:bugs"
+      "label": "npm run qc:journeys:bugs"
     },
     {
       "id": "command:qc-logs",
       "kind": "command",
-      "label": "npm.cmd run qc:logs"
+      "label": "npm run qc:logs"
     },
     {
       "id": "command:qc-graph",
       "kind": "command",
-      "label": "npm.cmd run qc:graph"
+      "label": "npm run qc:graph"
     },
     {
       "id": "command:maintenance-ledger-validate",
@@ -184,7 +184,7 @@
     {
       "id": "command:maintain-scan-gate",
       "kind": "command",
-      "label": "npm.cmd run maintain:scan:gate"
+      "label": "npm run maintain:scan:gate"
     },
     {
       "id": "evidence:qc-journeys",
@@ -358,10 +358,10 @@
       "label": "Registry evidence for App Shell, Navigation, Settings, PWA",
       "entries": [
         "docs/audits/2026-06-12-full-codebase-review.md",
-        "2026-06-24 `npm.cmd run verify:qc:app-shell` passed 28 Chromium checks across dashboard, onboarding, gameplay hub, quick game, pilots, forces, campaigns, encounters, games, repair, compendium hub/units/equipment/rules, custom units, create routes for pilots/forces/campaigns/encounters, customizer, compare, multiplayer, audit timeline, replay library, settings, settings hash deep link, desktop dropdown route alignment, and mobile bottom navigation active-state alignment. The proof caught and fixed `/units` browser SQLite leakage through the unit-card barrel import and `/compare` reload-abort logging.",
-        "2026-06-27 `e2e/app-shell-route-manifest.json` became the shared browser route-proof manifest; `npm.cmd run qc:validate` now fails when app-shell registry routes and the browser proof manifest drift, and the original manifest-backed proof passed 28 Chromium route/deep-link/refresh checks.",
-        "2026-06-27 Wave 1 route ownership classifies every non-API Next.js page as primary app-shell, generated-state delegated, recovery, known route gap, or development/test harness. Current proof: `npm.cmd run qc:validate` passed with 0 errors / 0 warnings, and `npm.cmd run verify:qc:app-shell` passed 30 Chromium checks including `/share`, invalid share-token recovery, desktop dropdowns, and mobile bottom navigation.",
-        "2026-06-29 `npm.cmd run qc:app-shell-routes:validate` became the on-demand Wave 1 route-ownership slice: it reports primary/recovery/delegated/test-harness coverage and fails when any non-API Next.js page route is unclassified before the Chromium refresh/deep-link proof runs.",
+        "2026-06-24 `npm run verify:qc:app-shell` passed 28 Chromium checks across dashboard, onboarding, gameplay hub, quick game, pilots, forces, campaigns, encounters, games, repair, compendium hub/units/equipment/rules, custom units, create routes for pilots/forces/campaigns/encounters, customizer, compare, multiplayer, audit timeline, replay library, settings, settings hash deep link, desktop dropdown route alignment, and mobile bottom navigation active-state alignment. The proof caught and fixed `/units` browser SQLite leakage through the unit-card barrel import and `/compare` reload-abort logging.",
+        "2026-06-27 `e2e/app-shell-route-manifest.json` became the shared browser route-proof manifest; `npm run qc:validate` now fails when app-shell registry routes and the browser proof manifest drift, and the original manifest-backed proof passed 28 Chromium route/deep-link/refresh checks.",
+        "2026-06-27 Wave 1 route ownership classifies every non-API Next.js page as primary app-shell, generated-state delegated, recovery, known route gap, or development/test harness. Current proof: `npm run qc:validate` passed with 0 errors / 0 warnings, and `npm run verify:qc:app-shell` passed 30 Chromium checks including `/share`, invalid share-token recovery, desktop dropdowns, and mobile bottom navigation.",
+        "2026-06-29 `npm run qc:app-shell-routes:validate` became the on-demand Wave 1 route-ownership slice: it reports primary/recovery/delegated/test-harness coverage and fails when any non-API Next.js page route is unclassified before the Chromium refresh/deep-link proof runs.",
         "Archived OpenSpec change 2026-06-21-fix-navigation-and-playability-deadends retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-harden-desktop-and-api-security retired from activeChangeRefs on 2026-06-23."
       ]
@@ -387,22 +387,22 @@
     {
       "id": "command:npm-cmd-run-lint",
       "kind": "command",
-      "label": "npm.cmd run lint"
+      "label": "npm run lint"
     },
     {
       "id": "command:npm-cmd-run-typecheck-pretty-false",
       "kind": "command",
-      "label": "npm.cmd run typecheck -- --pretty false"
+      "label": "npm run typecheck -- --pretty false"
     },
     {
       "id": "command:qc-app-shell-routes-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:app-shell-routes:validate"
+      "label": "npm run qc:app-shell-routes:validate"
     },
     {
       "id": "command:verify-qc-app-shell",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:app-shell"
+      "label": "npm run verify:qc:app-shell"
     },
     {
       "id": "surface:compendium-unit-data",
@@ -443,12 +443,12 @@
     {
       "id": "command:npm-cmd-run-validate-assets-strict",
       "kind": "command",
-      "label": "npm.cmd run validate:assets:strict"
+      "label": "npm run validate:assets:strict"
     },
     {
       "id": "command:npm-cmd-run-schema-gen-check",
       "kind": "command",
-      "label": "npm.cmd run schema:gen-check"
+      "label": "npm run schema:gen-check"
     },
     {
       "id": "surface:customizer-construction-bv-export",
@@ -490,32 +490,32 @@
     {
       "id": "command:npm-cmd-run-validate-bv",
       "kind": "command",
-      "label": "npm.cmd run validate:bv"
+      "label": "npm run validate:bv"
     },
     {
       "id": "command:npm-cmd-run-validate-vehicle",
       "kind": "command",
-      "label": "npm.cmd run validate:vehicle"
+      "label": "npm run validate:vehicle"
     },
     {
       "id": "command:npm-cmd-run-validate-aerospace",
       "kind": "command",
-      "label": "npm.cmd run validate:aerospace"
+      "label": "npm run validate:aerospace"
     },
     {
       "id": "command:npm-cmd-run-validate-ba-bv",
       "kind": "command",
-      "label": "npm.cmd run validate:ba-bv"
+      "label": "npm run validate:ba-bv"
     },
     {
       "id": "command:npm-cmd-run-validate-proto",
       "kind": "command",
-      "label": "npm.cmd run validate:proto"
+      "label": "npm run validate:proto"
     },
     {
       "id": "command:npm-cmd-run-validate-infantry",
       "kind": "command",
-      "label": "npm.cmd run validate:infantry"
+      "label": "npm run validate:infantry"
     },
     {
       "id": "surface:force-pilot-encounter-setup",
@@ -534,11 +534,11 @@
       "label": "Registry evidence for Force, Pilot, Scenario, Encounter Setup",
       "entries": [
         "docs/audits/2026-06-12-full-codebase-review.md",
-        "2026-06-24 `npm.cmd run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 3 Chromium proofs: routed campaign encounter auto-resolve preserves campaign/mission/session linkage; interactive pre-battle launch reaches the tactical session, concedes through the UI, survives post-battle review reload, applies the queued outcome, and keeps `processedBattleIds` after campaign route reload; and attack-driven weapon destruction completes a tactical session through real engine resolution into queued post-battle review reload/application.",
-        "2026-06-28 `npm.cmd run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 4 Chromium proofs, including a non-1v1 2v2 campaign encounter proof that assigns distinct player/opponent rosters, launches through the real pre-battle manual path, verifies both side rosters in the gameplay session, concedes, queues the campaign battle outcome, and applies it from post-battle review.",
-        "2026-06-28 `npm.cmd run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 5 Chromium proofs after adding authored custom-scenario continuity: a Custom-template campaign encounter shows default battle settings, edits pre-battle map radius/terrain through the UI, launches manual combat with authored `mapRadius` and victory-condition linkage in session config, queues the outcome, survives post-battle review reload, and applies to the campaign ledger.",
-        "2026-06-29 `npm.cmd run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 5 Chromium proofs after adding Scenario Rules authoring: the Custom-template pre-battle route edits map radius, terrain, primary objective, cripple threshold, turn limit, and a represented optional rule through the UI, then launches manual combat with `mapRadius: 12`, `victoryConditions: ['cripple:65', 'turn_limit:10']`, `turnLimit: 10`, and `optionalRules: ['tacops_los1']` in session config.",
-        "2026-06-24 `npm.cmd run qc:wave3:validate` passed with force-pilot-encounter-setup bound to ready-with-scope, strict encounter continuity command/test coverage, and zero legacy encounter-flow smoke leaks.",
+        "2026-06-24 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 3 Chromium proofs: routed campaign encounter auto-resolve preserves campaign/mission/session linkage; interactive pre-battle launch reaches the tactical session, concedes through the UI, survives post-battle review reload, applies the queued outcome, and keeps `processedBattleIds` after campaign route reload; and attack-driven weapon destruction completes a tactical session through real engine resolution into queued post-battle review reload/application.",
+        "2026-06-28 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 4 Chromium proofs, including a non-1v1 2v2 campaign encounter proof that assigns distinct player/opponent rosters, launches through the real pre-battle manual path, verifies both side rosters in the gameplay session, concedes, queues the campaign battle outcome, and applies it from post-battle review.",
+        "2026-06-28 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 5 Chromium proofs after adding authored custom-scenario continuity: a Custom-template campaign encounter shows default battle settings, edits pre-battle map radius/terrain through the UI, launches manual combat with authored `mapRadius` and victory-condition linkage in session config, queues the outcome, survives post-battle review reload, and applies to the campaign ledger.",
+        "2026-06-29 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 5 Chromium proofs after adding Scenario Rules authoring: the Custom-template pre-battle route edits map radius, terrain, primary objective, cripple threshold, turn limit, and a represented optional rule through the UI, then launches manual combat with `mapRadius: 12`, `victoryConditions: ['cripple:65', 'turn_limit:10']`, `turnLimit: 10`, and `optionalRules: ['tacops_los1']` in session config.",
+        "2026-06-24 `npm run qc:wave3:validate` passed with force-pilot-encounter-setup bound to ready-with-scope, strict encounter continuity command/test coverage, and zero legacy encounter-flow smoke leaks.",
         "Archived OpenSpec change 2026-06-21-fix-navigation-and-playability-deadends retired from activeChangeRefs on 2026-06-23."
       ]
     },
@@ -561,12 +561,12 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-services-encounter-tests-encounterservice-test-ts",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false --runTestsByPath src/services/encounter/__tests__/EncounterService.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath src/services/encounter/__tests__/EncounterService.test.ts"
     },
     {
       "id": "command:npm-cmd-run-verify-qc-encounter-combat-continuity",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:encounter-combat-continuity"
+      "label": "npm run verify:qc:encounter-combat-continuity"
     },
     {
       "id": "surface:gameplay-tactical-map-combat",
@@ -612,12 +612,12 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-testing-tests-tactical-map-movement-scena",
       "kind": "command",
-      "label": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts --no-coverage"
     },
     {
       "id": "command:npx-cmd-playwright-test-e2e-tactical-map-visual-smoke-spec-ts-project-chromium",
       "kind": "command",
-      "label": "npx.cmd playwright test e2e/tactical-map-visual-smoke.spec.ts --project=chromium"
+      "label": "npx playwright test e2e/tactical-map-visual-smoke.spec.ts --project=chromium"
     },
     {
       "id": "command:node-scripts-qc-validate-tactical-projection-parity-mjs",
@@ -702,7 +702,7 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-components-gameplay-hexmapdisplay-tests-h",
       "kind": "command",
-      "label": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.test.tsx --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.test.tsx --no-coverage"
     },
     {
       "id": "surface:movement-preview-engine-agreement",
@@ -783,7 +783,7 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-testing-tests-tactical-map-combat-scenari",
       "kind": "command",
-      "label": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
     },
     {
       "id": "surface:isometric-rotatable-25d",
@@ -867,27 +867,27 @@
     {
       "id": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:combat:catalog-rules:validate"
+      "label": "npm run qc:combat:catalog-rules:validate"
     },
     {
       "id": "command:npm-cmd-run-qc-known-gaps-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:known-gaps:validate"
+      "label": "npm run qc:known-gaps:validate"
     },
     {
       "id": "command:npm-cmd-run-validate-combat",
       "kind": "command",
-      "label": "npm.cmd run validate:combat"
+      "label": "npm run validate:combat"
     },
     {
       "id": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
       "kind": "command",
-      "label": "npm.cmd run validate:combat:gaps -- --format=summary --expect-total=0"
+      "label": "npm run validate:combat:gaps -- --format=summary --expect-total=0"
     },
     {
       "id": "command:npx-cmd-openspec-validate-all-strict",
       "kind": "command",
-      "label": "npm.cmd run openspec:validate"
+      "label": "npm run openspec:validate"
     },
     {
       "id": "surface:battlemech-combat-catalog-validation",
@@ -931,12 +931,12 @@
     {
       "id": "command:npx-cmd-tsx-scripts-print-combat-validation-gaps-ts-format-summary",
       "kind": "command",
-      "label": "npx.cmd tsx scripts/print-combat-validation-gaps.ts --format=summary"
+      "label": "npx tsx scripts/print-combat-validation-gaps.ts --format=summary"
     },
     {
       "id": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
       "kind": "command",
-      "label": "npm.cmd run validate:combat:gaps -- --level=out-of-scope --format=summary --expect-total=155 --expect-level=out-of-scope:155 --expect-scope=aggregate:3 --expect-scope=leaf:152"
+      "label": "npm run validate:combat:gaps -- --level=out-of-scope --format=summary --expect-total=155 --expect-level=out-of-scope:155 --expect-scope=aggregate:3 --expect-scope=leaf:152"
     },
     {
       "id": "surface:behavior-class-combat-rules",
@@ -978,7 +978,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false"
+      "label": "npm test -- --watchAll=false"
     },
     {
       "id": "surface:integration-runner-interactive-parity",
@@ -1057,7 +1057,7 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-simulation-runner-tests-physicalweaponcat",
       "kind": "command",
-      "label": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage"
     },
     {
       "id": "surface:ejection-lifecycle-regression",
@@ -1098,7 +1098,7 @@
     {
       "id": "command:npm-cmd-run-validate-combat-gaps-format-summary",
       "kind": "command",
-      "label": "npm.cmd run validate:combat:gaps -- --format=summary"
+      "label": "npm run validate:combat:gaps -- --format=summary"
     },
     {
       "id": "surface:non-battlemech-combat-scope-matrix",
@@ -1153,7 +1153,7 @@
       "label": "Registry evidence for Known Gaps And Suppression Honesty",
       "entries": [
         "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
-        "2026-06-25 `npm.cmd run qc:known-gaps:validate` proves knownLimitations stays legacy-detector-only, trap coverage remains in validate:combat, and current QC docs avoid stale suppression wording."
+        "2026-06-25 `npm run qc:known-gaps:validate` proves knownLimitations stays legacy-detector-only, trap coverage remains in validate:combat, and current QC docs avoid stale suppression wording."
       ]
     },
     {
@@ -1173,7 +1173,7 @@
     {
       "id": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary",
       "kind": "command",
-      "label": "npm.cmd run validate:combat:gaps -- --level=out-of-scope --format=summary"
+      "label": "npm run validate:combat:gaps -- --level=out-of-scope --format=summary"
     },
     {
       "id": "surface:campaign-economy-progression",
@@ -1219,7 +1219,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runinband",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false --runInBand"
+      "label": "npm test -- --watchAll=false --runInBand"
     },
     {
       "id": "surface:long-campaign-stability",
@@ -1263,7 +1263,7 @@
     {
       "id": "command:npm-cmd-run-qc-campaign-long-stability-seed-42-contracts-10-runs-2",
       "kind": "command",
-      "label": "npm.cmd run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2"
+      "label": "npm run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2"
     },
     {
       "id": "surface:post-combat-base-economy-gm-ledger",
@@ -1296,7 +1296,7 @@
       "label": "Manual/browser evidence for Post-Combat Base Economy GM Ledger",
       "entries": [
         "Review a GM-approved merchant reversal or post-combat correction and confirm player logs show only the approved net effect.",
-        "2026-06-29 `npm.cmd run verify:qc:gm:campaign-browser` passed 6 Chromium GM ledger tests including server save/list reload of the player-safe merchant reversal."
+        "2026-06-29 `npm run verify:qc:gm:campaign-browser` passed 6 Chromium GM ledger tests including server save/list reload of the player-safe merchant reversal."
       ]
     },
     {
@@ -1310,27 +1310,27 @@
     {
       "id": "command:npm-cmd-run-qc-gm-campaign-ledger-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:gm:campaign-ledger:validate"
+      "label": "npm run qc:gm:campaign-ledger:validate"
     },
     {
       "id": "command:npm-cmd-run-verify-qc-gm-campaign-ledger",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:gm:campaign-ledger"
+      "label": "npm run verify:qc:gm:campaign-ledger"
     },
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-lib-interventions-tests-gmcampaigninterventionimp",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false --runTestsByPath src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts"
     },
     {
       "id": "command:npm-cmd-run-qc-journeys-journey-contract-campaign-tier-standard",
       "kind": "command",
-      "label": "npm.cmd run qc:journeys -- --journey=contract-campaign --tier=standard"
+      "label": "npm run qc:journeys -- --journey=contract-campaign --tier=standard"
     },
     {
       "id": "command:npm-cmd-run-qc-campaign-long-stability-journey-campaign-long-seed-42-contracts-10-runs-2",
       "kind": "command",
-      "label": "npm.cmd run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2"
+      "label": "npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2"
     },
     {
       "id": "surface:time-cascade-gm-ledger",
@@ -1379,22 +1379,22 @@
     {
       "id": "command:npm-cmd-run-qc-gm-time-cascade-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:gm:time-cascade:validate"
+      "label": "npm run qc:gm:time-cascade:validate"
     },
     {
       "id": "command:npm-cmd-run-verify-qc-gm-time-cascade",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:gm:time-cascade"
+      "label": "npm run verify:qc:gm:time-cascade"
     },
     {
       "id": "command:npm-cmd-run-verify-qc-gm-campaign-browser",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:gm:campaign-browser"
+      "label": "npm run verify:qc:gm:campaign-browser"
     },
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-scripts-tests-gm-time-cascade-qc-test-ts-src-lib-inte",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts src/lib/campaign/processors/__tests__/processors.test.ts src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts src/lib/campaign/processors/__tests__/processors.test.ts src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
     },
     {
       "id": "surface:multiplayer-coop-sync",
@@ -1413,10 +1413,10 @@
       "label": "Registry evidence for Multiplayer, Co-op, P2P Sync",
       "entries": [
         "docs/audits/2026-06-12-full-codebase-review.md",
-        "2026-06-23 Chromium browser smoke passed `npx.cmd playwright test --project=chromium e2e/playtest-coop-route-smoke.spec.ts`: host co-op campaign mounts dashboard/personnel/mech-bay/hiring/contract-market/finances with co-op badge, and single-player campaign hides co-op surfaces.",
+        "2026-06-23 Chromium browser smoke passed `npx playwright test --project=chromium e2e/playtest-coop-route-smoke.spec.ts`: host co-op campaign mounts dashboard/personnel/mech-bay/hiring/contract-market/finances with co-op badge, and single-player campaign hides co-op surfaces.",
         "2026-06-24 `verify:qc:multiplayer-reliability` groups browser route smoke, mock P2P sync, co-op route mounting, API fog/spectate contracts, server host/reconnect/spectator/fog behavior, turn ownership, and the Phase 4 capstone host/join/reconnect/outcome flow.",
-        "2026-06-25 `npm.cmd run validate:multiplayer:packaged-socket` passed after `npm.cmd run build`: packaged server socket upgrade/replay succeeded, the process restarted against the same durable SQLite match store, the same match replayed after reconnect, and the co-op runtime proposal committed.",
-        "2026-06-26 `npx.cmd playwright test --project=chromium e2e/multiplayer-live-vault-auth.spec.ts --workers=1` passed: REST-created fog-enabled matches returned real Atlas/Marauder unit bootstrap metadata, both vault-auth browser contexts launched over signed sockets, host and guest rendered side-owned tactical unit tokens, and the host advanced Initiative to Movement over WebSocket.",
+        "2026-06-25 `npm run validate:multiplayer:packaged-socket` passed after `npm run build`: packaged server socket upgrade/replay succeeded, the process restarted against the same durable SQLite match store, the same match replayed after reconnect, and the co-op runtime proposal committed.",
+        "2026-06-26 `npx playwright test --project=chromium e2e/multiplayer-live-vault-auth.spec.ts --workers=1` passed: REST-created fog-enabled matches returned real Atlas/Marauder unit bootstrap metadata, both vault-auth browser contexts launched over signed sockets, host and guest rendered side-owned tactical unit tokens, and the host advanced Initiative to Movement over WebSocket.",
         "2026-06-28 multiplayer create-match UI now exposes unit roster presets plus supported custom per-seat unit/pilot/skill overrides and submits explicit unitBootstrap metadata; focused Jest coverage proves the form emits selected Atlas/Marauder presets, custom Awesome/Locust bootstrap rows, the API preserves explicit bootstrap rows, and MatchHostRegistry still boots stored units.",
         "Archived OpenSpec change 2026-06-21-reconcile-multiplayer-coop-reality retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-harden-desktop-and-api-security retired from activeChangeRefs on 2026-06-23."
@@ -1441,7 +1441,7 @@
     {
       "id": "command:npm-cmd-run-verify-qc-multiplayer-reliability",
       "kind": "command",
-      "label": "npm.cmd run verify:qc:multiplayer-reliability"
+      "label": "npm run verify:qc:multiplayer-reliability"
     },
     {
       "id": "surface:replay-audit-history",
@@ -1462,7 +1462,7 @@
         "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-25 `e2e/replay-player.spec.ts` now proves deterministic replay-library watch/back navigation plus NDJSON upload, timeline controls, and keyboard shortcut behavior; empty DB timelines keep the upload shell available instead of blocking on a hard error.",
         "2026-06-27 `verify:qc:replay-recovery` passed with replay-player at 11 Chromium checks and no skipped cases; it covers persisted completed-match replay entry, replay-library watch/back, NDJSON upload playback, keyboard shortcuts, active-session recovery, and seeded timeline JSON export.",
-        "2026-06-27 focused `npx.cmd playwright test e2e/replay-player.spec.ts --project=chromium --workers=1` passed 12 Chromium checks, including campaign and encounter replay-library browser proof: source filters surface campaign/mission/difficulty and encounter/template/force/opponent metadata, then Watch loads the stored event stream.",
+        "2026-06-27 focused `npx playwright test e2e/replay-player.spec.ts --project=chromium --workers=1` passed 12 Chromium checks, including campaign and encounter replay-library browser proof: source filters surface campaign/mission/difficulty and encounter/template/force/opponent metadata, then Watch loads the stored event stream.",
         "Archived OpenSpec change 2026-06-21-persist-and-recover-interactive-battles retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-restore-ci-correctness-teeth retired from activeChangeRefs on 2026-06-23."
       ]
@@ -1486,12 +1486,12 @@
     {
       "id": "command:npx-cmd-playwright-test-project-chromium-e2e-replay-player-spec-ts-workers-1",
       "kind": "command",
-      "label": "npx.cmd playwright test --project=chromium e2e/replay-player.spec.ts --workers=1"
+      "label": "npx playwright test --project=chromium e2e/replay-player.spec.ts --workers=1"
     },
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-simulation-tests-replay-determinism-integration-t",
       "kind": "command",
-      "label": "npm.cmd test -- --watchAll=false --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts"
     },
     {
       "id": "surface:desktop-api-security",
@@ -1510,7 +1510,7 @@
       "label": "Registry evidence for Desktop, API, Security Boundaries",
       "entries": [
         "docs/audits/2026-06-12-full-codebase-review.md",
-        "2026-06-24 `npm.cmd run electron:test:security -- --json` passed 38/38 packaged artifact checks covering app.asar Electron entries, BrowserWindow hardening, external navigation limits, preload API exposure, IPC path sandboxing, CSP headers, loopback Next standalone loading, and Electron-ABI better-sqlite3 placement.",
+        "2026-06-24 `npm run electron:test:security -- --json` passed 38/38 packaged artifact checks covering app.asar Electron entries, BrowserWindow hardening, external navigation limits, preload API exposure, IPC path sandboxing, CSP headers, loopback Next standalone loading, and Electron-ABI better-sqlite3 placement.",
         "Archived OpenSpec change 2026-06-21-harden-desktop-and-api-security retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-reconcile-multiplayer-coop-reality retired from activeChangeRefs on 2026-06-23."
       ]
@@ -1534,12 +1534,12 @@
     {
       "id": "command:npm-cmd-run-electron-test-build",
       "kind": "command",
-      "label": "npm.cmd run electron:test:build"
+      "label": "npm run electron:test:build"
     },
     {
       "id": "command:npm-cmd-run-electron-test-security-json",
       "kind": "command",
-      "label": "npm.cmd run electron:test:security -- --json"
+      "label": "npm run electron:test:security -- --json"
     },
     {
       "id": "surface:openspec-ci-quality",
@@ -1583,12 +1583,12 @@
     {
       "id": "command:npm-cmd-run-qc-openspec-ci-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:openspec-ci:validate"
+      "label": "npm run qc:openspec-ci:validate"
     },
     {
       "id": "command:npm-cmd-run-format-check",
       "kind": "command",
-      "label": "npm.cmd run format:check"
+      "label": "npm run format:check"
     },
     {
       "id": "surface:maintenance-code-health",
@@ -1722,17 +1722,17 @@
     {
       "id": "command:npm-cmd-run-qc-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:validate"
+      "label": "npm run qc:validate"
     },
     {
       "id": "command:npm-cmd-run-qc-select-maintenance-surface",
       "kind": "command",
-      "label": "npm.cmd run qc:select -- --surface=maintenance-code-health"
+      "label": "npm run qc:select -- --surface=maintenance-code-health"
     },
     {
       "id": "command:npm-cmd-run-maintain-scan-scope-src-limit-80",
       "kind": "command",
-      "label": "npm.cmd run maintain:scan -- --scope=src --limit=80"
+      "label": "npm run maintain:scan -- --scope=src --limit=80"
     },
     {
       "id": "log-event:qc.lifecycle_surface_checked",
@@ -1757,7 +1757,7 @@
     {
       "id": "command:npm-cmd-run-qc-nonbattlemech-scope-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:nonbattlemech:scope:validate"
+      "label": "npm run qc:nonbattlemech:scope:validate"
     },
     {
       "id": "evidence:non-battlemech-combat-scope-matrix:matrix-json",
@@ -1768,7 +1768,7 @@
     {
       "id": "command:npm-cmd-run-qc-wave4-family-data-validate",
       "kind": "command",
-      "label": "npm.cmd run qc:wave4:family-data:validate"
+      "label": "npm run qc:wave4:family-data:validate"
     }
   ],
   "edges": [

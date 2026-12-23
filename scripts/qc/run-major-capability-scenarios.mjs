@@ -502,13 +502,7 @@ function runCommand(check, options) {
     };
   }
 
-  // The catalog names the Windows shims (npm.cmd, npx.cmd); elsewhere the
-  // same tools are plain npm and npx.
-  const command =
-    process.platform === 'win32'
-      ? check.command
-      : check.command.replace(/\b(npm|npx)\.cmd\b/g, '$1');
-  const result = spawnSync(command, {
+  const result = spawnSync(check.command, {
     cwd: repoRoot,
     encoding: 'utf8',
     env: process.env,

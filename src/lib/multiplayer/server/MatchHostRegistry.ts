@@ -188,8 +188,7 @@ export class MatchHostRegistry {
       await host.whenOpeningSaved();
       if (generation !== this.generation) return null;
     } catch (e) {
-      // eslint-disable-next-line no-console
-      console.warn(`[MatchHostRegistry] failed to bootstrap ${matchId}`, e);
+      logger.warn(`[MatchHostRegistry] failed to bootstrap ${matchId}`, e);
       return null;
     }
     this.hosts.set(matchId, host);
@@ -390,8 +389,7 @@ export async function bootstrapMultiplayerServer(
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
   if (result.recovered > 0 || result.failed > 0) {
-    // eslint-disable-next-line no-console
-    console.log(
+    logger.info(
       `[mp-boot] recovered ${result.recovered} active match(es)` +
         (result.failed > 0 ? `, ${result.failed} failed` : ''),
     );

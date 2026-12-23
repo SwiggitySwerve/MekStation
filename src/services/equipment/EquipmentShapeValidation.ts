@@ -5,6 +5,7 @@ import {
   PhysicalWeaponContract,
   WeaponContract,
 } from '@/types/contracts';
+import { logger } from '@/utils/logger';
 
 /**
  * One-line summary of a Zod schema for use in dev-loader log lines.
@@ -132,8 +133,7 @@ function validateShape(
     throw new Error(message);
   }
   // Non-strict default: surface drift loudly without breaking dev runs.
-  // eslint-disable-next-line no-console
-  console.warn(`[schema-bridge] ${message}`);
+  logger.warn(`[schema-bridge] ${message}`);
 }
 
 /**

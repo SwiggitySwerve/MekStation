@@ -129,7 +129,7 @@ The validation tooling SHALL organize specialized scripts into subdirectories:
 
 | Subdirectory             | Purpose                                                            |
 | ------------------------ | ------------------------------------------------------------------ |
-| `analysis/`              | Detailed analysis scripts (coverage, equipment systems, weapons)   |
+| `analysis/`              | Detailed analysis scripts (coverage)                               |
 | `data-migration/`        | Scripts for migrating unit data (add BV/cost/rules level to index) |
 | `unit-conversion/`       | Scripts for converting MegaMekLab unit files to MekStation format  |
 | `mm-data/`               | Scripts for processing MegaMek data files                          |
@@ -144,12 +144,11 @@ The validation tooling SHALL organize specialized scripts into subdirectories:
 
 #### Scenario: Analysis subdirectory usage
 
-**GIVEN** developer needs to audit equipment coverage across all units
-**WHEN** developer runs `npx tsx scripts/analysis/equipment_systems_analysis.js`
-**THEN** script outputs equipment usage statistics, unresolved items, and coverage gaps
-**AND** developer identifies which equipment types need catalog entries
+**GIVEN** developer needs a unit test coverage breakdown
+**WHEN** developer runs `npm run coverage:analyze`
+**THEN** `scripts/analysis/coverage-analysis.js` writes `docs/development/coverage-analysis.md`
 
-**Source**: `scripts/analysis/` directory (5 scripts)
+**Source**: `scripts/analysis/coverage-analysis.js`
 
 #### Scenario: Data migration subdirectory usage
 

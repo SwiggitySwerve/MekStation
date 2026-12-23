@@ -11,6 +11,14 @@ const MAX_JOB_PAGES = 10;
 // in `needs` (run 48351185634 attempt 1); the docs list only `cancelled`.
 const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
+export const DRAFT_MESSAGE =
+  'Draft pull request: every check a draft runs passed, but the browser, simulation and build jobs wait. Mark it ready for review to run them';
+
+/**
+ * Throws unless every expected job passed or proved a gate false, and the run
+ * is not a draft pull request's. The draft check comes last, so a draft's real
+ * failure is named first.
+ */
 export function assertJobResults(expected, gates, needs, retries = {}) {
   if (
     !Array.isArray(expected) ||
@@ -67,6 +75,7 @@ export function assertJobResults(expected, gates, needs, retries = {}) {
     )
       throw new Error(`${id}=${result}: did not pass or prove a gate false`);
   }
+  if (outputs?.ready === 'false') throw new Error(DRAFT_MESSAGE);
 }
 
 export function isUnacquiredMacJob(job) {

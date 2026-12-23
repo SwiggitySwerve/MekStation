@@ -45,7 +45,7 @@ import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import {
   resolveBlkArmorIdentity,
@@ -388,7 +388,7 @@ export function mapToVehicleState(input: unknown): VehicleState {
     }));
   }
   const state = createVehicleSession(configuration, {
-    id: generateUnitId(),
+    id: generateUUID(),
     createdAt: Date.now(),
   });
   // Crew is derived from the design by the one owner, never read from the source.

@@ -1,4 +1,5 @@
 /** @spec openspec/specs/game-session-management/spec.md */
+
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,
@@ -17,6 +18,7 @@ import {
   snapshotRefError,
 } from '@/types/contracts/CustomCombatSnapshot';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { logger } from '@/utils/logger';
 
 import type {
   CustomUnitDefinitionReader,
@@ -263,8 +265,7 @@ async function adaptRecoveredGameUnit(
       `Custom unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') has no recorded snapshot and no authoritative definition`,
     );
   }
-  // eslint-disable-next-line no-console
-  console.warn(
+  logger.warn(
     `[InteractiveSession.fromSessionAsync] unit '${gameUnit.id}' ` +
       `(unitRef '${gameUnit.unitRef}') not found in the canonical ` +
       `catalog - skipping. The recovered host will not have adapted ` +

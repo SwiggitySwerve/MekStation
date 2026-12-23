@@ -33,6 +33,7 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 
@@ -75,6 +76,10 @@ import {
   SEAT_OF,
   socket as sequencedSocket,
 } from './sequencedHost.test-helpers';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 const MATCH_ID = 'sealed-choice-delivery';
 

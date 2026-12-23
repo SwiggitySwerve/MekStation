@@ -91,6 +91,12 @@ the trusted Guard path. G1 owns stamping and workflow wiring; G3 owns acceptance
 
 ## Trusted integration
 
+Since 2026-12-22 no workflow runs the final reporter or uploads
+`ci-observation-*` artifacts: the Guard only reports a missing `Lint and Test`
+job. The dry run in PR Checks remains. Step 3 of
+`openspec/council-decisions/2026-12-22-repository-split.md` removes this code; the
+rules below apply to anyone running it until then.
+
 The final reporter needs completed jobs. A report collected inside a running
 job must remain incomplete for that job. G1 owns every workflow hunk and counts
 all induced trusted jobs against the typical PR job budget.

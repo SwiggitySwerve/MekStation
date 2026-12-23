@@ -12,6 +12,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { createIdentity } from '@/services/vault/IdentityService';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Request Body Types
@@ -82,7 +83,7 @@ async function handleGet(
       },
     });
   } catch (error) {
-    console.error('Failed to check identity:', error);
+    logger.error('Failed to check identity:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to check identity',
@@ -154,7 +155,7 @@ async function handlePost(
       publicIdentity,
     });
   } catch (error) {
-    console.error('Failed to create identity:', error);
+    logger.error('Failed to create identity:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to create identity',
@@ -202,7 +203,7 @@ async function handlePatch(
 
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('Failed to update identity:', error);
+    logger.error('Failed to update identity:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to update identity',
