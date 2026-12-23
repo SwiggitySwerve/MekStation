@@ -216,7 +216,6 @@ export function deriveAttackInvalidState({
   visibilityBlockedReason,
   weaponEnvironmentInvalidState,
   indirectFirePermitted,
-  indirectFireUnavailableReason,
   attackerId,
   attackerIsEvading,
   attackerSprintedThisTurn,
@@ -240,7 +239,6 @@ export function deriveAttackInvalidState({
     readonly details: string;
   };
   readonly indirectFirePermitted: boolean;
-  readonly indirectFireUnavailableReason?: string;
   /** Attacker unit id, echoed into attacker-state rejection details. */
   readonly attackerId: string;
   /**
@@ -295,9 +293,7 @@ export function deriveAttackInvalidState({
     const losDetails = lineOfSightBlockedDetails(los);
     return {
       reason: 'NoLineOfSight',
-      details: indirectFireUnavailableReason
-        ? `${indirectFireUnavailableReason}; ${losDetails}`
-        : losDetails,
+      details: losDetails,
     };
   }
   // Audit B-2 (W1.2): attacker-state gates run LAST so reason precedence

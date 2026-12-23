@@ -105,7 +105,5 @@ export function applyAMSReduction(
 export function isTargetTAGDesignated(
   targetStatus: ITargetStatusFlags,
 ): boolean {
-  if (!targetStatus.tagDesignated) return false;
-  if (targetStatus.ecmProtected) return false; // ECM nullifies TAG
-  return true;
+  return targetStatus.tagDesignated === true;
 }

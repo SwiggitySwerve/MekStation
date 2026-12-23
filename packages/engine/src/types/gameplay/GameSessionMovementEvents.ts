@@ -237,6 +237,7 @@ export interface IStealthArmorSwitchedPayload {
 export const UNIT_ORDERS = [
   'ecm',
   'eccm',
+  'ecm-eccm',
   'ecm-off',
   'shut-down',
   'start-up',

@@ -7,6 +7,7 @@ import {
   IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
+import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
@@ -21,13 +22,22 @@ export function applyPhaseChanged(
 ): IGameState {
   const startsNextTurn =
     payload.toPhase === GamePhase.Initiative && event.turn > state.turn;
-  const phaseState = startsNextTurn ? applyTurnStarted(state, event) : state;
+  // Pods come off before this turn's new ones go on.
+  const phaseState = startsNextTurn
+    ? applyTurnStarted(sweepINarcPods(state, payload.sweptINarcPods), event)
+    : state;
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const unitId of Object.keys(units)) {
-    // A dodge lasts for the phase it was ordered in
-    // (TWGameManager.java:1578).
-    const { isDodging: _, ...unit } = units[unitId];
+    // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
+    // which shooting may split in two.
+    const { isDodging, ...rest } = units[unitId];
+    const unit =
+      isDodging &&
+      (payload.toPhase === GamePhase.WeaponAttack ||
+        payload.toPhase === GamePhase.PhysicalAttack)
+        ? { ...rest, isDodging }
+        : rest;
     units[unitId] = entersMovement
       ? clearPendingMovementCosts({
           ...unit,
@@ -88,7 +98,8 @@ export function applyTurnStarted(
 ): IGameState {
   if (event.turn <= state.turn) return state;
 
-  const units = { ...state.units };
+  const { sweptINarcPods } = event.payload as { sweptINarcPods?: string[] };
+  const units = { ...sweepINarcPods(state, sweptINarcPods).units };
   for (const unitId of Object.keys(units)) {
     // Per `wire-piloting-skill-rolls` task 1.3: clear any PSRs that
     // survived the prior turn's End phase (a defensive reset — the

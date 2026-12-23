@@ -20,6 +20,7 @@ import {
   BASE_ALLOWED_PHYSICAL_ATTACKS,
   getAllowedPhysicalAttackCount,
 } from './physicalAttacks/actionCount';
+import { calculateDodgeManeuverModifier } from './spaModifiers/abilityModifiers';
 import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
 import {
   getUnitOperability,
@@ -108,6 +109,31 @@ export function canFightEarly(
   return hasSPA(unitAbilityIds(unit), 'street_fighter');
 }
 
+/**
+ * A working, standing 'Mech with Dodge Maneuver may dodge
+ * (PhysicalDisplay.java:504, Entity.java:12118-12121, MegaMek 48fcb2f64a1b).
+ */
+export function canDodge(unit: IUnitGameState): boolean {
+  return (
+    !unit.prone &&
+    !unit.shutdown &&
+    calculateDodgeManeuverModifier(
+      unitAbilityIds(unit),
+      true,
+      unit.unitType,
+    ) !== null
+  );
+}
+
+/** A charge, a death from above or a Street Fighter attack. */
+function hasEarlyAttack(unit: IUnitGameState): boolean {
+  return (
+    !unit.isWithdrawing &&
+    isPhaseActivationEligible(unit) &&
+    (!!movementAttack(unit) || canFightEarly(unit))
+  );
+}
+
 export function physicalTypeAllowed(
   state: IGameState,
   unit: IUnitGameState,
@@ -141,8 +167,19 @@ export function participatesInPhysicalWindow(
   const { currentState: state } = session;
   if (!state.sequencedTurns) return true;
   if (unit.isWithdrawing || !isPhaseActivationEligible(unit)) return false;
-  if (early && !movementAttack(unit) && !canFightEarly(unit)) return false;
+  // MegaMek resolves one physical phase, so a dodge must be open to a unit
+  // while an early attack on it can still be answered, and it then is that
+  // unit's melee for both windows.
+  if (early && !hasEarlyAttack(unit)) {
+    return (
+      canDodge(unit) &&
+      Object.values(state.units).some(
+        (enemy) => isAdjacentEnemy(unit, enemy) && hasEarlyAttack(enemy),
+      )
+    );
+  }
   if (!early) {
+    if (unit.isDodging) return false;
     const start = physicalWindowStart(state);
     if (
       session.events.some(

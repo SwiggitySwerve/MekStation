@@ -222,6 +222,12 @@ export function buildWeaponAttackShotContext(options: {
     ) === 'Indirect'
       ? undefined
       : hydrateC3StateForAttack(options.currentState, options.manifestsByUnit);
+  const semiGuidedTagContext = {
+    isSemiGuided: semiGuidedAmmoSelected,
+    targetTagDesignated: options.targetNow.tagDesignated,
+    isIndirectFire,
+    indirectFirePenalty,
+  };
   const toHitCalc = calculateWeaponAttackToHit({
     attackerState,
     targetState,
@@ -237,13 +243,7 @@ export function buildWeaponAttackShotContext(options: {
     optionalRules: options.optionalRules,
     grid: options.grid,
     currentState: options.currentState,
-    semiGuidedTagContext: {
-      isSemiGuided: semiGuidedAmmoSelected,
-      targetTagDesignated: options.targetNow.tagDesignated,
-      targetEcmProtected,
-      isIndirectFire,
-      indirectFirePenalty,
-    },
+    semiGuidedTagContext,
   });
   // An impossible range has no serializable modifier. Preserve finite TNs
   // (including ordinary difficult shots capped at 13).
@@ -286,6 +286,7 @@ export function buildWeaponAttackShotContext(options: {
     weapon: options.baseWeapon,
     attacker: options.attackerNow,
     target: options.targetNow,
+    semiGuidedTagContext,
   });
 
   if (

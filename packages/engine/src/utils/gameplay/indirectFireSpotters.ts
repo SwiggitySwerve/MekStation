@@ -45,10 +45,6 @@ import type {
 
 import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import {
-  getECMProtectedFlag,
-  electronicWarfareFromUnits,
-} from './electronicWarfare';
 import { hasAerospaceUnitType, isAirborneGameUnit } from './groundToGround';
 import { infantryKind } from './infantry/identity';
 import {
@@ -65,7 +61,6 @@ export interface IRepresentedTargetBeaconStatus {
   readonly narcMarkedByTeams: readonly string[];
   readonly inarcMarkedByTeams: readonly string[];
   readonly tagDesignated: boolean;
-  readonly ecmProtected: boolean;
 }
 
 export type LegacyIndirectMarkerUnitState = IUnitGameState & {
@@ -269,14 +264,12 @@ export function resolveIndirectFireLosContext({
 export function extractTargetIndirectBeaconStatus(
   gameState: IGameState,
   targetUnitId: string | undefined,
-  attackerUnit?: IUnitGameState,
 ): IRepresentedTargetBeaconStatus {
   if (!targetUnitId) {
     return {
       narcMarkedByTeams: [],
       inarcMarkedByTeams: [],
       tagDesignated: false,
-      ecmProtected: false,
     };
   }
   const targetUnit = gameState.units[targetUnitId];
@@ -285,7 +278,6 @@ export function extractTargetIndirectBeaconStatus(
       narcMarkedByTeams: [],
       inarcMarkedByTeams: [],
       tagDesignated: false,
-      ecmProtected: false,
     };
   }
   const legacyTargetMarkers = targetUnit as LegacyIndirectMarkerUnitState;
@@ -298,23 +290,11 @@ export function extractTargetIndirectBeaconStatus(
     ...canonicalINarcMarkedByTeams,
     ...(legacyTargetMarkers.iNarcMarkedByTeams ?? []),
   ];
-  const ecmProtected =
-    attackerUnit !== undefined &&
-    getECMProtectedFlag(
-      attackerUnit.position,
-      attackerUnit.side as string,
-      attackerUnit.id,
-      targetUnit.position,
-      targetUnit.side as string,
-      targetUnitId,
-      electronicWarfareFromUnits(gameState.units),
-    );
 
   return {
     narcMarkedByTeams,
     inarcMarkedByTeams,
     tagDesignated: targetUnit.tagDesignated === true,
-    ecmProtected,
   };
 }
 

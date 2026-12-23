@@ -9,6 +9,7 @@ import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
+import { iNarcLoadedStatus } from './designatorMarkers';
 import { weaponRangeProfile } from './range';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -53,6 +54,22 @@ export function mmlAmmunition(
   return !hasRounds(short) && hasRounds(long) ? long : short;
 }
 
+/**
+ * An MML with no long-range missiles left has no indirect shot
+ * (ComputeToHitIsImpossible.java:1718-1725). False for another weapon.
+ */
+export function mmlOutOfIndirectRounds(
+  weaponId: string,
+  weaponName: string | undefined,
+  ammoState: AmmoState,
+): boolean {
+  const long = mmlAmmunition(weaponId, weaponName, 'Indirect', ammoState);
+  return (
+    long !== undefined &&
+    findAvailableAmmoBin(ammoState ?? {}, long, weaponId) === null
+  );
+}
+
 function longRangeRack(
   weapon: { readonly id: string; readonly name: string },
   mode: WeaponFireMode | undefined,
@@ -95,7 +112,7 @@ export function loadedStatus(
   ammoState: AmmoState,
 ): IWeaponStatus {
   const rack = longRangeRack(weapon, weapon.mode, ammoState);
-  if (rack === undefined) return weapon;
+  if (rack === undefined) return iNarcLoadedStatus(weapon, ammoState);
   return {
     ...weapon,
     damage: rack,

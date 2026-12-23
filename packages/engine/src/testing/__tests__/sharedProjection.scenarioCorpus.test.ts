@@ -122,13 +122,8 @@ const CLASSES: Record<
   (input: ICombatProjectionInput, variant: string) => boolean
 > = {
   c3: (input) => Boolean(input.combatState?.c3State),
-  // The curated ECM scenario: an ECM-protected target nullifies TAG.
-  ecmProtected: (input) =>
-    Object.values(input.combatState?.units ?? {}).some(
-      (unit) => unit.ecmSuites?.[0]?.sourceEquipmentId === 'curated',
-    ),
   // Synthetic suite: drives the electronic-warfare branch of the to-hit
-  // projection (getECMProtectedFlag), including the TAG refusal detail.
+  // projection (getECMProtectedFlag).
   ecmSuite: (input) =>
     Object.values(input.combatState?.units ?? {}).some(
       (unit) => unit.ecmSuites?.[0]?.sourceEquipmentId === 'synthetic',
@@ -183,7 +178,6 @@ function flagNoise(token: IUnitToken, index: number): IUnitToken {
 function captureScenarioInputs(): ICombatProjectionInput[] {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const scenarios = require('@/testing/__tests__/tactical-map.combat-scenarios.test-context');
-  require('@/testing/tactical-map.indirect-fire-ecm-scenario');
   require('@/testing/tactical-map.indirect-fire-spotter-skill-scenario');
   /* eslint-enable @typescript-eslint/no-require-imports */
   const builderCount = mockCapturedInputs.length;

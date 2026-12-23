@@ -28,9 +28,10 @@ export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
 /**
  * Fire mode toggle for per-weapon combat state.
  * Indirect-eligible weapons (LRM family, MML-LRM mode, Mek Mortar) may be
- * toggled to 'Indirect'; all others SHALL remain 'Direct'.
+ * toggled to 'Indirect'. A flamer may be set to 'Heat', and a laser with a
+ * RISC laser pulse module to 'Pulse'; all others SHALL remain 'Direct'.
  */
-export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat';
+export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat' | 'Pulse';
 
 /**
  * Result returned by `InteractiveSession.computeIndirectFireContext`.

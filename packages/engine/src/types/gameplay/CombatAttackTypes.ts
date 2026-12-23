@@ -3,6 +3,7 @@
  */
 
 import type { CombatLocation } from './CombatLocationTypes';
+import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
@@ -109,6 +110,12 @@ export interface IWeaponAttack {
   readonly clusterSize?: number;
   /** True for represented torpedo weapons that must remain in water. */
   readonly isTorpedo?: boolean;
+  /** Friendly Nemesis-podded units these missiles go for first, in order. */
+  readonly nemesisShots?: readonly {
+    readonly targetId: string;
+    readonly toHitNumber: number;
+    readonly modifiers: readonly IToHitModifier[];
+  }[];
   /** Attack declares a TacOps-style called shot. */
   readonly calledShot?: boolean;
   /** Called-shot setup was provided by a teammate. */

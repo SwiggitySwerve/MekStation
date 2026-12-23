@@ -167,7 +167,7 @@ it('cascades represented hot-loaded weapon critical explosions through runner da
   expect(next.units['opponent-1'].structure.right_torso).toBe(4);
 });
 
-it('does not replay generic weapon explosionDamage without hotLoaded state', () => {
+it('explodes a gun that carries explosion damage of its own, as a Gauss rifle does', () => {
   const scenario = buildPrimedRunnerScenario();
   const events: IGameEvent[] = [];
   const target = scenario.state.units['opponent-1'];
@@ -186,9 +186,9 @@ it('does not replay generic weapon explosionDamage without hotLoaded state', () 
           location: 'right_torso',
           slotIndex: 0,
           componentType: 'weapon',
-          componentName: 'LRM 20',
-          weaponId: 'lrm-20',
-          effect: 'Equipment destroyed: LRM 20',
+          componentName: 'Gauss Rifle',
+          weaponId: 'gauss-rifle',
+          effect: 'Equipment explosion: Gauss Rifle (12 damage)',
           destroyed: true,
           explosionDamage: 12,
         },
@@ -210,12 +210,19 @@ it('does not replay generic weapon explosionDamage without hotLoaded state', () 
   });
 
   expect(
-    events.some((event) => event.type === GameEventType.AmmoExplosion),
-  ).toBe(false);
+    events.filter((event) => event.type === GameEventType.AmmoExplosion),
+  ).toMatchObject([
+    {
+      payload: {
+        location: 'right_torso',
+        equipmentName: 'Gauss Rifle',
+        damage: 12,
+      },
+    },
+  ]);
   expect(result.currentState.units['opponent-1'].structure.right_torso).toBe(
-    scenario.state.units['opponent-1'].structure.right_torso,
+    Math.max(0, scenario.state.units['opponent-1'].structure.right_torso - 12),
   );
-  expect(result.critUnitDestroyed).toBe(false);
 });
 
 it('cascades represented Prototype Improved Jump Jet critical explosions through runner damage events', () => {
