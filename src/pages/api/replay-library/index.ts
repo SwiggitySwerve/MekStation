@@ -6,10 +6,10 @@
  * `simulation-reports/` tree on-disk (`scanReplayDirectory`) so a fresh
  * checkout still serves whatever pre-existing replay logs exist.
  *
- * Server-side only: uses deep imports from `@/replay-library/index-reader`
+ * Server-side only: uses deep imports from `@/lib/replay-library/index-reader`
  * (which itself imports `node:fs/promises`) so this handler must never run
  * in the browser bundle. The `pages/api/` directory makes that automatic
- * for Next.js, but consumers MUST NOT import from `@/replay-library` (the
+ * for Next.js, but consumers MUST NOT import from `@/lib/replay-library` (the
  * barrel) in any browser-bound file — Turbopack traces `node:fs` through
  * the barrel re-exports and breaks the client build.
  */
@@ -18,8 +18,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
-import { type ApiErrorResponse } from '@/pages-modules/api/routeHelpers';
-import { readReplayIndex } from '@/replay-library/index-reader';
+import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
+import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { logger } from '@/utils/logger';
 
 // =============================================================================

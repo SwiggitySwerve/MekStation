@@ -16,6 +16,11 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay';
 
+import {
+  buildGmCombatRewindCommitDeps,
+  readEffectiveRevision,
+  REWIND_COMMIT_REASON,
+} from '@/api-routes/rewindCommitDeps';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -25,11 +30,6 @@ import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { digestCommandPostState } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { tryFoldActivatedRewindBranch } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
-import {
-  buildGmCombatRewindCommitDeps,
-  readEffectiveRevision,
-  REWIND_COMMIT_REASON,
-} from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
   resetSQLiteService,

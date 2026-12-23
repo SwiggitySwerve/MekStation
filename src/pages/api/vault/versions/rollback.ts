@@ -8,7 +8,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IVersionSnapshot, ShareableContentType } from '@/types/vault';
 
-import { sendLoggedSuccessApiError } from '@/pages-modules/api/routeHelpers';
+import { sendLoggedSuccessApiError } from '@/api-routes/routeHelpers';
 import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================

@@ -16,6 +16,8 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
   API_MUTATION_RATE_LIMIT,
   applySecurityHeaders,
@@ -46,8 +48,6 @@ import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoom
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { assertMatchVehiclesCanBattle } from '@/lib/multiplayer/server/matchVehicleAdmission';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
-import { refuseCoopStartOnLifecycleCampaign } from '@/pages-modules/api/campaignCoopLifecycleBlock';
-import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   defaultSeats,

@@ -11,14 +11,14 @@ import {
   assignmentsHoldSoloLink,
   linksSoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initAssignmentDb,
   rejectMissingQueryString as readAssignmentId,
   sendCaughtApiError as sendAssignmentError,
   sendOperationFailure as sendAssignmentFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';

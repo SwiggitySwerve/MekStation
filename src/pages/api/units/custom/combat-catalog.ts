@@ -11,7 +11,7 @@ import {
   initializeApiDatabase,
   sendCaughtApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { listServerCustomCombatRefs } from '@/services/units/serverCustomCombatDefinition';
 
 type CombatCatalogResponse = {

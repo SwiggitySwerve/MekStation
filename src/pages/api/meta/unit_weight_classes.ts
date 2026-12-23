@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { respondToStaticGetRequest as respondToUnitWeightClassesGet } from '@/pages-modules/api/routeHelpers';
+import { respondToStaticGetRequest as respondToUnitWeightClassesGet } from '@/api-routes/routeHelpers';
 import { STANDARD_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
 export default async function handler(

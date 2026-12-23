@@ -87,7 +87,7 @@ const B14_SEAM_ALLOWLIST = [
 const B14_CAPABILITY_REFERENCES = [
   ...B14_SEAM_ALLOWLIST,
   'packages/server/src/lib/multiplayer/server/__tests__/b14FogContainment.test.ts',
-  'packages/server/src/pages-modules/api/__tests__/matchHistoryFog.test.ts',
+  'packages/server/src/api-routes/__tests__/matchHistoryFog.test.ts',
 ];
 
 function sealedDeclaration(

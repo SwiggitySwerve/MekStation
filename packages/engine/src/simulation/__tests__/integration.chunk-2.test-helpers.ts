@@ -7,8 +7,8 @@
 
 import * as fs from 'fs';
 
-import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
-import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
+import { ReportGenerator } from '@/lib/simulation-files/ReportGenerator';
+import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
