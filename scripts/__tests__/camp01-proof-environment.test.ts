@@ -65,37 +65,39 @@ try { let value;
 } catch(error) { process.stdout.write(JSON.stringify({ok:false,error:error instanceof Error?error.message:String(error),runtimeExists:fs.existsSync(runtimeRoot),runtimePreserved:request.precreateRuntime?fs.existsSync(path.join(runtimeRoot,'sentinel')):undefined})); process.exitCode=1; }
 finally { fs.rmSync(runtimeRoot,{recursive:true,force:true}); }`;
 
-type Result = {
-  ok: boolean;
-  value?: {
-    prepared?: { executionEnvironmentDigest: string };
-    bootstrap?: {
-      executable: string;
-      args: string[];
-      options: { shell: boolean; cwd: string; env: Record<string, string> };
-    };
-    ownedResidueRemoved?: boolean;
-    result?: { runId: string; phase: string; finalizedPaths: string[] };
-    loaded?: boolean;
-    calls?: Array<{
-      executable: string;
-      args: string[];
-      options: { shell: boolean; cwd: string; env: Record<string, string> };
-    }>;
-    files?: string[];
+type ReceiptValue = {
+  prepared?: { executionEnvironmentDigest: string };
+  bootstrap?: {
+    executable: string;
+    args: string[];
+    options: { shell: boolean; cwd: string; env: Record<string, string> };
   };
+  ownedResidueRemoved?: boolean;
+  result?: { runId: string; phase: string; finalizedPaths: string[] };
+  loaded?: boolean;
+  calls?: Array<{
+    executable: string;
+    args: string[];
+    options: { shell: boolean; cwd: string; env: Record<string, string> };
+  }>;
+  files?: string[];
+};
+/** `expand` answers with an argv array; every other action with the receipt facts. */
+type Result<V> = {
+  ok: boolean;
+  value?: V;
   error?: string;
   runtimeExists?: boolean;
   runtimePreserved?: boolean;
 };
-function invoke(request: Record<string, unknown>): Result {
+function invoke<V = ReceiptValue>(request: Record<string, unknown>): Result<V> {
   const result = spawnSync(
     process.execPath,
     ['--input-type=module', '--eval', harness],
     { input: JSON.stringify(request), encoding: 'utf8' },
   );
   return result.stdout
-    ? (JSON.parse(result.stdout) as Result)
+    ? (JSON.parse(result.stdout) as Result<V>)
     : { ok: false, error: result.stderr };
 }
 
@@ -136,7 +138,11 @@ describe('cross-platform CAMP-01 pinned proof environment logic', () => {
       ok: true,
       value: [process.execPath, '--version'],
     });
-    const npm = invoke({ action: 'expand', root, argv: ['@npm', 'test'] });
+    const npm = invoke<string[]>({
+      action: 'expand',
+      root,
+      argv: ['@npm', 'test'],
+    });
     expect(npm.value?.[0]).toBe(process.execPath);
     expect(npm.value?.[1]).toMatch(/npm-cli\.js$/);
     for (const argv of [['node', '--version'], ['@git', '--version'], []])

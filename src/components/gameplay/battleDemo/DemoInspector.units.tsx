@@ -59,6 +59,7 @@ export function DemoUnitsPanel({
       list.querySelectorAll<HTMLElement>('[data-unit-id]'),
     ).find((el) => el.dataset.unitId === followed);
     if (card) return followInspectorRow(list, card);
+    return undefined;
   }, [followed, visible]);
 
   if (!step) {

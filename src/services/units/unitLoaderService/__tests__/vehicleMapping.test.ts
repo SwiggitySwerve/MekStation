@@ -331,6 +331,7 @@ it.each([
       } catch (caught) {
         return caught;
       }
+      return undefined;
     })();
     expect(error).toBeInstanceOf(UnsupportedVehicleConfigurationError);
     expect((error as Error).message).toBe(message);

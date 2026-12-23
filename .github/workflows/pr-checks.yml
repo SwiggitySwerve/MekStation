@@ -61,8 +61,10 @@ jobs:
   # gate proof.
   # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
   # run their check only when a changed file is in the check's import closure
-  # or is a data file it reads. Detection fails open, and every gate is on
-  # outside pull requests, so main and the nightly schedule run every check.
+  # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
+  # only for package.json, package-lock.json, tsconfig*.json and its own script.
+  # Detection fails open, and every gate is on outside pull requests, so main
+  # and the nightly schedule run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
@@ -82,6 +84,7 @@ jobs:
       corpus: ${{ steps.filter.outputs.corpus }}
       roadmap: ${{ steps.filter.outputs.roadmap }}
       storybook: ${{ steps.filter.outputs.storybook }}
+      compilers: ${{ steps.filter.outputs.compilers }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -408,7 +411,7 @@ jobs:
   # runs after the budgets, so they still measure an idle runner). The
   # win/mac legs pack the `web-build` job's build instead. Code-only; the
   # 100-game proof runs only outside pull requests. Last, the advisory
-  # budget reporter and tsrs side-check run here, off Static's path.
+  # budget reporter and the tsrs side-check run here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
@@ -690,11 +693,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Advisory reports, moved here from Static Checks (off its critical
-      # path), after the timing budgets, build and pack so they change
-      # none of them. They run on main pushes / scheduled / manual runs only
-      # (skipped on pull_request to keep PR critical path under 5 minutes).
-      # continue-on-error keeps each one from ever failing this job.
+      # Advisory budget reports, moved here from Static Checks (off its
+      # critical path), after the timing budgets, build and pack so they
+      # change none of them. They run on main pushes / scheduled / manual runs
+      # only (skipped on pull_request to keep PR critical path under 5
+      # minutes). continue-on-error keeps the reporter from ever failing this
+      # job.
       - name: Prepare source-head graphs and prove advisory reporting read-only
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
@@ -724,17 +728,17 @@ jobs:
       # need them, as they had after Static Checks generated them; typegen
       # also writes them when the build did not.
       - name: Generate Next.js route types
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         run: npx next typegen
 
-      # tsrs side-check: advisory only. continue-on-error and the step
-      # timeout keep it from ever failing this job, so it never blocks
-      # Lint and Test. Gated off pull_request to keep PR wall time under 5 min.
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
-      # compiler (docs/qc/tsrs-side-check.md).
-      - name: Compare Microsoft TypeScript and tsrs diagnostics (advisory)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
+      # compiler and fails this job on a difference. A compiler that keeps
+      # timing out or crashing only raises a warning
+      # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
+      # and on a pull request that changes package.json, package-lock.json, a
+      # tsconfig*.json or the script itself.
+      - name: Compare Microsoft TypeScript and tsrs diagnostics
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10
         run: node scripts/qc/tsrs-side-check.mjs
 

@@ -52,6 +52,7 @@ export function MobileMenu({
         document.body.style.overflow = '';
       };
     }
+    return undefined;
   }, [isOpen]);
 
   // Modal keyboard contract: focus enters on open, Tab stays inside, Escape

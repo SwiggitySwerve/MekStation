@@ -97,6 +97,7 @@ function targetBlocker(
     if (restores > missing)
       return `${name} needs ${missing} points but the tickets cover ${restores}.`;
   }
+  return undefined;
 }
 
 export function duplicateTicketIds(

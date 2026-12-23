@@ -317,7 +317,10 @@ describe('aborted PUT capture', () => {
       }
     }
     const page = new DiagnosticPage();
-    const diagnostics = installBrowserDiagnostics(page as Page);
+    const diagnostics = installBrowserDiagnostics(
+      // The capture path only uses events and url().
+      page as unknown as Page,
+    );
     const request = (baseVersion: number, funds: number): Request =>
       ({
         method: () => 'PUT',

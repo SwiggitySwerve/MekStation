@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { isCompoundTechLevel } from '../../src/utils/construction/unitTechnology';
 import { readTrustedReferences } from '../unit-bv-provenance';
 import { ADVANCED_YEAR_OWNER } from '../unit-construction-advanced-year-behavior';
 import { buildQuantityReport } from '../unit-construction-quantities';
@@ -17,11 +18,13 @@ import {
 import {
   D3_ACCEPTANCE,
   resolveD3Acceptance,
+  type ID3AmendmentRecord,
 } from '../unit-construction-settings-acceptance';
-import amendments from '../unit-construction-settings-acceptance-amendments.json';
+import amendmentsJson from '../unit-construction-settings-acceptance-amendments.json';
 import acceptance from '../unit-construction-settings-acceptance.json';
 
 const identity = acceptance.reference;
+const amendments = amendmentsJson as ID3AmendmentRecord;
 
 describe('reference identity is bound to the bytes read by the trusted reader', () => {
   let root: string;
@@ -193,6 +196,9 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
     referenceIdentity = identity,
   ) => {
     const source = { path: row.path, sha256: 'a'.repeat(64) };
+    const ammoTechLevel = Number(row.settings.ammoTechLevel);
+    if (!isCompoundTechLevel(ammoTechLevel))
+      throw new Error('Census row has no compound tech level');
     const concreteFamily =
       row.verifierClass === 'TestAdvancedAerospace'
         ? 'Jumpship'
@@ -213,7 +219,7 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
             },
             gaps: {},
             probes: {
-              ammoTechLevel: Number(row.settings.ammoTechLevel),
+              ammoTechLevel,
               overweightTolerance:
                 typeof row.probe?.overweightTolerance === 'number'
                   ? row.probe.overweightTolerance

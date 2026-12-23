@@ -58,6 +58,7 @@
   "scripts/__tests__/standalone-hydration-path-safety.test.ts": 2870,
   "scripts/__tests__/subsystem-coverage.test.ts": 1010,
   "scripts/__tests__/tsrs-side-check.test.ts": 2950,
+  "scripts/__tests__/typescript-toolchain.test.ts": 8100,
   "scripts/__tests__/unit-bv-cache-provenance.test.ts": 2080,
   "scripts/__tests__/unit-bv-mech-inarc-projection.test.ts": 1200,
   "scripts/__tests__/unit-bv-mech-torpedo-projection.test.ts": 1150,

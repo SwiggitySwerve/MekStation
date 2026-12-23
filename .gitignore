@@ -54,6 +54,7 @@ scripts/**
 !scripts/phase5/browser/
 !scripts/phase5/browser/*.ts
 !scripts/AGENTS.md
+!scripts/tsconfig.test.json
 !scripts/expand-unit-type-requirements.mjs
 !scripts/schema-local-definitions.mjs
 !scripts/portable_unit_reader.py
