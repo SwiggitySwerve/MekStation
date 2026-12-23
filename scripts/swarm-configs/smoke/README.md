@@ -27,7 +27,7 @@ done
 Or via the driver script:
 
 ```bash
-node scripts/swarm-configs/smoke/run-matrix.js
+node scripts/swarm-configs/smoke/run-matrix.mjs
 ```
 
 ## Triage
