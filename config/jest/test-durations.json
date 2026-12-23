@@ -1439,7 +1439,6 @@
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterAuthority.test.ts": 3790,
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterProtection.test.ts": 1170,
   "packages/server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts": 9200,
-  "packages/play/src/lib/campaign/battle/__tests__/soloHistoryCache.test.ts": 4200,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationCancel.test.ts": 3170,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationReads.test.ts": 2750,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperations.test.ts": 4240,

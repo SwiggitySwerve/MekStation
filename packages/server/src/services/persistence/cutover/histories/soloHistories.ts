@@ -1,8 +1,8 @@
 /**
  * Solo campaign battle saves. The record owner proves storage integrity,
- * identity and sequence (reviewable); the recovery owner replays the
- * accepted commands through the same engine and dice (the proof a
- * continuation needs). The save's own row and its encounter must name the
+ * identity and sequence (reviewable); the recovery owner checks the opening,
+ * deployment and accepted commands (what a continuation needs). Neither
+ * replays the rules. The save's own row and its encounter must name the
  * same campaign, encounter and match as the recorded opening. A completed
  * history may outlive its encounter row; an unfinished one may not.
  *
@@ -93,7 +93,7 @@ export function inspectSoloHistories(
 
     let state = SqliteHistoryState.Unknown;
     let provenance = SqliteHistoryProvenance.NotApplicable;
-    let replayed = false;
+    let recovered = false;
     if (save && battle) {
       const { session } = battle;
       if (
@@ -141,9 +141,9 @@ export function inspectSoloHistories(
       else
         try {
           recoverCampaignBattle(save);
-          replayed = true;
+          recovered = true;
         } catch (error) {
-          report(SqliteHistoryIssueCode.CommandReplayFailed, refusal(error));
+          report(SqliteHistoryIssueCode.CommandRecordInvalid, refusal(error));
         }
       let completed: ReturnType<typeof campaignOutcome> | undefined;
       if (state === SqliteHistoryState.Completed)
@@ -152,7 +152,7 @@ export function inspectSoloHistories(
         } catch (error) {
           report(SqliteHistoryIssueCode.OutcomeUnderivable, refusal(error));
         }
-      if (replayed && (state === SqliteHistoryState.Suspended || completed)) {
+      if (recovered && (state === SqliteHistoryState.Suspended || completed)) {
         const issue = checkSoloSettlement(
           campaign,
           row,
@@ -199,7 +199,7 @@ export function inspectSoloHistories(
       reviewable,
       resumable:
         reviewable &&
-        replayed &&
+        recovered &&
         state === SqliteHistoryState.Suspended &&
         !out.blocking(id),
       provenance,
