@@ -18,6 +18,8 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { frontTurretFacingOf } from '@/utils/gameplay/vehicleFiringArc';
+import { turretMayTurn } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
   applyLiveVehicleMountArcsToWeapons,
   effectiveWeaponLocation,
@@ -85,8 +87,15 @@ export function projectAIUnit(
     attackerArcContextFromUnitState(unit.id, unit),
   );
   const torsoTwist = supportsTorsoTwist ? unit.torsoTwist : undefined;
-  const twistRange =
-    supportsTorsoTwist && !unit.isBracing ? torsoTwistRange(unit) : 0;
+  const vehicle = unit.combatState?.kind === 'vehicle';
+  // A turret turns to any facing, so three hexsides each way reaches them all.
+  const twistRange = vehicle
+    ? turretMayTurn(unit, 'main')
+      ? 3
+      : 0
+    : supportsTorsoTwist && !unit.isBracing
+      ? torsoTwistRange(unit)
+      : 0;
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -98,8 +107,14 @@ export function projectAIUnit(
     }),
     position: unit.position,
     facing: unit.facing,
-    ...(unit.secondaryFacing !== undefined && supportsTorsoTwist
+    ...(unit.secondaryFacing !== undefined && (supportsTorsoTwist || vehicle)
       ? { secondaryFacing: unit.secondaryFacing }
+      : {}),
+    ...(frontTurretFacingOf(unit) !== undefined
+      ? {
+          frontTurretFacing: frontTurretFacingOf(unit),
+          frontTurretMayTurn: turretMayTurn(unit, 'front'),
+        }
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
     ...(twistRange > 0 ? { torsoTwistRange: twistRange } : {}),

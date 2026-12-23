@@ -66,6 +66,7 @@ export type ICreatePSRResolvedEventInput =
       | 'edgeTrigger'
       | 'edgePointsRemaining'
       | 'rolls'
+      | 'outOfControl'
     >;
 
 export function createPSRTriggeredEvent(
@@ -111,6 +112,9 @@ export function createPSRResolvedEvent(
         }
       : {}),
     ...(input.rolls ? { rolls: input.rolls } : {}),
+    ...(input.outOfControl !== undefined
+      ? { outOfControl: input.outOfControl }
+      : {}),
   };
   const payload: IPSRResolvedPayload = buildPsrResolvedPayload(
     input,

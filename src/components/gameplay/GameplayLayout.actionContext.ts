@@ -54,7 +54,7 @@ export function buildTacticalActionContext({
 }: BuildTacticalActionContextParams): ITacticalCommandContext {
   return {
     // Keep inspection selection, but offer unit commands only to live actors.
-    activeUnitId: isPhaseActivationEligible(selectedUnit ?? undefined)
+    activeUnitId: isPhaseActivationEligible(selectedUnit ?? undefined, phase)
       ? selectedUnitId
       : null,
     selectedUnitId,

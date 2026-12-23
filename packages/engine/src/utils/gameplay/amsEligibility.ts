@@ -11,6 +11,7 @@
  * - `Game.java:1453-1456,1620-1641`
  */
 
+import type {} from '@/types/construction/UnitLocation';
 import type {
   FiringArc,
   IAmmoSlotState,
@@ -67,6 +68,7 @@ export interface IReactiveAMSMountCandidate
   readonly amsMultiUse?: boolean;
   readonly ammoWeaponType?: string;
   readonly heat?: number;
+  readonly vehicleMountLocation?: string | null;
 }
 
 export function isAMSMount(weaponId: string, weaponName: string): boolean {

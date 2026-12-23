@@ -21,7 +21,10 @@ export const ENGINE_WIRE_COMBAT_INTENT_KINDS = [
   'ActivateMovementEnhancement',
   'TorsoTwist',
   'ClearTurretJam',
+  'ClearWeaponJam',
   'SwitchStealthArmor',
+  'SwitchEquipment',
+  'UnitOrder',
   'Stand',
   'Withdraw',
 ] as const satisfies readonly IIntentPayload['kind'][];

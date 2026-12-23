@@ -99,6 +99,8 @@ export interface ICatalogBattleSetting {
   readonly woods?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
+  /** Pilot abilities by unit id. */
+  readonly abilities?: Readonly<Record<string, readonly string[]>>;
 }
 
 function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
@@ -145,7 +147,7 @@ export function catalogBattle(
     [
       ...[attacker, ...friends].map(({ id }) => pilot(id, GameSide.Player)),
       ...[target, ...foes].map(({ id }) => pilot(id, GameSide.Opponent)),
-    ],
+    ].map((unit) => ({ ...unit, abilities: setting.abilities?.[unit.id] })),
     {},
     d6,
     [...optionalRules],

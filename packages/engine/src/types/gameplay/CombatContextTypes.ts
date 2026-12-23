@@ -143,6 +143,7 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly gunnery: number;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
+  readonly outOfControl?: boolean;
   readonly heat: number;
   readonly damageModifiers: readonly IToHitModifierDetail[];
   readonly pilotWounds?: number;

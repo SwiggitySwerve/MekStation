@@ -17,6 +17,7 @@ export {
   lockMovement,
   declareAttack,
   lockAttack,
+  lockHeldFire,
   requestSpot,
   type ICreateGameSessionOptions,
 } from './gameSessionCore';

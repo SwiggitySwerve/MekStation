@@ -23,6 +23,7 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
+import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
 import { parseWaterDepth } from './waterDepth';
 
@@ -62,11 +63,11 @@ export function engineHitHeat(unit: IUnitGameState): number {
 }
 
 /**
- * Heat the coming heat phase adds whatever the unit does: engine damage and
- * stealth armor. Forecasts add it to the heat of moving and firing.
+ * Heat the coming heat phase adds whatever the unit does: engine damage,
+ * stealth armor and PPC capacitors. Forecasts add it to the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
-  return engineHitHeat(unit) + stealthArmorHeat(unit);
+  return engineHitHeat(unit) + stealthArmorHeat(unit) + ppcCapacitorHeat(unit);
 }
 
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */

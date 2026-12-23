@@ -17,10 +17,13 @@
  *   torso (including rear-mounted) and arm weapons use secondary facing.
  * - `megamek/src/megamek/common/compute/Compute.java:2648-2655`:
  *   secondary-target front-arc check uses `attacker.getSecondaryFacing()`.
- * - Non-Mech families (`Tank.java:1306-1308`, `ProtoMek.java:650-653`,
+ * - Vehicle turrets: a main turret weapon uses the secondary facing
+ *   (`Tank.java:1306-1308`) and a front turret weapon its own
+ *   (`TurretFacing.java:66-68`).
+ * - Other non-Mech families (`ProtoMek.java:650-653`,
  *   `ConvInfantry.java:2719-2721`, `BattleArmor.java:1967-1969`,
- *   `Aero.java:1273-1277`) do not use BattleMech torso twist in MekStation v1
- *   and keep primary `facing` with their existing `mountingArc`/`mountingArcs`.
+ *   `Aero.java:1273-1277`) keep primary `facing` with their existing
+ *   `mountingArc`/`mountingArcs`.
  */
 
 import type {
@@ -30,24 +33,29 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { FiringArc, TokenUnitType } from '@/types/gameplay';
 
 import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
 
-import { recordedTorsoTwistFacing } from './firingArc';
+import { calculateFiringArc, recordedTorsoTwistFacing } from './firingArc';
 import { determineArc } from './firingArcs';
 import { hexEquals } from './hexMath';
 import { isLegMountedWeaponLocation } from './hullDownRestrictions';
 import { canFireInSameHex } from './infantry/ranged';
+import { frontTurretFacingOf } from './vehicleFiringArc';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 
 export interface IAttackerArcContext {
   readonly unitId?: string;
   readonly position: IHexCoordinate;
   readonly facing: Facing;
+  /** A 'Mech's torso, or a vehicle's main turret. */
   readonly secondaryFacing?: Facing;
+  /** A dual-turret vehicle's front turret. */
+  readonly frontTurretFacing?: Facing;
   /** A saved battle's label; only read when `secondaryFacing` is absent. */
   readonly torsoTwist?: TorsoTwistDirection;
   /**
@@ -56,6 +64,8 @@ export interface IAttackerArcContext {
    * stacking a twist twice.
    */
   readonly composedTwist?: Facing | null;
+  /** The same for the front turret. */
+  readonly composedFrontTurret?: Facing | null;
   readonly prone?: boolean;
   /** This 'Mech's torso does not turn at all (`torsoTwistRange` is 0). */
   readonly torsoFixed?: boolean;
@@ -134,6 +144,7 @@ export function attackerArcContextFromUnitState(
     position: unit.position,
     facing: unit.facing,
     secondaryFacing: unit.secondaryFacing,
+    frontTurretFacing: frontTurretFacingOf(unit),
     torsoTwist: unit.torsoTwist,
     composedTwist: options?.composedTwist,
     prone: unit.prone === true,
@@ -153,7 +164,12 @@ export function attackerArcContextFromToken(
     unitId: token.unitId,
     position: token.position,
     facing: token.facing,
-    secondaryFacing: token.secondaryFacing,
+    ...(token.unitType === TokenUnitType.Vehicle
+      ? {
+          secondaryFacing: token.turretFacing,
+          frontTurretFacing: token.frontTurretFacing,
+        }
+      : { secondaryFacing: token.secondaryFacing }),
     composedTwist: options?.composedTwist,
     prone: token.isProne === true,
     tokenUnitType: token.unitType,
@@ -193,6 +209,52 @@ export function isUntwistedLegWeaponLocation(
   return isLegMountedWeaponLocation(location);
 }
 
+function isVehicleAttacker(
+  attacker: Pick<IAttackerArcContext, 'tokenUnitType' | 'combatStateKind'>,
+): boolean {
+  return (
+    attacker.combatStateKind === 'vehicle' ||
+    attacker.tokenUnitType === TokenUnitType.Vehicle
+  );
+}
+
+/** Whether a vehicle carries this weapon in one of its turrets. */
+export function isVehicleTurretMount(
+  weapon: Pick<
+    IWeaponMountFacingProfile,
+    'vehicleMountLocation' | 'vehicleIsTurretMounted'
+  >,
+): boolean {
+  return (
+    weapon.vehicleIsTurretMounted === true ||
+    weapon.vehicleMountLocation === VehicleLocation.TURRET ||
+    weapon.vehicleMountLocation === VehicleLocation.TURRET_2
+  );
+}
+
+/**
+ * The arc incoming fire from `from` lies in, as one of the defender's mounts
+ * sees it: a turret mount from the turret's facing, any other from the arc on
+ * the hull that the shot already carries (ComputeArc.java:182-186).
+ */
+export function incomingArcOnMount(
+  defender: IUnitGameState | undefined,
+  mount: Pick<IWeaponMountFacingProfile, 'vehicleMountLocation'> | undefined,
+  from: IHexCoordinate | undefined,
+  hullArc: FiringArc,
+): FiringArc {
+  if (!defender || !from || !mount || !isVehicleTurretMount(mount))
+    return hullArc;
+  return calculateFiringArc(
+    from,
+    defender.position,
+    resolveWeaponMountFacing(
+      attackerArcContextFromUnitState(defender.id, defender),
+      mount,
+    ),
+  );
+}
+
 /**
  * Effective torso/secondary facing for an attacker, applying at most one
  * absolute facing override and never stacking `torsoTwist` onto
@@ -213,7 +275,8 @@ export function resolveAttackerTorsoFacing(
   >,
 ): Facing {
   const baseFacing = normalizeArcFacing(attacker.facing);
-  if (!attackerSupportsTorsoTwist(attacker)) {
+  // Compute.java:2648-2655 reads a tank's turret as its secondary facing.
+  if (!attackerSupportsTorsoTwist(attacker) && !isVehicleAttacker(attacker)) {
     return baseFacing;
   }
   if (attacker.composedTwist !== undefined && attacker.composedTwist !== null) {
@@ -237,8 +300,12 @@ export function weaponUsesSecondaryFacing(
     IAttackerArcContext,
     'prone' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
   >,
-  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+  weapon: Pick<
+    IWeaponMountFacingProfile,
+    'location' | 'vehicleMountLocation' | 'vehicleIsTurretMounted'
+  >,
 ): boolean {
+  if (isVehicleTurretMount(weapon)) return true;
   if (!attackerSupportsTorsoTwist(attacker)) return false;
   if (
     weapon.vehicleMountLocation !== undefined &&
@@ -257,15 +324,30 @@ export function resolveWeaponMountFacing(
     IAttackerArcContext,
     | 'facing'
     | 'secondaryFacing'
+    | 'frontTurretFacing'
     | 'torsoTwist'
     | 'composedTwist'
+    | 'composedFrontTurret'
     | 'prone'
     | 'unitType'
     | 'tokenUnitType'
     | 'combatStateKind'
   >,
-  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+  weapon: Pick<
+    IWeaponMountFacingProfile,
+    'location' | 'vehicleMountLocation' | 'vehicleIsTurretMounted'
+  >,
 ): Facing {
+  if (weapon.vehicleMountLocation === VehicleLocation.TURRET_2)
+    return normalizeArcFacing(
+      attacker.composedFrontTurret ??
+        attacker.frontTurretFacing ??
+        attacker.facing,
+    );
+  if (isVehicleTurretMount(weapon))
+    return normalizeArcFacing(
+      attacker.composedTwist ?? attacker.secondaryFacing ?? attacker.facing,
+    );
   return weaponUsesSecondaryFacing(attacker, weapon)
     ? resolveAttackerTorsoFacing(attacker)
     : normalizeArcFacing(attacker.facing);
@@ -284,9 +366,7 @@ export function evaluateWeaponMountArc(
   targetFootprint?: readonly IHexCoordinate[],
 ): IWeaponMountArcEvaluation {
   const usesSecondaryFacing = weaponUsesSecondaryFacing(attacker, weapon);
-  const facing = usesSecondaryFacing
-    ? resolveAttackerTorsoFacing(attacker)
-    : normalizeArcFacing(attacker.facing);
+  const facing = resolveWeaponMountFacing(attacker, weapon);
 
   if (
     atZeroRange(attacker, targetPosition, distance) &&
@@ -389,7 +469,7 @@ export function resolveAttackerSummaryFacing(
   >,
   weapons: readonly Pick<
     IWeaponMountFacingProfile,
-    'location' | 'vehicleMountLocation'
+    'location' | 'vehicleMountLocation' | 'vehicleIsTurretMounted'
   >[],
 ): Facing {
   if (

@@ -159,6 +159,7 @@ const psrResolvedDetails = {
   edgePointsRemaining: finiteNumber.optional(),
   rolls: z.array(finiteNumber).optional(),
   reasonCode: psrTriggerSchema.optional(),
+  outOfControl: z.boolean().optional(),
 };
 
 const psrTriggeredDetails = {

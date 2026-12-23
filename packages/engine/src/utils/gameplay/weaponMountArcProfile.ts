@@ -7,76 +7,23 @@
 
 import type { IWeapon } from '@/simulation/ai/types';
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { type IUnitGameState } from '@/types/gameplay';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { FiringArc, type IUnitGameState } from '@/types/gameplay';
+import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import {
-  getVehicleWeaponArcs,
-  isPrimaryTurretLocked,
-  isSecondaryTurretLocked,
-} from '@/utils/gameplay/vehicleFiringArc';
-import { type IWeaponMountFacingProfile } from '@/utils/gameplay/weaponMountFiringArc';
+  isVehicleTurretMount,
+  type IWeaponMountFacingProfile,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 function effectiveVehicleArcOverride(
   unit: IUnitGameState,
   weapon: IWeapon,
 ): Pick<IWeaponMountFacingProfile, 'mountingArc' | 'mountingArcs'> | undefined {
-  const isTurretMount =
-    weapon.vehicleIsTurretMounted === true ||
-    weapon.vehicleMountLocation === VehicleLocation.TURRET ||
-    weapon.vehicleMountLocation === VehicleLocation.TURRET_2;
-
-  if (isTurretMount) {
+  if (isVehicleTurretMount(weapon)) {
     if (unit.combatState?.kind !== 'vehicle') return undefined;
-    const vehicle = unit.combatState.state;
-    const isSecondary =
-      weapon.vehicleMountLocation === VehicleLocation.TURRET_2;
-    const turretLocked = isSecondary
-      ? isSecondaryTurretLocked(vehicle)
-      : isPrimaryTurretLocked(vehicle) || vehicle.motive.turretLocked === true;
-
-    if (turretLocked) {
-      const arcs = getVehicleWeaponArcs({
-        mountLocation: weapon.vehicleMountLocation ?? VehicleLocation.TURRET,
-        isTurretMounted: true,
-        isSponsonMounted: false,
-        turretType: vehicle.turretType ?? TurretType.SINGLE,
-        turretLocked: true,
-        isSecondary,
-        secondaryTurretType: TurretType.SINGLE,
-        secondaryTurretLocked: true,
-      });
-      return {
-        mountingArc: arcs.length === 1 ? arcs[0] : undefined,
-        mountingArcs: arcs,
-      };
-    }
-
-    if (
-      weapon.mountingArcs === undefined &&
-      weapon.mountingArc === undefined &&
-      vehicle.turretType !== undefined
-    ) {
-      const arcs = getVehicleWeaponArcs({
-        mountLocation: weapon.vehicleMountLocation ?? VehicleLocation.TURRET,
-        isTurretMounted: true,
-        isSponsonMounted: false,
-        turretType: vehicle.turretType,
-        turretLocked: false,
-        isSecondary,
-        secondaryTurretType:
-          isSecondary && vehicle.turretType === TurretType.DUAL
-            ? TurretType.SINGLE
-            : undefined,
-        secondaryTurretLocked: false,
-      });
-      return {
-        mountingArc: arcs.length === 1 ? arcs[0] : undefined,
-        mountingArcs: arcs,
-      };
-    }
-
-    return undefined;
+    return {
+      mountingArc: FiringArc.Front,
+      mountingArcs: [FiringArc.Front],
+    };
   }
 
   if (

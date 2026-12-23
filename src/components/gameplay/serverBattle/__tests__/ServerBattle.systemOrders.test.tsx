@@ -14,6 +14,7 @@ import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture'
 import {
   boosterBattle,
   enemyStealthBattle,
+  jammedGunBattle,
   jammedTankBattle,
   stealthBattle,
   tankBattle,
@@ -78,6 +79,26 @@ describe('a campaign battle', () => {
     expect(onAction.mock.calls).toEqual([[clear]]);
     view.rerender(<Campaign battle={resolveCampaignAction(battle, clear)} />);
     expect(screen.queryByRole('button', JAM)).toBeNull();
+  });
+
+  it('proposes clearing a jammed gun, and then takes the button away', async () => {
+    const [battle, weaponId] = await jammedGunBattle();
+    const gun = battle.session.units
+      .flatMap(({ vehicleInit }) =>
+        Object.values(
+          vehicleInit?.criticalAvailability?.weaponsByLocation ?? {},
+        ).flatMap((guns) => guns ?? []),
+      )
+      .find(({ id }) => id === weaponId);
+    const label = `Clear ${gun?.name} Jam`;
+    const clearGun = { kind: 'ClearWeaponJam', unitId: playerId, weaponId };
+    const view = render(<Campaign battle={battle} />);
+    await give(label, 'This unit fires no weapons this turn.');
+    expect(onAction.mock.calls).toEqual([[clearGun]]);
+    view.rerender(
+      <Campaign battle={resolveCampaignAction(battle, clearGun)} />,
+    );
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 
   it('keeps the question open while the pointer crosses the map', async () => {

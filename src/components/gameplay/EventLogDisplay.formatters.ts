@@ -18,6 +18,7 @@ import {
   type ICriticalHitResolvedPayload,
   type IComponentDestroyedPayload,
   type IDamageAppliedPayload,
+  type IAttackLockedPayload,
   type IFormattedEvent,
   type IHeatPayload,
   type IHitGroup,
@@ -496,12 +497,17 @@ function orderLock(text: string): EventFormatter {
   });
 }
 
-const formatAttackLocked: EventFormatter = (event, context) =>
-  orderLock(
-    'clearTurretJam' in event.payload && event.payload.clearTurretJam
-      ? 'Turret jam cleared'
-      : 'Shooting locked',
+const formatAttackLocked: EventFormatter = (event, context) => {
+  const { clearTurretJam, clearedWeaponJam } =
+    event.payload as IAttackLockedPayload;
+  return orderLock(
+    clearedWeaponJam
+      ? 'Weapon jam cleared'
+      : clearTurretJam
+        ? 'Turret jam cleared'
+        : 'Shooting locked',
   )(event, context);
+};
 
 const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.TurnStarted]: formatTurnStarted,

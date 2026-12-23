@@ -4,7 +4,12 @@
  * attacks are declared and before any resolves (TWPhaseEndManager.java:200,
  * TWGameManager.java:10654-10815), among the attacks whose roll hits.
  */
-import type { FiringArc, IGameEvent, IUnitGameState } from '@/types/gameplay';
+import type {
+  FiringArc,
+  IGameEvent,
+  IHexCoordinate,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import {
   getEligibleReactiveAMSMounts,
@@ -18,6 +23,7 @@ import { isMissileClusterWeapon, missileRackSize } from './clusterWeapons';
 import { clusterHitStats } from './damage/expectedDamage';
 import { isNarc } from './specialWeaponMechanics/missileMechanics';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
+import { incomingArcOnMount } from './weaponMountFiringArc';
 import { weaponTypeText } from './weaponTypeText';
 
 /** A launcher of one missile or pod (ThunderBoltWeaponHandler, NarcHandler). */
@@ -50,6 +56,8 @@ export interface IIncomingMissileHit {
   readonly range: number;
   /** The side of the target the attack comes from. */
   readonly arc: FiringArc;
+  /** Where it is fired from, for a system that sits in a turret. */
+  readonly from?: IHexCoordinate;
 }
 
 export interface IAMSDefender<TMount> {
@@ -114,7 +122,10 @@ export function assignAMSToMissileHits<
         .filter(
           (hit) =>
             !assigned.has(hit.key) &&
-            weaponMountCoversTargetArc(mount, hit.arc),
+            weaponMountCoversTargetArc(
+              mount,
+              incomingArcOnMount(state, mount, hit.from, hit.arc),
+            ),
         )
         .slice(0, Math.max(0, shots))
         .forEach((hit) => assigned.set(hit.key, mount));

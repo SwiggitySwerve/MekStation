@@ -103,14 +103,10 @@ const d6Sequence = (values: readonly number[]) => {
 
 /**
  * Atlas PPC (25) into a 2-SI Stuka nose: hit roll [3,4] = Nose, 20 excess
- * removes both SI, control roll [1,1] fails, crit
- * [4,4] = engine (+5 heat), tiebreak 1. Produces SIReduced, ControlRoll,
- * ComponentDestroyed and UnitDestroyed (si_zero).
+ * removes both SI, crit [4,4] = engine (+5 heat), tiebreak 1. Produces
+ * SIReduced, ComponentDestroyed and UnitDestroyed (si_zero).
  */
-function resolveLiveAerospaceHit(
-  maxSI: number,
-  controlDice: readonly [number, number] = [1, 1],
-): {
+function resolveLiveAerospaceHit(maxSI: number): {
   readonly gameId: string;
   readonly events: readonly IGameEvent[];
 } {
@@ -177,7 +173,7 @@ function resolveLiveAerospaceHit(
     session,
     declared,
     () => ({ dice: [5, 5], total: 10, isSnakeEyes: false, isBoxcars: false }),
-    d6Sequence([3, 4, ...controlDice, 4, 4, 1]),
+    d6Sequence([3, 4, 4, 4, 1]),
   );
   return { gameId: session.id, events: resolved.events };
 }
@@ -187,7 +183,18 @@ const liveDamage = live.events.find(
   (event) => event.type === GameEventType.DamageApplied,
 );
 if (!liveDamage) throw new Error('Live aerospace hit emitted no DamageApplied');
-const livePayload = JSON.parse(JSON.stringify(liveDamage.payload)) as Payload;
+const produced = JSON.parse(JSON.stringify(liveDamage.payload)) as Payload;
+/** As an older battle stored it, with the control roll it made at the hit. */
+const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
+(livePayload['aerospaceEvents'] as Payload[]).splice(1, 0, {
+  type: 'ControlRoll',
+  unitId: 'stuka',
+  targetNumber: 6,
+  rollTotal: 2,
+  dice: [1, 1],
+  passed: false,
+  modifier: 1,
+});
 
 const rejectionCode = (payload: unknown): string | null => {
   try {
@@ -201,15 +208,14 @@ const rejectionCode = (payload: unknown): string | null => {
 
 describe('native aerospace DamageApplied replay', () => {
   it('emits the full resolved aerospace payload from the live producer', () => {
-    const events = livePayload['aerospaceEvents'] as readonly Payload[];
+    const events = produced['aerospaceEvents'] as readonly Payload[];
     expect(events.map((event) => event['type'])).toEqual([
       'SIReduced',
-      'ControlRoll',
       'ComponentDestroyed',
       'UnitDestroyed',
     ]);
-    expect((livePayload['aerospaceState'] as Payload)['engineHits']).toBe(1);
-    expect(livePayload['locationDestroyed']).toBe(true);
+    expect((produced['aerospaceState'] as Payload)['engineHits']).toBe(1);
+    expect(produced['locationDestroyed']).toBe(true);
   });
 
   it('accepts the live payload at v1 byte-for-byte', () => {
@@ -241,7 +247,7 @@ describe('native aerospace DamageApplied replay', () => {
   });
 
   it('accepts a live hit the unit survives', () => {
-    const survived = resolveLiveAerospaceHit(3, [6, 6]).events;
+    const survived = resolveLiveAerospaceHit(3).events;
     const bytes = survived.map((event) => JSON.stringify(event)).join('\n');
     const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/survived');
     expect(loaded.kind).toBe('loaded');

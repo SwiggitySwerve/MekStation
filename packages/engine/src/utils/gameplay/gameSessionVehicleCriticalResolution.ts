@@ -12,12 +12,14 @@ import {
   type IVehicleCombatState,
   IVehicleCritRollResult,
   IVehicleHitLocationResult,
+  IVehicleLocationDamage,
   IVehicleResolveDamageResult,
   VehicleCritKind,
 } from '@/types/gameplay';
 
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -32,16 +34,19 @@ import {
   createVehicleImmobilizedEvent,
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
+import { gaussExplosionDamage } from './gaussExplosion';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
 import { hasEngine } from './vehicleCriticalTables';
+import { applyVehicleDamageToLocation } from './vehicleDamage';
 import {
   isPrimaryTurretLocked,
   isSecondaryTurretLocked,
 } from './vehicleFiringArc';
+import { jammableVehicleGuns } from './vehicleWeaponJam';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -52,6 +57,8 @@ interface IVehicleCriticalDispatchInput {
   readonly damageResult: IVehicleResolveDamageResult;
   readonly targetState: IUnitGameState;
   readonly d6Roller: D6Roller;
+  /** Records damage an exploding weapon does to its own location. */
+  readonly emitDamage: (damage: IVehicleLocationDamage) => void;
 }
 
 interface IVehicleCriticalDispatchResult {
@@ -90,7 +97,9 @@ export function resolveVehicleCriticalIfTriggered(
     const applied = resolveOneVehicleCritical(input, vehicle, unit);
     vehicle = applied.vehicle;
     unit = applied.unit;
-    criticals.push(applied.kind);
+    criticals.push(...applied.kinds);
+    // Structure lost to an explosion is one more critical.
+    left += applied.moreRolls;
   }
   return { vehicle, unit, criticals };
 }
@@ -102,7 +111,8 @@ function resolveOneVehicleCritical(
 ): {
   readonly vehicle: IVehicleCombatState;
   readonly unit: IUnitGameState;
-  readonly kind: VehicleCritKind;
+  readonly kinds: readonly VehicleCritKind[];
+  readonly moreRolls: number;
 } {
   const [hit] = input.damageResult.locationDamages;
   const engineType =
@@ -110,6 +120,11 @@ function resolveOneVehicleCritical(
     input.targetDefinition?.vehicleInit?.engineType ??
     EngineType.STANDARD;
   const hasAmmo = hasExplosiveAmmoForVehicle(unit.ammoState);
+  const jammable = jammableVehicleGuns(
+    input.targetDefinition,
+    input.location,
+    unit,
+  );
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
     rollModifier: hardenedCriticalModifier(hit, unit.armorTypeByLocation),
     location: input.location,
@@ -128,6 +143,7 @@ function resolveOneVehicleCritical(
       input.location,
       unit.componentDamage,
     ),
+    ...(jammable ? { hasJammableWeaponAtLocation: jammable.length > 0 } : {}),
   });
   const critResult = applyVehicleCritEffect(state, rolledCrit, {
     engineType,
@@ -135,15 +151,26 @@ function resolveOneVehicleCritical(
     secondaryTurret: input.location === VehicleLocation.TURRET_2,
   });
 
+  const gun =
+    critResult.applied.kind === 'weapon_destroyed'
+      ? destroyedGun(input, unit)
+      : critResult.applied.kind === 'weapon_jammed'
+        ? jammedGun(input.d6Roller, jammable)
+        : undefined;
+  // A weapon that explodes does so as it is destroyed
+  // (TWGameManager.java:22634-22637).
+  const explosion =
+    critResult.applied.kind === 'weapon_destroyed' && gun
+      ? gaussExplosionDamage(gun.name)
+      : 0;
   const critical = emitVehicleCriticalEvents(
     input.output,
     input.targetId,
     input.location,
     critResult.applied,
     critResult.state.destroyed,
-    critResult.applied.kind === 'weapon_destroyed'
-      ? destroyedGun(input, unit)
-      : undefined,
+    gun,
+    explosion,
   );
 
   if (critResult.ammoExplosion) {
@@ -155,10 +182,87 @@ function resolveOneVehicleCritical(
     );
   }
 
-  return {
+  const after = {
     vehicle: critResult.state,
-    kind: critResult.applied.kind,
     unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
+    kinds: [critResult.applied.kind],
+    moreRolls: 0,
+  };
+  return explosion > 0 ? explodeWeapon(input, after, explosion) : after;
+}
+
+/**
+ * An exploding weapon damages the internal structure of its location, which
+ * destroys the vehicle when none is left. CASE sends the damage to the rear
+ * armor instead, the excess lost, and stuns the crew (MegaMek 48fcb2f64a1b
+ * TWDamageManager.java:1754-1780,3087-3120).
+ */
+function explodeWeapon(
+  input: IVehicleCriticalDispatchInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+  damage: number,
+): ReturnType<typeof resolveOneVehicleCritical> {
+  const state = after.vehicle;
+  if (input.targetDefinition?.vehicleInit?.hasCase) {
+    const rear = VehicleLocation.REAR;
+    const armor: Partial<Record<string, number>> = state.armor;
+    const struck = applyVehicleDamageToLocation(
+      state,
+      rear,
+      Math.min(damage, armor[rear] ?? 0),
+    );
+    input.emitDamage(struck.result);
+    return stunCrewByCase(input, { ...after, vehicle: struck.state });
+  }
+
+  const struck = applyVehicleDamageToLocation(
+    { ...state, armor: { ...state.armor, [input.location]: 0 } },
+    input.location,
+    damage,
+  );
+  input.emitDamage({
+    ...struck.result,
+    armorRemaining:
+      (state.armor as Partial<Record<string, number>>)[input.location] ?? 0,
+  });
+  const destroyed = struck.result.destroyed;
+  return {
+    ...after,
+    vehicle: {
+      ...struck.state,
+      armor: state.armor,
+      ...(destroyed ? { destroyed, destructionCause: 'damage' as const } : {}),
+    },
+    moreRolls: destroyed ? 0 : 1,
+  };
+}
+
+function stunCrewByCase(
+  input: IVehicleCriticalDispatchInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+): ReturnType<typeof resolveOneVehicleCritical> {
+  const { motive } = after.vehicle;
+  const kind =
+    motive.commanderHits > 0 && motive.driverHits > 0
+      ? 'crew_killed'
+      : 'crew_stunned';
+  const stunned = applyVehicleCritEffect(
+    after.vehicle,
+    { dice: [0, 0], roll: 0, kind },
+    { engineType: EngineType.STANDARD, hasAmmoInSlot: false },
+  );
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    stunned.applied,
+    stunned.state.destroyed,
+  );
+  return {
+    ...after,
+    vehicle: stunned.state,
+    unit: critical ? applyCriticalHitToUnit(after.unit, critical) : after.unit,
+    kinds: [...after.kinds, kind],
   };
 }
 
@@ -182,6 +286,14 @@ function destroyedGun(
   return d6Roller() < 4 ? guns[guns.length - 1] : guns[0];
 }
 
+/** A jam takes a gun at random (TWGameManager.java:22673-22675). */
+function jammedGun(
+  d6Roller: D6Roller,
+  guns: ReturnType<typeof jammableVehicleGuns> = [],
+): { readonly id: string; readonly name: string } | undefined {
+  return selectSlotFromLocation(guns, d6Roller, () => true) ?? undefined;
+}
+
 function turretIsLocked(
   state: IVehicleCombatState,
   location: VehicleLocation | VTOLLocation,
@@ -199,6 +311,7 @@ function emitVehicleCriticalEvents(
   crit: IVehicleCritRollResult,
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
+  explosion?: number,
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -215,19 +328,19 @@ function emitVehicleCriticalEvents(
     vehicleCritComponentType(crit.kind),
     gun?.name ?? vehicleCritComponentName(crit.kind),
     crit.kind,
-    destroyed || gun !== undefined,
+    destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined),
     undefined,
     undefined,
     gun?.id,
   );
-  output.emit(
-    crit.kind === 'turret_jammed'
-      ? {
-          ...critical,
-          payload: { ...critical.payload, clearableTurretJam: true },
-        }
-      : critical,
-  );
+  output.emit({
+    ...critical,
+    payload: {
+      ...critical.payload,
+      ...(crit.kind === 'turret_jammed' ? { clearableTurretJam: true } : {}),
+      ...(explosion ? { explosionDamage: explosion } : {}),
+    },
+  });
 
   if (
     crit.kind === 'crew_stunned' ||

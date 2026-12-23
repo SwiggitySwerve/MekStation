@@ -40,6 +40,7 @@ import {
 } from './gameSessionAttackResolution.hitLocation';
 import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
@@ -97,10 +98,11 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     units[input.attackerId],
     units[input.targetId],
   );
-  const weaponDamage = damageAtRange(
+  const weaponDamage = ppcHitDamage(
+    damageAtRange(input.weaponName, input.weaponData.damage, distance),
     input.weaponName,
-    input.weaponData.damage,
-    distance,
+    holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
+    units[input.targetId],
   );
   let resolvedWeaponData: IWeaponAttackData = {
     ...input.weaponData,

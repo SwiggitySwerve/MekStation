@@ -16,7 +16,7 @@ import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
-import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
+import { checkName } from '@/components/gameplay/pilotingReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
   initiativeScores,
@@ -237,7 +237,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: boosterCheckName(check.reasonCode) ?? 'Piloting check',
+        text: checkName(check.reasonCode),
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

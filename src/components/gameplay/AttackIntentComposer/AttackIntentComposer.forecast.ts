@@ -15,7 +15,7 @@ import {
   selectPrimaryTargetId,
   selectVolleyGroups,
 } from '@/stores/useGameplayStore.attackIntent';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type Facing } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -25,6 +25,7 @@ import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponO
 import { loadedStatus } from '@/utils/gameplay/mmlRounds';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { markTurretPivoted } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
 import {
@@ -43,6 +44,7 @@ function buildComposerProjectionInputs({
   attackerId,
   attackerUnit,
   composedTwist,
+  composedFrontTurret,
   targetId,
   gunnery,
 }: {
@@ -51,6 +53,7 @@ function buildComposerProjectionInputs({
   readonly attackerId: string;
   readonly attackerUnit: IUnitGameState;
   readonly composedTwist: IAttackIntentState['composedTwist'];
+  readonly composedFrontTurret?: IAttackIntentState['composedFrontTurret'];
   readonly targetId: string;
   readonly gunnery: number;
 }): {
@@ -88,6 +91,7 @@ function buildComposerProjectionInputs({
             }),
           ),
           torsoTwist: undefined,
+          ...draftedTurrets(patchedState, composedTwist, composedFrontTurret),
         }
       : patchedState;
     patchedUnits[unitId] = projectedState;
@@ -116,6 +120,31 @@ function buildComposerProjectionInputs({
     units: patchedUnits,
   };
   return { attacker, tokens, combatState };
+}
+
+/** What firing will have recorded for the drafted turret turns: the front
+ * turret's bearing, and a chin turret's pivot penalty. */
+function draftedTurrets(
+  unit: IUnitGameState,
+  main: Facing | null,
+  front: Facing | null | undefined,
+): Partial<IUnitGameState> {
+  if (unit.combatState?.kind !== 'vehicle') return {};
+  const turnsMain =
+    main !== null && main !== (unit.secondaryFacing ?? unit.facing);
+  return {
+    ...(front != null
+      ? { frontTurretOffset: (front - unit.facing + 6) % 6 }
+      : {}),
+    ...(turnsMain
+      ? {
+          combatState: {
+            kind: 'vehicle',
+            state: markTurretPivoted(unit.combatState.state),
+          },
+        }
+      : {}),
+  };
 }
 
 type ForecastRows = Map<
@@ -306,6 +335,7 @@ function projectVolleyGroups(
       attackerId,
       attackerUnit: unit,
       composedTwist: intent.composedTwist,
+      composedFrontTurret: intent.composedFrontTurret,
       targetId,
       gunnery: context.gunnery,
     });

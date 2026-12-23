@@ -78,6 +78,8 @@ export interface IAerospaceCombatState {
   fuelRemaining: number;
   /** Running count of failed control rolls this battle. */
   controlRollsFailed: number;
+  /** Set by a failed control roll until a recovery roll passes. */
+  outOfControl?: boolean;
   /**
    * Current turn's thrust penalty (applied at next movement phase).
    * +ve numbers reduce safeThrust (e.g. 1 = lose 1 thrust).

@@ -19,30 +19,39 @@ import React from 'react';
 
 import type { Facing } from '@/types/gameplay';
 
-import type { ITwistOption } from './AttackIntentComposer.model';
+import type {
+  ITurretControl,
+  ITwistOption,
+} from './AttackIntentComposer.model';
 
 import { FOCUS_RING, SECTION_LABEL } from './composer.theme';
 
 export interface TwistControlProps {
   readonly options: readonly ITwistOption[];
   readonly onSetTwist: (twist: Facing | null) => void;
+  /** A vehicle's turret in place of a torso. */
+  readonly turret?: Pick<ITurretControl, 'label' | 'testId'>;
 }
 
 export function TwistControl({
   options,
   onSetTwist,
+  turret,
 }: TwistControlProps): React.ReactElement {
+  const testId = turret?.testId ?? 'twist';
   return (
     <div
       className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
-      data-testid="attack-twist-control"
+      data-testid={`attack-${testId}-control`}
       role="radiogroup"
-      aria-label="Torso twist"
+      aria-label={turret?.label ?? 'Torso twist'}
     >
       <span className={SECTION_LABEL} aria-hidden="true">
-        Torso Twist
+        {turret?.label ?? 'Torso Twist'}
       </span>
-      <div className="border-tactical-border flex max-w-full min-w-0 items-stretch overflow-hidden rounded border">
+      <div
+        className={`border-tactical-border max-w-full min-w-0 items-stretch overflow-hidden rounded border ${turret ? 'grid grid-cols-3' : 'flex'}`}
+      >
         {options.map((option, index) => (
           <button
             key={option.key}
@@ -50,7 +59,7 @@ export function TwistControl({
             role="radio"
             aria-checked={option.active}
             onClick={() => onSetTwist(option.facing)}
-            data-testid={`twist-option-${option.key}`}
+            data-testid={`${testId}-option-${option.key}`}
             data-twist-active={option.active ? 'true' : undefined}
             className={`min-h-11 min-w-0 flex-1 px-2.5 text-xs leading-tight font-medium transition-colors lg:pointer-fine:min-h-7 ${FOCUS_RING} ${
               index > 0 ? 'border-tactical-border border-l' : ''

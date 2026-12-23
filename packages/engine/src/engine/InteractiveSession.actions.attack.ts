@@ -252,6 +252,7 @@ export function declareInteractiveSessionAttackGroup(
     incomingWeapons: usableWeaponAttacks,
     targetWeapons: input.weaponsByUnit.get(input.targetId) ?? [],
     targetState: targetUnit,
+    attackerPosition: attackerUnit.position,
     incomingAttackArc: calculateFiringArc(
       attackerUnit.position,
       targetUnit.position,

@@ -70,9 +70,11 @@ export function blueShieldExplosionDamageForCriticalSlot(
   equipmentEntries: readonly IUnitEquipmentEntry[],
 ): number | undefined {
   const mode = blueShieldModeForCriticalSlot(sourceLocation, equipmentEntries);
-  return mode !== undefined && normalizeCriticalSlotText(mode) === 'off'
-    ? undefined
-    : 5;
+  // It starts switched off and only explodes while on (MiscType.java:8235,
+  // EquipmentType.java:505).
+  return mode !== undefined && normalizeCriticalSlotText(mode) === 'on'
+    ? 5
+    : undefined;
 }
 
 export function equipmentEntryForCriticalSlotWeapon(

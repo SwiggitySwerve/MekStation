@@ -414,14 +414,17 @@ export class BotPlayer implements IAIPlayer {
     // twist. Suppressing both `torsoTwist` and `secondaryFacing` forces
     // weapon arc resolution to key off the unit's primary facing — backward
     // shots are excluded automatically, while rear-mounted weapons still fire
-    // to cover the escape vector. Non-retreating units pass through unchanged.
-    const arcAttacker: IAIUnitState = attacker.isRetreating
+    // to cover the escape vector. Non-retreating units pass through unchanged,
+    // and so does a retreating vehicle: its turret still covers the rear.
+    const holdsTorso =
+      attacker.isRetreating === true && attacker.combatStateKind !== 'vehicle';
+    const arcAttacker: IAIUnitState = holdsTorso
       ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
       : attacker;
 
     // Turn the torso to where the volley is worth the most. Looking at the
     // other facings must not use up a draw, so each look gets its own dice.
-    const aimed = attacker.isRetreating
+    const aimed = holdsTorso
       ? arcAttacker
       : turnTorsoToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
@@ -479,8 +482,11 @@ export class BotPlayer implements IAIPlayer {
         weapons,
         ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
-        ...(aimed !== arcAttacker
+        ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
           ? { secondaryFacing: aimed.secondaryFacing }
+          : {}),
+        ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
+          ? { frontTurretFacing: aimed.frontTurretFacing }
           : {}),
       },
     };

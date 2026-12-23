@@ -25,6 +25,7 @@ import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovemen
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
+import { withWeaponJamCleared } from '../vehicleWeaponJam';
 
 export function applyMovementDeclared(
   state: IGameState,
@@ -71,7 +72,7 @@ export function applyMovementDeclared(
   const updatedUnit: IUnitGameState = clearPendingAltitudeControlMovementCost(
     clearPendingConversionMovementCost({
       ...applyJumpUnstick(unit, payload.movementType),
-      ...declaredMovementState(payload),
+      ...declaredMovementState(payload, unit),
       heat: unit.heat + payload.heatGenerated,
       prone,
       hullDown,
@@ -118,6 +119,9 @@ export function applyFacingChanged(
     ...unit,
     facing,
     ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
+    ...(payload.frontTurretFacing !== undefined
+      ? { frontTurretOffset: (payload.frontTurretFacing - facing + 6) % 6 }
+      : {}),
     ...(payload.torsoTwist !== undefined
       ? { torsoTwist: payload.torsoTwist }
       : { torsoTwist: undefined }),
@@ -343,6 +347,15 @@ export function applyAttackDeclared(
   };
 }
 
+/** A crew that gave up its fire cleared a jam with it. */
+function unitAfterActivation(
+  unit: IUnitGameState,
+  { clearTurretJam, clearedWeaponJam }: IAttackLockedPayload,
+): IUnitGameState {
+  if (clearedWeaponJam) return withWeaponJamCleared(unit, clearedWeaponJam);
+  return clearTurretJam ? withTurretJamCleared(unit) : unit;
+}
+
 export function applyAttackLocked(
   state: IGameState,
   event: IGameEvent,
@@ -362,9 +375,7 @@ export function applyAttackLocked(
     units: {
       ...state.units,
       [unitId]: {
-        ...((event.payload as IAttackLockedPayload).clearTurretJam
-          ? withTurretJamCleared(unit)
-          : unit),
+        ...unitAfterActivation(unit, event.payload as IAttackLockedPayload),
         lockState: LockState.Locked,
       },
     },

@@ -2,7 +2,11 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import type { IPhysicalAttackInput } from './types';
 
-import { calculateJumpingJackModifier } from '../spaModifiers/abilityModifiers';
+import {
+  calculateDodgeManeuverModifier,
+  calculateJumpingJackModifier,
+} from '../spaModifiers/abilityModifiers';
+import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   calculateAttackerMovementModifier,
   calculateTargetSprintedModifier,
@@ -25,6 +29,7 @@ export function physicalAttackCircumstances(
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
+  | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
   | 'attackerCriticalSlots'
@@ -56,6 +61,11 @@ export function physicalAttackCircumstances(
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
+    targetDodgeModifier: calculateDodgeManeuverModifier(
+      unitAbilityIds(target),
+      target.isDodging,
+      target.unitType,
+    )?.value,
     // A fighter's flight is recorded in its aerospace state.
     targetIsAirborne:
       target.isAirborne === true ||

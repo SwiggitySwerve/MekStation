@@ -62,6 +62,24 @@ export function applyPSRResolved(
     ) {
       return applyBoosterCheck(resolved, payload);
     }
+    if (
+      payload.outOfControl !== undefined &&
+      resolved.combatState?.kind === 'aero'
+    ) {
+      const { state } = resolved.combatState;
+      return {
+        ...resolved,
+        combatState: {
+          kind: 'aero' as const,
+          state: {
+            ...state,
+            outOfControl: payload.outOfControl,
+            controlRollsFailed:
+              state.controlRollsFailed + (payload.passed ? 0 : 1),
+          },
+        },
+      };
+    }
     // A passed movement-start swamp recovery roll frees the unit (MegaMek
     // TWGameManager.doTryUnstuck); a failed one leaves it stuck.
     return payload.passed && payload.reasonCode === PSRTrigger.SwampUnstuck

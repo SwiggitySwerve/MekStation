@@ -13,6 +13,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
+  ECMMode,
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
@@ -109,6 +110,8 @@ export interface IComponentDamageState {
 export interface IVehicleCriticalLocationDamageState {
   readonly weaponsDestroyed?: number;
   readonly weaponsJammed?: number;
+  /** The jammed guns the crew may clear; older jams named none. */
+  readonly jammedWeaponIds?: readonly string[];
   readonly stabilizerHit?: boolean;
   readonly flightStabilizerHit?: boolean;
 }
@@ -218,6 +221,13 @@ export type IPendingPSR = {
 /**
  * Current state of a unit in the game.
  */
+/** `charged` fires for more damage; `discharging` is let go as the turn ends. */
+export type PpcCapacitorCharge =
+  | 'charging'
+  | 'charged'
+  | 'discharging'
+  | 'fired';
+
 export interface IUnitGameState {
   /** Unit ID */
   readonly id: string;
@@ -364,6 +374,11 @@ export interface IUnitGameState {
    * chassis `facing`.
    */
   readonly secondaryFacing?: Facing;
+  /**
+   * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
+   * It keeps this bearing until turned again (Tank.java:583-585).
+   */
+  readonly frontTurretOffset?: number;
   /**
    * Label folded from a saved `FacingChanged.torsoTwist`, where "left" is
    * clockwise (`recordedTorsoTwistFacing`). `secondaryFacing` wins over it,
@@ -519,6 +534,22 @@ export interface IUnitGameState {
   readonly stealthArmorOn?: boolean;
   /** The ordered setting, until the next turn starts. */
   readonly pendingStealthArmorOn?: boolean;
+  /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
+  readonly hasBlueShield?: boolean;
+  readonly blueShieldOn?: boolean;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingBlueShieldOn?: boolean;
+  /** Turns the damper has run, which drive its failure roll. */
+  readonly blueShieldTurns?: number;
+  readonly blueShieldBurnedOut?: boolean;
+  /** Each PPC whose capacitor holds or takes a charge; absent is empty. */
+  readonly ppcCapacitors?: Readonly<Record<string, PpcCapacitorCharge>>;
+  /** The mode its ECM suites were switched to; absent means as built. */
+  readonly ecmMode?: ECMMode;
+  /** The ordered ECM mode, until the next turn starts. */
+  readonly pendingECMMode?: ECMMode;
+  /** Shut down by order: it starts up only by order. */
+  readonly manualShutdown?: boolean;
   /**
    * ECM suites and active probes built into the unit. Where they reach in the
    * battle is derived from them (`electronicWarfareFromUnits`).

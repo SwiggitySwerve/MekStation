@@ -16,7 +16,7 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -263,6 +263,16 @@ function ProjectedBattle({
           send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
         if (id === 'clear-turret-jam' && actor)
           send({ kind: 'ClearTurretJam', unitId: actor });
+        if (
+          id === 'clear-weapon-jam' &&
+          actor &&
+          typeof payload?.weaponId === 'string'
+        )
+          send({
+            kind: 'ClearWeaponJam',
+            unitId: actor,
+            weaponId: payload.weaponId,
+          });
         if (id === 'activate-masc' && actor)
           send({
             kind: 'ActivateMovementEnhancement',
@@ -275,6 +285,22 @@ function ProjectedBattle({
             unitId: actor,
             enhancement: 'Supercharger',
           });
+        if (
+          id === 'switch-equipment' &&
+          actor &&
+          typeof payload?.on === 'boolean'
+        )
+          send({
+            kind: 'SwitchEquipment',
+            unitId: actor,
+            on: payload.on,
+            ...(typeof payload.weaponId === 'string'
+              ? { weaponId: payload.weaponId }
+              : {}),
+          });
+        const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        if (id === 'unit-order' && actor && order)
+          send({ kind: 'UnitOrder', unitId: actor, order });
         if (id === 'switch-stealth-armor' && actor)
           send({
             kind: 'SwitchStealthArmor',

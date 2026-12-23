@@ -19,7 +19,7 @@ import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { lockAttack } from '@/utils/gameplay/gameSession';
+import { lockAttack, lockHeldFire } from '@/utils/gameplay/gameSession';
 import {
   getActivePhaseUnitId,
   isActivationComplete,
@@ -32,7 +32,6 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
-import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { visibleOpponents } from './aiMovementPlanning';
@@ -251,13 +250,7 @@ function runInteractiveSessionWeaponAI(
         }),
       );
     }
-    setSession(
-      lockAttack(
-        session,
-        unitId,
-        !atkEvt && mayOrderTurretJamCleared(session, unitId),
-      ),
-    );
+    setSession((atkEvt ? lockAttack : lockHeldFire)(session, unitId));
   }
 }
 

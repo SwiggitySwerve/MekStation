@@ -981,7 +981,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
 
       const rearTarget = makeUnit('e1', GameSide.Opponent, { q: 0, r: 2 });
 
-      // Unlocked turret fires into rear arc; left chassis mount is OutOfArc.
+      // A turret turned astern fires into the rear arc; left chassis mount is OutOfArc.
       const unlockedVehicle = makeUnit(
         'v1',
         GameSide.Player,
@@ -989,7 +989,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         {
           unitType: UnitType.VEHICLE,
           facing: Facing.North,
-          secondaryFacing: Facing.Northeast, // ignored for vehicles
+          secondaryFacing: Facing.South, // the turret
           combatState: { kind: 'vehicle', state: baseVehicleCombat },
         },
       );
@@ -1013,9 +1013,10 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         }),
       ]);
 
-      // Locked turret restricts even pre-hydrated 360-degree turret weapon to Front only.
+      // A turret facing forward has no rear shot, whatever the weapon was hydrated with.
       const lockedVehicle: IUnitGameState = {
         ...unlockedVehicle,
+        secondaryFacing: Facing.North,
         combatState: {
           kind: 'vehicle',
           state: {

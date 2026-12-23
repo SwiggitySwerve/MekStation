@@ -24,6 +24,8 @@ export function applyShutdownCheck(
   return updateUnitState(state, payload.unitId, (unit) => ({
     ...unit,
     shutdown: true,
+    // A shutdown from heat starts up by the usual roll.
+    ...(unit.manualShutdown ? { manualShutdown: false } : {}),
   }));
 }
 

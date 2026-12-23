@@ -99,6 +99,10 @@ export function buildWeaponAttackAttackerToHitState(
     isAirborne: unit.combatState
       ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
       : unit.isAirborne,
+    outOfControl:
+      unit.combatState?.kind === 'aero'
+        ? unit.combatState.state.outOfControl
+        : undefined,
     heat: unit.heat,
     damageModifiers: rangedCrewHitModifiers(unit),
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.

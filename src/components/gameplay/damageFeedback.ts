@@ -51,7 +51,11 @@ export function formatDamageEntry(
 export function criticalOutcome(payload: {
   readonly componentType?: string;
   readonly destroyed: boolean;
-}): 'destroyed' | 'hit' {
+  readonly effect?: string;
+  readonly weaponId?: string;
+}): 'destroyed' | 'hit' | 'jammed' {
+  // Older jams name no gun; their component name already says jammed.
+  if (payload.effect === 'weapon_jammed' && payload.weaponId) return 'jammed';
   return payload.destroyed && payload.componentType !== 'engine'
     ? 'destroyed'
     : 'hit';

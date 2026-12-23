@@ -10,11 +10,16 @@ import {
   GamePhase,
   type ITacticalCommand,
   type ITacticalCommandContext,
+  type IEquipmentOrder,
+  type IWeaponJamOrder,
+  type UnitOrder,
 } from '@/types/gameplay';
 
 import {
   CLEAR_TURRET_JAM_ORDER,
+  clearWeaponJamOrder,
   stealthArmorOrder,
+  UNIT_ORDER_TEXT,
 } from '../../unitSystemOrders';
 import {
   activeUnitTurnAvailability,
@@ -43,20 +48,52 @@ export function buildFacingCommands(
   ];
 }
 
-/** Clear Turret Jam and Stealth Armor, for the unit that may be told to. */
+/** The jam, Stealth Armor, ECM, shutdown and dodge orders, for the unit that may be told to. */
 export function buildUnitSystemCommands(
   ctx?: Pick<
     ITacticalCommandContext,
-    'activeUnitCanClearTurretJam' | 'activeUnitStealthArmorOrder'
+    | 'activeUnitCanClearTurretJam'
+    | 'activeUnitWeaponJams'
+    | 'activeUnitStealthArmorOrder'
+    | 'activeUnitEquipmentOrders'
+    | 'activeUnitOrders'
   >,
 ): readonly ITacticalCommand[] {
   return [
     ...(ctx?.activeUnitCanClearTurretJam ? [ClearTurretJamCommand] : []),
+    ...(ctx?.activeUnitWeaponJams ?? []).map(clearWeaponJamCommand),
     ...(ctx?.activeUnitStealthArmorOrder
       ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
       : []),
+    ...(ctx?.activeUnitEquipmentOrders ?? []).map(equipmentCommand),
+    ...(ctx?.activeUnitOrders ?? []).map(unitOrderCommand),
   ];
 }
+
+/** Each ECM, shutdown, startup or dodge order has this id followed by it. */
+export const UNIT_ORDER_COMMAND = 'facing.order';
+
+function unitOrderCommand(order: UnitOrder): ITacticalCommand {
+  const { label, detail } = UNIT_ORDER_TEXT[order];
+  return {
+    ...ClearTurretJamCommand,
+    id: `${UNIT_ORDER_COMMAND}.${order}`,
+    label,
+    phaseConstraints: [
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    ],
+    confirmationDetail: detail,
+    commit: commitStaticAction('unit-order', { order }),
+  };
+}
+
+/** Each capacitor or damper order has this id followed by what it switches. */
+export const SWITCH_EQUIPMENT_COMMAND = 'facing.switch-equipment';
+
+/** Each gun's order has this id followed by the gun's. */
+export const CLEAR_WEAPON_JAM_COMMAND = 'facing.clear-weapon-jam';
 
 const IN_PLACE_TURN_DETAIL =
   "Turns one hexside in place and ends this unit's movement for the turn.";
@@ -112,6 +149,35 @@ const ClearTurretJamCommand: ITacticalCommand = {
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('clear-turret-jam'),
 };
+
+function clearWeaponJamCommand({
+  weaponId,
+  name,
+}: IWeaponJamOrder): ITacticalCommand {
+  const { label, detail } = clearWeaponJamOrder(name);
+  return {
+    ...ClearTurretJamCommand,
+    id: `${CLEAR_WEAPON_JAM_COMMAND}.${weaponId}`,
+    label,
+    confirmationDetail: detail,
+    commit: commitStaticAction('clear-weapon-jam', { weaponId }),
+  };
+}
+
+function equipmentCommand({
+  weaponId,
+  on,
+  label,
+  detail,
+}: IEquipmentOrder): ITacticalCommand {
+  return {
+    ...stealthArmorCommand(on ? 'on' : 'off'),
+    id: `${SWITCH_EQUIPMENT_COMMAND}.${weaponId ?? 'blue-shield'}`,
+    label,
+    confirmationDetail: detail,
+    commit: commitStaticAction('switch-equipment', { weaponId, on }),
+  };
+}
 
 function stealthArmorCommand(order: 'on' | 'off'): ITacticalCommand {
   const { label, detail } = stealthArmorOrder(order);

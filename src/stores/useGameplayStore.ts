@@ -27,6 +27,7 @@ import {
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import { runSpectatorTurn } from '@/engine/spectatorTurn';
@@ -353,7 +354,7 @@ interface GameplayActions {
   toggleWeaponAssignment: (weaponId: string) => void;
   undoLastWeapon: () => void;
   setAssignmentMode: (weaponId: string, mode: WeaponFireMode) => void;
-  setComposedTwist: (twist: Facing | null) => void;
+  setComposedTwist: (twist: Facing | null, turret?: VehicleTurret) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
@@ -762,9 +763,9 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         mode,
       ),
     })),
-  setComposedTwist: (twist) =>
+  setComposedTwist: (twist, turret) =>
     set((state) => ({
-      attackIntent: setComposedTwistReducer(state.attackIntent, twist),
+      attackIntent: setComposedTwistReducer(state.attackIntent, twist, turret),
     })),
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),

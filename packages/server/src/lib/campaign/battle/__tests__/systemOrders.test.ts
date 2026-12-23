@@ -3,7 +3,12 @@
  * battle: decided by the server, recorded as commands and recovered from them.
  */
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  type UnitOrder,
+} from '@/types/gameplay';
 
 import { playCampaignBattle } from '../campaignAutomation';
 import {
@@ -16,8 +21,10 @@ import recorded from './battlesBeforeSystemOrders.json';
 import { open, opponentId, playerId } from './campaignBattleFixture';
 import {
   boosterBattle,
+  capacitorBattle,
   enemyStealthBattle,
   holdUntil,
+  jammedGunBattle,
   jammedTankBattle,
   stealthBattle,
   tankBattle,
@@ -63,6 +70,38 @@ it('clears a jammed turret in place of firing, and recovers it', async () => {
   expect(turretJammed(after)).toBe(false);
   expect(after.commands.at(-1)?.action).toEqual(clear);
   expect(campaignActivation(after.session)).not.toBe(playerId);
+  expectRecovered(after);
+});
+
+it('clears a jammed gun in place of firing, and recovers it', async () => {
+  const [battle, weaponId] = await jammedGunBattle();
+  const clearGun = { kind: 'ClearWeaponJam', unitId: playerId, weaponId };
+  expect(unit(battle).jammedWeapons).toContain(weaponId);
+  expect(() => order(battle, { ...clearGun, weaponId: 'no-such-gun' })).toThrow(
+    'That weapon jam cannot be cleared now',
+  );
+  const after = order(battle, clearGun);
+  expect(unit(after).jammedWeapons).not.toContain(weaponId);
+  expect(after.commands.at(-1)?.action).toEqual(clearGun);
+  expect(campaignActivation(after.session)).not.toBe(playerId);
+  expectRecovered(after);
+});
+
+it('charges a PPC capacitor, and recovers it', () => {
+  const battle = capacitorBattle();
+  const weaponId = Object.values(
+    unit(battle).criticalSlotManifest?.left_arm ?? [],
+  ).find((slot) => slot.componentName === 'PPC')?.weaponId;
+  const charge = {
+    kind: 'SwitchEquipment',
+    unitId: playerId,
+    on: true,
+    weaponId,
+  };
+  const after = order(battle, charge);
+  expect(after.commands.at(-1)?.action).toEqual(charge);
+  expect(unit(after).ppcCapacitors).toEqual({ [weaponId!]: 'charging' });
+  expect(() => order(after, { ...charge, weaponId: 'no-such-gun' })).toThrow();
   expectRecovered(after);
 });
 
@@ -135,6 +174,35 @@ it("refuses an order for the opponent's unit", () => {
   expect(() =>
     resolveCampaignAction(battle, stealth(false, opponentId)),
   ).not.toThrow();
+});
+
+const given = (name: UnitOrder) =>
+  ({ kind: 'UnitOrder', unitId: playerId, order: name }) as const;
+
+it('switches an ECM suite from the next turn, and recovers it', () => {
+  const after = order(stealthBattle(), given('eccm'));
+  expect(after.commands.at(-1)?.action).toEqual(given('eccm'));
+  expect(campaignActivation(after.session)).toBe(playerId);
+  expect(unit(after).pendingECMMode).toBe('eccm');
+  // Its stealth armor is on, so the suite is not switched off.
+  expect(() => order(after, given('ecm-off'))).toThrow(
+    'That order cannot be given now',
+  );
+  const next = holdUntil(after, GamePhase.Movement, playerId);
+  expect(unit(next).ecmMode).toBe('eccm');
+  expectRecovered(after);
+});
+
+it('shuts a unit down in place of moving, starts it up, and recovers it', () => {
+  const ready = holdUntil(stealthBattle(), GamePhase.Movement, playerId);
+  const down = order(ready, given('shut-down'));
+  expect(unit(down).shutdown).toBe(true);
+  expect(campaignActivation(down.session)).not.toBe(playerId);
+  const next = holdUntil(down, GamePhase.Movement, playerId);
+  expect(unit(next).shutdown).toBe(true);
+  const up = order(next, given('start-up'));
+  expect(unit(up).shutdown).toBe(false);
+  expectRecovered(up);
 });
 
 /**

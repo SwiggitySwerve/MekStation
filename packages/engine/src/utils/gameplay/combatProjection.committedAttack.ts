@@ -27,6 +27,7 @@ import {
   combatStateForProjection,
   combatStateWithRosterUnitTypes,
 } from './combatProjection.state';
+import { capacitorRow } from './gameState/switchedEquipmentState';
 import { coordToKey } from './hexMath';
 import { weaponRangeProfile } from './range';
 import { recordedFiringFacts } from './recordedFiringFacts';
@@ -97,6 +98,7 @@ export function weaponStatusForAttack(
       weapon.vehicleMountLocation ??
       'unknown',
     ammoRemaining: platoonAttackAmmoRemaining(unit, weapon),
+    ...capacitorRow(unit, weapon.weaponId),
     mountingArc: weapon.mountingArc,
     mountingArcs: weapon.mountingArcs,
     vehicleMountLocation: weapon.vehicleMountLocation,

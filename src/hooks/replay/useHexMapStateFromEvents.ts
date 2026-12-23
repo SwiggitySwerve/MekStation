@@ -31,6 +31,7 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
+import { vehicleTurretFacings } from '@/lib/gameplay/unitStateToToken';
 import {
   GameEventType,
   GameSide,
@@ -38,6 +39,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
+import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';
@@ -399,6 +401,29 @@ function applyCriticalHitResolvedEvent(
   applyMechPipDamage(event.payload as ICriticalHitResolvedPayload, context);
 }
 
+/**
+ * Turrets come from the engine's own fold: what turns them, locks them and
+ * brings them back is not repeated here. Only a log with a vehicle pays for it.
+ */
+function applyVehicleTurrets(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+  { accumulators }: ReplayProjectionContext,
+): void {
+  const vehicles = Array.from(accumulators.values()).filter(
+    (acc) => acc.turrets !== undefined,
+  );
+  if (vehicles.length === 0) return;
+  const { units } = deriveState(
+    events[0].gameId,
+    events.filter((event) => event.sequence <= currentSequence),
+  );
+  for (const acc of vehicles) {
+    const unit = units[acc.unitId];
+    if (unit) acc.turrets = vehicleTurretFacings(unit);
+  }
+}
+
 export function deriveHexMapStateFromEvents(
   events: readonly IGameEvent[],
   currentSequence: number,
@@ -411,6 +436,7 @@ export function deriveHexMapStateFromEvents(
     if (event.sequence > currentSequence) break;
     applyReplayEvent(event, context);
   }
+  applyVehicleTurrets(events, currentSequence, context);
 
   return {
     tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),

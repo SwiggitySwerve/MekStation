@@ -22,6 +22,7 @@ import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { type IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOutcome';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
@@ -38,6 +39,7 @@ import {
   type IGameState,
   type MovementEnhancementActivationKind,
   type StandUpMode,
+  type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   Facing,
@@ -50,6 +52,7 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import {
   createGameSession,
   lockAttack,
@@ -62,7 +65,9 @@ import {
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
+import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -759,10 +764,14 @@ export class InteractiveSession
     );
   };
 
-  pivotTurret = (unitId: string, secondaryFacing: Facing): void => {
+  pivotTurret = (
+    unitId: string,
+    facing: Facing,
+    turret?: VehicleTurret,
+  ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    pivotInteractiveSessionTurret(this.runtimeContext, unitId, secondaryFacing);
+    pivotInteractiveSessionTurret(this.runtimeContext, unitId, facing, turret);
   };
 
   /** The crew gives up this turn's fire to clear its jammed turrets. */
@@ -774,11 +783,34 @@ export class InteractiveSession
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
+  /** The crew gives up this turn's fire to clear one jammed gun. */
+  clearWeaponJam = (unitId: string, weaponId: string): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    if (!mayOrderWeaponJamCleared(this.session, unitId, weaponId)) return;
+    this.session = lockAttack(this.session, unitId, false, weaponId);
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
+  /** An ECM mode, a shutdown or startup, or a dodge (`unitOrders`). */
+  giveUnitOrder = (unitId: string, order: UnitOrder): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.session = giveUnitOrder(this.session, unitId, order);
+  };
+
   /** Takes effect next turn; the unit's activation goes on. */
   switchStealthArmor = (unitId: string, on: boolean): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     this.session = orderStealthArmor(this.session, unitId, on);
+  };
+
+  /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
+  switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.session = orderEquipmentSwitch(this.session, unitId, on, weaponId);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {

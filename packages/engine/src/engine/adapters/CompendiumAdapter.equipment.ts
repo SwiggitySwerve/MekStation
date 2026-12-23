@@ -38,10 +38,30 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
   );
 }
 
+/** A 'Mech names the damper in its slots, a vehicle in its equipment. */
+function hasBlueShield(fullUnit: IFullUnit): boolean {
+  const { equipment, criticalSlots } = fullUnit as Record<string, unknown>;
+  const names = [
+    ...(Array.isArray(equipment) ? equipment : []).map(
+      (entry) => recordField(entry)?.id,
+    ),
+    ...Object.values(recordField(criticalSlots) ?? {}).flat(),
+  ];
+  return names.some(
+    (name) =>
+      typeof name === 'string' &&
+      name
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .includes('blueshield'),
+  );
+}
+
 /** Equipment any unit family can mount. */
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
+    hasBlueShield: hasBlueShield(fullUnit),
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),

@@ -72,6 +72,19 @@ describe('unit system orders in the online bar', () => {
     });
   });
 
+  it('sends the order to switch an ECM suite once confirmed', () => {
+    const sent = open(stealthBattle());
+    const button = 'unit-order-eccm-button';
+    expect(screen.getByTestId(button)).toHaveTextContent('Switch to ECCM');
+    fireEvent.click(screen.getByTestId(button));
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId(`${button}-confirm`));
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'giveUnitOrder',
+      payload: { unitId: ACTOR, order: 'eccm' },
+    });
+  });
+
   it('sends the order to activate a unit supercharger', () => {
     const battle = tankBattle();
     const session = battle.getSession();

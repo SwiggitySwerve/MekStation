@@ -265,6 +265,9 @@ export interface IAIUnitState {
    * stacking `torsoTwist` on top of it.
    */
   readonly secondaryFacing?: Facing;
+  /** A dual-turret vehicle's front turret, and whether it may still turn. */
+  readonly frontTurretFacing?: Facing;
+  readonly frontTurretMayTurn?: boolean;
 
   /**
    * A saved battle's twist label (`IUnitGameState.torsoTwist`, where "left"
@@ -272,8 +275,8 @@ export interface IAIUnitState {
    */
   readonly torsoTwist?: 'left' | 'right';
 
-  /** How many hexsides the torso can turn; absent when it cannot. */
-  readonly torsoTwistRange?: 0 | 1 | 2;
+  /** How many hexsides the torso or main turret can turn; absent when it cannot. */
+  readonly torsoTwistRange?: 0 | 1 | 2 | 3;
 
   /**
    * Per `add-bot-retreat-behavior` task 1.1: `true` once the unit has

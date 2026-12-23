@@ -111,6 +111,13 @@ export function appendCommonModifiers(
   if (input.targetProne) {
     modifiers.push({ name: 'Target prone', value: -2, source: 'target' });
   }
+  if (input.targetDodgeModifier) {
+    modifiers.push({
+      name: 'Dodge Maneuver',
+      value: input.targetDodgeModifier,
+      source: 'target',
+    });
+  }
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendBuildModifiers(modifiers, input);

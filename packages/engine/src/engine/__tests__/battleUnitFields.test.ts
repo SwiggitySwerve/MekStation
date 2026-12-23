@@ -124,7 +124,18 @@ const SOURCE = {
   // No catalog unit states a starting mode; a saved design may.
   conversionMode: 'battle',
   stealthArmorOn: 'battle',
+  ecmMode: 'battle',
+  pendingECMMode: 'battle',
+  manualShutdown: 'battle',
   pendingStealthArmorOn: 'battle',
+  hasBlueShield: {
+    unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
+  },
+  blueShieldOn: 'battle',
+  pendingBlueShieldOn: 'battle',
+  blueShieldTurns: 'battle',
+  blueShieldBurnedOut: 'battle',
+  ppcCapacitors: 'battle',
 
   armsFlipped: 'nothing yet',
   isPassenger: 'nothing yet',
@@ -153,6 +164,7 @@ const SOURCE = {
   sprintedThisTurn: 'battle',
   isLoadingOrUnloadingCargo: 'battle',
   torsoTwist: 'battle',
+  frontTurretOffset: 'battle',
   heat: 'battle',
   externalHeatThisTurn: 'battle',
   pendingExternalHeat: 'battle',

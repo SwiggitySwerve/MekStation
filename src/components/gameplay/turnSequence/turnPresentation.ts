@@ -112,7 +112,7 @@ function sidesLeftToAct(state: IGameState): GameSide[] {
   const sides = new Set<GameSide>();
   for (const unit of Object.values(state.units)) {
     if (
-      isPhaseActivationEligible(unit) &&
+      isPhaseActivationEligible(unit, state.phase) &&
       (unit.lockState === LockState.Pending ||
         unit.lockState === LockState.Planning)
     )

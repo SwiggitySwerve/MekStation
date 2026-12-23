@@ -327,6 +327,8 @@ export interface IWeaponStatus {
    * action can transition back.
    */
   readonly jammed?: boolean;
+  /** A PPC whose capacitor is charging (cannot fire) or charged (+5 damage). */
+  readonly capacitor?: 'charging' | 'charged';
   /** Heat generated */
   readonly heat: number;
   /** Damage */

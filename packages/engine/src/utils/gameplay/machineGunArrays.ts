@@ -26,6 +26,7 @@ import {
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 import { machineGunArraySize } from './clusterWeapons/missileRack';
+import { capacitorRow } from './gameState/switchedEquipmentState';
 
 const MACHINE_GUN = /machine gun/i;
 const ARRAY = /machine gun array/i;
@@ -127,16 +128,23 @@ export function workingMachineGunArray<T extends IArrayMount>(
   return guns > 0 ? withGunCount(weapon, guns) : weapon;
 }
 
-/** The weapons a unit can choose from: arrays, without the guns they fire. */
+/**
+ * The weapons a unit can choose from: arrays, without the guns they fire, and
+ * each PPC with what its capacitor holds.
+ */
 export function weaponsWithArrays<T extends IArrayMount>(
   weapons: readonly T[],
   unit?: LiveWeaponLegalityUnitState,
 ): readonly T[] {
-  if (!weapons.some((weapon) => weapon.linkedGunIds)) return weapons;
-  return weapons
+  const rows = weapons.map((weapon) => ({
+    ...weapon,
+    ...capacitorRow(unit, weapon.id),
+  }));
+  if (!rows.some((weapon) => weapon.linkedGunIds)) return rows;
+  return rows
     .filter((weapon) => {
-      const live = getLiveWeaponLegality(weapon, unit, { roster: weapons });
+      const live = getLiveWeaponLegality(weapon, unit, { roster: rows });
       return live.legal || live.cause !== 'linked_to_array';
     })
-    .map((weapon) => workingMachineGunArray(weapon, weapons, unit));
+    .map((weapon) => workingMachineGunArray(weapon, rows, unit));
 }

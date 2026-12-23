@@ -1,4 +1,4 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
 /**
  * How a unit left the battle without being destroyed. MegaMek removes an
@@ -92,14 +92,20 @@ export function getUnitOperability(unit: IUnitGameState): IUnitOperability {
   };
 }
 
-/** Whether a unit takes a slot in the current phase's activation order. */
+/**
+ * Whether a unit takes a slot in the current phase's activation order. A unit
+ * shut down on purpose takes one in the movement phase, to start up
+ * (Entity.java:11950-11961); without `phase` it takes none.
+ */
 export function isPhaseActivationEligible(
   unit: IUnitGameState | undefined,
+  phase?: GamePhase,
 ): unit is IUnitGameState {
   return Boolean(
     unit &&
     !unit.destroyed &&
-    !unit.shutdown &&
+    (!unit.shutdown ||
+      (unit.manualShutdown === true && phase === GamePhase.Movement)) &&
     !unit.hasRetreated &&
     !unit.hasEjected &&
     unit.pilotConscious,

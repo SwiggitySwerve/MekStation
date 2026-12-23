@@ -17,6 +17,7 @@ import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents'
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
+import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -301,7 +302,14 @@ export function resolveDeclaredWeaponShot(
     sandblasterSPA: hasSPA(attackerBefore.abilities ?? [], 'sandblaster'),
     designatedWeaponType: attackerBefore.designatedWeaponType,
     attackRange: distance,
-    incomingAttackArc: firingArc,
+    incomingAttackArc: incomingArcOnMount(
+      targetStateForAMS,
+      weaponsByUnit
+        ?.get(targetId)
+        ?.find((weapon) => weapon.id === selectedAMSWeaponId),
+      attackerBefore.position,
+      firingArc,
+    ),
     // No system chosen for this shot means none fires at it.
     targetWeapons:
       selectedAMSWeaponId === undefined

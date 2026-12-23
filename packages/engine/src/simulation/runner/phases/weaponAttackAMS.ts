@@ -103,6 +103,7 @@ export function assignRunnerAMS(
               damage: shot.baseWeapon.damage,
               range: shot.distance,
               arc: shot.firingArc,
+              from: state.units[shot.attackerId]?.position,
             },
           ]
         : [],

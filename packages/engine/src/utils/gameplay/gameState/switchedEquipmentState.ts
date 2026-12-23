@@ -1,0 +1,324 @@
+import type {
+  IGameState,
+  IUnitGameState,
+  PpcCapacitorCharge,
+} from '@/types/gameplay/GameSessionStateTypes';
+/**
+ * PPC capacitors and the Blue Shield Particle Field Damper: what a unit's
+ * switched gear is doing, and what that means for hits, heat and criticals.
+ */
+import type {
+  IBlueShieldCheckedPayload,
+  IEquipmentSwitchedPayload,
+} from '@/types/gameplay/GameSessionStatusEvents';
+
+import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
+
+type Gear = Pick<
+  IUnitGameState,
+  | 'criticalSlotManifest'
+  | 'destroyedLocations'
+  | 'blueShieldOn'
+  | 'blueShieldBurnedOut'
+  | 'ppcCapacitors'
+  | 'shutdown'
+>;
+
+/** PPCWeapon.java damage and heat of a charge (PPCHandler.java:105-107). */
+const CAPACITOR_DAMAGE = 5;
+const CAPACITOR_HEAT = 5;
+
+const isNamed = (entry: ICriticalSlotEntry, name: string): boolean =>
+  entry.componentName
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .includes(name);
+
+export function isPpcWeapon(weaponName: string): boolean {
+  return /ppc/i.test(weaponName) && !/capacitor/i.test(weaponName);
+}
+
+export interface IPpcCapacitorMount {
+  readonly weaponId: string;
+  readonly location: string;
+  readonly slotIndex: number;
+  /** Neither the capacitor nor its location is lost. */
+  readonly working: boolean;
+}
+
+/**
+ * Each capacitor slot with the PPC it feeds: the PPCs and the capacitors of a
+ * location pair up in slot order (MekFileParser.java:472-487).
+ */
+export function ppcCapacitorMounts(unit: Gear): readonly IPpcCapacitorMount[] {
+  return Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
+    ([location, entries]) => {
+      const ppcs = Array.from(
+        new Set(
+          entries.flatMap((entry) =>
+            entry.componentType === 'weapon' &&
+            entry.weaponId &&
+            isPpcWeapon(entry.componentName)
+              ? [entry.weaponId]
+              : [],
+          ),
+        ),
+      );
+      return entries
+        .filter((entry) => isNamed(entry, 'ppccapacitor'))
+        .slice(0, ppcs.length)
+        .map((entry, index) => ({
+          weaponId: ppcs[index],
+          location,
+          slotIndex: entry.slotIndex,
+          working:
+            !entry.destroyed &&
+            !unit.destroyedLocations?.some((lost) => lost === location),
+        }));
+    },
+  );
+}
+
+/** A charge that adds damage, and explodes when hit (Mounted.java:1190). */
+export function holdsCharge(charge: PpcCapacitorCharge | undefined): boolean {
+  return charge === 'charged' || charge === 'discharging';
+}
+
+/** What a PPC's row shows of its capacitor, if it has a charge or takes one. */
+export function capacitorRow(
+  unit: Pick<IUnitGameState, 'ppcCapacitors'> | undefined,
+  weaponId: string,
+): { readonly capacitor?: 'charging' | 'charged' } {
+  const charge = unit?.ppcCapacitors?.[weaponId];
+  if (charge === 'charging') return { capacitor: 'charging' };
+  return holdsCharge(charge) ? { capacitor: 'charged' } : {};
+}
+
+/** 5 heat a turn for each capacitor charging, held or fired (HeatResolver.java:448). */
+export function ppcCapacitorHeat(unit: Gear): number {
+  const mounts = ppcCapacitorMounts(unit);
+  return (
+    CAPACITOR_HEAT *
+    Object.keys(unit.ppcCapacitors ?? {}).filter((weaponId) =>
+      mounts.some((mount) => mount.weaponId === weaponId && mount.working),
+    ).length
+  );
+}
+
+/**
+ * Whether no critical hit or lost location has broken the damper, which
+ * spreads over several locations (Entity.java:16109).
+ */
+export function blueShieldIntact(unit: Gear): boolean {
+  return !Object.entries(unit.criticalSlotManifest ?? {}).some(
+    ([location, entries]) =>
+      entries.some(
+        (entry) =>
+          isNamed(entry, 'blueshield') &&
+          (entry.destroyed ||
+            unit.destroyedLocations?.some((lost) => lost === location)),
+      ),
+  );
+}
+
+export function blueShieldActive(unit: Gear): boolean {
+  return (
+    unit.blueShieldOn === true &&
+    unit.blueShieldBurnedOut !== true &&
+    unit.shutdown !== true &&
+    blueShieldIntact(unit)
+  );
+}
+
+/**
+ * What a PPC hit does: 5 more from a charge, then half against an active Blue
+ * Shield, never less than 1 (PPCHandler.java:105-133).
+ */
+export function ppcHitDamage(
+  damage: number,
+  weaponName: string,
+  charged: boolean,
+  target?: Gear,
+): number {
+  if (!isPpcWeapon(weaponName)) return damage;
+  const full = damage + (charged ? CAPACITOR_DAMAGE : 0);
+  return target && blueShieldActive(target)
+    ? Math.max(1, Math.floor(full / 2))
+    : full;
+}
+
+function withoutCharge(entry: ICriticalSlotEntry): ICriticalSlotEntry {
+  if (!entry.chargedCapacitor) return entry;
+  const { chargedCapacitor: _, explosionDamage: __, ...rest } = entry;
+  return rest;
+}
+
+/**
+ * Mark the critical slots that would explode now: a charged PPC and its
+ * capacitor for 15 (TWRulesExplosions.java:163, Mounted.java:1381), a damper
+ * that is switched on for 5 (EquipmentType.java:505, Mounted.java:1389).
+ */
+export function markSwitchedGear(unit: IUnitGameState): IUnitGameState {
+  const manifest = unit.criticalSlotManifest;
+  if (
+    !manifest ||
+    (unit.ppcCapacitors === undefined && unit.blueShieldOn === undefined)
+  )
+    return unit;
+  const mounts = ppcCapacitorMounts(unit);
+  const damperLive = unit.blueShieldOn === true && blueShieldIntact(unit);
+  return {
+    ...unit,
+    criticalSlotManifest: Object.fromEntries(
+      Object.entries(manifest).map(([location, entries]) => [
+        location,
+        entries.map((entry) => {
+          if (isNamed(entry, 'blueshield')) {
+            const { explosionDamage: _, ...rest } = entry;
+            return damperLive
+              ? {
+                  ...rest,
+                  explosionDamage: 5,
+                  explosionRequiresSecondaryEffects: true,
+                }
+              : rest;
+          }
+          const mount = mounts.find((candidate) =>
+            entry.componentType === 'weapon'
+              ? candidate.weaponId === entry.weaponId
+              : candidate.location === location &&
+                candidate.slotIndex === entry.slotIndex,
+          );
+          return mount && holdsCharge(unit.ppcCapacitors?.[mount.weaponId])
+            ? {
+                ...entry,
+                chargedCapacitor: mount.weaponId,
+                explosionDamage: 15,
+              }
+            : withoutCharge(entry);
+        }),
+      ]),
+    ),
+  };
+}
+
+function withCharge(
+  unit: IUnitGameState,
+  weaponId: string,
+  charge: PpcCapacitorCharge | undefined,
+): IUnitGameState {
+  const { [weaponId]: _, ...others } = unit.ppcCapacitors ?? {};
+  return markSwitchedGear({
+    ...unit,
+    ppcCapacitors: charge ? { ...others, [weaponId]: charge } : others,
+  });
+}
+
+const changeUnit = (
+  state: IGameState,
+  unitId: string,
+  change: (unit: IUnitGameState) => IUnitGameState,
+): IGameState => {
+  const unit = state.units[unitId];
+  return unit
+    ? { ...state, units: { ...state.units, [unitId]: change(unit) } }
+    : state;
+};
+
+/**
+ * A capacitor starts charging at once, and a held charge is let go when the
+ * turn ends; the damper switches when the turn ends (MiscType.java:8236,9719).
+ */
+export function applyEquipmentSwitched(
+  state: IGameState,
+  { unitId, weaponId, on }: IEquipmentSwitchedPayload,
+): IGameState {
+  return changeUnit(state, unitId, (unit) => {
+    if (weaponId === undefined) {
+      const present = unit.blueShieldOn === true;
+      return {
+        ...unit,
+        pendingBlueShieldOn: on === present ? undefined : on,
+      };
+    }
+    const charge = unit.ppcCapacitors?.[weaponId];
+    if (on) return withCharge(unit, weaponId, charge ? 'charged' : 'charging');
+    return withCharge(
+      unit,
+      weaponId,
+      charge === 'charging' ? undefined : 'discharging',
+    );
+  });
+}
+
+export function applyBlueShieldChecked(
+  state: IGameState,
+  { unitId, turnsUsed, burnedOut }: IBlueShieldCheckedPayload,
+): IGameState {
+  return changeUnit(state, unitId, (unit) => ({
+    ...unit,
+    blueShieldTurns: turnsUsed,
+    ...(burnedOut ? { blueShieldBurnedOut: true } : {}),
+  }));
+}
+
+/** A charged capacitor is spent by the shot it fed (PPCHandler.java:73-84). */
+export function spendPpcCharge(
+  state: IGameState,
+  unitId: string,
+  weaponId: string,
+): IGameState {
+  return holdsCharge(state.units[unitId]?.ppcCapacitors?.[weaponId])
+    ? changeUnit(state, unitId, (unit) => withCharge(unit, weaponId, 'fired'))
+    : state;
+}
+
+/** A critical hit on the capacitor or its PPC ends the charge. */
+export function afterSwitchedGearCritical(
+  unit: IUnitGameState,
+  hit: { readonly location: string; readonly slotIndex: number },
+  weaponId: string | undefined,
+): IUnitGameState {
+  const lost = Object.keys(unit.ppcCapacitors ?? {}).find(
+    (id) =>
+      id === weaponId ||
+      ppcCapacitorMounts(unit).some(
+        (mount) =>
+          mount.weaponId === id &&
+          mount.location === hit.location &&
+          mount.slotIndex === hit.slotIndex,
+      ),
+  );
+  if (!lost) return markSwitchedGear(unit);
+  // A held charge is gone, but the turn's heat for it stays.
+  return withCharge(
+    unit,
+    lost,
+    unit.ppcCapacitors?.[lost] === 'charging' ? undefined : 'fired',
+  );
+}
+
+/** The gear as the next turn starts. */
+export function nextTurnSwitchedGear(
+  unit: IUnitGameState,
+): Partial<IUnitGameState> {
+  return {
+    ...(unit.ppcCapacitors
+      ? {
+          ppcCapacitors: Object.fromEntries(
+            Object.entries(unit.ppcCapacitors).flatMap(([id, charge]) =>
+              charge === 'charging' || charge === 'charged'
+                ? [[id, 'charged' as const]]
+                : [],
+            ),
+          ),
+        }
+      : {}),
+    ...(unit.pendingBlueShieldOn !== undefined
+      ? {
+          blueShieldOn: unit.pendingBlueShieldOn,
+          pendingBlueShieldOn: undefined,
+        }
+      : {}),
+  };
+}

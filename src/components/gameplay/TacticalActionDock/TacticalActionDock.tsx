@@ -36,6 +36,8 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
+import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
@@ -47,7 +49,7 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
-import { stealthArmorOrderFor } from '../unitSystemOrders';
+import { stealthArmorOrderFor, weaponJamOrdersFor } from '../unitSystemOrders';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -196,15 +198,31 @@ export function TacticalActionDock({
   const stealthArmorOrder = useGameplaySelector(({ session }) =>
     stealthArmorOrderFor(session, ctx.activeUnitId),
   );
+  const session = useGameplaySelector((state) => state.session);
+  const weaponJams = useMemo(
+    () => weaponJamOrdersFor(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
+  const gear = useMemo(
+    () => equipmentOrders(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
+  const unitOrders = useMemo(
+    () => (session ? availableUnitOrders(session, ctx.activeUnitId) : []),
+    [session, ctx.activeUnitId],
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
       ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
+      ...(weaponJams.length > 0 ? { activeUnitWeaponJams: weaponJams } : {}),
       ...(stealthArmorOrder
         ? { activeUnitStealthArmorOrder: stealthArmorOrder }
         : {}),
+      ...(gear.length > 0 ? { activeUnitEquipmentOrders: gear } : {}),
+      ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
     };
     if (
       !previewInputs?.movementInfo &&
@@ -238,7 +256,10 @@ export function TacticalActionDock({
     composerActive,
     attackComposerIsActive,
     canClearTurretJam,
+    weaponJams,
     stealthArmorOrder,
+    gear,
+    unitOrders,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

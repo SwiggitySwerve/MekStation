@@ -42,6 +42,7 @@ import {
   buildLedgerModel,
   buildFocusedTargetReadout,
   buildResolverGroupLines,
+  buildTurretControls,
   buildTwistOptions,
   buildWeaponPaletteRows,
   type IFocusedTargetReadout,
@@ -118,6 +119,11 @@ export function AttackIntentComposer({
       ),
     [unit?.facing, attackIntent.composedTwist],
   );
+  // A vehicle turns turrets where a 'Mech twists its torso.
+  const turrets =
+    unit?.combatState?.kind === 'vehicle'
+      ? buildTurretControls(unit, context.session, attackIntent)
+      : undefined;
 
   // A refusal belongs to one attempt at one draft. The engine retains the
   // draft on refusal and replaces it on an edit or a completed activation.
@@ -166,7 +172,7 @@ export function AttackIntentComposer({
       ? 'Assign at least one weapon to fire.'
       : fireEnabled
         ? null
-        : 'No legal assignment in the volley — adjust targets, fire mode or twist.');
+        : `No legal assignment in the volley — adjust targets, fire mode or ${turrets?.length ? 'turret' : 'twist'}.`);
 
   if (compact && unit)
     return (
@@ -179,6 +185,8 @@ export function AttackIntentComposer({
         groups={resolverGroups}
         options={twistOptions}
         onSetTwist={setComposedTwist}
+        turrets={turrets}
+        onSetTurret={setComposedTwist}
         onToggle={toggleWeaponAssignment}
         onMode={setAssignmentMode}
         fireEnabled={fireEnabled}
@@ -213,10 +221,23 @@ export function AttackIntentComposer({
             <span className={SECTION_LABEL}>Weapons</span>
             <FocusedTarget readout={focusedTarget} />
             <div className="ml-auto max-w-full min-w-0">
-              <TwistControl
-                options={twistOptions}
-                onSetTwist={setComposedTwist}
-              />
+              {turrets ? (
+                turrets.map((turret) => (
+                  <TwistControl
+                    key={turret.turret}
+                    turret={turret}
+                    options={turret.options}
+                    onSetTwist={(facing) =>
+                      setComposedTwist(facing, turret.turret)
+                    }
+                  />
+                ))
+              ) : (
+                <TwistControl
+                  options={twistOptions}
+                  onSetTwist={setComposedTwist}
+                />
+              )}
             </div>
           </div>
           <WeaponPalette

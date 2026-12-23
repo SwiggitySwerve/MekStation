@@ -106,7 +106,7 @@ it('hydrates pinned Extended Fuel Tank slots with their multiplicity and explosi
   ).toEqual([fuelSlot, fuelSlot, fuelSlot]);
 });
 
-it('hydrates official Blue Shield Particle Field Damper critical text as represented explosive equipment', async () => {
+it('hydrates official Blue Shield Particle Field Damper critical text, not explosive while off', async () => {
   const service = getNodeCanonicalUnitService();
   const spatha = await service.getById('spatha-sp2-x-warlord');
   expect(spatha).not.toBeNull();
@@ -116,15 +116,13 @@ it('hydrates official Blue Shield Particle Field Damper critical text as represe
     hydrateCriticalSlotManifestFromFullUnit(spatha) ?? {},
   ).flat();
 
-  expect(slots).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        componentType: 'equipment',
-        componentName: 'Blue Shield Particle Field Damper',
-        explosionDamage: 5,
-        explosionRequiresSecondaryEffects: true,
-      }),
-    ]),
+  // It starts switched off (MiscType.java:8235, EquipmentType.java:505).
+  const damper = slots.filter(
+    (slot) => slot.componentName === 'Blue Shield Particle Field Damper',
+  );
+  expect(damper.length).toBeGreaterThan(0);
+  expect(damper.map((slot) => slot.explosionDamage)).toEqual(
+    damper.map(() => undefined),
   );
 });
 

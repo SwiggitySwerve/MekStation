@@ -6,6 +6,10 @@ import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import {
+  clearableWeaponJams,
+  mayOrderWeaponJamCleared,
+} from '@/utils/gameplay/vehicleWeaponJam';
 
 import { stepCampaignAutomation } from '../campaignAutomation';
 import {
@@ -18,7 +22,9 @@ import { open, opponentId, playerId } from './campaignBattleFixture';
 const ARCHER = 'battlemechs/4-clan-invasion/advanced/Archer ARC-7L';
 const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const HANSE = 'vehicles/Hanse MBT';
+const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
 function battleOf(player: string, opponent: string, seed = 1): ICampaignBattle {
   const { session, deployment } = open({
@@ -87,6 +93,10 @@ export const stealthBattle = (): ICampaignBattle =>
 export const enemyStealthBattle = (): ICampaignBattle =>
   holdUntil(battleOf(ATLAS, ARCHER), GamePhase.WeaponAttack, opponentId);
 
+/** A 'Mech with PPC capacitors, about to shoot. */
+export const capacitorBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(COLOSSUS, ATLAS), GamePhase.WeaponAttack, playerId);
+
 export const tankBattle = (): ICampaignBattle =>
   holdUntil(battleOf(DEMOLISHER, ATLAS), GamePhase.WeaponAttack, playerId);
 
@@ -112,3 +122,28 @@ export const jammedTankBattle = (): Promise<ICampaignBattle> =>
     },
     fits: jammed,
   });
+
+const jammedGun = ({ session }: ICampaignBattle): string | undefined =>
+  clearableWeaponJams(session.currentState.units[playerId]).find((id) =>
+    mayOrderWeaponJamCleared(session, playerId, id),
+  );
+
+/** A tank with a gun the Atlas jammed, about to shoot, and that gun's id. */
+export const jammedGunBattle = async (): Promise<
+  readonly [ICampaignBattle, string]
+> => {
+  const found = await findBattle({
+    needs: 'a jammed gun on a tank that can still shoot',
+    firstSeed: 1,
+    seeds: 400,
+    play: (seed) => {
+      let battle = battleOf(MANTICORE, ATLAS, seed);
+      const over = () => battle.session.currentState.status !== 'active';
+      for (let step = 0; step < 90 && !over() && !jammedGun(battle); step++)
+        battle = stepCampaignAutomation(battle);
+      return battle;
+    },
+    fits: (battle) => jammedGun(battle) !== undefined,
+  });
+  return [found, jammedGun(found) ?? ''];
+};

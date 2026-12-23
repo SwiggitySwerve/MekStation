@@ -57,6 +57,7 @@ import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
+import { incomingArcOnMount } from './weaponMountFiringArc';
 import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 function canSelectedAMSIntercept(input: {
@@ -129,7 +130,17 @@ function canSelectedAMSIntercept(input: {
     return { eligible: false };
   }
 
-  if (!weaponMountCoversTargetArc(mount, incomingArc)) {
+  if (
+    !weaponMountCoversTargetArc(
+      mount,
+      incomingArcOnMount(
+        targetState,
+        mount,
+        session.currentState.units[attackerId]?.position,
+        incomingArc,
+      ),
+    )
+  ) {
     return { eligible: false };
   }
 
@@ -232,6 +243,7 @@ export function assignPhaseAMS(
           target.position,
           target.facing,
         ),
+        from: attacker.position,
       });
     }
     if (attackRolls.size > 0) rolled.push({ event, attackRolls });
@@ -268,6 +280,8 @@ export function assignPhaseAMS(
             ),
           mountingArc: mount.mountingArc,
           mountingArcs: mount.mountingArcs,
+          vehicleMountLocation:
+            mount.vehicleMountLocation as ISelectedAMSWeaponMountData['vehicleMountLocation'],
           amsMultiUse: mount.amsMultiUse,
         };
       }

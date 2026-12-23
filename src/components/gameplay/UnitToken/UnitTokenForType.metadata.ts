@@ -206,6 +206,8 @@ function tokenTypeStateMetadata(token: IUnitToken): TokenWrapperMetadata {
       return {
         'data-vehicle-motion-type': token.vehicleMotionType,
         'data-vehicle-altitude': token.altitude,
+        'data-turret-facing': token.turretFacing,
+        'data-front-turret-facing': token.frontTurretFacing,
       };
     default:
       return {};
@@ -234,6 +236,12 @@ function tokenTypeLabelParts(token: IUnitToken): readonly string[] {
       return [
         motionLabel ? `motion ${motionLabel}` : null,
         token.altitude !== undefined ? `altitude ${token.altitude}` : null,
+        token.turretFacing !== undefined
+          ? `turret facing ${token.turretFacing}`
+          : null,
+        token.frontTurretFacing !== undefined
+          ? `front turret facing ${token.frontTurretFacing}`
+          : null,
       ].filter((part): part is string => Boolean(part));
     }
     default:

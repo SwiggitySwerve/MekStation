@@ -234,12 +234,31 @@ export interface IStealthArmorSwitchedPayload {
   readonly on: boolean;
 }
 
+export const UNIT_ORDERS = [
+  'ecm',
+  'eccm',
+  'ecm-off',
+  'shut-down',
+  'start-up',
+  'dodge',
+] as const;
+
+/** An ECM suite's mode, the reactor's manual switch, or a dodge. */
+export type UnitOrder = (typeof UNIT_ORDERS)[number];
+
+export interface IUnitOrderGivenPayload {
+  readonly unitId: string;
+  readonly order: UnitOrder;
+}
+
 export interface IFacingChangedPayload {
   readonly unitId: string;
   /** Chassis facing after a same-hex turn or fall rotation. */
   readonly facing?: Facing;
   /** Upper-body secondary facing after a torso-twist action. */
   readonly secondaryFacing?: Facing;
+  /** The new facing of a dual-turret vehicle's front turret. */
+  readonly frontTurretFacing?: Facing;
   /** Which way the torso turned, seen from inside the unit. */
   readonly twist?: 'left' | 'right';
   /**
@@ -334,4 +353,6 @@ export interface IAttackLockedPayload {
   readonly unitId: string;
   /** The crew cleared its jammed turrets instead of firing. */
   readonly clearTurretJam?: boolean;
+  /** The jammed gun the crew cleared instead of firing. */
+  readonly clearedWeaponJam?: string;
 }

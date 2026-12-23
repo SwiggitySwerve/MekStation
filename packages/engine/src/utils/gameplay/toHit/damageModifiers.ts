@@ -163,6 +163,19 @@ export function calculateActuatorDamageModifier(
   };
 }
 
+/** ComputeAeroAttackerToHitMods.java:293-295. */
+export function calculateOutOfControlModifier(
+  outOfControl: boolean | undefined,
+): IToHitModifierDetail | null {
+  if (!outOfControl) return null;
+  return {
+    name: 'Attacker Out of Control',
+    value: 2,
+    source: 'other',
+    description: 'Aircraft is out of control: +2',
+  };
+}
+
 export function calculateAttackerProneModifier(
   attackerProne: boolean,
 ): IToHitModifierDetail | null {

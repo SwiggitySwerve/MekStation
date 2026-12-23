@@ -338,19 +338,41 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
     ),
   );
 
-  const cascade = appendExplosionDamageCascade(
+  return appendInternalExplosion(
     session,
     unitId,
     explosion.location,
     explosion.totalDamage,
+    explosion.caseProtection,
+    phase,
+    d6Roller,
+  );
+}
+
+/** What an explosion does from inside: damage, criticals, then pilot hits. */
+function appendInternalExplosion<Log extends ICombatLog>(
+  session: Log,
+  unitId: string,
+  location: string,
+  totalDamage: number,
+  caseProtection: CASEProtectionLevel,
+  phase: GamePhase,
+  d6Roller: D6Roller,
+): Log {
+  const turn = session.currentState.turn;
+  const cascade = appendExplosionDamageCascade(
+    session,
+    unitId,
+    location,
+    totalDamage,
     phase,
     d6Roller,
   );
   const pilot = appendExplosionPilotDamage(
     cascade.session,
     unitId,
-    explosion.totalDamage,
-    explosion.caseProtection,
+    totalDamage,
+    caseProtection,
     phase,
     d6Roller,
   );
@@ -378,6 +400,25 @@ export function appendCritInducedAmmoExplosionEvents<
   for (const criticalEvent of input.criticalEvents) {
     const unit = session.currentState.units[input.targetId];
     if (!unit || unit.destroyed) break;
+
+    // Equipment explodes like ammunition (TWGameManager.java:24495-24690).
+    if (
+      criticalEvent.type === 'critical_hit_resolved' &&
+      criticalEvent.payload.componentType !== 'ammo' &&
+      criticalEvent.payload.explosionDamage
+    ) {
+      const { location, explosionDamage } = criticalEvent.payload;
+      session = appendInternalExplosion(
+        session,
+        input.targetId,
+        location,
+        explosionDamage,
+        caseProtectionForLocation(unit, location),
+        input.phase ?? GamePhase.WeaponAttack,
+        input.d6Roller,
+      );
+      continue;
+    }
 
     const bin = criticalExplosionBin(criticalEvent, unit);
     if (!bin) continue;

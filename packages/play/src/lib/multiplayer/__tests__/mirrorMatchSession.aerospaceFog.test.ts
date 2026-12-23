@@ -103,7 +103,6 @@ describe.each([
               sourceUnitId: shooter,
               damage,
               arc: AerospaceArc.NOSE,
-              groundedDropShip: details.unitType === UnitType.DROPSHIP,
               diceRoller: () => 4,
             },
             output,

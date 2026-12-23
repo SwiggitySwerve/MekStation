@@ -37,6 +37,14 @@ function vehicleCriticalLocationDamage(
       return {
         ...existing,
         weaponsJammed: (existing.weaponsJammed ?? 0) + 1,
+        ...(payload.weaponId
+          ? {
+              jammedWeaponIds: [
+                ...(existing.jammedWeaponIds ?? []),
+                payload.weaponId,
+              ],
+            }
+          : {}),
       };
     case 'stabilizer_hit':
       return { ...existing, stabilizerHit: true };

@@ -4,6 +4,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { isBaseModifier } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -13,8 +14,13 @@ import type { IWeaponPaletteRow } from './composer.types';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 
+/** A mount the player can aim now. Anti-missile systems fire by themselves. */
 export function readyMount(w: IWeaponStatus): boolean {
-  return isOperationalWeaponStatus(w) && !w.firedThisTurn;
+  return (
+    isOperationalWeaponStatus(w) &&
+    !w.firedThisTurn &&
+    !isAMSMount(w.id, w.name)
+  );
 }
 
 /** MegaMek 48fcb2f64 WeaponPanel.java:1281-1312 walks the list in order

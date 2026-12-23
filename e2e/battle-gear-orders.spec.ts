@@ -1,0 +1,304 @@
+/**
+ * The orders and weapons a unit's own gear gives it, on a phone and a desktop:
+ * hand weapons, the supercharger, TAG, the anti-missile system, PPC capacitors,
+ * the Blue Shield, ECM, shutting down, dodging and turning a turret.
+ */
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
+import {
+  beginPlayerMovement,
+  preparePhysicalLayout,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
+import { openOrders } from './helpers/sharedBattle';
+
+test.use({ hasTouch: true });
+test.setTimeout(150_000);
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+
+/** Put a catalog design in the player's force. Quick games list only a few. */
+const field = (sourceUnitId: string, name: string) => (page: Page) =>
+  page.evaluate(
+    ({ sourceUnitId, name }) => {
+      const store = window.__ZUSTAND_STORES__!.quickGame;
+      const { game } = store.getState();
+      if (!game) throw new Error('No quick game to change');
+      store.setState({
+        game: {
+          ...game,
+          playerForce: {
+            ...game.playerForce,
+            units: game.playerForce.units.map((unit) => ({
+              ...unit,
+              sourceUnitId,
+              name,
+            })),
+          },
+        },
+      });
+    },
+    { sourceUnitId, name },
+  );
+
+async function startMovement(page: Page, id: string, name: string) {
+  await page.setViewportSize(DESKTOP);
+  await startInteractiveQuickSkirmish(
+    page,
+    [/Atlas AS7-D/i],
+    42,
+    field(id, name),
+  );
+  await beginPlayerMovement(page);
+}
+
+/** Hold every unit in place and stop at the player's shooting turn. */
+async function holdUntilShooting(page: Page) {
+  const advance = await page.evaluateHandle(makeAdvanceFixturePhase);
+  await page.evaluate((next) => {
+    next();
+    const { gameplay } = window.__ZUSTAND_STORES__!;
+    const host = gameplay.getState().interactiveSession!;
+    const player = host.getSession().units.find((u) => u.side === 'player')!.id;
+    for (const _unit of host.getSession().units) {
+      const actor = host.getActiveUnitId();
+      if (!actor || actor === player) break;
+      host.passActivation(actor);
+    }
+    if (host.getActiveUnitId() !== player)
+      throw new Error('Expected the player to shoot');
+    gameplay.setState({ session: host.getSession() });
+    gameplay.getState().selectUnit(player);
+  }, advance);
+  await advance.dispose();
+}
+
+async function openWeaponWheel(page: Page) {
+  const grip = page.getByTestId('weapon-wheel-grip');
+  if ((await grip.getAttribute('aria-expanded')) !== 'true') await grip.click();
+}
+
+/** Look at the same open control on both screens. */
+async function onBothScreens(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  check: () => Promise<void>,
+) {
+  for (const size of [DESKTOP, PHONE]) {
+    await page.setViewportSize(size);
+    await check();
+    await page.screenshot({
+      path: info.outputPath(`${name}-${size.width}.png`),
+      animations: 'disabled',
+    });
+  }
+}
+
+/** The orders for a unit's own gear stand on the board above its name. */
+const gearOrders = (page: Page) =>
+  page
+    .getByTestId('compact-unit-controls')
+    .locator('[data-command-id^="facing."]');
+
+/** Press one order on the board and confirm it. */
+async function giveOrder(page: Page, info: TestInfo, label: string) {
+  const order = gearOrders(page).and(
+    page.getByRole('button', { name: label, exact: true }),
+  );
+  await onBothScreens(page, info, label.replace(/\W+/g, '-'), async () => {
+    await expect(order).toBeInViewport({ ratio: 1 });
+    await expect(order).toBeEnabled();
+  });
+  await order.click();
+  await page
+    .getByRole('button', { name: `Confirm ${label}`, exact: true })
+    .click();
+}
+
+const playerUnit = (page: Page) =>
+  page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const id = session!.units.find((unit) => unit.side === 'player')!.id;
+    return session!.currentState.units[id];
+  });
+
+test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(DESKTOP);
+  await preparePhysicalLayout(
+    page,
+    'walk',
+    field('centurion-cn9-ylw-yen-lo-wang', 'Centurion CN9-YLW'),
+  );
+  const hatchet = page
+    .locator('[data-testid^="physical-attack-declare-hatchet-"]')
+    .first();
+  await onBothScreens(page, info, 'hatchet', async () => {
+    const panel = await openOrders(page);
+    const target = panel.getByRole('radio', { name: /Awesome/ });
+    if (await target.isVisible()) await target.click();
+    await hatchet.scrollIntoViewIfNeeded();
+    await expect(hatchet).toBeInViewport({ ratio: 1 });
+    await expect(hatchet).toBeEnabled();
+  });
+
+  const dodge = page.getByTestId('command-btn-facing.order.dodge');
+  await expect(dodge).toHaveCount(0);
+  // Quick games have no pilot abilities, so give the pilot this one.
+  await page.evaluate(() => {
+    const { gameplay } = window.__ZUSTAND_STORES__!;
+    const session = gameplay.getState().session!;
+    const { id } = session.units.find((unit) => unit.side === 'player')!;
+    const { units } = session.currentState;
+    gameplay.setState({
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: {
+            ...units,
+            [id]: { ...units[id], abilities: ['dodge_maneuver'] },
+          },
+        },
+      },
+    });
+  });
+  await onBothScreens(page, info, 'dodge', async () => {
+    await expect(dodge).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test('a Raven switches to ECCM, and shuts down on purpose @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'raven-rvn-3l', 'Raven RVN-3L');
+  await expect(
+    page.getByRole('button', { name: 'Stabilize', exact: true }),
+  ).toHaveCount(0);
+  await giveOrder(page, info, 'Switch to ECCM');
+  await expect(
+    gearOrders(page).filter({ hasText: 'Switch to ECCM' }),
+  ).toHaveCount(0);
+  await giveOrder(page, info, 'Shut Down');
+  await expect.poll(async () => (await playerUnit(page)).shutdown).toBe(true);
+});
+
+test('a Raven can fire its TAG @game', async ({ page }, info) => {
+  await startMovement(page, 'raven-rvn-3l', 'Raven RVN-3L');
+  await holdUntilShooting(page);
+  await onBothScreens(page, info, 'tag', async () => {
+    await openWeaponWheel(page);
+    await page.keyboard.press('End');
+    const tag = page.getByRole('button', { name: /^TAG\b/ });
+    await expect(tag).toBeInViewport();
+    await expect(tag).toBeEnabled();
+    // The gear orders, the target list and the map key share one corner.
+    const orders = (await gearOrders(page).first().boundingBox())!;
+    const targets = page.getByTestId('compact-targets').getByRole('button');
+    const target = (await targets.last().boundingBox())!;
+    expect(target.y + target.height).toBeLessThanOrEqual(orders.y);
+    const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+    expect(key.y + key.height).toBeLessThanOrEqual(orders.y);
+  });
+});
+
+test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
+  await startMovement(page, 'colossus-cls-5s', 'Colossus CLS-5S');
+  await giveOrder(page, info, 'Charge PPC Capacitor (Left Arm)');
+});
+
+test('a Quasimodo switches its Blue Shield on @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'quasimodo-qsm-3d', 'Quasimodo QSM-3D');
+  await giveOrder(page, info, 'Blue Shield On');
+});
+
+test('an Exterminator cannot aim its anti-missile system @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'exterminator-ext-4c', 'Exterminator EXT-4C');
+  await holdUntilShooting(page);
+  await onBothScreens(page, info, 'ams', async () => {
+    await openWeaponWheel(page);
+    await expect(
+      page.getByRole('button', {
+        name: /Anti-Missile System.*Fires automatically/i,
+      }),
+    ).toBeDisabled();
+  });
+});
+
+test('a tank uses its supercharger and turns both its turrets @game', async ({
+  page,
+}, info) => {
+  await startMovement(
+    page,
+    'vehicles:vedette-medium-tank-v-g7x',
+    'Vedette V-G7X',
+  );
+  const { id, facing } = await playerUnit(page);
+  const supercharger = page.getByTestId(
+    'command-btn-movement.activate-supercharger',
+  );
+  await onBothScreens(page, info, 'supercharger', async () => {
+    await openOrders(page);
+    if (!(await supercharger.isVisible())) {
+      await page
+        .getByRole('button', { name: 'More movement options', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: 'Unit actions', exact: true })
+        .click();
+    }
+    await expect(supercharger).toBeInViewport({ ratio: 1 });
+    await expect(supercharger).toBeEnabled();
+  });
+  await supercharger.click();
+  await holdUntilShooting(page);
+  const rear = page.getByTestId('turret-option-rear');
+  const front = page.getByTestId('front-turret-option-right-front');
+  await onBothScreens(page, info, 'turrets', async () => {
+    await rear.click();
+    await front.click();
+    await expect(rear).toHaveAttribute('aria-checked', 'true');
+    await expect(front).toHaveAttribute('aria-checked', 'true');
+    const heat = (await page.getByTestId('attack-heat-ledger').boundingBox())!;
+    for (const name of ['turret', 'front-turret']) {
+      const dial = (await page
+        .getByTestId(`attack-${name}-control`)
+        .boundingBox())!;
+      expect(
+        heat.y + heat.height <= dial.y || heat.x + heat.width <= dial.x,
+      ).toBe(true);
+    }
+  });
+  await page.evaluate(
+    ({ id, facing }) => {
+      const { gameplay } = window.__ZUSTAND_STORES__!;
+      const host = gameplay.getState().interactiveSession!;
+      host.torsoTwist(id, ((facing + 3) % 6) as typeof facing);
+      host.pivotTurret(id, ((facing + 1) % 6) as typeof facing, 'front');
+      gameplay.setState({ session: host.getSession() });
+    },
+    { id, facing },
+  );
+  await onBothScreens(page, info, 'turned', async () => {
+    const token = page.getByTestId('unit-token-' + id);
+    await expect(token.getByTestId('vehicle-turret')).toHaveAttribute(
+      'data-turret-facing',
+      String((facing + 3) % 6),
+    );
+    await expect(token.getByTestId('vehicle-front-turret')).toHaveAttribute(
+      'data-turret-facing',
+      String((facing + 1) % 6),
+    );
+  });
+});

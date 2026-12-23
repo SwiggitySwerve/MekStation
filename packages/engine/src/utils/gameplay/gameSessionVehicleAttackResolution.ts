@@ -218,6 +218,7 @@ function strikeVehicle(
     damageResult,
     targetState: unit,
     d6Roller: params.d6Roller,
+    emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
   });
 }
 

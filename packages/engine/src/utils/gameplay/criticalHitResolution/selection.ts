@@ -147,11 +147,12 @@ export function selectCriticalSlotWithEdge(
   };
 }
 
-function selectSlotFromLocation(
-  slots: readonly ICriticalSlotEntry[],
+/** One candidate at random, from pairs of dice. */
+export function selectSlotFromLocation<T>(
+  slots: readonly T[],
   diceRoller: D6Roller,
-  isCandidate: (slot: ICriticalSlotEntry) => boolean,
-): ICriticalSlotEntry | null {
+  isCandidate: (slot: T) => boolean,
+): T | null {
   if (slots.length === 0) return null;
 
   const fairBucketSize = Math.floor(36 / slots.length) * slots.length;

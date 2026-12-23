@@ -20,6 +20,7 @@ import {
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
 import { type D6Roller, type DiceRoller } from './diceTypes';
+import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { calculateFiringArc } from './firingArc';
 import {
   createAmmoConsumedEvent,
@@ -232,6 +233,12 @@ function processDeclaration(
     const weaponToHitNumber = marked ?? weaponData.toHitNumber ?? toHitNumber;
     const attackRoll = attackRolls?.get(weaponId) ?? diceRoller();
     let hit = attackRoll.total >= weaponToHitNumber;
+    currentSession = loseChargedPpcOnTwo(
+      currentSession,
+      attackerId,
+      weaponId,
+      attackRoll.total,
+    );
 
     // Spotter-liveness mid-resolution re-check bound to this specific
     // AttackDeclared event, turn, attacker, and weapon (prevents stale

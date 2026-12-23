@@ -278,7 +278,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
   });
 
   describe('vehicle and non-Mech arc handling', () => {
-    it('keeps vehicles on primary facing and honors unlocked turret, locked turret, sponson, and chassis arcs', () => {
+    it('fires turrets from their own facing, sponsons and chassis mounts from the hull', () => {
       const frontWeapon = makeWeapon({
         id: 'veh-front',
         vehicleMountLocation: VehicleLocation.FRONT,
@@ -288,12 +288,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
         id: 'veh-turret-open',
         vehicleMountLocation: VehicleLocation.TURRET,
         vehicleIsTurretMounted: true,
-        mountingArcs: [
-          FiringArc.Front,
-          FiringArc.Left,
-          FiringArc.Right,
-          FiringArc.Rear,
-        ],
+        mountingArcs: [FiringArc.Front],
       });
       const lockedTurret = makeWeapon({
         id: 'veh-turret-locked',
@@ -334,7 +329,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
         ],
       });
 
-      // (2,-1) = Right of North (would falsely be Front if vehicle twisted to Northeast).
+      // (2,-1) = Right of North, Front of the turret facing Northeast.
       expect(
         ai
           .selectWeapons(
@@ -342,7 +337,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
             makeUnit({ unitId: 't-right', position: { q: 2, r: -1 } }),
           )
           .map((w) => w.id),
-      ).toEqual(['veh-turret-open']);
+      ).toEqual(['veh-turret-open', 'veh-turret-locked']);
 
       // (0,-2) = Front of North.
       expect(
@@ -367,7 +362,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
             makeUnit({ unitId: 't-left', position: { q: -2, r: 1 } }),
           )
           .map((w) => w.id),
-      ).toEqual(['veh-turret-open', 'veh-sponson-left', 'veh-left-chassis']);
+      ).toEqual(['veh-sponson-left', 'veh-left-chassis']);
 
       // (0,2) = Rear of North.
       expect(
@@ -377,7 +372,7 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
             makeUnit({ unitId: 't-rear', position: { q: 0, r: 2 } }),
           )
           .map((w) => w.id),
-      ).toEqual(['veh-turret-open', 'veh-rear-chassis']);
+      ).toEqual(['veh-rear-chassis']);
     });
 
     it('keeps non-Mech unit types and weapons with vehicleMountLocation untwisted', () => {

@@ -607,37 +607,10 @@ describe('groundedDropshipHit — input validation (no invented defaults)', () =
   });
 });
 
-describe('aerospaceResolveDamage — explicit groundedDropShip control-roll exclusion (TWGameManager.java:17895)', () => {
-  it('skips control roll and consumes zero control-roll dice when groundedDropShip is true', () => {
-    const state = makeGroundedDropshipState({ leftSide: 80, si: 20 });
-    // Damage 5 > 0.1 * 20 = 2.0 would trigger a control roll if airborne.
-    // Pass a roller that throws on any draw to prove zero dice are consumed!
-    const noDraws = sequenceRoller([]);
-
-    const result = aerospaceResolveDamage({
-      unitId: 'ds-1',
-      state,
-      arc: AerospaceArc.LEFT_SIDE,
-      damage: 5,
-      isTAC: false,
-      pilotSkill: 0,
-      diceRoller: noDraws.roller,
-      groundedDropShip: true,
-    });
-
-    expect(noDraws.drawCount()).toBe(0);
-    expect(result.controlRollTriggered).toBe(false);
-    expect(result.controlRoll).toBeUndefined();
-    expect(result.state.armorByArc.leftSide).toBe(75);
-    expect(result.state.currentSI).toBe(20);
-    expect(result.state.thrustPenalty).toBe(0);
-    expect(result.state.controlRollsFailed).toBe(0);
-    expect(result.events).toEqual([]);
-  });
-
+describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
   it('retains local SI conversion, local critical handling, and SI-zero destruction for grounded DropShips', () => {
     // Armor 5, SI 2, incoming 25 damage -> 5 armor absorbed, 20 excess -> floor(20/10) = 2 SI lost -> destroyed.
-    // Only critical-hit dice (2d6 + 1d6 tiebreak = 3 dice) should be drawn, zero control-roll dice!
+    // Only critical-hit dice (2d6 + 1d6 tiebreak = 3 dice) should be drawn
     const state = makeGroundedDropshipState({ leftSide: 5, si: 2 });
     const critDice = sequenceRoller([1, 1, 2]); // roll=2 -> crit category 'none', tiebreak=2
     const result = aerospaceResolveDamage({
@@ -647,11 +620,9 @@ describe('aerospaceResolveDamage — explicit groundedDropShip control-roll excl
       damage: 25,
       isTAC: false,
       diceRoller: critDice.roller,
-      groundedDropShip: true,
     });
 
     expect(critDice.drawCount()).toBe(3);
-    expect(result.controlRollTriggered).toBe(false);
     expect(result.armorAbsorbed).toBe(5);
     expect(result.siLost).toBe(2);
     expect(result.state.armorByArc.leftSide).toBe(0);
@@ -666,31 +637,9 @@ describe('aerospaceResolveDamage — explicit groundedDropShip control-roll excl
     ).toBe(true);
   });
 
-  it('preserves existing control-roll behavior when groundedDropShip is omitted or false', () => {
-    const state = makeGroundedDropshipState({ leftSide: 80, si: 20 });
-    const failDice = sequenceRoller([1, 1]); // control roll fails -> -1 SI, +1 thrustPenalty
-    const result = aerospaceResolveDamage({
-      unitId: 'ds-1',
-      state,
-      arc: AerospaceArc.LEFT_SIDE,
-      damage: 5,
-      pilotSkill: 4,
-      diceRoller: failDice.roller,
-    });
-
-    expect(failDice.drawCount()).toBe(2);
-    expect(result.controlRollTriggered).toBe(true);
-    expect(result.controlRoll?.passed).toBe(false);
-    expect(result.state.currentSI).toBe(19);
-    expect(result.state.thrustPenalty).toBe(1);
-    expect(
-      result.events.some((e) => e.type === AerospaceEventType.CONTROL_ROLL),
-    ).toBe(true);
-  });
-
   it('composes rollGroundedDropshipHit with aerospaceResolveDamage deterministically', () => {
     // Attacker (0,0) -> DropShip center (1,0) facing North (incoming NW = SIDE_LEFT).
-    // Aerodyne roll [3,4]=7 -> LEFT_SIDE, isTAC=false -> 5 dmg reduces leftSide 80 -> 75, 0 control dice.
+    // Aerodyne roll [3,4]=7 -> LEFT_SIDE, isTAC=false -> 5 dmg reduces leftSide 80 -> 75.
     const seq = sequenceRoller([3, 4]);
     const hit = rollGroundedDropshipHit({
       attackerPosition: { q: 0, r: 0 },
@@ -706,14 +655,12 @@ describe('aerospaceResolveDamage — explicit groundedDropShip control-roll excl
       damage: 5,
       isTAC: hit.isTAC,
       diceRoller: seq.roller,
-      groundedDropShip: true,
     });
 
     expect(seq.drawCount()).toBe(2);
     expect(hit.arc).toBe(AerospaceArc.LEFT_SIDE);
     expect(dmg.state.armorByArc.leftSide).toBe(75);
     expect(dmg.state.currentSI).toBe(20);
-    expect(dmg.controlRollTriggered).toBe(false);
     expect(dmg.events).toEqual([]);
   });
 });

@@ -5,7 +5,7 @@
  * Indicators:
  *   - Motion-type icon overlay (Tracked / Wheeled / Hover / VTOL / Naval / WiGE)
  *   - Front marker at the body's six-way hex facing
- *   - Optional turret arrow (rotated separately from body facing)
+ *   - Turret arrows at the six-way hex side each turret faces
  *   - Destroyed state: cross overlay on a grey body
  */
 
@@ -14,10 +14,7 @@ import React from 'react';
 import type { IVehicleToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import {
-  cardinal8ToRotationDeg,
-  hex6ToRotationDeg,
-} from '@/lib/gameplay/facingRules';
+import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
 import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
@@ -37,9 +34,50 @@ const BODY_W = HEX_SIZE * 0.9;
 const BODY_H = HEX_SIZE * 0.6;
 const RING_R = HEX_SIZE * 0.65;
 const TURRET_R = HEX_SIZE * 0.18;
+const DUAL_TURRET_R = HEX_SIZE * 0.12;
+/** How far each of two turrets sits from the middle, along the hull. */
+const DUAL_TURRET_OFFSET = HEX_SIZE * 0.2;
 
 export interface VehicleTokenProps extends ITokenSharedProps {
   token: IVehicleToken;
+}
+
+/** One turret: its ring on the hull and a barrel toward the side it faces. */
+function Turret({
+  testId,
+  facing,
+  bodyRotation,
+  offset,
+  radius,
+}: {
+  readonly testId: string;
+  readonly facing: number;
+  readonly bodyRotation: number;
+  readonly offset: number;
+  readonly radius: number;
+}): React.ReactElement {
+  return (
+    <g
+      transform={`rotate(${bodyRotation}) translate(0, ${offset}) rotate(${hex6ToRotationDeg(facing) - bodyRotation})`}
+      data-testid={testId}
+      data-turret-facing={facing}
+    >
+      <circle r={radius} fill="#374151" stroke="#1e293b" strokeWidth={1.5} />
+      {/* A dark edge keeps the barrel visible over the white front marker. */}
+      {(['#1e293b', 'white'] as const).map((stroke) => (
+        <line
+          key={stroke}
+          x1={0}
+          y1={-radius}
+          x2={0}
+          y2={-(radius + 11)}
+          stroke={stroke}
+          strokeWidth={stroke === 'white' ? 3 : 6}
+          strokeLinecap="round"
+        />
+      ))}
+    </g>
+  );
 }
 
 /** Short text abbreviation for each motion type — shown inside the token body. */
@@ -88,14 +126,8 @@ export const VehicleToken = React.memo(function VehicleToken({
 
   const ringColor = selectionTargetRingColor(token);
 
-  // The body turns with the unit's hex facing; only the turret is 8-way.
   const bodyRotation = hex6ToRotationDeg(token.facing);
-
-  // Turret facing: independent rotation if the vehicle has a turret.
-  const turretRotation =
-    token.turretFacing !== undefined
-      ? cardinal8ToRotationDeg(token.turretFacing)
-      : bodyRotation;
+  const hasTwoTurrets = token.frontTurretFacing !== undefined;
 
   return (
     <>
@@ -121,6 +153,25 @@ export const VehicleToken = React.memo(function VehicleToken({
           />
         )}
       </g>
+
+      {token.turretFacing !== undefined && (
+        <Turret
+          testId="vehicle-turret"
+          facing={token.turretFacing}
+          bodyRotation={bodyRotation}
+          offset={hasTwoTurrets ? DUAL_TURRET_OFFSET : 0}
+          radius={hasTwoTurrets ? DUAL_TURRET_R : TURRET_R}
+        />
+      )}
+      {token.frontTurretFacing !== undefined && (
+        <Turret
+          testId="vehicle-front-turret"
+          facing={token.frontTurretFacing}
+          bodyRotation={bodyRotation}
+          offset={-DUAL_TURRET_OFFSET}
+          radius={DUAL_TURRET_R}
+        />
+      )}
 
       {/* Motion-type label rendered after body so it stays legible */}
       <text
@@ -164,27 +215,6 @@ export const VehicleToken = React.memo(function VehicleToken({
       <TokenDesignationLabel y={BODY_H / 2 + 10} fontSize={8}>
         {token.designation}
       </TokenDesignationLabel>
-
-      {/* Turret indicator — small circle + weapon arrow, rotated independently */}
-      {token.turretFacing !== undefined && (
-        <g transform={`rotate(${turretRotation})`}>
-          <circle
-            r={TURRET_R}
-            fill="#374151"
-            stroke="#1e293b"
-            strokeWidth={1.5}
-          />
-          <line
-            x1={0}
-            y1={0}
-            x2={0}
-            y2={-(TURRET_R + 8)}
-            stroke="white"
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </g>
-      )}
 
       {/* Destroyed cross overlay */}
       {isDestroyed && (

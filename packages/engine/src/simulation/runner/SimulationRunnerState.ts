@@ -181,7 +181,7 @@ export function applyMovementEvent(
 
   const updatedUnit: IUnitGameState = {
     ...applyJumpUnstick(unit, payload.movementType),
-    ...declaredMovementState(payload),
+    ...declaredMovementState(payload, unit),
     prone: wentProne ? true : unit.prone,
     ...(exitsHullDown ? { hullDown: false } : {}),
     ...(exitsHullDown && unit.hullDownEnteredBackwards

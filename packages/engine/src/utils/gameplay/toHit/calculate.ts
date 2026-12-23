@@ -36,6 +36,7 @@ import {
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
   calculateAttackerProneModifier,
+  calculateOutOfControlModifier,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -343,6 +344,10 @@ function collectAttackerConditionModifiers({
   appendModifier(
     modifiers,
     calculateAttackerProneModifier(attacker.prone ?? false),
+  );
+  appendModifier(
+    modifiers,
+    calculateOutOfControlModifier(attacker.outOfControl),
   );
 
   return modifiers;

@@ -92,6 +92,7 @@ const selectedAMSWeaponMountDataSchema = z
     ammoWeaponType: z.string().optional(),
     mountingArc: firingArcSchema.optional(),
     mountingArcs: z.array(firingArcSchema).optional(),
+    vehicleMountLocation: z.string().optional(),
     amsMultiUse: z.boolean().optional(),
   })
   .strict();
@@ -238,7 +239,11 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.AttackLocked]: z
-    .object({ unitId: z.string(), clearTurretJam: z.boolean().optional() })
+    .object({
+      unitId: z.string(),
+      clearTurretJam: z.boolean().optional(),
+      clearedWeaponJam: z.string().optional(),
+    })
     .strict(),
   [GameEventType.AttacksRevealed]: z
     .object({

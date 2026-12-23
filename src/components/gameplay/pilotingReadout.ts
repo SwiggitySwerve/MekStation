@@ -26,12 +26,18 @@ export function boosterCheckName(reasonCode?: string): string | undefined {
   return undefined;
 }
 
+/** What a resolved or pending check is called in the log. */
+export function checkName(reasonCode?: string): string {
+  if (reasonCode === PSRTrigger.OutOfControl) return 'Control roll';
+  return boosterCheckName(reasonCode) ?? 'Piloting check';
+}
+
 function checkLabel(
   { reason, reasonCode }: Pick<IPSRResolvedPayload, 'reason' | 'reasonCode'>,
   result?: string,
 ): string {
   const booster = boosterCheckName(reasonCode);
-  const fields = [booster ?? 'Piloting check'];
+  const fields = [checkName(reasonCode)];
   if (!booster && typeof reason === 'string' && reason.trim())
     fields.push(reason);
   if (result) fields.push(result);
@@ -63,7 +69,8 @@ export function pilotingResultText(check: IPSRResolvedPayload): string {
     : check.edgeReroll
       ? `Edge reroll ${verdict}`
       : verdict;
-  return checkLabel(check, label + rollComparison(roll, targetNumber));
+  const flight = check.outOfControl ? ' · out of control' : '';
+  return checkLabel(check, label + rollComparison(roll, targetNumber) + flight);
 }
 
 export function fallText({

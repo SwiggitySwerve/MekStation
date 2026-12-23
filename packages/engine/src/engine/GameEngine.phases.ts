@@ -18,12 +18,12 @@ import {
   appendEvent,
   lockMovement,
   lockAttack,
+  lockHeldFire,
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -194,10 +194,9 @@ export function runAttackPhase(
         compactRedundantEnrichment: true,
       });
     }
-    updatedSession = lockAttack(
+    updatedSession = (atkEvt ? lockAttack : lockHeldFire)(
       updatedSession,
       unitId,
-      !atkEvt && mayOrderTurretJamCleared(updatedSession, unitId),
     );
   }
 

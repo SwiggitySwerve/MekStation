@@ -2,13 +2,20 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import { HEAT_THRESHOLDS } from '@/constants/heat';
 
-/** Shared heat-phase startup eligibility; event replay applies recorded results. */
+/**
+ * Shared heat-phase startup eligibility; event replay applies recorded results.
+ * A unit shut down on purpose stays down (HeatResolver.java:630-671).
+ */
 export function canAttemptHeatStartup(
-  unit: Pick<IUnitGameState, 'shutdown' | 'empShutdownTurns'>,
+  unit: Pick<
+    IUnitGameState,
+    'shutdown' | 'empShutdownTurns' | 'manualShutdown'
+  >,
   heat: number,
 ): boolean {
   if (
     !unit.shutdown ||
+    unit.manualShutdown ||
     heat > HEAT_THRESHOLDS.AUTO_SHUTDOWN - 1 ||
     (unit.empShutdownTurns ?? 0) > 0
   ) {
@@ -19,7 +26,10 @@ export function canAttemptHeatStartup(
 
 /** Choose once before startup so a restart cannot immediately shut down again. */
 export function getHeatStartupShutdownAction(
-  unit: Pick<IUnitGameState, 'shutdown' | 'empShutdownTurns'>,
+  unit: Pick<
+    IUnitGameState,
+    'shutdown' | 'empShutdownTurns' | 'manualShutdown'
+  >,
   heat: number,
 ): 'startup' | 'shutdown-check' | 'none' {
   if (unit.shutdown) {

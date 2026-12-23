@@ -119,8 +119,8 @@ export function calculateJumpingJackModifier(
 }
 
 /**
- * Dodge Maneuver: +2 to-hit for enemies when dodging.
- * Applied to the TARGET's modifier — affects attacker's roll.
+ * Dodge Maneuver: +2 to physical attacks on a 'Mech that is dodging, never to
+ * weapon fire (Compute.java:2907-2910, MegaMek 48fcb2f64a1b).
  */
 export function calculateDodgeManeuverModifier(
   targetAbilities: readonly string[],

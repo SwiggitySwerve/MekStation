@@ -43,6 +43,7 @@ export interface UnitAccumulator {
   pilotWounds: number;
   damagedLocations: ReadonlySet<string>;
   armorPipState?: ArmorPipState;
+  turrets?: Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'>;
   perType?: {
     altitude?: number;
     trooperCount?: number;
@@ -113,6 +114,10 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   };
 
   switch (tokenType) {
+    case TokenUnitType.Vehicle:
+      // Only a unit recorded with its construction can be folded.
+      if (unit.vehicleInit) acc.turrets = {};
+      break;
     case TokenUnitType.Aerospace:
       acc.perType = {
         altitude: unit.aerospaceInit?.altitude ?? 0,
@@ -176,6 +181,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
       const token: IVehicleToken = {
         ...base,
         unitType: TokenUnitType.Vehicle,
+        ...acc.turrets,
       };
       return token;
     }

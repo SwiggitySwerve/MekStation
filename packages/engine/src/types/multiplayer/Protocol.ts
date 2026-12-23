@@ -29,6 +29,7 @@ import {
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -164,7 +165,8 @@ export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `ClearTurretJam`, `SwitchStealthArmor`, `Attack`, `Physical`,
+ * `TorsoTwist`, `ClearTurretJam`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
@@ -214,10 +216,29 @@ export const ClearTurretJamIntentSchema = z.object({
   unitId: z.string().min(1),
 });
 
+export const ClearWeaponJamIntentSchema = z.object({
+  kind: z.literal('ClearWeaponJam'),
+  unitId: z.string().min(1),
+  weaponId: z.string().min(1),
+});
+
 export const SwitchStealthArmorIntentSchema = z.object({
   kind: z.literal('SwitchStealthArmor'),
   unitId: z.string().min(1),
   on: z.boolean(),
+});
+
+export const UnitOrderIntentSchema = z.object({
+  kind: z.literal('UnitOrder'),
+  unitId: z.string().min(1),
+  order: z.enum(UNIT_ORDERS),
+});
+
+export const SwitchEquipmentIntentSchema = z.object({
+  kind: z.literal('SwitchEquipment'),
+  unitId: z.string().min(1),
+  on: z.boolean(),
+  weaponId: z.string().min(1).optional(),
 });
 
 // Each target has its own mounts and modes. The first group retains the
@@ -233,6 +254,8 @@ export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),
   attackerId: z.string().min(1),
   secondaryFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
+  /** A dual-turret vehicle's front turret. */
+  frontTurretFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
   secondaryTargets: z.array(attackGroup.strict()).min(1).optional(),
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
@@ -397,7 +420,10 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
   ClearTurretJamIntentSchema,
+  ClearWeaponJamIntentSchema,
   SwitchStealthArmorIntentSchema,
+  SwitchEquipmentIntentSchema,
+  UnitOrderIntentSchema,
   AttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,

@@ -142,6 +142,8 @@ export interface IPhysicalAttackInput {
    */
   readonly targetMovementComplete?: boolean;
   readonly targetImmobile?: boolean;
+  /** What a dodging target's Dodge Maneuver adds. */
+  readonly targetDodgeModifier?: number;
   /**
    * Source-backed shared physical legality: a physical attack must have an
    * existing target unit.

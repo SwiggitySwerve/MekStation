@@ -16,11 +16,24 @@ export function applyCriticalHitEquipmentState(
 ): IUnitGameState {
   return applyDestroyedArtemisFcsState(
     applyGenericEquipmentDestroyedState(
-      applyDamagedPhysicalEquipmentCritical(unit, payload),
+      applyDamagedPhysicalEquipmentCritical(
+        applyJammedWeaponState(unit, payload),
+        payload,
+      ),
       payload,
     ),
     payload,
   );
+}
+
+/** The gun a vehicle's "weapon jammed" critical named cannot fire. */
+function applyJammedWeaponState(
+  unit: IUnitGameState,
+  { effect, weaponId }: ICriticalHitResolvedPayload,
+): IUnitGameState {
+  return effect === 'weapon_jammed' && weaponId
+    ? { ...unit, jammedWeapons: [...(unit.jammedWeapons ?? []), weaponId] }
+    : unit;
 }
 
 function applyGenericEquipmentDestroyedState(

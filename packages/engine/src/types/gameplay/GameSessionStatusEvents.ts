@@ -58,6 +58,7 @@ import type {
 import type {
   IFacingChangedPayload,
   IStealthArmorSwitchedPayload,
+  IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
   IMovementInvalidPayload,
@@ -589,6 +590,22 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
+/** An order to charge the capacitor of `weaponId`, or to switch the Blue Shield. */
+export interface IEquipmentSwitchedPayload {
+  readonly unitId: string;
+  readonly on: boolean;
+  readonly weaponId?: string;
+}
+
+/** A turn of an active Blue Shield, with the roll it made from the sixth on. */
+export interface IBlueShieldCheckedPayload {
+  readonly unitId: string;
+  readonly turnsUsed: number;
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  readonly burnedOut: boolean;
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -607,6 +624,9 @@ export type GameEventPayload =
   | IRuntimeMovementStateChangedPayload
   | IFacingChangedPayload
   | IStealthArmorSwitchedPayload
+  | IEquipmentSwitchedPayload
+  | IBlueShieldCheckedPayload
+  | IUnitOrderGivenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload

@@ -101,6 +101,11 @@ function applyWeaponCritical(
   componentDamage: IComponentDamageState,
   payload: ICriticalHitResolvedPayload,
 ): IComponentDamageState {
+  // A vehicle's jammed gun is not destroyed. Older jams named no gun.
+  if (payload.effect === 'weapon_jammed' && payload.weaponId) {
+    return componentDamage;
+  }
+
   if (payload.destroyed === false && isAutocannonCriticalComponent(payload)) {
     return applyPlaytestAutocannonFirstCritical(componentDamage, payload);
   }

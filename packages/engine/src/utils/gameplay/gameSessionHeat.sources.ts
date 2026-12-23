@@ -27,6 +27,7 @@ import {
   createHeatGeneratedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
 import {
   getWaterCoolingBonus,
   workingHeatSinkCapacity,
@@ -175,7 +176,7 @@ function firingHeatForUnit(
     if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
   }
 
-  return heatFromWeapons;
+  return heatFromWeapons + ppcCapacitorHeat(context.unitState);
 }
 
 function collectHeatSourceTotals(

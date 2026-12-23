@@ -9,6 +9,8 @@ export {
 export {
   electronicWarfareFromUnits,
   hasWorkingECM,
+  ecmSuiteMode,
+  intactECMSuites,
   isStealthArmorActive,
   isStealthArmorSwitchedOn,
   hasSwitchableStealthArmor,

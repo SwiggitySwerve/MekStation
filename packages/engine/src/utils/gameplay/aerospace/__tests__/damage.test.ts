@@ -105,55 +105,6 @@ describe('aerospaceResolveDamage — destruction', () => {
   });
 });
 
-describe('aerospaceResolveDamage — control roll trigger', () => {
-  it('damage > 0.1 × currentSI triggers a control roll', () => {
-    // SI = 10 → threshold is 1.0. A 3-damage hit triggers the roll.
-    const state = makeState({ nose: 0, si: 10 });
-    const r = aerospaceResolveDamage({
-      unitId: 'asf-1',
-      state,
-      arc: AerospaceArc.NOSE,
-      damage: 3,
-      diceRoller: alwaysPass,
-    });
-    expect(r.controlRollTriggered).toBe(true);
-    expect(r.controlRoll).toBeDefined();
-    expect(
-      r.events.find((e) => e.type === AerospaceEventType.CONTROL_ROLL),
-    ).toBeDefined();
-  });
-
-  it('damage ≤ 0.1 × currentSI does NOT trigger a control roll', () => {
-    const state = makeState({ nose: 100, si: 10 });
-    const r = aerospaceResolveDamage({
-      unitId: 'asf-1',
-      state,
-      arc: AerospaceArc.NOSE,
-      damage: 1,
-      diceRoller: alwaysPass,
-    });
-    expect(r.controlRollTriggered).toBe(false);
-    expect(r.controlRoll).toBeUndefined();
-  });
-
-  it('failed control roll costs +1 SI and +1 thrust penalty', () => {
-    // Always rolls 2, below any control target.
-    const alwaysFail = () => 1;
-    const state = makeState({ nose: 0, si: 10 });
-    const r = aerospaceResolveDamage({
-      unitId: 'asf-1',
-      state,
-      arc: AerospaceArc.NOSE,
-      damage: 3, // excess 3 → 0 SI from floor(3/10), control roll applies +1 SI
-      pilotSkill: 4,
-      diceRoller: alwaysFail,
-    });
-    expect(r.controlRoll?.passed).toBe(false);
-    expect(r.state.currentSI).toBe(9); // lost 1 to failure
-    expect(r.state.thrustPenalty).toBe(1);
-  });
-});
-
 describe('aerospaceResolveDamage — no arc-to-arc transfer', () => {
   it('excess SI damage does not leak into other arcs', () => {
     const state = makeState({ nose: 5, aft: 10 });

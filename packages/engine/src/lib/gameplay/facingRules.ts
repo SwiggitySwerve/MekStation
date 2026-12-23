@@ -31,14 +31,6 @@ export function hex6ToRotationDeg(facing: number): number {
 }
 
 /**
- * Convert an 8-cardinal direction index (0=N through 7=NW) to a clockwise
- * SVG rotation in degrees. N → 0°, NE → 45°, …, NW → 315°.
- */
-export function cardinal8ToRotationDeg(direction: number): number {
-  return ((direction % 8) * 45 + 360) % 360;
-}
-
-/**
  * Convert a heading (0-360°) and velocity to an SVG velocity-vector endpoint
  * relative to a token centre at (0,0). Callers draw a line from (0,0) to the
  * returned point.
