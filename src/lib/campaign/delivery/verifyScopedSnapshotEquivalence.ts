@@ -29,7 +29,7 @@ import {
 } from './projectCampaignStreamForGrant';
 
 export class ScopedSnapshotEquivalenceError extends Error {
-  public readonly name = 'ScopedSnapshotEquivalenceError';
+  public override readonly name = 'ScopedSnapshotEquivalenceError';
 
   /**
    * Names the cut that disagreed and keeps both ledgers so a failing

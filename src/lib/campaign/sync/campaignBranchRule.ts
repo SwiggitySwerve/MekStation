@@ -35,7 +35,7 @@ const CAMPAIGN_STREAM_TYPE = 'campaign';
  * have to parse a message to know what happened.
  */
 export class CampaignStaleBranchError extends Error {
-  public readonly name = 'CampaignStaleBranchError';
+  public override readonly name = 'CampaignStaleBranchError';
   public readonly code = 'STALE_BRANCH';
   public constructor(
     public readonly campaignId: string,

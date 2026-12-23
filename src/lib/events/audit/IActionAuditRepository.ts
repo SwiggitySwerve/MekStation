@@ -60,7 +60,7 @@ export type ActionAuditErrorCode =
   | 'receipt-conflict';
 
 export class ActionAuditError extends Error {
-  public readonly name = 'ActionAuditError';
+  public override readonly name = 'ActionAuditError';
   public constructor(
     public readonly code: ActionAuditErrorCode,
     message: string,

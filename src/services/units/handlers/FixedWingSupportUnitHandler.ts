@@ -29,18 +29,18 @@ function nativeFuel(document: IBlkDocument): number | undefined {
  * Native admission/validity belongs to FWS, not conventional-fighter limits.
  */
 export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler {
-  readonly displayName = 'Fixed-Wing Support';
+  override readonly displayName = 'Fixed-Wing Support';
   // FixedWingSupport.java:57,131-133 overrides isSupportVehicle() -> true, so
   // TestEntity.java:147-148 verifies it with TestSupportVehicle(tankOption -> 0 t).
-  protected readonly isSupportVehicleHandler = true;
-  readonly canHandle = (document: IBlkDocument): boolean =>
+  protected override readonly isSupportVehicleHandler = true;
+  override readonly canHandle = (document: IBlkDocument): boolean =>
     document.unitType.toLowerCase() === 'fixedwingsupport';
 
-  protected sourceSizeErrors(): string[] {
+  protected override sourceSizeErrors(): string[] {
     return [];
   }
 
-  protected parseTypeSpecificFields(document: IBlkDocument) {
+  protected override parseTypeSpecificFields(document: IBlkDocument) {
     const base = super.parseTypeSpecificFields(document);
     const resolvedArmorType = resolveFwsArmorTypeCode(document);
     const resolvedFuel = nativeFuel(document);
@@ -60,7 +60,9 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
     return fields;
   }
 
-  protected constructionUnit(unit: IConventionalFighter): IConventionalFighter {
+  protected override constructionUnit(
+    unit: IConventionalFighter,
+  ): IConventionalFighter {
     const source = unit.nativeAerospaceConstruction;
     if (!source) return unit;
     const points = nativeFuel(source);
@@ -79,7 +81,7 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
       : { ...unit, nativeAerospaceConstruction: edited };
   }
 
-  protected validateTypeSpecificRules(
+  protected override validateTypeSpecificRules(
     unit: IConventionalFighter,
   ): UnitValidationMessages {
     const result = createValidationMessages();
@@ -98,7 +100,9 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
     return result;
   }
 
-  protected calculateTypeSpecificBV(unit: IConventionalFighter): number {
+  protected override calculateTypeSpecificBV(
+    unit: IConventionalFighter,
+  ): number {
     const result = calculateBattleValueForUnit(unit);
     if (result.kind !== 'aerospace')
       throw new Error('FWS requires aerospace BV dispatch');

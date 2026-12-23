@@ -33,7 +33,7 @@ import {
 } from './ServerMatchHostDecision';
 
 export class ShadowRollExhaustedError extends Error {
-  readonly name = 'ShadowRollExhaustedError';
+  override readonly name = 'ShadowRollExhaustedError';
 
   constructor() {
     super('roll-exhaustion');

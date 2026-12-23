@@ -83,7 +83,7 @@ export type EventHistoryArtifactManifestErrorCode =
   | 'manifest-digest-mismatch';
 
 export class EventHistoryArtifactManifestError extends Error {
-  public readonly name = 'EventHistoryArtifactManifestError';
+  public override readonly name = 'EventHistoryArtifactManifestError';
   public constructor(
     public readonly code: EventHistoryArtifactManifestErrorCode,
     message: string,
