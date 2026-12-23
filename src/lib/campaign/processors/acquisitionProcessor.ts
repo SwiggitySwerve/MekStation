@@ -76,31 +76,38 @@ function createAcquisitionEvent(
 }
 
 /**
- * Roll for each request that may be attempted today. A success fixes the
- * delivery date for good: an order already in transit keeps the date it was
- * given, whatever rule or option set it.
+ * Ship pending requests. With availability rolls, each request that may be
+ * attempted today is rolled for; without them (acquisition system off) every
+ * pending request ships at once. Shipping fixes the delivery date for good: an
+ * order already in transit keeps the date it was given, whatever rule or option
+ * set it.
  */
 function processPendingAcquisitions(
   shoppingList: IShoppingList,
   currentDate: Date,
   random: RandomFn,
   transitUnit: TransitUnit | undefined,
+  rollsAvailability: boolean,
 ): { updatedList: IShoppingList; events: IDayEvent[] } {
   const pending = getPendingRequests(shoppingList);
   const events: IDayEvent[] = [];
   let updatedList = shoppingList;
 
   for (const request of pending) {
-    if (!canAttemptAcquisition(request, currentDate)) continue;
-    const result = performAcquisitionRoll(
-      request.id,
-      request.availability,
-      request.isConsumable,
-      [],
-      random,
-    );
+    // The retry wait spaces out rolls, so it applies only when rolling.
+    if (rollsAvailability && !canAttemptAcquisition(request, currentDate))
+      continue;
+    const success =
+      !rollsAvailability ||
+      performAcquisitionRoll(
+        request.id,
+        request.availability,
+        request.isConsumable,
+        [],
+        random,
+      ).success;
 
-    if (result.success) {
+    if (success) {
       const deliveryDate = deliveryDateFrom(
         currentDate,
         rollTransitUnits(request.availability, random),
@@ -193,9 +200,6 @@ export const acquisitionProcessor: IDayProcessor & {
     // campaign's seeded daily stream; tests can still inject their own.
     random?: RandomFn,
   ): IDayProcessorResult {
-    if (!campaign.options.useAcquisitionSystem) {
-      return { events: [], campaign };
-    }
     const rolls: RandomFn =
       random ?? createDailyRandom(campaign, date, processorId);
 
@@ -222,6 +226,7 @@ export const acquisitionProcessor: IDayProcessor & {
       date,
       rolls,
       campaign.options.acquisitionTransitUnit,
+      campaign.options.useAcquisitionSystem === true,
     );
     updatedList = pendingResult.updatedList;
     allEvents.push(...pendingResult.events);
