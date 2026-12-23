@@ -72,6 +72,7 @@ export const aerospaceCombatStateSchema = z
     fuelRemaining: amount,
     controlRollsFailed: count,
     thrustPenalty: count,
+    engineHits: count.optional(),
     offMap: z.boolean(),
     /** `-1` is the factory's "not off-map" sentinel. */
     offMapReturnTurn: z.number().int().finite().min(-1),
@@ -144,7 +145,7 @@ const unitDestroyedSchema = z
   .object({
     type: z.literal('UnitDestroyed'),
     unitId: z.string(),
-    cause: z.enum(['si_zero', 'catastrophic_crit']),
+    cause: z.enum(['si_zero', 'catastrophic_crit', 'engine_destroyed']),
   })
   .strict();
 

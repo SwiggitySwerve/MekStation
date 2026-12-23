@@ -1,4 +1,4 @@
-import { BASE_HEAT_SINKS, getEngineCriticalHeat } from '@/constants/heat';
+import { BASE_HEAT_SINKS } from '@/constants/heat';
 import {
   GamePhase,
   IAttackDeclaredPayload,
@@ -27,6 +27,7 @@ import {
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
   legHeatSinkCapacity,
+  engineHitHeat,
   stealthArmorHeat,
 } from './heat';
 import { declaredMovementHeatForUnit } from './movement/declaredHeat';
@@ -165,7 +166,6 @@ function collectHeatSourceTotals(
   turnEvents: readonly IGameEvent[],
   context: HeatPhaseUnitContext,
 ): HeatSourceTotals {
-  const componentDamage = context.unitState.componentDamage;
   const unitPosition = context.unitState.position;
   const heatFromEnvironment = Math.max(
     0,
@@ -177,10 +177,7 @@ function collectHeatSourceTotals(
     heatFromMovement:
       declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0,
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
-    heatFromEngine: getEngineCriticalHeat(
-      componentDamage?.engineHits ?? 0,
-      context.unitState.shutdown ?? false,
-    ),
+    heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),

@@ -18,6 +18,7 @@ import {
 import { AerospaceEventType, type IControlRollEvent } from '../events';
 
 const steady = {
+  armorByArc: { nose: 10, leftWing: 10, rightWing: 10, aft: 10 },
   avionicsDamaged: false,
   baseSafeThrust: 5,
   thrustPenalty: 0,
@@ -30,7 +31,7 @@ function modifier(
   pilotWounds = 0,
 ): number {
   return aerospaceControlModifier({
-    state: { ...steady, ...state },
+    state: { ...steady, ...state } as IAerospaceCombatState,
     damageThisPhase,
     pilotWounds,
   });

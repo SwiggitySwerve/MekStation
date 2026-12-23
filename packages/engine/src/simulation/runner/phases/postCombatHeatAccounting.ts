@@ -1,7 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
-import { getEngineCriticalHeat } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
@@ -19,6 +18,7 @@ import {
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
+  engineHitHeat,
   stealthArmorHeat,
 } from '@/utils/gameplay/heat';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
@@ -134,10 +134,7 @@ export function computeHeatAccounting(options: {
     options.declaredMovementHeat ?? computeMovementHeat(unit);
 
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
-  const engineHeat = getEngineCriticalHeat(
-    componentDamage.engineHits,
-    unit.shutdown ?? false,
-  );
+  const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
   const baseDissipation = workingHeatSinkCapacity(
     unit.heatSinks ?? BASE_HEAT_SINKS,
