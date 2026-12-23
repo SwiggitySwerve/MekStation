@@ -64,7 +64,7 @@ For a long campaign a device can start from a signed snapshot and fetch the olde
 
 ## A game without a game master
 
-Two friends who only want a battle have no GM. One device then runs an automatic referee: it follows the rules, shows its owner no secrets, and leads the record. Its owner could still cheat with enough effort. Without fog of war nothing is hidden, so nothing changes.
+Every shared game has a GM, also when two friends only want a battle; the owner decided this on 23 December 2026. To explore later: an automatic referee on one device that follows the rules, shows its owner no secrets and leads the record. Its owner could still cheat with enough effort.
 
 ## How devices find each other
 
@@ -96,12 +96,13 @@ Each step is useful by itself.
 3. **Every device remembers.** Each keeps the record, replays it, and helps others catch up. The game survives a restart of any device.
 4. **Views.** Each player's device plays correctly from what it may know. Fog of war opens on this.
 5. **Locked boxes.** Sealed parts, keys and reveals. The GM's device can be replaced from the players' copies.
-6. **Referee** for games without a GM.
+6. **Later, if wanted:** an automatic referee in place of a GM.
 
 Step 1 changes how battles are stored. Old battles stay readable as they are and are not signed afterwards.
 
 ## Questions for the owner
 
-1. May a battle without a GM use the automatic referee on one player's device?
-2. Are all secrets released after a battle, or does the GM decide each time?
-3. If the GM's device disappears during a battle, should the game wait, or may the players finish it without the GM?
+Answered on 23 December 2026: every shared game needs a GM. An automatic referee in place of one is not built now, but may be explored later.
+
+1. Are all secrets released after a battle, or does the GM decide each time?
+2. If the GM's device disappears during a battle, should the game wait, or may the players finish it without the GM?
