@@ -129,15 +129,9 @@ export class SideKeyedAIPlayer implements IAIPlayer {
    * Route physical-attack decision to the correct side-specific AI player.
    */
   playPhysicalAttackPhase(
-    attacker: IAIUnitState,
-    targets: readonly IAIUnitState[],
-    options?: { attackerTonnage?: number; pilotingSkill?: number },
+    ...args: Parameters<IAIPlayer['playPhysicalAttackPhase']>
   ): IPhysicalAttackEvent | null {
-    return this.pick(attacker).playPhysicalAttackPhase(
-      attacker,
-      targets,
-      options,
-    );
+    return this.pick(args[0]).playPhysicalAttackPhase(...args);
   }
 
   /**

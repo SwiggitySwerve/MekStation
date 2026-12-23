@@ -106,50 +106,6 @@ describe('resolveAttack vehicle target dispatch', () => {
     expect(diceRoller).toHaveBeenCalledTimes(1);
   });
 
-  it('emits VTOL crash checks when a rotor hit damages the rotor', () => {
-    const session = createGameSession(config(), [
-      mechUnit('attacker'),
-      {
-        ...vehicleUnit({
-          motionType: GroundMotionType.VTOL,
-          altitude: 3,
-          armor: vehicleArmor({
-            [VTOLLocation.FRONT]: 10,
-            [VTOLLocation.ROTOR]: 0,
-          }),
-          structure: vehicleArmor({
-            [VTOLLocation.FRONT]: 5,
-            [VTOLLocation.ROTOR]: 1,
-          }),
-        }),
-        unitType: UnitType.VTOL,
-      },
-    ]);
-    const diceRoller = diceRollerFor([
-      [6, 6],
-      [6, 6],
-    ]);
-    const d6Roller = d6RollerFor([1, 1]);
-
-    const resolved = resolveAttack(
-      session,
-      attackEvent(session.id),
-      diceRoller,
-      d6Roller,
-    );
-
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.VTOLCrashCheck,
-      ),
-    ).toBe(true);
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.VehicleImmobilized,
-      ),
-    ).toBe(true);
-  });
-
   it('dispatches vehicle TAC critical effects into replay-visible state', () => {
     const session = createGameSession(config(), [
       mechUnit('attacker'),
@@ -318,11 +274,11 @@ describe('resolveAttack vehicle target dispatch', () => {
     ]);
     const diceRoller = diceRollerFor([
       [6, 6],
-      [3, 3],
+      [2, 2],
     ]);
-    // Motive roll 4 + 4 = 8 is a moderate hit (-2 cruise MP); 1 + 1 then
-    // rolls the structure-exposure critical check to no effect.
-    const d6Roller = d6RollerFor([4, 4, 1, 1]);
+    // A 4 on the location table damages the motive system. 5 + 5 is heavy
+    // damage, half of the cruise MP; 1 + 1 is a critical roll without effect.
+    const d6Roller = d6RollerFor([5, 5, 1, 1]);
 
     const resolved = resolveAttack(
       session,

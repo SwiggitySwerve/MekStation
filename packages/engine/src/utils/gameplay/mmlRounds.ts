@@ -1,0 +1,104 @@
+/**
+ * What a multi-missile launcher (MML) is loaded with. Short-range missiles
+ * cannot fly over an obstacle, so an indirect shot has long-range ones
+ * (MegaMek 48fcb2f64a1b, ComputeToHitIsImpossible.java:1718-1725). A direct
+ * shot has short-range missiles while there are any: a player cannot choose
+ * the load yet.
+ */
+import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import { findAvailableAmmoBin } from './ammoTracking/state';
+import { weaponRangeProfile } from './range';
+import { weaponTypeText } from './weaponTypeText';
+
+type AmmoState = IUnitGameState['ammoState'];
+
+/** The launcher itself, not its short-range ammunition. */
+const MML = /(?<![a-z])mml[\s-]?(\d+)(?!\d|-srm)/i;
+
+/** WeaponType.java:984-991. Each long-range missile does one point. */
+const LONG_RANGE_MISSILES = {
+  minRange: 6,
+  shortRange: 7,
+  mediumRange: 14,
+  longRange: 21,
+} as const;
+
+function rackOf(weaponId: string, weaponName?: string): number | undefined {
+  const rack = MML.exec(weaponTypeText(weaponId, weaponName))?.[1];
+  return rack === undefined ? undefined : Number(rack);
+}
+
+export function isMultiMissileLauncher(
+  weaponId: string,
+  weaponName?: string,
+): boolean {
+  return rackOf(weaponId, weaponName) !== undefined;
+}
+
+/** The ammunition this shot of an MML takes; undefined for another weapon. */
+export function mmlAmmunition(
+  weaponId: string,
+  weaponName: string | undefined,
+  mode: WeaponFireMode | undefined,
+  ammoState: AmmoState,
+): string | undefined {
+  const rack = rackOf(weaponId, weaponName);
+  if (rack === undefined) return undefined;
+  const [short, long] = [`mml-${rack}-srm`, `mml-${rack}-lrm`];
+  if (mode === 'Indirect') return long;
+  const hasRounds = (type: string) =>
+    findAvailableAmmoBin(ammoState ?? {}, type, weaponId) !== null;
+  return !hasRounds(short) && hasRounds(long) ? long : short;
+}
+
+function longRangeRack(
+  weapon: { readonly id: string; readonly name: string },
+  mode: WeaponFireMode | undefined,
+  ammoState: AmmoState,
+): number | undefined {
+  const ammunition = mmlAmmunition(weapon.id, weapon.name, mode, ammoState);
+  return ammunition?.endsWith('lrm')
+    ? rackOf(weapon.id, weapon.name)
+    : undefined;
+}
+
+/** The weapon as this shot fires it, with the missiles it is loaded with. */
+export function loadedWeapon<
+  T extends {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+    readonly minRange: number;
+    readonly shortRange: number;
+    readonly mediumRange: number;
+    readonly longRange: number;
+    readonly ammoWeaponType?: string;
+    readonly firingModes?: unknown;
+  },
+>(weapon: T, mode: WeaponFireMode | undefined, ammoState?: AmmoState): T {
+  const rack = longRangeRack(weapon, mode, ammoState);
+  if (rack === undefined) return weapon;
+  return {
+    ...weapon,
+    ...LONG_RANGE_MISSILES,
+    damage: rack,
+    ammoWeaponType: `mml-${rack}-lrm`,
+    firingModes: undefined,
+  };
+}
+
+/** The same for an entry of the list a player fires from. */
+export function loadedStatus(
+  weapon: IWeaponStatus,
+  ammoState: AmmoState,
+): IWeaponStatus {
+  const rack = longRangeRack(weapon, weapon.mode, ammoState);
+  if (rack === undefined) return weapon;
+  return {
+    ...weapon,
+    damage: rack,
+    ranges: weaponRangeProfile(LONG_RANGE_MISSILES),
+  };
+}

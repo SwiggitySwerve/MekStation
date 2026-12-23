@@ -3,14 +3,17 @@ import {
   GamePhase,
   GameStatus,
   type IFacingChangedPayload,
+  type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getTorsoTwistFromSecondaryFacing } from './firingArc';
 import { createFacingChangedEvent } from './gameEvents';
-import { appendEvent } from './gameSessionCore';
+import { appendEvent } from './gameSessionEvents';
+import { isPrimaryTurretLocked } from './vehicleFiringArc';
 import { torsoTwistRange } from './weaponMountFiringArc';
 
 export type TorsoTwistLegalityReason =
@@ -106,6 +109,40 @@ export function validateTorsoTwist(
   return { ok: true, secondaryFacing: normalized };
 }
 
+/**
+ * A new turn turns every torso and turret forward, but not a locked turret
+ * (Mek.java:1258, Tank.java:1124-1127, MegaMek 48fcb2f64). Each reset is an
+ * event of its own, so a battle recorded without one rebuilds as it was.
+ */
+export function torsoResetEvents(
+  { turn, units }: IGameState,
+  gameId: string,
+  nextSequence: number,
+): readonly IGameEvent[] {
+  return Object.values(units)
+    .filter(
+      (unit) =>
+        !unit.destroyed &&
+        !unit.hasRetreated &&
+        !unit.hasEjected &&
+        isAlreadyTwisted(unit) &&
+        !(
+          unit.combatState?.kind === 'vehicle' &&
+          isPrimaryTurretLocked(unit.combatState.state)
+        ),
+    )
+    .map(({ facing, id }, index) =>
+      createFacingChangedEvent({
+        gameId,
+        sequence: nextSequence + index,
+        turn,
+        phase: GamePhase.Initiative,
+        unitId: id,
+        payload: { secondaryFacing: facing },
+      }),
+    );
+}
+
 export function normalizeFacing(facing: number): Facing {
   return (((Math.trunc(facing) % 6) + 6) % 6) as Facing;
 }
@@ -119,7 +156,9 @@ function isBattleMechLike(unitType: string | undefined): boolean {
   );
 }
 
-function isAlreadyTwisted(unit: IUnitGameState): boolean {
+export function isAlreadyTwisted(
+  unit: Pick<IUnitGameState, 'facing' | 'secondaryFacing' | 'torsoTwist'>,
+): boolean {
   if (unit.torsoTwist !== undefined) return true;
   return (
     unit.secondaryFacing !== undefined &&

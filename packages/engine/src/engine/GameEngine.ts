@@ -36,6 +36,7 @@ import {
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -271,6 +272,7 @@ export class GameEngine {
       // interactive session does, before the game-over check and before the
       // next turn boundary would clear any PSR left unresolved.
       session = resolvePendingPSRs(session, diceRoller, grid);
+      session = rollSessionPilotWakeUps(session, d6Roller);
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);

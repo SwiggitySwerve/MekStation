@@ -21,6 +21,8 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { evaluateCrippleVictory } from './crippleVictory';
+
 /**
  * Maps a `GameSide` enum value onto the `ObjectiveSide` string used by
  * objective markers.
@@ -332,8 +334,8 @@ function evaluateBreakthrough(
  * destruction / turn-limit fallback (design.md D4) so an objective win
  * takes precedence over a turn-limit draw.
  *
- * An empty / absent objective map is treated as a `destroy` scenario
- * (spec: "Markerless session resolves as destruction").
+ * Without objective markers a side wins by destruction, or by the Cripple
+ * condition when the opening names it.
  *
  * @spec scenario-objectives — Objective-Based Victory Evaluation
  */
@@ -344,7 +346,7 @@ export function evaluateObjectiveOutcome(
   const markers = Object.values(state.objectives ?? {});
 
   if (markers.length === 0) {
-    return evaluateDestroy(state);
+    return evaluateDestroy(state) ?? evaluateCrippleVictory(state);
   }
 
   // Single-objective model: every marker shares one objective type.

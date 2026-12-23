@@ -5,6 +5,7 @@ import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
@@ -21,6 +22,7 @@ import {
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
+  torsoTwistRange,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -48,6 +50,10 @@ function stripDestroyedArtemisGuidance(
   }
   if (destroyedKinds.has('artemis_v') && next.hasArtemisV !== undefined) {
     const { hasArtemisV: _removed, ...rest } = next;
+    next = rest;
+  }
+  if (destroyedKinds.has('apollo') && next.hasApollo !== undefined) {
+    const { hasApollo: _removed, ...rest } = next;
     next = rest;
   }
 
@@ -124,23 +130,17 @@ function applyUnitWeaponLocationsToWeapons(
 }
 
 /**
- * Engine damage and stealth armor use up heat sinks every turn, so only what is
- * left cools the weapons the computer player fires. Below zero the unit heats
- * up even when it holds its fire.
+ * Heat the working sinks remove each turn, less what engine damage and stealth
+ * armor add. Below zero the unit heats up even when it holds its fire.
  */
-function standingHeatForAI(
-  unit: IUnitGameState,
-): Pick<IAIUnitState, 'heatDissipation'> {
-  const standing = standingHeat(unit);
-  if (standing === 0) return {};
-  return {
-    heatDissipation:
-      workingHeatSinkCapacity(
-        unit.heatSinks ?? BASE_HEAT_SINKS,
-        unit.heatSinkType,
-        unit.componentDamage?.heatSinksDestroyed,
-      ) - standing,
-  };
+function heatDissipationForAI(unit: IUnitGameState): number {
+  return (
+    workingHeatSinkCapacity(
+      unit.heatSinks ?? BASE_HEAT_SINKS,
+      unit.heatSinkType,
+      unit.componentDamage?.heatSinksDestroyed,
+    ) - standingHeat(unit)
+  );
 }
 
 /**
@@ -160,6 +160,8 @@ export function projectAIUnit(
     attackerArcContextFromUnitState(unit.id, unit),
   );
   const torsoTwist = supportsTorsoTwist ? unit.torsoTwist : undefined;
+  const twistRange =
+    supportsTorsoTwist && !unit.isBracing ? torsoTwistRange(unit) : 0;
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -175,15 +177,19 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
+    ...(twistRange > 0 ? { torsoTwistRange: twistRange } : {}),
     heat: unit.heat,
-    ...standingHeatForAI(unit),
+    heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons).map((weapon) =>
-          workingMachineGunArray(weapon, locatedWeapons, unit),
-        ),
+        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
+          // An anti-missile system only shoots down missiles.
+          .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+          .map((weapon) =>
+            workingMachineGunArray(weapon, locatedWeapons, unit),
+          ),
       ),
     ),
     ammo:

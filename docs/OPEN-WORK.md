@@ -16,9 +16,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
 - **Damage taken, armor lost and excess damage shown separately,** with one rule for who gets a kill in the summary and the saved report. Say plainly when the killer is unknown. Older battles stay readable. _Source:_ playthrough, 6.
 - **A clearer crowded map.** Lighter overlays, a short key for them and a strong front marker. Changes to unit shapes belong to the miniature work. _Source:_ playthrough, 7.
-- **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
 - **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
-- **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
 - **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
 
 ## Playing together
@@ -63,6 +61,10 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 
 ## Battles and rules
 
+- **"Force enemy retreat" and "Custom objective" as victory conditions.** No battle can judge them, so new encounters do not offer them; a saved one shows what decides it instead. A retreat needs a unit that is told to withdraw to do so in the simulator and the older auto-resolve, and a rule for player units. A custom objective needs someone to say when it is met. _Where:_ `unjudgedVictoryNote` in `packages/engine/src/types/encounter/EncounterInterfaces.ts`.
+- **Quick Game scenario types and battle modifiers.** Every type is won by destroying the enemy force; bases, convoys and exits are not judged. Minefield, Reinforcements, Artillery Support, Ambush, Sensor Ghosts, Intel Advantage and Battered Force are not offered, because no battle applies them. _Source:_ `packages/engine/src/constants/scenario/modifiers/`.
+- **Clear out an opponent that Generate Scenario replaced.** Using a second generated scenario on an encounter leaves the first force and its pilots in the player's lists. Nothing marks them as generated or shows that the player has since changed them or used them elsewhere, and those must be kept. _Where:_ `src/pages-modules/gameplay/encounters/applyGeneratedScenario.ts`.
+- **A unit crippled by weak or empty weapons.** MegaMek also counts a unit as crippled when its working weapons are out of ammunition, or deal under 5 damage and reach under 6 hexes. The battle state holds no weapon damage or range, so only destroyed or jammed weapons count. _Where:_ `packages/engine/src/utils/gameplay/crippledUnit.ts`.
 - **Enemy forces for every faction on the list.** The Quick Game setup offers 13 factions but only five have a unit list: Lyran Commonwealth, Draconis Combine, Federated Suns, Clan Wolf and Pirates. Choose Clan Jade Falcon or ComStar and you fight pirates. The era is also ignored when a faction has only one list. _Where:_ `getRAT` in `packages/engine/src/constants/scenario/rats/ratRegistry.ts`, `QuickGameSetupScenarioConfig.tsx`. _Source:_ found in the code on 22 December; I found no old record of it.
 - **Arrow IV and other artillery.** These weapons can be mounted but not fired as artillery. _Where:_ `packages/engine/src/utils/gameplay/indirectFire.ts`.
 - **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.

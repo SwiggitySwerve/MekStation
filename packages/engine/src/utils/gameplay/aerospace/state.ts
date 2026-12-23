@@ -85,6 +85,11 @@ export interface IAerospaceCombatState {
    * +ve numbers reduce safeThrust (e.g. 1 = lose 1 thrust).
    */
   thrustPenalty: number;
+  /**
+   * Engine hits taken. Absent until the first, and in recordings made before
+   * they were counted.
+   */
+  engineHits?: number;
   /** True while the unit has flown off the board. */
   offMap: boolean;
   /**
@@ -122,6 +127,47 @@ export interface IAerospaceCombatState {
   airborneState: AerospaceAirborneState;
   /** Opposing aerospace unit this unit is dogfighting, when any. */
   dogfightWith?: string;
+}
+
+/** The hit that puts the engine, and with it the aircraft, out (Aero.java:2012). */
+export const MAX_ENGINE_HITS = 3;
+
+/** Small craft and DropShips have sides where fighters have wings. */
+function hasSides(state: Pick<IAerospaceCombatState, 'armorByArc'>): boolean {
+  return state.armorByArc.leftSide !== undefined;
+}
+
+/**
+ * Safe thrust an engine leaves of `thrust`: 2 less for each hit, 1 less on a
+ * small craft or DropShip, none after the last (Aero.java:471-481).
+ */
+export function thrustAfterEngineHits(
+  state: Pick<IAerospaceCombatState, 'armorByArc' | 'engineHits'>,
+  thrust: number,
+): number {
+  const hits = state.engineHits ?? 0;
+  if (hits >= MAX_ENGINE_HITS) return 0;
+  return Math.max(0, thrust - hits * (hasSides(state) ? 1 : 2));
+}
+
+/** Heat a fighter makes each turn for its engine hits (Aero.java:1698-1706). */
+export function aircraftEngineHeat(
+  state: Pick<IAerospaceCombatState, 'armorByArc' | 'engineHits'>,
+): number {
+  return hasSides(state) ? 0 : 2 * (state.engineHits ?? 0);
+}
+
+/** Safe thrust after engine hits and this turn's penalties (floor 0). */
+export function effectiveSafeThrust(
+  state: Pick<
+    IAerospaceCombatState,
+    'armorByArc' | 'baseSafeThrust' | 'engineHits' | 'thrustPenalty'
+  >,
+): number {
+  return Math.max(
+    0,
+    thrustAfterEngineHits(state, state.baseSafeThrust) - state.thrustPenalty,
+  );
 }
 
 // ============================================================================

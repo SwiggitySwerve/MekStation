@@ -49,6 +49,13 @@ export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   });
 }
 
+/** The catalog says `structure: { type: 'INDUSTRIAL' }`. */
+function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
+  const { structure } = fullUnit as Record<string, unknown>;
+  const type = recordField(structure)?.type ?? structure;
+  return typeof type === 'string' && /^industrial/i.test(type);
+}
+
 /** Equipment only a 'Mech mounts. */
 export function mekEquipment(
   fullUnit: IFullUnit,
@@ -61,6 +68,7 @@ export function mekEquipment(
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),
     hasTSM: hydrateHasTSMFromFullUnit(fullUnit),
     hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
+    hasIndustrialStructure: hasIndustrialStructure(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
     weaponQuirks: weaponQuirksById(fullUnit, manifest),
     ...hydrateClawStateFromFullUnit(fullUnit),

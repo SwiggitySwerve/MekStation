@@ -158,6 +158,7 @@ export function tryResolveNativeRunnerHit(
     weaponName: weapon.name,
     damage: weapon.damage,
     heat: weapon.heat,
+    mode: options.mode,
   };
   const diceRoller = () => roll2d6(d6Roller);
   const resolved = resolveNativeAttackHitEvents({
@@ -175,6 +176,7 @@ export function tryResolveNativeRunnerHit(
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
     attackDirection: options.firingArc,
+    grid: options.grid,
     diceRoller,
     d6Roller,
   });

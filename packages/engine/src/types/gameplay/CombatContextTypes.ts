@@ -147,7 +147,11 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly damageModifiers: readonly IToHitModifierDetail[];
   readonly pilotWounds?: number;
   readonly sensorHits?: number;
-  readonly actuatorDamage?: IActuatorDamage;
+  /** Set only for the cockpits that change a battle rule. */
+  readonly cockpitType?: string;
+  readonly hasIndustrialStructure?: boolean;
+  /** Arm damage by weapon id, for the weapons in a damaged arm. */
+  readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
   readonly isSpotting?: boolean;
@@ -165,6 +169,10 @@ export interface IAttackerState extends IRangedUnitIdentity {
    */
   readonly neuralInterfaceActive?: boolean;
   readonly weaponType?: string;
+  /** An LB-X autocannon firing its cluster round instead of a slug. */
+  readonly firesClusterRound?: boolean;
+  /** A working Apollo system aims the weapon. */
+  readonly apolloGuided?: boolean;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
@@ -201,6 +209,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly prone: boolean;
   readonly immobile: boolean;
   readonly partialCover: boolean;
+  /** The target is bogged down in swamp. */
+  readonly stuck?: boolean;
   /** Whether the target is in hull-down position (shields legs from front arc). */
   readonly hullDown?: boolean;
   /** The target has stealth armor and it is on. */

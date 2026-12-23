@@ -200,6 +200,7 @@ function buildBaseToHitInput(
     range: input.range,
     minRange: input.minRange,
     c3BenefitApplied,
+    directRangeBracket: input.rangeBracket,
     ...(input.weaponId !== undefined ? { weaponId: input.weaponId } : {}),
     ...(input.semiGuidedTagContext !== undefined
       ? { semiGuidedTagContext: input.semiGuidedTagContext }

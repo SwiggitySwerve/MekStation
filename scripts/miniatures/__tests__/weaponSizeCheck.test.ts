@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type {
+  IBarrelFit,
   IChassisHardpointTable,
   ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -248,6 +249,64 @@ describe('a gun as long as its twin', () => {
       expect(failures.filter((f) => f.includes(' on arm at '))).toHaveLength(2);
     },
   );
+
+  it('is named when the assembler loses the printed barrel', () => {
+    jest
+      .mocked(assembler.assembleCustomMount)
+      .mockImplementation(({ table: from, ...input }, draw) =>
+        realAssemble(
+          {
+            ...input,
+            table: {
+              ...from,
+              hardpoints: from.hardpoints.map((s) => ({
+                ...s,
+                barrelFit: undefined,
+              })),
+            },
+          },
+          draw,
+        ),
+      );
+    const failures = weaponSizeFailures(row(guns, [seat, left]));
+    // Both guns, at both levels.
+    expect(failures).toHaveLength(4);
+    for (const failure of failures)
+      expect(failure).toMatch(/: (length|muzzle) .* instead of/);
+  });
+
+  it('is named when the levels take the length of different barrels', () => {
+    const right = {
+      ...left,
+      id: 'right-leg',
+      location: MechLocation.RIGHT_LEG,
+    };
+    const three = [...guns, { ...gun('c'), location: MechLocation.RIGHT_LEG }];
+    const at = (own: IBarrelFit) => ({
+      ...table,
+      hardpoints: [
+        seat,
+        { ...left, barrelFit: own },
+        { ...right, barrelFit: { ...barrelFit, front: 8 } },
+      ],
+    });
+    const check = (board: IBarrelFit) =>
+      weaponSizeFailures({
+        ...row(three),
+        table: at(barrelFit),
+        boardTable: at(board),
+      });
+    // Each level measures the same barrel on its own mesh.
+    expect(check({ ...barrelFit, front: 4.1 })).toEqual([]);
+    expect(check({ ...barrelFit, estimated: true })).toEqual([
+      expect.stringMatching(
+        /length of Medium Laser on arm comes from c at board and from b at studio/,
+      ),
+      expect.stringMatching(
+        /length of Medium Laser on left-arm comes from c at board and from b at studio/,
+      ),
+    ]);
+  });
 });
 
 describe('a gun the assembler loses', () => {

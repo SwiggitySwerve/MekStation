@@ -23,6 +23,7 @@ import React, { useId } from 'react';
 import type { WeaponFireMode } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { fireModeLabel } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type { IWeaponPaletteRow } from './composer.types';
 
@@ -202,7 +203,7 @@ function WeaponRow({
       .filter(Boolean)
       .join(' ') || undefined;
   const hasDetail =
-    assigned || row.supportsIndirectMode || Boolean(reason ?? reassignText);
+    assigned || row.fireModes.length > 0 || Boolean(reason ?? reassignText);
 
   return (
     <div
@@ -290,7 +291,7 @@ function WeaponRow({
       <ListedWeaponStats row={row} />
       {hasDetail && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pl-5 text-[11px] leading-4">
-          {row.supportsIndirectMode && (
+          {row.fireModes.length > 0 && (
             <select
               value={row.mode}
               aria-describedby={reasonId}
@@ -301,8 +302,11 @@ function WeaponRow({
               aria-label={`${row.weaponName} fire mode`}
               className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 py-0 text-[11px] lg:pointer-fine:min-h-0 ${FOCUS_RING}`}
             >
-              <option value="Direct">Direct</option>
-              <option value="Indirect">Indirect</option>
+              {row.fireModes.map((mode) => (
+                <option key={mode} value={mode}>
+                  {fireModeLabel(mode, row.weaponId, row.weaponName)}
+                </option>
+              ))}
             </select>
           )}
           {assigned && (

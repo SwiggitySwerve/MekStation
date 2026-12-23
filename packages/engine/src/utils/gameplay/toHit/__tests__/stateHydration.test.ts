@@ -33,10 +33,17 @@ describe('buildWeaponAttackAttackerToHitState', () => {
       componentDamage: {
         ...buildDefaultComponentDamageState(),
         sensorHits: 1,
-        actuators: {
-          [ActuatorType.SHOULDER]: true,
-          [ActuatorType.LOWER_ARM]: true,
+        actuatorsByLocation: {
+          left_arm: {
+            [ActuatorType.SHOULDER]: true,
+            [ActuatorType.LOWER_ARM]: true,
+          },
         },
+      },
+      weaponLocationById: {
+        'medium-laser': 'Left Arm',
+        'small-laser': 'RIGHT_ARM',
+        'ac-20': 'LEFT_TORSO',
       },
       abilities: ['sniper'],
       unitQuirks: ['improved_targeting_medium'],
@@ -53,10 +60,12 @@ describe('buildWeaponAttackAttackerToHitState', () => {
     expect(state.gunnery).toBe(4);
     expect(state.pilotWounds).toBe(2);
     expect(state.sensorHits).toBe(1);
-    expect(state.actuatorDamage).toEqual({
-      shoulderDestroyed: true,
-      upperArmDestroyed: false,
-      lowerArmDestroyed: true,
+    expect(state.armDamageByWeapon).toEqual({
+      'medium-laser': {
+        shoulderDestroyed: true,
+        upperArmDestroyed: false,
+        lowerArmDestroyed: true,
+      },
     });
     expect(state.abilities).toEqual(['sniper']);
     expect(state.unitQuirks).toEqual(['improved_targeting_medium']);

@@ -12,6 +12,7 @@ import {
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -53,6 +54,7 @@ export function applyGameCreated(
     ...(payload.config?.houseRules
       ? { rangedRules: payload.config.houseRules.values }
       : {}),
+    ...seedCrippleVictory(payload.config?.victoryConditions, units),
     status: GameStatus.Setup,
     units,
     // Per `add-scenario-objective-engine`: seed the objective map from

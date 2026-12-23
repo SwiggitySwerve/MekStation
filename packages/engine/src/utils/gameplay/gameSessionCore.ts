@@ -293,7 +293,8 @@ export function advancePhase(session: IGameSession): IGameSession {
     );
   }
   const nextPhase = nextPhaseInOrder(phase, session);
-  const nextTurn = isTurnBoundary(phase, nextPhase) ? turn + 1 : turn;
+  const startsTurn = isTurnBoundary(phase, nextPhase);
+  const nextTurn = startsTurn ? turn + 1 : turn;
 
   const sequence = session.events.length;
   const event = createPhaseChangedEvent(
@@ -304,7 +305,13 @@ export function advancePhase(session: IGameSession): IGameSession {
     nextPhase,
   );
 
-  return appendEvent(session, event);
+  const advanced = appendEvent(session, event);
+  if (!startsTurn) return advanced;
+  return torsoResetEvents(
+    advanced.currentState,
+    session.id,
+    advanced.events.length,
+  ).reduce(appendEvent, advanced);
 }
 
 export function canAdvancePhase(session: IGameSession): boolean {
@@ -339,6 +346,7 @@ export {
   rollInitiative,
   type IInitiativeRollOptions,
 } from './turnSequence';
+import { torsoResetEvents } from './gameSessionTorsoTwist';
 
 export function lockMovement(
   session: IGameSession,

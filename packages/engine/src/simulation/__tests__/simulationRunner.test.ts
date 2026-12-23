@@ -1,10 +1,12 @@
 /** @spec openspec/specs/simulation-system/spec.md */
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
-import { GameEventType } from '@/types/gameplay';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { GameEventType, GameSide } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 import type { IDetectorConfig, ISimulationRunResult } from '../runner/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { HeatSuicideDetector } from '../detectors/HeatSuicideDetector';
 import { LongGameDetector } from '../detectors/LongGameDetector';
@@ -158,9 +160,46 @@ describe('anomalies in the result', () => {
     expect(second.haltedByCriticalAnomaly).toBe(first.haltedByCriticalAnomaly);
   });
 
-  it('reports the wipe when a side loses its only unit', () => {
-    // Seed 52 is the first seed whose 1v1 ends in a kill within ten turns.
-    const result = run({ seed: 52, unitCount: { player: 1, opponent: 1 } });
+  it('reports the wipe when a side loses its only unit', async () => {
+    // A Locust without armor cannot live ten turns against an Atlas crewed by
+    // the best pilot, whatever the seed.
+    const units = getNodeCanonicalUnitService();
+    const atlas = (await units.getById('atlas-as7-d'))!;
+    const locust = (await units.getById('locust-lct-1v'))!;
+    const crew = { position: { q: 0, r: 0 }, piloting: 0 };
+    const hydration = new Map<string, IHydratedUnitData>([
+      [
+        'player-1',
+        {
+          ...crew,
+          runnerUnitId: 'player-1',
+          side: GameSide.Player,
+          fullUnit: atlas,
+          gunnery: 0,
+        },
+      ],
+      [
+        'opponent-1',
+        {
+          ...crew,
+          runnerUnitId: 'opponent-1',
+          side: GameSide.Opponent,
+          fullUnit: { ...locust, armor: {} },
+          gunnery: 8,
+        },
+      ],
+    ]);
+    const config = createTestConfig({
+      unitCount: { player: 1, opponent: 1 },
+    });
+    const result = new SimulationRunner(
+      config.seed,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      hydration,
+    ).run(config);
     expect(ofType(result, 'unit_destroyed').length).toBeGreaterThan(0);
     expect(result.keyMoments.map((moment) => moment.type)).toContain('wipe');
   });

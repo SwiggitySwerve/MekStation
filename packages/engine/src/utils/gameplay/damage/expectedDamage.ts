@@ -36,6 +36,7 @@ import {
   getMRMClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
+import { damageAtRange } from './rangeDamage';
 
 /**
  * 2d6 probability mass (rolls 2..12). Hard-coded as the canonical
@@ -194,7 +195,10 @@ function clusterProfile(
       rackSize: missileRack,
       modifier:
         weaponClusterModifier(weapon.id, weapon.name, range) +
-        getMRMClusterModifier(weaponTypeText(weapon.id, weapon.name)) +
+        getMRMClusterModifier(
+          weaponTypeText(weapon.id, weapon.name),
+          weapon.hasApollo,
+        ) +
         getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,
@@ -279,7 +283,7 @@ export interface IExpectedDamageOptions {
    * the preview to zero so the UI can render "—".
    */
   readonly remainingShots?: number;
-  /** Hexes to the target; a Hyper-Assault Gauss rifle depends on it. */
+  /** Hexes to the target; some weapons lose damage or hits with it. */
   readonly range?: number;
 }
 
@@ -311,7 +315,7 @@ export function expectedDamage(
     return 0;
   }
 
-  const damage = weapon.damage;
+  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
   const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null) {
@@ -362,7 +366,7 @@ export function damageVariance(
     return 0;
   }
 
-  const damage = weapon.damage;
+  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
   const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null && !isStreak(weapon)) {

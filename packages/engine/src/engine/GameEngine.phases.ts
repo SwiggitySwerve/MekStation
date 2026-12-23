@@ -18,7 +18,6 @@ import {
   appendEvent,
   lockMovement,
   lockAttack,
-  declarePhysicalAttack,
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
@@ -27,10 +26,10 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
+import { declareAIPhysicalAttack } from './aiPhysicalAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
-import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 import { physicalContextByUnit } from './InteractiveSession.resolvers';
 
 export function runMovementPhase(
@@ -236,34 +235,21 @@ export function runPhysicalAttackPhase(input: {
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
 
-    const weapons = weaponsByUnit.get(unitId) ?? [];
-    const gunnery = gunneryByUnit.get(unitId) ?? 4;
-    const aiUnit = toAIUnitState(unit, weapons, gunnery);
-    const enemies = allAIUnits.filter(
-      (a) =>
-        canUnitBeTargeted(updatedSession.currentState.units[a.unitId]) &&
-        updatedSession.currentState.units[a.unitId].side !== unit.side,
-    );
-
-    const physEvt = botPlayer.playPhysicalAttackPhase(aiUnit, enemies);
-    if (physEvt) {
-      const targetUnit =
-        updatedSession.currentState.units[physEvt.payload.targetId];
-      updatedSession = declarePhysicalAttack(
-        updatedSession,
-        physEvt.payload.attackerId,
-        physEvt.payload.targetId,
-        physEvt.payload.attackType,
-        buildEnginePhysicalContext({
-          unit,
-          grid,
-          target: targetUnit,
-          weapons,
-          attackerTonnage: input.tonnageByUnit?.get(unitId),
-          pilotingSkill: pilotingByUnit.get(unitId),
-        }),
-      );
-    }
+    updatedSession = declareAIPhysicalAttack({
+      session: updatedSession,
+      unit,
+      enemies: allAIUnits.filter(
+        (a) =>
+          canUnitBeTargeted(updatedSession.currentState.units[a.unitId]) &&
+          updatedSession.currentState.units[a.unitId].side !== unit.side,
+      ),
+      botPlayer,
+      weaponsByUnit,
+      gunneryByUnit,
+      pilotingByUnit,
+      tonnageByUnit: input.tonnageByUnit,
+      grid,
+    });
   }
 
   // Build the per-attacker context map for resolution.

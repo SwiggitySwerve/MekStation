@@ -211,6 +211,7 @@ export interface IGameUnit {
    */
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
+  readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */
@@ -290,6 +291,8 @@ export interface IGameUnit {
    * arm-fired legality checks.
    */
   readonly weaponLocationById?: Readonly<Record<string, string>>;
+  /** Launchers with an Apollo fire control system. */
+  readonly apolloWeaponIds?: readonly string[];
   /** Mounted equipment the rules read from the unit's battle state. */
   readonly partialWingJumpBonus?: IUnitGameState['partialWingJumpBonus'];
   readonly leftLegHasTalons?: IUnitGameState['leftLegHasTalons'];
@@ -514,6 +517,8 @@ export interface IGameUnit {
     readonly armor: Partial<Record<VehicleLocation | VTOLLocation, number>>;
     readonly structure: Partial<Record<VehicleLocation | VTOLLocation, number>>;
     readonly altitude?: number;
+    /** Carries an armored motive system. */
+    readonly armoredMotiveSystem?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }

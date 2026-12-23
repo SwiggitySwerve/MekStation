@@ -6,8 +6,10 @@ import {
 import {
   GamePhase,
   IAmmoSlotState,
+  type ICriticalHitResolvedPayload,
   type IGameUnit,
   IUnitGameState,
+  type IVehicleCombatState,
   IVehicleCritRollResult,
   IVehicleHitLocationResult,
   IVehicleResolveDamageResult,
@@ -28,13 +30,14 @@ import {
   createTurretLockedEvent,
   createVehicleCrewStunnedEvent,
   createVehicleImmobilizedEvent,
-  createVTOLCrashCheckEvent,
 } from './gameEvents';
+import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
+import { hasEngine } from './vehicleCriticalTables';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -48,66 +51,92 @@ interface IVehicleCriticalDispatchInput {
 }
 
 interface IVehicleCriticalDispatchResult {
-  readonly unitDestroyed: boolean;
-  readonly destructionCause?: IVehicleResolveDamageResult['destructionCause'];
+  readonly vehicle: IVehicleCombatState;
+  readonly unit: IUnitGameState;
+  /** What the rolls hit, in order. */
+  readonly criticals: readonly VehicleCritKind[];
 }
 
+/**
+ * Critical rolls of one hit: one for a through-armor result of the location
+ * table and one for reaching the structure, so a hit can roll twice (MegaMek
+ * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3160).
+ */
+function criticalRolls(input: IVehicleCriticalDispatchInput): number {
+  const [hit] = input.damageResult.locationDamages;
+  const throughArmor =
+    input.hitLocation.isTAC &&
+    hit !== undefined &&
+    !armorNegatedHit({ ...hit, transferredDamage: 0 });
+  return (throughArmor ? 1 : 0) + (hit?.structureExposed ? 1 : 0);
+}
+
+/** Roll the hit's criticals in turn, each on the vehicle the last one left. */
 export function resolveVehicleCriticalIfTriggered(
   input: IVehicleCriticalDispatchInput,
 ): IVehicleCriticalDispatchResult {
-  const [hit] = input.damageResult.locationDamages;
-  const trigger =
-    (input.hitLocation.isTAC &&
-      hit &&
-      !armorNegatedHit({ ...hit, transferredDamage: 0 })) ||
-    input.damageResult.locationDamages.some(
-      (damage) => damage.structureExposed,
-    );
-  if (!trigger || input.damageResult.state.destroyed) {
-    return {
-      unitDestroyed: false,
-    };
+  let vehicle = input.damageResult.state;
+  let unit = input.targetState;
+  const criticals: VehicleCritKind[] = [];
+  for (
+    let left = criticalRolls(input);
+    left > 0 && !vehicle.destroyed;
+    left -= 1
+  ) {
+    const applied = resolveOneVehicleCritical(input, vehicle, unit);
+    vehicle = applied.vehicle;
+    unit = applied.unit;
+    criticals.push(applied.kind);
   }
+  return { vehicle, unit, criticals };
+}
 
+function resolveOneVehicleCritical(
+  input: IVehicleCriticalDispatchInput,
+  state: IVehicleCombatState,
+  unit: IUnitGameState,
+): {
+  readonly vehicle: IVehicleCombatState;
+  readonly unit: IUnitGameState;
+  readonly kind: VehicleCritKind;
+} {
+  const [hit] = input.damageResult.locationDamages;
+  const engineType =
+    state.engineType ??
+    input.targetDefinition?.vehicleInit?.engineType ??
+    EngineType.STANDARD;
+  const hasAmmo = hasExplosiveAmmoForVehicle(unit.ammoState);
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
-    rollModifier: hardenedCriticalModifier(
-      hit,
-      input.targetState.armorTypeByLocation,
-    ),
+    rollModifier: hardenedCriticalModifier(hit, unit.armorTypeByLocation),
     location: input.location,
-    motionType: input.damageResult.state.motionType,
-    engineType: input.damageResult.state.engineType ?? EngineType.STANDARD,
-    hasAvailableAmmo: hasExplosiveAmmoForVehicle(input.targetState.ammoState),
-    engineAlreadyHit: input.damageResult.state.motive.engineHits > 0,
-    driverAlreadyHit: input.damageResult.state.motive.driverHits > 0,
-    commanderAlreadyHit: input.damageResult.state.motive.commanderHits > 0,
-    sensorHits: input.targetState.componentDamage?.sensorHits,
-    turretAlreadyLocked:
-      input.location === VehicleLocation.TURRET &&
-      input.damageResult.state.turretLock.primaryLocked,
-    vehicleImmobile: input.damageResult.state.motive.immobilized,
+    motionType: state.motionType,
+    engineType,
+    hasEngine: hasEngine(engineType),
+    hasAvailableAmmo: hasAmmo,
+    engineAlreadyHit: state.motive.engineHits > 0,
+    driverAlreadyHit: state.motive.driverHits > 0,
+    commanderAlreadyHit: state.motive.commanderHits > 0,
+    sensorHits: unit.componentDamage?.sensorHits,
+    turretAlreadyLocked: turretIsLocked(state, input.location),
+    vehicleImmobile: state.motive.immobilized,
     ...vehicleCriticalAvailabilityContext(
       input.targetDefinition,
       input.location,
-      input.targetState.componentDamage,
+      unit.componentDamage,
     ),
   });
-  const critResult = applyVehicleCritEffect(
-    input.damageResult.state,
-    rolledCrit,
-    {
-      engineType: input.damageResult.state.engineType ?? EngineType.STANDARD,
-      hasAmmoInSlot: hasExplosiveAmmoForVehicle(input.targetState.ammoState),
-    },
-  );
+  const critResult = applyVehicleCritEffect(state, rolledCrit, {
+    engineType,
+    hasAmmoInSlot: hasAmmo,
+    secondaryTurret: input.location === VehicleLocation.TURRET_2,
+  });
 
-  emitVehicleCriticalEvents(
+  const critical = emitVehicleCriticalEvents(
     input.output,
     input.targetId,
     input.location,
     critResult.applied,
     critResult.state.destroyed,
-    input.damageResult.state.altitude ?? 0,
   );
 
   if (critResult.ammoExplosion) {
@@ -115,17 +144,23 @@ export function resolveVehicleCriticalIfTriggered(
       input.output,
       input.targetId,
       input.location,
-      selectExplosiveAmmoForVehicle(
-        input.targetState.ammoState,
-        input.location,
-      ),
+      selectExplosiveAmmoForVehicle(unit.ammoState, input.location),
     );
   }
 
   return {
-    unitDestroyed: critResult.state.destroyed,
-    destructionCause: critResult.state.destructionCause,
+    vehicle: critResult.state,
+    kind: critResult.applied.kind,
+    unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
   };
+}
+
+function turretIsLocked(
+  { turretLock }: IVehicleCombatState,
+  location: VehicleLocation | VTOLLocation,
+): boolean {
+  if (location === VehicleLocation.TURRET) return turretLock.primaryLocked;
+  return location === VehicleLocation.TURRET_2 && turretLock.secondaryLocked;
 }
 
 function emitVehicleCriticalEvents(
@@ -134,27 +169,25 @@ function emitVehicleCriticalEvents(
   location: VehicleLocation | VTOLLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
-  altitude: number,
-): void {
+): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
-    return;
+    return undefined;
   }
 
-  output.emit(
-    createCriticalHitResolvedEvent(
-      output.gameId,
-      output.nextSequence,
-      output.turn,
-      GamePhase.WeaponAttack,
-      targetId,
-      location,
-      0,
-      vehicleCritComponentType(crit.kind),
-      vehicleCritComponentName(crit.kind),
-      crit.kind,
-      destroyed,
-    ),
+  const critical = createCriticalHitResolvedEvent(
+    output.gameId,
+    output.nextSequence,
+    output.turn,
+    GamePhase.WeaponAttack,
+    targetId,
+    location,
+    0,
+    vehicleCritComponentType(crit.kind),
+    vehicleCritComponentName(crit.kind),
+    crit.kind,
+    destroyed,
   );
+  output.emit(critical);
 
   if (
     crit.kind === 'crew_stunned' ||
@@ -181,7 +214,7 @@ function emitVehicleCriticalEvents(
         output.turn,
         GamePhase.WeaponAttack,
         targetId,
-        false,
+        location === VehicleLocation.TURRET_2,
       ),
     );
   }
@@ -212,19 +245,8 @@ function emitVehicleCriticalEvents(
         'rotor_destroyed',
       ),
     );
-
-    output.emit(
-      createVTOLCrashCheckEvent(
-        output.gameId,
-        output.nextSequence,
-        output.turn,
-        GamePhase.WeaponAttack,
-        targetId,
-        altitude,
-        altitude * 10,
-      ),
-    );
   }
+  return critical.payload as ICriticalHitResolvedPayload;
 }
 
 function emitAmmoExplosionEvent(

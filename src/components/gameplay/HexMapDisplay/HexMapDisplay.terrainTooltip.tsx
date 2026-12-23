@@ -8,6 +8,11 @@ import type {
 
 import { CoverLevel, TERRAIN_PROPERTIES } from '@/types/gameplay/TerrainTypes';
 import {
+  interveningLosDensity,
+  LOS_DENSITY_LIMITS,
+  losDensityFamily,
+} from '@/utils/gameplay/lineOfSight.terrain';
+import {
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceReferences,
 } from '@/utils/gameplay/tacticalMapProjection';
@@ -93,10 +98,35 @@ function terrainCoverLabel(terrain: IHexTerrain): CoverLevel {
   return bestCover;
 }
 
-function terrainBlocksLos(terrain: IHexTerrain): boolean {
-  return terrain.features.some(
-    (feature) => TERRAIN_PROPERTIES[feature.type].blocksLOS,
+const LOS_FAMILY_LABELS = {
+  'woods-smoke': 'woods/smoke',
+  'heavy-industrial': 'heavy industry',
+  'planted-field': 'planted fields',
+} as const;
+
+/**
+ * What this hex does to a sight line crossing it: what it adds to each density
+ * total and the total that blocks, or that a solid feature may block by height.
+ * Undefined when it does neither.
+ */
+function terrainLosLabel(terrain: IHexTerrain): string | undefined {
+  const added = new Map<keyof typeof LOS_FAMILY_LABELS, number>();
+  const solid: string[] = [];
+  for (const feature of terrain.features) {
+    const density = interveningLosDensity(feature);
+    if (density > 0) {
+      const family = losDensityFamily(feature);
+      added.set(family, (added.get(family) ?? 0) + density);
+    } else if (TERRAIN_PROPERTIES[feature.type].blocksLOS) {
+      solid.push(`${feature.type} may block, depending on height`);
+    }
+  }
+  const parts = Array.from(
+    added,
+    ([family, total]) =>
+      `+${total} ${LOS_FAMILY_LABELS[family]} (blocks at ${LOS_DENSITY_LIMITS[family] + 1})`,
   );
+  return [...parts, ...solid].join('; ') || undefined;
 }
 
 export function IsometricOccluderContextRows({
@@ -151,7 +181,6 @@ export function TerrainHoverTooltip({
     terrainBuildingConstructionFactorsAttribute(terrain);
   const buildingDetailLabel = terrainBuildingDetailLabel(terrain);
   const cliffExitDetailLabel = terrainCliffExitDetailLabel(terrain);
-  const blocksLos = terrainBlocksLos(terrain);
   const heatEffect = terrain.features.reduce(
     (total, feature) => total + TERRAIN_PROPERTIES[feature.type].heatEffect,
     0,
@@ -203,7 +232,7 @@ export function TerrainHoverTooltip({
         Cover: {terrainCoverLabel(terrain)}
       </div>
       <div data-testid="hex-terrain-tooltip-los">
-        LOS: {blocksLos ? 'blocks' : 'clear'}
+        LOS: {terrainLosLabel(terrain) ?? 'clear'}
       </div>
       {heatEffect !== 0 && (
         <div data-testid="hex-terrain-tooltip-heat">
@@ -298,7 +327,7 @@ export function capitalizeHoverLabel(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** Compact tabletop terrain reading: features, elevation, block and hazard. */
+/** Compact tabletop terrain reading: features, elevation, sight and hazard. */
 export function CompactTerrainRows({
   terrain,
   projection,
@@ -320,7 +349,7 @@ export function CompactTerrainRows({
   const building = terrain ? terrainBuildingDetailLabel(terrain) : undefined;
   const cliffExits = terrain ? terrainCliffExitDetailLabel(terrain) : undefined;
   const cover = terrain && showCover ? terrainCoverLabel(terrain) : undefined;
-  const blocksLos = terrain && showCover ? terrainBlocksLos(terrain) : false;
+  const los = terrain && showCover ? terrainLosLabel(terrain) : undefined;
 
   return (
     <div
@@ -351,13 +380,13 @@ export function CompactTerrainRows({
           {cliffExits}
         </div>
       )}
-      {(cover !== undefined && cover !== CoverLevel.None) || blocksLos ? (
+      {(cover !== undefined && cover !== CoverLevel.None) || los ? (
         <div data-testid={`${testIdPrefix}-cover`}>
           {[
             cover !== undefined && cover !== CoverLevel.None
               ? `Cover: ${cover}`
               : undefined,
-            blocksLos ? 'Blocks LOS' : undefined,
+            los ? `LOS: ${los}` : undefined,
           ]
             .filter(Boolean)
             .join(' · ')}

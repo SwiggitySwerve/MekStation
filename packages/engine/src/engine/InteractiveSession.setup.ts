@@ -31,6 +31,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { apolloWeaponIdsFromWeapons } from '@/utils/gameplay/apolloGuidance';
 import { constructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
@@ -128,6 +129,7 @@ function adaptedCombatSeedPatch(
     {
       ...adapted,
       weaponLocationById: weaponLocationByIdFromWeapons(adapted.weapons),
+      apolloWeaponIds: apolloWeaponIdsFromWeapons(adapted.weapons),
     },
     unit,
   );

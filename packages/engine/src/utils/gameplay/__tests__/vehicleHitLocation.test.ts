@@ -1,206 +1,107 @@
-/**
- * Vehicle hit-location table tests.
- *
- * Covers every (direction × roll) combination plus VTOL rotor redirection.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-hit-location-tables
- */
+/** Where a shot at a vehicle lands (Total Warfare, MegaMek 48fcb2f64). */
 
 import {
-  VEHICLE_FRONT_HIT_TABLE,
-  VEHICLE_REAR_HIT_TABLE,
-  VEHICLE_SIDE_HIT_TABLE_LEFT,
-  VEHICLE_SIDE_HIT_TABLE_RIGHT,
   determineVehicleHitLocation,
   determineVehicleHitLocationFromRoll,
-  getVehicleHitLocationTable,
-  isVehicleTACRoll,
 } from '../vehicleHitLocation';
 
+type Dice = readonly [number, number];
+const DICE: Readonly<Record<number, Dice>> = {
+  2: [1, 1],
+  3: [1, 2],
+  4: [2, 2],
+  5: [2, 3],
+  6: [3, 3],
+  7: [3, 4],
+  8: [4, 4],
+  9: [4, 5],
+  10: [5, 5],
+  11: [5, 6],
+  12: [6, 6],
+};
+const ROLLS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+/** The location of every roll from 2 to 12; `*` marks a critical hit. */
+function column(
+  direction: 'front' | 'left' | 'right' | 'rear',
+  options: Parameters<typeof determineVehicleHitLocationFromRoll>[2],
+): string {
+  return ROLLS.map((roll) => {
+    const hit = determineVehicleHitLocationFromRoll(
+      direction,
+      DICE[roll],
+      options,
+    );
+    return hit.location + (hit.isTAC ? '*' : '');
+  }).join(' ');
+}
+
 describe('vehicleHitLocation', () => {
-  describe('table shape', () => {
-    it('front table covers every 2d6 roll 2-12', () => {
-      for (let r = 2; r <= 12; r++) {
-        expect(VEHICLE_FRONT_HIT_TABLE[r]).toBeDefined();
-      }
-    });
-
-    it('side-left / side-right / rear tables cover every 2d6 roll 2-12', () => {
-      for (let r = 2; r <= 12; r++) {
-        expect(VEHICLE_SIDE_HIT_TABLE_LEFT[r]).toBeDefined();
-        expect(VEHICLE_SIDE_HIT_TABLE_RIGHT[r]).toBeDefined();
-        expect(VEHICLE_REAR_HIT_TABLE[r]).toBeDefined();
-      }
-    });
+  // Total Warfare, Combat Vehicle Hit Location Table; Tank.java:1314-1468.
+  it.each([
+    [
+      'front',
+      'front* front front right_side front front front left_side turret turret turret*',
+    ],
+    [
+      'rear',
+      'rear* rear rear left_side rear rear rear right_side turret turret turret*',
+    ],
+    [
+      'left',
+      'left_side* left_side left_side front left_side left_side left_side* rear turret turret turret*',
+    ],
+    [
+      'right',
+      'right_side* right_side right_side front right_side right_side right_side* rear turret turret turret*',
+    ],
+  ] as const)('reads the %s column', (direction, expected) => {
+    expect(column(direction, { hasTurret: true })).toBe(expected);
   });
 
-  describe('front attack (task 2.1)', () => {
-    it('resolves every roll per spec', () => {
-      const table = [
-        { roll: [1, 1], loc: 'front', tac: true },
-        { roll: [1, 2], loc: 'right_side', tac: false },
-        { roll: [2, 2], loc: 'right_side', tac: false },
-        { roll: [2, 3], loc: 'front', tac: false },
-        { roll: [3, 3], loc: 'front', tac: false },
-        { roll: [3, 4], loc: 'front', tac: false },
-        { roll: [3, 5], loc: 'left_side', tac: false },
-        { roll: [4, 5], loc: 'left_side', tac: false },
-        { roll: [4, 6], loc: 'turret', tac: false },
-        { roll: [5, 6], loc: 'turret', tac: false },
-        { roll: [6, 6], loc: 'front', tac: true },
-      ];
-
-      for (const { roll, loc, tac } of table) {
-        const result = determineVehicleHitLocationFromRoll('front', [
-          roll[0],
-          roll[1],
-        ]);
-        expect(result.location).toBe(loc);
-        expect(result.isTAC).toBe(tac);
-      }
-    });
+  it('strikes the hull where a tank has no turret', () => {
+    expect(column('front', {})).toBe(
+      'front* front front right_side front front front left_side front front front*',
+    );
+    expect(column('left', {})).toBe(
+      'left_side* left_side left_side front left_side left_side left_side* rear left_side left_side left_side*',
+    );
   });
 
-  describe('side attack (task 2.2)', () => {
-    it('left-arc: 2=left_side, 3-5=rear, 6-8=left_side, 9-10=front, 11-12=turret', () => {
-      expect(determineVehicleHitLocationFromRoll('left', [1, 1]).location).toBe(
-        'left_side',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [1, 2]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [2, 2]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [2, 3]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [3, 3]).location).toBe(
-        'left_side',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [4, 3]).location).toBe(
-        'left_side',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [4, 4]).location).toBe(
-        'left_side',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [4, 5]).location).toBe(
-        'front',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [5, 5]).location).toBe(
-        'front',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [6, 5]).location).toBe(
-        'turret',
-      );
-      expect(determineVehicleHitLocationFromRoll('left', [6, 6]).location).toBe(
-        'turret',
-      );
-    });
-
-    it('right-arc mirrors left-arc with right_side', () => {
-      expect(
-        determineVehicleHitLocationFromRoll('right', [1, 1]).location,
-      ).toBe('right_side');
-      expect(
-        determineVehicleHitLocationFromRoll('right', [3, 3]).location,
-      ).toBe('right_side');
-      expect(
-        determineVehicleHitLocationFromRoll('right', [4, 5]).location,
-      ).toBe('front');
-      expect(
-        determineVehicleHitLocationFromRoll('right', [6, 5]).location,
-      ).toBe('turret');
-    });
+  // VTOL.java:208-277.
+  it.each([
+    [
+      'front',
+      'front* rotor rotor right_side front front front left_side rotor rotor rotor*',
+    ],
+    [
+      'rear',
+      'rear* rotor rotor right_side rear rear rear left_side rotor rotor rotor*',
+    ],
+    [
+      'left',
+      'left_side* rotor rotor front left_side left_side left_side* rear rotor rotor rotor*',
+    ],
+  ] as const)('reads the VTOL %s column', (direction, expected) => {
+    expect(column(direction, { isVTOL: true })).toBe(expected);
+    // Only the 4 finds a turret.
+    expect(column(direction, { isVTOL: true, hasTurret: true })).toBe(
+      expected.replace('rotor rotor', 'rotor turret'),
+    );
   });
 
-  describe('rear attack (task 2.3)', () => {
-    it('resolves every roll per spec', () => {
-      // 2 = rear (TAC)
-      expect(determineVehicleHitLocationFromRoll('rear', [1, 1]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('rear', [1, 1]).isTAC).toBe(
-        true,
-      );
-      // 3-5 = side (left or right)
-      for (const roll of [
-        [1, 2],
-        [2, 2],
-        [2, 3],
-      ] as const) {
-        const loc = determineVehicleHitLocationFromRoll('rear', roll).location;
-        expect(['left_side', 'right_side']).toContain(loc);
-      }
-      // 6-8 = rear
-      for (const roll of [
-        [3, 3],
-        [3, 4],
-        [4, 4],
-      ] as const) {
-        expect(determineVehicleHitLocationFromRoll('rear', roll).location).toBe(
-          'rear',
-        );
-      }
-      // 9-10 = turret
-      expect(determineVehicleHitLocationFromRoll('rear', [4, 5]).location).toBe(
-        'turret',
-      );
-      expect(determineVehicleHitLocationFromRoll('rear', [5, 5]).location).toBe(
-        'turret',
-      );
-      // 11-12 = rear (TAC on 12)
-      expect(determineVehicleHitLocationFromRoll('rear', [6, 5]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('rear', [6, 6]).location).toBe(
-        'rear',
-      );
-      expect(determineVehicleHitLocationFromRoll('rear', [6, 6]).isTAC).toBe(
-        true,
-      );
-    });
-  });
-
-  describe('VTOL rotor redirection (task 2.4)', () => {
-    it('rolls 12 on front attack land on rotor when target is VTOL', () => {
-      const result = determineVehicleHitLocationFromRoll('front', [6, 6], {
-        isVTOL: true,
-      });
-      expect(result.location).toBe('rotor');
-      expect(result.isTAC).toBe(true);
-    });
-
-    it('rolls 12 on rear attack land on rotor when target is VTOL', () => {
-      const result = determineVehicleHitLocationFromRoll('rear', [6, 6], {
-        isVTOL: true,
-      });
-      expect(result.location).toBe('rotor');
-      expect(result.isTAC).toBe(true);
-    });
-
-    it('rolls 12 on side attack stay on turret for VTOLs (not redirected)', () => {
-      expect(
-        determineVehicleHitLocationFromRoll('left', [6, 6], { isVTOL: true })
-          .location,
-      ).toBe('turret');
-      expect(
-        determineVehicleHitLocationFromRoll('right', [6, 6], { isVTOL: true })
-          .location,
-      ).toBe('turret');
-    });
-
-    it('rolls other than 12 are not affected by the VTOL flag', () => {
-      expect(
-        determineVehicleHitLocationFromRoll('front', [3, 3], { isVTOL: true })
-          .location,
-      ).toBe('front');
-      expect(
-        determineVehicleHitLocationFromRoll('rear', [4, 5], { isVTOL: true })
-          .location,
-      ).toBe('turret');
-    });
+  it('hits one of two turrets on another die', () => {
+    const hit = (die: number, direction: 'front' | 'left' | 'rear') =>
+      determineVehicleHitLocationFromRoll(
+        direction,
+        DICE[10],
+        { hasTurret: true, hasSecondTurret: true },
+        () => die,
+      ).location;
+    // Front takes 2 off the die and rear adds 2 (Tank.java:1427-1440).
+    expect([hit(5, 'front'), hit(6, 'front')]).toEqual(['turret_2', 'turret']);
+    expect([hit(3, 'left'), hit(4, 'left')]).toEqual(['turret_2', 'turret']);
+    expect([hit(1, 'rear'), hit(2, 'rear')]).toEqual(['turret_2', 'turret']);
   });
 
   describe('hull-down vehicle fixed locations', () => {
@@ -208,7 +109,8 @@ describe('vehicleHitLocation', () => {
       const diceRoller = jest.fn(() => 6);
 
       const result = determineVehicleHitLocation('front', diceRoller, {
-        hullDown: { active: true, hasTurret: true },
+        hasTurret: true,
+        hullDown: { active: true },
       });
 
       expect(diceRoller).not.toHaveBeenCalled();
@@ -245,29 +147,24 @@ describe('vehicleHitLocation', () => {
         .mockReturnValueOnce(6);
 
       const result = determineVehicleHitLocation('rear', diceRoller, {
-        hullDown: { active: true, hasTurret: true },
+        hasTurret: true,
+        hullDown: { active: true },
       });
 
       expect(diceRoller).toHaveBeenCalledTimes(2);
-      expect(result.location).toBe('rear');
+      expect(result.location).toBe('turret');
       expect(result.isTAC).toBe(true);
       expect(result.hullDownFixedLocation).toBeUndefined();
     });
 
     it('flips the protected direction when the vehicle backed into hull-down', () => {
       const rearResult = determineVehicleHitLocationFromRoll('rear', [6, 6], {
-        hullDown: {
-          active: true,
-          backedIntoHullDown: true,
-          hasTurret: true,
-        },
+        hasTurret: true,
+        hullDown: { active: true, backedIntoHullDown: true },
       });
       const frontResult = determineVehicleHitLocationFromRoll('front', [6, 6], {
-        hullDown: {
-          active: true,
-          backedIntoHullDown: true,
-          hasTurret: true,
-        },
+        hasTurret: true,
+        hullDown: { active: true, backedIntoHullDown: true },
       });
 
       expect(rearResult).toMatchObject({
@@ -276,7 +173,7 @@ describe('vehicleHitLocation', () => {
         hullDownFixedLocation: true,
       });
       expect(frontResult).toMatchObject({
-        location: 'front',
+        location: 'turret',
         isTAC: true,
       });
       expect(frontResult.hullDownFixedLocation).toBeUndefined();
@@ -300,27 +197,6 @@ describe('vehicleHitLocation', () => {
       expect(protectedFront.hullDownFixedLocation).toBe(true);
       expect(exposedRear.location).toBe('rotor');
       expect(exposedRear.hullDownFixedLocation).toBeUndefined();
-    });
-  });
-
-  describe('helpers', () => {
-    it('isVehicleTACRoll returns true only for 2 and 12', () => {
-      expect(isVehicleTACRoll(2)).toBe(true);
-      expect(isVehicleTACRoll(12)).toBe(true);
-      for (let r = 3; r <= 11; r++) {
-        expect(isVehicleTACRoll(r)).toBe(false);
-      }
-    });
-
-    it('getVehicleHitLocationTable returns the right table per direction', () => {
-      expect(getVehicleHitLocationTable('front')).toBe(VEHICLE_FRONT_HIT_TABLE);
-      expect(getVehicleHitLocationTable('left')).toBe(
-        VEHICLE_SIDE_HIT_TABLE_LEFT,
-      );
-      expect(getVehicleHitLocationTable('right')).toBe(
-        VEHICLE_SIDE_HIT_TABLE_RIGHT,
-      );
-      expect(getVehicleHitLocationTable('rear')).toBe(VEHICLE_REAR_HIT_TABLE);
     });
   });
 });

@@ -18,6 +18,7 @@ import {
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
+import { shotMode } from './damage/targetHeat';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import {
@@ -42,6 +43,7 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -166,7 +168,9 @@ function processDeclaration(
       const drawn = consumeShotAmmo(
         ammoState,
         attackerId,
-        personal?.family ?? weaponName,
+        personal?.family ??
+          mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
+          weaponName,
         roundsPerShot(weaponId, weaponName),
         weaponId,
       );
@@ -263,6 +267,11 @@ function processDeclaration(
     const arcString = firingArcToString(firingArc);
 
     if (hit) {
+      const mode = shotMode(
+        { id: weaponId, name: weaponName },
+        weaponData.mode,
+        ammoState[ammoBinIdForResolved ?? ''],
+      );
       const shot: Omit<IResolveWeaponHitInput, 'session'> = {
         grid,
         payload,
@@ -270,7 +279,7 @@ function processDeclaration(
         targetId,
         weaponId,
         weaponName,
-        weaponData,
+        weaponData: { ...weaponData, mode },
         attackRollTotal: attackRoll.total,
         weaponToHitNumber,
         firingArc,

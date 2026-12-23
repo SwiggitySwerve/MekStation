@@ -306,10 +306,13 @@ describe('declareAttack to-hit state hydration', () => {
             ...session.currentState.units.attacker,
             pilotWounds: 1,
             prone: true,
+            weaponLocationById: { 'medium-laser-1': 'RIGHT_ARM' },
             componentDamage: {
               ...componentDamage,
               sensorHits: 1,
-              actuators: { [ActuatorType.UPPER_ARM]: true },
+              actuatorsByLocation: {
+                right_arm: { [ActuatorType.UPPER_ARM]: true },
+              },
             },
           },
         },
@@ -326,7 +329,7 @@ describe('declareAttack to-hit state hydration', () => {
     );
 
     const payload = latestAttackDeclaredPayload(result);
-    expect(payload.toHitNumber).toBe(9);
+    expect(payload.toHitNumber).toBe(10);
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -336,7 +339,7 @@ describe('declareAttack to-hit state hydration', () => {
         }),
         expect.objectContaining({
           name: 'Sensor Damage',
-          value: 1,
+          value: 2,
           source: 'damage',
         }),
         expect.objectContaining({

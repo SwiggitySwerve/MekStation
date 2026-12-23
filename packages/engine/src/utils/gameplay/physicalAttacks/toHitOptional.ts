@@ -9,12 +9,10 @@ import { canJumpJetAttackPhysical, canThrashPhysical } from './restrictions';
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
   THRASH_AUTOMATIC_HIT_REASON,
-  appendAttackerSpotting,
+  appendCommonModifiers,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
   appendMeleeSpecialist,
-  appendTMM,
-  appendTargetEvasion,
   jumpJetTargetObjectIsAutomaticSuccess,
 } from './toHitValidationCommon';
 
@@ -93,9 +91,7 @@ export function calculateJumpJetAttackToHit(
       source: 'physical-action',
     }),
   );
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);

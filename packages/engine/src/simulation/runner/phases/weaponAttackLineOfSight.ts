@@ -13,6 +13,7 @@ import {
   canWeaponFireIndirectly,
   indirectTrajectoryBlockedReason,
 } from '@/utils/gameplay/attackLegality';
+import { isMultiMissileLauncher } from '@/utils/gameplay/mmlRounds';
 import {
   prepareWeaponSight,
   type IWeaponSightInput,
@@ -77,7 +78,8 @@ export function evaluateRunnerShotSight(
   // still receive the normal capability and eligibility diagnostics.
   // MegaMek 48fcb2f64, ComputeToHit.java:412-477, ComputeToHitIsImpossible.java:532-535.
   if (
-    options.fireMode !== undefined &&
+    (options.fireMode !== undefined ||
+      isMultiMissileLauncher(weaponId, weaponName)) &&
     !canWeaponFireIndirectly(weaponId, options.fireMode, weaponName)
   ) {
     return {

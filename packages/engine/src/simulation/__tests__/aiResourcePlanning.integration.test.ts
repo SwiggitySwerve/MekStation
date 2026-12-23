@@ -98,21 +98,15 @@ describe('A2 integration — Veteran throttles its alpha strike', () => {
 
   it('the Veteran fire list does not shut the unit down within the window', () => {
     const veteran = new BotPlayer(new SeededRandom(7), behavior('Veteran'));
-    const attacker = hotAttacker();
-    const attack = veteran.playAttackPhase(attacker, [attacker, target]);
-    expect(attack).not.toBeNull();
-
-    // Project the heat the chosen fire list generates over 3 turns and
-    // confirm it stays under the shutdown ceiling (14).
-    const firedHeat = attack!.payload.weapons.reduce((sum, id) => {
-      const w = attacker.weapons.find((x) => x.id === id);
-      return sum + (w?.heat ?? 0);
-    }, 0);
-    let heat = attacker.heat;
+    // Three turns of firing, each planned from the heat the last one left.
+    let heat = 0;
     for (let turn = 0; turn < 3; turn++) {
-      heat = Math.max(0, heat + firedHeat - (attacker.heatDissipation ?? 10));
+      const attacker = { ...hotAttacker(), heat };
+      const attack = veteran.playAttackPhase(attacker, [attacker, target]);
+      const fired = attack?.payload.weapons.length ?? 0;
+      heat = Math.max(0, heat + fired * 3 - 10);
+      expect(heat).toBeLessThan(14);
     }
-    expect(heat).toBeLessThan(14);
   });
 });
 

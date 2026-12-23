@@ -148,6 +148,7 @@ export function missileHitModifier(
         artemisIV &&
         (context?.hasPrototypeArtemisIV ?? weapon.hasPrototypeArtemisIV),
       hasArtemisV: artemisV && (context?.hasArtemisV ?? weapon.hasArtemisV),
+      hasApollo: weapon.hasApollo,
     },
     {
       narcedTarget,

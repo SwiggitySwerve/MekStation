@@ -126,8 +126,9 @@ describe('runPSRPhase behavior', () => {
       ?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 4,
-      modifiers: -1,
+      // -1, and -2 for four whole legs (QuadMek.java:323-372).
+      targetNumber: 2,
+      modifiers: -3,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });

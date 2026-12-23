@@ -2869,7 +2869,8 @@ it('commits prone HULL_DOWN with actuator and hip MP costs', () => {
   const result = applyInteractiveSessionMovement({
     session,
     grid: makeGrid(),
-    movementByUnit: capability({ walkMP: 3, runMP: 5 }),
+    // The hip and the upper leg leave 3 of the 7 walking MP.
+    movementByUnit: capability({ walkMP: 7, runMP: 11 }),
     unitId: 'm1',
     to: { q: 0, r: 0 },
     facing: Facing.North,
@@ -3372,13 +3373,10 @@ it('keeps destroyed-leg-and-arms stand-up attempts at the origin as impossible',
     grid,
     movementByUnit,
     unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Northeast,
+    to: { q: 0, r: 0 },
+    facing: Facing.North,
     movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
+    path: [{ q: 0, r: 0 }],
     diceRoller: fixed2d6(12),
   });
 
@@ -3401,7 +3399,7 @@ it('keeps destroyed-leg-and-arms stand-up attempts at the origin as impossible',
   expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
     unitId: 'm1',
     to: { q: 0, r: 0 },
-    mpUsed: 2,
+    mpUsed: 1,
     standUpAttempt: true,
     standUpSucceeded: false,
   });

@@ -125,7 +125,7 @@ describe('HexMapDisplay tactical visual layers', () => {
       'Cover: partial',
     );
     expect(screen.getByTestId('hex-terrain-tooltip-los')).toHaveTextContent(
-      'LOS: blocks',
+      'LOS: +1 woods/smoke (blocks at 3); building may block, depending on height',
     );
     const terrainProjectionContext = screen.getByTestId(
       'hex-terrain-tooltip-projection-context',

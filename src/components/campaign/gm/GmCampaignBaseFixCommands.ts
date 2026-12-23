@@ -4,7 +4,51 @@ import type {
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
+import { REPAIR_KIND_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+
+/** Corrections that act on one campaign record the GM picks. */
+export type GmRecordFixType = 'repair' | 'salvage' | 'unit-reload';
+
+export interface IGmFixTarget {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** The records each fix can act on: open repairs, unhandled salvage, units. */
+export function gmFixTargets(
+  campaign: ICampaign,
+  units: readonly { readonly unitId: string; readonly unitName: string }[],
+): Readonly<Record<GmRecordFixType, readonly IGmFixTarget[]>> {
+  const names = new Map(units.map((unit) => [unit.unitId, unit.unitName]));
+  const unitName = (unitId: string): string => names.get(unitId) ?? unitId;
+  return {
+    repair: (campaign.repairQueue ?? [])
+      .filter(isActiveRepairTicket)
+      .map((ticket) => ({
+        id: ticket.ticketId,
+        label: [
+          unitName(ticket.unitId),
+          REPAIR_KIND_LABEL[ticket.kind],
+          ticket.location ?? ticket.componentName,
+        ]
+          .filter(Boolean)
+          .join(' - '),
+      })),
+    salvage: Object.entries(campaign.salvageAllocations ?? {})
+      .filter(([, allocation]) => !allocation.processed)
+      .map(([matchId, { pool }]) => ({
+        id: matchId,
+        label: `Battle ${matchId} (${pool.candidates.length} ${pool.candidates.length === 1 ? 'item' : 'items'})`,
+      })),
+    'unit-reload': Object.values(campaign.unitCombatStates ?? {}).map(
+      (state) => ({
+        id: state.unitId,
+        label: `${unitName(state.unitId)} (${state.combatReady ? 'Ready' : 'Not Ready'})`,
+      }),
+    ),
+  };
+}
 
 export const REPAIR_COMPLETION_ID = 'gm-ledger-repair-completion';
 export const SALVAGE_PROCESSED_ID = 'gm-ledger-salvage-processed';
@@ -14,14 +58,14 @@ export const UNIT_RELOAD_RECONCILIATION_ID =
 export function buildRepairCompletionCommand({
   actorId,
   campaign,
+  ticketId,
+  reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
+  readonly ticketId: string;
+  readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
-  const ticketId =
-    campaign.repairQueue?.find(isActiveRepairTicket)?.ticketId ??
-    'missing-ticket';
-
   return {
     domain: 'repair',
     kind: 'fix',
@@ -39,14 +83,7 @@ export function buildRepairCompletionCommand({
           remainingHours: 0,
         },
       },
-      privateMetadata: {
-        reason:
-          'Hidden repair correction: the table already resolved the work but the queue did not update.',
-        defaultOutcome:
-          'Without this GM action the repair ticket remains open and may block deployment.',
-        hiddenNotes:
-          'The maintenance crew favor can stay private until the players learn why it finished early.',
-      },
+      privateMetadata: { reason },
       publicSummary: `Repair ticket ${ticketId} corrected by the GM.`,
     },
   };
@@ -55,14 +92,14 @@ export function buildRepairCompletionCommand({
 export function buildSalvageProcessedCommand({
   actorId,
   campaign,
+  matchId,
+  reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
+  readonly matchId: string;
+  readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
-  const matchId =
-    Object.keys(campaign.salvageAllocations ?? {})[0] ??
-    'missing-salvage-allocation';
-
   return {
     domain: 'salvage',
     kind: 'fix',
@@ -79,14 +116,7 @@ export function buildSalvageProcessedCommand({
           processed: true,
         },
       },
-      privateMetadata: {
-        reason:
-          'Hidden salvage correction: the table awarded this salvage but the allocation stayed unresolved.',
-        defaultOutcome:
-          'Without this GM action the salvage allocation remains pending and can be processed twice.',
-        hiddenNotes:
-          'Employer salvage pressure remains GM-only until the contract epilogue.',
-      },
+      privateMetadata: { reason },
       publicSummary: `Salvage allocation ${matchId} corrected by the GM.`,
     },
   };
@@ -95,17 +125,16 @@ export function buildSalvageProcessedCommand({
 export function buildUnitReloadReconciliationCommand({
   actorId,
   campaign,
+  unitId,
+  reason,
   now,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
+  readonly unitId: string;
+  readonly reason: string;
   readonly now: () => string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
-  const unitId =
-    Object.keys(campaign.unitCombatStates ?? {})[0] ??
-    Object.keys(campaign.unitConfigurations ?? {})[0] ??
-    'missing-unit';
-
   return {
     domain: 'post-combat',
     kind: 'reload',
@@ -124,14 +153,7 @@ export function buildUnitReloadReconciliationCommand({
           lastUpdated: now(),
         },
       },
-      privateMetadata: {
-        reason:
-          'Hidden unit reload reconciliation: a campaign customizer update was not reflected in the loaded encounter state.',
-        defaultOutcome:
-          'Without this GM action the stale unit state continues to drive readiness and follow-up deployment checks.',
-        hiddenNotes:
-          'The GM may still need manual takeover if the live encounter has conflicting damage or pending actions.',
-      },
+      privateMetadata: { reason },
       publicSummary: `Unit ${unitId} reload reconciliation recorded by the GM.`,
     },
   };

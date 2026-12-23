@@ -1,20 +1,39 @@
 import React, { useState } from 'react';
 
-import { Button, Select } from '@/components/ui';
+import type { Transaction } from '@/types/campaign/Transaction';
 
-// The GM approve flow is a single-action screen: the decisive act is "preview a
-// correction". The *type* of correction (merchant / repair / salvage / etc.) is a
-// parameter of that one action, not eight competing primary buttons. So the type
-// lives in a <select> and one high-contrast "Generate correction" control fires it.
-// Approve + Take-manual-control remain separate state-derived controls.
-type CorrectionType =
-  | 'merchant'
-  | 'merchant-conflict'
-  | 'repair'
-  | 'salvage'
-  | 'unit-reload'
-  | 'time'
-  | 'time-conflict';
+import { Button, Input, Select } from '@/components/ui';
+
+import type {
+  GmRecordFixType,
+  IGmFixTarget,
+} from './GmCampaignBaseFixCommands';
+
+import {
+  entryEffectCents,
+  formatCents,
+  formatDate,
+  formatSignedCents,
+} from './GmCampaignInterventionControlPlane.helpers';
+
+type CorrectionType = 'funds' | 'time' | GmRecordFixType;
+
+/** A correction the GM asked to preview, with its inputs already checked. */
+export type GmCorrectionRequest =
+  | {
+      readonly type: 'funds';
+      readonly entry: Transaction;
+      /** Signed change to the balance. */
+      readonly amountCents: number;
+      readonly reason: string;
+    }
+  | { readonly type: 'time'; readonly days: number; readonly reason: string }
+  | {
+      readonly type: GmRecordFixType;
+      /** The repair ticket, salvage battle or unit the GM picked. */
+      readonly targetId: string;
+      readonly reason: string;
+    };
 
 // Player-facing copy for each correction the GM can generate. No internal family
 // tokens (e.g. `funds-transaction`, `time-advance`) leak into these labels.
@@ -22,95 +41,241 @@ const CORRECTION_OPTIONS: ReadonlyArray<{
   readonly value: CorrectionType;
   readonly label: string;
 }> = [
-  { value: 'merchant', label: 'Merchant charge reversal' },
-  {
-    value: 'merchant-conflict',
-    label: 'Merchant charge reversal (conflicted)',
-  },
-  { value: 'repair', label: 'Repair completion fix' },
-  { value: 'salvage', label: 'Salvage allocation fix' },
-  { value: 'unit-reload', label: 'Unit reload reconciliation' },
-  { value: 'time', label: 'Campaign time advance' },
-  {
-    value: 'time-conflict',
-    label: 'Campaign time advance (external conflict)',
-  },
+  { value: 'funds', label: 'Funds Entry Reversal' },
+  { value: 'repair', label: 'Repair Completion Fix' },
+  { value: 'salvage', label: 'Salvage Allocation Fix' },
+  { value: 'unit-reload', label: 'Unit Reload Reconciliation' },
+  { value: 'time', label: 'Campaign Time Advance' },
 ];
 
+/** What approving each record fix does. */
+const FIX_EFFECTS: Readonly<
+  Record<GmRecordFixType, { readonly field: string; readonly effect: string }>
+> = {
+  repair: {
+    field: 'Repair To Complete',
+    effect: 'Finishes the repair now and restores what it covers.',
+  },
+  salvage: {
+    field: 'Salvage To Close',
+    effect: 'Marks this salvage as handled. Nothing is added to your stores.',
+  },
+  'unit-reload': {
+    field: 'Unit To Update',
+    effect: 'Marks the unit ready for battle. Its damage stays.',
+  },
+};
+
+/**
+ * The page works out a jump day by day, so a very long one would freeze it.
+ */
+const MAX_DAYS = 365;
+
 interface GmCampaignInterventionActionsProps {
+  /** The campaign's finance entries, oldest first. */
+  readonly transactions: readonly Transaction[];
+  readonly fixTargets: Readonly<
+    Record<GmRecordFixType, readonly IGmFixTarget[]>
+  >;
   /** False while an approval is in flight: no new preview until it answers. */
   readonly canGenerate: boolean;
   readonly canApprove: boolean;
   readonly canTakeManualControl: boolean;
-  readonly onMerchantPreview: (conflicted: boolean) => void;
+  readonly onPreview: (request: GmCorrectionRequest) => void;
+  /** Called on every edit, so a preview of older inputs is dropped. */
+  readonly onInputsChanged: () => void;
   readonly onApprove: () => void;
-  readonly onRepairPreview: () => void;
-  readonly onSalvagePreview: () => void;
-  readonly onUnitReloadPreview: () => void;
-  readonly onTimePreview: (conflicted: boolean) => void;
   readonly onManualTakeover: () => void;
 }
 
 export function GmCampaignInterventionActions({
+  transactions,
+  fixTargets,
   canGenerate,
   canApprove,
   canTakeManualControl,
-  onMerchantPreview,
+  onPreview,
+  onInputsChanged,
   onApprove,
-  onRepairPreview,
-  onSalvagePreview,
-  onUnitReloadPreview,
-  onTimePreview,
   onManualTakeover,
 }: GmCampaignInterventionActionsProps): React.ReactElement {
-  // Default to the merchant reversal so the single "Generate correction" click
-  // (the capture flow + the basic e2e path) produces a merchant preview with no
-  // extra selection step.
-  const [correctionType, setCorrectionType] =
-    useState<CorrectionType>('merchant');
+  const entries = transactions
+    .filter((entry) => entryEffectCents(entry) !== 0)
+    .reverse();
+  const [chosenType, setCorrectionType] = useState<CorrectionType | null>(null);
+  const isOffered = (type: CorrectionType): boolean =>
+    type === 'time' ||
+    (type === 'funds' ? entries : fixTargets[type]).length > 0;
+  // Approving a fix can use up its last record; the form then falls back.
+  const correctionType =
+    chosenType && isOffered(chosenType)
+      ? chosenType
+      : isOffered('funds')
+        ? 'funds'
+        : 'time';
+  const [entryId, setEntryId] = useState('');
+  const entry = entries.find((each) => each.id === entryId) ?? entries[0];
+  const fixType =
+    correctionType === 'funds' || correctionType === 'time'
+      ? null
+      : correctionType;
+  const [targetId, setTargetId] = useState('');
+  const targets = fixType ? fixTargets[fixType] : [];
+  const target = targets.find((each) => each.id === targetId) ?? targets[0];
+  // Null until the GM types: the field then shows the entry's full amount.
+  const [amountText, setAmountText] = useState<string | null>(null);
+  const amount =
+    amountText ??
+    (entry ? String(Math.abs(entryEffectCents(entry)) / 100) : '');
+  const [daysText, setDaysText] = useState('1');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  // Dispatch the one "Generate correction" action to the handler for the chosen
-  // correction type. Each preview handler is unchanged — only the entry point is
-  // unified.
+  const edit = (apply: () => void): void => {
+    apply();
+    setError(null);
+    onInputsChanged();
+  };
+
+  // Check the inputs and hand one request to the preview, or say what is wrong.
   const handleGenerateCorrection = (): void => {
-    switch (correctionType) {
-      case 'merchant':
-        onMerchantPreview(false);
-        return;
-      case 'merchant-conflict':
-        onMerchantPreview(true);
-        return;
-      case 'repair':
-        onRepairPreview();
-        return;
-      case 'salvage':
-        onSalvagePreview();
-        return;
-      case 'unit-reload':
-        onUnitReloadPreview();
-        return;
-      case 'time':
-        onTimePreview(false);
-        return;
-      case 'time-conflict':
-        onTimePreview(true);
-        return;
+    const why = reason.trim();
+    const cents = Math.round(Number(amount) * 100);
+    const days = Number(daysText);
+    if (
+      correctionType === 'funds' &&
+      !(Number.isSafeInteger(cents) && cents > 0)
+    ) {
+      setError('Enter an amount greater than zero.');
+    } else if (
+      correctionType === 'time' &&
+      !(Number.isInteger(days) && days >= 1 && days <= MAX_DAYS)
+    ) {
+      setError(`Enter a whole number of days from 1 to ${MAX_DAYS}.`);
+    } else if (!why) {
+      setError('Write a reason for this correction.');
+    } else if (correctionType === 'funds') {
+      if (!entry) return;
+      onPreview({
+        type: 'funds',
+        entry,
+        amountCents: -Math.sign(entryEffectCents(entry)) * cents,
+        reason: why,
+      });
+    } else if (correctionType === 'time') {
+      onPreview({ type: 'time', days, reason: why });
+    } else if (target) {
+      onPreview({ type: correctionType, targetId: target.id, reason: why });
     }
   };
 
   return (
     <div className="flex flex-wrap items-end gap-3">
+      {entries.length === 0 ? (
+        <p
+          className="text-text-theme-secondary w-full text-sm"
+          data-testid="gm-ledger-no-entries"
+        >
+          This campaign has no transactions, so there is no funds entry to
+          reverse.
+        </p>
+      ) : null}
       <div className="min-w-[16rem] flex-1">
         <Select
-          label="Correction type"
-          options={[...CORRECTION_OPTIONS]}
+          label="Correction Type"
+          options={CORRECTION_OPTIONS.filter((option) =>
+            isOffered(option.value),
+          )}
           value={correctionType}
           onChange={(event) =>
-            setCorrectionType(event.target.value as CorrectionType)
+            edit(() => setCorrectionType(event.target.value as CorrectionType))
           }
           data-testid="gm-ledger-correction-type"
         />
       </div>
+      {correctionType === 'funds' && entry ? (
+        <>
+          <div className="min-w-[16rem] flex-1">
+            <Select
+              label="Entry To Reverse"
+              options={entries.map((each) => ({
+                value: each.id,
+                label: `${formatDate(each.date.toISOString())} ${each.description} (${formatSignedCents(entryEffectCents(each))})`,
+              }))}
+              value={entry.id}
+              onChange={(event) =>
+                edit(() => {
+                  setEntryId(event.target.value);
+                  setAmountText(null);
+                })
+              }
+              data-testid="gm-ledger-entry"
+            />
+          </div>
+          <div className="w-40">
+            <Input
+              label="Amount (C-bills)"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) =>
+                edit(() => setAmountText(event.target.value))
+              }
+              data-testid="gm-ledger-amount"
+            />
+          </div>
+          <p
+            className={`w-full text-sm ${entryEffectCents(entry) < 0 ? 'text-emerald-300' : 'text-red-300'}`}
+          >
+            {entryEffectCents(entry) < 0
+              ? `Refunds a charge of ${formatCents(Math.abs(entryEffectCents(entry)))}.`
+              : `Takes back an income of ${formatCents(entryEffectCents(entry))}.`}
+          </p>
+        </>
+      ) : null}
+      {fixType && target ? (
+        <>
+          <div className="min-w-[16rem] flex-1">
+            <Select
+              label={FIX_EFFECTS[fixType].field}
+              options={targets.map(({ id, label }) => ({ value: id, label }))}
+              value={target.id}
+              onChange={(event) => edit(() => setTargetId(event.target.value))}
+              data-testid="gm-ledger-target"
+            />
+          </div>
+          <p className="text-text-theme-secondary w-full text-sm">
+            {FIX_EFFECTS[fixType].effect}
+          </p>
+        </>
+      ) : null}
+      {correctionType === 'time' ? (
+        <div className="w-40">
+          <Input
+            label="Days To Advance"
+            inputMode="numeric"
+            value={daysText}
+            onChange={(event) => edit(() => setDaysText(event.target.value))}
+            data-testid="gm-ledger-days"
+          />
+        </div>
+      ) : null}
+      <div className="w-full">
+        <Input
+          label="Reason (GM Only)"
+          value={reason}
+          onChange={(event) => edit(() => setReason(event.target.value))}
+          data-testid="gm-ledger-reason"
+        />
+      </div>
+      {error ? (
+        <p
+          role="alert"
+          className="w-full text-sm text-amber-300"
+          data-testid="gm-ledger-input-error"
+        >
+          {error}
+        </p>
+      ) : null}
       {/* Exactly ONE filled primary per state (doctrine / re-audit VD-02):
           before a preview exists, generating one is the decisive act; once a
           preview is ready (or requires takeover), the resolution action takes
@@ -144,16 +309,17 @@ export function GmCampaignInterventionActions({
       {/* Destructive takeover is deliberately LOW-salience: outline styling,
           separated to the row's end — never a third filled CTA competing with
           the happy path (re-audit IS-03). */}
-      <Button
-        type="button"
-        variant="ghost"
-        className="ml-auto border border-red-500/60 !text-red-300 hover:!bg-red-950/40"
-        onClick={onManualTakeover}
-        disabled={!canTakeManualControl}
-        data-testid="gm-ledger-manual-btn"
-      >
-        Take manual control
-      </Button>
+      {canTakeManualControl ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className="ml-auto border border-red-500/60 !text-red-300 hover:!bg-red-950/40"
+          onClick={onManualTakeover}
+          data-testid="gm-ledger-manual-btn"
+        >
+          Take manual control
+        </Button>
+      ) : null}
     </div>
   );
 }
