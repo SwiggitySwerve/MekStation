@@ -10,11 +10,7 @@ import React from 'react';
 import { getHeatDisplay } from '@/utils/heatCalculation';
 import { getTechBaseDisplay } from '@/utils/techBase';
 
-import type {
-  CriticalSlotSummary,
-  EquipmentEntry,
-  UnitCardExpandedProps,
-} from './UnitCardExpanded.types';
+import type { UnitCardExpandedProps } from './UnitCardExpanded.types';
 
 import { Card } from '../ui/Card';
 import {
