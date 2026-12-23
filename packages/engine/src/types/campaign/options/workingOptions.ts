@@ -38,7 +38,9 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
   readonly title: string;
@@ -54,6 +56,8 @@ const SECTIONS: readonly {
         key: 'maintenanceCostMultiplier',
         appliesWhen: (o) => o.payForMaintenance,
       },
+      { key: 'checkMaintenance' },
+      { key: 'maintenanceCycleDays', appliesWhen: (o) => !!o.checkMaintenance },
       { key: 'useRoleBasedSalaries' },
       {
         key: 'overheadPercent',
@@ -81,8 +85,8 @@ const SECTIONS: readonly {
       { key: 'payForRepairs' },
       { key: 'payForAmmunition' },
       { key: 'acquisitionCostMultiplier', appliesWhen: paysParts },
-      { key: 'clanPriceMultiplier', appliesWhen: paysParts },
-      { key: 'mixedTechPriceMultiplier', appliesWhen: paysParts },
+      { key: 'clanPriceMultiplier' },
+      { key: 'mixedTechPriceMultiplier' },
       { key: 'repairCostMultiplier', appliesWhen: (o) => o.payForRepairs },
       { key: 'useAcquisitionSystem' },
       {
@@ -94,6 +98,31 @@ const SECTIONS: readonly {
           { value: 'month', label: 'Months' },
         ],
       },
+      {
+        key: 'planetAffectsParts',
+        appliesWhen: (o) => o.useAcquisitionSystem === true,
+      },
+      {
+        key: 'clanPartsPenalty',
+        appliesWhen: (o) =>
+          o.useAcquisitionSystem === true && o.planetAffectsParts === true,
+      },
+      { key: 'restockParts' },
+      { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
+    ],
+  },
+  {
+    title: 'Buying And Selling Units',
+    options: [
+      {
+        key: 'unitMarketMethod',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+      { key: 'usedEquipmentMultiplier' },
+      { key: 'damagedEquipmentMultiplier' },
     ],
   },
   {
@@ -133,6 +162,17 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+    ],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
+      { key: 'useContractEvents', appliesWhen: weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
     ],
   },
   {

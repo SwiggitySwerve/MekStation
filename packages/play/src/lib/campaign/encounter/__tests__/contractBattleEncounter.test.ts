@@ -1,0 +1,137 @@
+/** Launching a contract battle: its own enemy, map, goal and encounter. */
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+
+import { Faction, getRAT } from '@/constants/scenario/rats';
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { Era } from '@/types/temporal/Era';
+
+import { selectBattleOpponents } from '../battleOpponents';
+
+const BATTLE: IContractBattle = {
+  id: 'scn-1',
+  forceId: 'lance-1',
+  role: CombatRole.FRONTLINE,
+  enemy: 'Kurita',
+  scenarioType: 'probe',
+  conditions: { weather: 'fog' },
+  strengthPercent: 110,
+  offeredOn: '3025-01-03',
+  dueOn: '3025-01-09',
+};
+
+const bvOf = (units: readonly { readonly bv: number }[]) =>
+  units.reduce((sum, { bv }) => sum + bv, 0);
+
+it.each([
+  ['Kurita', 1500, 1],
+  ['Kurita', 5200, 4],
+  ['Liao', 3000, 3],
+  ['Wolf', 9000, 4],
+])('sizes a %s enemy to %i Battle Value', (enemy, playerBV, playerUnits) => {
+  const request = {
+    battle: { ...BATTLE, enemy },
+    playerBV,
+    playerUnits,
+    seed: 'c',
+  };
+  const units = selectBattleOpponents(request);
+  expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.85);
+  expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.15);
+  expect(selectBattleOpponents(request)).toEqual(units);
+});
+
+it('still fields one unit against a force lighter than any table entry', () => {
+  expect(
+    selectBattleOpponents({
+      battle: { ...BATTLE, enemy: 'Wolf' },
+      playerBV: 100,
+      playerUnits: 1,
+      seed: 'c',
+    }),
+  ).toHaveLength(1);
+});
+
+it('opens a new encounter with the battle’s map, goal and enemy', async () => {
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Border Raid',
+    employerId: 'Davion',
+    targetId: 'Kurita',
+    status: MissionStatus.ACTIVE,
+    // An engagement the player started earlier and never fought.
+    scenarioIds: ['enc-own'],
+  });
+  const campaign: Pick<ICampaign, 'id' | 'name' | 'missions'> = {
+    id: 'campaign-1',
+    name: 'Gray Dawn',
+    missions: new Map([[contract.id, { ...contract, battles: [BATTLE] }]]),
+  };
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  let forces = 0;
+  const fetchImpl = jest.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+      let payload: unknown = { success: true };
+      if (url === '/api/forces')
+        payload = {
+          success: true,
+          id: `force-${++forces}`,
+          force: {
+            id: `force-${forces}`,
+            assignments: Array.from({ length: 12 }, (_, i) => ({
+              id: `slot-${forces}-${i}`,
+            })),
+          },
+        };
+      if (url === '/api/forces/force-1')
+        payload = { force: { stats: { totalBV: 1300 } } };
+      if (url === '/api/encounters')
+        payload = { success: true, id: 'enc-battle' };
+      return { ok: true, status: 200, json: async () => payload } as Response;
+    },
+  );
+
+  const result = await materializeCampaignMissionEncounter({
+    campaign: { ...campaign, refitOrders: [] },
+    missionId: contract.id,
+    battle: BATTLE,
+    rosterUnits: [
+      {
+        unitId: 'u1',
+        unitName: 'Marauder',
+        chassisVariant: 'MAD-3R',
+        pilotId: 'p1',
+        unitRef: 'marauder-mad-3r',
+        readiness: 'Ready',
+      },
+    ],
+    catalog: readyCanonicalCatalog(['marauder-mad-3r']),
+    fetchImpl: fetchImpl as unknown as typeof fetch,
+  });
+
+  expect(result).toMatchObject({ encounterId: 'enc-battle', reused: false });
+  const kurita = getRAT(
+    Faction.DRACONIS_COMBINE,
+    Era.CLAN_INVASION,
+  ).entries.map(({ sourceUnitId }) => sourceUnitId);
+  const enemies = calls
+    .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2'))
+    .map(({ body }) => body.unitId);
+  expect(enemies.length).toBeGreaterThan(0);
+  enemies.forEach((unitId) => expect(kurita).toContain(unitId));
+  expect(
+    calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
+  ).toMatchObject({
+    mapConfig: { radius: 8, terrain: 'light_woods' },
+    victoryConditions: [
+      { type: 'cripple', threshold: 40 },
+      { type: 'turn_limit', turnLimit: 10 },
+    ],
+  });
+});

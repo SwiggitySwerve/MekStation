@@ -8,61 +8,14 @@ import {
   getDayPipeline,
   isFirstOfMonth,
 } from '../dayPipeline';
-import {
-  checkAccoladeEscalation,
-  checkCensureEscalation,
-  applyAccolade,
-  applyCensure,
-  AccoladeLevel,
-  CensureLevel,
-} from '../factionStanding/escalation';
 import { processRegardDecay } from '../factionStanding/standingService';
 
-function createAccoladeEvent(
-  factionId: string,
-  level: AccoladeLevel,
-): IDayEvent {
-  const levelNames: Record<AccoladeLevel, string> = {
-    [AccoladeLevel.NONE]: 'None',
-    [AccoladeLevel.TAKING_NOTICE]: 'Taking Notice',
-    [AccoladeLevel.PRESS_RECOGNITION]: 'Press Recognition',
-    [AccoladeLevel.CASH_BONUS]: 'Cash Bonus',
-    [AccoladeLevel.ADOPTION]: 'Adoption',
-    [AccoladeLevel.STATUE]: 'Statue',
-  };
-
-  return {
-    type: 'faction_accolade',
-    description: `Faction ${factionId} has granted accolade: ${levelNames[level]}`,
-    severity: 'info',
-    data: {
-      factionId,
-      accoladeLevel: level,
-    },
-  };
-}
-
-function createCensureEvent(factionId: string, level: CensureLevel): IDayEvent {
-  const levelNames: Record<CensureLevel, string> = {
-    [CensureLevel.NONE]: 'None',
-    [CensureLevel.FORMAL_WARNING]: 'Formal Warning',
-    [CensureLevel.NEWS_ARTICLE]: 'News Article',
-    [CensureLevel.COMMANDER_RETIREMENT]: 'Commander Retirement',
-    [CensureLevel.LEADERSHIP_REPLACEMENT]: 'Leadership Replacement',
-    [CensureLevel.DISBAND]: 'Disband',
-  };
-
-  return {
-    type: 'faction_censure',
-    description: `Faction ${factionId} has issued censure: ${levelNames[level]}`,
-    severity: 'warning',
-    data: {
-      factionId,
-      censureLevel: level,
-    },
-  };
-}
-
+/**
+ * Regard moves toward zero on 1 January (MekHQ CampaignNewDayManager.java:387-400
+ * at e7adc2c). On the first of a month a faction notes, once each, that it
+ * approves (regard 10 or more) or disapproves (below 0). The notes are our own
+ * rule and change nothing else.
+ */
 export const factionStandingProcessor: IDayProcessor = {
   id: 'faction-standing',
   phase: DayPhase.EVENTS,
@@ -75,25 +28,37 @@ export const factionStandingProcessor: IDayProcessor = {
 
     const events: IDayEvent[] = [];
     const standings = { ...(campaign.factionStandings ?? {}) };
+    const newYear = date.getUTCMonth() === 0 && date.getUTCDate() === 1;
 
-    for (const [factionId, standing] of Object.entries(standings)) {
-      standings[factionId] = processRegardDecay(standing, date);
-    }
-
-    if (isFirstOfMonth(date)) {
-      for (const [factionId, standing] of Object.entries(standings)) {
-        const accolade = checkAccoladeEscalation(standing);
-        if (accolade !== null) {
-          events.push(createAccoladeEvent(factionId, accolade));
-          standings[factionId] = applyAccolade(standing, accolade);
+    for (const [factionId, saved] of Object.entries(standings)) {
+      let standing = newYear
+        ? processRegardDecay(
+            saved,
+            date,
+            campaign.options.regardChangeMultiplier ?? 1,
+          )
+        : saved;
+      if (isFirstOfMonth(date)) {
+        if (standing.regard >= 10 && standing.accoladeLevel === 0) {
+          standing = { ...standing, accoladeLevel: 1 };
+          events.push({
+            type: 'faction_accolade',
+            description: `${factionId} takes notice of your company`,
+            severity: 'info',
+            data: { factionId, accoladeLevel: 1 },
+          });
         }
-
-        const censure = checkCensureEscalation(standing);
-        if (censure !== null) {
-          events.push(createCensureEvent(factionId, censure));
-          standings[factionId] = applyCensure(standing, censure);
+        if (standing.regard < 0 && standing.censureLevel === 0) {
+          standing = { ...standing, censureLevel: 1 };
+          events.push({
+            type: 'faction_censure',
+            description: `${factionId} is displeased with your company`,
+            severity: 'warning',
+            data: { factionId, censureLevel: 1 },
+          });
         }
       }
+      standings[factionId] = standing;
     }
 
     return {

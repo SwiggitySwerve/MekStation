@@ -31,6 +31,8 @@ interface AcquisitionsPanelProps {
   readonly priceOf: (part: string, quantity: number) => number;
   /** C-bills the campaign can spend. */
   readonly funds: number;
+  /** What a pending order must roll to be found, where orders are rolled for. */
+  readonly rollNeeded?: (request: IAcquisitionRequest) => number;
   readonly onAddRequest: (values: AcquisitionFormValues) => void;
   readonly onRemoveRequest: (requestId: string) => void;
   readonly onAdvanceDay: () => void;
@@ -85,7 +87,9 @@ function OrderPrice({
 function AcquisitionRequestRow({
   onRemove,
   request,
+  rollNeeded,
 }: {
+  readonly rollNeeded?: number;
   readonly request: IAcquisitionRequest;
   readonly onRemove: (requestId: string) => void;
 }): React.ReactElement {
@@ -117,6 +121,16 @@ function AcquisitionRequestRow({
             Ordered {formatDate(request.orderedDate)} - Delivery{' '}
             {formatDate(request.deliveryDate)}
           </p>
+          {rollNeeded !== undefined && request.status === 'pending' ? (
+            <p
+              className="text-text-theme-secondary mt-1 text-xs"
+              data-testid={`acquisition-roll-${request.id}`}
+            >
+              {rollNeeded > 12
+                ? 'This part cannot be found on this planet.'
+                : `Found on a roll of ${Math.max(2, rollNeeded)} or more on two dice.`}
+            </p>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -171,6 +185,7 @@ export function AcquisitionsPanel({
   partsInventory,
   priceOf,
   repairNeeds = [],
+  rollNeeded,
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
   const [partName, setPartName] = useState('Medium Laser');
@@ -391,6 +406,7 @@ export function AcquisitionsPanel({
             <AcquisitionRequestRow
               key={request.id}
               request={request}
+              rollNeeded={rollNeeded?.(request)}
               onRemove={onRemoveRequest}
             />
           ))

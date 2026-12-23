@@ -63,9 +63,19 @@ export function createDailyRandom(
   // Day key is the calendar date only — re-running the same day (e.g. a
   // failed-save replay) must reproduce identical rolls.
   const dayKey = date.toISOString().slice(0, 10);
-  const seed =
-    (resolveCampaignSeed(campaign) ^ identitySeed(`${dayKey}:${streamId}`)) >>>
-    0;
-  const rng = new SeededRandom(seed);
+  return createKeyedRandom(campaign, `${dayKey}:${streamId}`);
+}
+
+/**
+ * A seeded stream for one fact that is not tied to a day, such as one match:
+ * the same campaign seed and key always roll the same.
+ */
+export function createKeyedRandom(
+  campaign: SeededCampaign,
+  key: string,
+): RandomFn {
+  const rng = new SeededRandom(
+    (resolveCampaignSeed(campaign) ^ identitySeed(key)) >>> 0,
+  );
   return () => rng.next();
 }

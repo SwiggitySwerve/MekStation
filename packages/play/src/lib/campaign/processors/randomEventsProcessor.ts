@@ -3,10 +3,7 @@ import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
 
 import { processGrayMonday } from '@/lib/campaign/events/grayMonday';
 import { processLifeEvents } from '@/lib/campaign/events/lifeEvents';
-import {
-  processPrisonerEvents,
-  countPrisoners,
-} from '@/lib/campaign/events/prisonerEvents';
+import { processPrisonerDay } from '@/lib/campaign/prisoners/prisonerDay';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { recordTransaction } from '@/lib/finances/FinanceService';
@@ -34,6 +31,21 @@ function randomEventToDay(evt: IRandomEvent): IDayEvent {
           : 'info',
     data: { randomEvent: evt },
   };
+}
+
+/** Says that a ransom offer came in, on the day it does. */
+function newRansomOffer(before: ICampaign, after: ICampaign): IDayEvent[] {
+  const offer = after.prisonerRansomOffer;
+  if (!offer || offer.offeredOn === before.prisonerRansomOffer?.offeredOn)
+    return [];
+  return [
+    {
+      type: 'prisoner_ransom_offer',
+      description: `A ransom of ${new Money(offer.amount).format()} is offered for ${offer.prisonerIds.length} prisoner(s). Answer it on the Personnel page.`,
+      severity: 'info',
+      data: { ...offer },
+    },
+  ];
 }
 
 /** Take the money the Gray Monday event reports as seized. */
@@ -68,20 +80,27 @@ export function createRandomEventsProcessor(
     id: 'random-events',
     phase: DayPhase.EVENTS,
     displayName: 'Random Events',
-    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+    process(before: ICampaign, date: Date): IDayProcessorResult {
+      // Prisoners have their own option and stream (processPrisonerDay).
+      const prisoners = processPrisonerDay(before, date);
+      const campaign = prisoners.campaign;
+      const ransom = newRansomOffer(before, campaign);
       if (campaign.options.useRandomEvents === false) {
-        return { events: [], campaign };
+        return {
+          events: [...ransom, ...prisoners.events.map(randomEventToDay)],
+          campaign,
+        };
       }
 
       const dateStr = date.toISOString();
-      // D-10 (2026-06-09 audit, W3.4): life/prisoner event rolls draw from
+      // D-10 (2026-06-09 audit, W3.4): life event rolls draw from
       // the campaign's seeded daily stream so days are replayable.
       const random: () => number = createDailyRandom(
         campaign,
         date,
         'random-events',
       );
-      const allRandomEvents: IRandomEvent[] = [];
+      const allRandomEvents: IRandomEvent[] = [...prisoners.events];
 
       // Read entries directly from roster store (canonical source per PR4
       // of `wire-iperson-hard-cutover`). NPC entries whose pilotId has no
@@ -111,15 +130,10 @@ export function createRandomEventsProcessor(
         updatedCampaign = debitGrayMondayLoss(campaign, grayEvent, date);
       }
 
-      // Prisoner events (weekly on Mondays, monthly on 1st - handled internally)
-      if (campaign.options.usePrisonerEvents !== false) {
-        const prisonerCount = countPrisoners(entries.map((p) => p.entry));
-        allRandomEvents.push(
-          ...processPrisonerEvents(prisonerCount, dateStr, random),
-        );
-      }
-
-      const dayEvents: IDayEvent[] = allRandomEvents.map(randomEventToDay);
+      const dayEvents: IDayEvent[] = [
+        ...ransom,
+        ...allRandomEvents.map(randomEventToDay),
+      ];
 
       return { events: dayEvents, campaign: updatedCampaign };
     },

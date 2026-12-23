@@ -3484,7 +3484,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 12,
     "id": "hag20",
-    "sha256": "dcbf33b1c8916fa80778556c815fdb5de8f78fb60274dd1058a0b1ec6ebeaeff",
+    "sha256": "59334f33ca7c5363c24de3d7ac7fc35e34a61a44c81fc420ce153916ca067461",
     "item": {
       "id": "hag20",
       "name": "HAG/20",
@@ -3492,7 +3492,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 20,
       "heat": 4,
       "ranges": {
         "minimum": 2,
@@ -3533,7 +3533,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 13,
     "id": "hag30",
-    "sha256": "321b42c2d13fad02ea6fbcdbab2050ba7faceeb7f27e6ae1ab50bb80c1fed52f",
+    "sha256": "10955295cc9172853e0936cc1a940361a6726022f663cff518f475a3eb015ee4",
     "item": {
       "id": "hag30",
       "name": "HAG/30",
@@ -3541,7 +3541,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 30,
       "heat": 6,
       "ranges": {
         "minimum": 2,
@@ -3581,7 +3581,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 14,
     "id": "hag40",
-    "sha256": "2232eeaa69f08555da398d20c2bbe9a44225879e838c4620464eaccab44a8e3f",
+    "sha256": "4568ebef58d4985c0f9ba63663ff7426850002a8260d49f250c9e33195b60d18",
     "item": {
       "id": "hag40",
       "name": "HAG/40",
@@ -3589,7 +3589,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 40,
       "heat": 8,
       "ranges": {
         "minimum": 2,
@@ -14055,7 +14055,7 @@
     "file": "weapons/missile-other.json",
     "index": 72,
     "id": "srt2-ios",
-    "sha256": "ea19cb57b089dfd2286bb06be9a0c74d5649f21d51e1d580fde1bafbc4c60be0",
+    "sha256": "49a011d6aab10c35bc051d56b0a857822225db23461d80ebde425db8403b9ece",
     "item": {
       "id": "srt2-ios",
       "name": "SRT 2 (I-OS)",
@@ -14063,7 +14063,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 2,
       "ranges": {
         "minimum": 0,
@@ -14098,7 +14098,7 @@
     "file": "weapons/missile-other.json",
     "index": 73,
     "id": "srt2-os",
-    "sha256": "b877dbf5273a82970d92a8c01ed9f09d83c499506a1520147618d2a39750911f",
+    "sha256": "e57fb93127775addf699928d584f0613f278571930ee172807ccb527ec62574b",
     "item": {
       "id": "srt2-os",
       "name": "SRT 2 (OS)",
@@ -14106,7 +14106,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 2,
       "ranges": {
         "minimum": 0,
@@ -16610,7 +16610,7 @@
     "file": "weapons/missile-srm.json",
     "index": 53,
     "id": "srmt1os",
-    "sha256": "f8d64a7b81bb97fb0b83e7b96852367b30deecb41b92d2acc9ae9122ec8e678f",
+    "sha256": "a04c4a6f953597c64489fe280622283217711f8fc5e1baf59be13dd892459e80",
     "item": {
       "id": "srmt1os",
       "name": "SRT 1 (OS)",
@@ -16618,7 +16618,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,

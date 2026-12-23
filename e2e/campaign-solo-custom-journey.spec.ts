@@ -196,7 +196,9 @@ test.describe('Solo custom design journey @campaign @customizer', () => {
       const { desk: repaired } = await after(next, 'Recover', () =>
         next.getByTestId('confirm-recovery').click(),
       );
-      expect(repaired.balance).toBe(reloaded.balance - service!.cost);
+      expect(repaired.balance).toBe(
+        reloaded.balance - service!.cost - service!.upkeep,
+      );
       expect(repaired.currentDate).toBe(service!.endsOn);
       expect(repaired.repairs).toHaveLength(0);
       available = repaired;

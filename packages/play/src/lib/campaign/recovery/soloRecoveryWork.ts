@@ -9,7 +9,7 @@ import type { IPilotSkills } from '@/types/pilot';
 
 export interface ISoloRecoveryWork extends Omit<
   ISoloRecoveryQuote,
-  'id' | 'endsOn' | 'balanceAfter' | 'readiness'
+  'id' | 'endsOn' | 'upkeep' | 'balanceAfter' | 'readiness'
 > {
   readonly workshop?: Pick<
     SerializedCampaignBody,

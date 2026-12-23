@@ -157,6 +157,17 @@ export interface ITravelActivityPayload {
 // =============================================================================
 
 /**
+ * A day event with no payload of its own: the log keeps the event's own
+ * description as the message.
+ */
+export interface IDayEventActivityPayload {
+  readonly event: 'day-event';
+  /** `IDayEvent.type` of the event. */
+  readonly dayEventType: string;
+  readonly severity: 'info' | 'warning' | 'critical';
+}
+
+/**
  * Common fields on every IActivityLogEntry. Carried inline by each
  * union member so the discriminant `category` is at the top level
  * and `payload` is category-narrowed.
@@ -170,6 +181,8 @@ interface IActivityLogEntryBase {
   readonly campaignDay: number;
   /** Human-readable one-line summary the dashboard renders. */
   readonly message: string;
+  /** Campaign the entry belongs to; absent on entries saved without it. */
+  readonly campaignId?: string;
 }
 
 /** Per-category discriminated union member. */
@@ -201,6 +214,10 @@ export type IActivityLogEntry =
   | (IActivityLogEntryBase & {
       readonly category: 'travel';
       readonly payload: ITravelActivityPayload;
+    })
+  | (IActivityLogEntryBase & {
+      readonly category: Exclude<ActivityLogCategory, 'travel'>;
+      readonly payload: IDayEventActivityPayload;
     });
 
 // =============================================================================
