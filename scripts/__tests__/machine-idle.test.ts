@@ -120,6 +120,18 @@ describe('machine idle process boundary', () => {
         'tsgo.exe',
       ),
     ],
+    [
+      'tsrs CLI',
+      row(10, 'node node_modules/tsrs/bin/tsrs --noEmit --skipLibCheck'),
+    ],
+    [
+      'native tsrs',
+      row(
+        10,
+        '"E:/Mek Station/node_modules/@tsrs/win32-x64/tsrs.exe" --noEmit',
+        'tsrs.exe',
+      ),
+    ],
     ['tsgo bin shim', row(10, 'node node_modules/.bin/tsgo --noEmit')],
     [
       'native-preview CLI',
