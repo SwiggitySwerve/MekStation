@@ -181,7 +181,8 @@ export function acceptAttributedReplayEvent(
     attributed.eventType,
     attributed.schemaVersion,
   );
-  // Dropping stamps only leaves properties out, so the rest is still canonical.
+  // Dropping stamps leaves properties out; `markCanonicalPart` refuses the one
+  // case where the copy differs in another way.
   if (isCanonicalImage(event)) markCanonicalPart(canonical);
   const registry =
     event.type === GameEventType.GameCreated

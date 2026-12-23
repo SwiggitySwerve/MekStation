@@ -36,10 +36,13 @@ export function isCanonicalImage(value: unknown): boolean {
 
 /**
  * Mark an object as canonical because it is a property of a canonical image,
- * or holds only properties copied from one. Freezes it.
+ * or holds only properties copied from one. Freezes it. An object with any
+ * other prototype is left unmarked: copying a `__proto__` key by assignment
+ * sets the prototype, and the full check must see that.
  */
 export function markCanonicalPart(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
+  if (Object.getPrototypeOf(value) !== Object.prototype) return;
   canonicalImages.add(Object.freeze(value));
 }
 

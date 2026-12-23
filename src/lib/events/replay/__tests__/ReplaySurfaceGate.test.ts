@@ -172,6 +172,34 @@ describe('replay surface gate', () => {
     expect(library.report.stateDigest).toBe(digest);
   });
 
+  // JSON.parse keeps "__proto__" as an own key; copying it by assignment sets
+  // the prototype, where a schema would still read the fields it needs.
+  it('refuses a payload that hides its fields behind a __proto__ key', () => {
+    const line = JSON.stringify(
+      envelope(3, 'unit_destroyed', {
+        aiDraws: 1,
+        diceDraws: 0,
+        localBatchSize: 1,
+        hidden: { unitId: 'elemental-squad', cause: 'damage' },
+      }),
+    ).replace('"hidden"', '"__proto__"');
+    const gated = gateReplaySurfaceHistory(
+      [...HISTORY, JSON.parse(line) as IGameEvent],
+      {
+        surfaceId: 'cold-recovery',
+        streamId: STREAM_ID,
+        formatId: 'match-log-idb',
+        formatVersion: 2,
+      },
+    );
+    const library = loadReplayLibraryNdjson(
+      [...HISTORY.map((event) => JSON.stringify(event)), line].join('\n'),
+      STREAM_ID,
+    );
+    expect(gated.kind).toBe('blocked');
+    expect(library.kind).toBe('blocked');
+  });
+
   it('stored records carrying undefined-valued keys gate via their JSON image', () => {
     // Live/structured-clone event objects may hold keys whose value is
     // undefined; the JSON image (what every byte-backed serialization
