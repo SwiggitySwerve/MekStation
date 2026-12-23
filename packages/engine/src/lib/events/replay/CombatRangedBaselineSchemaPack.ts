@@ -116,6 +116,7 @@ const attackResolvedPublicSchema = z
     damage: finiteNumber.optional(),
     targetHeat: finiteNumber.optional(),
     heat: finiteNumber.optional(),
+    shotsFired: finiteNumber.optional(),
     attackerArc: arcLiteralSchema.optional(),
     ammoBinId: z.string().nullable().optional(),
     visualCategory: z

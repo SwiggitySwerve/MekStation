@@ -892,6 +892,8 @@ export interface IRepresentedMinefieldState {
  * Overall game state derived from events.
  */
 export interface IGameState {
+  /** From the opening; see `IGameCreatedPayload.directResolution`. */
+  readonly directResolution?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
