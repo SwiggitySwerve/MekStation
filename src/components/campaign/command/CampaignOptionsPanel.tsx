@@ -124,7 +124,9 @@ export function CampaignOptionsPanel({
               return (
                 <div
                   key={key}
-                  className="grid gap-2 py-3 sm:grid-cols-[1fr_12rem] sm:items-center"
+                  className={`grid gap-2 py-3 sm:grid-cols-[1fr_12rem] sm:items-center ${
+                    field.meta.type === 'boolean' ? 'grid-cols-[1fr_auto]' : ''
+                  }`}
                 >
                   <div>
                     <label

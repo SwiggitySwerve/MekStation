@@ -41,7 +41,7 @@ export function contractProgress(
   );
   return [
     {
-      label: 'Battles Won and Lost',
+      label: 'Battles Won / Lost',
       value: `${count('victory')} / ${count('defeat')}`,
     },
     {

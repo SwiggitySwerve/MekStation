@@ -31,7 +31,7 @@ it('shows what a running contract has done and when it pays next', () => {
     { matchId: 'm1', appliedOn: '3025-01-05T12:00:00.000Z', result: 'victory' },
   );
   expect(shown(contract)).toEqual([
-    'Battles Won and Lost: 1 / 0',
+    'Battles Won / Lost: 1 / 0',
     'Enemy Morale: Weakened',
     'Paid So Far: 0.00 C-bills',
     expect.stringMatching(/^Next Payment: 300\.00 C-bills on .*3025/),
