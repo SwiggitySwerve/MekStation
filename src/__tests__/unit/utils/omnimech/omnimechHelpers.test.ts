@@ -15,7 +15,7 @@ import {
   getPodEquipment,
   calculatePodSpace,
   getEffectiveBaseChassisHeatSinks,
-} from '@/utils/omnimech';
+} from '@/utils/omnimech/omnimechHelpers';
 
 // Helper to create mock equipment
 function createMockEquipment(

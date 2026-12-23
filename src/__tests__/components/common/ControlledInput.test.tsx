@@ -5,11 +5,9 @@ import '@testing-library/jest-dom';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 
-import {
-  ControlledInput,
-  useControlledInput,
-  ValidationResult,
-} from '@/components/common/ControlledInput';
+import { ControlledInput } from '@/components/common/ControlledInput.control';
+import { useControlledInput } from '@/components/common/ControlledInput.hooks';
+import { ValidationResult } from '@/components/common/ControlledInput.types';
 
 // Mock timers for debounce testing
 jest.useFakeTimers();

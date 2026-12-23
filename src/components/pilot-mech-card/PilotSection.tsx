@@ -9,7 +9,7 @@ import React, { useMemo } from 'react';
 
 import { SPAList, type ISPAListEntry } from '@/components/spa';
 import { Badge } from '@/components/ui/Badge';
-import { formatSkills } from '@/services/pilot-mech-card';
+import { formatSkills } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { IPilotMechCardData } from '@/types/pilot/pilot-mech-card';
 
 // =============================================================================

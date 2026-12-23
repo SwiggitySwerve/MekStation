@@ -1,9 +1,8 @@
 /**
  * `@/kernel` — the composition facade.
  *
- * The kernel is two modules plus a join. Prefer the named barrels
- * `@/kernel/library` and `@/kernel/ledger` when a consumer only needs one
- * half. This facade re-exports both and additionally owns the join itself:
+ * The kernel is a library half and a ledger half plus a join. Neither half may
+ * import the other. This facade re-exports both and owns the join itself:
  * `createRepositories`, enroll/mutate inputs, `IGamePlugin`, and
  * `assertKernelChannel`.
  */
@@ -19,33 +18,35 @@ export type { IGamePlugin } from './types/GamePlugin';
 export { pluginAllowsContentType } from './types/GamePlugin';
 export type {
   ILibraryItem,
-  ILibraryRepository,
-  ILibrarySyncConflict,
   IPublishLibraryItemInput,
   LibraryPublishResult,
+} from './library/LibraryItem';
+export type { ILibraryRepository } from './library/ILibraryRepository';
+export type {
+  ILibrarySyncConflict,
   LibrarySyncExchange,
   LibrarySyncResolution,
-} from './library';
+} from './library/InMemoryLibraryReplica';
 export {
   hashLibraryContent,
-  InMemoryLibraryReplica,
   InMemoryLibraryRepository,
-} from './library';
+} from './library/InMemoryLibraryRepository';
+export { InMemoryLibraryReplica } from './library/InMemoryLibraryReplica';
 export type {
   EventJournalAppendResult,
   IEntityEventRef,
   IEventJournal,
-  IInstanceProvenance,
-  ISaveEnvelope,
-  ISaveEnvelopeRepository,
   IStoredEvent,
+} from '../../../engine/src/lib/events/journal/EventJournalContract';
+export type { IInstanceProvenance } from './ledger/InstanceProvenance';
+export type {
+  ISaveEnvelope,
   SaveEnvelopeWriteResult,
-} from './ledger';
-export {
-  InMemoryEventJournal,
-  InMemorySaveEnvelopeRepository,
-  ROOT_EVENT_BRANCH_ID,
-} from './ledger';
+} from './ledger/SaveEnvelope';
+export type { ISaveEnvelopeRepository } from './ledger/ISaveEnvelopeRepository';
+export { InMemoryEventJournal } from '../lib/events/journal/InMemoryEventJournal';
+export { InMemorySaveEnvelopeRepository } from './ledger/InMemorySaveEnvelopeRepository';
+export { ROOT_EVENT_BRANCH_ID } from '../../../engine/src/lib/events/journal/EventJournalContract';
 export type {
   IKernelAdapters,
   IKernelRepositories,

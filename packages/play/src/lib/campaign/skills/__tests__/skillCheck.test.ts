@@ -5,7 +5,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { ISkillType } from '@/types/campaign/skills';
+import { ISkillType } from '@/types/campaign/skills/ISkillType';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import { performSkillCheck, getEffectiveSkillTN } from '../skillCheck';

@@ -1,12 +1,11 @@
 import {
-  IAttributes,
-  ISkillType,
-  ISkill,
-  getSkillValue,
   SkillExperienceLevel,
   getExperienceLevel,
   EXPERIENCE_THRESHOLDS,
-} from '../index';
+} from '../experienceLevels';
+import { IAttributes } from '../IAttributes';
+import { ISkill, getSkillValue } from '../ISkill';
+import { ISkillType } from '../ISkillType';
 
 describe('Skill System Integration', () => {
   describe('Experience Levels', () => {

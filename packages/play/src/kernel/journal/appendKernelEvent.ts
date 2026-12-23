@@ -4,10 +4,10 @@ import type {
   IEventJournal,
   IEventToAppend,
   IResolvedJournalPrincipal,
-} from '../journal';
+} from '../../../../engine/src/lib/events/journal/EventJournalContract';
 import type { IGamePlugin } from '../types/GamePlugin';
 
-import { ROOT_EVENT_BRANCH_ID } from '../journal';
+import { ROOT_EVENT_BRANCH_ID } from '../../../../engine/src/lib/events/journal/EventJournalContract';
 
 export const KERNEL_JOURNAL_PRINCIPAL: IResolvedJournalPrincipal = {
   actorKind: 'system',

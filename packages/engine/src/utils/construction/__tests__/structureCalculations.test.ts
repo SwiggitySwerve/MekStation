@@ -9,10 +9,8 @@ import {
   INTERNAL_STRUCTURE_DEFINITIONS,
 } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import {
-  calculateInternalStructure,
-  calculateStructuralWeight as constructionWeight,
-} from '@/utils/construction/constructionRules';
+import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
+import { calculateStructuralWeight as constructionWeight } from '@/utils/construction/constructionRules/tonnage';
 import {
   calculateStructureWeight,
   calculateVerifierStructureWeight,

@@ -1,13 +1,11 @@
-import type {
-  IInstanceProvenance,
-  IEventJournal,
-  ISaveEnvelopeRepository,
-} from '../ledger';
+import type { IEventJournal } from '../../../../engine/src/lib/events/journal/EventJournalContract';
+import type { IInstanceProvenance } from '../ledger/InstanceProvenance';
+import type { ISaveEnvelopeRepository } from '../ledger/ISaveEnvelopeRepository';
+import type { ILibraryRepository } from '../library/ILibraryRepository';
 import type {
   ILibraryItem,
-  ILibraryRepository,
   IPublishLibraryItemInput,
-} from '../library';
+} from '../library/LibraryItem';
 import type { IGamePlugin } from '../types/GamePlugin';
 import type { IEnrollInstanceInput } from './enrollInstance';
 import type { IMutateInstanceInput } from './enrollInstance';

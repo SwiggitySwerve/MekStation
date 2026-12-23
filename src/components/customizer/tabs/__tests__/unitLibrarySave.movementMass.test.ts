@@ -13,7 +13,7 @@ import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
-import { validateConstruction } from '@/utils/construction/constructionRules';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import {
   JumpJetType,
   calculateJumpJetWeight,

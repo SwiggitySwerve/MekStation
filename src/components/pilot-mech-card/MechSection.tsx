@@ -11,7 +11,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { calculateArmorPercentage } from '@/services/pilot-mech-card';
+import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { IPilotMechCardMechData } from '@/types/pilot/pilot-mech-card';
 
 // =============================================================================

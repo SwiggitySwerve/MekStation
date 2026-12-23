@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 import { useState } from 'react';
 
-import { ControlledInput, ValidationResult } from './ControlledInput';
+import { ControlledInput } from './ControlledInput.control';
+import { ValidationResult } from './ControlledInput.types';
 
 const meta: Meta<typeof ControlledInput> = {
   title: 'Common/ControlledInput',

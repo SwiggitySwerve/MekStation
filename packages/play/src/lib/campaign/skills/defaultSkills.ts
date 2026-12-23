@@ -8,8 +8,8 @@
  */
 
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { ISkill } from '@/types/campaign/skills';
 import { SkillExperienceLevel } from '@/types/campaign/skills/experienceLevels';
+import { ISkill } from '@/types/campaign/skills/ISkill';
 
 /**
  * A set of default skills for a particular role.

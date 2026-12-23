@@ -1,6 +1,9 @@
-import type { ISaveEnvelope, SaveEnvelopeWriteResult } from '@/kernel/ledger';
+import type {
+  ISaveEnvelope,
+  SaveEnvelopeWriteResult,
+} from '@/kernel/ledger/SaveEnvelope';
 
-import { InMemorySaveEnvelopeRepository } from '@/kernel/ledger';
+import { InMemorySaveEnvelopeRepository } from '@/kernel/ledger/InMemorySaveEnvelopeRepository';
 
 import { TOY_CARD_PLUGIN } from '../../plugins/toyCardPlugin';
 

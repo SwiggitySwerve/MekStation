@@ -11,18 +11,26 @@ import {
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  TotalWeightRule,
-  WeightRoundingRule,
-  TotalSlotsRule,
-  MinimumHeatSinksRule,
   ArmorMaximumRule,
   ArmorLevelRule,
-  EngineRatingRule,
-  TechBaseCompatibilityRule,
-  EraAvailabilityRule,
+} from '@/utils/validation/rules/StandardValidationRules.armor';
+import {
+  TotalSlotsRule,
+  MinimumHeatSinksRule,
+} from '@/utils/validation/rules/StandardValidationRules.capacity';
+import { EngineRatingRule } from '@/utils/validation/rules/StandardValidationRules.engine';
+import {
   getStandardValidationRules,
   registerStandardRules,
-} from '@/utils/validation/rules/StandardValidationRules';
+} from '@/utils/validation/rules/StandardValidationRules.registry';
+import {
+  TechBaseCompatibilityRule,
+  EraAvailabilityRule,
+} from '@/utils/validation/rules/StandardValidationRules.techEra';
+import {
+  TotalWeightRule,
+  WeightRoundingRule,
+} from '@/utils/validation/rules/StandardValidationRules.weight';
 
 describe('StandardValidationRules', () => {
   /**

@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { IStateDiff } from '@/hooks/audit';
 
-import { NestedDiff } from './NestedDiff';
+import { NestedDiff } from './NestedDiff.panel';
 
 // =============================================================================
 // Types

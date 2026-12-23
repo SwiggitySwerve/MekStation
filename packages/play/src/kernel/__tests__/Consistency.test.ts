@@ -1,10 +1,8 @@
 import type { KernelChannel, KernelMutationKind } from '../types/Consistency';
 
-import {
-  InMemoryEventJournal,
-  InMemorySaveEnvelopeRepository,
-} from '../ledger';
-import { InMemoryLibraryRepository } from '../library';
+import { InMemoryEventJournal } from '../../lib/events/journal/InMemoryEventJournal';
+import { InMemorySaveEnvelopeRepository } from '../ledger/InMemorySaveEnvelopeRepository';
+import { InMemoryLibraryRepository } from '../library/InMemoryLibraryRepository';
 import { TOY_CARD_PLUGIN } from '../plugins/toyCardPlugin';
 import { createRepositories } from '../repositories/createRepositories';
 import {

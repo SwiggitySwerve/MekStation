@@ -29,19 +29,23 @@ import type {
   IUnitPerformanceRecord,
 } from './swarmAggregation.types';
 
+import { initGunneryBrackets } from './swarmAccumulatorHelpers';
 import {
-  accumulateAIVariantHeadToHead,
-  accumulateBaseRollups,
-  accumulateChassisMatrix,
-  accumulateGunneryBracket,
-  accumulatePilotPerformance,
-  initGunneryBrackets,
   type MutableAIVariantAcc,
   type MutableChassisMatchup,
   type MutableGunneryBracketAcc,
   type MutablePilotAcc,
   type MutableUnitPerformanceAcc,
-} from './swarmAggregation.internals';
+} from './swarmAccumulatorTypes';
+import {
+  accumulateBaseRollups,
+  accumulateChassisMatrix,
+} from './swarmCombatRollups';
+import {
+  accumulateAIVariantHeadToHead,
+  accumulateGunneryBracket,
+  accumulatePilotPerformance,
+} from './swarmParticipantRollups';
 
 // Re-export the type surface so consumers that only need shapes can import
 // from `./swarmAggregation` directly without reaching into `.types.ts`.

@@ -12,11 +12,9 @@ import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  calculateInternalStructure,
-  calculateStructuralWeight as buildWeight,
-  validateConstruction,
-} from '@/utils/construction/constructionRules';
+import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
+import { calculateStructuralWeight as buildWeight } from '@/utils/construction/constructionRules/tonnage';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
 import {
   calculateStructuralWeight as validationWeight,

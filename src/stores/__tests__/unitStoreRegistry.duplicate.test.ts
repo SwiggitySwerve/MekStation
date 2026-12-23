@@ -24,10 +24,8 @@ import {
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { unitStateBV } from '@/services/units/unitLoaderService/__tests__/unitStateBV.helpers';
-import {
-  getUnitValidationOrchestrator,
-  initializeUnitValidationRules,
-} from '@/services/validation';
+import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
+import { getUnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import {
   getUnitDraftFingerprint,

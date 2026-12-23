@@ -13,7 +13,10 @@ import React from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { formatSkills, isPilotCombatReady } from '@/services/pilot-mech-card';
+import {
+  formatSkills,
+  isPilotCombatReady,
+} from '@/services/pilot-mech-card/PilotMechCardDataService';
 import {
   IPilotMechCardData,
   PilotMechCardVariant,

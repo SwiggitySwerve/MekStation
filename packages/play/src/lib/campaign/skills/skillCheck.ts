@@ -9,7 +9,7 @@
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { ISkillType } from '@/types/campaign/skills';
+import type { ISkillType } from '@/types/campaign/skills/ISkillType';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { getPilotSkillValue } from './skillHelpers';

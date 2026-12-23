@@ -1,12 +1,10 @@
-import {
-  InMemoryEventJournal,
-  InMemorySaveEnvelopeRepository,
-} from '../ledger';
+import { InMemoryEventJournal } from '../../lib/events/journal/InMemoryEventJournal';
+import { InMemorySaveEnvelopeRepository } from '../ledger/InMemorySaveEnvelopeRepository';
+import { InMemoryLibraryReplica } from '../library/InMemoryLibraryReplica';
 import {
   hashLibraryContent,
-  InMemoryLibraryReplica,
   InMemoryLibraryRepository,
-} from '../library';
+} from '../library/InMemoryLibraryRepository';
 import { TOY_CARD_PLUGIN } from '../plugins/toyCardPlugin';
 import { createRepositories } from '../repositories/createRepositories';
 

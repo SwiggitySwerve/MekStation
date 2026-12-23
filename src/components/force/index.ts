@@ -23,4 +23,4 @@ export type { ForceCardProps } from './ForceCard';
 export {
   PilotMechCard,
   PilotMechCardCompact,
-} from '@/components/pilot-mech-card';
+} from '@/components/pilot-mech-card/PilotMechCard';

@@ -1,9 +1,12 @@
-import type { ILibraryItem, LibraryPublishResult } from '@/kernel/library';
+import type {
+  ILibraryItem,
+  LibraryPublishResult,
+} from '@/kernel/library/LibraryItem';
 
 import {
   hashLibraryContent,
   InMemoryLibraryRepository,
-} from '@/kernel/library';
+} from '@/kernel/library/InMemoryLibraryRepository';
 
 import { TOY_CARD_PLUGIN } from '../../plugins/toyCardPlugin';
 
