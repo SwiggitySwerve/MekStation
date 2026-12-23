@@ -118,8 +118,3 @@ export function runReplayCorpusSample(
 }
 
 export type RunnerReplaySample = ReturnType<typeof runReplayCorpusSample>;
-
-/** Events of the last turn, in order. */
-export function lastTurnEvents({ result }: RunnerReplaySample) {
-  return result.events.filter((event) => event.turn === result.turns);
-}

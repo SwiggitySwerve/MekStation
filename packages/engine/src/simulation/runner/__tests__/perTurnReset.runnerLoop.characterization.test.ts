@@ -14,17 +14,11 @@
  *     fidelity, because with `StandStillAIPlayer` nothing is ever dirtied, so
  *     every field is cleared on both sides by construction.
  *
- * D-8's real-bot corpus is pinned in SimulationRunner.replayScope.test.ts:
- * seeds 1-8, four hydrated Atlas units, ten turns, map radius 4. Replay differs
- * on weaponsFiredThisTurn for 15/32 units and damageThisPhase for 10/32.
- * Missing PhaseChanged events leave phase damage uncleared within a turn.
- * Ordinary AttackDeclared/AttackResolved reducers also do not record the
- * runner's fired-weapon bookkeeping; phase markers alone cannot fix that gap.
- * All 32 units have sparse runner activeMASC/EMP keys versus explicit replay
- * defaults. This smoke check normalizes cleared values, so it hides key shape.
- * Deterministic playback does not establish runner-private state equality or
- * authoritative resume. Full fidelity remains separate work; these comments
- * and the scoped contract add no runtime admission fence.
+ * The real-bot corpus is in SimulationRunner.replayScope.test.ts, and
+ * runnerLogFold.test.ts compares the fold with the running state at every
+ * phase boundary. This smoke check normalizes cleared values, so it hides key
+ * shape, and deterministic playback does not establish runner-private state
+ * equality or authoritative resume.
  *
  * The runner is driven by `StandStillAIPlayer`, so nothing but the reset
  * itself touches per-turn fields; this is an ordering and replay-smoke test,

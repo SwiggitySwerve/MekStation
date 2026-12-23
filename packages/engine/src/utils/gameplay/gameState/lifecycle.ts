@@ -54,6 +54,7 @@ export function applyGameCreated(
 
   return {
     ...state,
+    ...(payload.directResolution ? { directResolution: true as const } : {}),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),

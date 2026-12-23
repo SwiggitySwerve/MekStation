@@ -28,7 +28,7 @@ export function emitNeuralFeedbackPilotEvent(options: {
     options;
 
   for (const feedback of [
-    damageResult.neuralFeedbackPilotDamage,
+    ...(damageResult.neuralFeedbackPilotDamage ?? []),
     damageResult.eiFeedbackPilotDamage,
   ]) {
     if (!feedback || feedback.woundsInflicted <= 0) continue;

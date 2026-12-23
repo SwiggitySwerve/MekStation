@@ -133,12 +133,25 @@ export function phaseDamageOf(
   );
 }
 
-/** What a DamageApplied event records of armor or a cowl, when it mattered. */
+/**
+ * What a DamageApplied event records beside its `damage`: what a cowl stopped,
+ * and `phaseDamage` when what the location adds to the phase total differs.
+ * That includes what the location passes on, which the next location's event
+ * counts, so a location adds only what it keeps (TWDamageManager.java:1083).
+ */
 export function phaseDamageField(
-  hit: Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'>,
+  hit: Pick<
+    ILocationDamage,
+    'damage' | 'transferredDamage' | 'phaseDamage' | 'cowlDamage'
+  >,
 ): Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'> {
+  const phaseDamage =
+    hit.phaseDamage ??
+    (hit.transferredDamage > 0
+      ? hit.damage - hit.transferredDamage
+      : undefined);
   return {
-    ...(hit.phaseDamage === undefined ? {} : { phaseDamage: hit.phaseDamage }),
+    ...(phaseDamage === undefined ? {} : { phaseDamage }),
     ...(hit.cowlDamage === undefined ? {} : { cowlDamage: hit.cowlDamage }),
   };
 }

@@ -24,12 +24,9 @@ import { advanceEmpShutdownTurns } from './shutdownStartup';
  * same trade (`sprintedThisTurn` stays absent for dormant units); this keeps
  * that precedent rather than choosing a winner.
  *
- * `sparse` also leaves `isSpotting`, `spotTargetId` and
- * `isLoadingOrUnloadingCargo` alone, because the runner does not reset them
- * today (MegaMek `Entity.newRound` does; C7 D3-D4). Nothing in the runner sets
- * those fields, so this is dormant; it is pending an owner ruling, not a design
- * choice. When the runner is moved onto the reducer's behaviour, delete that
- * branch.
+ * Both shapes clear spotting and cargo handling (MegaMek 48fcb2f64
+ * `Entity.newRound`, Entity.java:8097-8098 and 8126-8127); `sparse` does so
+ * only for a unit that carries the field.
  */
 export type PerTurnResetPresence = 'explicit' | 'sparse';
 
@@ -79,7 +76,9 @@ export function resetPerTurnUnitFields(
         }
       : {}),
     ...nextTurnSwitchedGear(unit),
-    ...(explicit ? { isLoadingOrUnloadingCargo: false } : {}),
+    ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
+      ? { isLoadingOrUnloadingCargo: false }
+      : {}),
     tagDesignated: false,
     externalHeatThisTurn: 0,
     pendingExternalHeat: 0,
@@ -97,6 +96,10 @@ export function resetPerTurnUnitFields(
           damageThisPhase: 0,
         }
       : {
+          ...(unit.isSpotting !== undefined ? { isSpotting: false } : {}),
+          ...(unit.spotTargetId !== undefined
+            ? { spotTargetId: undefined }
+            : {}),
           ...(unit.empInterferenceTurns !== undefined
             ? {
                 empInterferenceTurns: decrementEmpInterference(
