@@ -71,6 +71,11 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       pr-desktop: ${{ github.event_name == 'pull_request' && steps.filter.outputs.desktop || 'false' }}
       ready: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+      # Tests are off during the repository split (owner, 2026-12-23: "skip
+      # tests altogether for now"). Only a manual run runs them. To turn them
+      # on again, make this 'true' and drop the same condition in
+      # static-checks.mjs and the triggers cut from camp01-live-adversarial.yml.
+      tests: ${{ github.event_name == 'workflow_dispatch' }}
       packaging: ${{ steps.filter.outputs.packaging }}
       compilers: ${{ steps.filter.outputs.compilers }}
     steps:
@@ -185,7 +190,7 @@ jobs:
   simulation-checks:
     name: Simulation Checks and Linux Pack
     needs: detect-changes
-    if: needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'
+    if: needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     # Read-only token, not persisted: this job runs pinned third-party
@@ -537,6 +542,8 @@ jobs:
   # day, not one per commit (per-commit keys were 3 GB of the 10 GB cache).
   unit-test-shards:
     name: Unit Tests (${{ matrix.shard }}/8)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     # A safety stop, not a target: a run that finds no saved result (new Jest
     # config, the daily run) must be able to finish.
@@ -768,7 +775,8 @@ jobs:
   # ---------------------------------------------------------------
   e2e:
     name: E2E (${{ matrix.shard }}/8)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: detect-changes
+    if: needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -971,7 +979,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["code","ready"],"e2e":["ready"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          GATES_JSON: '{"unit-test-shards":["tests"],"simulation-checks":["code","ready","tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.
