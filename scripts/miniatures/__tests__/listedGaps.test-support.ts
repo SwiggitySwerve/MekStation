@@ -26,11 +26,16 @@ const listed = readMissingList(list);
 /** The known faults of a print, apart from its stock guns. */
 interface IKnownFaults {
   readonly removals?: false;
-  readonly registration?: false;
   readonly review?: readonly string[];
-  /** Custom trial guns at table size that meet armor or another part. */
-  readonly custom?: Readonly<Record<MountLevel, readonly string[]>>;
+  readonly registrationIssues?: LevelFaults;
+  /** Custom trial guns at table size that meet armor or another part. Those
+   * of the full loadout and of the single probes are kept apart, so that one
+   * cannot hide the other. */
+  readonly customIssues?: LevelFaults;
+  readonly probeIssues?: LevelFaults;
 }
+type LevelFaults = Readonly<Record<MountLevel, readonly string[]>>;
+
 /** Exact both ways. A print that is not named here has none. */
 const FAULTS: Readonly<Record<string, IKnownFaults | undefined>> =
   faults as Readonly<Record<string, IKnownFaults>>;
@@ -73,17 +78,24 @@ export async function expectListedGaps(record: GalleryRecord): Promise<void> {
   const known = FAULTS[record.modelId] ?? {};
   expect(checks).toMatchObject({
     sections: true,
-    custom: !known.custom,
-    registration: known.registration ?? true,
+    custom: !known.customIssues && !known.probeIssues,
+    registration: !known.registrationIssues,
     removals: known.removals ?? true,
   });
   expect([...review].sort()).toEqual(known.review ?? []);
   for (const level of LEVELS) {
-    const { issues, customIssues, probeIssues } = record.levels[level];
-    expect(issues).toEqual([]);
-    expect(
-      Array.from(new Set([...customIssues, ...probeIssues])).sort(),
-    ).toEqual(known.custom?.[level] ?? []);
+    const found = record.levels[level];
+    expect(found.issues).toEqual([]);
+    expect(found.sectionIssues).toEqual([]);
+    for (const kind of [
+      'registrationIssues',
+      'customIssues',
+      'probeIssues',
+    ] as const)
+      expect([kind, [...found[kind]].sort()]).toEqual([
+        kind,
+        known[kind]?.[level] ?? [],
+      ]);
   }
   // Nothing but the listed gaps may keep the mech from being clear.
   const { removals, sections, custom, registration, geometry } = checks;

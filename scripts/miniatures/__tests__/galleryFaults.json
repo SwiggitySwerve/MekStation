@@ -8,7 +8,11 @@
     "review": ["strip-paired:4/6", "strip-unlabeled:archer-primitive"]
   },
   "ares-ars-v1b-hades": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:rt-front[0]"],
+      "board": ["blocked:rt-front[0]"]
+    },
+    "probeIssues": {
       "studio": [
         "blocked:ct-front[0]",
         "blocked:ra-front[0]",
@@ -50,7 +54,7 @@
     "review": ["strip-paired:5/6"]
   },
   "celerity-clr-03-oc": {
-    "custom": {
+    "customIssues": {
       "studio": [
         "shoulder-clearance:lt-front@missile.atm.s1.r3",
         "shoulder-clearance:lt-front@missile.atm.s1.r6",
@@ -132,7 +136,7 @@
   "cossack-standing": {
     "removals": false,
     "review": ["strip-paired:2/4", "strip-unlabeled:cossack-standing"],
-    "custom": {
+    "customIssues": {
       "studio": [
         "raised-arm-clearance:lt-front@missile.atm.s1.r6",
         "raised-arm-clearance:lt-front@missile.atm.s2.r12",
@@ -196,7 +200,11 @@
   "crimson-hawk-3": {
     "removals": false,
     "review": ["strip-paired:1/2"],
-    "custom": {
+    "customIssues": {
+      "studio": ["collision:ra-front[0]/printed-hand"],
+      "board": ["collision:ra-front[0]/printed-hand"]
+    },
+    "probeIssues": {
       "studio": ["collision:ra-front[0]/printed-hand"],
       "board": ["collision:ra-front[0]/printed-hand"]
     }
@@ -233,7 +241,11 @@
   "excalibur-standard": {
     "removals": false,
     "review": ["strip-paired:2/4", "strip-unlabeled:excalibur-standard"],
-    "custom": {
+    "customIssues": {
+      "studio": ["collision:ra-front[0]/printed-blade"],
+      "board": ["collision:ra-front[0]/printed-blade"]
+    },
+    "probeIssues": {
       "studio": ["collision:ra-front[0]/printed-blade"],
       "board": ["collision:ra-front[0]/printed-blade"]
     }
@@ -245,14 +257,14 @@
   "falconer-flc-8r": {
     "removals": false,
     "review": ["strip-paired:2/6"],
-    "custom": {
+    "probeIssues": {
       "studio": ["twist:hd-front@-2", "twist:hd-front@2"],
       "board": ["twist:hd-front@-2", "twist:hd-front@2"]
     }
   },
   "fire-falcon-prime": {
     "removals": false,
-    "custom": {
+    "customIssues": {
       "studio": [
         "blocked:lt-front[0]",
         "collision:lt-front[0]/lt-front-2[plate0]"
@@ -276,7 +288,7 @@
     "review": ["strip-unlabeled:harpagos-walker-configuration"]
   },
   "hatamoto-kaeru-htm-35k": {
-    "custom": {
+    "probeIssues": {
       "studio": ["collision:rt-front[plate0]/rt-front-2[0]"],
       "board": ["collision:rt-front[plate0]/rt-front-2[0]"]
     }
@@ -286,7 +298,11 @@
     "review": ["strip-paired:3/4"]
   },
   "hauptmann-ha1-of": {
-    "custom": {
+    "customIssues": {
+      "studio": [],
+      "board": ["blocked:la-front[0]"]
+    },
+    "probeIssues": {
       "studio": [],
       "board": ["blocked:la-front[0]"]
     }
@@ -319,7 +335,11 @@
   "juggernaut-build-1": {
     "removals": false,
     "review": ["strip-paired:19/26", "strip-unlabeled:juggernaut-build-1"],
-    "custom": {
+    "customIssues": {
+      "studio": [],
+      "board": ["blocked:la-front-3[0]"]
+    },
+    "probeIssues": {
       "studio": [],
       "board": ["blocked:la-front-3[0]"]
     }
@@ -329,7 +349,7 @@
     "review": ["strip-paired:4/5"]
   },
   "lightray-lgh-4y": {
-    "custom": {
+    "customIssues": {
       "studio": [
         "wrist-clearance:ra-front@missile.atm.s2.r12",
         "wrist-clearance:ra-front@missile.atm.s2.r9",
@@ -392,7 +412,7 @@
     "review": ["strip-unlabeled:marauder-neutral"]
   },
   "mongoose-ii-mon-266": {
-    "custom": {
+    "probeIssues": {
       "studio": [],
       "board": ["blocked:ct-front[0]"]
     }
@@ -406,7 +426,11 @@
     "review": ["strip-unlabeled:ostscout-mid-jump"]
   },
   "penetrator-ptr-4d": {
-    "custom": {
+    "customIssues": {
+      "studio": [],
+      "board": ["blocked:rt-front[0]"]
+    },
+    "probeIssues": {
       "studio": [],
       "board": ["blocked:rt-front[0]"]
     }
@@ -448,7 +472,11 @@
     ]
   },
   "shootist-st-9c": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:ra-front[0]", "blocked:rt-front[0]"],
+      "board": ["blocked:ra-front[0]", "blocked:rt-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:ra-front[0]", "blocked:rt-front[0]"],
       "board": ["blocked:ra-front[0]", "blocked:rt-front[0]"]
     }
@@ -461,7 +489,11 @@
     ]
   },
   "silver-fox-svr-5y": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": ["blocked:ra-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:ra-front[0]"],
       "board": ["blocked:ra-front[0]"]
     }
@@ -473,7 +505,11 @@
   "super-wasp-standard": {
     "removals": false,
     "review": ["strip-unlabeled:super-wasp-standard"],
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": ["blocked:ra-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:ra-front[0]"],
       "board": ["blocked:ra-front[0]"]
     }
@@ -512,7 +548,11 @@
     "review": ["strip-paired:14/17"]
   },
   "titan-ti-1aj": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:la-front[0]", "blocked:ra-front[0]"],
+      "board": ["blocked:la-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:la-front[0]", "blocked:ra-front[0]"],
       "board": ["blocked:la-front[0]"]
     }
@@ -526,7 +566,11 @@
     "review": ["strip-paired:3/6"]
   },
   "tundra-wolf-4": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:rt-front[0]"],
+      "board": ["blocked:rt-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:rt-front[0]"],
       "board": ["blocked:rt-front[0]"]
     }
@@ -541,7 +585,11 @@
     ]
   },
   "ursa-ura-2a": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:lt-front[0]"],
+      "board": ["blocked:lt-front[0]"]
+    },
+    "probeIssues": {
       "studio": ["blocked:lt-front[0]"],
       "board": ["blocked:lt-front[0]"]
     }
@@ -551,14 +599,17 @@
     "review": ["strip-paired:6/8"]
   },
   "viking-vkg-2g": {
-    "custom": {
+    "customIssues": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": []
+    },
+    "probeIssues": {
       "studio": ["blocked:ra-front[0]"],
       "board": []
     }
   },
   "vulture-twin-pods": {
     "removals": false,
-    "registration": false,
     "review": [
       "board:source-bank-count:Left Torso:28/20",
       "board:source-bank-count:Right Torso:28/20",
@@ -567,7 +618,17 @@
       "strip-unlabeled:vulture-twin-pods",
       "studio:source-bank-count:Left Torso:28/20",
       "studio:source-bank-count:Right Torso:28/20"
-    ]
+    ],
+    "registrationIssues": {
+      "studio": [
+        "seat-collar:Left Torso:front@0",
+        "seat-collar:Right Torso:front@1"
+      ],
+      "board": [
+        "seat-collar:Left Torso:front@0",
+        "seat-collar:Right Torso:front@1"
+      ]
+    }
   },
   "warhammer-primitive": {
     "removals": false,
