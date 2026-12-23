@@ -17,6 +17,7 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
 import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
+import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
@@ -137,6 +138,7 @@ export function adaptUnitFromData(
   const chassisIdentity = !vehicle
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
   const isQuad = chassisIdentity === 'quad';
   const isTripod = chassisIdentity === 'tripod';
   const explicitConversionMode =
@@ -188,6 +190,7 @@ export function adaptUnitFromData(
     unitType: vehicle?.unitType ?? fullUnit.unitType,
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),

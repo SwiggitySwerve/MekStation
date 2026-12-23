@@ -420,6 +420,8 @@ export interface IUnitGameState {
   readonly pilotSpas?: readonly string[];
   /** Represented construction gyro type copied from the session unit binding. */
   readonly gyroType?: string;
+  /** Set only for the cockpits that change a piloting roll (`cockpitPilotingModifiers`). */
+  readonly cockpitType?: string;
   /** Total heat sinks on unit (default: 10 if omitted by legacy fixtures). */
   readonly heatSinks?: number;
   /** Heat-sink rating used for dissipation and destroyed-sink debits. */

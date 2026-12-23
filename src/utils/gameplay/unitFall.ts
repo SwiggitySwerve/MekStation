@@ -60,6 +60,7 @@ import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { fallWaterDepth } from './movement/fallDrop';
 import { calculatePSRModifiers } from './pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { effectiveSessionGrid } from './sessionTerrain';
 
 /** Mass of a unit whose state carries none (synthetic battles only). */
@@ -110,17 +111,9 @@ export function pilotingTargetFor(
     unit.componentDamage ?? buildDefaultComponentDamageState(),
     unit.pilotWounds,
     {
+      ...buildPsrUnitModifierInputs(unit),
       gyroType: unit.gyroType,
       optionalRules,
-      unitQuirks: unit.unitQuirks,
-      pilotAbilities: unit.abilities,
-      neuralInterfaceActive: unit.neuralInterfaceActive,
-      neuralInterfaceMode: unit.neuralInterfaceMode,
-      hasDNICockpitMod: unit.hasDNICockpitMod,
-      isQuadMek: unit.isQuad,
-      isTripodMek: unit.isTripod,
-      destroyedLocations: unit.destroyedLocations,
-      unitType: unit.unitType,
       pilotingSkill: piloting,
     },
   ).reduce((target, modifier) => target + modifier.value, piloting);

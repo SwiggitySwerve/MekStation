@@ -143,7 +143,7 @@ export const STANDING_UP_PSR_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation resolveRunnerStandUpAttempt emits PSRTriggered/PSRResolved, then UnitStood on success or a full fall with UnitFell, damage and the pilot roll on failure.',
     'src/simulation/runner/phases/movementStandUp.ts',
-    'L128-L225',
+    'L128-L221',
   ),
   mekstationDeviationRef(
     'MekStation createStandingUpPSR stamps Standing up with PSRTrigger.StandingUp reasonCode and optional movement-step triggerSource.',

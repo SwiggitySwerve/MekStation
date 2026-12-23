@@ -123,7 +123,7 @@ const MEKSTATION_PSR_EVENT_STAMPING_SOURCE_REFS = [
 const MEKSTATION_STAND_UP_PILOTING_SOURCE_REFS = [
   mekstationRef(
     'MekStation resolveRunnerStandUpAttempt resolves prone stand-up attempts with unit piloting, component damage, pilot wounds, quirks, and abilities.',
-    'src/simulation/runner/phases/movementStandUp.ts#L128-L225',
+    'src/simulation/runner/phases/movementStandUp.ts#L128-L221',
   ),
   mekstationRef(
     'MekStation attemptStandUp computes the interactive stand-up target number from piloting plus gyro, wound, trigger, quirk, and SPA modifiers.',
@@ -171,7 +171,7 @@ const MEKSTATION_PSR_WOUND_SOURCE_REFS = [
 const MEKSTATION_STAND_UP_WOUND_SOURCE_REFS = [
   mekstationRef(
     'MekStation runner stand-up resolution passes unit pilotWounds into resolvePSR before deciding whether the unit stands.',
-    'src/simulation/runner/phases/movementStandUp.ts#L156-L173',
+    'src/simulation/runner/phases/movementStandUp.ts#L158-L172',
   ),
   mekstationRef(
     'MekStation interactive stand-up resolution projects unitState, including pilot wounds, through projectStandUpPsr before using its target number.',

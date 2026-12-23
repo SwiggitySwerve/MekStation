@@ -136,6 +136,9 @@ function adaptedCombatSeedPatch(
   if (unit.isTripod === undefined && adapted.isTripod === true) {
     patch.isTripod = true;
   }
+  if (unit.cockpitType === undefined && adapted.cockpitType !== undefined) {
+    patch.cockpitType = adapted.cockpitType;
+  }
 
   if (adapted.vehicleInit !== undefined) {
     patch.unitType =

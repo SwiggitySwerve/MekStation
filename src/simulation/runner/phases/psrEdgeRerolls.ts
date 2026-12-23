@@ -1,3 +1,4 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
@@ -11,6 +12,7 @@ import {
   type IPSRResult,
   resolvePSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import {
   canUseEdge,
   type EdgeTriggerType,
@@ -95,6 +97,8 @@ export function resolveRunnerPSRs(options: {
   readonly pilotingSkill: number;
   readonly d6Roller: D6Roller;
   readonly turn: number;
+  /** The runner keeps the critical slots beside the unit. */
+  readonly manifest?: CriticalSlotManifest;
 }): IRunnerPSRBatchResult {
   if (options.pendingPSRs.length === 0) {
     return {
@@ -108,6 +112,10 @@ export function resolveRunnerPSRs(options: {
   const results: IRunnerPSRResult[] = [];
   const clearedPSRs: IPendingPSR[] = [];
   let currentUnit = options.unit;
+  const unitInputs = buildPsrUnitModifierInputs({
+    ...options.unit,
+    criticalSlotManifest: options.manifest ?? options.unit.criticalSlotManifest,
+  });
 
   for (let i = 0; i < options.pendingPSRs.length; i++) {
     const psr = options.pendingPSRs[i];
@@ -117,17 +125,7 @@ export function resolveRunnerPSRs(options: {
       options.componentDamage,
       currentUnit.pilotWounds,
       options.d6Roller,
-      {
-        unitQuirks: currentUnit.unitQuirks ?? [],
-        pilotAbilities: currentUnit.abilities ?? [],
-        neuralInterfaceActive: currentUnit.neuralInterfaceActive,
-        neuralInterfaceMode: currentUnit.neuralInterfaceMode,
-        hasDNICockpitMod: currentUnit.hasDNICockpitMod,
-        isQuadMek: currentUnit.isQuad ?? false,
-        isTripodMek: currentUnit.isTripod,
-        destroyedLocations: currentUnit.destroyedLocations,
-        unitType: currentUnit.unitType,
-      },
+      unitInputs,
     );
     results.push(result);
 
@@ -156,17 +154,7 @@ export function resolveRunnerPSRs(options: {
           options.componentDamage,
           currentUnit.pilotWounds,
           options.d6Roller,
-          {
-            unitQuirks: currentUnit.unitQuirks ?? [],
-            pilotAbilities: currentUnit.abilities ?? [],
-            neuralInterfaceActive: currentUnit.neuralInterfaceActive,
-            neuralInterfaceMode: currentUnit.neuralInterfaceMode,
-            hasDNICockpitMod: currentUnit.hasDNICockpitMod,
-            isQuadMek: currentUnit.isQuad ?? false,
-            isTripodMek: currentUnit.isTripod,
-            destroyedLocations: currentUnit.destroyedLocations,
-            unitType: currentUnit.unitType,
-          },
+          unitInputs,
         ),
         edgeReroll: true,
         edgeTrigger: MASC_SUPERCHARGER_EDGE_TRIGGER,

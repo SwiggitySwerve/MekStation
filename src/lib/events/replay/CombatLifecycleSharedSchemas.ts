@@ -648,6 +648,7 @@ export const gameUnitSchema = z
       ])
       .optional(),
     gyroType: z.string().optional(),
+    cockpitType: z.string().optional(),
     tonnage: finiteNumber.optional(),
     heatSinks: finiteNumber.optional(),
     heatSinkType: z.enum(['single', 'double']).optional(),
