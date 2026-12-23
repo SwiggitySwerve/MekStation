@@ -5,6 +5,7 @@ import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
@@ -175,9 +176,12 @@ export function projectAIUnit(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons).map((weapon) =>
-          workingMachineGunArray(weapon, locatedWeapons, unit),
-        ),
+        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
+          // An anti-missile system only shoots down missiles.
+          .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+          .map((weapon) =>
+            workingMachineGunArray(weapon, locatedWeapons, unit),
+          ),
       ),
     ),
     ammo:
