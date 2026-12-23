@@ -71,6 +71,7 @@ export function MapHeadingPlates({
   targetUnitId,
   movementLookup,
   controlInsets,
+  publishFootprints,
 }: {
   readonly viewerSide?: GameSide | null;
   readonly children?: React.ReactNode;
@@ -81,6 +82,8 @@ export function MapHeadingPlates({
   readonly targetUnitId?: string | null;
   /** The cells' projection frame; its cost chips are keep-outs when compact. */
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource>;
+  /** Children read the drawn plates outside shooting too (TabletopLabels). */
+  readonly publishFootprints?: boolean;
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
   // Detail view draws long cost badges and keeps today's plate layout.
@@ -168,6 +171,7 @@ export function MapHeadingPlates({
       visibleRect={visibleRect}
       targetUnitId={targetUnitId}
       movementLookup={compact ? movementLookup : null}
+      publishFootprints={publishFootprints}
     >
       {foreground}
     </TabletopLabels>

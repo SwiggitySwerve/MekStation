@@ -702,6 +702,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
 });
 
 /** @spec openspec/specs/app-navigation/spec.md
+ * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 test('turn order and wordmark stay on screen at every width @game', async ({
@@ -730,6 +731,8 @@ test('turn order and wordmark stay on screen at every width @game', async ({
   await expect(brand).toBeVisible();
   await expect(brand).toHaveAttribute('href', '/');
   await expect(brand.locator('img')).toBeVisible();
+  await expect(brand.locator('img')).toHaveCSS('width', '40px');
+  await expect(brand.getByTestId('mekstation-wordmark')).toBeVisible();
   await expect(brand).toBeInViewport({ ratio: 1 });
   expect((await brand.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 

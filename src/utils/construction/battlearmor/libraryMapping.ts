@@ -21,10 +21,16 @@ import {
   battleArmorContractArmorType,
   mapBattleArmorContractArmor,
 } from './battleArmorBVAdapter';
+import { isBAPersonnelMountItem } from './battleArmorCapabilities';
 import {
   battleArmorArmManipulators,
   parseBattleArmorManipulator,
 } from './manipulators';
+import {
+  battleArmorMountLocLocation,
+  battleArmorMountLocToken,
+  parseBattleArmorEquipmentLine,
+} from './sourceEquipment';
 
 export interface BattleArmorArmorSyncPatch {
   readonly armorType: number;
@@ -211,6 +217,58 @@ export function stripBattleArmorMountQualifiers(
     kept.push(token);
   }
   return kept.join(':');
+}
+
+export interface BattleArmorContractMountPlacement {
+  readonly equipmentId: string;
+  readonly name: string;
+  readonly location: BattleArmorLocation;
+  readonly isAPMount: boolean;
+}
+
+/**
+ * Place one fresh library mount in the editor. Catalog rows already carry the
+ * suit location and AP flag as fields; a raw-BLK import keeps them as line
+ * tokens while its block puts the mount in the squad, point or a trooper.
+ * As `BLKBattleArmorFile.java:197-236` reads the line, the first location token
+ * sets the suit location and every copy of it leaves the line, and `:APM`
+ * marks the weapon AP-mounted unless the item is itself an AP mount or armored
+ * glove (`BLKBattleArmorFile.java:278-289`). `:DWP`, `:SSWM`, `:Shots<n>#`,
+ * `:SIZE:` and anything else stay on the line. Slotless lines are loaded
+ * without a suit location (`BLKFile.java:425-475`) and are left as they are.
+ */
+export function placeBattleArmorContractMount(mount: {
+  readonly equipmentId: string;
+  readonly name: string;
+  readonly location: BattleArmorLocation;
+  readonly unitLocation?: string;
+  readonly isAPMMounted?: boolean;
+}): BattleArmorContractMountPlacement {
+  const fields: BattleArmorContractMountPlacement = {
+    equipmentId: mount.equipmentId,
+    name: mount.name,
+    location: mount.location,
+    isAPMount: mount.isAPMMounted ?? false,
+  };
+  if (mount.unitLocation?.trim().toUpperCase() === 'NONE') return fields;
+  const parsed = parseBattleArmorEquipmentLine(mount.equipmentId, 0);
+  const suitLocation =
+    mount.location === BattleArmorLocation.SQUAD
+      ? battleArmorMountLocLocation(parsed.mountLoc)
+      : undefined;
+  const apm = parsed.apmMounted && !isBAPersonnelMountItem(parsed.equipName);
+  const token = suitLocation ? battleArmorMountLocToken(parsed.mountLoc) : '';
+  const move = (line: string) => {
+    let moved = token ? line.replaceAll(token, '') : line;
+    if (apm) moved = moved.replaceAll(':APM', '');
+    return moved;
+  };
+  return {
+    equipmentId: move(mount.equipmentId),
+    name: move(mount.name),
+    location: suitLocation ?? mount.location,
+    isAPMount: fields.isAPMount || apm,
+  };
 }
 
 function resolveManipulatorMountType(

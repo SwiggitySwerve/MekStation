@@ -4,7 +4,7 @@
  * opposite flank from the stock laser. Never relabel that armature.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { Box3, Vector3 } from 'three';
+import { Box3, Plane, Vector3 } from 'three';
 
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
@@ -486,14 +486,106 @@ function seatOnPlate(
   return heelSupported(shifted) ? shifted : seat;
 }
 
+/** How far the cover reaches past the trimmed cap on every side, so that its
+ * beveled edge falls beside the cap, and the clearance of its face in front
+ * of the cap's highest corner. Both in seat units. */
+const CAP_OVERHANG = 0.06;
+const CAP_LIFT = 0.01;
+
+/** The cap leans with the chest plate, but the seat faces straight ahead.
+ * Return how far the cap's highest corner stands in front of its center.
+ * Read the corners of the flat face itself: a point sampled near its edge
+ * can already miss it and land on the lower armor around it. The face must
+ * match the measured size within 2%, tighter than the barrel pairing between
+ * detail levels, and lean less than about 3 degrees. */
+function capRise(
+  surfaces: IStripResult['surfaces'],
+  [x, y, z]: readonly [number, number, number],
+  { width, height }: { readonly width: number; readonly height: number },
+): number | undefined {
+  const { points, mesh } = wellGraph(stripMesh(surfaces, G.Upper));
+  const { shell, triangle, depth } = frontFace(mesh, undefined, x, z, 1);
+  if (shell === undefined || triangle === undefined) return;
+  if (Math.abs(depth - y) > 1e-3) return;
+  const face = [0, 1, 2].map((k) => points[mesh.indices[3 * triangle + k]]);
+  const plane = new Plane().setFromCoplanarPoints(face[0], face[1], face[2]);
+  const cap = new Box3();
+  for (const [i, v] of mesh.indices.entries()) {
+    const p = points[v];
+    if (
+      mesh.shellByTriangle[Math.floor(i / 3)] === shell &&
+      Math.abs(p.x - x) <= 0.51 * width &&
+      Math.abs(p.z - z) <= 0.51 * height &&
+      Math.abs(plane.distanceToPoint(p)) < 1e-3
+    )
+      cap.expandByPoint(p);
+  }
+  const size = cap.getSize(new Vector3());
+  const rise = cap.max.y - y;
+  if (size.x < 0.98 * width || size.z < 0.98 * height || rise > 0.03 * height)
+    return;
+  return rise;
+}
+
+/** Every Clint body loses its centre-torso laser housing, and the CLNT-6S
+ * carries no centre-torso weapon. Close the trimmed cap with a flush armour
+ * cover whenever that seat is empty. On a recognised chest seat, a cap that
+ * cannot be measured or a cover that would cross a torso seam is an error:
+ * skipping it would leave the bare cap showing on a body that still counts
+ * as clear. A covered seat is no longer moved by the socket contact retry. */
+function coverChestCap(
+  seat: ISeatHardpoint,
+  size: NonNullable<IStripResult['estimatedLeftLaserSize']>,
+  { surfaces, cuts }: IChestPlate,
+): ISeatHardpoint {
+  const { origin, forward, up, scale } = seat.anchor.rest;
+  if (
+    seat.location !== L.CENTER_TORSO ||
+    seat.section !== S.CENTER_TORSO ||
+    seat.facing !== HardpointFacing.FRONT ||
+    seat.group !== G.Upper ||
+    !seat.barrelFit?.estimated ||
+    seat.podFace ||
+    seat.emptyCover ||
+    seat.saddle ||
+    seat.weaponLayouts ||
+    forward[1] !== 1 ||
+    up[2] !== 1
+  )
+    return seat;
+  const width = size.width / scale + 2 * CAP_OVERHANG,
+    height = size.height / scale + 2 * CAP_OVERHANG;
+  const rise = capRise(surfaces, seatContact(seat), size);
+  const left = edge(cuts, S.LEFT_TORSO, -1),
+    right = edge(cuts, S.RIGHT_TORSO, 1);
+  if (
+    rise === undefined ||
+    left === undefined ||
+    right === undefined ||
+    origin[0] - (width * scale) / 2 <= left ||
+    origin[0] + (width * scale) / 2 >= right
+  )
+    throw Error('Clint chest cover does not fit the trimmed cap: ' + seat.id);
+  return {
+    ...seat,
+    emptyCover: {
+      width,
+      height,
+      depth: HEEL_INSET + rise / scale + CAP_LIFT,
+      material: M.Armor,
+    },
+  };
+}
+
 /** Estimate the left laser's size from its center-torso twin. Keep its own
  * aim and section. Mirroring the right port would cross the torso seam. */
 export function fitClintLaser(
-  seats: readonly ISeatHardpoint[],
+  original: readonly ISeatHardpoint[],
   size: IStripResult['estimatedLeftLaserSize'],
   plate: IChestPlate,
 ): readonly ISeatHardpoint[] {
-  if (!size) return seats;
+  if (!size) return original;
+  const seats = original.map((s) => coverChestCap(s, size, plate));
   const left = seats.filter(
     (s) => s.location === L.LEFT_TORSO && s.facing === HardpointFacing.FRONT,
   );

@@ -164,7 +164,12 @@ export function validateSeatGeometry(
       !validBarrelOpening(fit, fit.width) ||
       hp.podFace !== undefined ||
       hp.saddle !== undefined ||
-      hp.emptyCover !== undefined
+      // Only an estimated envelope may carry a plain cover, drawn while the
+      // seat is empty. On a measured bore it would change gun assignment.
+      (hp.emptyCover !== undefined &&
+        (fit.estimated !== true ||
+          !isRecord(hp.emptyCover) ||
+          hp.emptyCover.retainDoor !== undefined))
     ) {
       errors.push(
         `${where}: barrelFit needs positive finite dimensions and a dedicated seat`,

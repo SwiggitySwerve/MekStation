@@ -5,6 +5,7 @@
  * Provides CRUD operations, version management, and canonical unit protection.
  *
  * @spec openspec/specs/unit-services/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 
 import {
@@ -51,6 +52,8 @@ export interface ISaveResult {
   readonly suggestedName?: ICloneNameSuggestion;
   readonly validationErrors?: readonly string[];
   readonly warnings?: readonly string[];
+  /** Import only: construction diagnostics saved with the imported unit. */
+  readonly constructionWarnings?: readonly string[];
   /** Set when a `baseVersion` save was refused because the unit moved on. */
   readonly conflict?: { readonly currentVersion: number };
 }
@@ -151,6 +154,11 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
 
     const data = parseCustomUnitDetailsResponse(await response.json());
+    if (data.id !== id) {
+      throw new Error(
+        'The library returned a different saved design. Reload the page and try again.',
+      );
+    }
 
     // Convert API response to IFullUnit format
     return {

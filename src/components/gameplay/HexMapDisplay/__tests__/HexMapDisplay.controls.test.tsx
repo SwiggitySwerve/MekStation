@@ -172,17 +172,18 @@ describe('Map camera toolbar', () => {
     expect(layers).toHaveClass('lg:grid-cols-2');
   });
 
-  it('forces phone button padding past the unlayered global button rule', () => {
+  it('keeps phone padding at 8px per side even when the root font doubles', () => {
     // src/styles/globals.css gives every <button> an unlayered 0.5rem 1rem
     // padding, which beats a layered `px-2` utility: each 44px icon grew to
     // 52px and pushed Reset off a 320px screen. Only the important phone
-    // utility wins; desktop keeps its existing padding. Geometry itself is
-    // proven in the browser (e2e/combat-turn-rail-regression.spec.ts).
+    // utility wins. Relative padding also doubles at 200% text, so Firefox
+    // overflows the 44px face by 4px with the 20px View icon centered.
+    // The browser checks this geometry in e2e/guided-battle.spec.ts.
     for (const tone of ['idle', 'layer-active', 'view-active'] as const) {
       const classes = controlButtonClass(tone).split(/\s+/);
       expect(classes).toEqual(
         expect.arrayContaining([
-          'max-lg:px-2!',
+          'max-lg:px-[8px]!',
           'min-h-[44px]',
           'min-w-[44px]',
           'text-xs',
@@ -197,7 +198,7 @@ describe('Map camera toolbar', () => {
     );
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
-      expect(button.className.split(/\s+/)).toContain('max-lg:px-2!');
+      expect(button.className.split(/\s+/)).toContain('max-lg:px-[8px]!');
     }
   });
 

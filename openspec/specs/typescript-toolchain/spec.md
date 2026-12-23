@@ -18,11 +18,13 @@ Every type-check gate SHALL run a TypeScript compiler whose major version is 7:
 
 A root gate SHALL invoke the TypeScript 7 entry point by explicit path, or through the root `typecheck` script. It SHALL NOT invoke a bare `tsc`, `npx tsc`, or `node_modules/typescript/bin/tsc`, because in the root package those resolve to the TypeScript 6 compatibility package.
 
+The root `typecheck` script SHALL run `tsrs`, pinned to one exact version, in its default mode. It SHALL NOT use `--fast`, which does not promise the same errors as Microsoft's compiler for every program. Microsoft's TypeScript 7 SHALL stay installed as `typescript7`, at the TypeScript version `tsrs` reports, and an advisory CI check SHALL compare the two compilers' diagnostics.
+
 A repository test SHALL fail when any of these gates resolves a compiler whose major version is not 7.
 
 #### Scenario: Root type check resolves TypeScript 7
 
-- **GIVEN** the root package installs the TypeScript 6 compatibility package under the `typescript` name and TypeScript 7 under a separate alias
+- **GIVEN** the root package installs the TypeScript 6 compatibility package under the `typescript` name and TypeScript 7 as `tsrs`
 - **WHEN** `npm run typecheck` runs
 - **THEN** the compiler that executes SHALL report a 7.x version
 - **AND** the pull-request `Type Check` job and the pre-commit type check SHALL run that same script.
@@ -32,6 +34,12 @@ A repository test SHALL fail when any of these gates resolves a compiler whose m
 - **GIVEN** a change points a root type-check gate at bare `tsc`, `npx tsc`, or `node_modules/typescript/bin/tsc`
 - **WHEN** the repository test suite runs
 - **THEN** the toolchain guard test SHALL fail and name the offending gate.
+
+#### Scenario: The two TypeScript 7 compilers disagree
+
+- **GIVEN** `tsrs` and Microsoft's compiler report different diagnostics for the same project
+- **WHEN** the advisory comparison runs on main or in the nightly build
+- **THEN** its summary SHALL report `MISMATCH` and list each differing diagnostic.
 
 ### Requirement: Compiler API consumers are isolated on the TypeScript 6 compatibility package
 

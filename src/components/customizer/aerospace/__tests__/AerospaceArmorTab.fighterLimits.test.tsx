@@ -243,13 +243,14 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
   });
 
   it('validates canonical fighter armor totals without false per-arc rejections and preserves FixedWingSupport', () => {
-    // Canonical 65 t Shilone ASF: Nose 58, LW 45, RW 45, Aft 36 (184 <= 520)
+    // mm-data 50f7efef Shilone SL-17.blk:91-96. At 65 t the total
+    // is 184 of 520 (MegaMek 48fcb2f64 TestAero.java:187-197).
     expect(
       validateArcArmor(
         {
-          [AerospaceArc.NOSE]: 58,
-          [AerospaceArc.LEFT_WING]: 45,
-          [AerospaceArc.RIGHT_WING]: 45,
+          [AerospaceArc.NOSE]: 60,
+          [AerospaceArc.LEFT_WING]: 44,
+          [AerospaceArc.RIGHT_WING]: 44,
           [AerospaceArc.AFT]: 36,
         },
         65,

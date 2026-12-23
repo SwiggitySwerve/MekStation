@@ -2,6 +2,7 @@
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -13,6 +14,7 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { dervishHipArmour } from '../gallery/dervishHipArmour';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
@@ -57,8 +59,15 @@ itWithModels(
     const pick = selectGalleryPrint(job, recipes, rosters, directory);
     const loadout = rosters.get('dervish-dv-6m')!.loadout;
     for (const level of LEVELS) {
-      const { table, stockPlacements } = record.levels[level];
-      const bodySurfaces = pick[level].strip.surfaces;
+      const { table, stockPlacements, surfaceHash } = record.levels[level];
+      // The body that ships: the strip with the hip armour on the legs.
+      const bodySurfaces = dervishHipArmour(
+        record.modelId,
+        level,
+        pick[level].strip.surfaces,
+        table.sectionCuts!,
+      );
+      expect(surfaceDigest(bodySurfaces)).toBe(surfaceHash);
       const intact = meshTree(bodySurfaces);
       const cuts = new Map<S, ReturnType<typeof meshTree>>();
       const cut = (section: S) => {

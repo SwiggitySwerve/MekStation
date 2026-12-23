@@ -28,6 +28,19 @@ ammo BV 0.48 and speed factor 0.77: offensive BV 26.5496 per trooper. Defense is
 28.2. The existing squad factors yield rounded totals 285, 383 and 493 for sizes
 4, 5 and 6. The source's unimplemented HarJel note creates no additional BV rule.
 
+## BLK equipment blocks
+
+`battleArmorEquipmentBlock` in `sourceEquipment.ts` identifies shared Squad
+or Point equipment, a numbered trooper and slotless gear. The BLK writers,
+critical slot adapter and download comparison use that same interpretation.
+The legacy text writer preserves the digits as typed. The validated writer
+and download comparison use the trooper number. Native weapon BV and fallback
+mass retain their own stricter input requirements.
+
+MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `BLKFile.java:1039-1059`
+and `BattleArmor.java:274-276`. See the
+[download checks](../../../../openspec/changes/complete-designer-journey/specs/unit-services/spec.md).
+
 ## Native weapon diagnostics
 
 `classifyBAWeaponMount` in `battleArmorMounts.ts` is the one owner of BA weapon

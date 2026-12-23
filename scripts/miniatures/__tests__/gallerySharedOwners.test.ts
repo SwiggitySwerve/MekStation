@@ -32,7 +32,12 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { GalleryTable } from '../gallery/refine';
 
-import { bipedLegs, solePelvis } from '../gallery/bipedLegCuts';
+import {
+  bipedLegs,
+  hingedThighPlane,
+  hipCrowns,
+  solePelvis,
+} from '../gallery/bipedLegCuts';
 import { assembleOwnPrint, ownPrintTreatment } from '../gallery/ownPrint';
 import { soleLowerShell } from '../gallery/soleShell';
 import {
@@ -40,6 +45,7 @@ import {
   fitsCarrier,
   isSurfaceHash,
 } from '../gallery/stockHash';
+import { stripMesh } from '../gallery/stripMesh';
 import { tableSized } from '../gallery/tableSized';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { readRecipes } from '../recipes';
@@ -113,6 +119,35 @@ describe('biped leg chains', () => {
   ];
   const changed = (index: number, change: Partial<ISectionCut>) =>
     cuts.map((c, i) => (i === index ? { ...c, ...change } : c));
+
+  it('hinges each thigh plane outward on its wall at the waist', () => {
+    const tilt = Math.SQRT1_2;
+    expect(hingedThighPlane(false, -3, 10)).toEqual({
+      point: [-3, 0, 10],
+      normal: [-tilt, 0, -tilt],
+    });
+    expect(hingedThighPlane(true, 4, 10)).toEqual({
+      point: [4, 0, 10],
+      normal: [tilt, 0, -tilt],
+    });
+  });
+
+  it('finds only the crowns on the waist wholly outside a wall', () => {
+    const upper = stripMesh(
+      [
+        box(G.Upper, [-9, -1, 10], [-6, 1, 11]),
+        box(G.Upper, [-4, -1, 10], [-1, 1, 11]),
+        box(G.Upper, [-9, 2, 12], [-6, 3, 13]),
+        box(G.Upper, [6, -1, 10], [9, 1, 11]),
+      ],
+      G.Upper,
+    );
+    const at = (right: boolean, wall: number) =>
+      hipCrowns(upper, right, wall, 10).map((s) => [...s.lo]);
+    expect(at(false, -3)).toEqual([[-9, -1, 10]]);
+    expect(at(true, 3)).toEqual([[6, -1, 10]]);
+    expect(at(true, 7)).toEqual([]);
+  });
 
   it('returns both chains, left first, with the waist, floor and center', () => {
     const found = bipedLegs(surfaces, cuts)!;

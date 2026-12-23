@@ -274,10 +274,13 @@ export function ValidationGroupHeading({
   );
 }
 
-export interface FixDestination {
-  tabId: CustomizerTabId;
-  onSelect: () => void;
-}
+/**
+ * Where a correction goes: a shared customizer tab (labelled from the route
+ * table), or a family editor control, which names its own tab and field.
+ */
+export type FixDestination =
+  | { tabId: CustomizerTabId; label?: undefined; onSelect: () => void }
+  | { tabId: string; label: string; onSelect: () => void };
 
 /**
  * Quiet 44px text button (label and arrow, no fill or outline until hover or
@@ -301,7 +304,9 @@ function FixButton({
     >
       <span className="min-w-0">
         <span className="sr-only">Go to </span>
-        {getTabLabel(destination.tabId)}
+        {destination.label === undefined
+          ? getTabLabel(destination.tabId)
+          : destination.label}
       </span>
       <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
     </button>

@@ -95,6 +95,11 @@ export interface HexMapDisplayProps {
   waypoints?: WaypointLayerProps;
   /** SVG drawn in the map group above units, effects and heading plates. */
   foregroundSvgChildren?: ReactNode;
+  /**
+   * Opt-in: foregroundSvgChildren read the drawn name plates, models and HUD
+   * controls (TabletopFootprintsContext) outside shooting too.
+   */
+  foregroundFootprints?: boolean;
   overlayChildren?: ReactNode;
   /**
    * Replaces the SVG board on screen (the opt-in 3D view). The SVG stays

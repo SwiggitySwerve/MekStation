@@ -65,8 +65,6 @@ const CODE = [
   /^(next|jest|tailwind|postcss)\.config\.[^/]+$/,
   /^jest\.setup\.[^/]+$/,
   /^\.babelrc[^/]*$/,
-  // The lockfile-pinned tsrs (Simulation Checks' side-check and its contract test).
-  /^tools\/tsrs\//,
 ];
 
 // A change here can alter what every check does, so it turns every gate on.

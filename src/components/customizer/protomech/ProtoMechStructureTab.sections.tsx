@@ -103,6 +103,7 @@ export function ProtoMechTonnageField({
       </label>
       <select
         id={id}
+        data-build-field="proto-tonnage"
         value={controls.tonnage}
         onChange={controls.handleTonnageChange}
         disabled={readOnly}

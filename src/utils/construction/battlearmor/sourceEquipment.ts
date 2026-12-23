@@ -7,8 +7,84 @@
  * - `MekFileParser.java:670-699`, `Entity.java:5400-5459`, `Mounted.java:1323-1333`
  */
 
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
+
+/**
+ * BLKFile.java:1039-1059 and BattleArmor.java:274-276 distinguish the shared
+ * squad/point block, slotless gear and each numbered trooper. Only the legacy
+ * text writer preserves the original digits. Squad size is checked by callers.
+ * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
+ */
+export function battleArmorEquipmentBlock(unitLocation?: string):
+  | { readonly kind: 'squad' | 'slotless' }
+  | {
+      readonly kind: 'trooper';
+      readonly index: number;
+      readonly digits: string;
+    }
+  | undefined {
+  const name = unitLocation?.trim().toLowerCase();
+  if (name === undefined || name === 'squad' || name === 'point')
+    return { kind: 'squad' };
+  if (name === 'none') return { kind: 'slotless' };
+  const digits = /^trooper\s+(\d+)$/.exec(name)?.[1];
+  return digits === undefined
+    ? undefined
+    : { kind: 'trooper', index: Number.parseInt(digits, 10), digits };
+}
+
 /** Java `BattleArmor.MOUNT_LOC_*` constants (`BattleArmor.java:64-68`). */
 export type BAMountLoc = 'NONE' | 'BODY' | 'LA' | 'RA' | 'TU';
+
+/**
+ * The one owner of the four suit-mount line tokens (`:Body`, `:LA`, `:RA`,
+ * `:TU`) and the editor location each sets, in the order
+ * `BLKBattleArmorFile.java:215-227` reads them; `BLKFile.java:1511-1522` writes
+ * the same tokens. The squad and leg editor locations have no token.
+ *
+ * Out of scope: the entity location (`unitLocation`: `Squad`, `Point` or
+ * `Trooper N`) is the equipment block a line sits in, not a line token
+ * (`BLKFile.java:1039-1059`), and the `:DWP`, `:SSWM`, `:APM`, `:Shots<n>#`
+ * and `:SIZE:` qualifiers belong to `parseBattleArmorEquipmentLine`.
+ */
+const BA_SUIT_MOUNTS: Readonly<
+  Record<
+    Exclude<BAMountLoc, 'NONE'>,
+    { readonly token: string; readonly location: BattleArmorLocation }
+  >
+> = {
+  BODY: { token: ':Body', location: BattleArmorLocation.BODY },
+  LA: { token: ':LA', location: BattleArmorLocation.LEFT_ARM },
+  RA: { token: ':RA', location: BattleArmorLocation.RIGHT_ARM },
+  TU: { token: ':TU', location: BattleArmorLocation.TURRET },
+};
+const BA_SUIT_MOUNT_ENTRIES = Object.entries(BA_SUIT_MOUNTS) as [
+  Exclude<BAMountLoc, 'NONE'>,
+  (typeof BA_SUIT_MOUNTS)[Exclude<BAMountLoc, 'NONE'>],
+][];
+
+/** The BLK line token of a suit mount; none for `MOUNT_LOC_NONE`. */
+export function battleArmorMountLocToken(mountLoc: BAMountLoc): string {
+  return mountLoc === 'NONE' ? '' : BA_SUIT_MOUNTS[mountLoc].token;
+}
+
+/** The editor location of a suit mount; undefined for `MOUNT_LOC_NONE`. */
+export function battleArmorMountLocLocation(
+  mountLoc: BAMountLoc,
+): BattleArmorLocation | undefined {
+  return mountLoc === 'NONE' ? undefined : BA_SUIT_MOUNTS[mountLoc].location;
+}
+
+/** The suit mount of an editor location; `NONE` for squad, legs or none. */
+export function battleArmorLocationMountLoc(
+  location: BattleArmorLocation | undefined,
+): BAMountLoc {
+  return (
+    BA_SUIT_MOUNT_ENTRIES.find(
+      ([, mount]) => mount.location === location,
+    )?.[0] ?? 'NONE'
+  );
+}
 
 export type BAMountKind = 'weapon' | 'misc' | 'ammo';
 
@@ -60,18 +136,11 @@ export function parseBattleArmorEquipmentLine(
 ): ParsedBAMountLine {
   let line = rawLine;
   let mountLoc: BAMountLoc = 'NONE';
-  if (line.includes(':Body')) {
-    mountLoc = 'BODY';
-    line = line.replaceAll(':Body', '');
-  } else if (line.includes(':LA')) {
-    mountLoc = 'LA';
-    line = line.replaceAll(':LA', '');
-  } else if (line.includes(':RA')) {
-    mountLoc = 'RA';
-    line = line.replaceAll(':RA', '');
-  } else if (line.includes(':TU')) {
-    mountLoc = 'TU';
-    line = line.replaceAll(':TU', '');
+  for (const [loc, { token }] of BA_SUIT_MOUNT_ENTRIES) {
+    if (!line.includes(token)) continue;
+    mountLoc = loc;
+    line = line.replaceAll(token, '');
+    break;
   }
 
   const dwpMounted = line.includes(':DWP');

@@ -8,6 +8,7 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
+  isSideTorso,
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -64,9 +65,7 @@ export function ostscoutCuts(
   )
     return cuts;
 
-  const walls = cuts.filter(
-    (c) => c.section === S.LEFT_TORSO || c.section === S.RIGHT_TORSO,
-  );
+  const walls = cuts.filter((c) => isSideTorso(c.section));
   if (walls.length !== 2 || walls[0].section === walls[1].section) return cuts;
   const adjusted = new Map<ISectionCut, ISectionCut>();
   const check = createSectionGeometryCheck(body);

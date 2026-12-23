@@ -376,6 +376,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 moving={movementAnimationsByUnit}
                 targetUnitId={props.targetUnitId}
                 movementLookup={reachPrices}
+                publishFootprints={props.foregroundFootprints}
               >
                 {destination && (
                   <WaypointMarker

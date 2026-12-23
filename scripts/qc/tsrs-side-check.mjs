@@ -1,15 +1,11 @@
 #!/usr/bin/env node
-// Advisory Linux comparison only. The required TS7 gate remains authoritative.
+// Advisory comparison: tsrs, the required typecheck gate, against Microsoft's TS7.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
-export const TSRS_VERSION = '0.18.0-ts7.1.0-dev.20260929';
-export const TSRS_SHA256 =
-  'd0bd720c20e9900764811bb0f36e46d2d56916d3048e768053919d40db02a194';
 export const PROJECTS = [
   ['root', ['--noEmit', '--skipLibCheck']],
   ['scripts', ['-p', 'scripts/tsconfig.json', '--noEmit']],
@@ -20,7 +16,6 @@ const RUN_TIMEOUT_MS = 3 * 60 * 1000;
 
 export function classifyExit(status) {
   if (status === 0) return 'clean';
-  // TS7 7.0.x regressed to 1 for --noEmit errors; 7.1/tsrs restore tsc's 2.
   if (status === 1 || status === 2) return 'diagnostics';
   return 'error';
 }
@@ -146,14 +141,12 @@ export function fenced(text, limit = BLOCK_LIMIT) {
 
 export function runSideCheck({
   cwd = process.cwd(),
-  prefix,
   summary = process.env.GITHUB_STEP_SUMMARY,
 }) {
   const report = [
     '## tsrs Side-Check (advisory)',
     '',
-    'Extra, non-required check. TS7 remains the required gate. Times are cold wall seconds, not a benchmark.',
-    `tsrs: ${TSRS_VERSION}; native SHA256: ${TSRS_SHA256}.`,
+    "Extra, non-required check: the tsrs typecheck gate against Microsoft's compiler (TS7). Times are cold wall seconds, not a benchmark.",
     '',
   ];
   const fullReport = [...report];
@@ -167,41 +160,21 @@ export function runSideCheck({
   };
   let failed = false;
   try {
-    if (!prefix)
+    const readJson = (file) =>
+      JSON.parse(fs.readFileSync(path.join(cwd, file), 'utf8'));
+    const pin = readJson('package.json').devDependencies.tsrs;
+    const installed = readJson('node_modules/tsrs/package.json').version;
+    if (installed !== pin)
       throw new Error(
-        'Pass the isolated tsrs installation prefix as the first argument.',
+        `tsrs ${installed} is installed but package.json pins ${pin}`,
       );
-    const binary = path.join(prefix, 'node_modules/@tsrs/linux-x64-gnu/tsrs');
-    const manifest = JSON.parse(
-      fs.readFileSync(
-        path.join(prefix, 'node_modules/tsrs/package.json'),
-        'utf8',
-      ),
-    );
-    const nativeManifest = JSON.parse(
-      fs.readFileSync(
-        path.join(prefix, 'node_modules/@tsrs/linux-x64-gnu/package.json'),
-        'utf8',
-      ),
-    );
-    const hash = createHash('sha256')
-      .update(fs.readFileSync(binary))
-      .digest('hex');
-    if (
-      manifest.version !== TSRS_VERSION ||
-      nativeManifest.version !== TSRS_VERSION ||
-      hash !== TSRS_SHA256
-    ) {
-      throw new Error(
-        `tsrs integrity mismatch: version=${manifest.version}, nativeVersion=${nativeManifest.version}, sha256=${hash}`,
-      );
-    }
-    add('Native binary integrity: MATCH (checked before execution).', '');
+    const microsoft = readJson('node_modules/typescript7/package.json').version;
+    add(`tsrs: ${installed}; Microsoft TypeScript: ${microsoft}.`, '');
     for (const [project, args] of PROJECTS) {
       const runs = [];
-      for (const [name, command, launcher, extra] of [
-        ['TS7', process.execPath, ['node_modules/typescript7/bin/tsc'], []],
-        ['tsrs', binary, [], ['--checkerAssignment', 'go', '--noLazyMembers']],
+      for (const [name, launcher] of [
+        ['TS7', 'node_modules/typescript7/bin/tsc'],
+        ['tsrs', 'node_modules/tsrs/bin/tsrs'],
       ]) {
         const buildInfo = path.join(cwd, 'tsconfig.tsbuildinfo');
         if (project === 'root') fs.rmSync(buildInfo, { force: true });
@@ -209,8 +182,8 @@ export function runSideCheck({
         let result;
         try {
           result = spawnSync(
-            command,
-            [...launcher, ...args, '--pretty', 'false', ...extra],
+            process.execPath,
+            [launcher, ...args, '--pretty', 'false'],
             {
               cwd,
               encoding: 'utf8',
@@ -257,5 +230,5 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  process.exitCode = runSideCheck({ prefix: process.argv[2] });
+  process.exitCode = runSideCheck({});
 }

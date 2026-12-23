@@ -44,18 +44,12 @@ interface IHeadCase {
   readonly head: ISectionCutBounds;
   /** The stump: height of its face at depth 0 and its rise towards the back. */
   readonly stump: { readonly height: number; readonly rise: number };
-  /** Losses whose own cuts are closed, so that any fault is the head's. */
-  readonly losses: readonly ILoss[];
 }
 
-type ILoss = readonly [string, readonly S[]];
-
-const HEAD_OR_ARMS: readonly ILoss[] = [
+/** What is lost together with the head. */
+const LOSSES: readonly (readonly [string, readonly S[]])[] = [
   ['the head alone', []],
   ['both arms', [S.LEFT_UPPER_ARM, S.RIGHT_UPPER_ARM]],
-];
-const ALL_LOSSES: readonly ILoss[] = [
-  ...HEAD_OR_ARMS,
   ['the left torso', [S.LEFT_TORSO]],
   ['the right torso', [S.RIGHT_TORSO]],
   ['both side torsos', [S.LEFT_TORSO, S.RIGHT_TORSO]],
@@ -66,21 +60,18 @@ const CASES: readonly IHeadCase[] = [
     id: 'panther-alley-cat-1',
     head: { lo: [-3.75, -6.5, 39], hi: [3.75, 7, 50] },
     stump: { height: 42.6, rise: 0.31 },
-    losses: ALL_LOSSES,
   },
   {
     // The face ends on a ledge over the CT chin housings (top z 26.8), so
-    // look above that ledge. A side-torso loss leaves an open wall and loose
-    // laser housings of its own here, with the head still on.
+    // look above that ledge.
     id: 'catapult-cplt-c1',
     head: { lo: [-4.4, 6.9, 27], hi: [4.4, 21.5, 51] },
     stump: { height: 48, rise: 1.235 },
-    losses: HEAD_OR_ARMS,
   },
 ];
 
 describeWithModels('head loss on the released prepared bodies', () => {
-  describe.each(CASES)('$id', ({ id, head, stump, losses }) => {
+  describe.each(CASES)('$id', ({ id, head, stump }) => {
     const table = PREPARED_HARDPOINTS.table(id)!;
     const cuts = table.sectionCuts!;
     const headCut = cuts.find((c) => c.section === S.HEAD)!;
@@ -127,15 +118,11 @@ describeWithModels('head loss on the released prepared bodies', () => {
         open ? [`the head alone: ${open} open seams`] : [],
       );
 
-      const stump: string[] = [];
-      if (!visorTriangles(body, head)) stump.push('intact: no visor to lose');
+      const intact: string[] = [];
+      if (!visorTriangles(body, head)) intact.push('intact: no visor to lose');
       if (!(heightOver(body, G.Upper, head, ceiling) > 1))
-        stump.push('intact: no helmet over the stump');
-      const visor = visorTriangles(headless, head);
-      const over = heightOver(headless, G.Upper, head, ceiling);
-      if (visor || over > 0.05)
-        stump.push(`the head alone: visor ${visor}, over ${over.toFixed(2)}`);
-      found.set('stump', stump);
+        intact.push('intact: no helmet over the stump');
+      found.set('intact', intact);
 
       found.set(
         'taken',
@@ -149,9 +136,17 @@ describeWithModels('head loss on the released prepared bodies', () => {
 
       // Another loss can leave a hole or a loose piece of its own, so compare
       // each with the same losses and the head still on.
-      for (const [loss, roots] of losses) {
+      for (const [loss, roots] of LOSSES) {
         const before = lose(body, roots);
         const after = roots.length ? lose(body, [S.HEAD, ...roots]) : headless;
+        const visor = visorTriangles(after, head);
+        const over = heightOver(after, G.Upper, head, ceiling);
+        found.set(
+          `stump with ${loss}`,
+          visor || over > 0.05
+            ? [`${loss}: visor ${visor}, over ${over.toFixed(2)}`]
+            : [],
+        );
         const gaps = newGaps(before, after, G.Upper).length;
         found.set(
           `gaps with ${loss}`,
@@ -211,13 +206,20 @@ describeWithModels('head loss on the released prepared bodies', () => {
       expect(judged.get('open seams')).toEqual(clean);
     });
 
-    it.each(losses)('opens no gap on any model with %s lost', (loss) => {
+    it.each(LOSSES)('opens no gap on any model with %s lost', (loss) => {
       expect(judged.get(`gaps with ${loss}`)).toEqual(clean);
     });
 
-    it('leaves no visor and no helmet over the stump on any model', () => {
-      expect(judged.get('stump')).toEqual(clean);
+    it('has a visor and a helmet to lose on every model', () => {
+      expect(judged.get('intact')).toEqual(clean);
     });
+
+    it.each(LOSSES)(
+      'leaves no visor and no helmet over the stump on any model with %s lost',
+      (loss) => {
+        expect(judged.get(`stump with ${loss}`)).toEqual(clean);
+      },
+    );
 
     it('takes no more than the head from any model', () => {
       // The cut cannot reach past its box, and inside the box the kept hull
@@ -243,7 +245,7 @@ describeWithModels('head loss on the released prepared bodies', () => {
       ).toBeGreaterThan(0);
     });
 
-    it.each(losses)(
+    it.each(LOSSES)(
       'leaves no loose piece on any model with %s lost',
       (loss) => {
         expect(judged.get(`loose pieces with ${loss}`)).toEqual(clean);

@@ -7,11 +7,16 @@ import {
   BattleArmorWeightClass,
   type IBattleArmor,
   type IBattleArmorCapabilities,
+  ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { isMagneticClamp, nativeParts } from './battleArmorMounts';
-import { selectedGrips } from './manipulators';
+import {
+  battleArmorArmManipulators,
+  manipulatorTypeToInternalName,
+  selectedGrips,
+} from './manipulators';
 
 // MegaMek 48fcb2f64, Infantry.java:138-141, InfantryAttack.java:52,61.
 // The weapon used while swarming is separate from the start and stop actions.
@@ -28,6 +33,18 @@ export function hasBAPersonnelMount(
   armoredGlove: boolean,
 ): boolean {
   return catalogId === 'baapmount' || armoredGlove;
+}
+
+/** Whether a mounted item, named as a BLK line names it, carries `F_AP_MOUNT`. */
+export function isBAPersonnelMountItem(equipName: string): boolean {
+  const name = equipName.trim();
+  const armoredGlove =
+    battleArmorArmManipulators([{ equipmentId: `${name}:LA` }]).leftArm ===
+    manipulatorTypeToInternalName(ManipulatorType.ARMORED_GLOVE);
+  return hasBAPersonnelMount(
+    getEquipmentEntry(name)?.id ?? name.toLowerCase(),
+    armoredGlove,
+  );
 }
 
 /**

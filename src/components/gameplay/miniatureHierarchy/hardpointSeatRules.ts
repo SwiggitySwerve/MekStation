@@ -21,7 +21,12 @@ import {
   type ISectionCut,
   HEEL_INSET,
 } from './hardpointTypes';
-import { SectionId, sectionParent, sectionSubtree } from './sectionHierarchy';
+import {
+  isSideTorso,
+  SectionId,
+  sectionParent,
+  sectionSubtree,
+} from './sectionHierarchy';
 
 /** Configurations with a physical section tree for gallery preparation. */
 export function isGalleryConfiguration(
@@ -95,9 +100,7 @@ export function isFrontPanel(
     (hp.role ?? SeatRole.PRIMARY) === SeatRole.PRIMARY &&
     hp.group === MechPartGroup.Upper &&
     hp.facing === HardpointFacing.FRONT &&
-    (hp.section === SectionId.LEFT_TORSO ||
-      hp.section === SectionId.RIGHT_TORSO ||
-      isArmPod(hp, podCuts)) &&
+    (isSideTorso(hp.section) || isArmPod(hp, podCuts)) &&
     hp.allowed === undefined &&
     hp.barrelFit === undefined &&
     hp.saddle === undefined

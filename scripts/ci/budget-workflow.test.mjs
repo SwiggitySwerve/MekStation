@@ -697,9 +697,8 @@ function assertAdvisoryReports(jobs) {
       'Prepare source-head graphs and prove advisory reporting read-only',
       'node scripts/ci/budget-github.mjs',
     ],
-    ['Install isolated pinned tsrs (advisory)', 'npm ci --prefix tools/tsrs'],
     [
-      'Compare TS7 and verified tsrs diagnostics (advisory)',
+      'Compare Microsoft TypeScript and tsrs diagnostics (advisory)',
       'node scripts/qc/tsrs-side-check.mjs',
     ],
   ];
@@ -723,7 +722,7 @@ function assertAdvisoryReports(jobs) {
   // The side-check's compilers read the generated route types.
   assert.ok(
     at('Generate Next.js route types') <
-      at('Compare TS7 and verified tsrs diagnostics (advisory)'),
+      at('Compare Microsoft TypeScript and tsrs diagnostics (advisory)'),
   );
   for (const [name, artifact] of [
     ['Upload canonical reporter inputs', 'ci-budget-inputs'],
@@ -759,7 +758,8 @@ test('advisory reports run late in Simulation Checks and Linux Pack, every advis
   // Checks, and one moved before the build are refused.
   const tolerated = structuredClone(workflow.jobs);
   delete tolerated['simulation-checks'].steps.find(
-    (s) => s.name === 'Compare TS7 and verified tsrs diagnostics (advisory)',
+    (s) =>
+      s.name === 'Compare Microsoft TypeScript and tsrs diagnostics (advisory)',
   )['continue-on-error'];
   assert.throws(() => assertAdvisoryReports(tolerated));
   const back = structuredClone(workflow.jobs);

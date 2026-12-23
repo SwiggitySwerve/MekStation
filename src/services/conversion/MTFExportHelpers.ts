@@ -10,6 +10,8 @@ import {
   getNativeCockpitType,
   getCockpitDefinition,
 } from '@/types/construction/CockpitType';
+import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
+import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { normalizeLocation } from './MTFParser.mapping';
 
@@ -150,6 +152,38 @@ export function formatCockpitType(
   if (type === CockpitType.STANDARD && gyroType === 'STANDARD')
     return undefined;
   return definition.name;
+}
+
+/** Mek.GYRO_STRING (MegaMek 48fcb2f64 Mek.java:185-186): the full names the
+ * writer emits (Mek.java:5316-5318), read back by MtfFile.java:252-259. */
+export function formatGyroType(
+  gyroType: ISerializedUnit['gyro']['type'],
+): string {
+  const name = Object.entries(vocabulary.gyro).find(
+    ([full, type]) =>
+      type === gyroType && (full.endsWith(' Gyro') || full === 'None'),
+  )?.[0];
+  if (!name) throw new Error(`Cannot export gyro identity: ${gyroType}`);
+  return name;
+}
+
+/** Native `LOCATION:SLOT:WEAPON` keys as Mek.java:5241-5247 writes them,
+ * read back by MtfFile.java:645-649. A legacy name key has no slot to place
+ * it, so it is not written (the saved-design download reports it). */
+export function formatWeaponQuirkLines(
+  weaponQuirks: ISerializedUnit['weaponQuirks'],
+): string[] {
+  const lines: string[] = [];
+  for (const [key, quirks] of Object.entries(weaponQuirks ?? {})) {
+    const native = parseNativeWeaponQuirkKey(key);
+    if (!native) continue;
+    for (const quirk of quirks) {
+      lines.push(
+        `weaponquirk:${quirk}:${native.location}:${native.slot}:${native.weapon}`,
+      );
+    }
+  }
+  return lines;
 }
 
 export function formatRulesLevel(rulesLevel: string): string {

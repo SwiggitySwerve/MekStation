@@ -8,6 +8,7 @@ import {
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
+  MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
@@ -23,6 +24,7 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { dervishHipArmour } from '../gallery/dervishHipArmour';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
@@ -62,19 +64,36 @@ async function read() {
 }
 let cached: ReturnType<typeof read> | undefined;
 const load = () => (cached ??= read());
+/** The body the candidate was measured on: the strip with the hip armour on
+ * the legs. */
+function measured(
+  { record, print }: Awaited<ReturnType<typeof read>>,
+  level: (typeof LEVELS)[number],
+) {
+  const { table, surfaceHash } = record.levels[level];
+  const body = dervishHipArmour(
+    donor,
+    level,
+    print[level].strip.surfaces,
+    table.sectionCuts!,
+  );
+  expect(surfaceDigest(body)).toBe(surfaceHash);
+  return body;
+}
 
 for (const level of LEVELS) {
   itWithModels(
     'matches the DV-9D inner optic to the outer laser at both live pod faces on ' +
       level,
     async () => {
-      const { record, print, loadout } = await load();
+      const loaded = await load();
+      const { record, loadout } = loaded;
       expect(
         record.variants.filter((v) => v.podLasers).map((v) => v.stockId),
       ).toEqual([target]);
       const variant = record.variants.find((v) => v.stockId === target)!;
       const { table } = record.levels[level],
-        bodySurfaces = print[level].strip.surfaces;
+        bodySurfaces = measured(loaded, level);
       const input = {
         tonnage: TONNAGE,
         level,
@@ -196,20 +215,18 @@ for (const level of LEVELS) {
 itWithModels(
   'refuses a changed carrier, a different loadout, a moved plate or a forged slot',
   async () => {
-    const { job, result, record, print } = await load();
+    const loaded = await load();
+    const { job, result, record, print } = loaded;
+    const high = measured(loaded, MountLevel.Studio),
+      low = measured(loaded, MountLevel.Board);
     const v = record.variants.find((row) => row.stockId === target)!;
     expect(v.podLasers).toBeDefined();
     const item = print.stock.find((s) => s.id === target)!;
     const { levels } = record;
     const fit = (source: typeof print, request: typeof item, tables = levels) =>
-      fitVariantPodLasers(
-        job.body,
-        source,
-        request,
-        tables,
-        print.studio.strip.surfaces,
-        print.board.strip.surfaces,
-      );
+      fitVariantPodLasers(job.body, source, request, tables, high, low);
+    // The refusals below mean something only if the unchanged request fits.
+    expect(fit(print, item)).toBeDefined();
     expect(
       fit({ ...print, asset: { ...print.asset, designId: undefined } }, item),
     ).toBeUndefined();

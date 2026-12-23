@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import { expectTouchTargets } from './helpers/compactLayout';
 import { gotoWithRetry } from './helpers/navigation';
 
 /**
@@ -23,6 +24,46 @@ async function waitForHydration(page: Page): Promise<void> {
 
 test.describe('Mobile Navigation Header', () => {
   test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE viewport
+
+  /** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
+  test('keeps one unboxed MekStation mark and the menu in bounds', async ({
+    page,
+  }, info) => {
+    await page.goto('/settings');
+    await waitForHydration(page);
+    const header = page.getByTestId('app-top-bar');
+    const home = header.getByRole('link', { name: 'MekStation', exact: true });
+    for (const width of [1440, 1024, 768, 375, 320]) {
+      await page.setViewportSize({ width, height: 680 });
+      await page.emulateMedia({
+        colorScheme: width === 320 || width === 1024 ? 'light' : 'dark',
+      });
+      await expect(home).toBeInViewport({ ratio: 1 });
+      await expect(home.getByTestId('mekstation-wordmark')).toBeVisible();
+      await expect(home.locator('img')).toHaveCSS('width', '40px');
+      await expect(home.locator('img')).toHaveCSS('height', '40px');
+      expect(
+        await header.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      if (width < 768) await expectTouchTargets(header);
+      await header.screenshot({
+        path: info.outputPath('navigation-' + width + '.png'),
+      });
+    }
+    const open = header.getByRole('button', { name: 'Open menu' });
+    await open.click();
+    const menu = page.getByRole('dialog', { name: 'Mobile menu' });
+    const brand = menu.getByTestId('mobile-menu-brand');
+    await expect(brand.getByTestId('mekstation-wordmark')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(brand.locator('img')).toHaveCSS('width', '40px');
+    const close = menu.getByRole('button', { name: 'Close menu' });
+    await expect(close).toBeFocused();
+    await expectTouchTargets(brand.locator('..'));
+    await close.click();
+    await expect(open).toBeFocused();
+  });
 
   test('should display mobile header on settings page', async ({ page }) => {
     await page.goto('/settings');
