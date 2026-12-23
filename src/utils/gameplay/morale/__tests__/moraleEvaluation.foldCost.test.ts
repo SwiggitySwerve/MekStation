@@ -3,7 +3,13 @@
  * must supply all of them: a fold per trigger made long battles quadratic.
  */
 
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameEvent,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
@@ -34,6 +40,27 @@ function gameUnit(id: string, side: GameSide): IGameUnit {
     pilotRef: `pilot-${id}`,
     gunnery: 4,
     piloting: 5,
+  };
+}
+
+function createComponentDestroyedEvent(): IGameEvent {
+  const base = createUnitDestroyedEvent(
+    'game',
+    1,
+    1,
+    GamePhase.WeaponAttack,
+    'player-0',
+    'damage',
+  );
+  return {
+    ...base,
+    type: GameEventType.ComponentDestroyed,
+    payload: {
+      unitId: 'player-0',
+      location: 'left_arm',
+      componentType: 'actuator',
+      slotIndex: 0,
+    },
   };
 }
 
@@ -77,5 +104,12 @@ describe('deriveAllMoraleShifts fold cost', () => {
     expect(shifts.length).toBeGreaterThan(1);
     expect(mockApplied).toBeGreaterThan(0);
     expect(mockApplied).toBeLessThan(session.events.length);
+  });
+
+  it('folds nothing when no event can shift morale', () => {
+    const event = createComponentDestroyedEvent();
+    mockApplied = 0;
+    expect(deriveAllMoraleShifts([event])).toEqual([]);
+    expect(mockApplied).toBe(0);
   });
 });

@@ -51,15 +51,17 @@ export interface IPendingMoraleEvent {
 }
 
 /**
- * Combat-event types whose appearance the morale pass reacts to.
- * `MoraleShifted` itself is excluded so re-folding stays idempotent.
+ * Whether `computeMoraleShifts` can return a shift for this event: a unit
+ * destroyed, or the first vital-component crit counted against a unit. Any
+ * other event returns none, so the state before it is never needed.
  */
-function isMoraleTriggerEvent(event: IGameEvent): boolean {
-  return (
-    event.type === GameEventType.UnitDestroyed ||
-    event.type === GameEventType.ComponentDestroyed ||
-    event.type === GameEventType.CriticalHitResolved
-  );
+function canShiftMorale(
+  event: IGameEvent,
+  vitalCritCounted: ReadonlySet<string>,
+): boolean {
+  if (event.type === GameEventType.UnitDestroyed) return true;
+  const critUnit = vitalCritUnitId(event);
+  return critUnit !== null && !vitalCritCounted.has(critUnit);
 }
 
 /**
@@ -71,7 +73,7 @@ function isMoraleTriggerEvent(event: IGameEvent): boolean {
  * per side and the set of units whose vital-crit downshift has already
  * been counted (the spec caps that shift to once per unit). One running
  * state supplies the state before each trigger; it is folded only as far as
- * the last trigger.
+ * the last event that can shift morale.
  */
 export function deriveAllMoraleShifts(
   events: readonly IGameEvent[],
@@ -89,7 +91,7 @@ export function deriveAllMoraleShifts(
 
   for (let i = 0; i < ordered.length; i++) {
     const event = ordered[i];
-    if (!isMoraleTriggerEvent(event)) continue;
+    if (!canShiftMorale(event, vitalCritCounted)) continue;
 
     // Morale shifts are evaluated against the state BEFORE this
     // event's own reducer runs — `UnitDestroyed` for a unit must still
