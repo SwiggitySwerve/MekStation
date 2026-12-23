@@ -5,7 +5,7 @@ checkout) into the JSON files of `public/data/units`, and into the rows that the
 BV tools read. It replaces the Python converters in
 `scripts/megameklab-conversion` family by family.
 
-**State: ProtoMechs are ported. No caller uses this folder yet; Python still
+**State: ProtoMechs and aerospace are ported. No caller uses this folder yet; Python still
 produces everything that is committed.**
 
 ## Commands
@@ -106,7 +106,7 @@ Rules that save time:
 | `blk_battlearmor_converter.py`, `blk_battlearmor_fields.py`                                                     | `families/battlearmor.ts`                                                       |
 | `blk_capital_converter.py`, `blk_capital_tables.py`                                                             | `families/capital.ts`                                                           |
 | `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle.ts` or a folder                                               |
-| `blk_aerospace_*.py`, `blk_small_craft_armor_weight.py`                                                         | `families/aerospace.ts` or a folder                                             |
+| `blk_aerospace_*.py`, `blk_small_craft_armor_weight.py`                                                         | `families/aerospace/`                                                           |
 | `blk_infantry_*.py`                                                                                             | `families/infantry.ts` or a folder                                              |
 | `mtf_converter.py`, `mtf_parser*.py`, `mtf_source_equipment.py`, `mtf_serialized_models.py`, `enum_mapping*.py` | `families/battlemech/`                                                          |
 
@@ -134,9 +134,9 @@ Not decided here, because they are not conversion: `mtf_text_regeneration.py`,
 - **Vehicles** (1,444): engine rating and suspension; armor layouts and patchwork
   armor; several floats; its own file-name rule; the strict export also takes
   fixed-wing support units (`convertOther`); parity looks at the last design.
-- **Aerospace** (620): Python runs TypeScript for the Small Craft armor weight, so
-  call that code directly; two source folders and `unsupportedUnitTypes`; BAR
-  armor; rounding to two digits.
+- **Aerospace** (620, ported): the catalog also reads `vehicles`, the strict
+  export does not; `aerospace.convert` also serves the strict `vehicles` folder.
+  No pinned source has `<armorWeight>`, so only the tests reach that path.
 - **Battle armor** (1,188): strict UTF-8; block names in lower case; Unicode digits;
   float sizes; the weight class stands in the index.
 - **Capital ships** (394): armor code 0 becomes 41; gravity decks; plain `skipped`.
@@ -170,18 +170,19 @@ differences today.
 
 ### Python tests
 
-| Python                                                                                                          | TypeScript                                                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `test_blk_protomech.py` (8)                                                                                     | `protomech.test.ts`                                                                                                                                    |
-| `test_blk_armor_codes.py` (4)                                                                                   | `blk-fields.test.ts`; the missing-module and working-directory cases cannot occur with imports                                                         |
-| `test_blk_engine_codes.py` (8)                                                                                  | `blk-fields.test.ts`, `protomech.test.ts`, `catalog.test.ts`; Small Craft, MTF and per-family cases go with their family                               |
-| `test_mixed_tech_sides.py` (22)                                                                                 | `blk-fields.test.ts`; the MTF cases go with BattleMechs                                                                                                |
-| `test_weapon_quirk_conversion.py` (6)                                                                           | `blk-fields.test.ts`, `protomech.test.ts`, `schema.test.ts`; other families with their family                                                          |
-| `test_unit_index.py` (35)                                                                                       | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs |
-| `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
-| `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                       |
-| every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |
-| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
+| Python                                                                                                          | TypeScript                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_blk_protomech.py` (8)                                                                                     | `protomech.test.ts`                                                                                                                                     |
+| `test_blk_armor_codes.py` (4)                                                                                   | `blk-fields.test.ts`; the missing-module and working-directory cases cannot occur with imports                                                          |
+| `test_blk_engine_codes.py` (8)                                                                                  | `blk-fields.test.ts`, `protomech.test.ts`, `catalog.test.ts`; Small Craft, MTF and per-family cases go with their family                                |
+| `test_mixed_tech_sides.py` (22)                                                                                 | `blk-fields.test.ts`; the MTF cases go with BattleMechs                                                                                                 |
+| `test_weapon_quirk_conversion.py` (6)                                                                           | `blk-fields.test.ts`, `protomech.test.ts`, `schema.test.ts`; other families with their family                                                           |
+| `test_unit_index.py` (35)                                                                                       | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs  |
+| `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                  |
+| `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                        |
+| `test_blk_aerospace_*.py` (7), `test_blk_small_craft_armor_weight.py`                                           | `aerospace*.test.ts`, with the aircraft cases of the shared test files; the subprocess, source-text and module-identity cases cannot occur with imports |
+| every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                       |
+| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                               |
 
 ## When Python goes
 
