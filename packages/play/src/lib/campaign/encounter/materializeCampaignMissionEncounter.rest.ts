@@ -21,7 +21,7 @@ import type { IForce } from '@/types/force';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
-import { ForceType } from '@/types/force';
+import { ForceType, getForceTypeName } from '@/types/force';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -49,11 +49,13 @@ interface EncounterApiResponse extends ApiFailurePayload {
 export async function createAssignedForceWithUnits({
   campaignId,
   name,
+  forceType = ForceType.Lance,
   units,
   fetchImpl,
 }: {
   readonly campaignId?: string;
   readonly name: string;
+  readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
@@ -62,7 +64,7 @@ export async function createAssignedForceWithUnits({
     headers: apiJsonHeaders(),
     body: JSON.stringify({
       name,
-      forceType: ForceType.Lance,
+      forceType,
     }),
   });
   const created = await readApiJson<ForceApiResponse>(
@@ -79,7 +81,7 @@ export async function createAssignedForceWithUnits({
   const assignmentSlots = created.force?.assignments ?? [];
   if (units.length > assignmentSlots.length) {
     throw new Error(
-      `Created Lance force provided ${assignmentSlots.length} assignment slots, but ${units.length} units were selected; refusing to drop units.`,
+      `Created ${getForceTypeName(forceType)} force provided ${assignmentSlots.length} assignment slots, but ${units.length} units were selected; refusing to drop units.`,
     );
   }
 

@@ -1,30 +1,13 @@
-import {
-  BiomeType,
-  OpForSkillLevel,
-  ScenarioObjectiveType,
-} from '@/types/scenario';
+import { BiomeType, OpForSkillLevel } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
 
 export interface GeneratorConfig {
-  scenarioType: ScenarioObjectiveType | '';
   faction: string;
   era: Era;
   biome: BiomeType | '';
   difficulty: number;
   skillLevel: OpForSkillLevel;
-  maxModifiers: number;
-  allowNegativeModifiers: boolean;
 }
-
-export const SCENARIO_TYPE_OPTIONS = [
-  { value: '', label: 'Random (Any Type)' },
-  { value: ScenarioObjectiveType.Destroy, label: 'Standup Fight' },
-  { value: ScenarioObjectiveType.Capture, label: 'Base Assault' },
-  { value: ScenarioObjectiveType.Defend, label: 'Defensive Hold' },
-  { value: ScenarioObjectiveType.Escort, label: 'Convoy Escort' },
-  { value: ScenarioObjectiveType.Recon, label: 'Reconnaissance' },
-  { value: ScenarioObjectiveType.Breakthrough, label: 'Breakthrough' },
-];
 
 export const ERA_OPTIONS = [
   {
@@ -40,17 +23,13 @@ export const ERA_OPTIONS = [
 ];
 
 export const BIOME_OPTIONS = [
-  { value: '', label: 'Random (Based on Scenario)' },
+  { value: '', label: 'Random' },
   { value: BiomeType.Plains, label: 'Plains' },
   { value: BiomeType.Forest, label: 'Forest' },
   { value: BiomeType.Urban, label: 'Urban' },
-  { value: BiomeType.Desert, label: 'Desert' },
   { value: BiomeType.Badlands, label: 'Badlands' },
-  { value: BiomeType.Arctic, label: 'Arctic' },
-  { value: BiomeType.Swamp, label: 'Swamp' },
   { value: BiomeType.Jungle, label: 'Jungle' },
   { value: BiomeType.Mountains, label: 'Mountains' },
-  { value: BiomeType.Volcanic, label: 'Volcanic' },
 ];
 
 export const DIFFICULTY_OPTIONS = [
@@ -69,11 +48,4 @@ export const SKILL_LEVEL_OPTIONS = [
   { value: OpForSkillLevel.Elite, label: 'Elite (2/3)' },
   { value: OpForSkillLevel.Legendary, label: 'Legendary (1/2)' },
   { value: OpForSkillLevel.Mixed, label: 'Mixed (Varied)' },
-];
-
-export const MODIFIER_COUNT_OPTIONS = [
-  { value: '0', label: 'None' },
-  { value: '1', label: '1 Modifier' },
-  { value: '2', label: '2 Modifiers' },
-  { value: '3', label: '3 Modifiers' },
 ];

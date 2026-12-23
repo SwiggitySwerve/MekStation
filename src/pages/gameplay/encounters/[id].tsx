@@ -17,6 +17,7 @@ import {
 } from '@/components/gameplay/pages/EncounterDetailPage.sections';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { isCoopMissionMatchId } from '@/pages-modules/gameplay/encounters/coopMissionEntry';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
@@ -60,6 +61,9 @@ export default function EncounterDetailPage(): React.ReactElement {
   const validateEncounter = useEncounterSelector(
     (state) => state.validateEncounter,
   );
+  const updateEncounter = useEncounterSelector(
+    (state) => state.updateEncounter,
+  );
   const validations = useEncounterSelector((state) => state.validations);
   const isLoading = useEncounterSelector((state) => state.isLoading);
   const error = useEncounterSelector((state) => state.error);
@@ -68,6 +72,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   const forces = useForceSelector((state) => state.forces);
   const loadForces = useForceSelector((state) => state.loadForces);
   const pilots = usePilotSelector((state) => state.pilots);
+  const createPilot = usePilotSelector((state) => state.createPilot);
   const loadPilots = usePilotSelector((state) => state.loadPilots);
 
   const [isInitialized, setIsInitialized] = useState(false);
@@ -127,24 +132,32 @@ export default function EncounterDetailPage(): React.ReactElement {
     showToast({ message: 'Failed to delete encounter', variant: 'error' });
   }, [clearError, deleteEncounter, encounterId, router, showToast]);
 
-  const handleGenerateScenario = useCallback(
-    async (scenario: IGeneratedScenario) => {
-      if (!encounterId) {
-        return;
-      }
-
-      clearError();
-      logger.debug('Generated scenario:', scenario);
-      setShowGenerateModal(false);
-      showToast({
-        message: 'Scenario generated! Configure forces to begin.',
-        variant: 'info',
+  const handleGenerateScenario = async (
+    scenario: IGeneratedScenario,
+  ): Promise<void> => {
+    if (!encounter) return;
+    clearError();
+    try {
+      await applyGeneratedScenario({
+        encounterName: encounter.name,
+        scenario,
+        createPilot,
+        updateEncounter: (input) => updateEncounter(encounterId, input),
       });
-
-      void validateEncounter(encounterId);
-    },
-    [clearError, encounterId, showToast, validateEncounter],
-  );
+      await Promise.all([loadForces(), loadPilots()]);
+      showToast({
+        message: 'The generated opponent and map are on this encounter.',
+        variant: 'success',
+      });
+    } catch (cause) {
+      logger.error('Could not apply the generated scenario:', cause);
+      showToast({
+        message: 'Could not apply the scenario. The encounter is unchanged.',
+        variant: 'error',
+      });
+    }
+    void validateEncounter(encounterId);
+  };
 
   const playerForce = useMemo(() => {
     return findForceById(forces, encounter?.playerForce?.forceId);
