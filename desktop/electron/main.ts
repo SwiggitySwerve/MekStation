@@ -17,13 +17,13 @@
  */
 
 import { app, BrowserWindow, Tray, protocol, shell } from 'electron';
-import { autoUpdater } from 'electron-updater';
 
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import {
+  DEFAULT_DESKTOP_SETTINGS,
   IDesktopSettings,
   MenuCommand,
   RECENT_FILES_IPC_CHANNELS,
@@ -56,6 +56,7 @@ import { serverDatabases } from './main.server';
 import { initializeDesktopServices } from './main.services';
 import { buildTrayMenu } from './main.tray';
 import {
+  checkForUpdates,
   initializeAutoUpdater as initializeAutoUpdaterEvents,
   isAutoUpdateSupported,
   RELEASES_PAGE_URL,
@@ -98,16 +99,16 @@ class MekStationApp {
     // Setup protocol handlers
     this.setupProtocolHandlers();
 
-    // Initialize auto-updater
-    if (this.config.enableAutoUpdater) {
-      this.initializeAutoUpdater();
-    }
-
     // Wait for app to be ready
     await app.whenReady();
 
     // Initialize services
     await this.initializeServices();
+
+    // The updater follows the saved settings.
+    if (this.config.enableAutoUpdater) {
+      this.initializeAutoUpdater();
+    }
 
     // Initialize menu manager
     this.initializeMenuManager();
@@ -172,6 +173,7 @@ class MekStationApp {
    */
   private initializeAutoUpdater(): void {
     initializeAutoUpdaterEvents({
+      getSettings: () => this.getSettings(),
       notifyUpdateAvailable: (info) => this.notifyUpdateAvailable(info),
       notifyUpdateReady: () => this.notifyUpdateReady(),
       resetProgressBar: () => this.resetProgressBar(),
@@ -189,11 +191,15 @@ class MekStationApp {
       return;
     }
     try {
-      await autoUpdater.checkForUpdates();
+      await checkForUpdates(this.getSettings().updateChannel);
     } catch (error) {
       console.error('❌ Failed to check for updates:', error);
       this.notifyUpdateError(error);
     }
+  }
+
+  private getSettings(): IDesktopSettings {
+    return this.settingsService?.getAll() ?? DEFAULT_DESKTOP_SETTINGS;
   }
 
   /**
