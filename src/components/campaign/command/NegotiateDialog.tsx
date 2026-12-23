@@ -126,7 +126,7 @@ export function NegotiateDialog({
           return (
             <li
               key={term}
-              className="flex items-center justify-between gap-3 py-3"
+              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
             >
               <div className="min-w-0">
                 <p className="text-text-theme-primary font-medium">{label}</p>
