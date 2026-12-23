@@ -129,6 +129,29 @@ it('seats a free pilot from the blocked unit and unblocks it', async () => {
   );
 });
 
+it('offers the survivor of a destroyed unit to a unit without a pilot', async () => {
+  roster().addUnit({
+    unitId: 'wreck',
+    unitRef: 'atlas-as7-d',
+    unitName: 'Atlas wreck',
+    chassisVariant: 'AS7-D',
+    readiness: 'Destroyed',
+    pilotId: 'survivor',
+  });
+  roster().addPilot(pilot('survivor', { assignedUnitId: 'wreck' }));
+  openLink('empty');
+  expect(screen.getByTestId('unit-pilot-picker')).toHaveTextContent(
+    'Atlas wreck Destroyed',
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Assign Pilot survivor' }),
+  );
+  expect(readiness('empty').status).toBe('eligible');
+  expect(
+    roster().units.find((unit) => unit.unitId === 'wreck')?.pilotId,
+  ).toBeUndefined();
+});
+
 it('lists this campaign’s units on the assignment tab and moves a pilot', async () => {
   render(<PersonnelPage />);
   await userEvent.click(screen.getByTestId('pilot-row-seated'));

@@ -15,7 +15,6 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Step through automatic phases to the next choice.** A setting that can be switched off. It stops for a decision, a new injury or a reveal, and every skipped event can still be read. Campaign and skirmish share the order summary and side panel. The log matches stepping by hand. _Source:_ playthrough, 4.
 - **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
 - **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
-- **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
 - **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
 
 ## Playing together

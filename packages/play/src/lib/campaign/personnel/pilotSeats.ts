@@ -24,6 +24,25 @@ function withoutSeat<P extends ISeatPilot>(pilot: P): P {
   return rest as P;
 }
 
+/**
+ * Whether the pilot can take a unit without leaving a working one: they have
+ * no seat, or `isDestroyed` says the unit they sat in is lost.
+ */
+export function canTakeSeat(
+  roster: ISeatRoster<ISeatUnit, ISeatPilot>,
+  pilotId: string,
+  isDestroyed: (unitId: string) => boolean,
+): boolean {
+  const seats = new Set(
+    roster.units
+      .filter((unit) => unit.pilotId === pilotId)
+      .map((unit) => unit.unitId),
+  );
+  const own = roster.pilots.find((pilot) => pilot.pilotId === pilotId);
+  if (own?.assignedUnitId !== undefined) seats.add(own.assignedUnitId);
+  return Array.from(seats).every(isDestroyed);
+}
+
 /** The pilot stays on the roster without a unit. */
 export function unseatPilot<U extends ISeatUnit, P extends ISeatPilot>(
   roster: ISeatRoster<U, P>,

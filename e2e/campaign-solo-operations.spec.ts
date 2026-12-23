@@ -304,7 +304,7 @@ async function journey(page: Page, desk: IDesk) {
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption(unitId);
     await assignment
-      .getByRole('combobox', { name: 'Reserve Pilot' })
+      .getByRole('combobox', { name: 'Available Pilot' })
       .selectOption(desk.pilots[2].pilotId);
     updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
     expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
