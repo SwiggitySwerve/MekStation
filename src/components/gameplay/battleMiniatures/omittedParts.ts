@@ -10,14 +10,16 @@ import type {
   IChassisHardpointTable,
   ISectionCut,
 } from '../miniatureHierarchy/hardpoints';
-import type { SectionId } from '../miniatureHierarchy/sectionHierarchy';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IMechPart } from '../tabletop/mechKitParts';
 
 import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
 import { partsFromSurfaces } from '../miniatureAssets/decode';
 import { segmentBodySurfaces } from '../miniatureHierarchy/bodySegmentation';
-import { omitSectionParts } from '../miniatureHierarchy/sectionHierarchy';
+import {
+  omitSectionParts,
+  SectionId,
+} from '../miniatureHierarchy/sectionHierarchy';
 import { boardScale } from './boardScale';
 
 export type ArtistSurfaceSource =
@@ -36,6 +38,32 @@ export type ArtistSurfaceSource =
       readonly loadout: readonly IMiniatureMount[];
       readonly tonnage: number;
     };
+
+/** Sections that look worse with a repaired cut, some only together with another
+ * lost section. The guessed plane slices a gun or an armor plate lengthwise. A
+ * print leaves this list when it gets cuts of its own. */
+export const UNREPAIRED: Readonly<
+  Record<string, readonly SectionId[] | undefined>
+> = {
+  'ares-ars-v1d-hephaestus': [SectionId.LEFT_UPPER_ARM],
+  'assassin-asn-22': [SectionId.LEFT_UPPER_ARM],
+  'assassin-asn-24': [SectionId.LEFT_UPPER_ARM],
+  'bishamon-bsn-3k': [SectionId.RIGHT_THIGH],
+  'firestarter-fs9-oa': [SectionId.HEAD],
+  'firestarter-fs9-ob': [SectionId.LEFT_TORSO, SectionId.RIGHT_TORSO],
+  'firestarter-fs9-oe': [SectionId.LEFT_TORSO],
+  'mad-cat-iii-standard': [SectionId.RIGHT_TORSO],
+  'mongoose-mon-66b': [SectionId.LEFT_UPPER_ARM],
+  'preta-c-prt-ou-exanimus': [SectionId.HEAD],
+  'rifleman-primitive-50-t': [
+    SectionId.LEFT_UPPER_ARM,
+    SectionId.RIGHT_UPPER_ARM,
+  ],
+  'shootist-st-9c': [SectionId.LEFT_TORSO],
+  'super-wasp-standard': [SectionId.HEAD],
+  'verfolger-vr5-r': [SectionId.HEAD, SectionId.LEFT_TORSO],
+  'victor-vtr-10s': [SectionId.RIGHT_UPPER_ARM],
+};
 
 const cache = new WeakMap<
   readonly IMechPart[],
@@ -78,6 +106,7 @@ export function omittedParts<T extends IMechPart>(
       source.surfaces,
       omitted,
       source.sectionCuts,
+      { repair: true, unrepaired: UNREPAIRED[source.assetId] },
     );
     next = boardScale(
       partsFromSurfaces(source.assetId, segmented.surfaces),
@@ -91,6 +120,7 @@ export function omittedParts<T extends IMechPart>(
       table: source.table,
       loadout: source.loadout,
       omittedSections: omitted,
+      repair: true,
       tonnage: source.tonnage,
     });
     next = boardScale(assembled.parts, source.tonnage);

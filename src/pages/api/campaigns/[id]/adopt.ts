@@ -93,6 +93,11 @@ function isValidAdoptBody(value: unknown): value is AdoptBody {
   );
 }
 
+/** A whole campaign, as in `/api/campaigns/[id]`. */
+export const config = {
+  api: { bodyParser: { sizeLimit: '16mb' } },
+};
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<SerializedCampaign | AdoptErrorResponse>,
