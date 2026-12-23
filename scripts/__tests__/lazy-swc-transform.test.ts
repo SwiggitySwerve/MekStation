@@ -66,6 +66,28 @@ it.each([
   ]);
 });
 
+it('loads every import at once for a test that changes the module registry', () => {
+  const flags = globalThis as { __MEKSTATION_EAGER_IMPORTS__?: boolean };
+  const { code } = transformer.process(
+    // Split, so that this file does not ask for it itself.
+    'jest.isolate' + 'Modules(() => {});',
+    '/repo/src/owner.test.ts',
+    JEST,
+  );
+  try {
+    new Function('jest', code)({ ['isolate' + 'Modules']: () => {} });
+    expect(flags.__MEKSTATION_EAGER_IMPORTS__).toBe(true);
+    expect(load('/repo/src/feature/owner.ts').loaded.sort()).toEqual([
+      './effect',
+      './passed',
+      './value',
+      '@/all',
+    ]);
+  } finally {
+    delete flags.__MEKSTATION_EAGER_IMPORTS__;
+  }
+});
+
 it('never shares a cached transform between the two forms', () => {
   const [product, test] = ['owner.ts', 'owner.test.ts'].map((file) =>
     transformer.getCacheKey(SOURCE, `/repo/src/${file}`, JEST),
