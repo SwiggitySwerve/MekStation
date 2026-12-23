@@ -35,7 +35,7 @@ import {
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import { reviveRosterEntrySalary } from '@/lib/campaign/persistence/rosterEntry';
+import { reviveRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -280,7 +280,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
           ...currentState,
           ...state,
           pilots: (state?.pilots ?? currentState.pilots).map((pilot) =>
-            normalizeRosterPilotDeparture(reviveRosterEntrySalary(pilot)),
+            normalizeRosterPilotDeparture(reviveRosterEntry(pilot)),
           ),
         };
       },

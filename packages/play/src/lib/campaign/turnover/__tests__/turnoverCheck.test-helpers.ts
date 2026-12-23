@@ -13,12 +13,7 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import type { RandomFn } from '../turnoverCheck';
 
-import {
-  roll2d6,
-  checkTurnover,
-  runTurnoverChecks,
-  getPersonMonthlySalary,
-} from '../turnoverCheck';
+import { roll2d6, checkTurnover, runTurnoverChecks } from '../turnoverCheck';
 
 function createTestEntry(
   overrides: Partial<ICampaignRosterEntry> = {},
@@ -180,15 +175,6 @@ describe('roll2d6', () => {
   });
 });
 
-describe('getPersonMonthlySalary', () => {
-  it('should return default 1000 C-bills', () => {
-    const entry = createTestEntry();
-    const options = createTestOptions();
-    const salary = getPersonMonthlySalary(entry, options);
-    expect(salary.amount).toBe(1000);
-  });
-});
-
 describe('checkTurnover', () => {
   it('should return passed=true when roll >= targetNumber (person stays)', () => {
     const entry = createTestEntry();
@@ -325,8 +311,8 @@ describe('checkTurnover', () => {
     });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
-    // 5 permanent injuries = +5, base target 3, skill mod +1 (avg 4.5) = 9
-    // Roll 2 (1+1), 2 < 9-4=5 → deserted
+    // 5 permanent injuries = +5, base target 3, Regular 0 = 8
+    // Roll 2 (1+1), 2 < 8-4=4 → deserted
     const random = randomFor2d6(1, 1);
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
@@ -349,8 +335,8 @@ describe('checkTurnover', () => {
     });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
-    // 1 permanent injury = +1, base target 3, skill mod +1 (avg 4.5) = 5
-    // Roll 3 (1+2), 3 < 5 → leaves, 3 >= 5-4=1 → retired
+    // 1 permanent injury = +1, base target 3, Regular 0 = 4
+    // Roll 3 (1+2), 3 < 4 → leaves, 3 >= 4-4=0 → retired
     const random = randomFor2d6(1, 2);
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
@@ -371,16 +357,43 @@ describe('checkTurnover', () => {
     expect(founderMod!.value).toBe(-2);
   });
 
-  it('should calculate payout based on salary × multiplier', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
+  it('pays three months and a tenth for every year served', () => {
+    const result = checkTurnover(
+      createTestEntry(),
+      createTestPilot(),
+      createTestCampaign(),
+      randomFor2d6(1, 1),
+    );
+    expect(result.departureType).toBe('retired');
+    // 50 a day for 30 days; 25 years of service.
+    expect(result.payout.amount).toBe(50 * 30 * 5.5);
+  });
+
+  it('pays someone whose permanent injury ends their contract', () => {
+    const permanent = {
+      id: 'i1',
+      type: 'Broken Bone',
+      location: 'Arm',
+      severity: 3,
+      daysToHeal: 0,
+      permanent: true,
+      acquired: new Date('3025-01-01'),
+    };
     const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    if (!result.passed) {
-      // Default salary 1000, default payout multiplier 12
-      expect(result.payout.amount).toBe(12000);
-    }
+    const result = checkTurnover(
+      createTestEntry({
+        hireDate: new Date('3024-01-01'),
+        injuries: [permanent],
+      }),
+      null,
+      {
+        ...campaign,
+        options: { ...campaign.options, turnoverFixedTargetNumber: 5 },
+      },
+      randomFor2d6(1, 1),
+    );
+    expect(result.departureType).toBe('retired');
+    expect(result.payout.amount).toBe(50 * 30 * 12);
   });
 
   it('should produce deterministic results with seeded random', () => {

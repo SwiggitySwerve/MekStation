@@ -36,6 +36,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { isRiscPulseModuleName } from './riscPulseModule';
 
 function findExplodingAmmoBin(
   ammoState: Record<string, IAmmoSlotState>,
@@ -96,9 +97,11 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
   totalDamage: number,
   phase: GamePhase,
   d6Roller: D6Roller,
+  rollCriticals: boolean,
 ): { readonly session: Log; readonly unitDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
   const damageResult = resolveExplosionDamage({
+    rollCriticals,
     unit,
     damageState: buildDamageStateFromUnit(unit),
     location,
@@ -366,6 +369,7 @@ function appendInternalExplosion<Log extends ICombatLog>(
   caseProtection: CASEProtectionLevel,
   phase: GamePhase,
   d6Roller: D6Roller,
+  rollCriticals = true,
 ): Log {
   const turn = session.currentState.turn;
   const cascade = appendExplosionDamageCascade(
@@ -375,6 +379,7 @@ function appendInternalExplosion<Log extends ICombatLog>(
     totalDamage,
     phase,
     d6Roller,
+    rollCriticals,
   );
   const pilot = appendExplosionPilotDamage(
     cascade.session,
@@ -424,6 +429,9 @@ export function appendCritInducedAmmoExplosionEvents<
         caseProtectionForLocation(unit, location),
         input.phase ?? GamePhase.WeaponAttack,
         input.d6Roller,
+        // TWGameManager.java:24643-24646: a pulse module's blast does damage
+        // only.
+        !isRiscPulseModuleName(criticalEvent.payload.componentName),
       );
       continue;
     }

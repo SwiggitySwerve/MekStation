@@ -132,6 +132,34 @@ describe('points file', () => {
     expect(hardpointTableErrors(merged)).toEqual([]);
   });
 
+  it('gives a bay a face for small launchers without moving it', () => {
+    const { barrelFit: _, saddle: __, ...plain } = seat;
+    const bay: ISeatHardpoint = {
+      ...plain,
+      podFace: { width: 4, height: 3, front: 0.5 },
+      emptyCover: { width: 4, height: 3, depth: 1 },
+    };
+    const center = [0, 0] as const;
+    const foot = { center, width: 3, height: 2 };
+    const own = { most: 6, center, roll: 0, foot };
+    const add = (launcherFace: ISeatPoint['launcherFace'], hardpoint = bay) =>
+      mergePoints(
+        { ...table, hardpoints: [hardpoint] },
+        file(point([4, 2, 30], { launcherFace })),
+        MountLevel.Board,
+      );
+    expect(add(own).hardpoints).toEqual([{ ...bay, launcherFace: own }]);
+    expect(movedSeats(add(own))).toEqual([]);
+    expect(hardpointTableErrors(add(own))).toEqual([]);
+    const refused = [expect.stringContaining('launcherFace needs')];
+    const flat = { ...foot, width: 0 };
+    expect(hardpointTableErrors(add({ ...own, foot: flat }))).toEqual(refused);
+    expect(hardpointTableErrors(add({ ...own, most: 0 }))).toEqual(refused);
+    expect(hardpointTableErrors(add(own, plain as ISeatHardpoint))).toEqual(
+      refused,
+    );
+  });
+
   it('keeps what the file carries for the new place', () => {
     const kept = point([8, 2, 30], { moved: why, saddle: seat.saddle });
     const [got] = mergePoints(table, file(kept)).hardpoints;

@@ -20,6 +20,7 @@ import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { hitEffect } from './damage/targetHeat';
+import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -100,11 +101,14 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     units[input.attackerId],
     units[input.targetId],
   );
-  const weaponDamage = ppcHitDamage(
-    damageAtRange(input.weaponName, input.weaponData.damage, distance),
-    input.weaponName,
-    holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
-    units[input.targetId],
+  const weaponDamage = iNarcRoundDamage(
+    input.ammoBinIdForResolved ?? undefined,
+    ppcHitDamage(
+      damageAtRange(input.weaponName, input.weaponData.damage, distance),
+      input.weaponName,
+      holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
+      units[input.targetId],
+    ),
   );
   let resolvedWeaponData: IWeaponAttackData = {
     ...input.weaponData,
@@ -134,6 +138,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponId,
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const shot = rackSize
+    ? missileShotContext(
+        currentSession.currentState,
+        input.attackerId,
+        input.targetId,
+        input.attackRollTotal,
+        input.weaponToHitNumber,
+        input.ammoBinIdForResolved ?? undefined,
+      )
+    : undefined;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
@@ -145,14 +159,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           hasApollo: isApolloGuided(units[input.attackerId], input.weaponId),
         },
         {
-          ...missileShotContext(
-            currentSession.currentState,
-            input.attackerId,
-            input.targetId,
-            input.attackRollTotal,
-            input.weaponToHitNumber,
-            input.ammoBinIdForResolved ?? undefined,
-          ),
+          ...shot,
           isIndirectFire,
         },
         getPilotClusterModifier({
@@ -169,6 +176,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
     clusterModifier,
+    streakLockBroken: shot?.streakLockBroken,
     session: currentSession,
     payload: input.payload,
     weaponId: input.weaponId,
@@ -190,6 +198,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   } else {
     const clusterDamage = resolveMissileClusterDamage({
       clusterModifier,
+      streakLockBroken: shot?.streakLockBroken,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
       damage: weaponDamage,

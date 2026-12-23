@@ -32,6 +32,7 @@ import { isFlamer } from './damage/targetHeat';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
 import { loadedWeapon } from './mmlRounds';
+import { riscPulseShotHeat, workingRiscPulseModule } from './riscPulseModule';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
@@ -41,7 +42,13 @@ export function requestedWeaponFireMode(
   plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
 ): WeaponFireMode | undefined {
   const mode = plan.weaponModes?.[weaponId];
-  if (mode === 'Direct' || mode === 'Indirect' || mode === 'Heat') return mode;
+  if (
+    mode === 'Direct' ||
+    mode === 'Indirect' ||
+    mode === 'Heat' ||
+    mode === 'Pulse'
+  )
+    return mode;
   return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
 }
 
@@ -49,8 +56,10 @@ export function requestedWeaponFireMode(
 export function weaponFireModes(
   weaponId: string,
   weaponName?: string,
+  unit?: LiveWeaponLegalityUnitState,
 ): readonly WeaponFireMode[] {
   if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
+  if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
   return isIndirectFireCapable(weaponId, weaponName)
     ? ['Direct', 'Indirect']
     : [];
@@ -69,9 +78,10 @@ export function resolveWeaponFireMode(
   weaponId: string,
   requestedMode?: WeaponFireMode,
   weaponName?: string,
+  unit?: LiveWeaponLegalityUnitState,
 ): WeaponFireMode {
   return requestedMode &&
-    weaponFireModes(weaponId, weaponName).includes(requestedMode)
+    weaponFireModes(weaponId, weaponName, unit).includes(requestedMode)
     ? requestedMode
     : 'Direct';
 }
@@ -129,6 +139,7 @@ export function buildWeaponAttack(
     mount.id,
     weaponModesByWeaponId?.[mount.id],
     mount.name,
+    options?.attackerUnit,
   );
   const [wData] = applyDestroyedArtemisFcsToWeapons(
     options?.attackerUnit ?? {},
@@ -158,7 +169,7 @@ export function buildWeaponAttack(
     vehicleMountLocation: wData.vehicleMountLocation,
     vehicleIsTurretMounted: wData.vehicleIsTurretMounted,
     damage: wData.damage,
-    heat: wData.heat,
+    heat: riscPulseShotHeat(wData.heat, mode),
     category: inferWeaponCategory(wData),
     minRange: wData.minRange,
     shortRange: wData.shortRange,

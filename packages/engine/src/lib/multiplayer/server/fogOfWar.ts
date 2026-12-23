@@ -24,6 +24,7 @@ import {
   withoutEventActor,
   withoutHiddenShooter,
   withoutHiddenSource,
+  withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
 import { redactNonOwnerGameCreatedUnit } from './fogOfWarUnitRedaction';
 
@@ -174,7 +175,7 @@ export function filterEventForPlayer(
 
   switch (classifyEventVisibility(event)) {
     case 'public':
-      return event;
+      return withoutHiddenSweptUnits(event, (id) => isUnitKnown(context, id));
     case 'actor-only':
       return isEventActorOwnedByPlayer(event, context) ? event : null;
     case 'observer-visible':

@@ -567,17 +567,11 @@ interface IGalleryVariant
     'instanceId' | 'location' | 'style'
   >[];
   readonly armLaunchers?: unknown;
-  readonly forearmPods?: {
-    readonly studio: { readonly seats: readonly { readonly location: L }[] };
-  };
 }
 
 /** The arm launchers which a hand fit holds where the table has no seat. */
 function handFitted(variant: IGalleryVariant): string[] {
-  const arms = [
-    ...(variant.armLaunchers ? [L.LEFT_ARM, L.RIGHT_ARM] : []),
-    ...(variant.forearmPods?.studio.seats.map((s) => s.location) ?? []),
-  ];
+  const arms = variant.armLaunchers ? [L.LEFT_ARM, L.RIGHT_ARM] : [];
   return variant.weapons
     .filter(
       (w) => isLauncherStyle(w.style) && arms.some((l) => l === w.location),

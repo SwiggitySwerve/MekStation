@@ -48,8 +48,10 @@ import { standingHeat } from '@/utils/gameplay/heat';
 import {
   isMultiMissileLauncher,
   loadedStatus,
+  mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -196,6 +198,12 @@ function buildWeaponPaletteRow(
       ? rowContext.preview.get(weapon.id)
       : undefined;
 
+  const mode =
+    assignment?.mode ??
+    (rowContext.projection.indirect.has(weapon.id)
+      ? 'Indirect'
+      : (weapon.mode ?? 'Direct'));
+  const { ammoState } = context.unit!;
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
@@ -235,13 +243,17 @@ function buildWeaponPaletteRow(
       weapon,
       rowContext.turrets,
     ),
-    mode:
-      assignment?.mode ??
-      (rowContext.projection.indirect.has(weapon.id)
-        ? 'Indirect'
-        : (weapon.mode ?? 'Direct')),
-    fireModes: weaponFireModes(weapon.id, weapon.name),
-    listedStats: listedWeaponStats(weapon),
+    mode,
+    fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
+      ? []
+      : weaponFireModes(weapon.id, weapon.name, context.unit!),
+    // The figures of this shot: a Pulse shot's heat, an MML's loaded missiles.
+    listedStats: listedWeaponStats(
+      loadedStatus(
+        { ...weapon, mode, heat: riscPulseShotHeat(weapon.heat, mode) },
+        ammoState,
+      ),
+    ),
   };
 }
 
@@ -285,7 +297,11 @@ export function buildWeaponPaletteRows(
       : [];
   // An MML fired indirectly reaches farther than with the missiles it has now.
   const lobbed = context.weapons
-    .filter((weapon) => isMultiMissileLauncher(weapon.id, weapon.name))
+    .filter(
+      (weapon) =>
+        isMultiMissileLauncher(weapon.id, weapon.name) &&
+        !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
+    )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
   const legalityByWeaponId = new Map(
     [

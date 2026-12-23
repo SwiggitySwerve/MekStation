@@ -4,19 +4,32 @@ import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
+  prisonerExperience,
   prisonerSkills,
   withoutPrisoners,
 } from '@/lib/campaign/prisoners/ransom';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { PilotExperienceLevel } from '@/types/pilot';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { applyHostChoice } from './contractBattleActions';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
+
+/** The roster counts the levels the hiring market offers. */
+const MARKET_LEVELS: Readonly<
+  Record<PilotExperienceLevel, MarketExperienceLevel>
+> = {
+  [PilotExperienceLevel.Green]: MarketExperienceLevel.GREEN,
+  [PilotExperienceLevel.Regular]: MarketExperienceLevel.REGULAR,
+  [PilotExperienceLevel.Veteran]: MarketExperienceLevel.VETERAN,
+  [PilotExperienceLevel.Elite]: MarketExperienceLevel.ELITE,
+};
 
 const GONE = 'This prisoner is no longer held.';
 
@@ -79,6 +92,7 @@ export function recruitPrisoner(prisonerId: string): ICommandActionResult {
           name: recruit.name,
           role: CampaignPersonnelRole.PILOT,
           skills: prisonerSkills(recruit),
+          experienceLevel: MARKET_LEVELS[prisonerExperience(recruit)],
         },
         date,
       ),

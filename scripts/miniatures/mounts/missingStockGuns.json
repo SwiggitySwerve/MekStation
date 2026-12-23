@@ -1410,20 +1410,6 @@
       "missing: Medium Pulse Laser (Clan) (Right Torso)"
     ]
   },
-  "orion-on1-k": {
-    "orion-on1-h": ["missing: SRM 4 (Left Arm)"],
-    "orion-on1-ka": ["missing: SRM 4 (Left Arm)"],
-    "orion-on1-m-dc": ["missing: LRM 20 (Left Arm)"],
-    "orion-on1-mb": ["missing: LRM 20 (Left Arm)"],
-    "orion-on1-mc": ["missing: MRM 20 (Left Arm)"],
-    "orion-on1-md": ["missing: LRM 20 (Left Arm)"],
-    "orion-on1-v-dc": [
-      "missing: SRM 4 (Left Arm)",
-      "missing: SRM 4 (Right Arm)"
-    ],
-    "orion-on3-m": ["missing: Extended LRM 15 (Left Arm)"],
-    "orion-on3-mx": ["missing: Extended LRM 10 (Left Arm)"]
-  },
   "owens-ow-1c": {
     "owens-ow-1": ["missing: Small Laser (Center Torso)"],
     "owens-ow-1a": ["missing: Machine Gun (Center Torso)"],

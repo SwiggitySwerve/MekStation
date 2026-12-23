@@ -2,8 +2,14 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { FiringArc } from '@/types/gameplay';
 import { hasNoArms } from '@/utils/gameplay/quirkModifiers';
 
-import { carriedPhysicalWeapons } from './carriedWeapons';
 import {
+  carriedPhysicalWeapons,
+  isIndustrialTool,
+  isTorsoLimb,
+  weaponLocationOfLimb,
+} from './carriedWeapons';
+import {
+  attackerLocationDestroyed,
   selectedArmActuatorDestroyed,
   selectedArmActuatorDown,
   selectedArmCarryingCargo,
@@ -14,13 +20,15 @@ import { blocked, verticalBandsOverlap } from './restrictionValidationShared';
 import {
   type IPhysicalAttackInput,
   type IPhysicalAttackRestriction,
+  type PhysicalAttackLimb,
 } from './types';
 
 /**
- * Hand weapons are in an arm. A wrecking ball is only when the attack names one
- * (ClubAttackAction.java:361).
+ * Hand weapons are in an arm. A wrecking ball is only when the attack names
+ * one, and nothing in a torso is (ClubAttackAction.java:361).
  */
 export function meleeWeaponIsArmMounted(input: IPhysicalAttackInput): boolean {
+  if (isTorsoLimb(input.limb)) return false;
   return (
     input.attackType !== 'wrecking-ball' ||
     input.limb !== undefined ||
@@ -39,8 +47,15 @@ export function meleeWeaponNeedsHand(
   return (
     attackType !== 'flail' &&
     attackType !== 'lance' &&
-    attackType !== 'wrecking-ball'
+    attackType !== 'wrecking-ball' &&
+    !isIndustrialTool(attackType)
   );
+}
+
+/** The mount the attack swings from, as the critical slots key it. */
+function selectedWeaponLimb(input: IPhysicalAttackInput): PhysicalAttackLimb {
+  if (isTorsoLimb(input.limb)) return input.limb as PhysicalAttackLimb;
+  return selectedArmLocation(input) === 'left_arm' ? 'leftArm' : 'rightArm';
 }
 
 /**
@@ -52,8 +67,7 @@ export function meleeWeaponCarriedRestriction(
 ): IPhysicalAttackRestriction | undefined {
   if (input.attackerCriticalSlots === undefined) return undefined;
 
-  const location = selectedArmLocation(input);
-  const limb = location === 'left_arm' ? 'leftArm' : 'rightArm';
+  const limb = selectedWeaponLimb(input);
   const weapon = carriedPhysicalWeapons(input.attackerCriticalSlots).find(
     (carried) =>
       carried.attackType === input.attackType && carried.limb === limb,
@@ -70,13 +84,24 @@ export function meleeWeaponCarriedRestriction(
 }
 
 /**
- * A weapon swings into its arm's arc; a two-handed swing only forward
- * (ClubAttackAction.java:488-506).
+ * A weapon swings into its arm's arc; a two-handed swing only forward, and a
+ * torso tool the way it faces (ClubAttackAction.java:488-506).
  */
 export function meleeWeaponArcRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   const arc = input.targetArcFromTorso;
+  if (arc !== undefined && isTorsoLimb(input.limb)) {
+    const rear = carriedPhysicalWeapons(input.attackerCriticalSlots).some(
+      (carried) =>
+        carried.attackType === input.attackType &&
+        carried.limb === input.limb &&
+        carried.rear,
+    );
+    return arc === (rear ? FiringArc.Rear : FiringArc.Front)
+      ? undefined
+      : blocked('Target is not in the tool arc', 'TargetNotInArc');
+  }
   if (arc === undefined || arc === FiringArc.Front) return undefined;
 
   const side =
@@ -130,12 +155,21 @@ function selectedArmHasClaw(input: IPhysicalAttackInput): boolean {
     : input.rightArmHasClaw === true;
 }
 
-/** Frame/quirk limits for arm-mounted melee weapons. */
+/** What a quad may swing (ClubAttackAction.java:330-346). */
+const QUAD_WEAPONS: ReadonlySet<string> = new Set([
+  'backhoe',
+  'wrecking-ball',
+  'dual-saw',
+  'combine',
+  'chainsaw',
+]);
+
+/** Frame/quirk limits for melee weapons. */
 export function meleeWeaponFrameRestriction(
   input: IPhysicalAttackInput,
   armMounted: boolean,
 ): IPhysicalAttackRestriction | undefined {
-  if (input.attackerIsQuad && input.attackType !== 'wrecking-ball') {
+  if (input.attackerIsQuad && !QUAD_WEAPONS.has(input.attackType)) {
     return blocked(
       'Quad BattleMechs cannot use this melee weapon',
       'AttackerQuad',
@@ -184,6 +218,15 @@ export function meleeWeaponArmRestriction(
 ): IPhysicalAttackRestriction | undefined {
   if (armMounted && selectedPunchArmDestroyed(input)) {
     return blocked('Melee weapon arm missing', 'LimbMissing');
+  }
+
+  const location = weaponLocationOfLimb(input.limb);
+  if (
+    isTorsoLimb(input.limb) &&
+    location &&
+    attackerLocationDestroyed(input, location)
+  ) {
+    return blocked('Melee weapon location missing', 'LimbMissing');
   }
 
   if (

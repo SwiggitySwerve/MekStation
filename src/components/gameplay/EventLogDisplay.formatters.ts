@@ -26,6 +26,7 @@ import {
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
   type IPhaseChangedPayload,
+  type IAttackDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
   type IPilotHitPayload,
@@ -35,6 +36,7 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   fallText,
@@ -150,9 +152,15 @@ function formatTurnStarted(event: IGameEvent): IEventFormatParts {
   return { text: `Turn ${event.turn} started` };
 }
 
-function formatPhaseChanged(event: IGameEvent): IEventFormatParts {
+function formatPhaseChanged(
+  event: IGameEvent,
+  { unitName }: IEventFormatContext,
+): IEventFormatParts {
   const entry = event.payload as IPhaseChangedPayload;
-  return { text: `${phaseEntryStage(entry)} begins` };
+  const swept = entry.sweptINarcPods
+    ?.map((id) => `${unitName(id)} picked off its iNarc pods. `)
+    .join('');
+  return { text: `${swept ?? ''}${phaseEntryStage(entry)} begins` };
 }
 
 function formatInitiativeOrder(event: IGameEvent): IEventFormatParts {
@@ -220,7 +228,12 @@ function formatAttackDeclared(
     targetId?: string;
     weapons: readonly string[];
     toHitNumber: number;
+    weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
   };
+  const pulsed = (payload.weaponAttacks ?? [])
+    .filter((weapon) => weapon.mode === 'Pulse')
+    .map((weapon) => `, ${weapon.weaponName} in Pulse mode`)
+    .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -228,7 +241,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${pulsed}`,
   };
 }
 
@@ -271,7 +284,7 @@ function formatPhysicalAttackDeclared(
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${payload.attackType}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
+    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
   };
 }
 
@@ -280,8 +293,8 @@ function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
   const text = payload.hit
     ? formatPhysicalAttackHit(payload)
     : isDeclinedWithoutRoll(payload)
-      ? `Physical ${payload.attackType} declined (no roll)`
-      : `Physical ${payload.attackType} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
+      ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
+      : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
 
   return {
     unitId: payload.attackerId,
@@ -312,7 +325,7 @@ function formatPhysicalAttackHit(
   const result = automatic
     ? ' (automatic)'
     : rollComparison(payload.roll, payload.toHitNumber);
-  return `Physical ${payload.attackType} HIT${result}${formatAttackHitDetail(payload)}`;
+  return `Physical ${physicalAttackTypeLabel(payload.attackType)} HIT${result}${formatAttackHitDetail(payload)}`;
 }
 
 function formatDamageApplied(

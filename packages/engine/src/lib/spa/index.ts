@@ -153,15 +153,16 @@ export function getOriginOnlySPAs(): readonly ISPADefinition[] {
 }
 
 /**
- * Why an origin-only ability or flaw cannot be taken by a pilot who is past
- * creation; null when this rule allows it.
+ * Why an origin-only ability, a flaw or an ability without an experience price
+ * cannot be taken by a pilot who is past creation; null when this rule allows
+ * it.
  */
 export function spaCreationRefusal(
   spa: ISPADefinition,
   inCreation: boolean,
 ): string | null {
   if (inCreation) return null;
-  if (spa.isOriginOnly) {
+  if (spa.isOriginOnly || spa.xpCost === null) {
     return `${spa.displayName} can only be taken at pilot creation`;
   }
   return spa.isFlaw ? 'Flaws can only be taken at pilot creation' : null;

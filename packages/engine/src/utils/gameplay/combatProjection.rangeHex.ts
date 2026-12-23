@@ -43,7 +43,6 @@ import {
 } from './combatProjection.targeting';
 import {
   deriveIndirectFireProjection,
-  deriveIndirectFireUnavailableReason,
   deriveToHitProjection,
 } from './combatProjection.toHit';
 import { deriveCombatWeaponRangeOptions } from './combatProjection.weaponOptions';
@@ -169,15 +168,6 @@ function buildCombatRangeHex(
     optionalRules,
     losContext: input.losContext,
   });
-  const indirectFireUnavailableReason =
-    los.state === 'blocked' && indirectFire?.available !== true
-      ? deriveIndirectFireUnavailableReason({
-          combatState,
-          attackerUnitId: attacker.unitId,
-          targetUnitId: targetState.projectedTargetUnitId,
-          indirectWeapons: indirectCandidates,
-        })
-      : undefined;
   // A blocked map hex still reports the mounts in range and arc. Once a
   // spotter supplies a shot, only indirect-capable mounts can use that line.
   const spottedShot =
@@ -269,7 +259,6 @@ function buildCombatRangeHex(
       primaryTargetId: input.primaryTargetId,
     }),
     indirectFirePermitted: indirectFire?.available === true,
-    indirectFireUnavailableReason,
     attackerId: attacker.unitId,
     attackerIsEvading: attackerUnit?.isEvading === true,
     attackerSprintedThisTurn: attackerUnit?.sprintedThisTurn === true,
@@ -426,7 +415,6 @@ function buildCombatRangeHex(
     indirectFireForwardObserver: indirectFire?.forwardObserverApplied,
     indirectFirePenaltyCancelled: indirectFire?.penaltyCancelled,
     indirectFireReason: indirectFire?.reason,
-    indirectFireUnavailableReason,
   };
 }
 

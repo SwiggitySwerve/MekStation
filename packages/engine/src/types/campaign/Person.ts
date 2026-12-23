@@ -63,6 +63,15 @@ export interface IInjury {
 
   /** Optional modifier to attribute checks while injured */
   readonly attributeModifier?: number;
+
+  /** A doctor has worked on this injury, so rest cannot leave it permanent. */
+  readonly treated?: boolean;
+
+  /** Surgery on this permanent injury waits for the next day. */
+  readonly surgeryOrdered?: boolean;
+
+  /** Surgery fitted an implant that makes up for this permanent injury. */
+  readonly hasProsthetic?: boolean;
 }
 
 // =============================================================================

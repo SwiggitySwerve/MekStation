@@ -24,6 +24,7 @@ import {
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   replayEventLine,
@@ -190,7 +191,10 @@ function rowParts(
     case GameEventType.PhysicalAttackResolved: {
       const melee = event.payload as IPhysicalAttackResolvedPayload;
       if (typeof melee.attackType !== 'string') return undefined;
-      const kind = melee.attackType.replace(/[-_]/g, ' ');
+      const kind = physicalAttackTypeLabel(melee.attackType).replace(
+        /[-_]/g,
+        ' ',
+      );
       return {
         icon: melee.hit ? 'attack' : 'miss',
         actor: unit(melee.attackerId),

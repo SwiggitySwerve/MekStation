@@ -27,6 +27,7 @@ export {
   areElectronicsNullified,
   getECMProtectedFlag,
   isAttackECMProtected,
+  isLineUnderAngelECM,
   resolveC3ECMDisruption,
   resolveECMStatus,
 } from './status';

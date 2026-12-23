@@ -13,8 +13,13 @@ export function createPhaseChangedEvent(
   turn: number,
   fromPhase: GamePhase,
   toPhase: GamePhase,
+  sweptINarcPods: readonly string[] = [],
 ): IGameEvent {
-  const payload: IPhaseChangedPayload = { fromPhase, toPhase };
+  const payload: IPhaseChangedPayload = {
+    fromPhase,
+    toPhase,
+    ...(sweptINarcPods.length ? { sweptINarcPods } : {}),
+  };
   return {
     ...createEventBase(
       gameId,

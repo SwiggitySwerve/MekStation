@@ -245,7 +245,7 @@ it('hydrates RISC Laser Pulse Module linked-laser criticals from exact explicit 
   ]);
 });
 
-it('keeps RISC Laser Pulse Module criticals generic when same-location laser fallback is ambiguous or absent', () => {
+it('links a RISC Laser Pulse Module to the laser listed before it, and to none elsewhere', () => {
   const fullUnit: IFullUnit = {
     id: 'synthetic-risc-laser-pulse-module-ambiguous',
     chassis: 'Synthetic',
@@ -325,8 +325,10 @@ it('keeps RISC Laser Pulse Module criticals generic when same-location laser fal
     componentType: 'equipment',
     componentName: 'RISC Laser Pulse Module',
   });
-  expect(ambiguousManifest?.right_torso[1]).not.toHaveProperty(
+  // MekFileParser.java:383-386.
+  expect(ambiguousManifest?.right_torso[1]).toHaveProperty(
     'linkedCriticalWeaponId',
+    'medium-laser-0',
   );
   expect(noSameLocationManifest?.right_torso[1]).toMatchObject({
     componentType: 'equipment',
@@ -361,7 +363,8 @@ it('keeps RISC Laser Pulse Module criticals generic when same-location laser fal
     componentType: 'equipment',
     componentName: 'RISC Laser Pulse Module',
   });
-  expect(explicitMultiLinkedManifest?.right_torso[1]).not.toHaveProperty(
+  expect(explicitMultiLinkedManifest?.right_torso[1]).toHaveProperty(
     'linkedCriticalWeaponId',
+    'medium-laser-0',
   );
 });

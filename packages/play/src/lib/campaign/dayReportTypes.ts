@@ -93,7 +93,6 @@ export interface TurnoverDepartureEvent {
     modifierId: string;
     displayName: string;
     value: number;
-    isStub: boolean;
   }[];
 }
 
@@ -108,6 +107,8 @@ export interface DayReport {
   readonly turnoverDepartures: readonly TurnoverDepartureEvent[];
   /** One sentence for each battle that found nobody able to deploy. */
   readonly battlesNotFought?: readonly string[];
+  /** What happened to people that day, one sentence each. */
+  readonly personnelNews?: readonly string[];
   /** One sentence for each contract, standing or prisoner event of the day. */
   readonly news?: readonly string[];
   readonly campaign: ICampaign;

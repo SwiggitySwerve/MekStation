@@ -86,6 +86,7 @@ function clearStores(): void {
 function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
   const options = {
     ...createDefaultCampaignOptions(),
+    automaticAwards: true,
     autoAwardConfig: createDefaultAutoAwardConfig(),
   };
 
@@ -127,7 +128,11 @@ describe('autoAwardEngine', () => {
   describe('processAutoAwards', () => {
     it('returns empty array when autoAwardConfig is undefined', () => {
       const campaignNoConfig = createTestCampaign({
-        options: { ...campaign.options, autoAwardConfig: undefined },
+        options: {
+          ...campaign.options,
+          automaticAwards: undefined,
+          autoAwardConfig: undefined,
+        },
       });
       // Store empty — no entries needed; config guard fires first.
       const events = processAutoAwards(
@@ -144,7 +149,11 @@ describe('autoAwardEngine', () => {
         enableAutoAwards: false,
       };
       const campaignWithConfig = createTestCampaign({
-        options: { ...campaign.options, autoAwardConfig: config },
+        options: {
+          ...campaign.options,
+          automaticAwards: undefined,
+          autoAwardConfig: config,
+        },
       });
       // Store empty — enableAutoAwards guard fires before store read.
       const events = processAutoAwards(

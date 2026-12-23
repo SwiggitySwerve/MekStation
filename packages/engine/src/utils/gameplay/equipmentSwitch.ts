@@ -1,6 +1,6 @@
 /**
- * The orders that charge a PPC capacitor, switch a Blue Shield or turn a
- * directional torso mount.
+ * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
+ * or turn a directional torso mount.
  */
 import {
   GameEventType,
@@ -11,6 +11,7 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
 
@@ -29,6 +30,8 @@ import {
   blueShieldIntact,
   holdsCharge,
   ppcCapacitorMounts,
+  VIBROBLADE_ARMS,
+  workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import { getUnitOperability } from './unitOperability';
 
@@ -41,6 +44,8 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   right_arm: 'Right Arm',
   left_leg: 'Left Leg',
   right_leg: 'Right Leg',
+  TURRET: 'Turret',
+  NOSE: 'Nose',
 };
 
 /** The weapons given a target this turn. */
@@ -88,6 +93,24 @@ function capacitorOrders(
   );
 }
 
+function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  return VIBROBLADE_ARMS.flatMap((location): IEquipmentOrder[] => {
+    const blade = workingVibroblade(unit, location);
+    if (!blade) return [];
+    const on = !blade.active;
+    return [
+      {
+        weaponId: vibrobladeOrderId(location),
+        on,
+        label: `Vibroblade ${on ? 'On' : 'Off'} (${LOCATION_LABEL[location]})`,
+        detail: on
+          ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
+          : 'Swings as a sword again.',
+      },
+    ];
+  });
+}
+
 /**
  * What the unit may be told to switch now: in its own activation. The damper
  * needs to be whole; a burned out one is gone for the battle.
@@ -126,7 +149,12 @@ export function equipmentOrders(
     phase === GamePhase.WeaponAttack
       ? mountOrders(unit, declaredWeaponIds(session))
       : [];
-  return [...shield, ...capacitorOrders(session, unit), ...mounts];
+  return [
+    ...shield,
+    ...capacitorOrders(session, unit),
+    ...vibrobladeOrders(unit),
+    ...mounts,
+  ];
 }
 
 export function mayOrderEquipmentSwitch(
@@ -175,11 +203,19 @@ export function loseChargedPpcOnTwo(
   const unit = session.currentState.units[unitId];
   if (attackRoll !== 2 || !holdsCharge(unit?.ppcCapacitors?.[weaponId]))
     return session;
-  const slot = Object.entries(unit.criticalSlotManifest ?? {})
-    .flatMap(([location, entries]) =>
-      entries.map((entry) => ({ ...entry, location })),
-    )
-    .find((entry) => entry.weaponId === weaponId && !entry.destroyed);
+  const slot =
+    Object.entries(unit.criticalSlotManifest ?? {})
+      .flatMap(([location, entries]) =>
+        entries.map((entry) => ({ ...entry, location })),
+      )
+      .find((entry) => entry.weaponId === weaponId && !entry.destroyed) ??
+    (unit.capacitorWeaponIds?.includes(weaponId)
+      ? {
+          location: unit.weaponLocationById?.[weaponId] ?? '',
+          slotIndex: 0,
+          componentName: 'PPC',
+        }
+      : undefined);
   if (!slot) return session;
   return appendEvent(
     session,

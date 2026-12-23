@@ -7,7 +7,6 @@ import type {
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
-import { displayCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
@@ -74,7 +73,7 @@ function toLoadoutEquipmentItem(
     weight: item.weight,
     criticalSlots: item.criticalSlots,
     heat: weapon?.heat ?? item.heat,
-    damage: weapon && displayCatalogDamage(weapon.damage, item.equipmentId),
+    damage: weapon?.damage,
     ranges:
       weapon && weapon.ranges
         ? {

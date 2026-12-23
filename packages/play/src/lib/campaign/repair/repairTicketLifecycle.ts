@@ -237,7 +237,12 @@ export function completeRepairTicket(
     return { kind: 'blocked', reason: 'missing-parts' };
   return {
     kind: 'completed',
-    ticket: { ...ticket, status: 'completed', remainingHours: 0 },
+    ticket: {
+      ...ticket,
+      status: 'completed',
+      remainingHours: 0,
+      completedAt: updatedAt,
+    },
     inventory: consumeRequiredParts(inventory, ticket.partsRequired),
     state: state
       ? applyCompletedRepair(state, ticket, maxState, updatedAt)

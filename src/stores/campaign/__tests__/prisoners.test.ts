@@ -257,7 +257,13 @@ it('takes nobody after a lost battle or with prisoner events off', () => {
 it('releases a prisoner and recruits only a willing one', () => {
   hold([
     ...held(2),
-    ...held(1, { id: 'willing', name: 'Turncoat', willingToDefect: true }),
+    ...held(1, {
+      id: 'willing',
+      name: 'Turncoat',
+      willingToDefect: true,
+      gunnery: 3,
+      piloting: 4,
+    }),
   ]);
   expect(releasePrisoner('prisoner-0')).toEqual({ applied: true });
   expect(releasePrisoner('prisoner-0').applied).toBe(false);
@@ -269,7 +275,8 @@ it('releases a prisoner and recruits only a willing one', () => {
     expect.objectContaining({
       pilotId: 'hired-willing',
       pilotName: 'Turncoat',
-      statblockData: { name: 'Turncoat', gunnery: 4, piloting: 5 },
+      statblockData: { name: 'Turncoat', gunnery: 3, piloting: 4 },
+      experienceLevel: 'veteran',
     }),
   ]);
 });

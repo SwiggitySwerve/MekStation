@@ -3591,6 +3591,15 @@ export const APPROVED_JAVA_REROUTES = [
     weapon: true,
     reason: 'Owner-approved catalog correction of 2026-12-23',
   })),
+  // A Clan unit's ER Flamer is MegaMek's CLERFlamer; both records play alike.
+  ...['ER Flamer', 'ER Flamer:OMNI', 'ERFlamer', 'erflamer'].map((name) => ({
+    name,
+    api: 'unitLoaderClan',
+    oldTarget: 'er-flamer',
+    newTarget: 'clan-er-flamer',
+    weapon: true,
+    reason: 'MegaMek 48fcb2f64 weapons/flamers/clan/CLERFlamer.java',
+  })),
 ];
 async function capture(root, inputs) {
   process.chdir(root);
@@ -4257,7 +4266,7 @@ if (process.argv.includes('--capture')) {
     }
     // Freeze all pre-existing approvals, including flags and reasons; y2 appends
     // its 146 additional literal transitions after this unchanged block, and
-    // #3733 the Clan Narc launcher, and the owner's primitive PPC six.
+    // #3733 the Clan Narc launcher, and the owner's primitive PPC six and the Clan ER Flamer four.
     assert.equal(APPROVED_JAVA_REROUTES.slice(37, 1081).length, 1044);
     assert.equal(
       createHash('sha256')
@@ -4265,7 +4274,7 @@ if (process.argv.includes('--capture')) {
         .digest('hex'),
       '4f50e3029406bf1ebdd6a6f59f802e310ecf127923a1c336e54a759c2bf89f2c',
     );
-    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 153);
+    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 157);
   });
 
   // Pinned MegaMek 48fcb2f64; native identity constructors and runtime probe

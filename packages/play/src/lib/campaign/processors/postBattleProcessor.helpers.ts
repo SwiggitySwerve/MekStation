@@ -36,8 +36,10 @@ import { logger } from '@/utils/logger';
 
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
+import { battleInjuries, DAYS_PER_WOUND } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { createDailyRandom } from '../utils/campaignRng';
 
 // =============================================================================
 // Pilot Application
@@ -104,6 +106,7 @@ function pilotFinalToRosterStatus(
  */
 export function applyPilotDelta(context: {
   readonly campaign: ICampaign;
+  readonly matchId: string;
   readonly pilotId: string;
   readonly delta: IUnitCombatDelta;
   readonly outcomeWonByPlayer: boolean;
@@ -113,6 +116,7 @@ export function applyPilotDelta(context: {
 }): { patch: Partial<ICampaignRosterEntry>; xpAwarded: number } | null {
   const {
     campaign,
+    matchId,
     pilotId,
     delta,
     outcomeWonByPlayer,
@@ -163,7 +167,7 @@ export function applyPilotDelta(context: {
   );
   const newStatus = mappedStatus ?? entry.status;
 
-  // 4. WOUNDED → seed recovery time = wounds * 7 (matches legacy formula).
+  // 4. Each new wound is an injury, and every wound takes a week of rest.
   const isWounded =
     delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
     delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
@@ -179,8 +183,30 @@ export function applyPilotDelta(context: {
     campaignKills: entry.campaignKills + Math.max(0, killCount),
     campaignMissions: entry.campaignMissions + 1,
     recoveryTime: isWounded
-      ? Math.max(entry.recoveryTime, newWounds * 7)
+      ? Math.max(
+          entry.recoveryTime + (newWounds - entry.wounds) * DAYS_PER_WOUND,
+          // Wounds from before injuries were kept have only the count.
+          entry.injuries?.length ? 0 : newWounds * DAYS_PER_WOUND,
+        )
       : entry.recoveryTime,
+    ...(isWounded && newWounds > entry.wounds
+      ? {
+          injuries: [
+            ...(entry.injuries ?? []),
+            ...battleInjuries({
+              matchId,
+              pilotId,
+              wounds: newWounds - entry.wounds,
+              date: campaign.currentDate,
+              random: createDailyRandom(
+                campaign,
+                campaign.currentDate,
+                `injury:${matchId}:${pilotId}`,
+              ),
+            }),
+          ],
+        }
+      : {}),
   };
 
   return { patch, xpAwarded: xpDelta };

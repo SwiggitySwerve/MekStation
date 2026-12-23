@@ -39,6 +39,7 @@ import {
   resolvePhysicalAttack,
   sourceContainsGroundedDropShip,
 } from './physicalAttacks';
+import { rollChainWhipSnare } from './physicalAttacks/chainWhip';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
 import { physicalWindowStart } from './physicalTiming';
 
@@ -186,7 +187,14 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
     grid,
   });
+  const targetSnared = rollChainWhipSnare(
+    input,
+    result,
+    currentSession.currentState.units[payload.targetId],
+    d6Roller,
+  );
   currentSession = appendPhysicalAttackPsrEvents({
+    targetSnared,
     session: currentSession,
     turn,
     payload,

@@ -1,6 +1,8 @@
 import type { IAutoGrantCriteria, IAwardGrantEvent } from '../autoAwardTypes';
 
+import { getAutoGrantableAwards } from '../../../award/AwardCatalog';
 import {
+  activeAutoAwardConfig,
   AutoAwardCategory,
   ALL_AUTO_AWARD_TRIGGERS,
   createDefaultAutoAwardConfig,
@@ -12,32 +14,30 @@ import {
 } from '../autoAwardTypes';
 
 describe('AutoAwardCategory', () => {
-  it('should have 17 values (12 MekHQ + 5 MekStation)', () => {
-    const values = Object.values(AutoAwardCategory);
-    expect(values).toHaveLength(17);
+  it('names only the categories the catalog has awards for', () => {
+    const awarded = new Set(
+      getAutoGrantableAwards().map((a) => a.autoGrantCriteria!.category),
+    );
+    expect([...awarded].sort()).toEqual(
+      Object.values(AutoAwardCategory).sort(),
+    );
   });
 
-  it('should include all 12 MekHQ categories', () => {
-    expect(AutoAwardCategory.CONTRACT).toBe('contract');
-    expect(AutoAwardCategory.FACTION_HUNTER).toBe('faction_hunter');
-    expect(AutoAwardCategory.INJURY).toBe('injury');
-    expect(AutoAwardCategory.KILL).toBe('kill');
-    expect(AutoAwardCategory.SCENARIO_KILL).toBe('scenario_kill');
-    expect(AutoAwardCategory.RANK).toBe('rank');
-    expect(AutoAwardCategory.SCENARIO).toBe('scenario');
-    expect(AutoAwardCategory.SKILL).toBe('skill');
-    expect(AutoAwardCategory.THEATRE_OF_WAR).toBe('theatre_of_war');
-    expect(AutoAwardCategory.TIME).toBe('time');
-    expect(AutoAwardCategory.TRAINING).toBe('training');
-    expect(AutoAwardCategory.MISC).toBe('misc');
-  });
-
-  it('should include all 5 MekStation existing categories', () => {
-    expect(AutoAwardCategory.COMBAT).toBe('combat');
-    expect(AutoAwardCategory.SURVIVAL).toBe('survival');
-    expect(AutoAwardCategory.SERVICE).toBe('service');
-    expect(AutoAwardCategory.CAMPAIGN).toBe('campaign');
-    expect(AutoAwardCategory.SPECIAL).toBe('special');
+  it('turns on by `automaticAwards`, or by the config of a save without it', () => {
+    const config = { ...createDefaultAutoAwardConfig(), bestAwardOnly: true };
+    const off = { ...config, enableAutoAwards: false };
+    expect(activeAutoAwardConfig({})).toBeNull();
+    expect(activeAutoAwardConfig({ autoAwardConfig: off })).toBeNull();
+    expect(activeAutoAwardConfig({ autoAwardConfig: config })).toBe(config);
+    expect(
+      activeAutoAwardConfig({
+        automaticAwards: false,
+        autoAwardConfig: config,
+      }),
+    ).toBeNull();
+    expect(activeAutoAwardConfig({ automaticAwards: true })).toEqual(
+      createDefaultAutoAwardConfig(),
+    );
   });
 
   it('should have unique values', () => {
@@ -92,10 +92,10 @@ describe('IAutoAwardConfig', () => {
     expect(config.enablePosthumous).toBe(true);
   });
 
-  it('should have enabledCategories with exactly 17 entries', () => {
+  it('should have enabledCategories with one entry per category', () => {
     const config = createDefaultAutoAwardConfig();
     const entries = Object.keys(config.enabledCategories);
-    expect(entries).toHaveLength(17);
+    expect(entries).toHaveLength(Object.values(AutoAwardCategory).length);
   });
 });
 

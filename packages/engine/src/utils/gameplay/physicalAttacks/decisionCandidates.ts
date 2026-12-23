@@ -2,26 +2,19 @@ import type {
   IChooseBestPhysicalAttackOptions,
   IPhysicalAttackCandidate,
   IPhysicalAttackInput,
-  PhysicalAttackType,
 } from './types';
 
-import { carriedPhysicalWeapons } from './carriedWeapons';
+import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import {
   calculateBrushOffDamage,
   calculateChargeDamageToTarget,
   calculateDFADamageToTarget,
-  calculateFlailDamage,
-  calculateHatchetDamage,
   calculateJumpJetAttackDamage,
   calculateKickDamage,
-  calculateLanceDamage,
-  calculateMaceDamage,
   calculatePunchDamage,
-  calculateRetractableBladeDamage,
-  calculateSwordDamage,
   calculateThrashDamage,
-  calculateWreckingBallDamage,
 } from './damage';
+import { calculatePhysicalDamage } from './physicalDamage';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -40,20 +33,6 @@ type CandidateAppender = (
   baseInput: IPhysicalAttackInput,
   options: IChooseBestPhysicalAttackOptions,
 ) => void;
-
-type DamageCalculator = (input: IPhysicalAttackInput) => number;
-
-const MELEE_DAMAGE_BY_TYPE: Readonly<
-  Partial<Record<PhysicalAttackType, DamageCalculator>>
-> = {
-  hatchet: calculateHatchetDamage,
-  sword: calculateSwordDamage,
-  mace: calculateMaceDamage,
-  lance: calculateLanceDamage,
-  'retractable-blade': calculateRetractableBladeDamage,
-  flail: calculateFlailDamage,
-  'wrecking-ball': calculateWreckingBallDamage,
-};
 
 function appendThrashCandidate(
   candidates: IPhysicalAttackCandidate[],
@@ -241,17 +220,17 @@ function appendMeleeWeaponCandidate(
       attackType,
       limb,
       targetProne: options.targetProne,
-      weaponsFiredFromArm:
-        limb === 'leftArm'
+      weaponsFiredFromArm: isTorsoLimb(limb)
+        ? undefined
+        : limb === 'leftArm'
           ? options.weaponsFiredFromLeftArm
           : options.weaponsFiredFromRightArm,
     };
     if (!canMeleeWeapon(input).allowed) continue;
 
-    const calculateDamage = MELEE_DAMAGE_BY_TYPE[attackType];
     candidates.push({
       type: attackType,
-      expectedDamage: calculateDamage ? calculateDamage(input) : 0,
+      expectedDamage: calculatePhysicalDamage(input).targetDamage,
     });
   }
 }

@@ -11,6 +11,7 @@ import {
 import { GameSide } from '@/types/gameplay';
 import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
@@ -275,8 +276,11 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
-      currentState = resetTurnState(currentState);
-      events.push(createRunnerTurnStartedEvent(gameId, events.length, turn));
+      const swept = vehiclesSweepingINarcPods(currentState, events, turn - 1);
+      currentState = resetTurnState(currentState, swept);
+      events.push(
+        createRunnerTurnStartedEvent(gameId, events.length, turn, swept),
+      );
       for (const event of torsoResetEvents(
         currentState,
         gameId,

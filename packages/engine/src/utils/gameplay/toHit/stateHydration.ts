@@ -4,6 +4,7 @@ import type {
   ITargetState,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
@@ -27,6 +28,7 @@ interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly name: string;
   readonly category?: string;
   readonly location?: string;
+  readonly mode?: WeaponFireMode;
 }
 
 /**
@@ -127,6 +129,7 @@ export function buildWeaponAttackAttackerToHitState(
     neuralInterfaceActive: unit.neuralInterfaceActive,
     weaponType: weapon?.name ?? weapon?.id,
     ...(isApolloGuided(unit, weapon?.id) && { apolloGuided: true }),
+    ...(weapon?.mode === 'Pulse' && { riscPulseShot: true }),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),

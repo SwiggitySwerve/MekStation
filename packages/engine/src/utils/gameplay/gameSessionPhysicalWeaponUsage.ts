@@ -15,6 +15,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { isTorsoLimb } from './physicalAttacks/carriedWeapons';
 import { weaponLocationByIdFromWeapons } from './weaponLocationById';
 
 export interface IWeaponLocationSource {
@@ -248,6 +249,7 @@ export function resolveWeaponsFiredForPhysicalAttack(
       attackType,
     )
   ) {
+    if (isTorsoLimb(limb)) return [];
     const resolvedArm = arm ?? armSideForPhysicalLimb(limb);
     if (resolvedArm === 'left') return usage.weaponsFiredFromLeftArm;
     if (resolvedArm === 'right') return usage.weaponsFiredFromRightArm;

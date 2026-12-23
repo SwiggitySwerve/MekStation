@@ -47,6 +47,7 @@ import {
   resetPilotService,
 } from '@/services/pilots';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { useAwardNoticeStore } from '@/stores/campaign/useAwardNoticeStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -199,6 +200,7 @@ function resetWorld(): void {
   clientSafeStorage.removeItem('campaign-store');
   resetPilotRequestsForTests();
   toast.mockClear();
+  useAwardNoticeStore.setState({ notices: [] });
 }
 
 /**
@@ -219,6 +221,7 @@ function buildWorld(extra: readonly IDayProcessor[] = []) {
       currentDate: FIRST_OF_MONTH,
       options: {
         ...campaign.options,
+        automaticAwards: true,
         autoAwardConfig: createDefaultAutoAwardConfig(),
       },
     },
@@ -254,6 +257,7 @@ describe('T6 auto-award persistence follows the day', () => {
     );
     expect(awardIds(serverPilot(pilotId))).toEqual([]);
     expect(awardIds(usePilotStore.getState().pilots[0])).toEqual([]);
+    expect(useAwardNoticeStore.getState().notices).toEqual([]);
     expect(store.getState().campaign!.currentDate.toISOString()).toBe(
       FIRST_OF_MONTH.toISOString(),
     );
@@ -277,6 +281,9 @@ describe('T6 auto-award persistence follows the day', () => {
     expect(report).not.toBeNull();
     expect(save).toHaveBeenCalledTimes(1);
     expect(putsBeforeSave).toBe(0);
+    expect(useAwardNoticeStore.getState().notices).toContainEqual(
+      expect.objectContaining({ awardId: 'first-blood' }),
+    );
     expect(requests.filter((r) => r.startsWith('PUT /api/pilots/'))).toEqual([
       `PUT /api/pilots/${pilotId}`,
     ]);

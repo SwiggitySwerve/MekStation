@@ -13,6 +13,7 @@ import {
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
+import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
   emitPendingOutcomeAddedEvent,
@@ -234,6 +235,7 @@ function retryLoadedOutcome(
     );
     get().saveCampaign();
     void syncCampaignPilotRecords();
+    announceAwardGrants(result.events);
     return result.summary.errors.length === 0;
   } catch (err) {
     set({
