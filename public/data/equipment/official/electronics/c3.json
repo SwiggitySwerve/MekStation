@@ -83,7 +83,7 @@
       "category": "C3 System",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "weight": 2,
+      "weight": 3,
       "criticalSlots": 2,
       "costCBills": 500000,
       "battleValue": 0,

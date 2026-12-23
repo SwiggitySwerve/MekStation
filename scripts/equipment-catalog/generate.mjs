@@ -35,18 +35,35 @@ const convertedCapitalInputs = new Set(capitalAliasInputs);
 // mortar shells, outside the infantry direct-blow case): 2.
 const missileDamagePerHit = {
   LRM: 1,
+  LRM_PRIMITIVE: 1,
   LRM_TORPEDO: 1,
   MEK_MORTAR: 2,
   MRM: 1,
   ROCKET_LAUNCHER: 1,
   SRM: 2,
+  SRM_PRIMITIVE: 2,
   SRM_STREAK: 2,
   SRM_TORPEDO: 2,
 };
 // Artillery (DAMAGE_ARTILLERY, -5) deals its rack size per hit
-// (ArtilleryWeaponDistantFireHandler.java:746-747).
-const artilleryAmmoTypes = new Set(['LONG_TOM', 'SNIPER', 'THUMPER']);
-const weaponDamage = (fact) => {
+// (ArtilleryWeaponDistantFireHandler.java:746-747), an artillery cannon too
+// (ArtilleryCannonWeaponHandler.java:339).
+const artilleryAmmoTypes = new Set([
+  'ARROWIV_PROTO',
+  'LONG_TOM',
+  'LONG_TOM_CANNON',
+  'LONG_TOM_PRIM',
+  'SNIPER',
+  'THUMPER',
+]);
+// Variable-speed lasers (DAMAGE_VARIABLE, -3) carry their short-range damage,
+// as the other catalog records do (ISBALaserVSPMedium.java:73 damageShort).
+const shortRangeDamage = { ISBAMediumVSPLaser: 9 };
+const weaponDamage = (fact, name) => {
+  if (shortRangeDamage[name]) return shortRangeDamage[name];
+  // A rocket pod's name does not say its rack, so it carries the total: 1 each.
+  if (fact.damage === -2 && fact.ammoType === 'RL_BOMB')
+    return number(fact.rackSize, 'rackSize');
   if (fact.damage === -2 && missileDamagePerHit[fact.ammoType])
     return `${missileDamagePerHit[fact.ammoType]}/missile`;
   if (fact.damage === -5 && artilleryAmmoTypes.has(fact.ammoType))
@@ -208,7 +225,7 @@ export function generateEntries(java, gaps, facts, lookups, before, mappings) {
       entry.costCBills = fixed(fact.cost, 'cost');
       if (fact.kind === 'weapons') {
         entry.subType = type.javaClass.split('.').at(-1);
-        entry.damage = prototypeDamage.values[name] ?? weaponDamage(fact);
+        entry.damage = prototypeDamage.values[name] ?? weaponDamage(fact, name);
         if (prototypeDamage.values[name]) notes.push(prototypeDamage.source);
         entry.heat = number(fact.heat, 'heat');
         entry.ranges = fact.ranges;
