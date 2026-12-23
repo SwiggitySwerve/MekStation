@@ -25,26 +25,27 @@ The boundary for switching live data is kept with the code: [cutover rules](../s
 
 ## Hard changes are allowed
 
-22 September 2026: "I want the best solution that does not block us towards the goal. This software is in MVP so you can hard cutover and do whatever you like to make sure it works correctly." The later rule above, that a failed conversion leaves the original usable, still applies.
+22 September 2026: "… I want the best solution that does not block us towards the goal. This software is in MVP so you can hard cutover and do whatever you like to make sure it works correctly." The later rule above, that a failed conversion leaves the original usable, still applies.
 
 _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mvp-hard-cutover`.
 
 ## Campaign and shared play
 
 - **Destroyed units stay in the roster.** A unit destroyed in a co-op battle is recorded with the status Destroyed, not removed, so it can still be salvaged or repaired. 25 September 2026, "Keep as Destroyed (Recommended)". _Source:_ `roadmap.json`, `OD-u35g-coop-outcome-rewrites-record`.
-- **Teammates see each other's sealed declarations live.** 26 October 2026, "then yes, lets go and fix the 2 bugs and other recommendations as we're going through". _Source:_ `units.json`, `ownerRuling20261026MissionMatch`.
+- **Teammates see each other's sealed declarations live.** Proposed by an agent; on 26 October 2026 the owner approved the list it was in with "then yes, lets go and fix the 2 bugs and other recommendations as we're going through". _Source:_ `units.json`, `ownerRuling20261026MissionMatch`.
+- **How fog of war should work in shared battles.** 18 October 2026: "Fog reveals should be incremental allowances of information revealed from GM state to player state(s) as effects that just happen upon movements or things being revealed". _Source:_ `docs/audits/2026-10-18-council3-decision.md`.
 - **Before anyone else is hosted, add identity and ownership.** Campaign records without a sign-in are acceptable only while the server answers on this machine for one person. _Chosen by an agent under a general instruction, 22 September 2026._ _Source:_ `roadmap.json`, `OB-2`.
 
 ## Desktop app and windows
 
 - **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". On 22 December 2026 the owner chose "Remove, add export": remove the feature, add a plain "Export Data", and leave existing backup files alone. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
-- **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". Until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
+- **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". _An agent added:_ until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
 
 ## Miniatures
 
 - **How weapons sit on a body.** The owner's orientation rules are in the [connection plan](../openspec/planning/miniature-weapon-mounts.md#orientation-rules-the-owner-set), with their exact words in the [19 December record](audits/2026-12-19-miniatures-ship.md#the-owners-decisions).
 - **No simple fallback pieces.** 19 December 2026: "Kill all the old fallbacks, they will never be used." _Source:_ `openspec/changes/artist-model-hotswap-no-procedural-fallback`.
-- **Model files leave this repository.** 19 December 2026: "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast".
+- **Model files leave this repository.** 19 December 2026: "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast". _Source:_ `docs/audits/2026-12-19-miniatures-ship.md`.
 - **Which artist prints to use.** Four choices of 20 December and those of 21 December are in the [classic miniatures record](audits/2026-12-20-classic-miniatures.md).
 
 ## Splitting the repository
