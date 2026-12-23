@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { srcPath } from '../lib/package-roots.cjs';
 import {
   auditDomainOwnership,
   IMPORT_BOUNDARY_RULES,
@@ -548,7 +549,8 @@ describe('check-domain-ownership', () => {
     for (const group of GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS) {
       for (const [file, targets] of Object.entries(group.imports)) {
         for (const target of targets) {
-          files[file] = `${files[file] ?? ''}import '@/${target.slice(4)}';\n`;
+          files[file] =
+            `${files[file] ?? ''}import '@/${srcPath(target).slice(4)}';\n`;
         }
       }
     }
@@ -672,45 +674,39 @@ describe('gameplay-view-model-boundary', () => {
   it.each([
     [
       "import { GameEngine } from '@/engine/GameEngine';",
-      'packages/engine/src/engine/GameEngine',
+      'src/engine/GameEngine',
     ],
     [
       "import type { IWeapon } from '../../../simulation/ai/types';",
-      'packages/engine/src/simulation/ai/types',
+      'src/simulation/ai/types',
     ],
     [
       "import { isPhaseActivationEligible } from '@/utils/gameplay/gameSessionActivation';",
-      'packages/engine/src/utils/gameplay/gameSessionActivation',
+      'src/utils/gameplay/gameSessionActivation',
     ],
     [
       "type S = import('@/engine/InteractiveSession').InteractiveSession;",
-      'packages/engine/src/engine/InteractiveSession',
+      'src/engine/InteractiveSession',
     ],
     [
       "const { finalize } = await import('@/lib/combat/combatResolution');",
-      'packages/engine/src/lib/combat/combatResolution',
+      'src/lib/combat/combatResolution',
     ],
-    ["import { x } from '@/engine';", 'packages/engine/src/engine'],
-    [
-      "const e = require('@/engine/GameEngine');",
-      'packages/engine/src/engine/GameEngine',
-    ],
-    ["import '@/simulation/runner';", 'packages/engine/src/simulation/runner'],
+    ["import { x } from '@/engine';", 'src/engine'],
+    ["const e = require('@/engine/GameEngine');", 'src/engine/GameEngine'],
+    ["import '@/simulation/runner';", 'src/simulation/runner'],
     [
       "export { GameEngine } from '@/engine/GameEngine';",
-      'packages/engine/src/engine/GameEngine',
+      'src/engine/GameEngine',
     ],
     [
       "export * from '@/utils/gameplay/gameState';",
-      'packages/engine/src/utils/gameplay/gameState',
+      'src/utils/gameplay/gameState',
     ],
-    [
-      'const m = await import(`@/engine/GameEngine`);',
-      'packages/engine/src/engine/GameEngine',
-    ],
+    ['const m = await import(`@/engine/GameEngine`);', 'src/engine/GameEngine'],
     [
       "import engine = require('@/engine/GameEngine');",
-      'packages/engine/src/engine/GameEngine',
+      'src/engine/GameEngine',
     ],
     [
       "import { reduce } from '@/utils/gameplay/gameState/apply';",
@@ -719,11 +715,11 @@ describe('gameplay-view-model-boundary', () => {
     ["import { acar } from '@/lib/combat/acar.ts';", 'src/lib/combat/acar.ts'],
     [
       "import { e } from '@/utils/gameplay/gameEvents/index';",
-      'packages/engine/src/utils/gameplay/gameEvents/index',
+      'src/utils/gameplay/gameEvents/index',
     ],
     [
       "import { GameEngine } from '@/stores/../engine/GameEngine';",
-      'packages/engine/src/engine/GameEngine',
+      'src/engine/GameEngine',
     ],
   ])('rejects %s', (line, target) => {
     expect(boundaryHits({ [view]: `export {};\n${line}\n` })).toEqual([
@@ -757,9 +753,7 @@ describe('gameplay-view-model-boundary', () => {
       expect.objectContaining({
         file,
         line: 1,
-        why: expect.stringContaining(
-          'imports packages/engine/src/engine/InteractiveSession.',
-        ),
+        why: expect.stringContaining('imports src/engine/InteractiveSession.'),
       }),
     ]);
   });
@@ -821,7 +815,7 @@ describe('gameplay-view-model-boundary', () => {
       {
         request: 'VM-T',
         why: 'test',
-        imports: { [file]: ['packages/engine/src/engine/InteractiveSession'] },
+        imports: { [file]: ['src/engine/InteractiveSession'] },
       },
     ];
     const allowed =
@@ -845,9 +839,7 @@ describe('gameplay-view-model-boundary', () => {
         expect.objectContaining({
           file,
           line: 2,
-          why: expect.stringContaining(
-            'imports packages/engine/src/engine/GameEngine.',
-          ),
+          why: expect.stringContaining('imports src/engine/GameEngine.'),
         }),
       ]);
     });
@@ -887,7 +879,7 @@ describe('gameplay-view-model-boundary', () => {
     const cli = runCli(['--root', root]);
     expect(cli.status).toBe(1);
     expect(cli.stderr).toContain(
-      `${view}:1 [gameplay-view-model-boundary] imports packages/engine/src/engine/GameEngine.`,
+      `${view}:1 [gameplay-view-model-boundary] imports src/engine/GameEngine.`,
     );
   });
 });

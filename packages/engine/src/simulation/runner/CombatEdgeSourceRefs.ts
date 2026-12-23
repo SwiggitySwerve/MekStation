@@ -121,7 +121,7 @@ export const MEKSTATION_EDGE_TRIGGER_HELPER_SOURCE_REFS = [
     'packages/engine/src/simulation/runner/UnitHydration.ts#L209-L238',
   ),
   edgeMekStationRef(
-    'MekStation createHydratedUnitState seeds hydrated abilities and Edge point state into BattleMech combat state.',
+    'MekStation runnerConstruction seeds hydrated abilities and Edge point state into BattleMech combat state.',
     'packages/engine/src/simulation/runner/UnitHydration.ts#L2132-L2148',
   ),
   edgeMekStationRef(

@@ -26,17 +26,6 @@ import {
   stripParsedComments,
 } from './source-scanner';
 
-/**
- * Rules name product files and folders by their `src/` path. `scopeFiles` finds
- * them in every package root, and comparisons go through `srcPath`; violations
- * name the file where it is.
- */
-function scopeFiles(root: string, scope: readonly string[]): Set<string> {
-  return new Set(
-    scope.flatMap(inEveryRoot).flatMap((s) => listCodeFiles(root, s)),
-  );
-}
-
 interface IOwnershipRule {
   readonly id: string;
   readonly why: string;
@@ -414,9 +403,24 @@ export function auditDomainOwnership({
     }
     return entry;
   };
+  // Most rules share their scope folders: walk each folder once per audit.
+  const listings = new Map<string, string[]>();
+  const codeFiles = (scope: string): string[] => {
+    let files = listings.get(scope);
+    if (!files) {
+      files = listCodeFiles(root, scope);
+      listings.set(scope, files);
+    }
+    return files;
+  };
+  // Rules name product files and folders by their `src/` path. `scopeFiles`
+  // finds them in every package root, and comparisons go through `srcPath`;
+  // violations name the file where it is.
+  const scopeFiles = (scope: readonly string[]): Set<string> =>
+    new Set(scope.flatMap(inEveryRoot).flatMap(codeFiles));
   for (const rule of RULES) {
     const allow = new Set(rule.allow.map(srcPath));
-    const files = scopeFiles(root, rule.scope);
+    const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
@@ -450,7 +454,7 @@ export function auditDomainOwnership({
     const allow = new Set(rule.allow.map(srcPath));
     const symbols = new Set(rule.symbols);
     const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
-    const files = scopeFiles(root, rule.scope);
+    const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       if (!quickPattern.test(text(rel))) continue;
@@ -479,7 +483,7 @@ export function auditDomainOwnership({
       }
     }
     const excepted = new Set(unmatched.keys());
-    const files = scopeFiles(root, rule.scope);
+    const files = scopeFiles(rule.scope);
     for (const rel of files) {
       if (isTestFile(rel)) continue;
       for (const { specifier, line } of importSpecifiers(read(rel).sf)) {
@@ -512,7 +516,7 @@ export function auditDomainOwnership({
       });
     }
   }
-  const facadeFiles = [...scopeFiles(root, [BATTLE_FACADE_RULE.scope])].filter(
+  const facadeFiles = [...scopeFiles([BATTLE_FACADE_RULE.scope])].filter(
     (rel) => !isTestFile(rel),
   );
   if (facadeFiles.length > 0) {

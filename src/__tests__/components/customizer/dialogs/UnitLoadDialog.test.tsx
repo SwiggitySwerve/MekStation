@@ -106,6 +106,64 @@ describe('UnitLoadDialog', () => {
     ).toEqual(['Custom', 'Atlas', '“Battle Tripod”', "'Wing' Wraith"]);
   });
 
+  it('builds the rows near the visible part and the rest as the list scrolls', async () => {
+    let scrollTo: (standIn: Element) => void = () => {};
+    const realObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class {
+      constructor(notify: IntersectionObserverCallback) {
+        scrollTo = (target) =>
+          notify(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+      }
+      observe() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver;
+    const bounds = jest
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        const place = Number(this.getAttribute('aria-rowindex') ?? 1) - 1;
+        return { top: 0, bottom: 30 * place } as DOMRect;
+      });
+    try {
+      (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue(
+        Array.from({ length: 1000 }, (_, i) => ({
+          ...mockCanonicalUnit,
+          id: `atlas-${i}`,
+          variant: `V${String(i).padStart(4, '0')}`,
+        })),
+      );
+      render(<UnitLoadDialog {...defaultProps} />);
+      const table = await screen.findByRole('table');
+      const built = () => table.querySelectorAll('tr[aria-rowindex]');
+      const standIn = (group: number) =>
+        table.querySelector(`tr[data-row-group="${group}"]`);
+
+      expect(screen.getByText('1,001 units found')).toBeInTheDocument();
+      expect(table).toHaveAttribute('aria-rowcount', '1002');
+      // The first hundred and the last group, which holds one unit.
+      expect(built()).toHaveLength(101);
+      expect(built()[100]).toHaveTextContent('V0999');
+      expect(built()[100]).toHaveAttribute('aria-rowindex', '1002');
+      // Rows not built yet keep their height, so the scrollbar is true.
+      expect(standIn(5)).toHaveStyle({ height: '3000px' });
+
+      act(() => scrollTo(standIn(5)!));
+      expect(standIn(5)).toBeNull();
+      expect(built()).toHaveLength(201);
+      expect(built()[100]).toHaveAttribute('aria-rowindex', '502');
+
+      // Every unit stays findable whether or not its row was built.
+      await userEvent.type(screen.getByRole('textbox'), 'V0777');
+      expect(built()).toHaveLength(1);
+      expect(screen.getByText('1 unit found')).toBeInTheDocument();
+    } finally {
+      bounds.mockRestore();
+      globalThis.IntersectionObserver = realObserver;
+    }
+  });
+
   it('should not render when closed', () => {
     render(<UnitLoadDialog {...defaultProps} isOpen={false} />);
 

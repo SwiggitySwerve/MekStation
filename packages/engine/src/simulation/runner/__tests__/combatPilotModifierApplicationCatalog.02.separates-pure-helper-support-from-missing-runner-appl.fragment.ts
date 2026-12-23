@@ -109,7 +109,7 @@ it('separates pure helper support from missing runner/application plumbing', () 
     ],
   ).toMatchObject({
     level: 'out-of-scope',
-    gap: expect.stringContaining('deviation-only'),
+    gap: expect.stringContaining('rather than a to-hit modifier'),
   });
   expect(
     supportIdsByLevel(PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT, 'out-of-scope'),

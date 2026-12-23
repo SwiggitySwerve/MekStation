@@ -23,7 +23,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
@@ -37,6 +37,10 @@ const report = derivePostBattleReport(finished);
 /** What the server supplies: the seeded opening folded before redaction. */
 const openingState = deriveState(finished.id, [battle.session.events[0]]);
 const total = finished.events.length;
+/** Without it, the unit keeps the armor or structure the final state lost. */
+const lastDamageEvent = finished.events.findLastIndex(
+  (event) => event.type === GameEventType.DamageApplied,
+);
 const seededAt = (index: number): IGameState =>
   deriveState(finished.id, [
     battle.session.events[0],
@@ -348,7 +352,9 @@ describe('solo replay from the verified opening state', () => {
       () => [
         {
           ...finished,
-          events: finished.events.filter((_, index) => index !== total - 3),
+          events: finished.events.filter(
+            (_, index) => index !== lastDamageEvent,
+          ),
         },
         openingState,
       ],

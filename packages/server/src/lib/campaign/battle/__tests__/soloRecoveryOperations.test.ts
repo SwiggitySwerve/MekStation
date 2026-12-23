@@ -26,8 +26,9 @@ import {
   soloOperationDesk,
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
-import { restart, withSoloDatabase } from './soloFixture';
+import { findSoloBattle, restart, withSoloDatabase } from './soloFixture';
 import {
+  damagedButDeployable,
   enrollSeededPair,
   freshAccess,
   saveProgress,
@@ -50,12 +51,33 @@ function nextMission(desk: ISoloOperationDesk, commandId: string) {
   };
 }
 
-/** Enroll, fight one real seeded battle and settle it. */
-async function foughtCampaign(mode: SoloMode) {
+/** An open order for alpha that buys at least two of one part. */
+const splittableOrder = (desk: ISoloOperationDesk) =>
+  desk.recovery!.find(
+    (q) =>
+      q.unitId === 'alpha' &&
+      (q.kind === 'repair' || q.kind === 'reload') &&
+      !q.blocked &&
+      q.stock.length === 1 &&
+      q.stock[0].available === 0 &&
+      q.stock[0].buy >= 2,
+  );
+
+const foughtCampaign = (mode: SoloMode) =>
+  findSoloBattle({
+    needs: 'alpha damaged and deployable, with a part to buy two or more of',
+    firstSeed: 13,
+    play: (seed) => fightAndSettle(mode, seed),
+    fits: ({ ended, desk }) =>
+      damagedButDeployable(ended) && splittableOrder(desk()) !== undefined,
+  });
+
+/** Enroll, fight one real battle and settle it. */
+async function fightAndSettle(mode: SoloMode, rngSeed: number) {
   const access = freshAccess();
   enrollSeededPair(access, mode, {
     currentDate: '2026-01-01T00:00:00.000Z',
-    rngSeed: 13,
+    rngSeed,
   });
   const desk = () => soloOperationDesk(access);
   const first = await launchSoloOperation(
@@ -254,16 +276,7 @@ it.each(['snapshot', 'journal'] as const)(
 
     // One real single-target order with nothing on hand and room to split.
     const fought = desk();
-    const target = fought.recovery!.find(
-      (q) =>
-        q.unitId === 'alpha' &&
-        (q.kind === 'repair' || q.kind === 'reload') &&
-        !q.blocked &&
-        q.stock.length === 1 &&
-        q.stock[0].available === 0 &&
-        q.stock[0].buy >= 2,
-    )!;
-    expect(target).toBeDefined();
+    const target = splittableOrder(fought)!;
     const [{ partId, buy: need }] = target.stock;
     const unitPrice = target.cost / need;
     expect(Number.isInteger(unitPrice) && unitPrice > 0).toBe(true);

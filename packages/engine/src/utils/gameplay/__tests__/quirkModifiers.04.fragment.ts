@@ -268,8 +268,11 @@ describe('Quirk Catalog', () => {
       expect(entry.id).toBeTruthy();
       expect(entry.name).toBeTruthy();
       expect(entry.category).toBeTruthy();
-      expect(entry.pipelines.length).toBeGreaterThan(0);
       expect(entry.combatEffect).toBeTruthy();
+      // Only a quirk that says so may touch no pipeline.
+      expect(entry.pipelines.length === 0).toBe(
+        entry.combatEffect === 'No effect in battle',
+      );
       expect(typeof entry.isPositive).toBe('boolean');
     });
   });
