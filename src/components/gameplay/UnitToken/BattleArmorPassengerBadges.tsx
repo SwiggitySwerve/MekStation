@@ -57,6 +57,7 @@ export function findBattleArmorPassengerHost(
   return allTokens?.find((candidate) => candidate.unitId === hostId);
 }
 
+/** Passengers the viewer may see on this host; unseen ones are not drawn. */
 function battleArmorPassengersForHost(
   hostToken: IUnitToken,
   allTokens: readonly IUnitToken[] | undefined,
@@ -65,7 +66,8 @@ function battleArmorPassengersForHost(
   return allTokens.filter(
     (candidate): candidate is BattleArmorPassengerToken =>
       isBattleArmorPassengerToken(candidate) &&
-      battleArmorPassengerHostId(candidate) === hostToken.unitId,
+      battleArmorPassengerHostId(candidate) === hostToken.unitId &&
+      isTokenVisibleToViewer(candidate),
   );
 }
 
@@ -189,6 +191,7 @@ export function BattleArmorPassengerBadges({
             }}
             style={{ cursor: 'pointer' }}
             data-testid={`unit-token-${passenger.unitId}`}
+            role="group"
             aria-label={passengerAriaLabel}
             {...passengerTokenMetadata(
               passenger,

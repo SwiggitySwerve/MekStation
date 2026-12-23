@@ -36,6 +36,7 @@ import {
   getSerializablePaidArmorTonnage,
   isPatchworkMechArmorType,
 } from '@/services/units/unitLoaderService/paidArmorTonnage';
+import { savedSourceDefinition } from '@/stores/unitSaveLineage';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
@@ -397,7 +398,7 @@ export function serializeCustomUnitState(
     }),
     tonnage: state.tonnage,
     mulId,
-    sourceDefinition: state.sourceDefinition,
+    ...savedSourceDefinition(state.sourceDefinition),
     role: state.role || undefined,
     fluff: state.fluff,
     engine: {
@@ -497,6 +498,7 @@ export function serializeCustomVehicleState(
     year: state.year,
     tonnage: state.tonnage,
     mulId: state.mulId,
+    ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
     motionType: state.motionType,
@@ -627,6 +629,7 @@ export function serializeCustomAerospaceState(
     year: state.year,
     tonnage: state.tonnage,
     mulId: state.mulId,
+    ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
     motionType: state.motionType.toUpperCase(),

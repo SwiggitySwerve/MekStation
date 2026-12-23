@@ -1,11 +1,10 @@
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { UnitData } from '@/pages-modules/units/detail.types';
 
 import {
   Badge,
-  Button,
   Card,
   CardSection,
   PageError,
@@ -18,11 +17,12 @@ import {
   TechBaseBadge,
   WeightClassBadge,
 } from '@/components/ui';
+import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
+import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
 import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
 import {
   CubeIcon,
-  EditIcon,
   FlameIcon,
   ShieldIcon,
   SpeedIcon,
@@ -32,68 +32,13 @@ import {
   resolveWeightClass,
   type IParsedUnitFields,
 } from '@/pages-modules/units/detail.parse';
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
+import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
+import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
 
 function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
   const typeDisplay = getUnitTypeDisplay(unit.unitType);
-  const router = useRouter();
-  const [opening, setOpening] = useState(false);
-  const [openError, setOpenError] = useState<string | null>(null);
-  // Leaving the page while the loader chunk downloads must not open a tab.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const readOnly = isReadOnlyUnitDefinition({
-    family: unit.parsedData.family,
-    unitType: unit.unitType,
-  });
-  // Edit and Open read-only share the library load; the entry must still be
-  // the family this page offered, so Edit never opens a read-only record.
-  const openFromLibrary = () => {
-    setOpenError(null);
-    setOpening(true);
-    void customUnitApiService
-      .list()
-      .then(async (entries) => {
-        const entry = entries.find((entry) => entry.id === unit.id);
-        if (!entry || isReadOnlyUnitDefinition(entry) !== readOnly)
-          throw new Error('The saved unit is no longer in the library.');
-        const [{ loadUnitIntoTab }, { useTabManagerStore }] = await Promise.all(
-          [
-            import('@/components/customizer/tabs/useMultiUnitTabsController.helpers'),
-            import('@/stores/useTabManagerStore'),
-          ],
-        );
-        return loadUnitIntoTab({
-          unit: mapCustomUnitIndexEntry(entry),
-          source: 'custom',
-          createTab: useTabManagerStore.getState().createTab,
-          navigateToTab: (tabId) => {
-            void router.push(`/customizer/${tabId}/overview`);
-          },
-          setIsLoadDialogOpen: () => undefined,
-          setIsLoadingUnit: setOpening,
-          isCurrent: () => mounted.current,
-          showToast: (config) => {
-            if (config.variant === 'error') setOpenError(config.message);
-          },
-        });
-      })
-      .catch(() => {
-        setOpenError(
-          'Could not open this unit from the library. Reload the page and try again.',
-        );
-        setOpening(false);
-      });
-  };
 
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -105,30 +50,19 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
         <WeightClassBadge weightClass={resolveWeightClass(unit)} />
         <Badge variant="muted">{unit.rulesLevel.replace(/_/g, ' ')}</Badge>
       </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        disabled={opening}
-        aria-busy={opening}
-        onClick={openFromLibrary}
-      >
-        {opening ? (
-          'Opening…'
-        ) : readOnly ? (
-          'Open read-only'
-        ) : (
-          <>
-            <EditIcon className="mr-1 h-4 w-4" />
-            Edit
-          </>
-        )}
-      </Button>
-      {openError && (
-        <p role="alert" className="text-warning w-full">
-          {openError}
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <OpenDesignButton
+          source="custom"
+          id={unit.id}
+          family={unit.parsedData.family}
+          unitType={unit.unitType}
+        />
+        <UnitComparisonLink
+          source="custom"
+          id={unit.id}
+          version={unit.currentVersion}
+        />
+      </div>
     </div>
   );
 }
@@ -294,22 +228,30 @@ function UnitInformationCard({ unit }: { readonly unit: UnitData }) {
 export default function CustomUnitDetailPage(): React.ReactElement {
   const router = useRouter();
   const { id } = router.query;
+  if (!id || typeof id !== 'string')
+    return <PageLoading message="Loading unit data..." />;
+  return <SavedUnitDetail key={id} id={id} />;
+}
 
+function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
+  const router = useRouter();
   const [unit, setUnit] = useState<UnitData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id || typeof id !== 'string') return;
+    const controller = new AbortController();
 
     async function fetchUnit() {
       try {
         const response = await fetch(
-          `/api/units/custom/${encodeURIComponent(id as string)}`,
+          `/api/units/custom/${encodeURIComponent(id)}`,
+          { signal: controller.signal },
         );
         const data = (await response.json()) as UnitData & { error?: string };
 
-        if (response.ok && data.chassis) {
+        if (controller.signal.aborted) return;
+        if (response.ok && data.chassis && data.id === id) {
           // A saved support vehicle without a known motion type has no class
           // (the owner throws, 3.2.9): the catch below shows the error state.
           resolveWeightClass(data);
@@ -318,13 +260,14 @@ export default function CustomUnitDetailPage(): React.ReactElement {
           setError(data.error || 'Unit not found');
         }
       } catch {
-        setError('Failed to load unit');
+        if (!controller.signal.aborted) setError('Failed to load unit');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
-    fetchUnit();
+    void fetchUnit();
+    return () => controller.abort();
   }, [id]);
 
   if (loading) {
@@ -373,6 +316,17 @@ export default function CustomUnitDetailPage(): React.ReactElement {
       breadcrumbs={breadcrumbs}
     >
       <UnitHeaderActions unit={unit} />
+      <div className="mb-6 grid gap-4 md:grid-cols-2">
+        <SavedDesignEligibility
+          designId={unit.id}
+          version={unit.currentVersion}
+          onReload={() => router.reload()}
+        />
+        <Card variant="dark">
+          <CardSection title="Design file" />
+          <UnitDesignDownloads unit={unit} />
+        </Card>
+      </div>
 
       <StatGrid cols={2} className="mb-6">
         <PhysicalPropertiesCard

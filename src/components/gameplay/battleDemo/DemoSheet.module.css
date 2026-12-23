@@ -1,0 +1,78 @@
+/* @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+.sheet {
+  container-type: inline-size;
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 36rem);
+  max-width: 100%;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px));
+  padding: 0 env(safe-area-inset-right, 0px)
+    max(8px, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
+  border-width: 1px 0 0;
+  border-radius: 14px 14px 0 0;
+}
+.title {
+  min-width: 0;
+  font-size: min(1rem, 5.6cqi);
+  padding-block: 4px;
+  text-wrap: balance;
+}
+.title:has([data-attack-pair]) {
+  flex: 1;
+  text-align: center;
+}
+.subtitle {
+  font-size: min(0.875rem, max(13px, 4.3cqi));
+  margin-top: 2px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.details {
+  position: static;
+  container-type: inline-size;
+  margin: 0 auto;
+  padding: 0;
+  width: min(100%, 42rem);
+  max-width: 100%;
+  max-height: 52dvh;
+  border-width: 1px 0 0;
+}
+.details[open],
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet::backdrop {
+  background-color: rgb(0 0 0 / 55%);
+}
+.body,
+.inspector {
+  min-height: 0;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.body {
+  overflow-y: auto;
+}
+.inspector {
+  height: min(70dvh, 42rem);
+}
+@media (orientation: landscape) and (height < 37.5rem) {
+  .details {
+    max-height: 100%;
+  }
+  .sheet {
+    inset: 0 0 0 auto;
+    margin: auto 0;
+    width: min(100%, 25rem);
+    max-height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-radius: 0;
+    border-width: 0 0 0 1px;
+  }
+  .inspector {
+    height: 100dvh;
+  }
+}

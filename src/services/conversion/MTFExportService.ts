@@ -12,8 +12,10 @@ import {
   formatCockpitType,
   formatEngineType,
   formatEquipmentName,
+  formatGyroType,
   formatHeatSinkType,
   formatRulesLevel,
+  formatWeaponQuirkLines,
   formatStructureType,
   formatTechBase,
   getLocationDisplayName,
@@ -22,6 +24,7 @@ import {
   writeFluff,
   writeLicenseHeader,
 } from './MTFExportHelpers';
+import { normalizeLocation } from './MTFParser.mapping';
 import { unlocatedEquipmentName } from './MTFVocabulary';
 
 export interface IMTFExportResult {
@@ -37,7 +40,7 @@ export class MTFExportService {
     try {
       // Validate each identity before emitting content so independent failures
       // (for example mixed chassis context and unsupported armor) stay visible.
-      const [techBase, engineType, armorType, cockpitType] = [
+      const [techBase, engineType, armorType, cockpitType, gyroType] = [
         () => formatTechBase(unit.techBase, unit.componentTechBases?.chassis),
         () => formatEngineType(unit.engine.type),
         () => {
@@ -52,6 +55,7 @@ export class MTFExportService {
           return formatArmorType(unit.armor.type);
         },
         () => formatCockpitType(unit.cockpit, unit.gyro.type),
+        () => formatGyroType(unit.gyro.type),
       ].map((format) => {
         try {
           return format();
@@ -104,10 +108,12 @@ export class MTFExportService {
       lines.push('');
       lines.push('');
 
-      if (unit.quirks && unit.quirks.length > 0) {
-        for (const quirk of unit.quirks) {
+      const weaponQuirkLines = formatWeaponQuirkLines(unit.weaponQuirks);
+      if ((unit.quirks && unit.quirks.length > 0) || weaponQuirkLines.length) {
+        for (const quirk of unit.quirks ?? []) {
           lines.push(`quirk:${quirk}`);
         }
+        lines.push(...weaponQuirkLines);
         lines.push('');
         lines.push('');
       }
@@ -116,7 +122,11 @@ export class MTFExportService {
       lines.push(`engine:${unit.engine.rating} ${engineType}`);
       lines.push(`structure:${formatStructureType(unit.structure.type)}`);
       lines.push('myomer:Standard');
-      if (cockpitType !== undefined) lines.push(`cockpit:${cockpitType}`);
+      // Mek.java:5312-5319 writes cockpit and gyro together, or neither.
+      if (cockpitType !== undefined) {
+        lines.push(`cockpit:${cockpitType}`);
+        lines.push(`gyro:${gyroType}`);
+      }
       lines.push('');
 
       lines.push(
@@ -150,10 +160,17 @@ export class MTFExportService {
       }
       lines.push('');
 
+      // Catalog grids use LEFT_ARM keys; library saves use MechLocation
+      // values ("Left Arm"). Both name the same MTF location.
+      const slotsByLocation = new Map<string, readonly (string | null)[]>();
+      for (const [key, cells] of Object.entries(unit.criticalSlots)) {
+        if (!slotsByLocation.has(normalizeLocation(key)))
+          slotsByLocation.set(normalizeLocation(key), cells);
+      }
       const locationOrder = getLocationOrder(unit.configuration);
       for (const location of locationOrder) {
         lines.push(`${getLocationDisplayName(location)}:`);
-        const slots = unit.criticalSlots[location] || [];
+        const slots = slotsByLocation.get(location) ?? [];
 
         for (const slot of slots) {
           if (slot === null) {

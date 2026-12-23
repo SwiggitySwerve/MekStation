@@ -1,4 +1,5 @@
 /** Plain save-state rules. See unitSaveState.rules.md for compatibility and rollout. */
+import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 /**
  * The library writer that produces receipt fingerprints. Bump it in the same PR
@@ -36,6 +37,11 @@ export type SaveState = {
 export interface IUnitSaveMetadata {
   readonly isModified?: boolean;
   readonly librarySave?: ILibrarySaveReceipt;
+  /**
+   * The original this design came from (a stock id or an exact saved
+   * revision). Lineage metadata: never part of a draft or library fingerprint.
+   */
+  readonly sourceDefinition?: IUnitDefinitionReference;
 }
 
 export type UnitSaveEvent =

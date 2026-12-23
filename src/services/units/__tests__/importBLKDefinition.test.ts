@@ -36,3 +36,28 @@ it('returns handler diagnostics rather than substituting invalid source motion',
     },
   });
 });
+
+it.each([
+  ['Dropship', /DropShips, JumpShips, WarShips and Space Stations/],
+  ['Jumpship', /capital ships open read-only/i],
+  ['Warship', /capital ships open read-only/i],
+  ['SpaceStation', /capital ships open read-only/i],
+  ['BattleMech', /Mek designs use MTF files/],
+  ['IndustrialMech', /Mek designs use MTF files/],
+])(
+  'names the reason and the next step when refusing BLK type %s',
+  async (unitType, reason) => {
+    const result = await importBLKDefinition(
+      fixtures[0].blk.replace('ProtoMek', unitType),
+    );
+    expect(result.success).toBe(false);
+    const message = result.success ? '' : result.error.message;
+    expect(message).toMatch(
+      new RegExp(`^Unsupported BLK unit type ${unitType}\\.`),
+    );
+    expect(message).toMatch(reason);
+    // A refused capital ship or Mek is still "aerospace" or a mech, so the
+    // message must not imply its family is supported.
+    expect(message).not.toMatch(/only protomechs/i);
+  },
+);

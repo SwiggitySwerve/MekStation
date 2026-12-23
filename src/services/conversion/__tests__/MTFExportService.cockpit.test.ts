@@ -10,8 +10,11 @@ import { createMinimalUnit } from './MTFExportService.test-helpers';
 const exporter = new MTFExportService();
 const cockpitLines = (text: string | undefined) =>
   text?.split('\n').filter((line) => line.startsWith('cockpit:'));
+const gyroLines = (text: string | undefined) =>
+  text?.split('\n').filter((line) => line.startsWith('gyro:'));
+// Mek.java:5312-5319 (MegaMek 48fcb2f64) writes the cockpit and gyro lines together.
 const withoutCockpit = (text: string | undefined) =>
-  text?.replace(/^cockpit:.*\n/m, '');
+  text?.replace(/^cockpit:.*\n/m, '').replace(/^gyro:.*\n/m, '');
 
 it.each(COCKPIT_DEFINITIONS)(
   'exports the $sourceTag cockpit identity through the complete service',
@@ -27,23 +30,33 @@ it.each(COCKPIT_DEFINITIONS)(
         ? []
         : [`cockpit:${definition.name}`],
     );
-    // Only the named line changes; structure, armor, equipment and grids keep their bytes.
+    expect(gyroLines(result.content)).toEqual(
+      definition.type === CockpitType.STANDARD ? [] : ['gyro:Standard Gyro'],
+    );
+    // Only the cockpit/gyro pair changes; structure, armor, equipment and grids keep their bytes.
     expect(withoutCockpit(result.content)).toBe(standard.content);
     if (definition.type !== CockpitType.STANDARD) {
       expect(result.content).toContain(
-        `myomer:Standard\ncockpit:${definition.name}\n\nheat sinks:`,
+        `myomer:Standard\ncockpit:${definition.name}\ngyro:Standard Gyro\n\nheat sinks:`,
       );
     }
   },
 );
 
-it.each(['XL', 'COMPACT', 'HEAVY_DUTY', 'SUPERHEAVY', 'NONE'])(
-  'emits the Standard cockpit for a %s gyro without changing other bytes',
-  (gyro) => {
+it.each([
+  ['XL', 'XL Gyro'],
+  ['COMPACT', 'Compact Gyro'],
+  ['HEAVY_DUTY', 'Heavy Duty Gyro'],
+  ['SUPERHEAVY', 'Superheavy Gyro'],
+  ['NONE', 'None'],
+])(
+  'emits the Standard cockpit and the %s gyro without changing other bytes',
+  (gyro, gyroName) => {
     const standard = exporter.export(createMinimalUnit());
     const result = exporter.export(createMinimalUnit({ gyro: { type: gyro } }));
     expect(result.success).toBe(true);
     expect(cockpitLines(result.content)).toEqual(['cockpit:Standard Cockpit']);
+    expect(gyroLines(result.content)).toEqual([`gyro:${gyroName}`]);
     expect(withoutCockpit(result.content)).toBe(standard.content);
   },
 );

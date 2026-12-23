@@ -99,7 +99,9 @@ Checked against the working tree on 16 December 2026. Items 4 and 10 were rechec
 
 **6.3 · Tabletop play.** The [battlefield change](../changes/add-playable-tabletop-battlefield/design.md) puts original miniatures, heading indicators and upright labels on a raised hex map. The same board supports campaign and skirmish orders. Players can change view, extend a move, compare targeting forecasts and review a saved battle. The [desktop review](../../docs/audits/2026-12-16-mekstation-playthrough.md) separates play observations, independent code review and remaining work.
 
-**Scope.** Build Status explanations and correction links cover BattleMechs and vehicles. Aerospace, Battle Armor, Infantry and ProtoMech editors use their own validation controls. Capital ships stay read-only. The campaign checks used isolated solo saves. Co-op remains a preview.
+**6.4 · Guided battle and saved designs.** [Guided Battle](../changes/add-guided-battle-demo/design.md) lets players review a scripted fight one action at a time. The [designer changes](../changes/complete-designer-journey/design.md) record the source of edited units, compare saved versions, check combat and Solo eligibility separately and read downloads back before offering them. See the [local trial and limits](../../docs/audits/2026-12-20-guided-battle-designer.md).
+
+**Scope.** Build Status explanations and correction links cover BattleMechs, vehicles, aerospace, Battle Armor, infantry and ProtoMechs. Capital ships stay read-only. The campaign checks used isolated solo saves. Co-op remains a preview.
 
 **Verification and follow-up**
 

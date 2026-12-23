@@ -197,6 +197,22 @@ describe('BlkExportServiceCore.writers', () => {
   // writeBattleArmorEquipment() — single Squad Equipment tag block
   // ============================================================================
   describe('writeBattleArmorEquipment()', () => {
+    // @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
+    it('retains the original trooper digits in the legacy text writer', () => {
+      const unit = {
+        equipment: [
+          { name: 'IS BA ECM', unitLocation: '  trooper   02 ' },
+          { name: 'BAJumpJet', unitLocation: ' NONE ' },
+        ],
+      } as unknown as BattleArmorState;
+      const lines: string[] = [];
+      writeBattleArmorEquipment(lines, unit);
+      expect(lines.join('\n')).toBe(
+        '<Trooper 02 Equipment>\nIS BA ECM\n</Trooper 02 Equipment>\n\n' +
+          '<slotless_equipment>\nBAJumpJet\n</slotless_equipment>\n',
+      );
+    });
+
     it('emits a single Squad Equipment tag containing all weapon names', () => {
       const unit = {
         equipment: [

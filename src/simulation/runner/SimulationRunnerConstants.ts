@@ -1,6 +1,7 @@
 import type { IComponentDamageState } from '@/types/gameplay';
 
 import { ENGINE_HIT_HEAT } from '@/constants/heat';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 // Engine ceiling for any single battle. Earlier this was 10, which capped
 // `swarm` runner output at 10 turns regardless of `simConfig.turnLimit` and
@@ -27,18 +28,5 @@ export const MEDIUM_LASER_SHORT_RANGE = 3;
 export const MEDIUM_LASER_MEDIUM_RANGE = 6;
 export const MEDIUM_LASER_LONG_RANGE = 9;
 
-export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-  superCooledMyomerHits: 0,
-  emergencyCoolantSystemDamaged: false,
-  playtestAutocannonFirstCrits: [],
-  breachedLocations: [],
-};
+export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState =
+  buildDefaultComponentDamageState();

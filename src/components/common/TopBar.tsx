@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 /**
  * TopBar Navigation Component
- * Google/Facebook-style slim top bar with dropdowns and mobile menu.
+ * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  */
 import React, { useState, useEffect } from 'react';
 
@@ -12,7 +12,6 @@ import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
 import { CustomizerAppMenu } from './CustomizerAppMenu';
 import { getGameplayNavItems } from './gameplayNavItems';
 import {
-  MekStationIcon,
   HomeIcon,
   MechIcon,
   BookIcon,
@@ -25,6 +24,7 @@ import {
   GameplayIcon,
   HamburgerIcon,
 } from './icons/NavigationIcons';
+import { MekStationBrand } from './MekStationBrand';
 import { DropdownMenu, NavLink, type NavItemConfig } from './TopBarMenu';
 import { MobileMenu } from './TopBarMobileMenu';
 
@@ -123,19 +123,9 @@ const TopBar: React.FC = () => {
           {/* Left: Logo + Brand */}
           <Link
             href="/"
-            className="flex min-h-11 min-w-11 flex-shrink-0 items-center gap-3 transition-opacity hover:opacity-90"
+            className="focus-visible:outline-accent flex min-h-[44px] shrink-0 items-center transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <div
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border-b-2 border-cyan-400/60 bg-[#3a3a3c] shadow-lg shadow-cyan-900/30"
-            >
-              <MekStationIcon />
-            </div>
-            <div className="sr-only sm:not-sr-only">
-              <span className="text-text-theme-primary text-base font-bold tracking-tight">
-                MekStation
-              </span>
-            </div>
+            <MekStationBrand />
           </Link>
 
           {/* Center: Desktop Navigation (with labels) */}

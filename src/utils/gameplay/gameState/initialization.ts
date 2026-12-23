@@ -5,7 +5,6 @@ import {
   GameSide,
   GameStatus,
   IAmmoSlotState,
-  IComponentDamageState,
   IGameState,
   IGameConfig,
   IGameUnit,
@@ -15,23 +14,10 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 
-export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-  superCooledMyomerHits: 0,
-  emergencyCoolantSystemDamaged: false,
-  playtestAutocannonFirstCrits: [],
-  breachedLocations: [],
-};
+export { DEFAULT_COMPONENT_DAMAGE };
 
 export function createInitialUnitState(
   unit: IGameUnit,

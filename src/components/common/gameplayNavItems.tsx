@@ -20,6 +20,12 @@ export interface GameplayHubItem extends NavItemConfig {
   readonly description: string;
 }
 
+export const guidedBattleLink = {
+  href: '/gameplay/demo',
+  label: 'Guided Battle',
+  prefetch: false,
+} as const;
+
 export function getGameplayNavItems(): GameplayHubItem[] {
   return [
     {
@@ -27,6 +33,12 @@ export function getGameplayNavItems(): GameplayHubItem[] {
       icon: <QuickGameIcon />,
       label: 'Quick Game',
       description: 'Start a standalone auto-resolve or playable skirmish.',
+    },
+    {
+      ...guidedBattleLink,
+      icon: <AppIcon name="play" />,
+      description:
+        'Watch a scripted battle, step through attacks and inspect the damage.',
     },
     {
       href: '/gameplay/miniatures',
