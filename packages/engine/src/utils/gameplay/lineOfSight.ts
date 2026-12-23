@@ -195,7 +195,9 @@ function traceLine(
     };
   }
 
-  const shooterHeight = fromElevation ?? fromBaseElevation + 1;
+  const shooterHeight =
+    (fromElevation ?? fromBaseElevation + 1) +
+    (options.attackerHeightBonus ?? 0);
   const targetHeight = toElevation ?? toBaseElevation + 1;
   const sameBuildingContext = sharedEndpointBuildingContext({
     fromHexTerrain: fromHex?.terrain,

@@ -94,6 +94,8 @@ export interface ILOSCalculationOptions {
   readonly attackerCanTakePartialCover?: boolean;
   /** False for a target that cannot take partial cover (not a standing Mek). Default true. */
   readonly targetCanTakePartialCover?: boolean;
+  /** Levels added to the shooter's height for the intervening terrain. */
+  readonly attackerHeightBonus?: number;
 }
 
 export type LOSDensityFamily =

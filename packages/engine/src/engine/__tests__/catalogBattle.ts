@@ -98,6 +98,8 @@ export interface ICatalogBattleSetting {
   readonly foe?: string;
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
+  /** Hexes raised one level. */
+  readonly hills?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
   /** Pilot abilities by unit id. */
@@ -109,7 +111,8 @@ export interface ICatalogBattleSetting {
   readonly conditions?: IEnvironmentalConditions;
 }
 
-function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
+function gridWith(setting: ICatalogBattleSetting): IHexGrid {
+  const { woods = [], water = [], hills = [] } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
@@ -120,6 +123,11 @@ function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
     const hex = hexes.get(key);
     if (!hex) throw new Error(`No hex ${key}`);
     hexes.set(key, { ...hex, terrain });
+  }
+  for (const { q, r } of hills) {
+    const hex = hexes.get(`${q},${r}`);
+    if (!hex) throw new Error(`No hex ${q},${r}`);
+    hexes.set(`${q},${r}`, { ...hex, elevation: 1 });
   }
   return { ...grid, hexes };
 }

@@ -498,8 +498,9 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: UNIT_QUIRK_IDS.OVERHEAD_ARMS,
     name: 'Overhead Arms',
     category: 'physical',
-    pipelines: ['physical'],
-    combatEffect: '+2 to punch or swing a weapon held in an arm',
+    pipelines: ['physical', 'to-hit'],
+    combatEffect:
+      '+2 to punch or swing a weapon held in an arm; its arm weapons judge terrain from one level higher',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.REINFORCED_LEGS]: {
