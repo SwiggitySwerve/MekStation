@@ -29,13 +29,8 @@ import {
   IParticipant,
   ISimulationRunResult,
 } from '../src/simulation/runner/types';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../src/simulation/runner/UnitHydration';
+import { type IHydratedUnitData } from '../src/simulation/runner/UnitHydration';
 import { GameSide } from '../src/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '../src/utils/construction/equipmentBVCatalogData';
 import { pilotSkillBandToTemplate } from './run-simulation-cli';
 
 interface ISwarmOutputFile {
@@ -49,7 +44,6 @@ export async function buildSwarmHydration(
   participantsA: readonly IParticipant[],
   participantsB: readonly IParticipant[],
   catalogService: ReturnType<typeof getNodeCanonicalUnitService>,
-  weaponLookup: ReturnType<typeof buildWeaponLookupFromCatalogFiles>,
 ): Promise<UnitHydrationMap> {
   const map = new Map<string, IHydratedUnitData>();
 
@@ -68,7 +62,6 @@ export async function buildSwarmHydration(
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
       gunnery: participant.gunnery,
       piloting: participant.piloting,
     });
@@ -89,7 +82,6 @@ export async function buildSwarmHydration(
       side: GameSide.Opponent,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
       gunnery: participant.gunnery,
       piloting: participant.piloting,
     });
@@ -157,9 +149,6 @@ export async function runSwarmMode(
   getBehaviorVariant(config.sideA.aiVariant as AIVariantName);
   getBehaviorVariant(config.sideB.aiVariant as AIVariantName);
 
-  const weaponLookup = buildWeaponLookupFromCatalogFiles(
-    WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-  );
   const batchTimestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const swarmEventLogDir = path.resolve('simulation-reports', 'swarm');
   const configName = path.basename(configPath, path.extname(configPath));
@@ -256,7 +245,6 @@ export async function runSwarmMode(
       participantsA,
       participantsB,
       catalogService,
-      weaponLookup,
     );
 
     const behaviorA = getBehaviorVariant(

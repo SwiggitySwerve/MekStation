@@ -26,13 +26,9 @@ import type { IGameEvent } from '../../src/types/gameplay';
 
 import { getNodeCanonicalUnitService } from '../../src/services/units/NodeCanonicalUnitService';
 import { SimulationRunner } from '../../src/simulation/runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '../../src/simulation/runner/UnitHydration';
+import {} from '../../src/simulation/runner/UnitHydration';
 import { TerrainPreset } from '../../src/types/encounter';
 import { GameSide } from '../../src/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '../../src/utils/construction/equipmentBVCatalogData';
 import { deriveState } from '../../src/utils/gameplay/gameState';
 import {
   measureAppend,
@@ -697,9 +693,6 @@ async function runSimulations(
   meta: IRunMeta,
 ): Promise<void> {
   const catalog = getNodeCanonicalUnitService();
-  const weaponLookup = buildWeaponLookupFromCatalogFiles(
-    WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-  );
   for (const { perSide, runs } of plan.simulations) {
     const scenario = `sim-${perSide}v${perSide}-32x34-20turns`;
     if (args.scenario !== null && args.scenario !== scenario) continue;
@@ -722,7 +715,6 @@ async function runSimulations(
             side,
             position: { q: 0, r: 0 },
             fullUnit,
-            aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
             gunnery: 4,
             piloting: 5,
           },

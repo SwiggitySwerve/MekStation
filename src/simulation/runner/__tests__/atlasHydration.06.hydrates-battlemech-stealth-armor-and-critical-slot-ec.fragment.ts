@@ -22,9 +22,6 @@ import {
   runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -71,7 +68,6 @@ it('hydrates BattleMech stealth armor and critical-slot ECM from a real unit', a
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -257,7 +253,6 @@ it('hydrates BattleMech C3 equipment roles from mounted equipment and critical s
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: c3Unit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -289,7 +284,6 @@ it('hydrates Boosted Comm Implant pilot ability as represented BattleMech C3i ne
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: c3iImplantUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -359,7 +353,6 @@ it('hydrates represented initiative equipment into hydrated runner state', () =>
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: commandUnit,
-      aiWeapons: hydrateAIWeaponsFromFullUnit(commandUnit, weaponLookup),
     }).state.initiativeEquipment,
   ).toEqual(expected);
 });

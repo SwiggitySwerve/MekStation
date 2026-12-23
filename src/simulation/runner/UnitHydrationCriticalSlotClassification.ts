@@ -21,7 +21,6 @@ import {
   isExtendedFuelTankCriticalSlot,
   isPrototypeImprovedJumpJetCriticalSlot,
   isRiscLaserPulseModuleCriticalSlot,
-  linkedWeaponForArtemisFcs,
   linkedWeaponForRiscLaserPulseModule,
 } from './UnitHydrationCriticalSlotSupport';
 import {
@@ -279,24 +278,13 @@ function classifyRiscLaserPulseModule({
 }
 
 function classifyArtemisFcs({
-  aiWeapons,
-  equipmentEntries,
   normalized,
-  sourceLocation,
 }: ICriticalSlotClassificationContext):
   | ICriticalSlotComponentClassification
   | undefined {
-  if (artemisFcsKindFromNormalizedId(normalized) === undefined) {
-    return undefined;
-  }
-
-  const linkedWeapon = linkedWeaponForArtemisFcs(
-    normalized,
-    sourceLocation,
-    equipmentEntries,
-    aiWeapons,
-  );
-  return equipmentClassificationWithLinkedWeapon(linkedWeapon);
+  return artemisFcsKindFromNormalizedId(normalized) === undefined
+    ? undefined
+    : { componentType: 'equipment' };
 }
 
 function equipmentClassificationWithLinkedWeapon(

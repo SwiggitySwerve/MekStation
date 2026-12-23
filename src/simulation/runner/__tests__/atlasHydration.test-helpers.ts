@@ -49,9 +49,6 @@ import {
 } from '../SimulationRunnerSupport';
 import {
   buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateArmorFromFullUnit,
   hydrateActiveProbesFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -109,9 +106,6 @@ export {
   runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,

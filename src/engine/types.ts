@@ -169,6 +169,4 @@ export interface IAdaptUnitOptions {
   readonly piloting?: number;
   /** Pre-existing damage by location key */
   readonly initialDamage?: Record<string, number>;
-  /** Weapons already built for this unit, in place of the catalog's mounts. */
-  readonly weapons?: readonly IWeapon[];
 }

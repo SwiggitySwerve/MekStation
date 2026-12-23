@@ -93,7 +93,6 @@ function runnerTripod(id = 'tripod'): IUnitGameState {
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: loadCatalogUnit('battle-tripod-r-h3l-2x'),
-    aiWeapons: [],
   }).state;
 }
 
@@ -495,7 +494,6 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
           side: GameSide.Player,
           position: { q: 0, r: 0 },
           fullUnit: loadCatalogUnit('ares-ars-v1-zeus'),
-          aiWeapons: [],
         }).state,
       }),
       events: [],

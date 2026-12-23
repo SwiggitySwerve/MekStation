@@ -105,7 +105,6 @@ function makeCatalogRunnerUnit(
     side: GameSide.Player,
     position: ORIGIN,
     fullUnit: catalog,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;

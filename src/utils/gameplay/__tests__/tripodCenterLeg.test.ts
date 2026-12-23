@@ -316,7 +316,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
         side: GameSide.Opponent,
         position: { q: 1, r: 0 },
         fullUnit: unit,
-        aiWeapons: [],
       }).state;
       expect(hydrated.isTripod).toBe(true);
       expect(hydrated.structure.center_leg).toBeGreaterThan(0);
@@ -334,7 +333,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: goliath,
-      aiWeapons: [],
     }).state;
     expect(hydratedQuad.isTripod).toBeUndefined();
     expect(hydratedQuad.structure.center_leg).toBeUndefined();
@@ -361,7 +359,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
         side: GameSide.Opponent,
         position: { q: 1, r: 0 },
         fullUnit: unit,
-        aiWeapons: [],
       }).state;
       expect(hydrated.structure.center_leg).toBe(legStructure);
       expect(
@@ -379,7 +376,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       side: GameSide.Opponent,
       position: { q: 1, r: 0 },
       fullUnit: battleTripod,
-      aiWeapons: [],
     }).state;
     const clArmor = hydrated.armor.center_leg;
     const clStructure = hydrated.structure.center_leg;
@@ -599,7 +595,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       side: GameSide.Opponent,
       position: { q: 1, r: 0 },
       fullUnit: battleTripod,
-      aiWeapons: [],
     }).state;
     const attacker: IUnitGameState = {
       ...hydrated,
@@ -829,7 +824,6 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: ares,
-      aiWeapons: [],
     }).state;
     const oneLegAndArmsDestroyed: IUnitGameState = {
       ...tripod,

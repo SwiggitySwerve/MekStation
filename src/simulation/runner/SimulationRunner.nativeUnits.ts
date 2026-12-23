@@ -30,6 +30,7 @@ import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 
+import type { IWeapon } from '../ai/types';
 import type { resolveWeaponHit } from './phases/weaponAttackHitResolution';
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
@@ -41,6 +42,7 @@ import {
   hydrateEdgePointsFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
 } from './UnitHydrationMovement';
+import { withCatalogFiringModes } from './UnitHydrationWeapons';
 
 export type IRunnerHydratedUnitData = IHydratedUnitData & {
   readonly sourceUnit?: IGameUnit;
@@ -55,6 +57,7 @@ export function runnerConstruction(data: IRunnerHydratedUnitData): {
   unit: IGameUnit;
   movement: ReturnType<typeof toMovementCapability>;
   state: ReturnType<typeof createInitialUnitState>;
+  weapons: readonly IWeapon[];
 } {
   const { fullUnit, runnerUnitId: id, side } = data;
   const family = isVehicleDefinition(fullUnit)
@@ -63,11 +66,7 @@ export function runnerConstruction(data: IRunnerHydratedUnitData): {
       ? 'aerospace'
       : undefined;
   const adapted = {
-    ...adaptUnitFromData(fullUnit, {
-      side,
-      // A 'Mech's critical slots and ammo name the weapons the runner fires.
-      ...(family ? {} : { weapons: data.aiWeapons }),
-    }),
+    ...adaptUnitFromData(fullUnit, { side }),
     id,
   };
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
@@ -93,6 +92,7 @@ export function runnerConstruction(data: IRunnerHydratedUnitData): {
       data.position,
       facingForPositionedUnit(side),
     ),
+    weapons: adapted.weapons.map(withCatalogFiringModes),
   };
 }
 
@@ -121,7 +121,6 @@ export async function runnerHydrationFromSession(
       side: sourceUnit.side,
       position: session.currentState.units[sourceUnit.id].position,
       fullUnit,
-      aiWeapons: unit.weapons,
       gunnery: sourceUnit.gunnery,
       piloting: sourceUnit.piloting,
       sourceUnit,

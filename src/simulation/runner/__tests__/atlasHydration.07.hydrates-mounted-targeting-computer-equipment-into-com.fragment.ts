@@ -24,9 +24,6 @@ import {
   runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -75,7 +72,6 @@ it('hydrates mounted Targeting Computer equipment into combat state', () => {
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: unit,
-      aiWeapons: [],
     }).state.targetingComputerEquipment,
   ).toBe(true);
 });
@@ -239,13 +235,12 @@ it('produces a fully-hydrated IUnitGameState with armor / structure / weapons al
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const aiWeapons = adaptUnitFromData(fullUnit).weapons;
   const hydrated: IHydratedUnitData = {
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   };
@@ -278,7 +273,6 @@ it('carries a catalog WiGE vehicle into its state with its motion', () => {
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
   });
   expect(state.motionType).toBe(GroundMotionType.WIGE);
   expect(state.combatState?.kind).toBe('vehicle');
@@ -294,11 +288,11 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
     expect(fullUnit.chassis).toBe('Locust');
     expect(fullUnit.tonnage).toBe(LOCUST_TONNAGE);
 
-    const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+    const weapons = adaptUnitFromData(fullUnit).weapons;
     expect(weapons).toHaveLength(3);
 
     const idCounts = weapons.reduce<Record<string, number>>((acc, w) => {
-      const baseId = w.id.replace(/-\d+$/, '');
+      const baseId = w.ammoWeaponType ?? w.id;
       acc[baseId] = (acc[baseId] ?? 0) + 1;
       return acc;
     }, {});

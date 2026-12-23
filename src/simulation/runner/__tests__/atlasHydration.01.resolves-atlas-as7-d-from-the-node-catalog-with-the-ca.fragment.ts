@@ -22,9 +22,6 @@ import {
   runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -99,15 +96,13 @@ it('hydrates Atlas weapons: 4× ML + AC/20 + LRM-20 + SRM-6 (7 mounts total)', a
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const weapons = adaptUnitFromData(fullUnit).weapons;
 
   // Total mount count: 4 ML + 1 AC/20 + 1 LRM-20 + 1 SRM-6 = 7.
   expect(weapons).toHaveLength(7);
 
-  // Group by underlying catalog id (strip the `-{mountIndex}` suffix
-  // that toAIWeapon adds to keep mounts unique in the AI snapshot).
   const idCounts = weapons.reduce<Record<string, number>>((acc, w) => {
-    const baseId = w.id.replace(/-\d+$/, '');
+    const baseId = w.ammoWeaponType ?? w.id;
     acc[baseId] = (acc[baseId] ?? 0) + 1;
     return acc;
   }, {});
@@ -154,7 +149,7 @@ it('hydrates mounted weapon locations and rear-facing arcs into AI weapons and u
     ],
   };
 
-  const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const weapons = adaptUnitFromData(fullUnit).weapons;
   // Audit C-8: arm mounts hydrate MegaMek ARC_LEFTARM front+left-side
   // coverage (Mek.getWeaponArc) — the old pin of Front-only LEFT_ARM
   // weapons diverged from MegaMek and blocked side-arc fire.
@@ -167,12 +162,17 @@ it('hydrates mounted weapon locations and rear-facing arcs into AI weapons and u
     ]),
   ).toEqual([
     [
-      'medium-laser-0',
+      'synthetic-location-hydration-medium-laser-1',
       'LEFT_ARM',
       undefined,
       [FiringArc.Front, FiringArc.Left],
     ],
-    ['ac-20-1', 'RIGHT_TORSO', FiringArc.Rear, [FiringArc.Rear]],
+    [
+      'synthetic-location-hydration-ac-20-1',
+      'RIGHT_TORSO',
+      FiringArc.Rear,
+      [FiringArc.Rear],
+    ],
   ]);
 
   const state = runnerConstruction({
@@ -180,11 +180,10 @@ it('hydrates mounted weapon locations and rear-facing arcs into AI weapons and u
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: weapons,
   }).state;
   expect(state.weaponLocationById).toEqual({
-    'medium-laser-0': 'LEFT_ARM',
-    'ac-20-1': 'RIGHT_TORSO',
+    'synthetic-location-hydration-medium-laser-1': 'LEFT_ARM',
+    'synthetic-location-hydration-ac-20-1': 'RIGHT_TORSO',
   });
 });
 
@@ -202,14 +201,13 @@ it('feeds hydrated mounting arcs into AI weapon selection', () => {
       { id: 'ac-20', location: 'RIGHT_TORSO', isRearMounted: true },
     ],
   };
-  const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const weapons = adaptUnitFromData(fullUnit).weapons;
   const attackerState = {
     ...runnerConstruction({
       runnerUnitId: 'attacker-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: weapons,
     }).state,
     facing: Facing.North,
     secondaryFacing: Facing.North,
@@ -224,7 +222,9 @@ it('feeds hydrated mounting arcs into AI weapon selection', () => {
     toCatalogAIUnitState(targetState, [weapons[0]]),
   );
 
-  expect(chosen.map((weapon) => weapon.id)).toEqual(['ac-20-1']);
+  expect(chosen.map((weapon) => weapon.id)).toEqual([
+    'synthetic-arc-selection-hydration-ac-20-1',
+  ]);
 });
 
 // Audit C-8: MegaMek Mek.getWeaponArc gives biped arm mounts a 180-degree
@@ -250,7 +250,7 @@ it('hydrates biped arm mounts with front+side arcs and keeps torso/quad-leg moun
     ],
   };
 
-  const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const weapons = adaptUnitFromData(fullUnit).weapons;
   expect(
     weapons.map((weapon) => [
       weapon.location,
@@ -283,14 +283,13 @@ it('selects hydrated arm weapons for side-arc targets while torso mounts stay ex
       { id: 'ac-20', location: 'RIGHT_TORSO' },
     ],
   };
-  const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const weapons = adaptUnitFromData(fullUnit).weapons;
   const attackerState = {
     ...runnerConstruction({
       runnerUnitId: 'attacker-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: weapons,
     }).state,
     facing: Facing.North,
     secondaryFacing: Facing.North,
@@ -310,7 +309,9 @@ it('selects hydrated arm weapons for side-arc targets while torso mounts stay ex
 
   // RIGHT_ARM laser covers Front+Right and bears on the side-arc target;
   // the front-only RIGHT_TORSO AC/20 cannot.
-  expect(chosen.map((weapon) => weapon.id)).toEqual(['medium-laser-0']);
+  expect(chosen.map((weapon) => weapon.id)).toEqual([
+    'synthetic-arm-side-arc-selection-medium-laser-1',
+  ]);
 });
 
 it('hydrates Artemis IV guidance only when a compatible launcher has linked FCS and Artemis-capable ammo', async () => {
@@ -321,14 +322,8 @@ it('hydrates Artemis IV guidance only when a compatible launcher has linked FCS 
   expect(standardUnit).not.toBeNull();
   if (!artemisUnit || !standardUnit) return;
 
-  const artemisWeapons = hydrateAIWeaponsFromFullUnit(
-    artemisUnit,
-    weaponLookup,
-  );
-  const standardWeapons = hydrateAIWeaponsFromFullUnit(
-    standardUnit,
-    weaponLookup,
-  );
+  const artemisWeapons = adaptUnitFromData(artemisUnit).weapons;
+  const standardWeapons = adaptUnitFromData(standardUnit).weapons;
   const artemisSRMs = artemisWeapons.filter((weapon) =>
     /srm\s*6/i.test(weapon.name),
   );
@@ -337,9 +332,8 @@ it('hydrates Artemis IV guidance only when a compatible launcher has linked FCS 
   );
 
   expect(artemisSRMs).toHaveLength(2);
-  expect(
-    artemisSRMs.filter((weapon) => weapon.hasArtemisIV === true),
-  ).toHaveLength(1);
+  // One system in each side torso, beside its own launcher.
+  expect(artemisSRMs.every((weapon) => weapon.hasArtemisIV)).toBe(true);
   expect(artemisSRMs.every((weapon) => !weapon.hasArtemisV)).toBe(true);
   expect(artemisSRMs.every((weapon) => !weapon.hasPrototypeArtemisIV)).toBe(
     true,
@@ -347,43 +341,4 @@ it('hydrates Artemis IV guidance only when a compatible launcher has linked FCS 
   expect(standardLRM?.hasArtemisIV).toBeUndefined();
   expect(standardLRM?.hasPrototypeArtemisIV).toBeUndefined();
   expect(standardLRM?.hasArtemisV).toBeUndefined();
-});
-
-it('uses explicit Artemis FCS linked-equipment metadata before same-location guidance fallback', () => {
-  const linkedArtemisUnit: IFullUnit = {
-    id: 'synthetic-linked-artemis-iv',
-    chassis: 'Synthetic',
-    variant: 'Linked Artemis IV',
-    tonnage: 50,
-    techBase: 'Inner Sphere',
-    era: '3050',
-    unitType: 'BattleMech',
-    equipment: [
-      { id: 'lrm-10', location: 'RIGHT_TORSO' },
-      { id: 'srm-6', location: 'RIGHT_TORSO' },
-      {
-        id: 'artemis-iv',
-        location: 'RIGHT_TORSO',
-        linkedEquipment: ['lrm-10'],
-      },
-    ],
-    criticalSlots: {
-      RIGHT_TORSO: [
-        'IS LRM 10',
-        'IS SRM 6',
-        'ISArtemisIV',
-        'IS Ammo LRM-10 Artemis-capable',
-        'IS Ammo SRM-6 Artemis-capable',
-      ],
-    },
-  };
-
-  const weapons = hydrateAIWeaponsFromFullUnit(linkedArtemisUnit, weaponLookup);
-  const lrm = weapons.find((weapon) => weapon.name === 'LRM 10');
-  const srm = weapons.find((weapon) => weapon.name === 'SRM 6');
-
-  expect(lrm?.hasArtemisIV).toBe(true);
-  expect(srm?.hasArtemisIV).toBeUndefined();
-  expect(srm?.hasPrototypeArtemisIV).toBeUndefined();
-  expect(srm?.hasArtemisV).toBeUndefined();
 });

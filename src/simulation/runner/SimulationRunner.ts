@@ -166,8 +166,8 @@ export class SimulationRunner {
       // is ES5 and downlevelIteration is off, so `for..of` over a Map
       // would force a transpile flag flip across the whole project.
       hydration.forEach((data, unitId) => {
-        weaponsMap.set(unitId, data.aiWeapons);
-        const { movement, state } = runnerConstruction(data);
+        const { movement, state, weapons } = runnerConstruction(data);
+        weaponsMap.set(unitId, weapons);
         movementCapabilityMap.set(unitId, movement);
         if (state.criticalSlotManifest !== undefined) {
           manifestSeedMap.set(unitId, state.criticalSlotManifest);

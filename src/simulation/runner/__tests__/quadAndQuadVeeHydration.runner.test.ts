@@ -74,7 +74,6 @@ function runnerHydratedData(
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
     ...overrides,

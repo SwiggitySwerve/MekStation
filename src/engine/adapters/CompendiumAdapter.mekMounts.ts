@@ -1,0 +1,76 @@
+/** How a 'Mech's weapons are mounted, read from its critical slots. */
+import type { IWeapon } from '@/simulation/ai/types';
+import type { CriticalSlotMap } from '@/simulation/runner/UnitHydrationTypes';
+
+import {
+  bindCriticalSlotWeaponsForLocation,
+  isCriticalSlotRearMarked,
+} from '@/simulation/runner/criticalSlotWeaponIdentity';
+import {
+  artemisLinksInSlots,
+  withArtemisGuidance,
+} from '@/simulation/runner/UnitHydrationArtemis';
+import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
+
+/** The mounts whose slots carry the "(R)" mark, taken in slot order. */
+function rearMountedWeaponIds(
+  weapons: readonly IWeapon[],
+  criticalSlots: CriticalSlotMap,
+): ReadonlySet<string> {
+  const rear = new Set(
+    weapons
+      .filter((weapon) => weapon.mountingArc === FiringArc.Rear)
+      .map((weapon) => weapon.id),
+  );
+  for (const [location, slots] of Object.entries(criticalSlots)) {
+    if (!slots.some((slot) => slot && isCriticalSlotRearMarked(slot))) continue;
+    const bindings = bindCriticalSlotWeaponsForLocation(
+      slots,
+      location,
+      weapons,
+    );
+    for (const { slotIndex, weapon } of Array.from(bindings.values())) {
+      if (weapon && isCriticalSlotRearMarked(slots[slotIndex] ?? ''))
+        rear.add(weapon.id);
+    }
+  }
+  return rear;
+}
+
+/**
+ * The arcs each weapon fires into: a rear mount behind, an arm in front and to
+ * its own side, everything else in front. A quad has no arms (MegaMek
+ * 48fcb2f64 Mek.java:2639-2668, QuadMek.java:271-298). Each missile launcher
+ * also learns of the Artemis system that guides it.
+ */
+export function mountMekWeapons(
+  weapons: readonly IWeapon[],
+  criticalSlots: CriticalSlotMap,
+): readonly IWeapon[] {
+  const rear = rearMountedWeaponIds(weapons, criticalSlots);
+  const mounted = weapons.map((weapon) => {
+    if (rear.has(weapon.id)) return withArcs(weapon, [FiringArc.Rear]);
+    if (weapon.location === 'LEFT_ARM')
+      return withArcs(weapon, [FiringArc.Front, FiringArc.Left]);
+    if (weapon.location === 'RIGHT_ARM')
+      return withArcs(weapon, [FiringArc.Front, FiringArc.Right]);
+    return withArcs(weapon, [FiringArc.Front]);
+  });
+  return withArtemisGuidance(
+    mounted,
+    Object.entries(criticalSlots).flatMap(([location, slots]) =>
+      artemisLinksInSlots(slots, location, mounted),
+    ),
+  );
+}
+
+function withArcs(
+  weapon: IWeapon,
+  mountingArcs: readonly FiringArc[],
+): IWeapon {
+  return {
+    ...weapon,
+    ...(mountingArcs.length === 1 ? { mountingArc: mountingArcs[0] } : {}),
+    mountingArcs,
+  };
+}

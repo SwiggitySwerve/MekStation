@@ -22,9 +22,6 @@ import {
   runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -105,7 +102,6 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: genericEdgeUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -143,13 +139,12 @@ it('hydrates TSM movement enhancements into runner physical damage state', async
   expect(hydrateHasTSMFromFullUnit(tsmUnit)).toBe(true);
   expect(hydrateHasTSMFromFullUnit(booleanTsmUnit)).toBe(true);
 
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(tsmUnit, weaponLookup);
+  const aiWeapons = adaptUnitFromData(tsmUnit).weapons;
   const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: tsmUnit,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -193,7 +188,6 @@ it('hydrates installed MASC and Supercharger without implicitly activating them'
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: boosterUnit,
-    aiWeapons: hydrateAIWeaponsFromFullUnit(boosterUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -263,7 +257,6 @@ it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: mediumPartialWingUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -289,7 +282,6 @@ it('hydrates BattleMech talons from leg critical slots into unit state', async (
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -327,7 +319,6 @@ it('hydrates quad front-leg talons from arm critical slots into unit state', () 
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
   }).state;
@@ -352,7 +343,6 @@ it('hydrates BattleMech claws from arm critical slots into unit state', async ()
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
   }).state;

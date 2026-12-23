@@ -81,7 +81,6 @@ function makeHydration(
         side: GameSide.Player,
         position: { q: 0, r: 0 },
         fullUnit,
-        aiWeapons: [],
         gunnery: 4,
         piloting: 5,
       },
@@ -172,6 +171,8 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
         walkMP: 4,
         runMP: 6,
         jumpMP: 0,
+        movementHeatProfile: 'mek',
+        unitHeight: 1,
         standUpCapability: { standUpLegProfile: 'quad' },
       },
     ]);
@@ -206,6 +207,7 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
       {
         walkMP: 6,
         runMP: 9,
+        movementHeatProfile: 'mek',
         jumpMP: 0,
         unitHeight: 1,
         unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
@@ -270,6 +272,7 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
       {
         walkMP: 6,
         runMP: 9,
+        movementHeatProfile: 'mek',
         jumpMP: 0,
         unitHeight: 0,
         unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
@@ -360,7 +363,13 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
     });
 
     expect(threeHexWalk.capturedCapabilities).toEqual([
-      { walkMP: 3, runMP: 5, jumpMP: 0 },
+      {
+        walkMP: 3,
+        runMP: 5,
+        jumpMP: 0,
+        movementHeatProfile: 'mek',
+        unitHeight: 1,
+      },
     ]);
     expect(threeHexWalk.turn1Invalid).toHaveLength(0);
     expect(threeHexWalk.turn1Declared).toHaveLength(1);

@@ -21,21 +21,15 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { AmmoLookup } from '@/simulation/runner/UnitHydrationTypes';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
-  buildWeaponLookupFromCatalogFiles,
   defaultCatalogAmmoLookup,
-  hydrateAIWeaponsFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '@/simulation/runner/UnitHydration';
 import { classifyCriticalSlotComponent } from '@/simulation/runner/UnitHydrationCriticalSlotClassification';
 import { weaponForCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
 import { FiringArc } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 function makeWeapon(
   overrides: Partial<IWeapon> & Pick<IWeapon, 'id' | 'name'>,
@@ -61,7 +55,7 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
+    const aiWeapons = adaptUnitFromData(atlas).weapons;
     const ctOnlyWithInterveningAmmo = {
       ...atlas,
       criticalSlots: {
@@ -91,8 +85,8 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
       .filter((slot) => slot.componentType === 'weapon')
       .map((slot) => [slot.slotIndex, slot.weaponId]);
     expect(baselineWeaponIds).toEqual([
-      [10, 'medium-laser-5'],
-      [12, 'medium-laser-6'],
+      [10, 'atlas-as7-d-medium-laser-3'],
+      [12, 'atlas-as7-d-medium-laser-4'],
     ]);
 
     // Interrupt hydration right after slot 10 (the first Medium Laser) via the
@@ -122,7 +116,7 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
     expect(hunchback).not.toBeNull();
     if (!hunchback) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(hunchback, weaponLookup);
+    const aiWeapons = adaptUnitFromData(hunchback).weapons;
     const rtExpected = aiWeapons
       .filter((w) => w.location === 'RIGHT_TORSO')
       .map((w) => w.id);
@@ -188,13 +182,13 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
     expect(ares).not.toBeNull();
     if (!ares) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(ares, weaponLookup);
+    const aiWeapons = adaptUnitFromData(ares).weapons;
     const laErPpcs = aiWeapons
-      .filter((w) => w.location === 'LEFT_ARM' && w.id.startsWith('er-ppc-'))
+      .filter((w) => w.location === 'LEFT_ARM' && w.id.includes('-er-ppc-'))
       .map((w) => w.id);
     const raStreakSrm6s = aiWeapons
       .filter(
-        (w) => w.location === 'RIGHT_ARM' && w.id.startsWith('streak-srm-6-'),
+        (w) => w.location === 'RIGHT_ARM' && w.id.includes('-streak-srm-6-'),
       )
       .map((w) => w.id);
     expect(laErPpcs).toHaveLength(2);

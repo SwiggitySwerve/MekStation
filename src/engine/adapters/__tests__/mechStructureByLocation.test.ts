@@ -59,7 +59,6 @@ const enginePaths: readonly [
         side: GameSide.Player,
         position: { q: 0, r: 0 },
         fullUnit: unit,
-        aiWeapons: [],
       }).state.structure,
   ],
 ];

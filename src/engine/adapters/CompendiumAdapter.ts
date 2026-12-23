@@ -26,6 +26,7 @@ import {
 import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
+import { criticalSlotsFromFullUnit } from '@/simulation/runner/UnitHydrationEquipment';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
@@ -53,6 +54,7 @@ import {
 import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import { mekEquipment, unitEquipment } from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
+import { mountMekWeapons } from './CompendiumAdapter.mekMounts';
 import {
   type AdaptedMovementState,
   calculateMovement,
@@ -181,13 +183,14 @@ export function adaptUnitFromData(
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
     [];
-  const weapons =
-    options.weapons ??
-    extractWeapons(
-      rawEquipment,
-      fullUnit.id,
-      vehicle ? { ...unitData, ...vehicle } : unitData,
-    );
+  const mounted = extractWeapons(
+    rawEquipment,
+    fullUnit.id,
+    vehicle ? { ...unitData, ...vehicle } : unitData,
+  );
+  const weapons = chassisIdentity
+    ? mountMekWeapons(mounted, criticalSlotsFromFullUnit(fullUnit))
+    : mounted;
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
   const movement = {

@@ -157,7 +157,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         unitRef: 'nightstar-nsr-9j',
         heatSinks: { type: 'DOUBLE', count: 14 },
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -197,7 +196,6 @@ describe('SimulationRunner GameCreated seed event', () => {
           },
         ],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };

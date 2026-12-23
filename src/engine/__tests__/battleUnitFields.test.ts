@@ -10,7 +10,6 @@ import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeU
 import { GameSide } from '@/types/gameplay';
 import { CONSTRUCTION_FIELDS } from '@/utils/gameplay/gameState/constructionFields';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
 
 const MEKS = 'battlemechs';
@@ -254,7 +253,6 @@ describe('a unit entering a battle', () => {
         side: GameSide.Player,
         position: live.position,
         fullUnit,
-        aiWeapons: adaptUnitFromData(fullUnit).weapons,
       });
       for (const { field } of built)
         expect([field, state[field]]).toEqual([field, live[field]]);

@@ -1,9 +1,9 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { CriticalSlotComponentType } from '@/utils/gameplay/criticalHitResolution';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
@@ -12,15 +12,9 @@ import {
 } from '../CombatCriticalSlotHydrationSupport';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
-  buildWeaponLookupFromCatalogFiles,
   hydrateCASEProtectionFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
-  hydrateAIWeaponsFromFullUnit,
 } from '../UnitHydration';
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 function manifestComponentTypes(): readonly CriticalSlotComponentType[] {
   return Array.from(
@@ -39,7 +33,7 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+    const aiWeapons = adaptUnitFromData(fullUnit).weapons;
     expect(aiWeapons).toHaveLength(7);
     expect(aiWeapons.some((weapon) => weapon.ammoPerTon > 0)).toBe(true);
 
@@ -48,7 +42,6 @@ describe('catalog critical-slot hydration boundary', () => {
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons,
       gunnery: 4,
       piloting: 5,
     }).state;
@@ -174,7 +167,6 @@ describe('catalog critical-slot hydration boundary', () => {
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: [],
       gunnery: 4,
       piloting: 5,
     }).state;
@@ -191,9 +183,9 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
-    const plasmaCannon = aiWeapons.find((weapon) =>
-      weapon.id.startsWith('clan-plasma-cannon-'),
+    const aiWeapons = adaptUnitFromData(fullUnit).weapons;
+    const plasmaCannon = aiWeapons.find(
+      (weapon) => weapon.ammoWeaponType === 'clan-plasma-cannon',
     );
     expect(plasmaCannon).toMatchObject({
       name: 'Plasma Cannon (Clan)',
@@ -206,7 +198,6 @@ describe('catalog critical-slot hydration boundary', () => {
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons,
       gunnery: 4,
       piloting: 5,
     }).state;

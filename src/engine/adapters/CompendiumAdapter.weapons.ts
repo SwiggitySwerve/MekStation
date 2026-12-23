@@ -3,6 +3,10 @@ import type { IAmmoSlotState } from '@/types/gameplay';
 import type { IAmmoConstructionData } from '@/utils/gameplay/ammoTracking';
 
 import {
+  artemisLinksInEquipment,
+  withArtemisGuidance,
+} from '@/simulation/runner/UnitHydrationArtemis';
+import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -56,7 +60,7 @@ export function extractWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
   unitData: Record<string, unknown>,
-): IWeapon[] {
+): readonly IWeapon[] {
   const weapons: IWeapon[] = [];
   const idCounts = new Map<string, number>();
 
@@ -97,10 +101,14 @@ export function extractWeapons(
     });
   }
 
-  return weapons;
+  // A 'Mech's fire control systems are in its critical slots (mountMekWeapons).
+  return isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') }) ||
+    isVehicleLikeUnitData(unitData)
+    ? withArtemisGuidance(weapons, artemisLinksInEquipment(equipment, weapons))
+    : weapons;
 }
 
-const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s])|heat[-_\s]?sink/i;
+const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s:])|heat[-_\s]?sink/i;
 
 function isNonWeaponMount(equipmentId: string): boolean {
   return NON_WEAPON_MOUNT_PATTERN.test(equipmentId);
@@ -156,7 +164,10 @@ function weaponMountArcsFromEquipment(
       mountingArcs,
     };
   }
-  if (!isVehicleLikeUnitData(unitData)) return {};
+  if (!isVehicleLikeUnitData(unitData))
+    return equipmentBooleanField(item, 'isRearMounted')
+      ? { mountingArc: FiringArc.Rear, mountingArcs: [FiringArc.Rear] }
+      : {};
 
   const mountLocation = vehicleMountLocationFromEquipment(item);
   if (!mountLocation) return {};

@@ -7,8 +7,6 @@ import type {
   IActiveProbe,
 } from '@/utils/gameplay/electronicWarfare';
 
-import type { IWeapon } from '../ai/types';
-
 export interface ICatalogWeaponStats {
   readonly id: string;
   readonly name: string;
@@ -37,12 +35,6 @@ export interface ICatalogAmmoStats {
 }
 
 export type AmmoLookup = (idOrName: string) => ICatalogAmmoStats | null;
-
-export interface IHydratedAIWeaponsReport {
-  readonly weapons: readonly IWeapon[];
-  readonly resolvedEquipmentIds: readonly string[];
-  readonly unresolvedEquipmentIds: readonly string[];
-}
 
 export interface IHydratedECMSuiteData {
   readonly type: ECMType;
@@ -99,7 +91,6 @@ export interface IHydratedUnitData {
   readonly side: GameSide;
   readonly position: IHexCoordinate;
   readonly fullUnit: IFullUnit;
-  readonly aiWeapons: readonly IWeapon[];
   readonly gunnery?: number;
   readonly piloting?: number;
 }

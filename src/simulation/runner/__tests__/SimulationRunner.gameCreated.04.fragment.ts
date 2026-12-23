@@ -34,7 +34,6 @@ describe('SimulationRunner GameCreated seed event', () => {
           { id: '1-clwatchdogcews', location: 'RIGHT_TORSO' },
         ],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -89,7 +88,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         abilities: ['eagle_eyes'],
         equipment: [{ id: '1-isbeagleactiveprobe', location: 'HEAD' }],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
