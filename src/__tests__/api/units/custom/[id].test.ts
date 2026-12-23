@@ -10,7 +10,7 @@ import {
   parseApiResponse,
   parseUnitResponse,
   createMock,
-} from '@/__tests__/helpers';
+} from '@/__tests__/helpers/apiTestHelpers';
 import handler from '@/pages/api/units/custom/[id]';
 import {
   getSQLiteService,

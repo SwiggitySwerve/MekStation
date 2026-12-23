@@ -27,7 +27,7 @@ import { UnitContract } from '@/types/contracts';
 import { getEraForYear } from '@/types/enums';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { parseImportResponse } from '../../helpers';
+import { parseImportResponse } from '../../helpers/apiTestHelpers';
 
 const source = fixtures.rows.find((row) =>
   row.path.endsWith('/Annihilator ANH-3A.mtf'),

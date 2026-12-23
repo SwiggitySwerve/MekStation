@@ -8,7 +8,7 @@ import { createMocks } from 'node-mocks-http';
 import handler from '@/pages/api/meta/equipment_categories';
 import { EquipmentCategory } from '@/types/equipment';
 
-import { parseApiResponse } from '../../helpers';
+import { parseApiResponse } from '../../helpers/apiTestHelpers';
 
 /**
  * Message response type

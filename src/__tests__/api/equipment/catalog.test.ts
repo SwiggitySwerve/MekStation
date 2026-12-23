@@ -7,7 +7,10 @@ import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/equipment/catalog';
 
-import { parseSuccessResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseSuccessResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 // Mock the equipment lookup service
 jest.mock('@/services/equipment/EquipmentLookupService', () => {

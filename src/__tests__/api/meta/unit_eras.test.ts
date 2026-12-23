@@ -8,7 +8,7 @@ import { createMocks } from 'node-mocks-http';
 import handler from '@/pages/api/meta/unit_eras';
 import { ALL_ERAS, Era } from '@/types/enums/Era';
 
-import { parseApiResponse } from '../../helpers';
+import { parseApiResponse } from '../../helpers/apiTestHelpers';
 
 /**
  * Message response type

@@ -11,7 +11,7 @@ import {
   WeightClass,
 } from '@/types/enums/WeightClass';
 
-import { parseApiResponse } from '../../helpers';
+import { parseApiResponse } from '../../helpers/apiTestHelpers';
 
 /**
  * Message response type

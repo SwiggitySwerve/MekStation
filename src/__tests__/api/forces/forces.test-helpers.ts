@@ -18,7 +18,7 @@ import {
   parseApiResponse,
   parseErrorResponse,
   createMock,
-} from '@/__tests__/helpers';
+} from '@/__tests__/helpers/apiTestHelpers';
 import idHandler from '@/pages/api/forces/[id]';
 import cloneHandler from '@/pages/api/forces/[id]/clone';
 import validateHandler from '@/pages/api/forces/[id]/validate';

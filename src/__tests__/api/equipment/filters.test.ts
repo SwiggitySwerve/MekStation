@@ -14,7 +14,7 @@ import {
   parseSuccessResponse,
   parseErrorResponse,
   type FilterItem,
-} from '../../helpers';
+} from '../../helpers/apiTestHelpers';
 
 /**
  * Filters response data type

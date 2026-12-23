@@ -7,16 +7,8 @@
 
 import { act } from '@testing-library/react';
 
-import {
-  CustomizerTabId,
-  VALID_TAB_IDS,
-  DEFAULT_TAB,
-} from '@/hooks/useCustomizerRouter';
-import {
-  clearAllStores,
-  getUnitStore,
-  hasUnitStore,
-} from '@/stores/unitStoreRegistry';
+import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
+import { clearAllStores } from '@/stores/unitStoreRegistry';
 import {
   useTabManagerStore,
   UNIT_TEMPLATES,
@@ -98,38 +90,6 @@ export function createMockRouter(
   };
 
   return mockRouter;
-}
-
-/**
- * Parse URL path to extract unitId and tabId
- */
-export function parseCustomizerUrl(path: string): {
-  unitId: string | null;
-  tabId: CustomizerTabId;
-} {
-  const match = path.match(/^\/customizer(?:\/([^/]+))?(?:\/([^/]+))?$/);
-
-  if (!match) {
-    return { unitId: null, tabId: DEFAULT_TAB };
-  }
-
-  const unitId = match[1] || null;
-  const tabId = (match[2] as CustomizerTabId) || DEFAULT_TAB;
-
-  return { unitId, tabId };
-}
-
-/**
- * Verify URL matches expected state
- */
-export function verifyUrlMatchesState(
-  mockRouter: MockRouterState,
-  expectedUnitId: string,
-  expectedSubTab: CustomizerTabId,
-): void {
-  const { unitId, tabId } = parseCustomizerUrl(mockRouter.pathname);
-  expect(unitId).toBe(expectedUnitId);
-  expect(tabId).toBe(expectedSubTab);
 }
 
 // =============================================================================
@@ -233,43 +193,6 @@ export function simulateSubTabNavigation(
   act(() => {
     useTabManagerStore.getState().setLastSubTab(unitId, subTab);
   });
-}
-
-/**
- * Get the current active tab's lastSubTab
- */
-export function getActiveSubTab(): string | undefined {
-  const state = useTabManagerStore.getState();
-  if (!state.activeTabId) return undefined;
-  return state.getLastSubTab(state.activeTabId);
-}
-
-// =============================================================================
-// Assertions
-// =============================================================================
-
-/**
- * Assert that each unit has the expected lastSubTab
- */
-export function expectSubTabsMatch(
-  expectedSubTabs: Record<string, CustomizerTabId>,
-): void {
-  const state = useTabManagerStore.getState();
-
-  for (const [tabId, expectedSubTab] of Object.entries(expectedSubTabs)) {
-    const actualSubTab = state.getLastSubTab(tabId);
-    expect(actualSubTab).toBe(expectedSubTab);
-  }
-}
-
-/**
- * Assert that all units have their stores registered
- */
-export function expectAllStoresRegistered(tabIds: string[]): void {
-  for (const tabId of tabIds) {
-    expect(hasUnitStore(tabId)).toBe(true);
-    expect(getUnitStore(tabId)).not.toBeNull();
-  }
 }
 
 /**

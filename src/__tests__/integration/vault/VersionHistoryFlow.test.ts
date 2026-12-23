@@ -9,7 +9,7 @@
  * - Prune old versions
  */
 
-import { MockVersionHistoryRepository } from '@/__tests__/helpers/vault';
+import { MockVersionHistoryRepository } from '@/__tests__/helpers/vault/versionHistory.test-helpers';
 import {
   VersionHistoryService,
   type ApplyContentFn,

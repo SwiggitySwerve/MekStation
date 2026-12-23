@@ -53,7 +53,7 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import { readSavedProtoChassis } from '@/utils/construction/protomech';
 
 import fixtures from '../../../../scripts/__tests__/fixtures/protomechs.pinned.json';
-import { parseImportResponse } from '../../helpers';
+import { parseImportResponse } from '../../helpers/apiTestHelpers';
 
 async function post(sourceText: unknown) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

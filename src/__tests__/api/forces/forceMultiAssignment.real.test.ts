@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
-import { parseApiResponse } from '@/__tests__/helpers';
+import { parseApiResponse } from '@/__tests__/helpers/apiTestHelpers';
 import forceByIdHandler from '@/pages/api/forces/[id]';
 import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import forcesHandler from '@/pages/api/forces/index';

@@ -7,7 +7,7 @@ import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/meta/categories';
 
-import { parseApiResponse } from '../../helpers';
+import { parseApiResponse } from '../../helpers/apiTestHelpers';
 
 /**
  * Message response type

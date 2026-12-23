@@ -11,7 +11,10 @@ import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/vault/identity/unlock';
 
-import { parseApiResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseApiResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 // The unlock route refuses a request that is not same-host (API-SAME-HOST-1).
 const LOOPBACK = { host: '127.0.0.1:3001' };

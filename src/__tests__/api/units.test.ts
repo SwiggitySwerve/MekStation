@@ -11,7 +11,10 @@ import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 
-import { parseSuccessResponse, parseErrorResponse } from '../helpers';
+import {
+  parseSuccessResponse,
+  parseErrorResponse,
+} from '../helpers/apiTestHelpers';
 
 const mockGetIndexWithBV = jest.fn();
 

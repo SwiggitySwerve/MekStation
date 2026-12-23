@@ -221,22 +221,6 @@ export function createClanComponentTechBases(): IComponentTechBases {
   return createDefaultComponentTechBases(TechBase.CLAN);
 }
 
-/**
- * Create mixed component tech bases
- */
-export function createMixedComponentTechBases(): IComponentTechBases {
-  return {
-    chassis: TechBase.INNER_SPHERE,
-    gyro: TechBase.INNER_SPHERE,
-    engine: TechBase.CLAN,
-    heatsink: TechBase.CLAN,
-    targeting: TechBase.INNER_SPHERE,
-    myomer: TechBase.INNER_SPHERE,
-    movement: TechBase.INNER_SPHERE,
-    armor: TechBase.CLAN,
-  };
-}
-
 // =============================================================================
 // Component Selections Helpers
 // =============================================================================
@@ -321,29 +305,4 @@ export function expectTechBaseMode(
   expectedMode: TechBaseMode,
 ): void {
   expect(store.getState().techBaseMode).toBe(expectedMode);
-}
-
-// =============================================================================
-// Reset Helpers
-// =============================================================================
-
-/**
- * Clear the unit store registry
- * Import this dynamically to avoid circular dependencies
- */
-export async function clearStoreRegistry(): Promise<void> {
-  const { clearAllStores } = await import('@/stores/unitStoreRegistry');
-  clearAllStores(true);
-}
-
-/**
- * Reset all test state
- */
-export async function resetTestState(
-  mockStorage?: MockLocalStorage,
-): Promise<void> {
-  if (mockStorage) {
-    mockStorage.clear();
-  }
-  await clearStoreRegistry();
 }

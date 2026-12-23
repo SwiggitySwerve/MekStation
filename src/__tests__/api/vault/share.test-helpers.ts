@@ -17,7 +17,10 @@ import idHandler from '@/pages/api/vault/share/[id]';
 import indexHandler from '@/pages/api/vault/share/index';
 import redeemHandler from '@/pages/api/vault/share/redeem';
 
-import { parseApiResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseApiResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 // =============================================================================
 // Response Types for Type-Safe Assertions

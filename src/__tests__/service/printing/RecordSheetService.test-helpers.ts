@@ -11,8 +11,6 @@ import {
 import { renderToCanvasHighDPI } from '@/services/printing/svgRecordSheetRenderer/canvas';
 import { type IPDFExportOptions, PaperSize } from '@/types/printing';
 
-import { createDOMMock } from '../../helpers';
-
 // Mock jsPDF
 jest.mock('jspdf', () => ({
   jsPDF: jest.fn().mockImplementation(() => ({
@@ -38,8 +36,7 @@ jest.mock('@/services/printing/svgRecordSheetRenderer', () => ({
   })),
 }));
 
-// Mock canvas using DOM mock helper
-const mockCanvas = createDOMMock<HTMLCanvasElement>({
+const mockCanvas = {
   width: 0,
   height: 0,
   getContext: jest.fn().mockReturnValue({
@@ -48,7 +45,7 @@ const mockCanvas = createDOMMock<HTMLCanvasElement>({
     clearRect: jest.fn(),
   }),
   toDataURL: jest.fn().mockReturnValue('data:image/png;base64,test'),
-});
+} as unknown as HTMLCanvasElement;
 
 // Mock unit configuration
 const createMockUnit = (overrides = {}) => ({

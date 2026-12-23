@@ -12,7 +12,10 @@ import sharedHandler from '@/pages/api/vault/shared';
 import sharedRevokeHandler from '@/pages/api/vault/shared/[scope]/[id]';
 import syncHandler from '@/pages/api/vault/sync';
 
-import { parseApiResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseApiResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 const mockContactService = {
   getAllContacts: jest.fn(),

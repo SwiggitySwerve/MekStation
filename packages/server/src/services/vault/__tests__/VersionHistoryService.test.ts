@@ -9,7 +9,7 @@ import {
   MockVersionHistoryRepository,
   mockUnitContent,
   mockUnitContentV2,
-} from '@/__tests__/helpers/vault';
+} from '@/__tests__/helpers/vault/versionHistory.test-helpers';
 
 import {
   VersionHistoryService,

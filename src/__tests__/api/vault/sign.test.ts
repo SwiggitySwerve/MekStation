@@ -12,7 +12,10 @@ import { createMocks } from 'node-mocks-http';
 import { resetApiRateLimitersForTests } from '@/lib/api/security';
 import handler from '@/pages/api/vault/sign';
 
-import { parseApiResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseApiResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 // =============================================================================
 // Mocks

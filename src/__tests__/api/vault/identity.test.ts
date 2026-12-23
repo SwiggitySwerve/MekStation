@@ -13,7 +13,10 @@ import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/vault/identity';
 
-import { parseApiResponse, parseErrorResponse } from '../../helpers';
+import {
+  parseApiResponse,
+  parseErrorResponse,
+} from '../../helpers/apiTestHelpers';
 
 // =============================================================================
 // Mocks

@@ -31,17 +31,6 @@ export interface ApiErrorResponse {
 export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
 
 /**
- * Deprecated API response with redirect info
- */
-export interface DeprecatedApiResponse {
-  success: boolean;
-  deprecated: boolean;
-  message?: string;
-  redirect?: string;
-  newApi?: string;
-}
-
-/**
  * Unit list response
  */
 export interface UnitListResponse {
@@ -82,26 +71,6 @@ export interface FilterItem {
   value: string;
   label: string;
   count?: number;
-}
-
-/**
- * Filter response
- */
-export interface FilterResponse {
-  success: boolean;
-  data: FilterItem[];
-  error?: string;
-}
-
-/**
- * Category response
- */
-export interface CategoryResponse {
-  categories?: string[];
-  eras?: string[];
-  techBases?: string[];
-  weightClasses?: string[];
-  length?: number;
 }
 
 /**
@@ -154,15 +123,6 @@ export function parseErrorResponse(res: MockResponseLike): ApiErrorResponse {
 }
 
 /**
- * Parse deprecated API response
- */
-export function parseDeprecatedResponse(
-  res: MockResponseLike,
-): DeprecatedApiResponse {
-  return parseApiResponse<DeprecatedApiResponse>(res);
-}
-
-/**
  * Parse unit list response
  */
 export function parseUnitListResponse(res: MockResponseLike): UnitListResponse {
@@ -181,38 +141,6 @@ export function parseUnitResponse(res: MockResponseLike): UnitResponse {
  */
 export function parseImportResponse(res: MockResponseLike): ImportResponse {
   return parseApiResponse<ImportResponse>(res);
-}
-
-/**
- * Parse filter response
- */
-export function parseFilterResponse(res: MockResponseLike): FilterResponse {
-  return parseApiResponse<FilterResponse>(res);
-}
-
-/**
- * Parse category/meta response
- */
-export function parseCategoryResponse(res: MockResponseLike): CategoryResponse {
-  return parseApiResponse<CategoryResponse>(res);
-}
-
-/**
- * Type guard to check if response is an error
- */
-export function isApiError(
-  response: ApiResponse,
-): response is ApiErrorResponse {
-  return response.success === false;
-}
-
-/**
- * Type guard to check if response is successful
- */
-export function isApiSuccess<T>(
-  response: ApiResponse<T>,
-): response is ApiSuccessResponse<T> {
-  return response.success === true;
 }
 
 // =============================================================================
@@ -254,21 +182,5 @@ export type PartialMock<T> = Partial<MockImplementation<T>> &
  * by relying on the PartialMock constraint to ensure type compatibility.
  */
 export function createMock<T>(implementation: PartialMock<T>): T {
-  return implementation as T;
-}
-
-/**
- * Helper to create mock DOM elements for testing.
- * DOM mocks require special handling because the actual DOM interfaces
- * are complex and test mocks only need a subset of methods.
- *
- * @param implementation - Object with the mock method implementations
- * @returns The mock typed as the DOM element type
- */
-export function createDOMMock<T extends Element>(
-  implementation: Record<string, unknown>,
-): T {
-  // Single assertion is acceptable for test mocks
-  // The implementation provides the needed methods
   return implementation as T;
 }

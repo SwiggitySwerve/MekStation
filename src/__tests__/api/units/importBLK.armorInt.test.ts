@@ -38,7 +38,7 @@ import {
 } from '@/types/construction/UnitLocation';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
-import { parseImportResponse } from '../../helpers';
+import { parseImportResponse } from '../../helpers/apiTestHelpers';
 
 async function post(sourceText: string) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

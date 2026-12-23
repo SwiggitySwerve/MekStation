@@ -8,7 +8,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
-import { createMock } from '@/__tests__/helpers';
+import { createMock } from '@/__tests__/helpers/apiTestHelpers';
 import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import { getForceService, ForceService } from '@/services/forces/ForceService';
 import {

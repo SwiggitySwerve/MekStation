@@ -8,7 +8,7 @@ import { createMocks } from 'node-mocks-http';
 import handler from '@/pages/api/meta/unit_tech_bases';
 import { ALL_TECH_BASES, TechBase } from '@/types/enums/TechBase';
 
-import { parseApiResponse } from '../../helpers';
+import { parseApiResponse } from '../../helpers/apiTestHelpers';
 
 /**
  * Message response type

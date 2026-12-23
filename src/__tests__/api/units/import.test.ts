@@ -22,7 +22,7 @@ import {
   parseImportResponse,
   parseApiResponse,
   createMock,
-} from '../../helpers';
+} from '../../helpers/apiTestHelpers';
 
 // Mock dependencies
 jest.mock('@/services/persistence/SQLiteService');
