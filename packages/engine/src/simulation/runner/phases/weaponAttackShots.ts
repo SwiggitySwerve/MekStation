@@ -48,6 +48,7 @@ import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFire
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
+import { withShotsFired } from './weaponAttackShotsFired';
 
 /** One weapon's fire as declared; damage taken since does not change it. */
 export interface IDeclaredWeaponShot {
@@ -198,11 +199,14 @@ function hasLostSpotter(
   return true;
 }
 
+/** Resolves a declared shot and records in the log how often it fired. */
+export const resolveDeclaredWeaponShot = withShotsFired(resolveShotOnBoard);
+
 /**
  * Resolves a declared shot on the board as it now stands. The shooter may have
  * been destroyed since: weapon fire is simultaneous.
  */
-export function resolveDeclaredWeaponShot(
+function resolveShotOnBoard(
   state: IGameState,
   shot: IDeclaredWeaponShot,
 ): IGameState {

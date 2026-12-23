@@ -223,10 +223,12 @@ export function applyExplosion(
   };
 
   locationDamages.forEach((hit, index) => {
+    const kept = hit.armorDamage + hit.structureDamage;
     emit(GameEventType.DamageApplied, {
       unitId: targetId,
       location: hit.location,
       damage: hit.damage,
+      ...(kept === hit.damage ? {} : { phaseDamage: kept }),
       armorRemaining: hit.armorRemaining,
       structureRemaining: hit.structureRemaining,
       locationDestroyed: hit.destroyed,

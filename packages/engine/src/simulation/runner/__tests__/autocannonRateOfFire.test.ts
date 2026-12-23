@@ -7,6 +7,7 @@ import {
   type IAttackResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { applyEvent } from '@/utils/gameplay/gameState';
 
 import { toAIWeapon, type ICatalogWeaponStats } from '../UnitHydration';
 import {
@@ -66,6 +67,9 @@ function fire(options: {
     jammed: attacker.jammedWeapons?.includes(weapon.id) ?? false,
     roundsLeft: attacker.ammoState?.[bin.binId].remainingRounds,
     shotsHeated: attacker.weaponsFiredThisTurn?.length,
+    /** The shots the log's events give back when folded. */
+    shotsRebuilt: result.events.reduce(applyEvent, state).units['player-1']
+      .weaponsFiredThisTurn?.length,
   };
 }
 
@@ -156,6 +160,7 @@ describe('Rate of fire: one attack roll, then the cluster table (UltraWeaponHand
     expect(shot.resolved).toHaveLength(1);
     expect(shot.roundsLeft).toBe(18);
     expect(shot.shotsHeated).toBe(2);
+    expect(shot.shotsRebuilt).toBe(2);
     expect(heat).toBe(2 * (weaponLookup('uac-5') as ICatalogWeaponStats).heat);
   });
 
