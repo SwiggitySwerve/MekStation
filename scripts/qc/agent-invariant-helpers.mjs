@@ -183,14 +183,14 @@ function recordCallNode(node, line, out) {
   const expr = node.expression;
   if (expr.kind === ts.SyntaxKind.ImportKeyword) {
     const arg = node.arguments[0];
-    if (arg && ts.isStringLiteral(arg)) {
+    if (arg && ts.isStringLiteralLike(arg)) {
       out.dynamicImports.push({ specifier: arg.text, line });
     }
     return;
   }
   if (ts.isIdentifier(expr) && expr.text === 'require') {
     const arg = node.arguments[0];
-    if (arg && ts.isStringLiteral(arg)) {
+    if (arg && ts.isStringLiteralLike(arg)) {
       out.imports.push({
         specifier: arg.text,
         isTypeOnly: false,
@@ -214,23 +214,46 @@ function recordCallNode(node, line, out) {
   }
 }
 
+// `typeImports` holds the two forms that are not in `imports`: `import('x').T`
+// in a type position and `import x = require('x')`. The package boundary gate
+// reads them; the invariant rules read only `imports` and `dynamicImports`.
 export function collectAstSignals(relPath, content) {
+  // Nothing here reads parents or JSDoc; skipping both about halves the parse.
   const sourceFile = ts.createSourceFile(
     relPath,
     content,
-    ts.ScriptTarget.Latest,
-    true,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
+    false,
     scriptKindFor(relPath),
   );
   const out = {
     imports: [],
     dynamicImports: [],
+    typeImports: [],
     mathRandomLines: [],
     classNames: [],
     identifierCalls: [],
   };
 
+  function addTypeImport(node, literal) {
+    if (literal && ts.isStringLiteralLike(literal)) {
+      out.typeImports.push({
+        specifier: literal.text,
+        line: lineOfNode(sourceFile, node),
+      });
+    }
+  }
+
   function visit(node) {
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      addTypeImport(node, node.argument.literal);
+    } else if (ts.isExternalModuleReference(node)) {
+      addTypeImport(node, node.expression);
+    }
+
     if (
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier)
