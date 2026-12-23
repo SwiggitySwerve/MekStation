@@ -44,6 +44,8 @@ scripts/**
 !scripts/equipment-catalog/**
 !scripts/miniatures/
 !scripts/miniatures/**
+!scripts/unit-conversion/
+!scripts/unit-conversion/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
