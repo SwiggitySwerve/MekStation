@@ -66,10 +66,25 @@ export interface IReactiveAMSMountCandidate
   extends ILiveWeaponCandidate, IWeaponMountArcProfile {
   readonly amsMultiUse?: boolean;
   readonly ammoWeaponType?: string;
+  readonly heat?: number;
 }
 
 export function isAMSMount(weaponId: string, weaponName: string): boolean {
   return isAMS(weaponTypeText(weaponId, weaponName));
+}
+
+/**
+ * Why an anti-missile system may not be declared as a weapon. It stays in its
+ * On mode, which is not valid to fire (Entity.java:5363); "Use as Weapon" needs
+ * the manual-AMS option, off by default (GameOptions.java:197).
+ */
+export function amsAsWeaponBlockedReason(
+  weaponId: string,
+  weaponName: string,
+): string | undefined {
+  return isAMSMount(weaponId, weaponName)
+    ? `${weaponName} fires by itself at incoming missiles`
+    : undefined;
 }
 
 /**

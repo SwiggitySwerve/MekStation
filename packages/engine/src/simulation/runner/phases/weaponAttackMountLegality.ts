@@ -28,6 +28,7 @@ import {
   type WeaponFireMode,
 } from '@/types/gameplay';
 import { groundToAirIndirectWeaponBlockedReason } from '@/utils/gameplay/aerospace/groundToAir';
+import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
 import {
   canWeaponFireIndirectly,
   findAlreadyDeclaredWeaponIdsForTurn,
@@ -166,6 +167,10 @@ export function evaluateRunnerMountPreShotLegality(options: {
       details: `Weapon '${weaponId}' has already been declared this turn`,
     };
   }
+
+  const amsReason = amsAsWeaponBlockedReason(baseWeapon.id, baseWeapon.name);
+  if (amsReason)
+    return { legal: false, reason: 'InvalidTarget', details: amsReason };
 
   const liveWeaponLegality = getLiveWeaponLegality(
     baseWeapon,

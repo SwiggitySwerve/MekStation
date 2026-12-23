@@ -36,6 +36,12 @@ import {
 import { weaponTypeText } from '../weaponTypeText';
 import { damageAtRange } from './rangeDamage';
 
+/** The mount facts a cluster profile reads. */
+type ClusterWeaponFields = Pick<
+  IWeapon,
+  'id' | 'name' | 'damage' | 'hasApollo'
+>;
+
 /**
  * 2d6 probability mass (rolls 2..12). Hard-coded as the canonical
  * BattleTech distribution: P(2) = 1/36, P(3) = 2/36, ... P(7) = 6/36,
@@ -150,7 +156,7 @@ export const clusterHitsVariance: Readonly<Record<number, number>> =
  * id list), then to common name patterns, then to `null` for plain
  * single-shot weapons.
  */
-function resolveClusterSize(weapon: IWeapon): number | null {
+function resolveClusterSize(weapon: ClusterWeaponFields): number | null {
   const catalogHit = getClusterSizeForWeapon(weapon.id);
   if (catalogHit !== undefined) return catalogHit;
 
@@ -177,7 +183,7 @@ function resolveClusterSize(weapon: IWeapon): number | null {
  * autocannons are not listed: a player fires them one shot at a time.
  */
 function clusterProfile(
-  weapon: IWeapon,
+  weapon: ClusterWeaponFields,
   range?: number,
 ): {
   rackSize: number;
@@ -217,7 +223,7 @@ function clusterProfile(
  * `expectedDamage = P(hit) × totalDamage` (the hydrated total already
  * is rackSize × damagePerMissile).
  */
-function isStreak(weapon: IWeapon): boolean {
+function isStreak(weapon: ClusterWeaponFields): boolean {
   return isStreakLauncher(weapon.id, weapon.name);
 }
 
@@ -400,7 +406,7 @@ export interface IClusterHitStats {
 }
 
 export function clusterHitStats(
-  weapon: IWeapon,
+  weapon: ClusterWeaponFields,
   range?: number,
 ): IClusterHitStats {
   const { rackSize = null, modifier = 0 } = clusterProfile(weapon, range) ?? {};

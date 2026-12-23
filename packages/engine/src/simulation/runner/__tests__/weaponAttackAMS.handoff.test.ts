@@ -569,6 +569,49 @@ describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
     });
   });
 
+  describe('which volley the system takes', () => {
+    it.each([
+      ['the heavier of two hits', [6, 6, 6, 6], 'lrm-20-1'],
+      ['the lighter one when the heavier misses', [6, 6, 1, 1], 'lrm-10-1'],
+    ])('engages %s', (_, attackDice, engaged) => {
+      const weapons = [
+        createLRM10('lrm-10-1'),
+        { ...createLRM10('lrm-20-1'), name: 'LRM 20', damage: 20 },
+      ];
+      const amsBin = makeAmmoBin({
+        binId: 'ams-bin',
+        weaponType: 'ams',
+        location: 'center_torso',
+        remainingRounds: 5,
+      });
+      const { events } = runPhaseWithResult({
+        ...buildScenario({
+          attackerWeapons: weapons,
+          attackerPosition: { q: 0, r: -7 },
+          // A target number of 4: the two dice of a 2 miss.
+          attackerStateOverride: { gunnery: 4 },
+          targetPosition: { q: 0, r: 0 },
+          targetStateOverride: {
+            facing: Facing.North,
+            ammoState: { [amsBin.binId]: amsBin },
+          },
+          targetWeapons: [createAMS('ams-0')],
+        }),
+        botPlayer: new ScriptedMultiWeaponAttackAI(weapons.map((w) => w.id)),
+        random: new SequenceRandom([...attackDice, 3, 4, 3, 4, 3, 4, 3, 4]),
+      });
+
+      expect(
+        events
+          .filter((event) => event.type === GameEventType.AMSInterception)
+          .map(
+            (event) =>
+              (event.payload as IAMSInterceptionPayload).incomingWeaponId,
+          ),
+      ).toEqual([engaged]);
+    });
+  });
+
   describe('Runner per-phase shot cap handoffs (PLAYTEST_3 and amsMultiUse)', () => {
     it('enforces PLAYTEST_3 2-shot cap across 3 incoming LRMs and stops on the 3rd salvo', () => {
       const lrms = [
@@ -598,8 +641,10 @@ describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
       const result = runPhaseWithResult({
         ...scenario,
         botPlayer: new ScriptedMultiWeaponAttackAI(lrms.map((w) => w.id)),
+        // The three attack rolls come first, so the system can choose among
+        // the hits; then each volley's cluster and location dice.
         random: new SequenceRandom([
-          6, 6, 3, 4, 3, 4, 6, 6, 3, 4, 3, 4, 6, 6, 3, 4, 3, 4,
+          6, 6, 6, 6, 6, 6, 3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 4,
         ]),
         optionalRules: ['PLAYTEST_3'],
       });

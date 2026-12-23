@@ -33,6 +33,7 @@ import {
   emitLocationDamageEvents,
   emitPilotAndDestructionEvents,
 } from './gameSessionAttackResolution.damageEvents';
+import { resolveDesignatorHit } from './gameSessionAttackResolution.designators';
 import {
   buildAttackResolvedEdgePayload,
   resolveBattleMechHitLocation,
@@ -190,14 +191,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     session: currentSession,
     prepared: {
       weaponData: resolvedWeaponData,
-      damageGroups: rackSize
-        ? projectileDamageGroups({
-            weaponId: input.weaponId,
-            weaponName: input.weaponName,
-            perProjectile: weaponDamage / rackSize,
-            landedDamage: damage,
-          })
-        : [damage],
+      damageGroups: selectedAMSResult?.missileDestroyed
+        ? []
+        : rackSize
+          ? projectileDamageGroups({
+              weaponId: input.weaponId,
+              weaponName: input.weaponName,
+              perProjectile: weaponDamage / rackSize,
+              landedDamage: damage,
+            })
+          : [damage],
       isClusterRack: rackSize !== undefined,
       isIndirectFire,
     },
@@ -213,6 +216,27 @@ export function applyWeaponHit(
   prepared: IPreparedWeaponHit,
 ): IGameSession {
   const { damageGroups } = prepared;
+  // AMS shot down the only missile: no location, damage or marker.
+  if (damageGroups.length === 0)
+    return appendEvent(
+      input.session,
+      createAttackResolvedEvent(
+        input.session.id,
+        input.session.events.length,
+        input.turn,
+        input.attackerId,
+        input.targetId,
+        input.weaponId,
+        input.attackRollTotal,
+        input.weaponToHitNumber,
+        false,
+        undefined,
+        0,
+        input.weaponData.heat,
+        input.arcString,
+        input.ammoBinIdForResolved,
+      ),
+    );
   if (damageGroups.length < 2) return applyHitGroup(input, prepared);
   let board = input.session;
   for (const [index, damage] of damageGroups.entries()) {
@@ -269,6 +293,8 @@ function applyHitGroup(
         : undefined) ??
       (() => input.diceRoller().dice[0] ?? 1),
   });
+  const designated = resolveDesignatorHit(input, nativeEvents ?? undefined);
+  if (designated) return designated;
   if (nativeEvents) return nativeEvents.reduce(appendEvent, currentSession);
 
   const { hitLocationResult, absorbedByPartialCover } =

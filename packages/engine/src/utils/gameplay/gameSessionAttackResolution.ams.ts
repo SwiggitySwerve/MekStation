@@ -1,6 +1,9 @@
 import {
+  GameEventType,
   GamePhase,
+  IAMSInterceptionPayload,
   IAttackDeclaredPayload,
+  IGameEvent,
   IGameSession,
   ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
@@ -12,29 +15,47 @@ import {
   checkReactiveAMSDefenderEligibility,
   checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
+  getEligibleReactiveAMSMounts,
   hasAlreadyInterceptedIncomingAttack,
   hasAMSAmmoAvailable,
   hasAMSRemainingShotBudget,
   isAMSMount,
+  resolveAMSAmmoWeaponType,
   usableAMSAmmoState,
+  type IReactiveAMSMountCandidate,
 } from './amsEligibility';
+import {
+  assignAMSToMissileHits,
+  isAMSInterceptable,
+  isSingleMissileWeapon,
+  type IIncomingMissileHit,
+} from './amsEligibilityAssignment';
+import {
+  getDeclaredAttackLifecycle,
+  isExplicitIndirectWeapon,
+} from './attackResolutionLifecycle';
 import {
   clusterRackSize,
   damageForProjectiles,
-  isMissileClusterWeapon,
   isStreakLauncher,
   rollClusterParts,
   countClusterHits,
   missileRackSize,
 } from './clusterWeapons';
-import { type DiceRoller } from './diceTypes';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import {
   createAmmoConsumedEvent,
   createAMSInterceptionEvent,
 } from './gameEvents';
+import { markedToHitNumber } from './gameSessionAttackResolution.designators';
+import { buildWeaponAttackDataMap } from './gameSessionAttackResolutionHelpers';
+import { invalidateSameHexAttack } from './gameSessionAttackResolutionValidation';
 import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
+import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { sessionCombatState } from './unitRosterTypes';
+import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
@@ -127,6 +148,148 @@ function canSelectedAMSIntercept(input: {
   return { eligible: true, usableAmmo };
 }
 
+/** A declaration as it resolves once anti-missile systems have chosen. */
+export interface IPhaseAMSDeclaration {
+  /** The declaration, naming the systems that engage its weapons. */
+  readonly event: IGameEvent;
+  /** Attack rolls already made to choose them; resolution uses these. */
+  readonly attackRolls: ReadonlyMap<string, ReturnType<DiceRoller>>;
+}
+
+/**
+ * Rolls, in declaration order, the attack of every missile weapon aimed at a
+ * unit with a ready anti-missile system, then lets those systems choose among
+ * the hits. A declaration that already names its systems keeps them. The log
+ * keeps each declaration as made; the interception events record the choice.
+ */
+export function assignPhaseAMS(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  weaponRosters?: ReadonlyMap<string, readonly IReactiveAMSMountCandidate[]>,
+): ReadonlyMap<string, IPhaseAMSDeclaration> {
+  const { turn } = session.currentState;
+  const { units } = sessionCombatState(session);
+  const optionalRules = session.config.optionalRules;
+  const rolled: {
+    event: IGameEvent;
+    attackRolls: Map<string, ReturnType<DiceRoller>>;
+  }[] = [];
+  const hits: IIncomingMissileHit[] = [];
+
+  for (const event of session.events) {
+    if (event.type !== GameEventType.AttackDeclared || event.turn !== turn)
+      continue;
+    const payload = event.payload as IAttackDeclaredPayload;
+    const { attackerId, targetId } = payload;
+    const attacker = units[attackerId];
+    const target = units[targetId];
+    if (payload.selectedAMSWeaponIds || !attacker || !target) continue;
+    const ready = getEligibleReactiveAMSMounts({
+      mounts: weaponRosters?.get(targetId),
+      targetState: target,
+      optionalRules,
+      events: session.events,
+      turn,
+    });
+    if (ready.length === 0) continue;
+    const lifecycle = getDeclaredAttackLifecycle(session.events, event);
+    if (!lifecycle || lifecycle.wholeAttackRejected) continue;
+    const weaponData = buildWeaponAttackDataMap(payload.weaponAttacks);
+    // Neither of these rolls any attack.
+    if (
+      nativeDamageTargetBlockedReason(target) ||
+      invalidateSameHexAttack(session, attackerId, targetId, [], undefined)
+    )
+      continue;
+    const attackRolls = new Map<string, ReturnType<DiceRoller>>();
+    for (const { weaponId, status } of lifecycle.slots) {
+      const weapon = weaponData.get(weaponId);
+      if (
+        status !== 'pending' ||
+        !weapon ||
+        !isAMSInterceptable(weaponId, weapon.weaponName)
+      )
+        continue;
+      const roll = diceRoller();
+      attackRolls.set(weaponId, roll);
+      const marked = markedToHitNumber(
+        session,
+        event,
+        weaponId,
+        isExplicitIndirectWeapon(payload, weapon, weaponId),
+      );
+      if (roll.total < (marked ?? weapon.toHitNumber ?? payload.toHitNumber))
+        continue;
+      hits.push({
+        key: `${event.id}|${weaponId}`,
+        targetId,
+        weaponId,
+        weaponName: weapon.weaponName,
+        damage: weapon.damage,
+        range: weaponAttackGeometry(attacker, target).distance,
+        arc: calculateFiringArc(
+          attacker.position,
+          target.position,
+          target.facing,
+        ),
+      });
+    }
+    if (attackRolls.size > 0) rolled.push({ event, attackRolls });
+  }
+
+  const assigned = assignAMSToMissileHits({
+    hits,
+    defender: (id) => ({ state: units[id], mounts: weaponRosters?.get(id) }),
+    optionalRules,
+    events: session.events,
+    turn,
+  });
+
+  return new Map(
+    rolled.map(({ event, attackRolls }) => {
+      const payload = event.payload as IAttackDeclaredPayload;
+      const target = units[payload.targetId];
+      const mounts: Record<string, ISelectedAMSWeaponMountData> = {};
+      for (const weaponId of Array.from(attackRolls.keys())) {
+        const mount = assigned.get(`${event.id}|${weaponId}`);
+        if (!mount) continue;
+        const id = mount.weaponId ?? mount.id ?? '';
+        const name = mount.weaponName ?? mount.name ?? '';
+        mounts[weaponId] = {
+          weaponId: id,
+          weaponName: name,
+          heat: mount.heat ?? 0,
+          ammoWeaponType:
+            mount.ammoWeaponType ??
+            resolveAMSAmmoWeaponType(
+              id,
+              name,
+              usableAMSAmmoState(target.ammoState, target),
+            ),
+          mountingArc: mount.mountingArc,
+          mountingArcs: mount.mountingArcs,
+          amsMultiUse: mount.amsMultiUse,
+        };
+      }
+      const ids = Object.fromEntries(
+        Object.entries(mounts).map(([key, mount]) => [key, mount.weaponId]),
+      );
+      const resolving =
+        Object.keys(mounts).length === 0
+          ? event
+          : {
+              ...event,
+              payload: {
+                ...payload,
+                selectedAMSWeaponIds: ids,
+                selectedAMSWeaponMounts: mounts,
+              },
+            };
+      return [event.id, { event: resolving, attackRolls }] as const;
+    }),
+  );
+}
+
 function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
   return [...roll.dice];
 }
@@ -143,7 +306,14 @@ export function resolveSelectedAMSCluster(input: {
   readonly incomingArc: ReturnType<typeof calculateFiringArc>;
   readonly targetRoster?: readonly ILiveWeaponCandidate[];
   readonly diceRoller: DiceRoller;
-}): { readonly session: IGameSession; readonly damage: number } | undefined {
+}):
+  | {
+      readonly session: IGameSession;
+      readonly damage: number;
+      /** The only missile or pod was shot down. */
+      readonly missileDestroyed: boolean;
+    }
+  | undefined {
   const selectedAMSWeaponId =
     input.payload.selectedAMSWeaponIds?.[input.weaponId];
   const selectedMount = input.payload.selectedAMSWeaponMounts?.[input.weaponId];
@@ -156,10 +326,7 @@ export function resolveSelectedAMSCluster(input: {
   }
 
   const targetState = input.session.currentState.units[input.targetId];
-  if (
-    !targetState ||
-    !isMissileClusterWeapon(input.weaponId, input.weaponName)
-  ) {
+  if (!targetState || !isAMSInterceptable(input.weaponId, input.weaponName)) {
     return undefined;
   }
 
@@ -177,33 +344,72 @@ export function resolveSelectedAMSCluster(input: {
     return undefined;
   }
 
-  const rackSize = missileRackSize(input.weaponId, input.weaponName);
-  if (rackSize === undefined) return undefined;
+  let rackSize = 1;
+  let shot: Pick<
+    IAMSInterceptionPayload,
+    | 'resolution'
+    | 'incomingProjectiles'
+    | 'projectilesRemaining'
+    | 'roll'
+    | 'clusterRoll'
+    | 'clusterModifier'
+    | 'modifiedClusterRoll'
+  >;
+  if (isSingleMissileWeapon(input.weaponId, input.weaponName)) {
+    const roll = d6RollerFromDice(input.diceRoller)();
+    // Destroyed on 1-3 (ThunderBoltWeaponHandler.java:190-206,
+    // NarcHandler.java:107-127, TWRulesEquipment.checkAMSSingleMissile).
+    shot = {
+      resolution: 'single-missile',
+      incomingProjectiles: 1,
+      projectilesRemaining: roll <= 3 ? 0 : 1,
+      roll: [roll],
+    };
+  } else {
+    const rack = missileRackSize(input.weaponId, input.weaponName);
+    if (rack === undefined) return undefined;
+    rackSize = rack;
 
-  const streakClusterRoll = isStreakLauncher(input.weaponId, input.weaponName);
-  const clusterDice: number[] = [];
-  const parts = rollClusterParts(rackSize, () => {
-    const dice = streakClusterRoll ? [11] : diceRollToArray(input.diceRoller());
-    clusterDice.push(...dice);
-    return dice.reduce((sum, die) => sum + die, 0);
-  });
-  const clusterRoll = parts[0].roll;
-  const guidance = streakClusterRoll
-    ? 0
-    : (input.clusterModifier ??
-      missileHitModifier(weaponTypeText(input.weaponId, input.weaponName), {}));
-  const incomingProjectiles = streakClusterRoll
-    ? rackSize
-    : countClusterHits(parts, guidance);
-  const clusterModifier = -4;
-  const modifiedClusterRoll = Math.max(
-    2,
-    clusterRoll + guidance + clusterModifier,
-  );
-  const projectilesRemaining = countClusterHits(
-    parts,
-    guidance + clusterModifier,
-  );
+    // A Streak with AMS rolls no dice: it counts as an 11, less 4
+    // (StreakHandler.java:114-128).
+    const streakClusterRoll = isStreakLauncher(
+      input.weaponId,
+      input.weaponName,
+    );
+    const clusterDice: number[] = [];
+    const parts = rollClusterParts(rackSize, () => {
+      const dice = streakClusterRoll
+        ? [11]
+        : diceRollToArray(input.diceRoller());
+      clusterDice.push(...dice);
+      return dice.reduce((sum, die) => sum + die, 0);
+    });
+    const clusterRoll = parts[0].roll;
+    const guidance = streakClusterRoll
+      ? 0
+      : (input.clusterModifier ??
+        missileHitModifier(
+          weaponTypeText(input.weaponId, input.weaponName),
+          {},
+        ));
+    // MissileWeaponHandler.java:492-656: -4 on the cluster roll.
+    const clusterModifier = -4;
+    shot = {
+      resolution: 'cluster-table',
+      incomingProjectiles: streakClusterRoll
+        ? rackSize
+        : countClusterHits(parts, guidance),
+      projectilesRemaining: countClusterHits(parts, guidance + clusterModifier),
+      roll: clusterDice,
+      clusterRoll,
+      clusterModifier,
+      modifiedClusterRoll: Math.max(
+        2,
+        clusterRoll + guidance + clusterModifier,
+      ),
+    };
+  }
+  const { projectilesRemaining } = shot;
   const ammoConsumed = isEnergyWeapon(selectedMount.weaponName) ? 0 : 1;
   let currentSession = input.session;
   let ammoBinId: string | undefined;
@@ -248,18 +454,14 @@ export function resolveSelectedAMSCluster(input: {
         attackerId: input.attackerId,
         incomingWeaponId: input.weaponId,
         amsWeaponId: selectedMount.weaponId,
-        resolution: 'cluster-table',
-        incomingProjectiles,
+        ...shot,
         projectilesIntercepted: Math.max(
           0,
-          incomingProjectiles - projectilesRemaining,
+          shot.incomingProjectiles - projectilesRemaining,
         ),
-        projectilesRemaining,
         ammoConsumed,
-        roll: clusterDice,
-        clusterRoll,
-        clusterModifier,
-        modifiedClusterRoll,
+        // Charged to the defender in the heat phase.
+        heat: selectedMount.heat,
         ...(ammoBinId !== undefined ? { ammoBinId } : {}),
         ...(ammoRemaining !== undefined ? { ammoRemaining } : {}),
       },
@@ -269,6 +471,8 @@ export function resolveSelectedAMSCluster(input: {
   return {
     session: currentSession,
     damage: damageForProjectiles(input.damage, rackSize, projectilesRemaining),
+    missileDestroyed:
+      shot.resolution === 'single-missile' && projectilesRemaining === 0,
   };
 }
 

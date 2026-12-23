@@ -27,6 +27,11 @@ import {
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
 } from './gameEvents';
+import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
+import {
+  isTagShot,
+  markedToHitNumber,
+} from './gameSessionAttackResolution.designators';
 import {
   applyWeaponHit,
   prepareWeaponHit,
@@ -83,6 +88,8 @@ function processDeclaration(
   weaponRosters?: WeaponRostersByUnit,
   grid?: IHexGrid,
   volley?: CommitShot[],
+  attackRolls?: ReadonlyMap<string, ReturnType<DiceRoller>>,
+  tagsOnly?: boolean,
 ): IGameSession {
   if (attackEvent.type !== GameEventType.AttackDeclared) {
     return session;
@@ -96,17 +103,18 @@ function processDeclaration(
     return session;
   }
 
-  const pendingSlots = declarationLifecycle.slots.filter(
-    (slot) => slot.status === 'pending',
-  );
+  const payload = attackEvent.payload as IAttackDeclaredPayload;
+  const { attackerId, targetId, weaponAttacks, toHitNumber } = payload;
+  const weaponDataMap = buildWeaponAttackDataMap(weaponAttacks);
+  const tags = (slot: { readonly weaponId: string }) =>
+    isTagShot(slot.weaponId, weaponDataMap.get(slot.weaponId)?.weaponName);
+  // TAG first: see gameSessionAttackResolution.designators.ts.
+  const pendingSlots = declarationLifecycle.slots
+    .filter((slot) => slot.status === 'pending' && (!tagsOnly || tags(slot)))
+    .sort((a, b) => Number(tags(b)) - Number(tags(a)));
   if (pendingSlots.length === 0) {
     return session;
   }
-
-  const payload = attackEvent.payload as IAttackDeclaredPayload;
-  const { attackerId, targetId, weaponAttacks, toHitNumber } = payload;
-
-  const weaponDataMap = buildWeaponAttackDataMap(weaponAttacks);
 
   let currentSession = session;
 
@@ -150,6 +158,12 @@ function processDeclaration(
       continue;
     }
     const weaponName = weaponData.weaponName;
+    const marked = markedToHitNumber(
+      currentSession,
+      attackEvent,
+      weaponId,
+      isExplicitIndirectWeapon(payload, weaponData, weaponId),
+    );
 
     let ammoBinIdForResolved: string | null = null;
     let spendRound: (() => void) | undefined;
@@ -215,8 +229,8 @@ function processDeclaration(
     const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
     if (firesOnMiss) spendRound?.();
 
-    const weaponToHitNumber = weaponData.toHitNumber ?? toHitNumber;
-    const attackRoll = diceRoller();
+    const weaponToHitNumber = marked ?? weaponData.toHitNumber ?? toHitNumber;
+    const attackRoll = attackRolls?.get(weaponId) ?? diceRoller();
     let hit = attackRoll.total >= weaponToHitNumber;
 
     // Spotter-liveness mid-resolution re-check bound to this specific
@@ -292,7 +306,8 @@ function processDeclaration(
         criticalD6Roller,
       };
       const input = { ...shot, session: currentSession };
-      if (volley) {
+      // A mark does no damage, so it need not wait for the volley's impacts.
+      if (volley && !isTagShot(weaponId, weaponName)) {
         // Reserve the shot, its spotter and interception from the undamaged
         // board. Only the target's damage ledger advances between impacts.
         const { session: reserved, prepared } = prepareWeaponHit(input);
@@ -358,18 +373,26 @@ export function resolveAllAttacks(
     return session;
   const volley: CommitShot[] | undefined = live ? [] : undefined;
   let currentSession = session;
-  for (const event of session.events) {
-    if (event.type !== GameEventType.AttackDeclared) continue;
-    if (event.turn !== session.currentState.turn) continue;
-    currentSession = processDeclaration(
-      currentSession,
-      event,
-      diceRoller,
-      undefined,
-      weaponRosters,
-      grid,
-      volley,
-    );
+  for (const tagsOnly of [true, false]) {
+    // Systems choose once TAG has marked: a mark changes which attacks hit.
+    const engaged = tagsOnly
+      ? undefined
+      : assignPhaseAMS(currentSession, diceRoller, weaponRosters);
+    for (const event of session.events) {
+      if (event.type !== GameEventType.AttackDeclared) continue;
+      if (event.turn !== session.currentState.turn) continue;
+      currentSession = processDeclaration(
+        currentSession,
+        engaged?.get(event.id)?.event ?? event,
+        diceRoller,
+        undefined,
+        weaponRosters,
+        grid,
+        volley,
+        engaged?.get(event.id)?.attackRolls,
+        tagsOnly,
+      );
+    }
   }
   return volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
