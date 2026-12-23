@@ -44,11 +44,52 @@ jest.setTimeout(30000);
 import { installUnownedAppendGuard } from './src/__tests__/helpers/unownedAppendGuard';
 installUnownedAppendGuard();
 
+// The first empty database of a test file runs every migration; the file's other
+// empty databases start as copies of it (migratedDatabases.ts).
+import { installMigratedDatabases } from './src/__tests__/helpers/migratedDatabases';
+installMigratedDatabases();
+
 // Deep-freeze every folded game state (gameState/foldRevision.ts): appendEvent
 // applies each new event onto the held fold, so an in-place edit would ride
 // along instead of being refolded away. Frozen, it throws at the edit site.
 // Jest only; dev and production builds never set it.
 globalThis.__MEKSTATION_FREEZE_FOLDED_STATE__ = true;
+
+// Test databases skip fsync. SQLite's own locking, WAL and rollback are unchanged;
+// `synchronous` only decides whether a commit survives the machine losing power,
+// which no test does. A file that is not a readable database still reports its
+// error from the caller's first statement, as without this wrapper.
+jest.mock('better-sqlite3', () => {
+  const Actual = jest.requireActual('better-sqlite3');
+  return new Proxy(Actual, {
+    construct(target, args, newTarget) {
+      const db = Reflect.construct(target, args, newTarget);
+      try {
+        db.pragma('synchronous = OFF');
+      } catch {
+        // the caller's own first statement reports it
+      }
+      return db;
+    },
+  });
+});
+
+// React's development build captures an Error for every element it creates (the
+// owner stacks behind captureOwnerStack), about a quarter of a board test's time.
+// React stops capturing by itself after 10,000 elements a second; report that
+// limit as reached from the start. Component stacks in warnings are unaffected.
+jest.mock('react', () => {
+  const React = jest.requireActual('react');
+  const internals =
+    React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  if (internals && 'recentlyCreatedOwnerStacks' in internals) {
+    Object.defineProperty(internals, 'recentlyCreatedOwnerStacks', {
+      get: () => Infinity,
+      set: () => {},
+    });
+  }
+  return React;
+});
 
 // Mock Next.js modules that might not be available in test environment
 jest.mock('next/router', () => ({

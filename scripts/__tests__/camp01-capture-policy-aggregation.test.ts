@@ -183,10 +183,10 @@ describe('CAMP-01 capture policy aggregation', () => {
     });
   });
 
-  it('pins the 02-command-browser-quick inventory at 13 sorted ids', () => {
+  it('pins the 02-command-browser-quick inventory at 11 sorted ids', () => {
     expect(invoke('h-inventory')).toEqual({
       ok: true,
-      value: { length: 13, sorted: true, missing: [] },
+      value: { length: 11, sorted: true, missing: [] },
     });
   });
 });

@@ -272,7 +272,8 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
       {
         walkMP: 6,
         runMP: 9,
-        movementHeatProfile: 'mek',
+        movementHeatProfile: 'none',
+        movementMode: 'tracked',
         jumpMP: 0,
         unitHeight: 0,
         unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },

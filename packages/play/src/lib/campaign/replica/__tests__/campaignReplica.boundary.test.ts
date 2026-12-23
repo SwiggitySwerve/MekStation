@@ -91,8 +91,7 @@ describe('campaign replica import boundary', () => {
     const store = fs.readFileSync(
       path.join(
         process.cwd(),
-        locate(process.cwd(), REPLICA_DIR),
-        'SQLiteCampaignReplicaStore.ts',
+        locate(process.cwd(), `${REPLICA_DIR}/SQLiteCampaignReplicaStore.ts`),
       ),
       'utf8',
     );

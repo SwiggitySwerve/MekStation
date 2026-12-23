@@ -143,15 +143,25 @@ describe('add-damage-feedback-ui — smoke test', () => {
         unitId: 'mad',
         location: 'center_torso',
         slotIndex: 3,
-        componentType: 'engine',
-        componentName: 'Fusion Engine',
-        effect: 'engine_hit',
+        componentType: 'heat_sink',
+        componentName: 'Double Heat Sink',
+        effect: 'heat_sink_destroyed',
         destroyed: true,
       };
       const entry = formatCriticalEntry(payload, () => 'Marauder');
       expect(entry).toContain('⚠');
-      expect(entry).toContain('Fusion Engine');
-      expect(entry).toContain('destroyed');
+      expect(entry).toContain('Double Heat Sink destroyed');
+      // One lost slot leaves the engine running.
+      expect(
+        formatCriticalEntry(
+          {
+            ...payload,
+            componentType: 'engine',
+            componentName: 'Fusion Engine',
+          },
+          () => 'Marauder',
+        ),
+      ).toContain('Fusion Engine hit');
     });
   });
 

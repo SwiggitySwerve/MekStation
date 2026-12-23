@@ -42,6 +42,17 @@ function makeBattleArmorStore() {
 }
 
 describe('BattleArmorPreviewTab — non-mech crash regression gate', () => {
+  // These tests only mount; a drawing still running after the last one would
+  // ask Jest for modules once the test environment is gone.
+  beforeEach(() => {
+    jest
+      .spyOn(getRecordSheetService(), 'renderPreview')
+      .mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('mounts inside the battle armor store context without throwing', () => {
     const store = makeBattleArmorStore();
     expect(() =>

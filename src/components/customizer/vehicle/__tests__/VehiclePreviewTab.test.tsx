@@ -195,6 +195,12 @@ describe('useVehicleRecordSheetUnit', () => {
 });
 
 describe('VehiclePreviewTab — non-mech crash regression gate', () => {
+  // jsdom cannot draw the sheet, and that failure would arrive after the test.
+  beforeEach(() => {
+    jest.spyOn(getRecordSheetService(), 'renderPreview').mockResolvedValue();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it('mounts inside the vehicle store context without throwing', () => {
     const store = makeVehicleStore();
     expect(() =>

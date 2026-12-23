@@ -492,9 +492,9 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     }
   });
 
-  it('maps every prebuilt bundle source to the src/ copy inside the image', () => {
+  it('maps every prebuilt bundle source to its copy inside the image', () => {
     // An installed desktop app has no checkout: stack traces must name the
-    // image's own src/, not the directory hydration ran in.
+    // image's own source folders, not the directory hydration ran in.
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
 
@@ -513,7 +513,9 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       expect(sources.length).toBeGreaterThan(0);
       for (const source of sources) {
         const resolved = path.resolve(path.dirname(bundle), source);
-        expect(path.relative(imageDir, resolved)).toMatch(/^src[\\/]/);
+        expect(path.relative(imageDir, resolved)).toMatch(
+          /^(packages[\\/]\w+[\\/])?src[\\/]/,
+        );
         expect(fs.existsSync(resolved)).toBe(true);
       }
     }
@@ -545,7 +547,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       fs.readFileSync(
         path.join(
           root,
-          '.next/standalone/src/lib/server/customServerRuntime.ts',
+          '.next/standalone/packages/server/src/lib/server/customServerRuntime.ts',
         ),
         'utf8',
       ),
@@ -570,7 +572,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
 
     expect(result.status).toBe(1);
     expect(JSON.parse(result.stderr).error).toMatch(
-      /^esbuild warned while prebuilding src\/lib\/server\/customServerRuntime\.ts: /,
+      /^esbuild warned while prebuilding packages\/server\/src\/lib\/server\/customServerRuntime\.ts: /,
     );
     expect(
       fs.existsSync(path.join(root, '.next/standalone/server-runtime')),

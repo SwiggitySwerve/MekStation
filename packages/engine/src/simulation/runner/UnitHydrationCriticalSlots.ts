@@ -261,5 +261,5 @@ export function hydrateCriticalSlotManifestFromFullUnit(
 
   return Object.keys(customSlots).length > 0
     ? buildCriticalSlotManifest(customSlots, baseManifest)
-    : undefined;
+    : structuralBase;
 }
