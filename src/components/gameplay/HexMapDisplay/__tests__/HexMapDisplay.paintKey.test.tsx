@@ -136,6 +136,20 @@ describe('map key', () => {
     expect(screen.queryByText('Walk Reach')).toBeNull();
     expect(screen.getAllByRole('group', { name: 'Map Key' })).toHaveLength(1);
   });
+
+  it('starts folded in the movement panel that lies over the board', async () => {
+    mount({
+      movementRange: [walk],
+      mpLegend: { active: 'walk', jumpAvailable: true, walkMP: 5 },
+    });
+    if (screen.queryAllByTestId(/^firing-arc-fill-/).length === 0)
+      await toggleArcs();
+    await flush();
+    expect(screen.getByRole('button', { name: 'Map Key' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
 });
 
 describe('overlay strength', () => {

@@ -762,6 +762,22 @@ describe('hardpoints', () => {
         ]);
     });
 
+    it('names the weapons which suit a lens, each once', () => {
+      const named = (lensLengths: unknown) => errors({ ...seat, lensLengths });
+      expect(named({ 'la-front': ['laser.s2', 'pulse.s2'] })).toEqual([]);
+      const lists = [[], [''], [3], ['a', 'a'], 'laser.s2'];
+      for (const bad of [
+        {},
+        ['laser.s2'],
+        'la-front',
+        { '': ['laser.s2'] },
+        ...lists.map((styles) => ({ 'la-front': styles })),
+      ])
+        expect(named(bad)).toEqual([
+          'Hardpoint ct-front: lensLengths must name weapon styles per lens seat',
+        ]);
+    });
+
     it.each([
       ['podFace', { podFace: { width: 1.89, height: 1.89, front: 0.3 } }],
       [

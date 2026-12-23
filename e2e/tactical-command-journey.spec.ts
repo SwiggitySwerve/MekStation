@@ -958,7 +958,10 @@ test.describe('tactical command journey @game @command-screen', () => {
       const key = orders.getByTestId('mp-legend');
       await expect(key).toBeVisible();
       await expect(key).toHaveAttribute('data-legend-presentation', 'key');
-      await expect(key.getByRole('button')).toHaveCount(0);
+      // The key explains the bands; choosing a mode is not its job.
+      await expect(
+        key.getByRole('button', { name: /walk|run|jump/i }),
+      ).toHaveCount(0);
     });
     // With nothing drafted, Orders offers to hold position. The board keeps
     // no commit until a mode is chosen.

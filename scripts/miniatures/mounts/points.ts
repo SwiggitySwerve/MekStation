@@ -38,6 +38,7 @@ const FITTED = [
   'muzzle',
   'heelDepth',
   'coveredLengths',
+  'lensLengths',
   'weaponLayouts',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
@@ -145,6 +146,7 @@ function fittedAfterMove(
     muzzle,
     heelDepth: point.heelDepth,
     coveredLengths: point.coveredLengths,
+    lensLengths: point.lensLengths,
     weaponLayouts,
   };
 }

@@ -95,7 +95,6 @@ for (const level of LEVELS) {
       const { job, record, loadout } = loaded;
       // The mech's tonnage sets every gun's size.
       const sizing = { tonnage: job.body.tonnage };
-      // The torso launchers without a place take nothing from the optics.
       // This job holds two of the mech's variants, so compare those of one.
       const rows = await withRosters(
         recordRows(loaded.result.record).filter((r) => r.stockId === target),
@@ -253,8 +252,24 @@ itWithModels(
       fitVariantPodLasers(job.body, source, request, tables, high, low, gate);
     // The refusals below mean something only if the unchanged request fits.
     expect(fit(print, item)).toBeDefined();
-    // Where the plain build has no gap, the same gap is new and refuses.
-    expect(fit(print, item, levels, fittingGate())).toBeUndefined();
+    // Without one torso door a launcher has no seat. That gap is new and
+    // refuses, and fits once it is a gap of the plain build.
+    const doorless = (level: MountLevel) => {
+      const at = levels[level];
+      const hardpoints = at.table.hardpoints.map((s) =>
+        s.location === L.LEFT_TORSO && s.emptyCover?.retainDoor
+          ? { ...s, podFace: undefined, emptyCover: undefined }
+          : s,
+      );
+      return { ...at, table: { ...at.table, hardpoints } };
+    };
+    const planted = {
+      studio: doorless(MountLevel.Studio),
+      board: doorless(MountLevel.Board),
+    };
+    const gap = 'missing:mount:Left Torso:mml-5:1';
+    expect(fit(print, item, planted, fittingGate())).toBeUndefined();
+    expect(fit(print, item, planted, fittingGate([gap], [gap]))).toBeDefined();
     expect(
       fit({ ...print, asset: { ...print.asset, designId: undefined } }, item),
     ).toBeUndefined();
