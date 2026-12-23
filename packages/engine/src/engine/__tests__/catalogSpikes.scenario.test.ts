@@ -24,6 +24,8 @@ import { hasMoved } from './unitCircumstances';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 20 tons; spikes in both arms, both side torsos and the head. */
 const PORCUPINE = 'battlemechs/4-clan-invasion/standard/Porcupine PRC-1N';
+/** Reflective armor, which a blow would hurt twice as much. */
+const LEGIONNAIRE = 'battlemechs/5-civil-war/standard/Legionnaire LGN-2F';
 
 /** Damage recorded from `from` on, as `[unit, location, damage]`. */
 const damage = (events: readonly IGameEvent[]) =>
@@ -39,8 +41,8 @@ const broken = (events: readonly IGameEvent[]) =>
     .filter(({ componentName }) => componentName === 'Spikes')
     .map(({ unitId, location }) => [unitId, location]);
 
-function ready(): MeleeBattle {
-  const battle = closeQuarters(ATLAS, PORCUPINE);
+function ready(attacker = ATLAS): MeleeBattle {
+  const battle = closeQuarters(attacker, PORCUPINE);
   for (const id of ['target', 'attacker']) {
     hasMoved(battle.session, id, MovementType.Stationary, 0);
   }
@@ -48,9 +50,12 @@ function ready(): MeleeBattle {
   return battle;
 }
 
-/** The Atlas's right arm punches; `dice` follow the attack roll. */
-function punch(dice: readonly number[]): readonly IGameEvent[] {
-  const { session, load } = ready();
+/** The attacker's right arm punches; `dice` follow the attack roll. */
+function punch(
+  dice: readonly number[],
+  attacker = ATLAS,
+): readonly IGameEvent[] {
+  const { session, load } = ready(attacker);
   const from = session.getSession().events.length;
   session.applyPhysicalAttack('attacker', 'target', 'punch', 'rightArm');
   load([6, 6, ...dice].flatMap((die) => [die, 3]));
@@ -67,6 +72,20 @@ describe('spikes', () => {
       ['target', 'left_torso', 6],
     ]);
     expect(broken(events)).toEqual([['target', 'left_torso']]);
+  });
+
+  it('cost reflective armor their 2 points and no more', () => {
+    const armor =
+      ready(LEGIONNAIRE).session.getSession().currentState.units.attacker.armor
+        .right_arm;
+    const [spiked] = punch([2, 4, 4], LEGIONNAIRE)
+      .filter(({ type }) => type === GameEventType.DamageApplied)
+      .map(({ payload }) => payload as IDamageAppliedPayload);
+    expect(spiked).toMatchObject({
+      unitId: 'attacker',
+      location: 'right_arm',
+      armorRemaining: armor - 2,
+    });
   });
 
   it('hold on an 8', () => {

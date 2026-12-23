@@ -173,6 +173,8 @@ export function applySpikeRetaliation(
       sourceUnitId: unitId,
       hitLocation: hurt.location,
       damage: hurt.damage,
+      // No impact to the armor: a HitData without a kind (:16415-16445).
+      hitKind: null,
       d6Roller: options.d6Roller,
       optionalRules: options.optionalRules,
       manifestsByUnit,

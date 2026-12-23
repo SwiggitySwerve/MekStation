@@ -49,6 +49,8 @@ export interface IApplyPhysicalDamageOptions {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  /** What the armor takes the hit for; an impact when left out. */
+  hitKind?: 'physical' | null;
   /** Straight to the structure, past the armor. */
   internal?: boolean;
   criticalHitModifier?: number;
@@ -99,7 +101,12 @@ function resolvePhysicalDamageResult(
     options.hitLocation,
     options.damage,
     options.d6Roller,
-    { hitKind: 'physical' },
+    {
+      hitKind:
+        options.hitKind === undefined
+          ? 'physical'
+          : (options.hitKind ?? undefined),
+    },
   );
 }
 

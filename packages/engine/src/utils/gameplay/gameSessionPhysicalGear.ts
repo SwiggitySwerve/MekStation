@@ -75,6 +75,8 @@ export function appendSpikeRetaliation(
         hurt.location,
         hurt.damage,
         options.d6Roller,
+        // No impact to the armor: a HitData without a kind (:16415-16445).
+        null,
       ),
     });
   }
