@@ -18,6 +18,10 @@
 
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import type {
+  CampaignCondition,
+  CarriedCriticalHit,
+} from '@/types/gameplay/CampaignCondition';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -131,6 +135,13 @@ export interface IUnitCombatDelta {
   readonly destroyedLocations: readonly string[];
   /** Component IDs / names destroyed by criticals (engine, gyro, weapons, ...). */
   readonly destroyedComponents: readonly string[];
+  /**
+   * The condition the unit entered this battle with, copied from its recorded
+   * opening. Omitted when the opening recorded none: the unit started whole.
+   */
+  readonly openingCondition?: CampaignCondition;
+  /** Lasting critical hits taken in this battle, in order. Omitted when none. */
+  readonly criticalHits?: readonly CarriedCriticalHit[];
   /** Heat reading at session end (post heat phase). */
   readonly heatEnd: number;
   /** Ammo bin remaining-rounds, keyed by binId. */

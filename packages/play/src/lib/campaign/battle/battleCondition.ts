@@ -1,0 +1,131 @@
+/**
+ * The one owner of "campaign record to battle unit": the condition a roster
+ * unit starts its next battle in. Every campaign launch records it on the
+ * unit in the battle's opening, and `applyUnitDelta` turns the finished
+ * battle back into the record. See battleCondition.RULES.md.
+ */
+import type { IAdaptedUnit } from '@/engine/types';
+import type { IPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type { IGameUnit } from '@/types/gameplay';
+import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
+
+import { hasLeftoverWounds } from '@/lib/campaign/personnel/statusRules';
+import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
+import { GameSide } from '@/types/gameplay';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+
+import { unitMaxStateFromAdapted } from '../maxState/unitMaxStateResolver';
+
+/** What the record holds at each place the design has, never above its limit. */
+function pointsLeft(
+  maximum: Readonly<Record<string, number>>,
+  recorded: Readonly<Record<string, number>> | undefined,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(maximum).map(([place, max]) => {
+      const left = recorded?.[place];
+      return [
+        place,
+        typeof left === 'number' && Number.isFinite(left)
+          ? Math.min(max, Math.max(0, Math.ceil(left)))
+          : max,
+      ];
+    }),
+  );
+}
+
+export interface ICampaignUnitRecord {
+  /** Names the unit when it cannot deploy. */
+  readonly name: string;
+  readonly state: IUnitCombatState | null | undefined;
+  readonly pilotWounds: number;
+  /** Only where the campaign clock cools machines (Solo); otherwise zero. */
+  readonly heat?: number;
+}
+
+/**
+ * A unit with no record yet starts whole. Damaged parts from records older
+ * than `IDestroyedComponent.hits` stay on the repair list but name no slot,
+ * so they do not reach the battle. An encounter can be older than the battle
+ * that destroyed its unit or pilot, so both are refused here as well.
+ */
+export function battleCondition(
+  design: IAdaptedUnit,
+  { name, state, pilotWounds, heat = 0 }: ICampaignUnitRecord,
+): CampaignCondition {
+  const limits = unitMaxStateFromAdapted(state?.unitId ?? design.id, design);
+  if (state && deriveRosterReadiness(state, limits) === 'Destroyed')
+    throw new Error(`${name} is destroyed and cannot deploy.`);
+  if (pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD)
+    throw new Error(`The pilot of ${name} is dead and cannot deploy.`);
+  const structure = pointsLeft(
+    limits.maxStructurePerLocation,
+    state?.currentStructurePerLocation,
+  );
+  const [lost, ...alsoLost] = Object.keys(structure).filter(
+    (place) =>
+      state?.destroyedLocations.includes(place) ||
+      (structure[place] === 0 && limits.maxStructurePerLocation[place] > 0),
+  );
+  const [hit, ...otherHits] = (state?.destroyedComponents ?? [])
+    .flatMap((component) => component.hits ?? [])
+    .filter((taken) => Object.hasOwn(structure, taken.location));
+  return {
+    pilotWounds,
+    heat,
+    armor: pointsLeft(
+      limits.maxArmorPerLocation,
+      state?.currentArmorPerLocation,
+    ),
+    structure,
+    ammo: pointsLeft(limits.maxAmmoPerBin, state?.ammoRemaining),
+    ...(lost && { destroyedLocations: [lost, ...alsoLost] }),
+    ...(hit && { criticalHits: [hit, ...otherHits] }),
+  };
+}
+
+/** The wounds a roster pilot brings along. One back on duty has recovered. */
+export function pilotBattleWounds(
+  pilot:
+    | Pick<
+        ICampaignRosterEntry,
+        'status' | 'departureReason' | 'wounds' | 'recoveryTime' | 'injuries'
+      >
+    | undefined,
+): number {
+  return !pilot || hasLeftoverWounds(pilot) ? 0 : pilot.wounds;
+}
+
+/**
+ * The prepared battle units, each roster-linked player unit in its recorded
+ * condition. Opponents are made for one mission and the campaign keeps no
+ * record of them. Heat is not carried: machines cool between missions.
+ */
+export function withCampaignConditions(
+  prepared: Pick<
+    IPreparedBattleData,
+    'gameUnits' | 'playerAdapted' | 'unitManifest'
+  >,
+  unitCombatStates: Readonly<Record<string, IUnitCombatState>> | undefined,
+  pilots: readonly ICampaignRosterEntry[],
+): IGameUnit[] {
+  return prepared.gameUnits.map((unit) => {
+    const entry = prepared.unitManifest[unit.id];
+    if (unit.side !== GameSide.Player || !entry || !('rosterUnitId' in entry))
+      return unit;
+    const design = prepared.playerAdapted.find(({ id }) => id === unit.id);
+    if (!design) throw new Error(`No construction for unit '${unit.id}'`);
+    return {
+      ...unit,
+      campaignCondition: battleCondition(design, {
+        name: unit.name,
+        state: unitCombatStates?.[entry.rosterUnitId],
+        pilotWounds: pilotBattleWounds(
+          pilots.find(({ pilotId }) => pilotId === unit.pilotRef),
+        ),
+      }),
+    };
+  });
+}

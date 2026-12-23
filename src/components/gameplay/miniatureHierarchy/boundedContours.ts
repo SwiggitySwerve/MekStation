@@ -1,6 +1,6 @@
 /**
- * Preserve the topology of bounded gallery contours without filling source
- * openings or changing historical cut behavior.
+ * Repair the outline of a cut without filling source openings. Boxed cuts
+ * always use it. A plain plane uses it only when its own outline stays open.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from './frames';

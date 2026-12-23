@@ -75,7 +75,7 @@ export function completeLinkedEncounterForMatch(
  * even while the old tail still waits for the fold to move it aside; any
  * other stream is bounded the way restart recovery bounds it.
  */
-async function readEffectiveCommittedEvents(
+export async function readEffectiveCommittedEvents(
   store: IMatchStore,
   matchId: string,
 ): Promise<readonly IGameEvent[] | null> {

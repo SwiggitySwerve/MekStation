@@ -11,11 +11,13 @@ import type { NextRouter } from 'next/router';
 import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
 
+import type { IAdaptedUnit } from '@/engine/types';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
+import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
@@ -48,7 +50,12 @@ import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
-function sessionFrom(units: readonly IGameUnit[]): IGameSession {
+/** Like the real engine, gives each unit its construction before it opens. */
+function sessionFrom(
+  player: readonly IAdaptedUnit[],
+  opponent: readonly IAdaptedUnit[],
+  units: readonly IGameUnit[],
+): IGameSession {
   return createGameSession(
     {
       mapRadius: 7,
@@ -56,7 +63,7 @@ function sessionFrom(units: readonly IGameUnit[]): IGameSession {
       victoryConditions: ['elimination'],
       optionalRules: [],
     },
-    units,
+    gameUnitsWithAdaptedCombatSeeds(units, player, opponent),
     { id: 'revision-session', createdAt: '2026-12-12T00:00:00.000Z' },
   );
 }
@@ -64,16 +71,16 @@ function sessionFrom(units: readonly IGameUnit[]): IGameSession {
 jest.mock('@/engine/GameEngine', () => ({
   GameEngine: jest.fn().mockImplementation(() => ({
     runToCompletion: (
-      _player: unknown,
-      _opponent: unknown,
+      player: readonly IAdaptedUnit[],
+      opponent: readonly IAdaptedUnit[],
       units: readonly IGameUnit[],
-    ) => sessionFrom(units),
+    ) => sessionFrom(player, opponent, units),
     createInteractiveSession: (
-      _player: unknown,
-      _opponent: unknown,
+      player: readonly IAdaptedUnit[],
+      opponent: readonly IAdaptedUnit[],
       units: readonly IGameUnit[],
     ) => {
-      const session = sessionFrom(units);
+      const session = sessionFrom(player, opponent, units);
       return { getSession: () => session };
     },
   })),

@@ -19,7 +19,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
-import { resolveUnitMaxState } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import {
   advanceRefitOrder,
   cancelRefitOrder,
@@ -29,6 +30,7 @@ import {
 
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 // Importing the campaign-store module registers the store accessor as a
 // side effect (same pattern as campaignCommandActions).
 import './useCampaignStore';
@@ -145,19 +147,31 @@ export async function commitRefitOrder(
   let live: ICampaign = campaign;
   if (advance.advanced) {
     const design = await params.saveDesign();
-    const limits = await resolveUnitMaxState({
+    const construction = await resolveUnitConstruction({
       unitId: params.unitId,
       unitRef: design.unitRef,
       unitSource: 'custom',
       sourceVersion: design.sourceVersion,
     });
-    if (!limits) {
+    if (!construction) {
       return {
         applied: false,
         reason: `${design.chassis} ${design.variant} cannot be used in battle, so no refit was ordered.`,
       };
     }
-    finalOrder = { ...finalOrder, targetDesign: { ...design, limits } };
+    const unit = useCampaignRosterStore
+      .getState()
+      .units.find(({ unitId }) => unitId === params.unitId);
+    const before = unit && (await resolveUnitConstruction(unit));
+    const parts = refitDesignParts(construction.design, before?.design);
+    finalOrder = {
+      ...finalOrder,
+      targetDesign: {
+        ...design,
+        limits: construction.limits,
+        ...(parts && { parts }),
+      },
+    };
     // Saving the design took time; the campaign may have moved on.
     const latest = store.getState().campaign;
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
