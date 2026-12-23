@@ -289,19 +289,134 @@ test('the active mover sees its range, pending gait and locked route without res
   ).not.toHaveCount(0);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
-test('keeps the phone edge controls, menus and site navigation over a full desktop battlefield with the same actor, route and mode @game', async ({
-  page,
-}, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await startWideSkirmish(page);
-  await beginPlayerMovement(page);
+/** The battle's edge tools. Each test looks them up on its own page. */
+function edgeTools(page: Page) {
   const panel = page.getByTestId('compact-panel');
   const orders = page.getByTestId('compact-orders');
   const menu = page.getByTestId('compact-menu');
   const terrainTool = page.getByTestId('compact-terrain');
   const run = page.getByTestId('budget-option-run');
   const walk = page.getByTestId('budget-option-walk');
+  return {
+    panel,
+    orders,
+    menu,
+    terrainTool,
+    run,
+    walk,
+  };
+}
+
+/** A wide skirmish with the player's Run drafted and Orders closed. */
+async function draftWideRun(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startWideSkirmish(page);
+  await beginPlayerMovement(page);
+  const { panel, orders, run } = edgeTools(page);
+  await plotGroundRoute(page, 'mouse');
+  await orders.click();
+  await run.click();
+  await expect(run).toHaveAttribute('aria-pressed', 'true');
+  await orders.click();
+  await expect(panel).toBeHidden();
+}
+
+/** Draft the Run and record what the interface must leave alone: the draft,
+ * the full-window board and the mounted board and commit button. */
+async function openWideOrder(page: Page) {
+  await draftWideRun(page);
+  const read = () =>
+    page.evaluate(() => {
+      const state = window.__ZUSTAND_STORES__!.gameplay.getState();
+      return {
+        actor: state.ui.selectedUnitId,
+        draft: state.movementIntent,
+        events: state.session?.events.length,
+      };
+    });
+  const before = await read();
+  expect(before.draft.items.length).toBeGreaterThan(0);
+  const map = page.getByTestId('hex-map-container');
+  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
+  await expect
+    .poll(() => map.boundingBox())
+    .toEqual({ x: 0, y: 0, width: 1280, height: 720 });
+  const normal = await map.boundingBox();
+  const mapNode = await map.elementHandle();
+  const commitNode = await page
+    .getByTestId('movement-lock-in-btn')
+    .elementHandle();
+  return { read, before, map, normal, mapNode, commitNode };
+}
+
+/** Opening, pinning and closing tools changes no order, moves no board,
+ * remounts nothing and leaves the starting forces uncovered. */
+async function expectOrderUntouched(
+  page: Page,
+  opening: Awaited<ReturnType<typeof openWideOrder>>,
+) {
+  const { read, before, map, normal, mapNode, commitNode } = opening;
+  expect(await read()).toEqual(before);
+  expect(await map.boundingBox()).toEqual(normal);
+  await expect(page.getByTestId('hotkey-hint-badge')).toBeHidden();
+  await page.mouse.move(5, 5);
+  await expectClearDeployment(page);
+  expect(await mapNode!.evaluate((n) => n.isConnected)).toBe(true);
+  expect(await commitNode!.evaluate((n) => n.isConnected)).toBe(true);
+}
+
+/** Layer switches and the rail that Terrain can pin to a wide board's edge. */
+function layerTools(page: Page) {
+  const { panel, terrainTool } = edgeTools(page);
+  const layer = (id: string) => page.getByTestId('overlay-toggle-' + id);
+  const movement = layer('movement');
+  const cover = layer('cover');
+  const elevation = layer('elevation');
+  const rail = page.locator(
+    '[data-testid="overlay-toggles"][data-map-fit-inset]',
+  );
+  const pin = panel.getByTestId('map-layers-toggle');
+  const pinLayers = async () => {
+    await terrainTool.click();
+    await expect(
+      panel.getByRole('group', { name: 'Map layers' }),
+    ).toBeVisible();
+    await expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await pin.click();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expectWideLayerRail(page, 'compact-lens');
+  };
+  const pressed = () =>
+    rail
+      .getByRole('button')
+      .evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed')));
+  const sizes = [
+    [1024, 768],
+    [1440, 900],
+    [1280, 720],
+  ] as const;
+  return {
+    layer,
+    movement,
+    cover,
+    elevation,
+    rail,
+    pin,
+    pinLayers,
+    pressed,
+    sizes,
+  };
+}
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('compares both ground budgets in Orders and keeps one committable run on the edge of a wide screen @game', async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startWideSkirmish(page);
+  await beginPlayerMovement(page);
+  const { panel, orders, run, walk } = edgeTools(page);
   await plotGroundRoute(page, 'mouse');
   await expect(page.getByTestId('ledger-row-0')).toBeHidden();
   await expect(run).toBeHidden();
@@ -328,27 +443,15 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
   await expect(run).toHaveAttribute('aria-pressed', 'true');
   await orders.click();
   await checkEdgeOrder(page);
-  const read = () =>
-    page.evaluate(() => {
-      const state = window.__ZUSTAND_STORES__!.gameplay.getState();
-      return {
-        actor: state.ui.selectedUnitId,
-        draft: state.movementIntent,
-        events: state.session?.events.length,
-      };
-    });
-  const before = await read();
-  expect(before.draft.items.length).toBeGreaterThan(0);
-  const map = page.getByTestId('hex-map-container');
-  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
-  await expect
-    .poll(() => map.boundingBox())
-    .toEqual({ x: 0, y: 0, width: 1280, height: 720 });
-  const normal = await map.boundingBox();
-  const mapNode = await map.elementHandle();
-  const commitNode = await page
-    .getByTestId('movement-lock-in-btn')
-    .elementHandle();
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('keeps every phone edge control and its camera and record panels over a full desktop battlefield @game', async ({
+  page,
+}, info) => {
+  const opening = await openWideOrder(page);
+  const { map, normal } = opening;
+  const { panel } = edgeTools(page);
   await expectTurnOrder(page);
   await expect(page.getByTestId('record-sheet-panel')).toBeHidden();
   await expect(page.getByRole('button', { name: /Concede/i })).toBeHidden();
@@ -397,39 +500,20 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
   await page.screenshot({ path: info.outputPath('desktop-record.png') });
   await page.keyboard.press('Escape');
   await expect(inspect).toBeFocused();
+  await expectOrderUntouched(page, opening);
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('pins the desktop layer rail clear of the battlefield and turn order at three wide sizes @game', async ({
+  page,
+}, info) => {
+  const opening = await openWideOrder(page);
+  const { rail, pinLayers, pressed, sizes } = layerTools(page);
   // Layers start stowed in Terrain. A wide map can pin them as an edge rail.
   await expect(page.getByTestId('left-tray-toggle')).toHaveCount(0);
-  const layer = (id: string) => page.getByTestId('overlay-toggle-' + id);
-  const movement = layer('movement');
-  const cover = layer('cover');
-  const elevation = layer('elevation');
-  const rail = page.locator(
-    '[data-testid="overlay-toggles"][data-map-fit-inset]',
-  );
-  const pin = panel.getByTestId('map-layers-toggle');
-  const pinLayers = async () => {
-    await terrainTool.click();
-    await expect(
-      panel.getByRole('group', { name: 'Map layers' }),
-    ).toBeVisible();
-    await expect(pin).toHaveAttribute('aria-pressed', 'false');
-    await pin.click();
-    await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-    await expectWideLayerRail(page, 'compact-lens');
-  };
   await expect(rail).toBeHidden();
   await pinLayers();
-  const pressed = () =>
-    rail
-      .getByRole('button')
-      .evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed')));
   const original = await pressed();
-  const sizes = [
-    [1024, 768],
-    [1440, 900],
-    [1280, 720],
-  ] as const;
   await page.mouse.move(5, 5);
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
@@ -445,6 +529,20 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
       animations: 'disabled',
     });
   }
+  await expectOrderUntouched(page, opening);
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('keeps wide desktop terrain layers readable across widths and shares their state with Terrain @game', async ({
+  page,
+}, info) => {
+  const opening = await openWideOrder(page);
+  const { map, normal } = opening;
+  const { panel, terrainTool } = edgeTools(page);
+  const { movement, cover, elevation, rail, pin, pinLayers, pressed, sizes } =
+    layerTools(page);
+  await pinLayers();
+  const original = await pressed();
   const coverWasOn = (await cover.getAttribute('aria-pressed')) === 'true';
   const elevationWasOn =
     (await elevation.getAttribute('aria-pressed')) === 'true';
@@ -586,6 +684,17 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
   await expect(panel).toBeHidden();
   await expectWideLayerRail(page, 'compact-lens');
   expect(await pressed()).toEqual(original);
+  await expectOrderUntouched(page, opening);
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('keeps history, order tools and site navigation in the edge menus of a desktop battle @game', async ({
+  page,
+}, info) => {
+  const opening = await openWideOrder(page);
+  const { read, before, map, normal, mapNode, commitNode } = opening;
+  const { panel, orders, menu, run } = edgeTools(page);
+  await layerTools(page).pinLayers();
   // History sits in the battle menu on every width.
   const log = page.getByTestId('event-log-toggle');
   await expect(log).toBeHidden();
@@ -653,12 +762,8 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
   await expect(run).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(orders).toBeFocused();
-  expect(await read()).toEqual(before);
-  expect(await map.boundingBox()).toEqual(normal);
-  await expect(page.getByTestId('hotkey-hint-badge')).toBeHidden();
-  await page.mouse.move(5, 5);
+  await expectOrderUntouched(page, opening);
   await page.screenshot({ path: info.outputPath('desktop.png') });
-  await expectClearDeployment(page);
   // Only a wide screen offers site navigation, from the same battle menu.
   await menu.click();
   const navigation = panel.getByTestId('battle-layout-toggle');
@@ -681,6 +786,17 @@ test('keeps the phone edge controls, menus and site navigation over a full deskt
   await expect(menu).toBeFocused();
   expect(await mapNode!.evaluate((n) => n.isConnected)).toBe(true);
   expect(await commitNode!.evaluate((n) => n.isConnected)).toBe(true);
+});
+
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+test('carries the camera, layers, focused ally and drafted order across the tablet breakpoint to the commit @game', async ({
+  page,
+}, info) => {
+  const { read, before, mapNode } = await openWideOrder(page);
+  const { panel, terrainTool } = edgeTools(page);
+  const { cover, pinLayers } = layerTools(page);
+  await pinLayers();
+  const coverWasOn = (await cover.getAttribute('aria-pressed')) === 'true';
   // The rail and Terrain are one owner: a change on one shows in the other,
   // and the camera keeps a single set of buttons.
   await expectWideLayerRail(page, 'compact-lens');
