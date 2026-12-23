@@ -28,6 +28,7 @@ import { buildInventory, sha256 } from './source-inventory';
 
 const REPO = path.resolve(__dirname, '../..');
 const JAVA_REFERENCE = path.join(REPO, 'scripts/java-reference');
+const SOURCE_PINS = path.join(REPO, 'config/reference-policy/source-pins.md');
 const PIN_NAMES = ['megamek', 'megameklab', 'mekhq', 'mm-data'] as const;
 
 /** The unit folders of mm-data and the extension that each one loads. */
@@ -37,10 +38,10 @@ const SOURCE_EXTENSIONS: ReadonlyMap<string, string> = new Map(
 
 type Pins = Record<(typeof PIN_NAMES)[number], string>;
 
-export function goalPins(design: string): Pins {
+export function goalPins(text: string): Pins {
   const match =
     /MegaMek `([a-f0-9]{40})`, MegaMekLab\s+`([a-f0-9]{40})`, MekHQ\s+`([a-f0-9]{40})` and mm-data\s+`([a-f0-9]{40})`/.exec(
-      design,
+      text,
     );
   if (!match) throw new Error('Independent goal pins are undocumented');
   const [, megamek = '', megameklab = '', mekhq = '', mmData = ''] = match;
@@ -101,13 +102,7 @@ interface Checkout {
 }
 
 function generate(runtimeRoot: string, configReceipt: string) {
-  const design = readText(
-    path.join(
-      REPO,
-      'openspec/changes/establish-all-unit-data-parity/design.md',
-    ),
-  );
-  const pins = goalPins(design);
+  const pins = goalPins(readText(SOURCE_PINS));
   const checkouts = readRecord<Checkout[]>(
     path.join(runtimeRoot, 'build-inputs/checkout-manifest.json'),
   );
@@ -273,13 +268,10 @@ function generate(runtimeRoot: string, configReceipt: string) {
       'reference-policy-units.ts',
     ].map((name) => path.join(__dirname, name)),
     exporterPath,
-    path.join(
-      REPO,
-      'openspec/changes/establish-all-unit-data-parity/design.md',
-    ),
+    SOURCE_PINS,
   ];
   const pinned =
-    'design.md D1; runtime-reference/build-inputs/checkout-manifest.json:';
+    'source-pins.md; runtime-reference/build-inputs/checkout-manifest.json:';
   const evidence = {
     status: 'proposal-not-approved',
     goalPins: pins,
