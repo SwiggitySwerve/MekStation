@@ -145,6 +145,11 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - Difficult Ejection (100): ejecting takes no roll.
   - Ammo Feed Problem and Static Ammo Feed (41 weapons): a player's battle has no weapon jams.
   - Non-Standard Parts and Ubiquitous: a campaign does not price spare parts by unit.
+  - Power Reverse (vehicles): a unit cannot move backward at running speed.
+  - Directional Torso Mount works, but a hit never jams the mount in place, and the computer never turns one.
+  - Overhead Arms work, but the computer does not count the extra height when it looks for a target.
+  - Oversized works, but the +1 to its piloting roll when it enters a building is missing.
+- **Edit quirks on units other than 'Mechs.** The customizer adds and removes them only on a 'Mech, and does not offer weapon quirks for a TAG. Obsolete and the all-round torso mount need a year or a location, so it can only remove those. _Where:_ `designQuirks.ts` and `designQuirkRules.ts` in `packages/engine/src/utils/serialization/`.
 - **Share a design with a link.** A link cannot reach another computer, because the server answers only its own, so none is offered; the Share page points to the design's file. The dialog that made links is unused: build it with shared games between devices, or delete it. _Where:_ `ShareDialog.tsx`, `ShareDialogViews.tsx` and `vaultDialogApi.ts` in `src/components/vault/`.
 - **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `packages/engine/src/services/printing/recordsheet/RULES.md`.
 - **Export or import many units at once.** The file service can; the screens offer one at a time. _Where:_ `src/services/persistence/FileService.ts`.

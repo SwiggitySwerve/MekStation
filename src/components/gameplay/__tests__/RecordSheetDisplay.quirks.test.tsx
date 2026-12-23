@@ -54,7 +54,7 @@ it('names the quirks of the unit and of its weapons, good and bad', () => {
   expect(prototype).toHaveTextContent('+2 on critical hit rolls against it');
   const cowl = screen.getByText('Cowl').closest('li')!;
   expect(cowl).toHaveAttribute('data-tone', 'Good');
-  expect(cowl).toHaveTextContent('No effect in battle');
+  expect(cowl).toHaveTextContent('Stops the first 3 damage to the head');
   const weapons = within(screen.getByRole('list', { name: 'Weapon quirks' }));
   expect(weapons.getAllByText('EM Interference').length).toBeGreaterThan(0);
   expect(weapons.getAllByText(/Large Laser — /).length).toBeGreaterThan(0);
