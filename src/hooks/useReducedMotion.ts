@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import {
   useAccessibilityStore,
@@ -57,15 +57,19 @@ export function subscribePrefersReducedMotion(
   return () => media.removeListener(listener);
 }
 
-/** The live value of {@link getPrefersReducedMotion}. */
+/**
+ * The live value of {@link getPrefersReducedMotion}. The server cannot know the
+ * system setting, so a server-drawn page starts with full motion and corrects
+ * itself right after hydration.
+ */
 export function usePrefersReducedMotion(): boolean {
   const accessibility = useAccessibilityStore(accessibilityReducesMotion);
   const appearance = useAppearanceStore(appearanceReducesMotion);
-  const [system, setSystem] = useState(() =>
-    systemReducesMotion(browserWindow()),
+  const system = useSyncExternalStore(
+    subscribePrefersReducedMotion,
+    () => systemReducesMotion(browserWindow()),
+    () => false,
   );
-
-  useEffect(() => subscribePrefersReducedMotion(setSystem), []);
 
   return accessibility || appearance || system;
 }
