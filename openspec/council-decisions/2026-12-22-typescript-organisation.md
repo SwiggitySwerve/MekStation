@@ -16,13 +16,13 @@ This page sits beside the [repository split plan](./2026-12-22-repository-split.
 
 - **No package configs yet.** With 233 imports pointing the wrong way, checking "the engine" today also loads the other packages. It would pass and prove nothing about separation.
 - **No project references.** They speed up builds that write declaration files and they reject import cycles. The plan has no build step, and the packages still have cycles.
-- Every TypeScript file belongs to a project. 662 did not. The 397 in `scripts/miniatures` belong to the miniatures work.
+- The goal is that every TypeScript file belongs to a project. Today 662 do not. The 397 in `scripts/miniatures` belong to the miniatures work.
 
 ## How packages connect
 
 - Deep `@/` imports stay. No package-wide `index.ts`: one barrel for 2,180 files invites cycles and loads code nobody asked for.
 - Where a domain has a natural front door, give it a small named module that lists its exports. This is a habit, not a rule.
-- **The boundary gate in plan step 4 is the only owner of what may import what.** Until the owner approves that step, nothing here enforces it. If front doors should be enforced later, that gate lists them too.
+- **The boundary gate in plan step 4 will be the only owner of imports between the four packages.** The finer import rules that exist today stay until that gate is shown to reject the same imports, as the plan says. Until the owner approves step 4, nothing new enforces package direction. If front doors should be enforced later, that gate lists them too.
 
 ## Compilers
 
@@ -30,10 +30,10 @@ This page sits beside the [repository split plan](./2026-12-22-repository-split.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `tsrs`                       | The gate, in the commit hook and on every pull request. About three times faster than Microsoft's compiler                      |
 | `typescript7`                | The verifier. Microsoft's compiler, at the version `tsrs` claims to match                                                       |
-| `typescript` (6)             | About 20 scripts and tests parse source code with its JavaScript API, which version 7 does not offer. It checks nothing         |
+| `typescript` (6)             | About 20 scripts and tests parse source code with its JavaScript API, which version 7 does not offer. It is not a typecheck gate        |
 | `typescript` (7) in desktop  | Writes and checks the desktop app's JavaScript                                                                                  |
 
-**The verifier fails only when the two compilers disagree about the code.** It runs on main, nightly, and on pull requests that change a compiler, the lockfile or a `tsconfig`. A timeout or a compiler crash is a warning on the run, because it says nothing about our code. Other pull requests do not pay for it.
+**To build next: the verifier fails only when the two compilers disagree about the code.** Today it is advisory and skips pull requests, and the `typescript-toolchain` spec says so. The change updates that spec with it. It will run on main, nightly, and on pull requests that change a compiler, the lockfile or a `tsconfig`. A timeout or a compiler crash is a warning on the run, because it says nothing about our code. Other pull requests do not pay for it.
 
 Astra first wanted it advisory everywhere, because a crash would block unrelated work and the current spec says advisory. Opus wanted every failure to block, because nobody reads an advisory step. Splitting the two kinds of failure answers both.
 
@@ -55,7 +55,7 @@ Astra first wanted it advisory everywhere, because a crash would block unrelated
 
 Each group is its own pull request, apart from code clean-up.
 
-1. Types and `desktop`'s compiler. `@types/node` goes **down** to 22, so code cannot use Node features that the supported version lacks.
+1. Types and `desktop`'s compiler. The root's `@types/node` goes **down** from 24 to 22 and desktop's goes up from 20, so code cannot use Node features that the supported version lacks.
 2. Test tools (Playwright, Testing Library, fake-indexeddb).
 3. Runtime minor versions in small groups. `zod`, `yjs` and `zustand` touch saved data, so each goes alone.
 4. Next, and React with its types, each alone.
