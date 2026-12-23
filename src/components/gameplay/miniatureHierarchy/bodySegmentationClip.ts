@@ -3,11 +3,6 @@
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import {
-  MechPartGroup,
-  MechPartMaterial,
-} from '@/components/gameplay/tabletop/mechKitParts';
-
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';
 import type { ISectionCut, ISectionCutBounds } from './hardpoints';
@@ -21,6 +16,7 @@ import {
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
 import { SAME_LINE, uncappedLength } from './capCoverage';
+import { appendCapTriangles } from './capSurface';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -58,6 +54,14 @@ export const signedDist = (
   (y - f.origin[1]) * f.normal[1] +
   (z - f.origin[2]) * f.normal[2];
 
+/** How far from the plane a point can lie and still count as in it. */
+export function planeTolerance(pieces: readonly IMiniatureSurface[]): number {
+  let largest = 1;
+  for (const { positions } of pieces)
+    for (const x of positions) largest = Math.max(largest, Math.abs(x));
+  return 1e-5 * largest;
+}
+
 function canonicalCutPoint(
   a: FrameVec3,
   da: number,
@@ -92,67 +96,6 @@ function ownsWall(
   return determinant([edge(b), edge(c), normal]) > 0;
 }
 
-function appendCapTriangles(
-  out: IMiniatureSurface[],
-  group: MechPartGroup,
-  frame: IPlaneFrame,
-  planePts: readonly FrameVec3[],
-  tris: readonly (readonly [number, number, number])[],
-  separate = false,
-): void {
-  const nodeMap = new Map<number, number>();
-  const pos: number[] = [];
-  const norm: number[] = [];
-  const idx: number[] = [];
-  const capVert = (n: number) => {
-    let v = nodeMap.get(n);
-    if (v === undefined) {
-      v = pos.length / 3;
-      nodeMap.set(n, v);
-      pos.push(...planePts[n]);
-      norm.push(...frame.normal);
-    }
-    return v;
-  };
-  for (const [a, b, c] of tris) idx.push(capVert(a), capVert(b), capVert(c));
-
-  const existing = separate
-    ? -1
-    : out.findIndex(
-        (s) => s.group === group && s.material === MechPartMaterial.Frame,
-      );
-  if (existing < 0) {
-    out.push({
-      group,
-      material: MechPartMaterial.Frame,
-      positions: new Float32Array(pos),
-      normals: new Float32Array(norm),
-      indices: new Uint32Array(idx),
-    });
-    return;
-  }
-  const prev = out[existing];
-  const vOff = prev.positions.length / 3;
-  const mergedPos = new Float32Array(prev.positions.length + pos.length);
-  const mergedNorm = new Float32Array(prev.normals.length + norm.length);
-  const mergedIdx = new Uint32Array(prev.indices.length + idx.length);
-  mergedPos.set(prev.positions);
-  mergedPos.set(pos, prev.positions.length);
-  mergedNorm.set(prev.normals);
-  mergedNorm.set(norm, prev.normals.length);
-  mergedIdx.set(prev.indices);
-  for (let k = 0; k < idx.length; k++) {
-    mergedIdx[prev.indices.length + k] = idx[k] + vOff;
-  }
-  out[existing] = {
-    group: prev.group,
-    material: prev.material,
-    positions: mergedPos,
-    normals: mergedNorm,
-    indices: mergedIdx,
-  };
-}
-
 export function applyClipAndCapCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
@@ -178,14 +121,7 @@ function clipPlane(
   measured = split?.keepsFlat,
 ): IPlaneClip {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
-  let largest = 1;
-  for (const s of surfaces) {
-    if (s.group !== cut.group) continue;
-    for (let i = 0; i < s.positions.length; i++) {
-      largest = Math.max(largest, Math.abs(s.positions[i]));
-    }
-  }
-  const tol = 1e-5 * largest;
+  const tol = planeTolerance(surfaces.filter((s) => s.group === cut.group));
 
   const planePtId = new Map<string, number>();
   const planePts: FrameVec3[] = [];

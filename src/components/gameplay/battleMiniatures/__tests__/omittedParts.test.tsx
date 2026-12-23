@@ -25,6 +25,7 @@ import type {
 } from '../../miniatureHierarchy/hardpoints';
 import type { IBattleMiniature } from '../types';
 
+import { assembleCustomMount } from '../../miniatureAssets/assembleCustomMount';
 import { partsFromSurfaces } from '../../miniatureAssets/decode';
 import { loadAssetSurfaces, loadModel } from '../../miniatureAssets/load';
 import {
@@ -263,13 +264,15 @@ describe('omittedParts memo', () => {
   });
 
   it.each([
-    ['surfaces', 'torn', true],
-    ['custom', 'torn', true],
-    // The repair would turn what is left of this arm into a slab.
-    ['surfaces', 'rifleman-primitive-50-t', false],
+    ['surfaces', 'torn', SectionId.RIGHT_UPPER_ARM, true],
+    ['custom', 'torn', SectionId.RIGHT_UPPER_ARM, true],
+    // The repair would turn what is left of this arm into a slab, but not the
+    // side torso.
+    ['surfaces', 'rifleman-primitive-50-t', SectionId.RIGHT_UPPER_ARM, false],
+    ['surfaces', 'rifleman-primitive-50-t', SectionId.RIGHT_TORSO, true],
   ] as const)(
-    'repairs a torn cut of registered %s (%s: %s)',
-    (kind, assetId, repairs) => {
+    'repairs a torn cut of registered %s (%s %s: %s)',
+    (kind, assetId, section, repairs) => {
       // The back wall misses the others by more than a plain cut can match.
       const wall = [2, 3, 7, 2, 7, 6];
       const rest = [
@@ -295,35 +298,30 @@ describe('omittedParts memo', () => {
       );
       const sectionCuts: ISectionCut[] = [
         {
-          section: SectionId.RIGHT_UPPER_ARM,
+          section,
           group: MechPartGroup.Upper,
           mode: SectionCutMode.CLIP_AND_CAP,
           plane: { point: [1, 0, 0], normal: [1, 0, 0] },
         },
       ];
+      const table: IChassisHardpointTable = {
+        version: 1,
+        chassisId: assetId,
+        source: ChassisSource.PREPARED_BODY,
+        configuration: MechConfiguration.BIPED,
+        sections: [SectionId.CENTER_TORSO, section],
+        joints: [],
+        hardpoints: [],
+        sectionCuts,
+      };
       const common = { assetId, tonnage: 20 };
       const intact = registerArtistSurfaces(
         partsFromSurfaces(assetId, raw),
         kind === 'surfaces'
           ? { ...common, kind, surfaces: raw, sectionCuts }
-          : {
-              ...common,
-              kind,
-              bodySurfaces: raw,
-              loadout: [],
-              table: {
-                version: 1,
-                chassisId: assetId,
-                source: ChassisSource.PREPARED_BODY,
-                configuration: MechConfiguration.BIPED,
-                sections: [SectionId.CENTER_TORSO, SectionId.RIGHT_UPPER_ARM],
-                joints: [],
-                hardpoints: [],
-                sectionCuts,
-              },
-            },
+          : { ...common, kind, bodySurfaces: raw, loadout: [], table },
       );
-      const lost = [SectionId.RIGHT_UPPER_ARM];
+      const lost = [section];
       const [plain, repaired] = [false, true].map((repair) =>
         segmentBodySurfaces(raw, lost, sectionCuts, { repair }),
       );
@@ -335,6 +333,16 @@ describe('omittedParts memo', () => {
           0,
         ),
       );
+      // The gallery tools assemble bodies too, and must cut them as before.
+      const offline = assembleCustomMount({
+        assetId,
+        level: 'board',
+        bodySurfaces: raw,
+        table,
+        loadout: [],
+        omittedSections: lost,
+      });
+      expect(offline.surfaces).toEqual(plain.surfaces);
     },
   );
 });

@@ -6,6 +6,7 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
+import { UNREPAIRED } from '@/components/gameplay/battleMiniatures/omittedParts';
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
@@ -137,6 +138,38 @@ describeWithModels('side-torso loss on released prints', () => {
         faults.push(`${level} hull`);
     }
     expect(faults).toEqual([]);
+  });
+
+  it.each([
+    ['assassin-asn-22', [S.HEAD, S.LEFT_TORSO]],
+    ['assassin-asn-25', [S.HEAD, S.LEFT_UPPER_ARM]],
+    ['fire-falcon-prime', [S.HEAD, S.LEFT_UPPER_ARM]],
+    ['red-shift-standard', [S.HEAD, S.LEFT_TORSO, S.RIGHT_TORSO]],
+  ])('keeps the hull of %s, which the lost head left open', (id, roots) => {
+    // An open hull has no volume to speak of, and was taken for a thin scrap.
+    const [print] = releasedModels(id);
+    const faults: string[] = [];
+    for (const level of LEVELS) {
+      const body = print.mesh(level);
+      const cuts = defaultBipedSectionCuts(body);
+      const lost = roots.flatMap((root) => sectionSubtree(root));
+      const count = (mesh: readonly IMiniatureSurface[]) =>
+        mesh.reduce(
+          (n, s) => n + (s.group === G.Upper ? s.indices.length / 3 : 0),
+          0,
+        );
+      const plain = count(segmentBodySurfaces(body, lost, cuts).surfaces);
+      const left = count(asInGame(body, lost, cuts).surfaces);
+      if (left < 0.8 * plain) faults.push(`${level}: ${left} of ${plain}`);
+    }
+    expect(faults).toEqual([]);
+  });
+
+  it('excepts only prints that have no cuts of their own', () => {
+    for (const id of Object.keys(UNREPAIRED)) {
+      expect(releasedModels(id)).toHaveLength(1);
+      expect(PREPARED_HARDPOINTS.table(id)).toBeUndefined();
+    }
   });
 
   it('does not take a repair that leaves more of the Notos A open', () => {

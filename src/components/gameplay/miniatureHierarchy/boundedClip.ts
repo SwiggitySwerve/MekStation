@@ -36,7 +36,7 @@ export interface IClipResult {
 }
 
 export interface IPlaneClip extends IClipResult {
-  /** Length of the outline that the cap leaves open. */
+  /** Length of the outline that the cap leaves open; 0 when not measured. */
   readonly open: number;
 }
 
