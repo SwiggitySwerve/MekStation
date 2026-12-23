@@ -28,6 +28,27 @@ export interface IRepresentedWaterAttackInvalidState {
   readonly details: string;
 }
 
+/** A torpedo mount as the unit lists it, `lrt-15` or `CLSRT6`, or the id of
+ * that mount in a battle, `<unit>-lrt-15-1`. */
+const TORPEDO_MOUNT = /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-\d+)?$/i;
+
+/**
+ * What sets a torpedo launcher apart from the missile launcher it otherwise
+ * is: it stays in the water and takes only torpedo ammunition (LRTWeapon.java,
+ * SRTWeapon.java, MegaMek 48fcb2f64a1b). Empty for any other mount.
+ */
+export function torpedoMount(
+  equipmentId: string,
+): { readonly isTorpedo: true; readonly ammoWeaponType: string } | undefined {
+  const match = TORPEDO_MOUNT.exec(equipmentId);
+  return match
+    ? {
+        isTorpedo: true,
+        ammoWeaponType: `${match[1].toLowerCase()}torpedo-${match[2]}`,
+      }
+    : undefined;
+}
+
 export function isTorpedoWeapon(weapon: IRepresentedWaterWeapon): boolean {
   return weapon.isTorpedo === true;
 }

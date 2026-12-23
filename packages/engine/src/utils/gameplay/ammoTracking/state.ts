@@ -12,6 +12,7 @@ import {
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
 } from '@/utils/construction/battleValueAmmo';
+import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
 
 import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
 
@@ -143,13 +144,16 @@ function binsFor(
     const own = bins.filter((bin) => bin.weaponId === weaponId);
     if (own.length > 0) return own;
   }
-  const normalized = normalizeAmmoWeaponType(weaponType);
+  // A torpedo launcher is named as the missile launcher it otherwise is.
+  const type =
+    (weaponId && torpedoMount(weaponId)?.ammoWeaponType) || weaponType;
+  const normalized = normalizeAmmoWeaponType(type);
   const exact: IAmmoSlotState[] = [];
   const sameType: IAmmoSlotState[] = [];
   for (const bin of bins) {
     if (bin.weaponId !== undefined) continue;
     if (normalizeAmmoWeaponType(bin.weaponType) === normalized) exact.push(bin);
-    else if (isSameAmmunition(weaponType, bin.weaponType)) sameType.push(bin);
+    else if (isSameAmmunition(type, bin.weaponType)) sameType.push(bin);
   }
   return [...exact, ...sameType];
 }

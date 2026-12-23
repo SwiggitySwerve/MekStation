@@ -316,6 +316,9 @@ const ammoConstructionInitSchema = z
     damagePerRound: finiteNumber,
     isExplosive: z.boolean(),
     weaponId: z.string().optional(),
+    munition: z
+      .enum(['artemis-capable', 'artemis-v-capable', 'narc-capable'])
+      .optional(),
   })
   .strict();
 
@@ -619,6 +622,12 @@ const vehicleCriticalAvailabilityProfileSchema = z
     destroyableWeaponLocations: z.array(vehicleArmorLocationSchema).optional(),
     destroyableWeaponLocationCounts: z
       .record(z.string(), finiteNumber)
+      .optional(),
+    weaponsByLocation: z
+      .record(
+        z.string(),
+        z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+      )
       .optional(),
     cargoLoaded: z.boolean().optional(),
     stabilizerHitLocations: z.array(vehicleArmorLocationSchema).optional(),

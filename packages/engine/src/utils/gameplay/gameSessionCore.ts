@@ -45,6 +45,7 @@ import {
 } from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
+import { turretJamClearedEvent } from './vehicleTurretLifecycle';
 export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
@@ -372,6 +373,7 @@ export function lockMovement(
 export function lockAttack(
   session: IGameSession,
   unitId: string,
+  clearTurretJam = false,
 ): IGameSession {
   if (session.currentState.phase !== GamePhase.WeaponAttack) {
     throw new Error('Not in weapon attack phase');
@@ -380,7 +382,9 @@ export function lockAttack(
   const sequence = session.events.length;
   const { turn } = session.currentState;
   assertActiveUnit(session, unitId);
-  const event = createAttackLockedEvent(session.id, sequence, turn, unitId);
+  const event = (
+    clearTurretJam ? turretJamClearedEvent : createAttackLockedEvent
+  )(session.id, sequence, turn, unitId);
 
   return appendAttackRevealIfReady(appendEvent(session, event), unitId);
 }

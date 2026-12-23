@@ -42,6 +42,7 @@ import {
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 import { type IHydratedUnitData } from '../runner/UnitHydration';
+import { expectDeclaredThenResolved } from './declaredThenResolved';
 
 jest.setTimeout(60_000);
 
@@ -331,12 +332,6 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('Causal ordering: AttackDeclared → AttackResolved → DamageApplied → LocationDestroyed → TransferDamage', async () => {
-    // Walk the event log and verify per-shot ordering. The contract
-    // is local: between two successive AttackDeclared events for the
-    // same attacker, the events MUST follow:
-    //   AttackDeclared → (... resolution events ...) → AttackResolved
-    // Damage / destruction / transfer events MUST appear AFTER
-    // AttackResolved on hit, never before.
     const hydration = await buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
@@ -354,46 +349,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
     );
     const result = runner.run(config);
 
-    let activeShot: 'open' | 'closed' = 'closed';
-    let pendingResolved = false;
-
-    for (const event of result.events) {
-      if (event.type === GameEventType.AttackDeclared) {
-        // New shot opens. Previous shot (if any) MUST have closed via
-        // AttackResolved; pendingResolved must be false here.
-        expect(pendingResolved).toBe(false);
-        activeShot = 'open';
-        pendingResolved = true;
-        continue;
-      }
-      if (event.type === GameEventType.AttackResolved) {
-        // Closes the active shot. Subsequent damage events are
-        // post-resolution and tied to this shot.
-        expect(activeShot).toBe('open');
-        pendingResolved = false;
-        continue;
-      }
-      if (
-        event.type === GameEventType.DamageApplied ||
-        event.type === GameEventType.LocationDestroyed ||
-        event.type === GameEventType.TransferDamage
-      ) {
-        // These can ONLY appear inside an open shot AFTER
-        // AttackResolved (i.e., pendingResolved must be false).
-        // BUT: physical attack phase ALSO emits DamageApplied;
-        // those events fire under a different declared/resolved
-        // pair (PhysicalAttackDeclared / PhysicalAttackResolved),
-        // not the weapon-attack pair we're tracking here. We
-        // restrict the invariant to events emitted in the
-        // weapon-attack phase by checking the `phase` field.
-        if (event.phase === 'weapon_attack') {
-          expect(pendingResolved).toBe(false);
-        }
-      }
-    }
-
-    // End-of-run: every declared shot has a matching resolved.
-    expect(pendingResolved).toBe(false);
+    expectDeclaredThenResolved(result.events);
   });
 
   it('envelope side is denormalized from actorId on every player-actored event', async () => {

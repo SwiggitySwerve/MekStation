@@ -123,6 +123,8 @@ const SOURCE = {
   },
   // No catalog unit states a starting mode; a saved design may.
   conversionMode: 'battle',
+  stealthArmorOn: 'battle',
+  pendingStealthArmorOn: 'battle',
 
   armsFlipped: 'nothing yet',
   isPassenger: 'nothing yet',

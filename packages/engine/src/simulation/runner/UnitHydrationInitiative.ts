@@ -243,12 +243,18 @@ export function hydrateInitiativeEquipmentFromFullUnit(
   const communicationsMode =
     communicationsModeFromFullUnit(fullUnit) ??
     (workingCommunicationsTonnage !== undefined ? 'Default' : undefined);
-  const commandConsoleCrewActive = initiativeBooleanField(
-    unit,
-    'commandConsoleCrewActive',
-    'commandConsoleCrewed',
-    'hasCommandConsoleCrew',
-  );
+  // A command console Mek has its second crew member unless the unit says
+  // otherwise (MegaMek 48fcb2f64 Mek.java:434-437).
+  const commandConsoleCrewActive =
+    initiativeBooleanField(
+      unit,
+      'commandConsoleCrewActive',
+      'commandConsoleCrewed',
+      'hasCommandConsoleCrew',
+    ) ??
+    (normalizeCriticalSlotText(cockpitType ?? '') === 'commandconsole'
+      ? true
+      : undefined);
   const tonnage = initiativeNumberField(unit, 'tonnage');
   const unitType = initiativeStringField(unit, 'unitType', 'type');
   const hasAdvancedFireControl = initiativeBooleanField(

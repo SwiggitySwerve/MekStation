@@ -23,7 +23,9 @@ import {
   filterUnitDestroyedForViewer,
   withoutEventActor,
   withoutHiddenShooter,
+  withoutHiddenSource,
 } from './fogOfWarCreditRedaction';
+import { redactNonOwnerGameCreatedUnit } from './fogOfWarUnitRedaction';
 
 export type FogEventVisibility = GameEventVisibility;
 
@@ -140,17 +142,18 @@ export function filterEventForPlayer(
     const payload = event.payload as IGameCreatedPayload;
     const isOwned = (unitId: string) =>
       isUnitOwnedByPlayer(playerId, unitId, state);
+    const units = payload.units.map((unit) =>
+      isOwned(unit.id) ? unit : redactNonOwnerGameCreatedUnit(unit),
+    );
     if (
       payload.c3Network !== undefined ||
-      payload.units.some(hasOwnerOnlyUnitConstruction)
+      units.some((unit, index) => unit !== payload.units[index])
     ) {
       return {
         ...event,
         payload: {
           ...payload,
-          units: payload.units.map((unit) =>
-            isOwned(unit.id) ? unit : redactNonOwnerGameCreatedUnit(unit),
-          ),
+          units,
           ...(payload.c3Network !== undefined
             ? {
                 c3Network: {
@@ -235,51 +238,6 @@ interface IFilterContext {
   ) => boolean;
 }
 
-type GameCreatedUnit = IGameCreatedPayload['units'][number];
-
-/**
- * What a unit carries that only its owner may know: the saved design, where
- * everything is mounted, and the equipment and quirks the rules read. The
- * server settles shots, criticals and ammo, so a fogged client plays on
- * without them.
- */
-const OWNER_ONLY_UNIT_FIELDS = [
-  'activeProbes',
-  'ammoConstruction',
-  'armorTypeByLocation',
-  'apolloWeaponIds',
-  'c3Equipment',
-  'caseProtection',
-  'criticalSlotManifest',
-  'customUnitDefinition',
-  'ecmSuites',
-  'hasIndustrialTSM',
-  'hasStealthArmor',
-  'hasTSM',
-  'leftArmHasClaw',
-  'leftArmHasTalons',
-  'leftLegHasTalons',
-  'rightArmHasClaw',
-  'rightArmHasTalons',
-  'rightLegHasTalons',
-  'targetingComputerEquipment',
-  'unitQuirks',
-  'weaponLocationById',
-  'weaponQuirks',
-] as const satisfies readonly (keyof GameCreatedUnit)[];
-
-function hasOwnerOnlyUnitConstruction(unit: GameCreatedUnit): boolean {
-  return OWNER_ONLY_UNIT_FIELDS.some((field) => unit[field] !== undefined);
-}
-
-function redactNonOwnerGameCreatedUnit(unit: GameCreatedUnit): GameCreatedUnit {
-  const publicUnit: {
-    -readonly [Field in keyof GameCreatedUnit]: GameCreatedUnit[Field];
-  } = { ...unit };
-  for (const field of OWNER_ONLY_UNIT_FIELDS) delete publicUnit[field];
-  return publicUnit;
-}
-
 function filterObserverVisibleEvent(
   event: IGameEvent,
   context: IFilterContext,
@@ -290,15 +248,19 @@ function filterObserverVisibleEvent(
     );
   }
 
-  const unitId = getPrimaryUnitId(event);
+  // The unit the event happened to; the actor of a critical hit is the
+  // shooter (MegaMek 48fcb2f64 `TWGameManager.java:26151` filters each report
+  // by its subject).
+  const unitId = getUnitIdFromPayload(event.payload) ?? getPrimaryUnitId(event);
 
   if (!unitId) {
     return event;
   }
+  if (!isUnitKnown(context, unitId)) return null;
 
-  return canSeeUnitCached(context, unitId)
-    ? withoutHiddenShooter(event, (id) => isUnitKnown(context, id))
-    : null;
+  const isKnown = (id: string) => isUnitKnown(context, id);
+  const shown = withoutHiddenShooter(event, isKnown);
+  return shown && withoutHiddenSource(shown, isKnown);
 }
 
 function filterTargetVisibleEvent(

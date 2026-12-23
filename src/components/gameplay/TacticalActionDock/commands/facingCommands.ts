@@ -39,6 +39,10 @@ export function buildFacingCommands(
       ? []
       : [FacingRotateLeftCommand, FacingRotateRightCommand]),
     ...(attackComposerOwnsOrder ? [] : [FacingTorsoTwistCommand]),
+    ...(ctx?.activeUnitCanClearTurretJam ? [ClearTurretJamCommand] : []),
+    ...(ctx?.activeUnitStealthArmorOrder
+      ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
+      : []),
   ];
 }
 
@@ -83,3 +87,34 @@ const FacingTorsoTwistCommand: ITacticalCommand = {
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('torso-twist', { direction: 'left' }),
 };
+
+/** Stays beside the composer, which drafts fire and not this order. */
+const ClearTurretJamCommand: ITacticalCommand = {
+  id: 'facing.clear-turret-jam',
+  category: 'facing',
+  label: 'Clear Turret Jam',
+  phaseConstraints: [GamePhase.WeaponAttack],
+  requiresConfirmation: true,
+  confirmationDetail: 'This unit fires no weapons this turn.',
+  undoable: false,
+  availability: activeUnitTurnAvailability,
+  commit: commitStaticAction('clear-turret-jam'),
+};
+
+function stealthArmorCommand(order: 'on' | 'off'): ITacticalCommand {
+  return {
+    id: 'facing.stealth-armor',
+    category: 'facing',
+    label: order === 'on' ? 'Stealth Armor On' : 'Stealth Armor Off',
+    phaseConstraints: [
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    ],
+    requiresConfirmation: true,
+    confirmationDetail: 'Takes effect next turn.',
+    undoable: false,
+    availability: activeUnitTurnAvailability,
+    commit: commitStaticAction('switch-stealth-armor'),
+  };
+}

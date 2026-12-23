@@ -146,8 +146,8 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
             input.targetId,
             input.attackRollTotal,
             input.weaponToHitNumber,
+            input.ammoBinIdForResolved ?? undefined,
           ),
-          ammoBinId: input.ammoBinIdForResolved ?? undefined,
           isIndirectFire,
         },
       )

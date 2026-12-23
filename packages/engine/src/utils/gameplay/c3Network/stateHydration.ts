@@ -1,19 +1,17 @@
 import type { IGameState } from '@/types/gameplay';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution/types';
+import type { IElectronicWarfareState } from '../electronicWarfare';
 import type { IC3NetworkUnit, IC3NetworkState } from './types';
 
 import {
   resolveC3ECMDisruption,
+  resolveECMStatus,
   electronicWarfareFromUnits,
   isStealthArmorActive,
 } from '../electronicWarfare';
+import { hexLine } from '../hexMath';
 import { hasUsableC3EquipmentForRole } from './equipment';
-import {
-  updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
-  updateC3UnitPosition,
-} from './state';
 
 function isC3UnitActive(
   unit: IGameState['units'][string] | undefined,
@@ -60,6 +58,27 @@ export function pruneInactiveC3Networks(
   };
 }
 
+/**
+ * The ECM that stops this member's C3: only Angel ECM stops a boosted system
+ * and only a Nova's ECM, which no suite here has, a Nova
+ * (MegaMek 48fcb2f64a1b ComputeC3Spotter.java:287-309).
+ */
+function ecmAgainst(
+  ew: IElectronicWarfareState,
+  member: Pick<IC3NetworkUnit, 'role'>,
+  unit: IGameState['units'][string] | undefined,
+): IElectronicWarfareState {
+  const boosted = unit?.c3Equipment?.some((mount) => mount.boosted) === true;
+  if (!boosted && member.role !== 'nova') return ew;
+  return {
+    ...ew,
+    ecmSuites: ew.ecmSuites.filter(
+      ({ mode, type }) =>
+        mode !== 'ecm' || (type === 'angel' && member.role !== 'nova'),
+    ),
+  };
+}
+
 export function hydrateC3NetworkStateFromGameState(
   state: IGameState,
   manifestsByUnit?: ReadonlyMap<string, CriticalSlotManifest>,
@@ -67,14 +86,30 @@ export function hydrateC3NetworkStateFromGameState(
   const c3State = state.c3Network;
   if (!c3State) return undefined;
 
-  const members = c3State.networks.flatMap((network) =>
-    network.members.map((member) => {
+  const ew = electronicWarfareFromUnits(state.units);
+  const networks = c3State.networks.map((network) => ({
+    ...network,
+    members: network.members.map((member): IC3NetworkUnit => {
       const unit = state.units[member.entityId];
-
+      const position = unit?.position ?? member.position;
+      const against = ecmAgainst(ew, member, unit);
+      const current = { ...member, position, iNarcPods: unit?.iNarcPods };
+      const cutFrom = network.members
+        .filter((other) => {
+          const end = state.units[other.entityId]?.position ?? other.position;
+          return (
+            other !== member &&
+            hexLine(position, end).some(
+              (hex) =>
+                resolveECMStatus(hex, member.teamId, member.entityId, against)
+                  .ecmDisrupted,
+            )
+          );
+        })
+        .map((other) => other.entityId);
       return {
-        entityId: member.entityId,
-        teamId: member.teamId,
-        position: unit?.position ?? member.position,
+        ...member,
+        position,
         // The simulation can hold a newer private manifest. Otherwise read
         // the slots folded from GameCreated and CriticalHitResolved.
         // Entity.java:7970-7975: active stealth armor leaves the network.
@@ -84,33 +119,13 @@ export function hydrateC3NetworkStateFromGameState(
             member.role,
             manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
           ) && !isStealthArmorActive(unit),
-        iNarcPods: unit?.iNarcPods,
+        ecmDisrupted:
+          resolveC3ECMDisruption([current], against).get(member.entityId) ??
+          false,
+        ...(cutFrom.length > 0 && { cutFrom }),
       };
     }),
-  );
-  const disruptions = resolveC3ECMDisruption(
-    members,
-    electronicWarfareFromUnits(state.units),
-  );
+  }));
 
-  const hydratedState = members.reduce((hydrated, member) => {
-    const positioned = updateC3UnitPosition(
-      hydrated,
-      member.entityId,
-      member.position,
-    );
-    const operational = updateC3UnitOperationalStatus(
-      positioned,
-      member.entityId,
-      member.operational,
-    );
-
-    return updateC3UnitECMStatus(
-      operational,
-      member.entityId,
-      disruptions.get(member.entityId) ?? false,
-    );
-  }, c3State);
-
-  return pruneInactiveC3Networks(hydratedState);
+  return pruneInactiveC3Networks({ networks });
 }

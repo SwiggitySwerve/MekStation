@@ -19,6 +19,7 @@ import {
   zweihanderDeclarationRestriction,
 } from './restrictionActionValidationHelpers';
 import {
+  explicitNonMekUnitType,
   limbConflict,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
@@ -28,6 +29,15 @@ export function canPunch(
 ): IPhysicalAttackRestriction {
   const sharedRestriction = sharedPhysicalTargetRestriction(input);
   if (!sharedRestriction.allowed) return sharedRestriction;
+
+  // PunchAttackAction.java:156
+  if (explicitNonMekUnitType(input.attackerUnitType)) {
+    return {
+      allowed: false,
+      reason: 'Only Meks can punch',
+      reasonCode: 'AttackerNotMek',
+    };
+  }
 
   const unitQuirks = input.unitQuirks ?? [];
 
@@ -123,6 +133,24 @@ export function canKick(
   const sharedRestriction = sharedPhysicalTargetRestriction(input);
   if (!sharedRestriction.allowed) return sharedRestriction;
 
+  // KickAttackAction.java:161
+  if (explicitNonMekUnitType(input.attackerUnitType)) {
+    return {
+      allowed: false,
+      reason: 'Only Meks can kick',
+      reasonCode: 'AttackerNotMek',
+    };
+  }
+
+  // KickAttackAction.java:165
+  if (input.attackerStuck) {
+    return {
+      allowed: false,
+      reason: 'Cannot kick while bogged down',
+      reasonCode: 'AttackerStuck',
+    };
+  }
+
   if (input.attackerProne) {
     return {
       allowed: false,
@@ -210,6 +238,15 @@ export function canMeleeWeapon(
 ): IPhysicalAttackRestriction {
   const sharedRestriction = sharedPhysicalTargetRestriction(input);
   if (!sharedRestriction.allowed) return sharedRestriction;
+
+  // ClubAttackAction.java:305
+  if (explicitNonMekUnitType(input.attackerUnitType)) {
+    return {
+      allowed: false,
+      reason: 'Only Meks can swing a physical weapon',
+      reasonCode: 'AttackerNotMek',
+    };
+  }
 
   const armMounted = meleeWeaponIsArmMounted(input.attackType);
   const needsHand = meleeWeaponNeedsHand(input.attackType);

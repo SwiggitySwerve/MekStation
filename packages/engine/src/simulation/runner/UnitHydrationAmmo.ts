@@ -1,5 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAmmoSlotState } from '@/types/gameplay';
+import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
 
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import {
@@ -43,6 +44,14 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
   return parsePipeSeparatedCritEntry(slotText).every((name) =>
     isAmmunitionEquipmentId(slotEquipmentName(name)),
   );
+}
+
+/** The guidance a missile bin's name says its rounds take. */
+function guidedMunition(name: string): GuidedMunition | undefined {
+  const match = /(artemis[ -]v|artemis|narc)-capable/i.exec(name);
+  return match
+    ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as GuidedMunition)
+    : undefined;
 }
 
 function ammoLookupCandidates(slotText: string): readonly string[] {
@@ -135,12 +144,18 @@ export function ammoBinsForCriticalSlot(
   sourceLocation: string,
   slotIndex: number,
   ammoLookup: AmmoLookup,
-): readonly { readonly binId: string; readonly ammo: ICatalogAmmoStats }[] {
+): readonly {
+  readonly binId: string;
+  readonly ammo: ICatalogAmmoStats;
+  readonly munition?: GuidedMunition;
+}[] {
   return parsePipeSeparatedCritEntry(slotText).flatMap((name, bin) => {
     const ammo = ammoStatsForCriticalSlot(name, ammoLookup);
     const binId =
       ammo && ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id, bin);
-    return ammo && binId ? [{ binId, ammo }] : [];
+    return ammo && binId
+      ? [{ binId, ammo, munition: guidedMunition(name) }]
+      : [];
   });
 }
 
@@ -189,7 +204,7 @@ export function hydrateAmmoStateFromFullUnit(
     for (let slotIndex = 0; slotIndex < sourceSlots.length; slotIndex++) {
       const slotText = sourceSlots[slotIndex];
       if (typeof slotText !== 'string') continue;
-      for (const { binId, ammo } of ammoBinsForCriticalSlot(
+      for (const { binId, ammo, munition } of ammoBinsForCriticalSlot(
         slotText,
         sourceLocation,
         slotIndex,
@@ -207,6 +222,7 @@ export function hydrateAmmoStateFromFullUnit(
           remainingRounds: ammo.shotsPerTon,
           maxRounds: ammo.shotsPerTon,
           isExplosive: ammo.isExplosive,
+          ...(munition && { munition }),
         };
       }
     }
@@ -280,6 +296,7 @@ function hydrateNativeAmmo(
         : mount.id;
     const location = mount.location.toLowerCase();
     const binId = `${location}-${index}-${bin.ammoId}`;
+    const munition = guidedMunition(`${mount.id} ${mount.name ?? ''}`);
     state[binId] = {
       binId,
       weaponType: ownType,
@@ -287,6 +304,7 @@ function hydrateNativeAmmo(
       remainingRounds: bin.shots,
       maxRounds: bin.shots,
       isExplosive: ammo.isExplosive,
+      ...(munition && { munition }),
     };
   });
   return Object.keys(state).length ? state : undefined;

@@ -445,7 +445,13 @@ function indirectWeaponKind(
 ): 'launcher' | 'mortar' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
-  if (type.includes('lrm') || isMultiMissileLauncher(weaponId, weaponName)) {
+  // ThunderboltWeapon.java and CLIATMWeapon.java set F_INDIRECT_FIRE; the
+  // iATM is left out until a shot's trajectory can switch its lock-on off.
+  if (
+    type.includes('lrm') ||
+    type.includes('thunderbolt') ||
+    isMultiMissileLauncher(weaponId, weaponName)
+  ) {
     return 'launcher';
   }
   // Mek Mortar — 'mortar' or 'mek-mortar'.
@@ -564,11 +570,18 @@ export function resolveIndirectFire(
     );
   }
 
-  const beaconBasis = request.targetNarcMarkedByTeam
-    ? 'narc'
-    : request.targetINarcMarkedByTeam
-      ? 'inarc'
-      : undefined;
+  // Thunderbolt ammunition is never Narc-capable, so a pod does not spot for it
+  // (ComputeToHit.java:363-372).
+  const homes = !weaponTypeText(request.weaponId, request.weaponName)
+    .toLowerCase()
+    .includes('thunderbolt');
+  const beaconBasis = !homes
+    ? undefined
+    : request.targetNarcMarkedByTeam
+      ? 'narc'
+      : request.targetINarcMarkedByTeam
+        ? 'inarc'
+        : undefined;
   const beaconPenalty = Math.max(0, 1 + obliqueAttackerModifier);
 
   const spotterResult = findBestSpotter(

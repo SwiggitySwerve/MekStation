@@ -336,7 +336,7 @@ describe('AMSInterception: the defender never learns a hidden shooter', () => {
 });
 
 describe('Any other event that names a hidden shooter', () => {
-  it('withholds a critical hit, whose actor is the shooter', () => {
+  it('tells the unit that took a critical hit, without naming the shooter', () => {
     const event = createCriticalHitEvent({
       gameId: 'game',
       sequence: 1,
@@ -348,7 +348,13 @@ describe('Any other event that names a hidden shooter', () => {
       count: 1,
     });
     expect(event.actorId).toBe('shooter');
-    expect(filter(event, PLAYER_B, sees('target'))).toBeNull();
+    const unnamed = filter(event, PLAYER_B, sees('target'));
+    expect(unnamed?.payload).toEqual({
+      unitId: 'target',
+      location: 'CT',
+      count: 1,
+    });
+    expect(JSON.stringify(unnamed)).not.toContain('shooter');
     expect(filter(event, PLAYER_B, sees('target', 'shooter'))).toBe(event);
   });
 

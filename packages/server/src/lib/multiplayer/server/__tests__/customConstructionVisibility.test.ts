@@ -43,6 +43,14 @@ const OWNER_ONLY_FIELDS = [
   'rightLegHasTalons',
   'leftArmHasTalons',
   'rightArmHasTalons',
+  'caseProtection',
+  'edgePointsRemaining',
+  'gyroType',
+  'heatSinkType',
+  'heatSinks',
+  'initiativeEquipment',
+  'initiativeHQBonus',
+  'initiativeCommandBonus',
 ] as const;
 
 type OwnerOnlyField = (typeof OWNER_ONLY_FIELDS)[number];

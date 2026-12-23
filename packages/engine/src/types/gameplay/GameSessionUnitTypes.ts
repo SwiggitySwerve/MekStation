@@ -113,6 +113,10 @@ export interface IVehicleCriticalAvailabilityProfile {
   )[];
   /** Count of represented target weapons that can be destroyed by location. */
   readonly destroyableWeaponLocationCounts?: Partial<Record<string, number>>;
+  /** The guns at each location, the highest Battle Value first. */
+  readonly weaponsByLocation?: Partial<
+    Record<string, readonly { readonly id: string; readonly name: string }[]>
+  >;
   /** True/false only when scenario construction can prove loaded cargo state. */
   readonly cargoLoaded?: boolean;
   /** Locations whose weapon stabilizer critical has already been represented. */

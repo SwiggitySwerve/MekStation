@@ -140,6 +140,7 @@ function buildCombatRangeHex(
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
+    primaryTargetId: input.primaryTargetId,
   });
   const mountState = deriveAvailableWeaponState({
     distance: rangeArc.distance,
@@ -265,6 +266,7 @@ function buildCombatRangeHex(
       projectedTargetUnit: targetState.projectedTargetUnit,
       directLos: targetHasDirectLos,
       attackerIsRepresentedVehicle,
+      primaryTargetId: input.primaryTargetId,
     }),
     indirectFirePermitted: indirectFire?.available === true,
     indirectFireUnavailableReason,

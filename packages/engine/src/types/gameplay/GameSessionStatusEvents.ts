@@ -57,6 +57,7 @@ import type {
 } from './GameSessionLifecycleEvents';
 import type {
   IFacingChangedPayload,
+  IStealthArmorSwitchedPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
   IMovementInvalidPayload,
@@ -601,6 +602,7 @@ export type GameEventPayload =
   | IMovementLockedPayload
   | IRuntimeMovementStateChangedPayload
   | IFacingChangedPayload
+  | IStealthArmorSwitchedPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload

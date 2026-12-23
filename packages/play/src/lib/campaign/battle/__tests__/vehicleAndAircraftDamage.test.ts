@@ -140,6 +140,20 @@ const crew = (effect: string, componentName: string) => ({
   },
 });
 
+const jam = (location: VehicleLocation, clearable = true) => ({
+  type: GameEventType.CriticalHitResolved,
+  payload: {
+    unitId: tank.id,
+    location,
+    slotIndex: 0,
+    componentType: 'turret',
+    componentName: 'Turret jammed',
+    effect: 'turret_jammed',
+    destroyed: false,
+    ...(clearable && { clearableTurretJam: true }),
+  },
+});
+
 const vehicleState = (session: IGameSession) => {
   const { combatState } = session.currentState.units[tank.id];
   if (combatState?.kind !== 'vehicle') throw new Error('not a vehicle');
@@ -217,6 +231,56 @@ describe('a vehicle', () => {
     expect(vehicleState(open(next(tank, second))).motive.immobilized).toBe(
       true,
     );
+  });
+});
+
+describe("a vehicle's jammed turret", () => {
+  const { TURRET, TURRET_2 } = VehicleLocation;
+  const turrets = { [TURRET]: 6, [TURRET_2]: 6 };
+  const turreted: IGameUnit = {
+    ...tank,
+    vehicleInit: {
+      ...SAMPLE_VEHICLE_INIT,
+      armor: { ...SAMPLE_VEHICLE_INIT.armor, ...turrets },
+      structure: { ...SAMPLE_VEHICLE_INIT.structure, ...turrets },
+    },
+    armorByLocation: { ...tank.armorByLocation, ...turrets },
+    structureByLocation: { ...tank.structureByLocation, ...turrets },
+  };
+  const cleared = {
+    type: GameEventType.AttackLocked,
+    payload: { unitId: tank.id, clearTurretJam: true },
+  };
+  const after = (...events: object[]) => {
+    const battle = play(
+      open(turreted),
+      events as Pick<IGameEvent, 'type' | 'payload'>[],
+    );
+    return vehicleState(open(next(turreted, settle(battle)))).turretLock;
+  };
+
+  it('turns again in the next battle, cleared or not', () => {
+    expect(after(jam(TURRET))).toEqual(after());
+    expect(after(jam(TURRET), cleared)).toEqual(after());
+    expect(after(jam(TURRET), jam(TURRET_2))).toEqual(after());
+  });
+
+  it('stays locked after a second jam of the same turret', () => {
+    expect(after(jam(TURRET), cleared, jam(TURRET))).toEqual({
+      ...after(),
+      primaryLocked: true,
+    });
+    expect(after(jam(TURRET_2), jam(TURRET), jam(TURRET_2))).toEqual({
+      ...after(),
+      secondaryLocked: true,
+    });
+  });
+
+  it('stays locked by a jam recorded before jams could be cleared', () => {
+    expect(after(jam(TURRET, false))).toEqual({
+      ...after(),
+      primaryLocked: true,
+    });
   });
 });
 
