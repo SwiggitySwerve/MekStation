@@ -1,12 +1,12 @@
-import { gameUnitSchema } from '../../src/lib/events/replay/CombatLifecycleSharedSchemas';
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import { INFANTRY_BV_TRACE_FIELDS } from '../../src/types/unit/BVBreakdownTypes';
-import { getEquipmentEntry } from '../../src/utils/construction/equipmentBVResolver';
-import { baseInput } from '../../src/utils/construction/infantry/__tests__/infantryBV.test.helpers';
+import { gameUnitSchema } from '../../packages/engine/src/lib/events/replay/CombatLifecycleSharedSchemas';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import { INFANTRY_BV_TRACE_FIELDS } from '../../packages/engine/src/types/unit/BVBreakdownTypes';
+import { getEquipmentEntry } from '../../packages/engine/src/utils/construction/equipmentBVResolver';
+import { baseInput } from '../../packages/engine/src/utils/construction/infantry/__tests__/infantryBV.test.helpers';
 import {
   calculateInfantryBV,
   calculateInfantryFieldGunBV,
-} from '../../src/utils/construction/infantry/infantryBV';
+} from '../../packages/engine/src/utils/construction/infantry/infantryBV';
 import { aggregateDelta } from '../unit-bv-parity';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 
@@ -41,7 +41,7 @@ test('infantry exposes pre-movement structure and specialization stages', () => 
 });
 
 // MegaMek 48fcb2f64 InfantryBVCalculator.java:128-157, 233-237;
-// java_bv_terms.py finishInfantryWeapons retains the native subtraction order.
+// scripts/java-reference/bv-terms.ts finishInfantryWeapons retains the native subtraction order.
 test.each([
   [
     'Clan Anti-Infantry Clan Jade Falcon Police.blk',

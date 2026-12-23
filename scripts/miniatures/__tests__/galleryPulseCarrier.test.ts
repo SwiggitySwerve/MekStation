@@ -15,6 +15,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -33,12 +34,14 @@ itWithModels(
     expect(record.checks).toMatchObject({
       paired: 5,
       requested: 5,
-      geometry: true,
+      removals: true,
       registration: true,
       sections: true,
       custom: true,
     });
-    expect(record.variants.map((v) => v.clear)).toEqual([true, true]);
+    expect(record.review).toEqual([]);
+    expect(record.variants).toHaveLength(2);
+    await expectListedGaps(record);
     const pick = await fixture();
     for (const level of ['studio', 'board'] as const) {
       const { table, stockPlacements } = record.levels[level];

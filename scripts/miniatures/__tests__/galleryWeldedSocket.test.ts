@@ -33,14 +33,16 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { HEEL_INSET } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 80;
-const SIZING = { tonnage: TONNAGE };
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+/** The rack is the Victor's; its tonnage sets every gun's size. */
+const SIZING = {
+  tonnage: checkedGalleryUnit('victor-vtr-9b', C.BIPED).tonnage,
+};
 
 function depth(mesh: IStripMesh, at: Vector3, normal: Vector3) {
   const ray = new Ray(

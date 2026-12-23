@@ -9,6 +9,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import {
+  applyQuickGameUnitSkills,
+  computeQuickGameForceTotals,
+  createQuickGameUnitRecord,
+} from '@/stores/quickGameBV';
 import { GameStatus, GamePhase, type IGameEvent } from '@/types/gameplay';
 import {
   IQuickGameUnitRequest,
@@ -20,11 +25,6 @@ import {
   QUICK_GAME_STORAGE_KEY,
 } from '@/types/quickgame';
 
-import {
-  applyQuickGameUnitSkills,
-  computeQuickGameForceTotals,
-  createQuickGameUnitRecord,
-} from './quickGameBV';
 import {
   createScenarioActions,
   createBattleActions,

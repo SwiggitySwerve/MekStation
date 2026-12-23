@@ -27,6 +27,13 @@ See [`openspec/specs/`](../openspec/specs/) for the canonical domain specificati
 
 ## Documentation Index
 
+### Direction
+
+- [Open Work](./OPEN-WORK.md) - What is not built yet and still wanted
+- [Owner Decisions](./OWNER-DECISIONS.md) - Decisions that still bind
+- [Campaign House Rules](./CAMPAIGN-HOUSE-RULES.md) - The rules a game master can change
+- [Repository Split](./repository-split/2026-12-22-repository-split.md) - The plan for smaller projects and faster checks
+
 ### Development
 
 - [Getting Started](./development/getting-started.md) - Project setup and running locally
@@ -37,6 +44,7 @@ See [`openspec/specs/`](../openspec/specs/) for the canonical domain specificati
 
 ### Architecture
 
+- [Packages](../packages/README.md) - What the engine, play, server and web app hold and may import
 - [Campaign Combat Loop](./architecture/campaign-combat-loop.md) - End-to-end round trip from contract to campaign state (Wave 5 closure)
 - [Aerospace Combat 2D](./architecture/aerospace-combat-2d.md) - Aerospace-specific combat layer
 

@@ -36,8 +36,8 @@ export const tacticalMapEcmNullifiedTagIndirectFireCombatState: IGameState = {
       ...tacticalMapSemiGuidedTagIndirectFireCombatState.units[
         tacticalMapEcmNullifiedTagIndirectFireTargetId
       ],
-      ecmProtected: true,
-    } as IGameState['units'][string] & { readonly ecmProtected: boolean },
+      ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'curated' }],
+    },
   },
 };
 

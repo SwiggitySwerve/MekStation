@@ -26,6 +26,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { tableSized } from '../gallery/tableSized';
 import { pairedVentedCannons } from '../gallery/ventedCannons';
 import { crosses, meshTree } from '../mounts/checks';
 import {
@@ -273,13 +274,24 @@ itWithModels(
         expect(real.triangles).toHaveLength(
           level === MountLevel.Studio ? 2009 : sign < 0 ? 249 : 254,
         );
-        const witness = shellWitness(real);
+        const edits = new StripEdits(source);
+        expect(edits.remove(real.triangles)).toBe(true);
+        // The drawn sleeve is the artist's own, at the table size.
+        const sized = tableSized(
+          { surfaces: edits.removed(original) },
+          seat,
+          piece.style,
+          level,
+          { tonnage: TONNAGE, chassisId: table.chassisId },
+        ).surfaces;
+        expect(surfaceDigest(sized)).toBe(piece.surfaceHash);
+        const drawn = stripMesh(sized, G.Upper).shells;
+        expect(drawn).toHaveLength(1);
+        const witness = shellWitness(drawn[0]);
+        expect(witnessedShell(bare, shellWitness(real))).toBeUndefined();
         expect(witnessedShell(bare, witness)).toBeUndefined();
         expect(witnessedShell(assembled, witness)).toBeDefined();
         expect(witnessedShell(replacement, witness)).toBeUndefined();
-        const edits = new StripEdits(source);
-        expect(edits.remove(real.triangles)).toBe(true);
-        expect(surfaceDigest(edits.removed(original))).toBe(piece.surfaceHash);
         const recovered = stock.hardware(seat, [piece.style], level, SIZING);
         expect(recovered.weapons).toHaveLength(1);
         expect(recovered.supports).toEqual([]);

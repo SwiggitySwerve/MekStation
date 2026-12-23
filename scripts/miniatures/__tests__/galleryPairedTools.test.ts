@@ -18,17 +18,18 @@ import { heldAssembly } from '../gallery/heldAssembly';
 import { measureLevel } from '../gallery/measure';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
-import { rosterStatus, type IGalleryRoster } from '../gallery/rosters';
+import {
+  readGalleryRoster,
+  rosterStatus,
+  type IGalleryRoster,
+} from '../gallery/rosters';
 import { rosterWithGrip } from '../gallery/toolPrint';
 import { createClearanceCheck } from '../gallery/verifyClearance';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 30;
-const SIZING = { tonnage: TONNAGE };
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -116,9 +117,9 @@ it('resolves a matched pair atomically without swallowing unrelated warnings or 
     expect(rosterWithGrip(suspect, tools[0], tools[1])).toBe(suspect);
 });
 
-for (const [reference, model, kind, count, clear] of [
-  ['mantis-sa-mn', 'mantis-sa-mn', 'claw', 5, 6],
-  ['nyx-nx-80', 'nyx-nx-90', 'lance', 3, 5],
+for (const [reference, model, kind, count] of [
+  ['mantis-sa-mn', 'mantis-sa-mn', 'claw', 5],
+  ['nyx-nx-80', 'nyx-nx-90', 'lance', 3],
 ] as const) {
   itWithModels(
     'recovers both ' +
@@ -139,21 +140,33 @@ for (const [reference, model, kind, count, clear] of [
         removals: true,
       });
       expect(row.removed).toBe(count);
-      expect(row.clear).toBe(clear);
+      const listed = listedVariants(record);
+      await expectListedGaps(record);
+      expect(row.clear).toBe(job.body.variantIds.length - listed.length);
       expect(record.approved).toBe(false);
       verifyGalleryResult(job, JSON.parse(JSON.stringify(prepared)), false);
       for (const v of record.variants) {
         if (v.stockId === 'mantis-mts-l') {
+          // Its torso lasers without a place take nothing from the lance.
           expect(v).toMatchObject({
             heldTool: 'mount:recovered:lance:Right Arm@4,5',
-            clear: true,
+            clear: !listed.includes(v.stockId),
           });
           expect(v.lance?.donorId).toBe(v.stockId);
           expect(v.secondTool).toBeUndefined();
           continue;
         }
-        if (v.stockId === model || (kind === 'claw' && v.clear)) {
-          expect(v).toMatchObject({ heldTool: l, secondTool: r, clear: true });
+        const { loadout } = await readGalleryRoster(
+          v.stockId,
+          record.configuration,
+        );
+        const claws = loadout.filter((m) => m.equipmentId === 'claw');
+        if (v.stockId === model || claws.length === 2) {
+          expect(v).toMatchObject({
+            heldTool: l,
+            secondTool: r,
+            clear: !listed.includes(v.stockId),
+          });
           expect(v.warnings).not.toContain('missing-style:' + l);
           expect(v.warnings).not.toContain('missing-style:' + r);
         } else {
@@ -377,7 +390,9 @@ itWithModels(
       const a = heldAssembly(print.heldTool!, table, surfaces);
       const b = heldAssembly(print.secondTool!, table, surfaces);
       const full = b.attach(a.attach(surfaces));
-      const clearance = createClearanceCheck(surfaces, level, SIZING);
+      const clearance = createClearanceCheck(surfaces, level, {
+        tonnage: job.body.tonnage,
+      });
       expect(clearance.check([], full, [a, b])).toEqual([]);
       expect(clearance.check([], a.attach(surfaces), [a, b])).toContain(
         'placement:mesh-count',

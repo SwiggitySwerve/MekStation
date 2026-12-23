@@ -1,3 +1,4 @@
+import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 import {
   assertMechCrewSeat,
   getMechCrewType,
@@ -7,8 +8,6 @@ import {
 import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
-
-import { modifiedPatch } from '../unitStoreIdentityActions';
 
 export interface UnitCrewActions {
   setCrewSeat: (seat: IMechCrewSeat) => void;

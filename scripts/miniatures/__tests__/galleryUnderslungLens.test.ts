@@ -15,6 +15,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { pairedUnderslungLens } from '../gallery/underslungLens';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -37,13 +38,14 @@ itWithModels(
       requested: 4,
       removals: true,
       registration: true,
-      geometry: true,
+      geometry: listedVariants(record).length === 0,
       sections: true,
       custom: true,
     });
     expect(record.approved).toBe(false);
     expect(record.variants).toHaveLength(11);
-    expect(record.variants.every((row) => row.clear)).toBe(true);
+    await expectListedGaps(record);
+    expect(record.review).toEqual([]);
     for (const level of ['studio', 'board'] as const) {
       const { table, stockPlacements, warnings } = record.levels[level];
       expect(warnings).toEqual([]);

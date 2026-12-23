@@ -189,4 +189,6 @@ export function handleEquipmentRemoveAction({
   if (!slot || slot.type !== 'equipment' || !slot.equipmentId) return;
 
   clearEquipmentLocation(slot.equipmentId);
+  if (slot.secondary?.equipmentId)
+    clearEquipmentLocation(slot.secondary.equipmentId);
 }

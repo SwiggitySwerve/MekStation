@@ -1,11 +1,11 @@
 /** One strict pinned-source BV comparator. See unit-bv-parity.md for the contract. */
 import { z } from 'zod';
 
-import type { IUnitValidateResult } from '../src/types/unit/UnitTypeHandler';
+import type { IUnitValidateResult } from '../packages/engine/src/types/unit/UnitTypeHandler';
 import type { LocalQuantityFact } from './unit-construction-quantities';
 import type { LocalWeightFact } from './unit-construction-weights';
 
-import stages from './megameklab-conversion/java-reference/bv-stages.json';
+import stages from './java-reference/bv-stages.json';
 
 export const FAMILIES = [
   'battlemechs',

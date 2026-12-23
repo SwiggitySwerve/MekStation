@@ -8,6 +8,7 @@
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   IDENTITY_FRAME,
@@ -25,15 +26,24 @@ import {
   readBodyCuts,
   readSeatSections,
 } from '../mounts/hardpoints';
+import {
+  bay,
+  expectOpenTubes,
+  frameOf,
+  seatPoints,
+  type Surfaces,
+} from './openTubes.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
-const SIZING = { tonnage: TONNAGE };
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
 
 const recipes = readBodyRecipes();
 const catapult = recipes.find((r) => r.body.id === 'catapult-cplt-c1')!;
 const pod = PREPARED_HARDPOINTS.table(catapult.body.id)!;
 const panther = PREPARED_HARDPOINTS.table('panther-alley-cat-1')!;
+/** The mech's tonnage sets every gun's size. */
+const SIZING = { tonnage: catapult.body.tonnage };
 const lrm20 = 'missile.lrm.s3.r20';
 const tallHeight = 6.37;
 
@@ -81,48 +91,51 @@ function weapon(location: L, name: string, index = 0) {
 
 describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
   const input = {
-    tonnage: TONNAGE,
+    tonnage: SIZING.tonnage,
     assetId: 'custom',
     level,
     bodySurfaces: [],
     table: pod,
   };
 
-  it.each([
-    ['paired lasers', ['laser.s2', 'laser.s2']],
-    ['short SRM rack', ['missile.srm.s1.r2']],
-  ] as const)('keeps %s beyond the Catapult torso collars', (_, styles) => {
-    const seats = pod.hardpoints.filter(
-      (s) => s.id.endsWith('-laser') && !s.id.includes('lower'),
-    );
-    expect(seats).toHaveLength(4);
-    for (const seat of seats) {
-      if (seat.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(seat.id);
-      const local = invertFrame(seat.anchor.rest);
-      const { weapons } = seatHardware(
-        { ...seat, anchor: seat.anchor },
-        styles,
-        level,
-        SIZING,
-      );
-      expect(weapons).toHaveLength(styles.length);
-      for (const gun of weapons) {
-        let muzzle = -Infinity;
-        for (const { positions: p } of gun) {
-          for (let i = 0; i < p.length; i += 3) {
-            muzzle = Math.max(
-              muzzle,
-              applyFrame(local, [p[i], p[i + 1], p[i + 2]])[1],
-            );
-          }
-        }
+  const collarSeats = pod.hardpoints.filter(
+    (s) => s.id.endsWith('-laser') && !s.id.includes('lower'),
+  );
+
+  it.each(['laser.s2', 'laser.s1', 'missile.srm.s1.r2'] as const)(
+    'keeps a %s beyond the Catapult torso collars',
+    (style) => {
+      expect(collarSeats).toHaveLength(4);
+      for (const seat of collarSeats) {
+        const { weapons } = seatHardware(
+          frameOf(seat).seat,
+          [style],
+          level,
+          SIZING,
+        );
+        expect(weapons).toHaveLength(1);
+        const muzzle = Math.max(
+          ...weapons[0].flatMap((s) => seatPoints(s, seat).map((p) => p[1])),
+        );
         // The retained artist collars extend 5.06 local units from the plug.
         expect(muzzle).toBeGreaterThan(5.06);
       }
-    }
+    },
+  );
+
+  it('takes one gun on each torso point', () => {
+    for (const seat of collarSeats)
+      expect(() =>
+        seatHardware(
+          frameOf(seat).seat,
+          ['laser.s2', 'laser.s2'],
+          level,
+          SIZING,
+        ),
+      ).toThrow('One gun per connection point');
   });
 
-  it('fills both Catapult pods with the reviewed C1 LRM-15 faces, down to every vertex', () => {
+  it('fills both Catapult pods with the reviewed C1 LRM-15 faces, with table tubes', () => {
     const c1 = catapult.assemblies.find((a) => a.stockId === catapult.body.id)!;
     const hardware = placeSeatPiecesAtRest(
       catapult,
@@ -134,19 +147,72 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       loadout: [weapon(L.LEFT_ARM, 'LRM 15'), weapon(L.RIGHT_ARM, 'LRM 15')],
     });
     expect(result.placements).toHaveLength(2);
+    const bays = pod.hardpoints
+      .filter((s) => s.podFace)
+      .map((seat) => {
+        const style = result.placements.find(
+          (p) => p.hardpointId === seat.id,
+        )!.style;
+        return { seat, ...bay(seat, style, SIZING.tonnage) };
+      });
+    expect(bays).toHaveLength(2);
     // A frame rotation and the recipe's Euler rotation may produce opposite
     // signs on zero normals. Compare every component numerically, without
     // rounding or changing any stock digest.
     const expected = merge(hardware);
     expect(result.surfaces).toHaveLength(expected.length);
+    let resized = 0;
     for (const [i, surface] of expected.entries()) {
       const actual = result.surfaces[i];
       expect(actual.group).toBe(surface.group);
       expect(actual.material).toBe(surface.material);
-      for (const key of ['positions', 'indices', 'normals'] as const) {
-        const values = actual[key];
-        expect(values).toHaveLength(surface[key].length);
-        expect(values.findIndex((v, j) => v !== surface[key][j])).toBe(-1);
+      for (const key of ['positions', 'indices', 'normals'] as const)
+        expect(actual[key]).toHaveLength(surface[key].length);
+      expect(actual.indices.findIndex((v, j) => v !== surface.indices[j])).toBe(
+        -1,
+      );
+      // Only what lies inside a printed tube may differ from the stock face.
+      const inTube = (from: Surfaces[number]) => {
+        const views = bays.map((b) => seatPoints(from, b.seat));
+        return (j: number) =>
+          bays.some(({ tubes, front, printed }, n) => {
+            const [u, y, w] = views[n][j];
+            return (
+              y > front - 2 &&
+              y < front + 0.11 &&
+              tubes.some(
+                ({ x, z }) => Math.hypot(u - x, w - z) <= printed + 1e-4,
+              )
+            );
+          });
+      };
+      const custom = inTube(actual),
+        stock = inTube(surface);
+      for (let j = 0; j < surface.positions.length / 3; j++) {
+        if (
+          ['positions', 'normals'].every((key) =>
+            [0, 1, 2].every((k) => {
+              const at = 3 * j + k;
+              const name = key as 'positions' | 'normals';
+              return actual[name][at] === surface[name][at];
+            }),
+          )
+        )
+          continue;
+        expect([custom(j), stock(j)]).toEqual([true, true]);
+        resized += 1;
+      }
+    }
+    expect(resized).toBeGreaterThan(0);
+    for (const { seat, tubes, front, mouth } of bays) {
+      const points = result.surfaces.flatMap((s) => seatPoints(s, seat));
+      for (const { x, z } of tubes) {
+        const radius = Math.min(
+          ...points
+            .filter((p) => Math.abs(p[1] - front) < 1e-4)
+            .map((p) => Math.hypot(p[0] - x, p[2] - z)),
+        );
+        expect(2 * radius).toBeCloseTo(mouth, 3);
       }
     }
   });
@@ -160,6 +226,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
     ({ table, id, location }) => {
       const seat = table.hardpoints.find((h) => h.id === id)!;
       const recipe = recipes.find((r) => r.body.id === table.chassisId)!;
+      const { tonnage } = recipe.body;
       const faces = recipe.carriers
         .filter((c) => seat.allowed?.includes(c.id))
         .flatMap((c) => c.primitives)
@@ -168,23 +235,23 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       const height = Math.max(...faces.map((f) => f.height));
       const front = faces[0].front;
       expect(seat.podFace).toEqual({ width, height, front });
-      if (seat.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(id);
-      const local = invertFrame(seat.anchor.rest);
       for (const name of ['LRM 5', 'LRM 10', 'LRM 15', 'LRM 20', 'SRM 6']) {
         const result = assembleCustomMount({
           ...input,
+          tonnage,
           table: { ...table, hardpoints: [seat] },
           loadout: [weapon(location, name)],
         });
         expect(result.placements).toHaveLength(1);
-        const points = result.surfaces.flatMap(({ positions: v }) =>
-          Array.from({ length: v.length / 3 }, (_, i) =>
-            applyFrame(local, [v[3 * i], v[3 * i + 1], v[3 * i + 2]]),
-          ),
-        );
+        const [{ style }] = result.placements;
+        expectOpenTubes(result.surfaces, seat, style, tonnage);
+        const points = result.surfaces.flatMap((s) => seatPoints(s, seat));
+        const frame = bay(seat, style, tonnage);
+        // The LRM-20 has its own taller plate on the C1 pods.
+        const tall = table === pod && name === 'LRM 20';
         for (const [axis, span] of [
-          [0, width],
-          [2, table === pod && name === 'LRM 20' ? tallHeight : height],
+          [0, frame.width],
+          [2, tall ? tallHeight : frame.height],
         ] as const) {
           const coords = points.map((p) => p[axis]);
           expect(Math.min(...coords)).toBeCloseTo(-span / 2, 2);
@@ -211,8 +278,9 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
           applyFrame(local, [v[3 * i], v[3 * i + 1], v[3 * i + 2]]),
         ).filter((p) => Math.abs(p[1] - front) < 1e-5),
       );
-      // The printed C1 mouth is 1.1924 model units across. Check each
-      // recessed lip at its measured center, including the outer rows.
+      // Check each recessed lip at its measured center, including the
+      // outer rows.
+      const { mouth } = gunFactors(lrm20, SIZING);
       for (let x = -2; x <= 2; x++) {
         for (let z = -1.5; z <= 1.5; z++) {
           const radius = Math.min(
@@ -220,17 +288,16 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
               Math.hypot(u - x * 1.5225, v - z * 1.5225),
             ),
           );
-          expect(2 * radius * hp.anchor.rest.scale).toBeCloseTo(1.1924, 2);
+          expect(2 * radius * hp.anchor.rest.scale).toBeCloseTo(mouth!, 2);
         }
       }
-      const mixed = [lrm20, 'missile.srm.s1.r6'] as const;
-      expect(seatHardware(hp, mixed, level, SIZING)).toEqual(
-        seatHardware({ ...hp, weaponLayouts: undefined }, mixed, level, SIZING),
-      );
+      expect(() =>
+        seatHardware(hp, [lrm20, 'missile.srm.s1.r6'], level, SIZING),
+      ).toThrow('One gun per connection point');
     }
   });
 
-  it('keeps separate launchers on a shared pod and drops both with the arm', () => {
+  it('names the second launcher of a C1 arm and drops the first with the arm', () => {
     const left = pod.hardpoints.find((h) => h.id === 'left-pod')!;
     const table = { ...pod, hardpoints: [left] };
     const loadout = [
@@ -238,20 +305,16 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       weapon(L.LEFT_ARM, 'SRM 6', 1),
     ];
     const result = assembleCustomMount({ ...input, table, loadout });
-    expect(result.placements.map((p) => p.instanceId)).toEqual(
-      loadout.map((m) => m.instanceId),
-    );
-    if (left.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(left.id);
-    const center = left.anchor.rest.origin[0];
-    let crossesMidline = false;
-    for (const { indices, positions } of result.surfaces) {
-      for (let i = 0; i < indices.length; i += 3) {
-        const xs = [0, 1, 2].map((j) => positions[3 * indices[i + j]] - center);
-        if (Math.min(...xs) < -1e-5 && Math.max(...xs) > 1e-5)
-          crossesMidline = true;
-      }
-    }
-    expect(crossesMidline).toBe(false);
+    const [first, second] = loadout.map((m) => m.instanceId);
+    expect(result.placements.map((p) => p.instanceId)).toEqual([first]);
+    expect(result.leftOff).toEqual([second]);
+    const alone = assembleCustomMount({
+      ...input,
+      table,
+      loadout: [loadout[0]],
+    });
+    expect(result.surfaces).toEqual(alone.surfaces);
+    expect(result.surfaces.length).toBeGreaterThan(0);
     const lost = assembleCustomMount({
       ...input,
       table,

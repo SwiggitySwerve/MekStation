@@ -38,14 +38,15 @@ import { createGalleryVerifier } from '../gallery/verify';
 import { muzzleRays } from '../gallery/verifyClearance';
 import { crosses, meshTree } from '../mounts/checks';
 import { archerId, loadArcher as source } from './archerBody.test-support';
+import {
+  expectListedGaps,
+  listedGaps,
+  listedVariants,
+} from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
-const SIZING = { tonnage: TONNAGE, chassisId: 'archer-primitive' };
 
 type Mesh = readonly IMiniatureSurface[];
 
@@ -275,6 +276,9 @@ async function fit(
   omittedSections: readonly S[] = [],
 ) {
   const { body, table, record } = await source(level);
+  // The mech's tonnage sets every gun's size.
+  const { tonnage } = record;
+  const sizing = { tonnage, chassisId: record.modelId };
   let gun: IMiniatureSurface[] = [];
   const result = assembleCustomMount(
     {
@@ -284,10 +288,10 @@ async function fit(
       bodySurfaces: body,
       loadout,
       omittedSections,
-      tonnage: TONNAGE,
+      tonnage,
     },
     (seat, styles, l) => {
-      const hardware = seatHardware(seat, styles, l, SIZING);
+      const hardware = seatHardware(seat, styles, l, sizing);
       if (seat.id === 'hd-rear') gun = hardware.weapons.flat();
       return hardware;
     },
@@ -323,9 +327,9 @@ for (const level of LEVELS) {
         seats.find((s) => s.id === 'hd-front')!.anchor.rest.scale,
       );
       expect(origin[0]).toBe(0);
-      expect(origin[1]).toBe(0.5);
-      // 46.732 on the studio mesh, 46.708 on the board mesh.
-      expect(Math.abs(origin[2] - 46.72)).toBeLessThan(0.03);
+      expect(origin[1]).toBe(2);
+      // 47.211 on the studio mesh, 47.191 on the board mesh.
+      expect(Math.abs(origin[2] - 47.2)).toBeLessThan(0.03);
       for (const [id, section, ...values] of SEATS) {
         const seat = seats.find((s) => s.id === id)!;
         const { rest } = seat.anchor;
@@ -362,8 +366,15 @@ for (const level of LEVELS) {
         );
         expect(aft.map((m) => m.name)).toEqual([weapon]);
         const variant = record.variants.find((v) => v.stockId === id)!;
-        expect(variant.clear).toBe(true);
-        expect(variant[level]).toEqual([]);
+        // Only a listed gun may be without a place, and never the aft one.
+        await expectListedGaps(record);
+        expect(variant.clear).toBe(!listedVariants(record).includes(id));
+        expect(variant[level]).toHaveLength(
+          listedGaps(record).filter((gap) => gap.variant === id).length,
+        );
+        for (const issue of variant[level]) expect(issue).toMatch(/^missing:/);
+        expect(variant[level]).not.toContain('missing:' + aft[0].instanceId);
+        expect(mentions(variant[level], 'hd-rear')).toBe(false);
 
         const { rear, gun } = await fit(level, loadout);
         expect(rear.map((p) => [p.instanceId, p.section])).toEqual([
@@ -382,14 +393,14 @@ for (const level of LEVELS) {
         const [left, right] = range(gun, 0);
         expect(left + right).toBeCloseTo(0, 2);
         expect(blocked(body, rays)).toBe(false);
-        expect(
-          mentions(
-            createGalleryVerifier(body, table, level, TONNAGE).checkLoadout(
-              loadout,
-            ),
-            'hd-rear',
-          ),
-        ).toBe(false);
+        const found = createGalleryVerifier(
+          body,
+          table,
+          level,
+          record.tonnage,
+        ).checkLoadout(loadout);
+        expect(mentions(found, 'hd-rear')).toBe(false);
+        expect(found).not.toContain('missing:' + aft[0].instanceId);
         // Let into the deck, with the whole bore above it.
         const top = deck(body, gun);
         const [floor, roof] = range(gun, 2);
@@ -445,8 +456,13 @@ for (const level of LEVELS) {
   itWithModels(
     'stops when the wanted rear Archer head seat cannot be placed on ' + level,
     async () => {
-      const { body, table } = await source(level);
-      const verifier = createGalleryVerifier(body, table, level, TONNAGE);
+      const { body, table, record } = await source(level);
+      const verifier = createGalleryVerifier(
+        body,
+        table,
+        level,
+        record.tonnage,
+      );
       const rows = [exerciseLoadout(C.BIPED, [L.HEAD])];
       const issues = rows.map((row) => verifier.checkLoadout(row));
       for (const id of ['hd-rear', 'hd-front']) {
@@ -459,6 +475,7 @@ for (const level of LEVELS) {
             { table: short, issues, moved: [] },
             rows,
             [L.HEAD],
+            { tonnage: record.tonnage, chassisId: table.chassisId },
             verifier,
             () => [],
           ),
@@ -469,7 +486,7 @@ for (const level of LEVELS) {
       const checkLoadout = jest.fn(verifier.checkLoadout);
       const floating = (seat: ISeatHardpoint): ISeatSample[] => [
         {
-          at: [0, 0.5, 60],
+          at: [0, 2, 60],
           pixel: 0,
           group: G.Upper,
           section: S.HEAD,
@@ -482,6 +499,7 @@ for (const level of LEVELS) {
           { table, issues, moved: [] },
           rows,
           [L.HEAD],
+          { tonnage: record.tonnage, chassisId: table.chassisId },
           { ...verifier, checkLoadout },
           floating,
         ),
@@ -494,8 +512,13 @@ for (const level of LEVELS) {
   itWithModels(
     'leaves the fit alone without a rear Archer head weapon on ' + level,
     async () => {
-      const { body, table } = await source(level);
-      const verifier = createGalleryVerifier(body, table, level, TONNAGE);
+      const { body, table, record } = await source(level);
+      const verifier = createGalleryVerifier(
+        body,
+        table,
+        level,
+        record.tonnage,
+      );
       const rows = [exerciseLoadout(C.BIPED), await loadoutOf(archerId('2r'))];
       const without = {
         ...table,
@@ -506,7 +529,14 @@ for (const level of LEVELS) {
         const before = { table: given, issues: [], moved: [] };
         for (const rear of [undefined, [], [L.CENTER_TORSO]])
           expect(
-            fitArcherHeadRearSeat(before, rows, rear, verifier, () => []),
+            fitArcherHeadRearSeat(
+              before,
+              rows,
+              rear,
+              { tonnage: record.tonnage, chassisId: table.chassisId },
+              verifier,
+              () => [],
+            ),
           ).toBe(before);
       }
     },
@@ -517,7 +547,7 @@ for (const level of LEVELS) {
     'draws one of two rear Archer head guns and leaves the other off on ' +
       level,
     async () => {
-      const { body, table } = await source(level);
+      const { body, table, record } = await source(level);
       const loadout = variants.map(
         ([, name], i): IMiniatureMount => ({
           location: L.HEAD,
@@ -532,7 +562,7 @@ for (const level of LEVELS) {
       const { rear } = await fit(level, loadout);
       expect(rear.map((p) => p.instanceId)).toEqual(['pair-0']);
       expect(
-        createGalleryVerifier(body, table, level, TONNAGE).checkLoadout(
+        createGalleryVerifier(body, table, level, record.tonnage).checkLoadout(
           loadout,
         ),
       ).toContain('missing:pair-1');

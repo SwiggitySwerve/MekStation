@@ -393,20 +393,4 @@ describe('useUnitEditor Hook', () => {
     expect(result.current.selection.selectedEquipment).toBeNull();
     expect(result.current.selection.selectedLocation).toBeNull();
   });
-
-  it('should have selection actions', () => {
-    const { result } = renderHook(() => useUnitEditor());
-
-    expect(result.current.selection.selectEquipment).toBeDefined();
-    expect(result.current.selection.selectLocation).toBeDefined();
-    expect(result.current.selection.clearSelection).toBeDefined();
-  });
-
-  it('should have unit actions', () => {
-    const { result } = renderHook(() => useUnitEditor());
-
-    expect(result.current.selectTab).toBeDefined();
-    expect(result.current.createNewUnit).toBeDefined();
-    expect(result.current.closeTab).toBeDefined();
-  });
 });

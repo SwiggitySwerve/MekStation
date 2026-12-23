@@ -52,8 +52,10 @@ import type { IGalleryGeometry, IRemoval } from './types';
 
 import { connectedVertices } from '../articulation';
 import { segmentBodySurfaces } from '../meshMemory';
-import { checkedGalleryUnit } from '../mounts/hardpoints';
-import { physicalSectionsForBody } from '../mounts/hardpoints';
+import {
+  checkedGalleryUnit,
+  physicalSectionsForBody,
+} from '../mounts/hardpoints';
 import { galleryCutPlan } from './cuts';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';
@@ -80,6 +82,7 @@ interface IPiece {
   readonly style: ModuleStyle;
   readonly seat: ISeatHardpoint;
   readonly surfaces: Surfaces;
+  readonly standing?: true;
 }
 
 /** Keep the part of a removed selection on the far side of the plane. */
@@ -326,6 +329,7 @@ function stripLevel(
       style: styles.rack,
       seat: rackSeat(rack.piece, rack.deck, pitch, styles.rack),
       surfaces: rack.piece,
+      standing: true,
     },
     {
       key: keys.ppc,

@@ -5,7 +5,7 @@ import {
   isCombatValidationAggregateGapRow,
   type CombatValidationGapInventoryRow,
   type CombatValidationGapScope,
-} from '../src/simulation/runner/CombatValidationGapInventory';
+} from '../packages/engine/src/simulation/runner/CombatValidationGapInventory';
 
 type GapOutputFormat = 'json' | 'markdown' | 'refs' | 'summary';
 

@@ -123,8 +123,10 @@ Primary input is `--config <path>` (JSON); flags override config values. Minimum
 - `--pilots <vault|template>`: pilot generation strategy
 - `--pilot-skill-band <green|regular|veteran|elite>`: template-synthesis skill band
 - `--map-radius <N>`: hex map radius
-- `--terrain-biome <name>`: Phase-7 biome placeholder; `none` (default, weighted terrain) or a future biome name; an unknown biome SHALL warn and proceed with the default
+- `--terrain-biome <name>`: `temperate` (default), `desert`, `mountain` or `urban`, recorded with the run but not yet used to generate its map; the legacy `none` SHALL warn and become `temperate`, and any other name SHALL be rejected
 - `--output <path>`: output JSON path (default `./swarm-output.json`)
+
+Flag values SHALL pass the same validation as the config file.
 
 Sequential `BatchRunner.runBatch` SHALL be the only execution path; no worker-thread parallelism. A lint rule or test SHALL block `worker_threads` imports in `BatchRunner.ts` until Phase 7 opts in.
 
@@ -293,7 +295,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Formatter Contract
 
-`scripts/format-event-log.py` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
+`scripts/format-event-log.ts` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
 
 | Event type | Canonical payload fields the formatter MUST read |
 |---|---|
@@ -350,7 +352,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Columnar Layout
 
-`scripts/format-event-log.py` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
+`scripts/format-event-log.ts` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
 
 ```
 s<seq:5d> t<turn:2d> <phase:8s> <side:9s> <actor:14s> <action:24s>  <action-summary>

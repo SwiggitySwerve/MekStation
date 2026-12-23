@@ -1,7 +1,7 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { EngineType } from '../../src/types/construction/EngineType';
-import { calculateExplosivePenalties } from '../../src/utils/construction/battleValueExplosivePenalties';
+import { EngineType } from '../../packages/engine/src/types/construction/EngineType';
+import { calculateExplosivePenalties } from '../../packages/engine/src/utils/construction/battleValueExplosivePenalties';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

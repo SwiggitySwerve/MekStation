@@ -37,6 +37,9 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -53,6 +56,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { RefitClass } from '@/types/campaign/Refit';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -207,6 +211,12 @@ interface IControlledHost {
   readonly refuse: (reason: string, code?: string) => void;
 }
 
+/** How many days an AdvanceDay asks for, as the real host reads it. */
+const daysOf = (intent: ICampaignIntent | undefined): number =>
+  intent?.kind === 'AdvanceDay'
+    ? ((intent.payload as { readonly days?: number }).days ?? 1)
+    : 0;
+
 function controlledHost(server: IFakeServer): IControlledHost {
   const handlers = new Set<(message: IServerMessage) => void>();
   const sent: ICampaignIntent[] = [];
@@ -247,7 +257,7 @@ function controlledHost(server: IFakeServer): IControlledHost {
         body: {
           ...record.body,
           currentDate: new Date(
-            Date.parse(record.body.currentDate) + DAY_MS,
+            Date.parse(record.body.currentDate) + daysOf(advance) * DAY_MS,
           ).toISOString(),
         },
       };
@@ -519,7 +529,7 @@ async function buildWorld(pending: readonly ICombatOutcome[] = []) {
   installCampaignPersistenceWiring();
   useCampaignPersistenceStore.getState().markDirty();
   await useCampaignPersistenceStore.getState().saveCampaign();
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   STUB_PROCESSORS.forEach(pipeline.register);
@@ -691,6 +701,71 @@ describe('T6 co-op host computes the day before the host commits it', () => {
     expect(vaultAwards()).toBe(0);
     expect(campaignPuts(server)).toEqual([]);
     expect(store.getState().campaign!.id).toBe('campaign-elsewhere');
+  });
+
+  it('(C7) a refit that finishes on the day moves the unit only once the host commits', async () => {
+    const { store, server, host } = await buildWorld();
+    getDayPipeline().register(refitProcessor);
+    const unit = {
+      unitId: 'u1',
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical' as const,
+      unitName: 'Atlas AS7-D',
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready' as const,
+    };
+    useCampaignRosterStore.getState().addUnit(unit);
+    const limits = {
+      unitId: 'u1',
+      maxArmorPerLocation: { left_arm: 30 },
+      maxStructurePerLocation: { left_arm: 17 },
+      maxAmmoPerBin: {},
+    };
+    store.getState().updateCampaign({
+      refitOrders: [
+        {
+          id: 'refit-1',
+          unitId: 'u1',
+          targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+          targetDesign: {
+            unitRef: 'custom-atlas',
+            sourceVersion: 1,
+            chassis: 'Atlas',
+            variant: 'Refit',
+            limits,
+          },
+          refitClass: RefitClass.VariantUpgrade,
+          estimatedCost: 1,
+          estimatedHours: 1,
+          hoursCompleted: 0,
+          status: 'in-progress',
+          createdAt: '3025-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+    const units = () => useCampaignRosterStore.getState().units;
+
+    host.onIntent = () => host.refuse('not now');
+    expect(await store.getState().advanceDay()).toBeNull();
+    expect(units()).toEqual([unit]);
+    expect(store.getState().campaign!.refitOrders?.[0].status).toBe(
+      'in-progress',
+    );
+
+    host.onIntent = () => host.commit();
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    const refitted = {
+      unitId: 'u1',
+      unitRef: 'custom-atlas',
+      unitSource: 'custom',
+      sourceVersion: 1,
+    };
+    expect(units()).toEqual([expect.objectContaining(refitted)]);
+    // The day's save carries the finished order and the moved unit together.
+    expect(server.record!.body.refitOrders?.[0].status).toBe('completed');
+    expect(server.record!.body.rosterProjection?.units).toEqual([
+      expect.objectContaining(refitted),
+    ]);
   });
 });
 
@@ -1554,5 +1629,59 @@ describe('T6 co-op: advanceDays and the post-commit install tail (B-3, r8/r9)', 
     ).toEqual([]);
     expect(recordDayMs(server)).toBe(startDate + 2 * DAY_MS);
     expect(currentPilot().xp).toBe(10);
+  });
+});
+
+describe('co-op host journey: one command for the whole trip', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it('computes every travel day, asks the host once, and saves once', async () => {
+    const { store, server, host, startVersion, startDate } = await buildWorld([
+      outcome('m-1'),
+    ]);
+    const { elapsedDays } = store.getState().previewTravelToSystem('outreach')!;
+    expect(elapsedDays).toBeGreaterThan(1);
+    host.onIntent = () => host.commit();
+
+    expect(await store.getState().travelToSystem('outreach')).toBe(true);
+    await settle();
+
+    expect(host.sent).toEqual([
+      expect.objectContaining({
+        kind: 'AdvanceDay',
+        payload: { days: elapsedDays },
+      }),
+    ]);
+    expect(campaignPuts(server)).toHaveLength(1);
+    expect(server.record!.version).toBe(startVersion + 2);
+    expect(recordDayMs(server)).toBe(startDate + elapsedDays * DAY_MS);
+    expect(server.record!.body.currentSystemId).toBe('outreach');
+    expect(dayMs()).toBe(startDate + elapsedDays * DAY_MS);
+    expect(currentPilot().xp).toBe(10 * elapsedDays);
+    expect(currentPilot().campaignMissions).toBe(1);
+    expect(store.getState().processedBattleIds).toEqual(['m-1']);
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
+  });
+
+  it('leaves the company where it was when the host refuses the journey', async () => {
+    const { store, server, host, startVersion, startDate } = await buildWorld();
+    const before = store.getState().campaign!;
+    host.onIntent = () => host.refuse('not now');
+
+    expect(await store.getState().travelToSystem('outreach')).toBe(false);
+    await settle();
+
+    expect(campaignPuts(server)).toEqual([]);
+    expect(server.record!.version).toBe(startVersion);
+    expect(dayMs()).toBe(startDate);
+    expect(store.getState().campaign!.currentSystemId).toBe(
+      before.currentSystemId,
+    );
+    expect(store.getState().campaign!.finances.balance.amount).toBe(
+      before.finances.balance.amount,
+    );
+    expect(currentPilot().xp).toBe(0);
+    expect(store.getState().activityLog).toEqual([]);
   });
 });

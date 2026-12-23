@@ -1,6 +1,6 @@
 /**
  * Plates, saddles and launchers sculpted in seat
- * coordinates.
+ * coordinates, and the longer heel behind a drawn gun.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -11,9 +11,17 @@ import type {
   ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
 import type { Sculpt } from '../miniatureWorkshop/sculpture/sculpt';
+import type { MechPartGroup } from '../tabletop/mechKitParts';
+import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
 
-import { applyFrame, rotation } from '../miniatureHierarchy/frames';
+import {
+  applyFrame,
+  cross,
+  dot,
+  rotation,
+  type FrameVec3,
+} from '../miniatureHierarchy/frames';
 import { cutCapDepth } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
@@ -150,6 +158,77 @@ export function launcher(
       : room - Math.min(room / 2, 0.001 / seat.anchor.rest.scale),
     mouthSize === undefined ? undefined : mouthSize / scale,
   );
+}
+
+/** The back face of a drawn gun carried straight into the armor: a support
+ * in the gun's own outline, so the gun keeps its size and place. It is open
+ * toward the gun, whose back closes it. */
+export function heelSurface(
+  gun: readonly IMiniatureSurface[],
+  forward: FrameVec3,
+  depth: number,
+  group: MechPartGroup,
+): IMiniatureSurface {
+  const triangles = gun.flatMap(({ positions, indices }) =>
+    Array.from({ length: indices.length / 3 }, (_, t) =>
+      [0, 1, 2].map((k): FrameVec3 => {
+        const n = indices[t * 3 + k] * 3;
+        return [positions[n], positions[n + 1], positions[n + 2]];
+      }),
+    ),
+  );
+  const back = triangles
+    .flat()
+    .reduce((low, p) => Math.min(low, dot(p, forward)), Infinity);
+  const face = triangles.filter((corners) =>
+    corners.every((p) => dot(p, forward) - back < 1e-4),
+  );
+  const key = (p: FrameVec3) => p.map((v) => Math.round(v * 1000)).join();
+  const outline = new Map<string, readonly [FrameVec3, FrameVec3]>();
+  for (const [a, b, c] of face)
+    for (const [m, n] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      // An edge shared by two triangles is inside the outline.
+      if (!outline.delete(key(n) + '/' + key(m)))
+        outline.set(key(m) + '/' + key(n), [m, n]);
+    }
+  const sunk = ([x, y, z]: FrameVec3): FrameVec3 => [
+    x - forward[0] * depth,
+    y - forward[1] * depth,
+    z - forward[2] * depth,
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const add = (normal: FrameVec3, ...corners: FrameVec3[]) => {
+    for (const corner of corners) {
+      positions.push(...corner);
+      normals.push(...normal);
+    }
+  };
+  const rear: FrameVec3 = [-forward[0], -forward[1], -forward[2]];
+  for (const corners of face) add(rear, ...corners.map(sunk));
+  for (const [m, n] of Array.from(outline.values())) {
+    const side = cross(forward, [n[0] - m[0], n[1] - m[1], n[2] - m[2]]);
+    const length = Math.hypot(...side);
+    // An edge from a point to itself has no wall.
+    if (!length) continue;
+    const normal: FrameVec3 = [
+      side[0] / length,
+      side[1] / length,
+      side[2] / length,
+    ];
+    add(normal, m, n, sunk(n), m, sunk(n), sunk(m));
+  }
+  return {
+    group,
+    material: M.Frame,
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i),
+  };
 }
 
 export function launcherSleeves(

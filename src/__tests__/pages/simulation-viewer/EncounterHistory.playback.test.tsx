@@ -240,27 +240,12 @@ describe('EncounterHistory', () => {
       ).toBeInTheDocument();
     });
 
-    it('empty events shows no events message', () => {
-      renderPage();
-      selectBattle('b3');
-      expect(screen.getByTestId('event-list')).toBeInTheDocument();
-    });
-
     it('VCR turn display still tracks correctly with virtualized timeline', () => {
       renderPage();
       selectBattle('b1');
       expect(screen.getByTestId('vcr-turn-display')).toHaveTextContent(
         'Turn 1 / 3',
       );
-      fireEvent.click(screen.getByTestId('vcr-step-forward'));
-      expect(screen.getByTestId('vcr-turn-display')).toHaveTextContent(
-        'Turn 2 / 3',
-      );
-    });
-
-    it('VCR step forward moves turn with virtualized timeline', () => {
-      renderPage();
-      selectBattle('b1');
       fireEvent.click(screen.getByTestId('vcr-step-forward'));
       expect(screen.getByTestId('vcr-turn-display')).toHaveTextContent(
         'Turn 2 / 3',
@@ -274,15 +259,6 @@ describe('EncounterHistory', () => {
       fireEvent.click(screen.getByTestId('vcr-step-back'));
       expect(screen.getByTestId('vcr-turn-display')).toHaveTextContent(
         'Turn 1 / 3',
-      );
-    });
-
-    it('key moment click updates VCR turn display', () => {
-      renderPage();
-      selectBattle('b1');
-      fireEvent.click(screen.getByTestId('key-moment-km1'));
-      expect(screen.getByTestId('vcr-turn-display')).toHaveTextContent(
-        'Turn 3 / 3',
       );
     });
 

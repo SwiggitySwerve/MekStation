@@ -1,0 +1,231 @@
+import { IHexCoordinate } from '@/types/gameplay';
+
+import {
+  isInECMBubble,
+  getFriendlyECMSources,
+  getEnemyECMSources,
+  getFriendlyECCMSources,
+  calculateECCMCountering,
+  resolveECMStatus,
+  isAttackECMProtected,
+  calculateStealthArmorModifier,
+  getECMProtectedFlag,
+  createEmptyEWState,
+  createEWState,
+  addECMSuite,
+  addActiveProbe,
+  ECM_RADIUS,
+  STEALTH_ARMOR_MODIFIERS,
+  resolveC3ECMDisruption,
+  IECMSuite,
+  IActiveProbe,
+  IElectronicWarfareState,
+} from '../electronicWarfare';
+
+function makeECM(
+  overrides: Partial<IECMSuite> & Pick<IECMSuite, 'entityId' | 'teamId'>,
+): IECMSuite {
+  return {
+    type: 'guardian',
+    mode: 'ecm',
+    operational: true,
+    position: { q: 0, r: 0 },
+    ...overrides,
+  };
+}
+
+function makeProbe(
+  overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
+): IActiveProbe {
+  return {
+    type: 'beagle',
+    operational: true,
+    position: { q: 0, r: 0 },
+    ...overrides,
+  };
+}
+
+// =============================================================================
+// 14.1: ECM Bubble Tracking
+// =============================================================================
+
+describe('EW State Management', () => {
+  it('createEmptyEWState should return empty state', () => {
+    const state = createEmptyEWState();
+    expect(state.ecmSuites).toEqual([]);
+    expect(state.activeProbes).toEqual([]);
+  });
+
+  it('addECMSuite should append to state immutably', () => {
+    const state = createEmptyEWState();
+    const ecm = makeECM({ entityId: 'e1', teamId: 'A' });
+    const newState = addECMSuite(state, ecm);
+    expect(newState.ecmSuites.length).toBe(1);
+    expect(state.ecmSuites.length).toBe(0);
+  });
+
+  it('addActiveProbe should append to state immutably', () => {
+    const state = createEmptyEWState();
+    const probe = makeProbe({ entityId: 'p1', teamId: 'A' });
+    const newState = addActiveProbe(state, probe);
+    expect(newState.activeProbes.length).toBe(1);
+    expect(state.activeProbes.length).toBe(0);
+  });
+
+  it('destroyed ECM should not provide protection', () => {
+    const state = createEWState(
+      [makeECM({ entityId: 'e1', teamId: 'A', operational: false })],
+      [],
+    );
+    const status = resolveECMStatus({ q: 0, r: 0 }, 'A', 'unit1', state);
+    expect(status.ecmProtected).toBe(false);
+  });
+});
+
+describe('Complex Multi-ECM Scenarios', () => {
+  it('overlapping friendly + enemy ECM: unit is both protected and disrupted', () => {
+    const state = createEWState(
+      [
+        makeECM({ entityId: 'friend', teamId: 'A', position: { q: 0, r: 0 } }),
+        makeECM({ entityId: 'enemy', teamId: 'B', position: { q: 5, r: 0 } }),
+      ],
+      [],
+    );
+    const status = resolveECMStatus({ q: 3, r: 0 }, 'A', 'unit1', state);
+    expect(status.ecmProtected).toBe(true);
+    expect(status.ecmDisrupted).toBe(true);
+  });
+
+  it('Angel ECM resists Guardian ECCM but falls to Angel ECCM', () => {
+    const enemyAngel = makeECM({ entityId: 'e1', teamId: 'B', type: 'angel' });
+    const guardianECCM = makeECM({
+      entityId: 'f1',
+      teamId: 'A',
+      mode: 'eccm',
+      type: 'guardian',
+    });
+    const angelECCM = makeECM({
+      entityId: 'f2',
+      teamId: 'A',
+      mode: 'eccm',
+      type: 'angel',
+    });
+
+    const result1 = calculateECCMCountering([enemyAngel], [guardianECCM]);
+    expect(result1.uncounteredEnemyECMs.length).toBe(1);
+
+    const result2 = calculateECCMCountering([enemyAngel], [angelECCM]);
+    expect(result2.uncounteredEnemyECMs.length).toBe(0);
+  });
+});
+
+// =============================================================================
+// ECM → C3 Disruption Integration
+// =============================================================================
+
+describe('resolveC3ECMDisruption', () => {
+  it('should mark members inside enemy ECM as disrupted', () => {
+    const ewState = createEWState(
+      [
+        makeECM({
+          entityId: 'enemy_ecm',
+          teamId: 'B',
+          position: { q: 5, r: 0 },
+        }),
+      ],
+      [],
+    );
+    const members = [
+      {
+        entityId: 'c3_1',
+        teamId: 'A',
+        position: { q: 3, r: 0 } as IHexCoordinate,
+      },
+      {
+        entityId: 'c3_2',
+        teamId: 'A',
+        position: { q: 20, r: 0 } as IHexCoordinate,
+      },
+    ];
+    const result = resolveC3ECMDisruption(members, ewState);
+    expect(result.get('c3_1')).toBe(true);
+    expect(result.get('c3_2')).toBe(false);
+  });
+
+  it('should return false for all members when no enemy ECM present', () => {
+    const ewState = createEmptyEWState();
+    const members = [
+      {
+        entityId: 'c3_1',
+        teamId: 'A',
+        position: { q: 0, r: 0 } as IHexCoordinate,
+      },
+      {
+        entityId: 'c3_2',
+        teamId: 'A',
+        position: { q: 5, r: 0 } as IHexCoordinate,
+      },
+    ];
+    const result = resolveC3ECMDisruption(members, ewState);
+    expect(result.get('c3_1')).toBe(false);
+    expect(result.get('c3_2')).toBe(false);
+  });
+
+  it('should mark members carrying iNARC ECM pods as C3-disrupted', () => {
+    const ewState = createEmptyEWState();
+    const members = [
+      {
+        entityId: 'c3_1',
+        teamId: 'A',
+        position: { q: 0, r: 0 } as IHexCoordinate,
+        iNarcPods: [{ teamId: 'B', podType: 'ecm' }],
+      },
+      {
+        entityId: 'c3_2',
+        teamId: 'A',
+        position: { q: 5, r: 0 } as IHexCoordinate,
+        iNarcPods: [{ teamId: 'B', podType: 'haywire' }],
+      },
+      {
+        entityId: 'c3_3',
+        teamId: 'A',
+        position: { q: 6, r: 0 } as IHexCoordinate,
+        iNarcPods: [{ teamId: 'B', podType: 'homing' }],
+      },
+    ];
+
+    const result = resolveC3ECMDisruption(members, ewState);
+
+    expect(result.get('c3_1')).toBe(true);
+    expect(result.get('c3_2')).toBe(false);
+    expect(result.get('c3_3')).toBe(false);
+  });
+
+  it('should account for ECCM countering enemy ECM', () => {
+    const ewState = createEWState(
+      [
+        makeECM({
+          entityId: 'enemy_ecm',
+          teamId: 'B',
+          position: { q: 5, r: 0 },
+        }),
+        makeECM({
+          entityId: 'friendly_eccm',
+          teamId: 'A',
+          mode: 'eccm',
+          position: { q: 3, r: 0 },
+        }),
+      ],
+      [],
+    );
+    const members = [
+      {
+        entityId: 'c3_1',
+        teamId: 'A',
+        position: { q: 3, r: 0 } as IHexCoordinate,
+      },
+    ];
+    const result = resolveC3ECMDisruption(members, ewState);
+    expect(result.get('c3_1')).toBe(false);
+  });
+});

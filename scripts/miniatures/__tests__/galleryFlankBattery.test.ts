@@ -4,8 +4,12 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  HardpointFacing,
+  HEEL_INSET,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
   SectionId as S,
@@ -20,6 +24,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 90;
@@ -39,11 +44,13 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('juggernaut-build-1');
     expect(record.approved).toBe(false);
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(record.variants).toHaveLength(4);
+    expect(row.clear).toBe(4 - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       registration: true,
       sections: true,
-      custom: true,
+      custom: false,
       paired: 19,
       requested: 26,
       removals: false,
@@ -57,6 +64,10 @@ itWithModels(
       const { table, warnings, stockPlacements, registrationIssues } =
         record.levels[level];
       expect(registrationIssues).toEqual([]);
+      // On the board mesh armor stands before one table-size arm probe.
+      const blocked = level === 'board' ? ['blocked:la-front-3[0]'] : [];
+      expect(record.levels[level].customIssues).toEqual(blocked);
+      expect(record.levels[level].probeIssues).toEqual(blocked);
       const bodySurfaces = print[level].strip.surfaces;
       expect(surfaceDigest(bodySurfaces)).toBe(
         record.levels[level].surfaceHash,
@@ -124,18 +135,28 @@ itWithModels(
           const axis = source[0].axis!;
           expect(s.anchor.rest.forward).toEqual(axis.frame.forward);
           expect(s.anchor.rest.up).toEqual(axis.frame.up);
-          expect(entry.width).toBeCloseTo(axis.width, 4);
-          expect(entry.height).toBeCloseTo(axis.height, 4);
-          expect(entry.depth).toBeCloseTo(distance(tip, seatContact(s)), 4);
+          const { scale } = s.anchor.rest;
+          expect(s.barrelFit.width * scale).toBeCloseTo(axis.width, 4);
+          expect(s.barrelFit.height * scale).toBeCloseTo(axis.height, 4);
+          // The barrel is estimated, so the gun has the whole table size.
+          const gun = gunExtents(
+            stockPlacements.find((p) => p.hardpointId === s.id)!.style,
+            level as MountLevel,
+            { tonnage: TONNAGE, chassisId: table.chassisId },
+          );
+          expect(entry.width).toBeCloseTo(gun.width, 4);
+          expect(entry.height).toBeCloseTo(gun.height, 4);
+          expect(entry.depth).toBeCloseTo(gun.length - HEEL_INSET * scale, 3);
+          const printed = distance(tip, seatContact(s));
           expect(entry.issue).not.toContain('No matching socket');
           if (tip[2] < 35) {
             expect(entry.pitch).toBeGreaterThan(-26);
             expect(entry.pitch).toBeLessThan(-22);
-            expect(entry.depth).toBeGreaterThan(3.6);
+            expect(printed).toBeGreaterThan(3.6);
           } else {
             expect(entry.pitch).toBeGreaterThan(-7);
             expect(entry.pitch).toBeLessThan(-3);
-            expect(entry.depth).toBeLessThan(2.5);
+            expect(printed).toBeLessThan(2.5);
           }
         }
         expect(matched.size).toBe(8);

@@ -149,15 +149,16 @@ export class MeshMemory {
 
 export const memory = new MeshMemory();
 
-const applyCut: typeof applySectionCut = (surfaces, cut) =>
-  memory.recall('cut:' + valueKey(cut) + meshKey(surfaces), () =>
-    applySectionCut(surfaces, cut),
+const applyCut: typeof applySectionCut = (surfaces, cut, repair = false) =>
+  memory.recall('cut:' + valueKey([cut, repair]) + meshKey(surfaces), () =>
+    applySectionCut(surfaces, cut, repair),
   );
 
 /** The app's cutter, with every step kept. */
 export const segmentBodySurfaces = (
-  ...[surfaces, omitted, cuts]: Parameters<typeof segment>
-): ReturnType<typeof segment> => segment(surfaces, omitted, cuts, applyCut);
+  ...[surfaces, omitted, cuts, options]: Parameters<typeof segment>
+): ReturnType<typeof segment> =>
+  segment(surfaces, omitted, cuts, options, applyCut);
 
 /** The app's gun drawing. Seats that differ only in place share it. */
 const drawing: typeof drawGun = (gun) =>

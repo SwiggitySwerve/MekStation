@@ -33,9 +33,9 @@ const corePath = path.join(
   repoRoot,
   'scripts/qc/gm-two-player-campaign-core.cjs',
 );
-const ledgerEvidenceDir = path.join(
+const receiptFixtureDir = path.join(
   repoRoot,
-  'openspec/planning/2026-09-12-roadmap-completion/evidence',
+  'scripts/__tests__/fixtures/exact-main-ladder',
 );
 
 const SHA_A = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
@@ -323,7 +323,7 @@ describe('exact-main regression ladder milestone', () => {
 describe('exact-main regression ladder receipt parsing', () => {
   it('reads the U7 main-proof receipt as conflict-pack 2 passed 0 failed', () => {
     const receipt = readJson(
-      path.join(ledgerEvidenceDir, 'u7-mainproof-20260917.json'),
+      path.join(receiptFixtureDir, 'u7-mainproof-20260917.json'),
     );
     expect(
       value<IGroupRow[]>(callExport('parseReceiptGroups', receipt)),
@@ -332,7 +332,7 @@ describe('exact-main regression ladder receipt parsing', () => {
 
   it('reads the U3 main-proof receipt as authority 17 passed 3 failed', () => {
     const receipt = readJson(
-      path.join(ledgerEvidenceDir, 'u3-mainproof-20260917.json'),
+      path.join(receiptFixtureDir, 'u3-mainproof-20260917.json'),
     );
     expect(
       value<IGroupRow[]>(callExport('parseReceiptGroups', receipt)),
@@ -341,7 +341,7 @@ describe('exact-main regression ladder receipt parsing', () => {
 
   it('yields no groups for a runtime line that names no group', () => {
     const receipt = readJson(
-      path.join(ledgerEvidenceDir, 'u1-mainproof-20260916.json'),
+      path.join(receiptFixtureDir, 'u1-mainproof-20260916.json'),
     );
     expect(
       value<IGroupRow[]>(callExport('parseReceiptGroups', receipt)),

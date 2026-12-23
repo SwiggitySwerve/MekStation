@@ -51,6 +51,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     '7 damage carried from Left Arm to Left Torso',
   ],
   [
+    GameEventType.FacingChanged,
+    { unitId: 'a', secondaryFacing: 5, twist: 'left' },
+    'Torso twisted left',
+  ],
+  [
     GameEventType.UnitStood,
     { unitId: 'a', turn: 3, roll: 9, targetNumber: 5 },
     'Stood up (rolled 9, needed 5+)',

@@ -5,7 +5,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
-import { applyFrame, type FrameVec3 } from './frames';
+import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
 import {
   MATERIAL_VALUES,
@@ -132,6 +132,54 @@ function validateExtraPoint(
     );
 }
 
+/** A seat may stand somewhere else at one detail level. */
+export function validateOrigins(
+  origins: unknown,
+  where: string,
+  errors: string[],
+): void {
+  if (
+    origins !== undefined &&
+    (!isRecord(origins) ||
+      !Object.entries(origins).every(
+        ([level, origin]) =>
+          (level === 'board' || level === 'studio') && isFiniteVec3(origin),
+      ))
+  )
+    errors.push(
+      `${where}: origins must hold a finite point for board or studio`,
+    );
+}
+
+/** Whole triangles which together face one way. A sculpted face may hold
+ * slivers without an area, so only the sum has to have one. */
+function isCoverPlate(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { points, triangles } = value;
+  if (
+    !Array.isArray(points) ||
+    points.length % 3 !== 0 ||
+    !points.every(Number.isFinite) ||
+    !Array.isArray(triangles) ||
+    triangles.length % 3 !== 0 ||
+    !triangles.every(
+      (n) => Number.isInteger(n) && n >= 0 && n < points.length / 3,
+    )
+  )
+    return false;
+  const side = (from: number, to: number): FrameVec3 => [
+    points[to * 3] - points[from * 3],
+    points[to * 3 + 1] - points[from * 3 + 1],
+    points[to * 3 + 2] - points[from * 3 + 2],
+  ];
+  const sum = [0, 0, 0];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const [a, b, c] = triangles.slice(i, i + 3);
+    cross(side(a, b), side(a, c)).forEach((v, k) => (sum[k] += v));
+  }
+  return Math.hypot(...sum) > 1e-6;
+}
+
 export function validateSeatGeometry(
   hp: Record<string, unknown>,
   where: string,
@@ -144,6 +192,12 @@ export function validateSeatGeometry(
   }
   if (hp.muzzle !== undefined && !isPositiveFinite(hp.muzzle)) {
     errors.push(`${where}: muzzle must be a positive finite number`);
+  }
+  if (hp.coverPlate !== undefined && !isCoverPlate(hp.coverPlate)) {
+    errors.push(`${where}: coverPlate needs whole triangles with an area`);
+  }
+  if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
+    errors.push(`${where}: heelDepth must be a positive finite number`);
   }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(

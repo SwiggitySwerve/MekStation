@@ -28,12 +28,9 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { logger } from '@/utils/logger';
 
-import * as catapultK2 from '../gallery/catapultK2';
 import * as rosters from '../gallery/rosters';
 import * as checks from '../mounts/checks';
-import { reviewStock } from '../reviewStock';
 import {
   formatMissingList,
   main,
@@ -65,7 +62,6 @@ jest.mock('@/components/gameplay/miniatureAssets/seatHardware', () => {
   );
   return { ...real, seatHardware: jest.fn(real.seatHardware) };
 });
-jest.mock('../gallery/catapultK2', () => ({ prepareCatapultK2: jest.fn() }));
 jest.mock('../gallery/rosters', () => ({ readGalleryRoster: jest.fn() }));
 jest.mock('../mounts/checks', () => ({
   ...jest.requireActual('../mounts/checks'),
@@ -372,11 +368,27 @@ describe("what the gallery's own check found", () => {
     ...gun('b', 'small-laser', 'Small Laser'),
     location: MechLocation.CENTER_TORSO,
   };
-  const found = (...issues: string[]) =>
+  const both = (issues: readonly string[]) => ({
+    studio: issues,
+    board: issues,
+  });
+  const report = (
+    issues: ReturnType<typeof both>,
+    boardSeats = [seat, other],
+  ) =>
     weaponSizeReport(
-      [{ ...row([gun('a'), chest], [seat, other]), issues }],
+      [
+        {
+          ...row([gun('a'), chest], [seat, other]),
+          boardTable: { ...table, hardpoints: boardSeats },
+          issues,
+        },
+      ],
       [],
-    ).found.map(({ kind, gun: name, location }) => [kind, name, location]);
+    );
+  const gaps = (result: ReturnType<typeof report>) =>
+    result.found.map(({ kind, gun: name, location }) => [kind, name, location]);
+  const found = (...issues: string[]) => gaps(report(both(issues)));
 
   it('names the guns that run into something', () => {
     expect(
@@ -395,15 +407,78 @@ describe("what the gallery's own check found", () => {
     ]);
   });
 
-  it('decides which guns have no place', () => {
+  it('names a printed part without a location of its own', () => {
+    expect(found('collision:arm[0]/printed-hand')).toEqual([
+      ['collision', 'Medium Laser + printed-hand', 'Right Arm'],
+    ]);
+  });
+
+  it('names both guns where their plates meet, in lines the list can hold', () => {
+    const { found: gap } = report(
+      both(['collision:arm[plate0]/chest[plate1]']),
+    );
+    expect(gap).toHaveLength(1);
+    expect(readMissingList(JSON.parse(formatMissingList(gap)))).toEqual(gap);
+    expect(gap[0].gun).toBe('Medium Laser + Small Laser');
+  });
+
+  it('reads each level against its own guns', () => {
+    // The two seats of one location change places between the levels.
+    const second = {
+      ...seat,
+      id: 'arm-2',
+      anchor: { ...seat.anchor, seatId: 'arm-2' },
+    };
+    const large = gun('b', 'large-laser', 'Large Laser');
+    const result = weaponSizeReport(
+      [
+        {
+          ...row([gun('a'), large], [seat, second]),
+          boardTable: { ...table, hardpoints: [second, seat] },
+          issues: { studio: [], board: ['blocked:arm-2[0]'] },
+        },
+      ],
+      [],
+    );
+    expect(gaps(result)).toEqual([['blocked', 'Medium Laser', 'Right Arm']]);
+  });
+
+  it('adds the guns without a place that the gallery did not name', () => {
     expect(found('missing:a')).toEqual([
       ['missing', 'Medium Laser', 'Right Arm'],
     ]);
-    // A fit only the gallery knows: this check would leave the gun off.
-    const three = row([gun('a'), gun('c')]);
+    const three = { ...row([gun('a'), gun('c')]), issues: both([]) };
     expect(weaponSizeReport([three], []).found).toHaveLength(1);
-    expect(weaponSizeReport([{ ...three, issues: [] }], []).found).toEqual([]);
+    // Only a hand fit, which this check cannot replay, holds a second gun,
+    // and it excuses that gun alone.
+    const lost = (id: string) =>
+      weaponSizeReport([{ ...three, handFitted: [id] }], []).found;
+    expect(lost('c')).toEqual([]);
+    expect(lost('a')).toHaveLength(1);
   });
+
+  it('fails on a record that misses a gun the unit does not have', () => {
+    expect(report(both(['missing:gone'])).failures).toEqual([
+      expect.stringContaining('missing:gone at board names no stock gun'),
+      expect.stringContaining('missing:gone at studio names no stock gun'),
+    ]);
+  });
+
+  it.each(['floating:arm[0]', 'cross-group:arm', 'placement:a@arm'])(
+    'fails on %s, which no list excuses',
+    (issue) => {
+      const issues = both(['blocked:arm[0]', issue]);
+      const { found: listed } = report(both(['blocked:arm[0]']));
+      const { failures } = weaponSizeReport(
+        [{ ...row([gun('a'), chest], [seat, other]), issues }],
+        listed,
+      );
+      expect(failures).toEqual([
+        expect.stringContaining(issue + ' at board'),
+        expect.stringContaining(issue + ' at studio'),
+      ]);
+    },
+  );
 });
 
 const moved: ISeatHardpoint = {
@@ -423,27 +498,6 @@ describe('moved seats', () => {
 
   it('are printed for the board table of a record too', () => {
     expect(movedLines([{ table, boardTable: at }])).toEqual([line]);
-  });
-
-  it('are printed by the stock review', async () => {
-    const info = jest.spyOn(logger, 'info').mockImplementation(() => {});
-    jest.mocked(catapultK2.prepareCatapultK2).mockResolvedValueOnce({
-      levels: {
-        studio: { table: at },
-        board: { table: at },
-      },
-    } as never);
-    // The made-up fit has nothing else to review.
-    await expect(
-      reviewStock([
-        '--variant',
-        'catapult-cplt-k2',
-        '--out',
-        join(tmpdir(), 'mek-moved-unused'),
-      ]),
-    ).rejects.toThrow();
-    expect(info).toHaveBeenCalledWith(line);
-    info.mockRestore();
   });
 });
 

@@ -3,8 +3,13 @@
  * the same, and it may not outlive a change to its input or to itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { boardScaleFactor } from '@/components/gameplay/battleMiniatures/boardScale';
 import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  gunFactors,
+  WEAPON_SIZES,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   awkwardSurfaces,
   bits,
@@ -35,11 +40,12 @@ import {
 } from '../meshMemory';
 
 const section = SectionId.LEFT_FOREARM;
-const cut = (x: number): ISectionCut => ({
+const cut = (x: number, own: Partial<ISectionCut> = {}): ISectionCut => ({
   section,
   group: G.Upper,
   mode: SectionCutMode.CLIP_AND_CAP,
   plane: { point: [x, 0, 0], normal: [1, 0, 0] },
+  ...own,
 });
 
 describe('a kept cut', () => {
@@ -70,6 +76,34 @@ describe('a kept cut', () => {
     const mark = bits(before);
     before.surfaces[1].positions[0] += 1;
     expect(bits(segmentBodySurfaces(body, [section], [cut(0.5)]))).toBe(mark);
+  });
+
+  it('never stands in for the same cut with or without the repair', () => {
+    const body = awkwardSurfaces();
+    const torso = SectionId.LEFT_TORSO;
+    // The repair changes what either of these cuts leaves.
+    const cuts = [
+      cut(0),
+      cut(0, {
+        section: torso,
+        plane: { point: [0.1, -0.2, 0.3], normal: [0.6, 0, 0.8] },
+      }),
+    ];
+    const lost = [section, torso];
+    const options = [
+      undefined,
+      { repair: true },
+      { repair: false },
+      { repair: true, unrepaired: [torso] },
+      { repair: true, unrepaired: lost },
+    ];
+    const marks = options.map((option) => {
+      const kept = bits(segmentBodySurfaces(body, lost, cuts, option));
+      expect(kept).toBe(bits(segment(body, lost, cuts, option)));
+      return kept;
+    });
+    expect(new Set(marks).size).toBe(3);
+    expect([marks[2], marks[4]]).toEqual([marks[0], marks[0]]);
   });
 });
 
@@ -108,6 +142,89 @@ it('draws every seat as the app does, wherever the gun stood before', () => {
   expect(
     bits(seatHardware(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })),
   ).toBe(bits(drawSeat(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })));
+});
+
+it('draws a seat again for every input that changes its gun', () => {
+  const seat: ISeatHardpoint = {
+    id: 'arm',
+    section,
+    location: MechLocation.LEFT_ARM,
+    facing: HardpointFacing.FRONT,
+    group: G.Upper,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: 'arm',
+      rest: { ...IDENTITY_FRAME, origin: [7, 2, 30] as const, scale: 2 },
+    },
+  };
+  const fit = { width: 1, height: 1, front: 2 };
+  const drawn: Parameters<typeof drawSeat>[] = [
+    [seat, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
+    // Each weight class has its own size.
+    ...[35, 75, 100].map(
+      (tonnage): Parameters<typeof drawSeat> => [
+        seat,
+        ['laser.s2'],
+        LEVELS[0],
+        { tonnage },
+      ],
+    ),
+    [{ ...seat, heelDepth: 1 }, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
+    [{ ...seat, heelDepth: 2 }, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
+    [{ ...seat, muzzle: 9 }, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
+    [{ ...seat, barrelFit: fit }, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
+  ];
+  const marks = drawn.map((args) => {
+    const kept = bits(seatHardware(...args));
+    expect(kept).toBe(bits(drawSeat(...args)));
+    return kept;
+  });
+  expect(new Set(marks).size).toBe(drawn.length);
+});
+
+it('keeps a gun length that belongs to one mech with that mech', () => {
+  const [style, chassisId, wideId] = [
+    'laser.s2',
+    'long-gun-mech',
+    'wide-gun-mech',
+  ] as const;
+  const lengths = WEAPON_SIZES.mechLength as Record<
+    string,
+    Record<string, number>
+  >;
+  // Two mechs whose guns differ in length alone, and two in width alone.
+  lengths[chassisId] = { [style]: 3 };
+  lengths[wideId] = {
+    [style]: (3 * boardScaleFactor(100)) / boardScaleFactor(55),
+  };
+  try {
+    const seat: ISeatHardpoint = {
+      id: 'own-length',
+      section,
+      location: MechLocation.LEFT_ARM,
+      facing: HardpointFacing.FRONT,
+      group: G.Upper,
+      anchor: {
+        kind: HardpointAnchorKind.SEAT,
+        seatId: 'own-length',
+        rest: IDENTITY_FRAME,
+      },
+    };
+    const [own, wide] = [
+      { tonnage: 55, chassisId },
+      { tonnage: 100, chassisId: wideId },
+    ];
+    expect(gunFactors(style, wide).along).toBe(gunFactors(style, own).along);
+    const marks = [{ tonnage: 55 }, own, wide].map((sizing) => {
+      const kept = bits(seatHardware(seat, [style], LEVELS[0], sizing));
+      expect(kept).toBe(bits(drawSeat(seat, [style], LEVELS[0], sizing)));
+      return kept;
+    });
+    expect(new Set(marks).size).toBe(3);
+  } finally {
+    delete lengths[chassisId];
+    delete lengths[wideId];
+  }
 });
 
 it('names a mesh by every one of its words', () => {

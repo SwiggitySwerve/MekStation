@@ -22,10 +22,7 @@ import { galleryBounds, stripMesh } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactGalleryPrint } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 75;
-const SIZING = { tonnage: TONNAGE };
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -98,6 +95,8 @@ itWithModels(
       'lao-hu-lhu-3b',
     );
     const { record } = await prepareBody(job, recipes, directory, false);
+    // The mech's tonnage sets every gun's size.
+    const sizing = { tonnage: job.body.tonnage };
     const shared = record.levels.studio.removals.find(
       (v) => v.location === L.RIGHT_ARM,
     )!.axis!;
@@ -122,12 +121,12 @@ itWithModels(
       expect(seat.barrelFit).toBeDefined();
       expect(seat.barrelFit!.estimated).toBeUndefined();
       const stock = r.stockPlacements.find((v) => v.hardpointId === seat.id)!;
-      const [gun] = seatHardware(seat, [stock.style], level, SIZING).weapons;
+      const [gun] = seatHardware(seat, [stock.style], level, sizing).weapons;
       const { extent, orientation } = projectStockSeat(seat, gun);
       if (!extent) throw Error('No measurable right-arm gun on ' + level);
       expect(orientation).toEqual({ yaw: 0, pitch: 0, roll: 0 });
       // The thickness is the table's, the length stays the artist's.
-      const table = gunExtents(stock.style, level, SIZING);
+      const table = gunExtents(stock.style, level, sizing);
       expect(extent.width).toBeCloseTo(table.width, 4);
       expect(extent.height).toBeCloseTo(table.height, 4);
       expect(extent.depth).toBeCloseTo(shared.reach, 4);
@@ -145,7 +144,7 @@ itWithModels(
       return arm;
     });
     expect(pairedBarrel(roots[1], roots[0])).toEqual(roots[0].axis);
-    expect(record.variants.every((v) => v.clear)).toBe(true);
+    await expectListedGaps(record);
   },
   60_000,
 );

@@ -7,6 +7,7 @@
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 
 import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type { IClipResult } from './boundedClip';
 import type { FrameVec3 } from './frames';
 
 import { groupBounds } from '../miniatureAssets/surfaces';
@@ -16,17 +17,19 @@ import {
   releaseCutMemory,
   signedDist,
 } from './bodySegmentationClip';
+import { leaveScraps } from './cutScraps';
 import {
   SectionCutMode,
   type ISectionCut,
   type ISectionCutBounds,
 } from './hardpoints';
+import { keepTriangles, shellsOf } from './meshShells';
 import { planeFrame } from './planarClip';
-import { PointWeld } from './pointWeld';
 import { SectionId } from './sectionHierarchy';
 
 export interface ISegmentationResult {
   readonly surfaces: readonly IMiniatureSurface[];
+  /** Of the cuts themselves, before scraps are put back without their caps. */
   readonly removedTriangles: number;
   readonly capTriangles: number;
 }
@@ -154,50 +157,13 @@ function applyRemoveShellsCut(
   if (targets.length === 0)
     return { surfaces: [...surfaces], removedTriangles: 0 };
 
-  const weld = new PointWeld(
-    targets.reduce((n, i) => n + surfaces[i].positions.length / 3, 0),
-  );
-  const weldMaps = targets.map((sIdx) => {
-    const s = surfaces[sIdx];
-    const map = new Int32Array(s.positions.length / 3);
-    for (let v = 0; v < map.length; v++) {
-      map[v] = weld.add(
-        s.positions[3 * v],
-        s.positions[3 * v + 1],
-        s.positions[3 * v + 2],
-      );
-    }
-    return map;
-  });
-
-  const parent = Int32Array.from({ length: weld.size }, (_, i) => i);
-  const find = (i: number): number => {
-    let r = i;
-    while (parent[r] !== r) {
-      parent[r] = parent[parent[r]];
-      r = parent[r];
-    }
-    return r;
-  };
-  targets.forEach((sIdx, t) => {
-    const idx = surfaces[sIdx].indices;
-    const wm = weldMaps[t];
-    for (let i = 0; i < idx.length; i += 3) {
-      const ra = find(wm[idx[i]]);
-      const rb = find(wm[idx[i + 1]]);
-      const rc = find(wm[idx[i + 2]]);
-      if (ra !== rb) parent[ra] = rb;
-      if (rb !== rc) parent[find(rb)] = rc;
-    }
-  });
-
+  const { shells } = shellsOf(targets.map((i) => surfaces[i]));
   const stats = new Map<number, [number, number, number, number]>();
   targets.forEach((sIdx, t) => {
     const s = surfaces[sIdx];
-    const wm = weldMaps[t];
     for (let i = 0; i < s.indices.length; i += 3) {
       const [a, b, c] = [s.indices[i], s.indices[i + 1], s.indices[i + 2]];
-      const root = find(wm[a]);
+      const root = shells[t][i / 3];
       let st = stats.get(root);
       if (!st) {
         st = [0, 0, 0, 0];
@@ -238,55 +204,32 @@ function applyRemoveShellsCut(
       out.push(s);
       continue;
     }
-    const wm = weldMaps[slot];
-    const remap = new Int32Array(s.positions.length / 3).fill(-1);
-    const pos: number[] = [];
-    const norm: number[] = [];
-    const idx: number[] = [];
-    const copy = (v: number) => {
-      let nv = remap[v];
-      if (nv < 0) {
-        nv = pos.length / 3;
-        remap[v] = nv;
-        pos.push(
-          s.positions[3 * v],
-          s.positions[3 * v + 1],
-          s.positions[3 * v + 2],
-        );
-        norm.push(s.normals[3 * v], s.normals[3 * v + 1], s.normals[3 * v + 2]);
-      }
-      return nv;
-    };
-    for (let i = 0; i < s.indices.length; i += 3) {
-      if (removedShells.has(find(wm[s.indices[i]]))) removedTriangles++;
-      else
-        idx.push(
-          copy(s.indices[i]),
-          copy(s.indices[i + 1]),
-          copy(s.indices[i + 2]),
-        );
-    }
-    if (idx.length > 0) {
-      out.push({
-        group: s.group,
-        material: s.material,
-        positions: new Float32Array(pos),
-        normals: new Float32Array(norm),
-        indices: new Uint32Array(idx),
-      });
-    }
+    const rest = keepTriangles(s, (t) => !removedShells.has(shells[slot][t]));
+    removedTriangles += (s.indices.length - rest.indices.length) / 3;
+    if (rest.indices.length > 0) out.push(rest);
   }
   return { surfaces: out, removedTriangles };
 }
 
-/** Take one section off the surfaces. */
+/** Take one section off the surfaces, with the repair or without it. */
 export function applySectionCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
-): ISegmentationResult {
+  repair = false,
+): IClipResult {
   return cut.mode === SectionCutMode.REMOVE_SHELLS
     ? { ...applyRemoveShellsCut(surfaces, cut), capTriangles: 0 }
-    : applyClipAndCapCut(surfaces, cut);
+    : applyClipAndCapCut(surfaces, cut, repair);
+}
+
+export interface ISegmentationOptions {
+  /** Close an outline that a plane without box walls leaves open, but not that
+   * of a thin scrap. The game asks for this, because it cuts most prints with
+   * guessed planes. Gallery tools must not: they look for planes that close
+   * without help, and a plane that does gives the same result either way. */
+  readonly repair?: boolean;
+  /** Sections whose cut is left as it is all the same. */
+  readonly unrepaired?: readonly SectionId[];
 }
 
 /** Segments real artist mesh surfaces for the given omitted SectionIds.
@@ -296,6 +239,7 @@ export function segmentBodySurfaces(
   surfaces: readonly IMiniatureSurface[],
   omitted: readonly SectionId[],
   cuts?: readonly ISectionCut[],
+  { repair, unrepaired }: ISegmentationOptions = {},
   applyCut: typeof applySectionCut = applySectionCut,
 ): ISegmentationResult {
   if (omitted.length === 0)
@@ -322,8 +266,11 @@ export function segmentBodySurfaces(
   let removedTriangles = 0;
   let capTriangles = 0;
   for (const cut of ordered) {
-    const step = applyCut(current, cut);
-    current = step.surfaces;
+    const repaired = repair && !unrepaired?.includes(cut.section);
+    const step = applyCut(current, cut, repaired);
+    const alone =
+      step.plain && current !== surfaces ? applyCut(surfaces, cut, true) : step;
+    current = leaveScraps(current, step, cut, alone);
     removedTriangles += step.removedTriangles;
     capTriangles += step.capTriangles;
   }

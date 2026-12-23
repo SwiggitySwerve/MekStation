@@ -65,7 +65,7 @@ export interface BuildSeededEventsOptions {
   readonly victoryConditions?: readonly string[];
   readonly optionalRules?: readonly string[];
   /**
-   * Persisted `IGameConfig.seed` (`src/types/gameplay/GameSessionUnitTypes.ts`)
+   * Persisted `IGameConfig.seed` (`packages/engine/src/types/gameplay/GameSessionUnitTypes.ts`)
    * for the route-level recovered-continuation determinism scenario
    * (task 4.2, `add-seam-trust-anchor-journeys` W2 group 4): when set,
    * `fromSessionAsync` re-seeds both the AI random stream and the dice
@@ -79,7 +79,7 @@ export interface BuildSeededEventsOptions {
 /**
  * Builds the minimal `GameCreated`-first (sequence 0) + `GameStarted`
  * (sequence 1) event pair that `hydrateRecoverableSessionFromMatchLog`
- * requires (`src/engine/InteractiveSession.persistence.ts:57-81`
+ * requires (`packages/engine/src/engine/InteractiveSession.persistence.ts:57-81`
  * throws `InteractiveSessionRecoveryCorruptError` when sequence 0 is
  * not `game_created`). Callers vary only the unit roster — the legacy
  * two-distinct-unitRef fixture and the mirrored-canonical-ref roster

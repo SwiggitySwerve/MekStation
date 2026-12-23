@@ -14,8 +14,6 @@ import {
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
-import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
   sectionSubtree,
@@ -32,7 +30,6 @@ import type { IArtistStock, IMeasuredMouth } from '../gallery/stockPieces';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { createGalleryVerifier } from '../gallery/verify';
 import {
@@ -53,13 +50,12 @@ const donor = 'warhammer-whm-6r';
 const ids = ['11t', '7cs', '7k', '7s', '8m'].map((s) => 'warhammer-whm-' + s);
 const [mml, trio, , split, light] = ids;
 /** What the table sizes leave open on today's seats, until the survey adds
- * points: the 11T's second arm gun, and two chest guns that now touch. */
+ * points: the 11T's second arm gun. */
 const KNOWN_ISSUES: Readonly<Record<string, readonly string[]>> = {
   [mml]: [
     'missing:mount:Left Arm:light-ppc:0',
     'missing:mount:Right Arm:light-ppc:0',
   ],
-  [trio]: ['collision:rt-front-2[0]/rt-front-4[0]'],
 };
 
 async function read() {
@@ -223,15 +219,8 @@ for (const level of LEVELS) {
               );
             }
           }
-          if (id === trio && seat.id === 'rt-front-4') {
-            const rest = slotFrames![0];
-            expect(rest.forward).toEqual(seat.anchor.rest.forward);
-            expect(rest.up[2]).toBe(0);
-            const contact = seatContact(seat);
-            applyFrame(rest, [0, HEEL_INSET, 0]).forEach((v, i) =>
-              expect(v).toBeCloseTo(contact[i], 5),
-            );
-          }
+          // A lower box stands upright on its own seat.
+          if (!seat.podFace) expect(slotFrames![0]).toEqual(seat.anchor.rest);
         }
         const found = createGalleryVerifier(
           body,

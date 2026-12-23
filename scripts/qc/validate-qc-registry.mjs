@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { inEveryRoot } from '../lib/package-roots.cjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const registryPath = process.env.MEKSTATION_QC_REGISTRY_PATH
@@ -129,7 +131,7 @@ function isCommandLike(value) {
 function isPathLikeEvidence(value) {
   const normalized = value.trim();
   const repoPrefixPattern =
-    /^(docs|src|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
+    /^(docs|src|packages|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
   return repoPrefixPattern.test(normalized);
 }
 
@@ -186,15 +188,13 @@ function parseArgs(argv) {
   };
 }
 
+/** A `src/` folder or glob can be in any package root. */
 function repoReferenceExists(reference) {
-  const normalized = toRepoRelativePath(reference.trim());
-
-  if (hasGlob(normalized)) {
-    const matcher = globToRegExp(normalized);
+  return inEveryRoot(toRepoRelativePath(reference.trim())).some((place) => {
+    if (!hasGlob(place)) return repoEntrySet.has(place);
+    const matcher = globToRegExp(place);
     return repoEntries.some((entry) => matcher.test(entry));
-  }
-
-  return repoEntrySet.has(normalized);
+  });
 }
 
 function pathWithoutExtension(filePath) {
@@ -330,17 +330,6 @@ function validatePathReference(label, field, index, value, issues) {
   }
 }
 
-function archivedChangeMatches(changeRef) {
-  const archiveDir = path.join(openspecChangesDir, 'archive');
-  if (!fs.existsSync(archiveDir)) return [];
-  return fs
-    .readdirSync(archiveDir, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && entry.name.endsWith(`-${changeRef}`),
-    )
-    .map((entry) => entry.name);
-}
-
 function validateActiveChangeReference(label, index, changeRef, issues) {
   if (typeof changeRef !== 'string' || changeRef.trim() === '') {
     issues.push(
@@ -352,14 +341,9 @@ function validateActiveChangeReference(label, index, changeRef, issues) {
   const activePath = path.join(openspecChangesDir, changeRef);
   if (fs.existsSync(activePath)) return;
 
-  const archivedMatches = archivedChangeMatches(changeRef);
-  const archiveNote =
-    archivedMatches.length > 0
-      ? ` Found archived match(es): ${archivedMatches.join(', ')}.`
-      : '';
   issues.push(
     fail(
-      `${label}: activeChangeRefs[${index}] does not resolve to an active OpenSpec change: ${changeRef}.${archiveNote}`,
+      `${label}: activeChangeRefs[${index}] does not resolve to an active OpenSpec change: ${changeRef}.`,
     ),
   );
 }

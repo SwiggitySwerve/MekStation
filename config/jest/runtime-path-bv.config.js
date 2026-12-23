@@ -2,6 +2,8 @@
 // It sits outside the `unit` and `a11y` projects on purpose: the capture is a whole-catalog run
 // launched by scripts/runtime-path-bv/run.mjs, never by default test discovery, and its file name
 // does not match `*.test.*`. Same SWC transform, `@/` alias and jsdom environment as `unit`.
+const { SOURCE_ROOTS } = require('../../scripts/lib/package-roots.cjs');
+
 module.exports = {
   rootDir: '../..',
   roots: ['<rootDir>/scripts/runtime-path-bv'],
@@ -15,7 +17,7 @@ module.exports = {
   ],
   testEnvironment: 'jsdom',
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
+    '^@/(.*)$': SOURCE_ROOTS.map((root) => `<rootDir>/${root}/$1`),
     '^.+\\.module\\.(css|sass|scss)$': 'identity-obj-proxy',
   },
   transform: {

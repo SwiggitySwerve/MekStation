@@ -1,5 +1,12 @@
 import type { UnitState } from '@/stores/unitState';
 
+import {
+  getEditableUnitSnapshot,
+  getUnitDraftFingerprint,
+  getUnitEditFingerprint,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/stores/unit/unitEditSnapshot';
 import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import {
@@ -13,13 +20,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { getUnitEditHistory } from '../unitEditHistory';
-import {
-  getEditableUnitSnapshot,
-  getUnitDraftFingerprint,
-  getUnitEditFingerprint,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '../unitEditSnapshot';
 import { createUnitStore } from '../useUnitStore';
 import fixture from './fixtures/unit-save-fingerprints-7c8579e19.json';
 

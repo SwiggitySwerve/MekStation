@@ -1,8 +1,12 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import { BoxGeometry } from 'three';
+
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunBox } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -11,8 +15,10 @@ import {
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { measureLevel } from '../gallery/measure';
+import { printedPartCheck, shellsWithin } from '../gallery/printedParts';
 import { seatContact } from '../gallery/seats';
 import { stripMesh } from '../gallery/stripMesh';
 import { fragmentTree } from '../gallery/stripShellGeometry';
@@ -21,10 +27,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 25;
-const SIZING = { tonnage: TONNAGE };
+import { listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -37,6 +40,8 @@ itWithModels(
   'aims the Crimson Hawk forearm laser along the lowered outer rail and retains it through hand loss',
   async () => {
     const { job } = exactGalleryPrint(referenceId);
+    // The mech's tonnage sets every gun's size.
+    const sizing = { tonnage: job.body.tonnage };
     const choice = await hawk();
     expect(choice.score).toMatchObject({
       modelId: 'crimson-hawk-3',
@@ -93,6 +98,45 @@ itWithModels(
       );
       expect(rail).toHaveLength(2);
       expect(hand.length).toBeGreaterThan(10);
+      // A bar of the printed gun's size, from the lens to its tip, lies
+      // along the rail and clear of the hand.
+      const length = fit.front - HEEL_INSET;
+      const bar = new BoxGeometry(fit.width, length, fit.height);
+      bar.translate(0, HEEL_INSET + length / 2, 0);
+      const points = bar.getAttribute('position');
+      const printed = meshTree([
+        {
+          positions: Array.from({ length: points.count }, (_, i) =>
+            applyFrame(arm.anchor.rest, [
+              points.getX(i),
+              points.getY(i),
+              points.getZ(i),
+            ]),
+          ).flat(),
+          indices: bar.getIndex()!.array,
+        },
+      ]);
+      expect(crosses(printed, fragmentTree(mesh, rail))).toBe(true);
+      expect(crosses(printed, fragmentTree(mesh, hand))).toBe(false);
+      // The fist the check knows is the one the arm rail cuts at the wrist.
+      const { bounds } = table.sectionCuts!.find(
+        (c) => c.section === S.RIGHT_HAND,
+      )!;
+      expect(shellsWithin(mesh, bounds!)).toEqual(hand);
+      const inHand = printedPartCheck(table.chassisId, surfaces);
+      const through = `collision:${arm.id}[0]/printed-hand`;
+      const fist = fragmentTree(mesh, hand);
+      /** Whether a gun runs through the hand. The check names exactly those. */
+      const inFist = (gun: ReturnType<typeof meshTree>) => {
+        const into = crosses(gun, fist);
+        expect(inHand([{ id: `${arm.id}[0]`, tree: gun }])).toEqual(
+          into ? [through] : [],
+        );
+        return into;
+      };
+      const drawn = (style: Parameters<typeof gunBox>[0]) =>
+        meshTree(seatHardware(arm, [style], level, sizing).weapons[0]);
+      expect(inFist(printed)).toBe(false);
       for (const style of [
         'laser.er.s2',
         'laser.heavy.s3',
@@ -100,11 +144,12 @@ itWithModels(
         'missile.mrm.s3.r40',
         'missile.lrm.s3.r20',
       ] as const) {
-        const gun = meshTree(
-          seatHardware(arm, [style], level, SIZING).weapons[0],
-        );
+        const gun = drawn(style);
         expect(crosses(gun, fragmentTree(mesh, rail))).toBe(true);
-        expect(crosses(gun, fragmentTree(mesh, hand))).toBe(false);
+        // Each table size here is wider than the printed gun, and the seat
+        // stays on the lens, so the gun reaches into the hand.
+        expect(gunBox(style, sizing).width).toBeGreaterThan(fit.width * scale);
+        expect(inFist(gun)).toBe(true);
       }
       for (const section of [
         S.RIGHT_HAND,
@@ -114,7 +159,7 @@ itWithModels(
       ]) {
         const omittedSections = sectionSubtree(section, geometry.configuration);
         const { placements } = assembleCustomMount({
-          tonnage: TONNAGE,
+          ...sizing,
           assetId: asset.id,
           table,
           bodySurfaces: surfaces,
@@ -139,11 +184,36 @@ itWithModels(
         );
         expect(remaining).toHaveLength(section === S.RIGHT_HAND ? 2 : 0);
       }
-      expect(stockIssues).toEqual(stock.map(() => []));
+      // Only one variant wants a second left-arm laser, and has no place for
+      // it. Every variant whose right-arm gun runs through the hand says so.
+      const found = stock.map((v) => [
+        ...(v.id === 'crimson-hawk-4'
+          ? ['missing:mount:Left Arm:er-medium-laser:1']
+          : []),
+        ...v.roster.loadout
+          .filter((m) => m.location === L.RIGHT_ARM && weaponModuleStyle(m))
+          .flatMap((m) =>
+            inFist(drawn(weaponModuleStyle(m)!)) ? [through] : [],
+          ),
+      ]);
+      expect(found.filter((i) => i.includes(through))).toHaveLength(4);
+      expect(stockIssues).toEqual(found);
+      // The list holds every variant with an issue.
+      expect(
+        listedVariants({
+          modelId: choice.score.modelId,
+          variants: stock.map((v) => ({ stockId: v.id })),
+        } as Parameters<typeof listedVariants>[0]),
+      ).toEqual(
+        stock
+          .filter((_, i) => found[i].length)
+          .map((v) => v.id)
+          .sort(),
+      );
       expect(record.sectionIssues).toEqual([]);
       expect(record.registrationIssues).toEqual([]);
-      expect(record.customIssues).toEqual([]);
-      expect(record.probeIssues).toEqual([]);
+      expect(record.customIssues).toEqual([through]);
+      expect(record.probeIssues).toEqual([through]);
       reference = table.hardpoints;
     }
   },

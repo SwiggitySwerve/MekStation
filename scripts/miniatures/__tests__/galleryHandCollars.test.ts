@@ -32,6 +32,7 @@ import { makeSeat, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -208,7 +209,7 @@ itWithModels(
     expect(record.modelId).toBe('victor-vtr-9d');
     expect(record.approved).toBe(false);
     expect(record.variants).toHaveLength(19);
-    expect(record.variants.filter((v) => !v.clear)).toEqual([]);
+    await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       expect(level.registrationIssues).toEqual([]);
       expect(level.sectionIssues).toEqual([]);
@@ -237,8 +238,11 @@ itWithModels(
       paired: 4,
       requested: 4,
       registration: true,
-      geometry: true,
+      removals: true,
+      sections: true,
+      custom: true,
     });
+    expect(record.review).toEqual([]);
   },
   120_000,
 );

@@ -58,8 +58,29 @@ import {
 } from './preparedBody.test-support';
 
 /** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
-const SIZING = { tonnage: TONNAGE };
+const TONNAGE: Readonly<Record<string, number>> = {
+  'panther-alley-cat-1': 35,
+  'wasp-wsp-1l': 20,
+  'catapult-cplt-c1': 65,
+};
+
+/** Whether every gun touches the body, or a support which itself does. A
+ * support alone at the body does not hold a gun that floats beside it. */
+function attached(
+  hull: ReturnType<typeof meshTree>,
+  { supports, weapons }: ReturnType<typeof seatHardware>,
+): boolean {
+  const braces = supports
+    .map((s) => meshTree([s]))
+    .filter((brace) => crosses(hull, brace));
+  if (!weapons.length) return braces.length > 0;
+  return weapons
+    .map((gun) => meshTree(gun))
+    .every(
+      (gun) =>
+        crosses(hull, gun) || braces.some((brace) => crosses(brace, gun)),
+    );
+}
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
@@ -177,7 +198,7 @@ describeWithModels(
       [
         'panther-alley-cat-1',
         'right-forearm',
-        ['Medium Laser', 'PPC', 'Flamer'],
+        ['Medium Laser', 'PPC', 'Flamer', 'Small Laser', 'Machine Gun'],
       ],
       ['wasp-wsp-1l', 'left-shin', ['SRM 2', 'LRM 5']],
     ] as const)(
@@ -192,26 +213,36 @@ describeWithModels(
           for (const name of names) {
             // Isolate this seat's triangles so neither the hull nor a second
             // weapon can falsely count as contact with the moving support.
-            const result = assembleCustomMount({
-              tonnage: TONNAGE,
-              assetId: id,
-              level,
-              bodySurfaces: [],
-              table: { ...table, hardpoints: [seat] },
-              loadout: name
-                ? [
-                    {
-                      instanceId: 'test',
-                      equipmentId: name,
-                      name,
-                      location: seat.location,
-                    },
-                  ]
-                : [],
-            });
+            const drawn: ReturnType<typeof seatHardware>[] = [];
+            const result = assembleCustomMount(
+              {
+                tonnage: TONNAGE[id],
+                assetId: id,
+                level,
+                bodySurfaces: [],
+                table: { ...table, hardpoints: [seat] },
+                loadout: name
+                  ? [
+                      {
+                        instanceId: 'test',
+                        equipmentId: name,
+                        name,
+                        location: seat.location,
+                      },
+                    ]
+                  : [],
+              },
+              (...request) => {
+                const hardware = seatHardware(...request);
+                drawn.push(hardware);
+                return hardware;
+              },
+            );
             expect(result.surfaces.length).toBeGreaterThan(0);
             expect(result.placements).toHaveLength(name ? 1 : 0);
-            if (!crosses(support, meshTree(result.surfaces))) {
+            expect(drawn).toHaveLength(1);
+            expect(drawn[0].weapons).toHaveLength(name ? 1 : 0);
+            if (!attached(support, drawn[0])) {
               missing.push(level + ' ' + (name || 'cover'));
             }
           }
@@ -225,6 +256,7 @@ describeWithModels(
       let checked = 0;
       for (const [id, levels] of bareByBody) {
         const table = PREPARED_HARDPOINTS.table(id)!;
+        const sizing = { tonnage: TONNAGE[id] };
         for (const level of LEVELS) {
           const trees = new Map(
             [G.Upper, G.Lower].map((g) => [
@@ -242,26 +274,15 @@ describeWithModels(
             const owned = { ...seat, anchor: seat.anchor };
             // Full-size guns never share a point.
             expect(() =>
-              seatHardware(owned, ['laser.s2', 'laser.s2'], level, SIZING),
+              seatHardware(owned, ['laser.s2', 'laser.s2'], level, sizing),
             ).toThrow('One gun per connection point: ' + seat.id);
-            const { supports, weapons } = seatHardware(
-              owned,
-              ['laser.s2'],
-              level,
-              SIZING,
-            );
+            const hardware = seatHardware(owned, ['laser.s2'], level, sizing);
             const where = [id, level, seat.id].join(' ');
-            const braces = supports.map((s) => meshTree([s]));
-            if (braces.some((b) => !crosses(hull, b)))
+            if (hardware.supports.some((s) => !crosses(hull, meshTree([s]))))
               failures.push(where + ' support');
-            expect(weapons).toHaveLength(1);
-            const guns = weapons.map(meshTree);
-            for (const [i, gun] of guns.entries()) {
-              if (!crosses(hull, gun) && !braces.some((b) => crosses(b, gun))) {
-                failures.push(where + ' gun ' + i);
-              }
-              checked++;
-            }
+            expect(hardware.weapons).toHaveLength(1);
+            if (!attached(hull, hardware)) failures.push(where + ' gun');
+            checked++;
           }
         }
       }

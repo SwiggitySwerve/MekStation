@@ -1,8 +1,8 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV as calculateConstructionBV } from '../../src/utils/construction/mechBV/calculator';
+import { calculateUnitBV as calculateConstructionBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import { calculateUnitBV } from '../validate-bv-calculator';
-import { scanCrits } from '../validate-bv-crit-scan';
 
 const unit: UnitData = {
   id: 'improved-heavy-laser',

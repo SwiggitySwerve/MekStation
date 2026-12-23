@@ -7,10 +7,11 @@ import { inducedWorkflowCensus, readWorkflow } from './budget-workflow.mjs';
 
 const file = '.github/workflows/parity-scoreboard.yml';
 
-test('scoreboard is main-push/dispatch only, read-only, coalesced, and bounded', () => {
+test('scoreboard runs on main pushes, daily and by dispatch only, read-only, coalesced, and bounded', () => {
   const workflow = parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(Object.keys(workflow.on).sort(), [
     'push',
+    'schedule',
     'workflow_dispatch',
   ]);
   assert.deepEqual(workflow.on.push.branches, ['main']);
@@ -25,15 +26,6 @@ test('scoreboard is main-push/dispatch only, read-only, coalesced, and bounded',
   });
   assert.equal(workflow.jobs.scoreboard['timeout-minutes'], 30);
   const steps = workflow.jobs.scoreboard.steps;
-  assert.equal(
-    steps.find((step) => step.uses?.startsWith('actions/setup-python@')).with[
-      'python-version'
-    ],
-    '3.12',
-  );
-  assert.ok(
-    steps.some((step) => /pip install --require-hashes/.test(step.run ?? '')),
-  );
   const checkouts = steps.filter((step) =>
     step.uses?.startsWith('actions/checkout@'),
   );

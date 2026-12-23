@@ -10,10 +10,10 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 
-import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/history/GmCombatRewindCommitTypes';
+import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import {
   CONFIRM_NEEDS_PREVIEW_REASON,

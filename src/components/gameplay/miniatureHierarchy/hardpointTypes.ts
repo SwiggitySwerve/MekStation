@@ -186,6 +186,9 @@ export interface IHardpoint {
   /** Body units from the seat origin to the muzzle of the artist's print,
    * where no barrel was cut out to measure it (`barrelFit`). */
   readonly muzzle?: number;
+  /** Body units by which the back of a gun alone on this seat is carried
+   * straight into the armor, where corners of it would stand in the air. */
+  readonly heelDepth?: number;
   /** The flat body face under a measured printed barrel. */
   readonly coverPlate?: ICoverPlate;
   /** A corrected position from a points file. */

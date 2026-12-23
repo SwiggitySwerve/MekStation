@@ -43,10 +43,12 @@ import {
   type ISwarmAttachedPayload,
   type ISwarmDamagePayload,
   type ISwarmDismountedPayload,
+  type IRedactedAMSInterceptionPayload,
   type ITerrainChangedPayload,
   type ITransferDamagePayload,
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
+  type IUnitControlChangedPayload,
   type IUnitEjectedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -117,6 +119,15 @@ const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   target_destroyed: 'target destroyed',
 };
 
+const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
+  {
+    'owner-disconnected':
+      'A teammate took command because its player lost connection',
+    'controller-disconnected':
+      'Another teammate took command because the last one lost connection',
+    'owner-returned': 'Its own player is back in command',
+  };
+
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TurnEnded]: {
     label: 'Turn ended',
@@ -132,7 +143,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
-    (p) => (p.torsoTwist ? `Torso twisted ${p.torsoTwist}` : 'Turned'),
+    (p) => {
+      const twist = p.twist ?? p.torsoTwist;
+      return twist ? `Torso twisted ${twist}` : 'Turned';
+    },
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
     'Spotting',
@@ -147,10 +161,14 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Ammo used',
     (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
-  [GameEventType.AMSInterception]: condition<IAMSInterceptionPayload>(
+  [GameEventType.AMSInterception]: condition<
+    IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
+  >(
     'Missiles intercepted',
     (p) =>
-      `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+      p.incomingProjectiles === undefined
+        ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
+        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:
@@ -234,6 +252,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       'Forced to withdraw',
       (p) => `Forced to withdraw (${words(p.reason)})`,
     ),
+  [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
+    'Command changed',
+    (p) => COMMAND_CHANGED_BY[p.reason],
+  ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
     (p) => `Left the battlefield by the ${p.retreatEdge} edge`,

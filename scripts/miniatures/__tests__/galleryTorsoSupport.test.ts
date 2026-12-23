@@ -7,6 +7,7 @@ import { prepareBody } from '../gallery/prepare';
 import { collarMatches } from '../gallery/registration';
 import { verifyGalleryResult } from '../gallery/results';
 import { seatContact } from '../gallery/seats';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -76,9 +77,7 @@ itWithModels(
       registration: true,
       removals: false,
     });
-    expect(record.variants.flatMap((v) => [...v.studio, ...v.board])).toEqual(
-      [],
-    );
+    await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       const { table, removals, stockPlacements } = level;
       const guns =

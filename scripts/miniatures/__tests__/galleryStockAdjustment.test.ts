@@ -8,30 +8,34 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
+import { fittingGate, placedGuns } from '../gallery/fittingIssues';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
 import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import {
+  canFitStockAdjustment,
+  fitStockAdjustment,
   stockAdjustmentHardware,
   verifiedStockAdjustment,
 } from '../gallery/stockAdjustment';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-for (const [reference, targets] of [
-  ['archer-arc-2r', ['archer-arc-2rb', 'archer-arc-5s', 'archer-arc-6w']],
+/** Variants of each body: those whose stock guns are fitted by hand, and
+ * those which must build from the table alone. */
+for (const [reference, targets, plain] of [
+  ['archer-arc-2r', [], ['archer-arc-2rb', 'archer-arc-5s', 'archer-arc-6w']],
   [
     'atlas-as7-d',
+    [],
     ['atlas-as7-k', 'atlas-as7-k2', 'atlas-as7-s3', 'atlas-as8-d'],
   ],
-  ['marauder-mad-3r', ['marauder-mad-9m', 'marauder-mad-9m2']],
+  ['marauder-mad-3r', ['marauder-mad-9m', 'marauder-mad-9m2'], []],
   [
     'warhammer-whm-6r',
     [
@@ -39,8 +43,8 @@ for (const [reference, targets] of [
       'warhammer-whm-7cs',
       'warhammer-whm-7k',
       'warhammer-whm-7s',
-      'warhammer-whm-8m',
     ],
+    ['warhammer-whm-8m'],
   ],
 ] as const) {
   itWithModels(
@@ -50,7 +54,7 @@ for (const [reference, targets] of [
         jobs: [job],
         recipes,
         directory,
-      } = readGalleryJobs([], [reference, ...targets]);
+      } = readGalleryJobs([], [reference, ...targets, ...plain]);
       const result = await prepareBody(job, recipes, directory, false);
       verifyGalleryResult(job, result, false);
       const record: typeof result.record = JSON.parse(
@@ -60,6 +64,22 @@ for (const [reference, targets] of [
       expect(record.approved).toBe(false);
       expect(record.selection.identified).toBe(false);
       expect(donor.stockAdjustment).toBeUndefined();
+      // Only a listed gun may be without a place.
+      await expectListedGaps(record);
+      expect(canFitStockAdjustment(job.body)).toBe(targets.length > 0);
+      expect(
+        record.variants.flatMap((v) => (v.stockAdjustment ? [v.stockId] : [])),
+      ).toEqual(
+        record.variants.flatMap((v) =>
+          (targets as readonly string[]).includes(v.stockId) ? [v.stockId] : [],
+        ),
+      );
+      for (const id of plain) {
+        const row = record.variants.find((v) => v.stockId === id)!;
+        expect(row.clear).toBe(!listedVariants(record).includes(id));
+        for (const level of LEVELS)
+          expect(stockAdjustmentHardware(record, row, level)).toBeUndefined();
+      }
       const rosters = new Map(
         await Promise.all(
           job.body.variantIds.map(
@@ -83,9 +103,41 @@ for (const [reference, targets] of [
             weapons: row.weapons.slice(1),
           }),
         ).toBe(false);
-        expect(verifiedStockAdjustment(record, { ...row, clear: false })).toBe(
-          false,
+        expect(
+          verifiedStockAdjustment(record, { ...row, clear: !row.clear }),
+        ).toBe(false);
+        // A hand fit answers for its own seat and the gun on it, and for no
+        // other gun.
+        const hand = reference === 'marauder-mad-3r' ? 'lt-front' : 'rt-front';
+        const gun = placedGuns(row.weapons, row.studio)[
+          proof.studio.hardpointIds.indexOf(hand)
+        ].instanceId;
+        const gap = (issue: string) => ({
+          ...row,
+          clear: false,
+          studio: [...row.studio, issue],
+        });
+        expect(verifiedStockAdjustment(record, gap('blocked:elsewhere'))).toBe(
+          true,
         );
+        for (const issue of [`blocked:${hand}[0]`, 'missing:' + gun])
+          expect(verifiedStockAdjustment(record, gap(issue))).toBe(false);
+        const gate = fittingGate(row.studio, row.board);
+        const allows = jest.spyOn(gate, 'allows');
+        expect(
+          fitStockAdjustment(
+            job.body,
+            print,
+            print.stock.find((s) => s.id === id)!,
+            record.levels,
+            print.studio.strip.surfaces,
+            print.board.strip.surfaces,
+            gate,
+          ),
+        ).toEqual(proof);
+        expect(allows).toHaveBeenCalledTimes(LEVELS.length);
+        for (const [, , own] of allows.mock.calls)
+          expect(own).toEqual(expect.arrayContaining([hand, gun]));
         expect(
           verifiedStockAdjustment({ ...record, modelId: reference }, row),
         ).toBe(false);
@@ -120,7 +172,7 @@ for (const [reference, targets] of [
           const bodySurfaces = print[level].strip.surfaces;
           expect(surfaceDigest(bodySurfaces)).toBe(data.surfaceHash);
           const input = {
-            tonnage: TONNAGE,
+            tonnage: job.body.tonnage,
             assetId: record.modelId,
             bodySurfaces,
             table: data.table,

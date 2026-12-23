@@ -14,6 +14,7 @@ import type { WeightClass } from '@/types/enums/WeightClass';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
 import type { UnitData } from './detail.types';
@@ -67,14 +68,22 @@ function resolveEquipmentName(id: string): string {
   );
 }
 
-function parseMovement(raw: unknown): IParsedUnitFields['movement'] {
+function parseMovement(
+  raw: unknown,
+  armorType: unknown,
+): IParsedUnitFields['movement'] {
   const movement = asDict(raw);
   if (!movement) return undefined;
   const walkMP = asNumber(movement.walk) ?? asNumber(movement.walkMP);
   const jumpMP = asNumber(movement.jump) ?? asNumber(movement.jumpMP);
   const runMP =
     asNumber(movement.runMP) ??
-    (walkMP !== undefined ? Math.ceil(walkMP * 1.5) : undefined);
+    (walkMP !== undefined
+      ? calculateRunMP(
+          walkMP,
+          typeof armorType === 'string' ? armorType : undefined,
+        )
+      : undefined);
   return { walkMP, runMP, jumpMP };
 }
 
@@ -143,7 +152,7 @@ export function parseUnitFields(unit: UnitData): IParsedUnitFields {
   return {
     engine: asDict(parsed.engine) as IParsedUnitFields['engine'],
     structure: asDict(parsed.structure) as IParsedUnitFields['structure'],
-    movement: parseMovement(parsed.movement),
+    movement: parseMovement(parsed.movement, asDict(parsed.armor)?.type),
     ...parseArmor(parsed),
     equipment: parseEquipment(parsed.equipment),
     heatSinks: parseHeatSinks(parsed.heatSinks),

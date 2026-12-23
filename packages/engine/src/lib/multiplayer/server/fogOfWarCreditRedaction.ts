@@ -1,0 +1,182 @@
+/**
+ * Fog-of-war projection, for one viewer, of events that can name a unit the
+ * viewer does not know: credit ids, hidden shooters and hidden target state.
+ * `fogOfWar.ts` owns the visibility model and passes `isKnown(unitId)` (owned
+ * or visible).
+ *
+ * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
+ * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
+ */
+
+import {
+  GameEventType,
+  type GameEventPayload,
+  type IAMSInterceptionPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IRedactedAMSInterceptionPayload,
+  type IUnitDestroyedPayload,
+} from '@/types/gameplay';
+
+export type UnitKnownToViewer = (unitId: string) => boolean;
+
+/**
+ * A known target keeps its full payload minus a hidden shooter. A hidden
+ * target reaches a viewer who knows the shooter as the shot only, never
+ * its family state. Otherwise nothing is delivered.
+ */
+export function filterDamageAppliedForViewer(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent | null {
+  const { unitId, sourceUnitId } = event.payload as IDamageAppliedPayload;
+  const sourceKnown = sourceUnitId !== undefined && isKnown(sourceUnitId);
+
+  if (isKnown(unitId)) {
+    return redactHiddenCredit(event, sourceUnitId, sourceKnown, [
+      'sourceUnitId',
+      'attackId',
+    ]);
+  }
+
+  return sourceKnown ? toHiddenTargetShot(event) : null;
+}
+
+/**
+ * Judged by the destroyed unit, never by `actorId`: runner physical-attack
+ * destructions name the killer as actor. A known wreck loses only a hidden
+ * killer; a hidden wreck is id-only.
+ */
+export function filterUnitDestroyedForViewer(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { unitId, killerUnitId } = event.payload as IUnitDestroyedPayload;
+  const destroyedId = unitId ?? event.actorId;
+
+  if (!destroyedId) {
+    return event;
+  }
+
+  if (isKnown(destroyedId)) {
+    return redactHiddenCredit(
+      event,
+      killerUnitId,
+      killerUnitId !== undefined && isKnown(killerUnitId),
+      ['killerUnitId'],
+    );
+  }
+
+  return {
+    ...withoutForeignActor(event, (actorId) => actorId === destroyedId),
+    payload: { unitId: destroyedId },
+  };
+}
+
+/**
+ * For an event the viewer receives because they know its actor. If its
+ * `attackerId` is hidden, a missile-defence event keeps the defender's own
+ * part, and any other event is withheld. The others are `MimeticBonus` and
+ * `StealthBonus`, which nothing in the app creates yet.
+ */
+export function withoutHiddenShooter(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent | null {
+  const { attackerId } = event.payload as { readonly attackerId?: string };
+  if (attackerId === undefined || isKnown(attackerId)) return event;
+  if (event.type !== GameEventType.AMSInterception) return null;
+  return {
+    ...event,
+    payload: redactAMSInterceptionPayload(
+      event.payload as IAMSInterceptionPayload,
+    ),
+  };
+}
+
+/** Missile counts and cluster numbers are left out: they identify the launcher. */
+function redactAMSInterceptionPayload(
+  payload: IAMSInterceptionPayload,
+): IRedactedAMSInterceptionPayload {
+  return {
+    defenderId: payload.defenderId,
+    targetId: payload.targetId,
+    amsWeaponId: payload.amsWeaponId,
+    projectilesIntercepted: payload.projectilesIntercepted,
+    ammoConsumed: payload.ammoConsumed,
+    roll: payload.roll,
+    ...(payload.ammoBinId !== undefined
+      ? { ammoBinId: payload.ammoBinId }
+      : {}),
+    ...(payload.ammoRemaining !== undefined
+      ? { ammoRemaining: payload.ammoRemaining }
+      : {}),
+  };
+}
+
+/** Fields a viewer who sees only the shooter may learn about a hidden target. */
+const HIDDEN_TARGET_SHOT_FIELDS = [
+  'unitId',
+  'location',
+  'damage',
+  'armorRemaining',
+  'structureRemaining',
+  'locationDestroyed',
+  'criticals',
+  'sourceUnitId',
+  'attackId',
+] as const satisfies readonly (keyof IDamageAppliedPayload)[];
+
+/**
+ * Keep only the shared hit fields of a hidden target's `DamageApplied`.
+ * Any family state (`aerospaceState`, `aerospaceEvents`, future keys) is
+ * dropped by allow-list. Returns the original event when nothing is dropped.
+ */
+function toHiddenTargetShot(event: IGameEvent): IGameEvent {
+  const record = event.payload as unknown as Readonly<Record<string, unknown>>;
+  const picked: Record<string, unknown> = {};
+  for (const field of HIDDEN_TARGET_SHOT_FIELDS) {
+    if (record[field] !== undefined) picked[field] = record[field];
+  }
+  return Object.keys(picked).length === Object.keys(record).length
+    ? event
+    : { ...event, payload: picked as unknown as GameEventPayload };
+}
+
+/**
+ * Strip a hidden credited unit's id fields, and an `actorId` naming it.
+ * Callers pass `creditedUnitKnown` from their own visibility check.
+ */
+function redactHiddenCredit(
+  event: IGameEvent,
+  creditedUnitId: string | undefined,
+  creditedUnitKnown: boolean,
+  fields: readonly string[],
+): IGameEvent {
+  if (!creditedUnitId || creditedUnitKnown) {
+    return event;
+  }
+
+  const payload: Record<string, unknown> = { ...event.payload };
+  for (const field of fields) delete payload[field];
+  return withoutForeignActor(
+    { ...event, payload: payload as unknown as GameEventPayload },
+    (actorId) => actorId !== creditedUnitId,
+  );
+}
+
+/** The envelope side is derived from the actor, so redact the pair together. */
+export function withoutEventActor(event: IGameEvent): IGameEvent {
+  const { actorId: _actor, side: _side, ...withoutActor } = event;
+  return withoutActor;
+}
+
+function withoutForeignActor(
+  event: IGameEvent,
+  keep: (actorId: string) => boolean,
+): IGameEvent {
+  if (event.actorId === undefined || keep(event.actorId)) {
+    return event;
+  }
+  return withoutEventActor(event);
+}

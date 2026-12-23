@@ -13,18 +13,20 @@ const require = createRequire(import.meta.url);
 require('tsx/cjs/api').register();
 const {
   getEquipmentRegistry,
-} = require('../../src/services/equipment/EquipmentRegistry.ts');
+} = require('../../packages/engine/src/services/equipment/EquipmentRegistry.ts');
 const {
   getEquipmentLookupService,
-} = require('../../src/services/equipment/EquipmentLookupService.ts');
+} = require('../../packages/engine/src/services/equipment/EquipmentLookupService.ts');
 const {
   parseCriticalSlotToken,
   resolveEquipmentId,
-} = require('../../src/services/units/unitLoaderService/equipmentResolution.ts');
-const { TechBase } = require('../../src/types/enums/TechBase.ts');
+} = require('../../packages/engine/src/services/units/unitLoaderService/equipmentResolution.ts');
+const {
+  TechBase,
+} = require('../../packages/engine/src/types/enums/TechBase.ts');
 const {
   TechBaseMode,
-} = require('../../src/types/construction/TechBaseConfiguration.ts');
+} = require('../../packages/engine/src/types/construction/TechBaseConfiguration.ts');
 
 before(async () => {
   globalThis.fetch = async (input) => ({

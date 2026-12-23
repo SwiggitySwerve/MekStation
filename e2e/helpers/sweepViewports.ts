@@ -18,7 +18,7 @@
  * device literal below the SM breakpoint.
  */
 
-import { BREAKPOINTS } from '../../src/constants/layout';
+import { BREAKPOINTS } from '../../packages/engine/src/constants/layout';
 
 /** One viewport the sweep resizes to and re-checks layout invariants at. */
 export interface SweepViewport {

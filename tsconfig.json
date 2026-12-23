@@ -22,7 +22,12 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*",
+        "./packages/engine/src/*",
+        "./packages/play/src/*",
+        "./packages/server/src/*"
+      ]
     }
   },
   "include": [

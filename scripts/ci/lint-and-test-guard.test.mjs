@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import * as guard from './lint-and-test-guard.mjs';
 import {
   AGGREGATOR,
+  DRAFT_AGGREGATOR,
   aggregatorMissing,
   shouldReportMissing,
 } from './lint-and-test-guard.mjs';
@@ -27,6 +28,16 @@ test('a run without the aggregator job is reported as failed', () => {
     true,
   );
   assert.equal(aggregatorMissing([]), true);
+});
+
+test("a draft's run posts nothing and clears nothing: its check has another name", async () => {
+  const f = fixture({
+    snapshots: [[realJob({ name: DRAFT_AGGREGATOR })]],
+    statuses: [priorFailure],
+  });
+  await f.run();
+  assert.equal(writes(f).length, 0);
+  assert.match(f.logs.join('\n'), /draft's run/);
 });
 
 test('only the exact required check name counts', () => {
@@ -327,16 +338,31 @@ test('job-backed check metadata uses check_run_url rather than assuming the job 
   assert.equal(writes(f).length, 0);
 });
 
-test('push self-clear posts success only over its own prior failure after the trigger aggregator passed', async () => {
-  const f = fixture({ snapshots: [[realJob()]], statuses: [priorFailure] });
-  await f.run({ event: 'push' });
-  assert.equal(writes(f).length, 1);
-  assert.equal(writes(f)[0].fields.state, 'success');
-  assert.equal(writes(f)[0].fields.context, AGGREGATOR);
+for (const event of ['push', 'pull_request']) {
+  test(`${event} self-clear posts success over its own prior failure after the trigger aggregator passed`, async () => {
+    const f = fixture({ snapshots: [[realJob()]], statuses: [priorFailure] });
+    await f.run({ event });
+    assert.equal(writes(f).length, 1);
+    assert.equal(
+      writes(f)[0].endpoint,
+      `repos/${options.repo}/statuses/${options.sha}`,
+    );
+    assert.equal(writes(f)[0].fields.state, 'success');
+    assert.equal(writes(f)[0].fields.context, AGGREGATOR);
+  });
+}
+
+test('a failed run, such as a draft pull request run, never clears a guard failure', async () => {
+  const f = fixture({
+    snapshots: [[realJob({ conclusion: 'failure' })]],
+    statuses: [priorFailure],
+  });
+  await f.run({ event: 'pull_request', conclusion: 'failure' });
+  assert.equal(writes(f).length, 0);
 });
 
-for (const event of ['pull_request', 'workflow_dispatch', undefined]) {
-  test(`${event ?? 'unspecified event'} never writes success over budget policy`, async () => {
+for (const event of ['workflow_dispatch', 'schedule', undefined]) {
+  test(`${event ?? 'unspecified event'} never writes success`, async () => {
     const f = fixture({ snapshots: [[realJob()]], statuses: [priorFailure] });
     await f.run({ event });
     assert.equal(writes(f).length, 0);
@@ -345,18 +371,19 @@ for (const event of ['pull_request', 'workflow_dispatch', undefined]) {
 
 for (const statuses of [
   [],
-  [{ ...priorFailure, description: 'Budget policy failed' }],
+  [{ ...priorFailure, description: 'Another writer failed' }],
   [{ ...priorFailure, state: 'success' }],
   [{ ...priorFailure, target_url: 'https://example.com/forged' }],
   [{ ...priorFailure, creator: { login: 'somebody-else' } }],
   [{ ...priorFailure, creator: null }],
-  [{ ...priorFailure, description: 'Budget policy failed' }, priorFailure],
+  [{ ...priorFailure, description: 'Another writer failed' }, priorFailure],
 ]) {
-  test(`push does not clear a status it does not currently own (${JSON.stringify(statuses)})`, async () => {
-    const f = fixture({ snapshots: [[realJob()]], statuses });
-    await f.run({ event: 'push' });
-    assert.equal(writes(f).length, 0);
-  });
+  for (const event of ['push', 'pull_request'])
+    test(`${event} does not clear a status it does not currently own (${JSON.stringify(statuses)})`, async () => {
+      const f = fixture({ snapshots: [[realJob()]], statuses });
+      await f.run({ event });
+      assert.equal(writes(f).length, 0);
+    });
 }
 
 for (const job of [

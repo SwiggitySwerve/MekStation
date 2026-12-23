@@ -3,7 +3,6 @@
  * destructive action distinct from unit withdrawal, and its inline confirmation
  * never lands keyboard focus on the commit button.
  *
- * @spec openspec/changes/archive/2026-04-25-add-victory-and-post-battle-summary/tasks.md § 1.3
  * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle — irreversible outcomes previewed before commit)
  */
 

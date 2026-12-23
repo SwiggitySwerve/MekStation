@@ -14,6 +14,7 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
+  isPortFace,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
@@ -27,13 +28,20 @@ import type { IMeasuredMouth } from './stockPieces';
 interface ISized {
   readonly surfaces: readonly IMiniatureSurface[];
   readonly mouths?: readonly IMeasuredMouth[];
+  /** The piece stands on a deck: its underside is its mounting face. */
+  readonly standing?: true;
+  /** A shut disc with no bore. */
+  readonly closedPod?: true;
 }
 
-/** Scale a piece so its outer box along the seat axes is the table box. On a
- * seat whose printed barrel was measured it keeps the artist's muzzle plane
- * instead of the table length, like our module there. A launcher with measured
- * mouths is scaled until its tubes are the table size, because its casing is
- * the bay. */
+/** Scale a piece to the table box along the seat axes. Across the bore it
+ * takes one factor, so round bores stay round: its width times height is the
+ * table's. Where the artist's muzzle plane holds, it keeps that plane instead
+ * of the table length, like our module there. On a face of ports it keeps its
+ * own depth. A closed pod is a flush disc: its depth grows with its width. A
+ * launcher with measured mouths is scaled until its tubes are the table size,
+ * because its casing is the bay. A standing piece stays on its underside,
+ * another one on its middle height. */
 export function tableSized(
   piece: ISized,
   seat: ISeatHardpoint,
@@ -51,14 +59,28 @@ export function tableSized(
       lo[i % 3] = Math.min(lo[i % 3], value);
       hi[i % 3] = Math.max(hi[i % 3], value);
     });
-  const center = [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2];
+  const center = [
+    (lo[0] + hi[0]) / 2,
+    0,
+    piece.standing ? lo[2] : (lo[2] + hi[2]) / 2,
+  ];
   const box = gunExtents(style, level, sizing);
   const reach = artistReach(seat, style);
+  const ownDepth = seat.barrelFit && isPortFace(seat.barrelFit);
+  const across = Math.sqrt(
+    (box.width / (hi[0] - lo[0])) * (box.height / (hi[2] - lo[2])),
+  );
   let k = [
-    box.width / (hi[0] - lo[0]),
+    across,
     // The seat is the fixed point along the bore, so this keeps the muzzle.
-    reach && hi[1] > 0 ? reach / hi[1] : box.length / (hi[1] - lo[1]),
-    box.height / (hi[2] - lo[2]),
+    reach && hi[1] > 0
+      ? reach / hi[1]
+      : ownDepth
+        ? 1
+        : piece.closedPod
+          ? across
+          : box.length / (hi[1] - lo[1]),
+    across,
   ];
   if (isLauncherStyle(style) && piece.mouths?.length) {
     const mean =

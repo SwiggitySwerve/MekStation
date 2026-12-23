@@ -22,13 +22,12 @@ import { registerPreviewContacts } from '../gallery/previewRegistration';
 import { distance, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { tableSized } from '../gallery/tableSized';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 55;
+import { listedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -58,7 +57,8 @@ async function measure() {
     p.board,
     studio.record.table.hardpoints,
   );
-  return { studio, board, request };
+  // The mech's tonnage sets every gun's size.
+  return { studio, board, request, tonnage: job.body.tonnage };
 }
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
@@ -105,16 +105,25 @@ itWithModels(
       const { record, artistStock, surfaces } = (await measured())[level];
       const seat = record.table.hardpoints.find((s) => s.id === 'ra-front')!;
       expect(matchesBarrel(seat, gun.axis!)).toBe(true);
+      const { tonnage } = await measured();
+      // The artist's own faces, scaled to the table about their seat.
+      const sized = tableSized(
+        { surfaces: selection.removed(original) },
+        seat,
+        'ppc.plasma.s2',
+        level,
+        { tonnage, chassisId: record.table.chassisId },
+      );
       expect(
         artistStock?.pieces.find((part) => part.hardpointId === seat.id),
       ).toMatchObject({
-        surfaceHash: surfaceDigest(selection.removed(original)),
+        surfaceHash: surfaceDigest(sized.surfaces),
         section: S.RIGHT_FOREARM,
         style: 'ppc.plasma.s2',
         openings: 1,
       });
       const current = {
-        tonnage: TONNAGE,
+        tonnage,
         assetId: asset.id,
         level,
         bodySurfaces: surfaces,
@@ -192,7 +201,19 @@ itWithModels(
       expect(record.sectionIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);
       expect(record.probeIssues).toEqual([]);
-      expect(stockIssues[stock]).toEqual([]);
+      // The listed pair of guns, and nothing else.
+      expect(stockIssues[stock]).toEqual([
+        'collision:rt-front[0]/rt-front-2[0]',
+        'collision:rt-front-2[0]/rt-front-3[0]',
+      ]);
+      const listed = listedGaps({
+        modelId: model,
+        variants: [{ stockId: model }],
+      } as unknown as Parameters<typeof listedGaps>[0]);
+      expect(listed.map((g) => [g.kind, g.gun, g.location])).toEqual([
+        ['collision', 'Heavy Machine Gun + Heavy Machine Gun', 'Right Torso'],
+        ['collision', 'Heavy Machine Gun + Heavy Machine Gun', 'Right Torso'],
+      ]);
       expect(record.heldTool).toBeDefined();
     }
   },
@@ -247,6 +268,7 @@ itWithModels(
       studio,
       board,
       request: { geometry, loadouts },
+      tonnage,
     } = await measured();
     const shin = (r: typeof studio.record) =>
       r.table.hardpoints.find((s) => s.id === 'll-front')!;
@@ -258,7 +280,7 @@ itWithModels(
       loadouts,
       studio,
       board,
-      TONNAGE,
+      tonnage,
     );
     expect(result.details.filter((d) => d.issue)).toEqual([]);
     expect(shin(result.levels.board)).toEqual(shin(board.record));
@@ -295,6 +317,7 @@ itWithModels(
       studio,
       board,
       request: { geometry, loadouts },
+      tonnage,
     } = await measured();
     const grip = studio.grip!;
     const omit = jest.fn((armed: Parameters<typeof grip.attach>[0]) => armed);
@@ -316,7 +339,7 @@ itWithModels(
         loadouts,
         unsafe,
         board,
-        TONNAGE,
+        tonnage,
       );
       expect(result.levels.studio).toBe(unsafe.record);
       expect(result.levels.board).toBe(board.record);

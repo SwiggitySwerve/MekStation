@@ -2,8 +2,8 @@
  * Precision and family overweight-allowance boundary tests for AerospaceStatusBar.
  *
  * Local display/decision boundary: user-specified 0.01 t precision via
- * `formatTons` (`src/utils/physical/tonnage.ts`) and `assessUnitWeight`
- * (`src/utils/validation/unitWeight.ts`).
+ * `formatTons` (`packages/engine/src/utils/physical/tonnage.ts`) and `assessUnitWeight`
+ * (`packages/engine/src/utils/validation/unitWeight.ts`).
  *
  * Pinned MegaMek (`48fcb2f64a1b3f2d575707ce5653dad64927b587`):
  * - `TestXMLOption.java:54-55`, `EntityVerifier.java:88`, `TestEntity.java:151-156,1083`:

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignActivityEntry } from '@/lib/campaign/activity/campaignActivityProjection';
-import type { CampaignSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import type { CampaignSeat } from '@/lib/events/storeCapabilityPorts';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 

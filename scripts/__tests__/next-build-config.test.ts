@@ -156,10 +156,13 @@ describe('production builder alias parity', () => {
       expect(config.server[exposure]).toBe(config.browser[exposure]);
       for (const name of ['fs', 'path']) {
         expect(config.turbo[name]).toEqual({
-          browser: './src/utils/construction/emptyModule.ts',
+          browser: './packages/engine/src/utils/construction/emptyModule.ts',
         });
         expect(config.browser[name]).toBe(
-          path.resolve(repoRoot, 'src/utils/construction/emptyModule.ts'),
+          path.resolve(
+            repoRoot,
+            'packages/engine/src/utils/construction/emptyModule.ts',
+          ),
         );
         expect(config.server[name]).toBeUndefined();
       }

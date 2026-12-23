@@ -81,7 +81,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:character-build",
-          "executionProofCommands": ["npm.cmd run verify:qc:character-build"],
+          "executionProofCommands": ["npm run verify:qc:character-build"],
           "produces": ["generated/character.json"]
         },
         {
@@ -94,7 +94,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:character-build",
-          "executionProofCommands": ["npm.cmd run verify:qc:character-build"],
+          "executionProofCommands": ["npm run verify:qc:character-build"],
           "produces": ["artifacts/character-export.json"]
         }
       ],
@@ -188,7 +188,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:mek-build",
-          "executionProofCommands": ["npm.cmd run verify:qc:mek-build"],
+          "executionProofCommands": ["npm run verify:qc:mek-build"],
           "produces": ["generated/battlemech-input.json"]
         },
         {
@@ -201,7 +201,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:mek-build",
-          "executionProofCommands": ["npm.cmd run verify:qc:mek-build"],
+          "executionProofCommands": ["npm run verify:qc:mek-build"],
           "produces": ["artifacts/battlemech-export.json"]
         }
       ],
@@ -299,7 +299,7 @@
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:encounter-combat-continuity",
           "executionProofCommands": [
-            "npm.cmd run verify:qc:encounter-combat-continuity"
+            "npm run verify:qc:encounter-combat-continuity"
           ],
           "produces": ["generated/encounter.json"]
         },
@@ -313,9 +313,7 @@
           "executionBacking": "domain-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:tactical:projection",
-          "executionProofCommands": [
-            "npm.cmd run verify:qc:tactical:projection"
-          ],
+          "executionProofCommands": ["npm run verify:qc:tactical:projection"],
           "produces": ["artifacts/tactical-rejection.json"]
         },
         {
@@ -328,7 +326,7 @@
           "executionBacking": "domain-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:validate:combat",
-          "executionProofCommands": ["npm.cmd run validate:combat"],
+          "executionProofCommands": ["npm run validate:combat"],
           "produces": ["artifacts/combat-summary.json"]
         }
       ],
@@ -423,7 +421,7 @@
           "executionBacking": "domain-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:combat-4v4",
-          "executionProofCommands": ["npm.cmd run verify:qc:combat-4v4"],
+          "executionProofCommands": ["npm run verify:qc:combat-4v4"],
           "produces": ["generated/encounter.json"]
         },
         {
@@ -436,7 +434,7 @@
           "executionBacking": "domain-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:combat-4v4",
-          "executionProofCommands": ["npm.cmd run verify:qc:combat-4v4"],
+          "executionProofCommands": ["npm run verify:qc:combat-4v4"],
           "produces": [
             "artifacts/combat-summary.json",
             "artifacts/match-log.json"
@@ -452,7 +450,7 @@
           "executionBacking": "domain-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:combat-4v4",
-          "executionProofCommands": ["npm.cmd run verify:qc:combat-4v4"],
+          "executionProofCommands": ["npm run verify:qc:combat-4v4"],
           "produces": ["artifacts/replay-reference.json"]
         }
       ],
@@ -578,7 +576,7 @@
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy:browser",
           "executionProofCommands": [
-            "npm.cmd run verify:qc:campaign-economy:browser"
+            "npm run verify:qc:campaign-economy:browser"
           ],
           "produces": ["generated/contract.json"]
         },
@@ -592,7 +590,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-economy"],
+          "executionProofCommands": ["npm run verify:qc:campaign-economy"],
           "produces": ["artifacts/contract-outcome.json"]
         },
         {
@@ -605,7 +603,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-economy"],
+          "executionProofCommands": ["npm run verify:qc:campaign-economy"],
           "produces": ["artifacts/campaign-economy.json"]
         }
       ],
@@ -725,7 +723,7 @@
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy:contracts",
           "executionProofCommands": [
-            "npm.cmd run verify:qc:campaign-economy:contracts"
+            "npm run verify:qc:campaign-economy:contracts"
           ],
           "produces": ["generated/campaign-sequence.json"]
         },
@@ -739,7 +737,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-economy"],
+          "executionProofCommands": ["npm run verify:qc:campaign-economy"],
           "produces": ["artifacts/campaign-result.json"]
         },
         {
@@ -752,7 +750,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-economy",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-economy"],
+          "executionProofCommands": ["npm run verify:qc:campaign-economy"],
           "produces": ["artifacts/campaign-economy.json"]
         }
       ],
@@ -874,7 +872,7 @@
           "syntheticBacking": false,
           "executionEvidenceSource": "package:qc:campaign-long:stability",
           "executionProofCommands": [
-            "npm.cmd run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2"
+            "npm run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2"
           ],
           "produces": ["generated/campaign-sequence.json"]
         },
@@ -888,7 +886,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-long",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-long"],
+          "executionProofCommands": ["npm run verify:qc:campaign-long"],
           "produces": ["artifacts/campaign-result.json"]
         },
         {
@@ -901,7 +899,7 @@
           "executionBacking": "hybrid-command",
           "syntheticBacking": false,
           "executionEvidenceSource": "package:verify:qc:campaign-long",
-          "executionProofCommands": ["npm.cmd run verify:qc:campaign-long"],
+          "executionProofCommands": ["npm run verify:qc:campaign-long"],
           "produces": ["artifacts/campaign-economy.json"]
         }
       ],

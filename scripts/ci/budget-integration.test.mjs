@@ -191,13 +191,8 @@ test('trusted writers use default code without dependency installs and labels ca
   const workflow = (name) =>
     parse(fs.readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
   const guard = workflow('lint-and-test-guard'),
-    approval = workflow('ci-budget-approval'),
     weekly = workflow('ci-garden');
-  for (const job of [
-    guard.jobs.guard,
-    approval.jobs.approval,
-    weekly.jobs.publish,
-  ]) {
+  for (const job of [guard.jobs.guard, weekly.jobs.publish]) {
     assert.ok(
       job.steps.some(
         (step) =>
@@ -214,10 +209,6 @@ test('trusted writers use default code without dependency installs and labels ca
   assert.equal(weekly.jobs.collect.permissions.contents, 'read');
   assert.equal(weekly.jobs.collect.permissions.actions, 'read');
   assert.ok(!workflow('pr-checks').on.pull_request.types.includes('labeled'));
-  assert.equal(
-    approval.on.pull_request_target.paths[0],
-    'config/ci/budgets.json',
-  );
 });
 
 test('budget workflow outputs stay under runner temp instead of polluting workspace checks or cache keys', () => {
@@ -260,7 +251,7 @@ test('trusted reporter imports from its sparse contract with no node_modules', (
       fs.mkdirSync(path.join(fixture, directory), { recursive: true });
       for (const file of fs
         .readdirSync(directory)
-        .filter((name) => /\.(mjs|py)$/.test(name)))
+        .filter((name) => /\.(mjs|cjs)$/.test(name)))
         fs.copyFileSync(
           path.join(directory, file),
           path.join(fixture, directory, file),

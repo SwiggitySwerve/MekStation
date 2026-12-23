@@ -30,7 +30,10 @@ import type {
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import {
+  seatHardware,
+  takesOnlyPose,
+} from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -55,32 +58,20 @@ import {
   MechPartMaterial as M,
   type MechPartGroup,
 } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import type { prepareBody } from './gallery/prepare';
 import type { IGalleryRoster } from './gallery/rosters';
 
+import { CONTACT_KINDS, StockGapKind } from './gallery/fittingIssues';
 import { stripMesh } from './gallery/stripMesh';
 import { movedSeats } from './mounts/points';
 
 /** How far a drawn size may be from the table's. */
 const TOLERANCE = 0.01;
 
-export const MISSING_LIST = join(__dirname, 'mounts/missingStockGuns.json');
+export { StockGapKind };
 
-export enum StockGapKind {
-  /** No connection point holds the gun. */
-  Missing = 'missing',
-  /** A reviewed pair on one point. */
-  Shared = 'shared',
-  /** The roster cannot draw the weapon: no style, or no facing. */
-  Withheld = 'withheld',
-  /** Two guns run into each other at their table sizes. */
-  Collision = 'collision',
-  /** Armor or another gun stands in front of the muzzle. */
-  Blocked = 'blocked',
-  /** The gun hits the mech when the waist turns. */
-  Twist = 'twist',
-}
+export const MISSING_LIST = join(__dirname, 'mounts/missingStockGuns.json');
 
 /** One entry of the list of stock guns without a point of their own. */
 export interface IStockGap {
@@ -100,22 +91,17 @@ export interface ISizedVariant {
   readonly tonnage: number;
   /** Stock weapons the roster cannot put into the loadout or draw. */
   readonly withheld?: readonly IMiniatureMount[];
-  /** What the gallery's own check of the drawn variant found, both levels.
-   * It knows fits this check cannot replay, so it decides which guns lack a
-   * place, and it alone sees guns that run into something. */
-  readonly issues?: readonly string[];
+  /** What the gallery's own check of the drawn variant found at each level.
+   * It alone sees guns that run into something. */
+  readonly issues?: Readonly<Partial<Record<MountLevel, readonly string[]>>>;
+  /** The guns a hand fit holds, by instance. This check cannot replay the
+   * fit, so only the gallery knows whether one of them lacks a place. */
+  readonly handFitted?: readonly string[];
 }
 
 export interface IStockRow extends ISizedVariant {
   readonly stockId: string;
 }
-
-/** The kinds only the gallery's own check can find. */
-const CONTACT_KINDS = [
-  StockGapKind.Collision,
-  StockGapKind.Blocked,
-  StockGapKind.Twist,
-] as const;
 
 interface IFault {
   readonly gap: Pick<IStockGap, 'gun' | 'location' | 'kind'>;
@@ -177,18 +163,9 @@ function wrongSizes(
   sizing: IGunSizing,
 ): { style: ModuleStyle; text: string }[] {
   const single = styles.length === 1;
-  const layout = weaponLayout(seat.weaponLayouts, styles);
-  // As the hardware does: a gun alone on a measured wrist or a sloped seat
-  // takes only the layout's pose, not its slot.
-  const bracket =
-    layout &&
-    !(
-      single &&
-      (seat.barrelFit ||
-        (seat.launcherGrade !== undefined && isLauncherStyle(styles[0])))
-    )
-      ? layout
-      : undefined;
+  const bracket = takesOnlyPose(seat, styles)
+    ? undefined
+    : weaponLayout(seat.weaponLayouts, styles);
   const hardware = seatHardware(straight(seat), styles, level, sizing);
   return hardware.weapons.flatMap((weapon, i) => {
     const style = styles[i];
@@ -240,7 +217,7 @@ function along(seat: ISeatHardpoint, point: readonly number[]): number {
 }
 
 /** One stock variant at both detail levels: the guns without a point of
- * their own, each once, and the guns drawn at a wrong size. */
+ * their own, each once, and what is wrong beyond that, such as a size. */
 function inspect({
   variant,
   table: studio,
@@ -249,6 +226,7 @@ function inspect({
   tonnage,
   withheld = [],
   issues,
+  handFitted = [],
 }: ISizedVariant): { faults: IFault[]; wrong: string[] } {
   const faults = new Map<string, IFault>();
   const wrong = new Set<string>();
@@ -278,6 +256,7 @@ function inspect({
   const sizing = { tonnage, chassisId: studio.chassisId };
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
+    const found = issues?.[level] ?? [];
     const drawn = new Map<string, [ISeatHardpoint, ModuleStyle[]]>();
     const { placements } = assembleCustomMount(
       {
@@ -297,9 +276,8 @@ function inspect({
     const placed = new Set(placements.map((p) => p.instanceId));
     for (const mount of guns)
       if (
-        issues
-          ? issues.includes('missing:' + mount.instanceId)
-          : !placed.has(mount.instanceId)
+        found.includes('missing:' + mount.instanceId) ||
+        !(placed.has(mount.instanceId) || handFitted.includes(mount.instanceId))
       )
         fault(
           mount.instanceId,
@@ -312,24 +290,44 @@ function inspect({
       placements
         .filter((p) => p.hardpointId === seatId)
         .map((p) => p.instanceId);
-    for (const issue of issues ?? []) {
+    for (const issue of found) {
+      const missing = StockGapKind.Missing + ':';
+      if (issue.startsWith(missing)) {
+        // A gun the unit data no longer has means an old record.
+        if (!guns.some((m) => missing + m.instanceId === issue))
+          wrong.add(`${variant}: ${issue} at ${level} names no stock gun`);
+        continue;
+      }
       const kind = CONTACT_KINDS.find((k) => issue.startsWith(k + ':'));
-      if (!kind) continue;
-      // `collision:<seat>[<gun>]/<seat>[<gun>]`, `twist:<seat>@<steps>`
+      if (!kind) {
+        // A gun that floats, for one, is a fault which no list excuses.
+        wrong.add(`${variant}: ${issue} at ${level}`);
+        continue;
+      }
+      // `collision:<seat>[<gun>]/<seat>[plate<n>]`, `twist:<seat>@<steps>`
       const at = issue.slice(kind.length + 1).split('/');
       const parts = at.map((part) => {
-        const [, seatId, index] = /^(.*?)(?:\[(\d+)\]|@-?\d+)?$/.exec(part)!;
+        const [, seatId, index] =
+          /^(.*?)(?:\[(\d+)\]|\[plate\d+\]|@-?\d+)?$/.exec(part)!;
         const ids = onSeat(seatId);
         const own = index === undefined ? ids : ids.slice(+index, +index + 1);
         return {
+          key: own.join() || seatId,
           gun: own.map(name).join(' + ') || seatId,
-          location: drawn.get(seatId)?.[0].location ?? seatId,
+          // A tool or a printed part has no location of its own.
+          location: drawn.get(seatId)?.[0].location,
         };
       });
       const gun = parts.map((p) => p.gun).join(' + ');
-      const places = Array.from(new Set(parts.map((p) => p.location)));
+      const places = Array.from(
+        new Set(parts.flatMap((p) => p.location ?? [])),
+      );
       fault(
-        at.map((part) => part.replace(/@.*/, '')).join('/'),
+        // The seats may differ between the levels; the guns are the same.
+        parts
+          .map((p) => p.key)
+          .sort()
+          .join('/'),
         kind,
         gun,
         places.join(' + '),
@@ -431,7 +429,8 @@ export function formatMissingList(gaps: readonly IStockGap[]): string {
 
 export interface IWeaponSizeReport {
   readonly failures: string[];
-  /** Wrong sizes, which no list excuses. They are among the failures. */
+  /** Wrong sizes and other faults which no list excuses. They are among the
+   * failures. */
   readonly wrong: string[];
   /** Every gap of the run, once per gun. */
   readonly found: IStockGap[];
@@ -498,19 +497,60 @@ export function movedLines(
   return Array.from(new Set(tables.flatMap(movedSeats)));
 }
 
-type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
+/** What this check reads of a gallery record. It is stated here, because a
+ * type taken from the gallery's builders would tie every caller to them. */
+interface IGalleryRecord {
+  readonly modelId: string;
+  readonly tonnage: number;
+  readonly levels: Readonly<
+    Record<MountLevel, { readonly table: IChassisHardpointTable }>
+  >;
+  readonly variants: readonly IGalleryVariant[];
+}
+
+interface IGalleryVariant
+  extends
+    Pick<IGalleryRoster, 'unresolved' | 'warnings'>,
+    Readonly<Record<MountLevel, readonly string[]>> {
+  readonly stockId: string;
+  readonly weapons: readonly Pick<
+    IMiniatureMount & { readonly style: ModuleStyle },
+    'instanceId' | 'location' | 'style'
+  >[];
+  readonly armLaunchers?: unknown;
+  readonly forearmPods?: {
+    readonly studio: { readonly seats: readonly { readonly location: L }[] };
+  };
+}
+
+/** The arm launchers which a hand fit holds where the table has no seat. */
+function handFitted(variant: IGalleryVariant): string[] {
+  const arms = [
+    ...(variant.armLaunchers ? [L.LEFT_ARM, L.RIGHT_ARM] : []),
+    ...(variant.forearmPods?.studio.seats.map((s) => s.location) ?? []),
+  ];
+  return variant.weapons
+    .filter(
+      (w) => isLauncherStyle(w.style) && arms.some((l) => l === w.location),
+    )
+    .map((w) => w.instanceId);
+}
 
 /** The variants of one gallery record, without their loadouts. */
-export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
-  record.variants.map(({ stockId, studio, board, unresolved, warnings }) => ({
-    variant: `${record.modelId} ${stockId}`,
-    stockId,
-    table: record.levels.studio.table,
-    boardTable: record.levels.board.table,
-    tonnage: record.tonnage,
-    issues: [...studio, ...board],
-    shown: { unresolved, warnings },
-  }));
+export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
+  record.variants.map((variant) => {
+    const { stockId, studio, board, unresolved, warnings } = variant;
+    return {
+      variant: `${record.modelId} ${stockId}`,
+      stockId,
+      table: record.levels.studio.table,
+      boardTable: record.levels.board.table,
+      tonnage: record.tonnage,
+      issues: { studio, board },
+      handFitted: handFitted(variant),
+      shown: { unresolved, warnings },
+    };
+  });
 
 type RosterlessRow = Omit<IStockRow, 'loadout' | 'withheld'> & {
   /** What the gallery could not draw, after it fitted tools of the print. */

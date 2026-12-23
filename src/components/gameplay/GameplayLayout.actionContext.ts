@@ -9,6 +9,10 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  hasWorkingMASC,
+  hasWorkingSupercharger,
+} from '@/utils/gameplay/movement/movementBoosterState';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
@@ -78,8 +82,10 @@ export function buildTacticalActionContext({
       plannedMovement,
       selectedUnit,
     ),
-    activeUnitHasMASC: selectedUnit?.hasMASC ?? false,
-    activeUnitHasSupercharger: selectedUnit?.hasSupercharger ?? false,
+    activeUnitHasMASC: selectedUnit ? hasWorkingMASC(selectedUnit) : false,
+    activeUnitHasSupercharger: selectedUnit
+      ? hasWorkingSupercharger(selectedUnit)
+      : false,
     activeUnitVibroClawCount: getVibroClawCount(selectedUnit),
     activeUnitConversionMode: selectedUnit?.conversionMode,
     activeUnitVehicleMotionType: getVehicleMotionType(selectedUnit),

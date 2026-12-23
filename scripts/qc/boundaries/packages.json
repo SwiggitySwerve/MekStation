@@ -1,0 +1,36 @@
+{
+  "mayImport": {
+    "engine": [],
+    "play": ["engine"],
+    "server": ["engine", "play"],
+    "web": ["engine", "play"]
+  },
+  "finished": ["engine"],
+  "paths": {
+    "packages/engine/src": "engine",
+    "packages/play/src": "play",
+    "packages/server/src": "server",
+    "src": "web",
+    "src/pages": "server",
+    "src/pages/404.tsx": "web",
+    "src/pages/_app.tsx": "web",
+    "src/pages/_document.tsx": "web",
+    "src/pages/audit": "web",
+    "src/pages/compare": "web",
+    "src/pages/compendium": "web",
+    "src/pages/contacts.tsx": "web",
+    "src/pages/customizer": "web",
+    "src/pages/e2e": "web",
+    "src/pages/gameplay": "web",
+    "src/pages/index.tsx": "web",
+    "src/pages/multiplayer": "web",
+    "src/pages/onboarding.tsx": "web",
+    "src/pages/replay-library.tsx": "web",
+    "src/pages/settings.tsx": "web",
+    "src/pages/share": "web",
+    "src/pages/share.tsx": "web",
+    "src/pages/shared.tsx": "web",
+    "src/pages/units": "web"
+  },
+  "changes": ["finished: (nothing) -> engine"]
+}

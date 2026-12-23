@@ -21,7 +21,10 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { pairedSteppedForearm } from '../gallery/steppedForearm';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { frontFace } from '../gallery/stripCandidates';
+import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -70,7 +73,10 @@ itWithModels(
     const high = stripGalleryWeapons(studio.original, geometry, roster.loadout);
     const low = stripGalleryWeapons(board.original, geometry, roster.loadout);
     const match = pairedSteppedForearm({ high, low }, geometry, status);
-    expect(match?.high.removals.filter((r) => r.steppedLens)).toHaveLength(2);
+    // Only the two exposed lenses are removals on the weapon arm.
+    expect(
+      match?.high.removals.filter((r) => r.location === L.RIGHT_ARM),
+    ).toHaveLength(2);
     expect(
       pairedSteppedForearm(
         { high, low: { ...low, surfaces: match!.low.surfaces } },
@@ -104,12 +110,14 @@ itWithModels(
       directory,
     } = readGalleryJobs([id]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
-    expect(row.clear).toBe(1);
+    await expectListedGaps(record);
+    expect(row.variants).toBe(1);
+    expect(row.clear).toBe(1 - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       geometry: false,
       registration: true,
       sections: true,
-      custom: true,
+      custom: false,
     });
     expect(row.issues).toContain('strip-unlabeled:super-wasp-standard');
     for (const level of LEVELS) {
@@ -136,12 +144,24 @@ itWithModels(
       const { lo, hi } = groupBounds(nozzle, G.Upper);
       const table = gunExtents('flamer.s1', level, sizing);
       expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+      expect(lo[1]).toBeCloseTo(0, 4);
       expect(hi[1]).toBeCloseTo(
         lower.barrelFit!.front * lower.anchor.rest.scale,
         4,
       );
-      expect(r.customIssues).toEqual([]);
-      expect(r.probeIssues).toEqual([]);
+      // The pilot jet extends beyond the main bell. Probe the center and
+      // both lips, because the tip length alone does not show the bell.
+      const mesh = stripMesh(nozzle, G.Upper);
+      const front = (x: number) => frontFace(mesh, undefined, x, 0, 1).depth;
+      const center = front(0);
+      for (const sign of [-1, 1]) {
+        const lip = front(sign * table.width * 0.36);
+        expect(lip).toBeGreaterThan(center);
+        expect(lip).toBeLessThan(hi[1]);
+      }
+      // The lower laser stands behind its own rim at both levels.
+      expect(r.customIssues).toEqual(['blocked:ra-front[0]']);
+      expect(r.probeIssues).toEqual(['blocked:ra-front[0]']);
       expect(r.registrationIssues).toEqual([]);
     }
   },

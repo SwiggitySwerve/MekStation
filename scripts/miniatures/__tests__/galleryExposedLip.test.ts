@@ -24,10 +24,6 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 40;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -44,6 +40,8 @@ itWithModels.each([
   'keeps the paired %s launcher sleeves out of the armor behind the rim',
   async (id, model, location, stock) => {
     const { job } = exactGalleryPrint(id, model);
+    // The mech's tonnage sets every gun's size.
+    const sizing = { tonnage: job.body.tonnage };
     const print = await galleryPrintFixture(id, undefined, model)();
     const input = {
       body: job.body,
@@ -72,7 +70,6 @@ itWithModels.each([
       (r) => r.location === location && r.face,
     )!.face!;
     const collisions: string[] = [];
-    const tubes: unknown[] = [];
     for (const [level, source, fit] of [
       [MountLevel.Studio, print.studio, high],
       [MountLevel.Board, print.board, low],
@@ -99,6 +96,8 @@ itWithModels.each([
       const profile = seat.podFace!.profile!;
       const frame = seat.anchor.rest;
       const body = meshTree(fit.surfaces);
+      // Triangles of one sleeve, taken from the printed rating of this level.
+      let perTube = 0;
       // Every original bore stays in place, including roll and forward depth.
       const local = invertFrame(original.frame);
       expect(profile.wells).toHaveLength(6);
@@ -122,13 +121,20 @@ itWithModels.each([
           seat,
           style ? [style] : [],
           level,
-          SIZING,
+          sizing,
         );
         const parts = [...supports, ...weapons.flat()];
         const sleeves = parts.filter((s) => s.material === M.Weapon);
         const { shells } = stripMesh(sleeves, G.Upper);
         const triangles = shells.reduce((n, s) => n + s.triangles.length, 0);
-        tubes.push([level, style, shells.length, triangles]);
+        if (style === stock) {
+          perTube = triangles / count;
+          expect(Number.isInteger(perTube) && perTube > 0).toBe(true);
+        }
+        // Every tube is there. Sleeves which touch share a shell.
+        expect(triangles).toBe(count * perTube);
+        expect(shells.length).toBeLessThanOrEqual(count);
+        expect(shells.length > 0).toBe(count > 0);
         const backing = meshTree(parts.filter((s) => s.material !== M.Weapon));
         expect(crosses(body, backing)).toBe(true);
         if (!count) continue;
@@ -137,7 +143,6 @@ itWithModels.each([
         if (crosses(body, steel)) collisions.push(level + '/' + style);
       }
     }
-    expect(tubes).toEqual([]);
     expect(collisions).toEqual([]);
   },
   120000,

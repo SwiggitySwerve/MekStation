@@ -2,10 +2,8 @@ import * as path from 'path';
 
 export interface IDesktopAppConfig {
   readonly autoSaveInterval: number;
-  readonly backupInterval: number;
   readonly developmentMode: boolean;
   readonly enableAutoUpdater: boolean;
-  readonly enableBackups: boolean;
   readonly enableSystemTray: boolean;
   readonly updateCheckIntervalMs: number;
   readonly windowBounds: {
@@ -31,9 +29,7 @@ export function createDesktopAppConfig(): IDesktopAppConfig {
   return {
     enableAutoUpdater: !process.env.NODE_ENV?.includes('dev'),
     enableSystemTray: true,
-    enableBackups: true,
     autoSaveInterval: 30000,
-    backupInterval: 300000,
     updateCheckIntervalMs:
       (isValidInterval ? envIntervalMinutes : 60) * 60 * 1000,
     windowBounds: {

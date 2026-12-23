@@ -167,8 +167,10 @@ describe('points file', () => {
       checkPointsSurface(file(), 'probe', { [MountLevel.Board]: 'bb' }),
     ).not.toThrow();
     expect(() =>
-      checkPointsSurface(file(), 'probe', { [MountLevel.Board]: 'cc' }),
-    ).toThrow(/Stale points file for probe/);
+      checkPointsSurface(file(point([8, 2, 30], { moved: why })), 'probe', {
+        [MountLevel.Board]: 'cc',
+      }),
+    ).toThrow(/Stale points file for probe.* arm\b/);
     expect(readPointsFile('no-such-body')).toBeUndefined();
   });
 

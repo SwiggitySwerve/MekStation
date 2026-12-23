@@ -1,14 +1,16 @@
 import { jsonSchemaToZod } from 'json-schema-to-zod';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { require as tsxRequire } from 'tsx/cjs/api';
 import { z } from 'zod';
 
 import { prepareSchemaDefinitions } from '../schema-local-definitions.mjs';
+
+const { validate } = tsxRequire(
+  '../unit-conversion/schema.ts',
+  import.meta.url,
+);
 
 test('enum-keyed optional records preserve omissions and reject unknown keys and values', () => {
   const input = {
@@ -247,19 +249,96 @@ test('registered external references retain document-local fragment scope', () =
   );
 });
 
-test('generated technology sidecar contract agrees with Python cases without changing data', () => {
-  const pythonTest = fileURLToPath(
-    new URL('./test_technology_advancements_schema.py', import.meta.url),
-  );
-  const cases = JSON.parse(
-    execFileSync('python', ['-B', pythonTest, '--cases'], { encoding: 'utf8' }),
-  );
+/** Documents that the JSON Schema and the generated contract must both accept or both reject. */
+function technologyCases() {
+  const native = 'Native Type (Exact) / 1';
+  const names = (keys, value) =>
+    Object.fromEntries(keys.map((key) => [key, structuredClone(value)]));
+  const phases = [
+    'prototype',
+    'production',
+    'common',
+    'extinct',
+    'reintroduced',
+  ];
+  const side = names(phases, { year: -1, approximate: false });
+  const fact = {
+    techBase: 'ALL',
+    staticTechLevel: 'STANDARD',
+    advancement: names(['IS', 'CLAN'], side),
+    factions: names(['prototype', 'production', 'extinct', 'reintroduced'], []),
+  };
+  const cases = [
+    {
+      name: 'known missing dates',
+      document: { [native]: fact },
+      accepted: true,
+    },
+    { name: 'empty sidecar', document: {}, accepted: false },
+    { name: 'empty native key', document: { '': fact }, accepted: false },
+    { name: 'null facts', document: { [native]: null }, accepted: false },
+    {
+      name: 'distinct native keys',
+      document: { [native]: fact, 'Another native': fact },
+      accepted: true,
+    },
+  ];
+  /** Sets one field, or removes it when `value` is undefined. */
+  const changed = (accepted, keys, value) => {
+    const document = structuredClone({ [native]: fact });
+    const parent = keys
+      .slice(0, -1)
+      .reduce((target, key) => target[key], document[native]);
+    if (value === undefined) delete parent[keys.at(-1)];
+    else parent[keys.at(-1)] = value;
+    const name = `${keys.join('.')} = ${JSON.stringify(value)}`;
+    cases.push({ name, document, accepted });
+  };
+  for (const base of ['IS', 'CLAN']) {
+    changed(true, ['techBase'], base);
+    for (const phase of phases) {
+      const keys = ['advancement', base, phase];
+      changed(true, keys, { year: 1950, approximate: true });
+      changed(false, keys);
+    }
+  }
+  for (const level of ['INTRO', 'ADVANCED', 'EXPERIMENTAL', 'UNOFFICIAL'])
+    changed(true, ['staticTechLevel'], level);
+  changed(false, ['staticTechLevel'], 'STANDARD_CLAN');
+  changed(false, ['techBase'], 'BOTH');
+  changed(false, ['legal'], true);
+  changed(false, ['advancement', 'BOTH'], side);
+  changed(false, ['advancement', 'CLAN']);
+  changed(false, ['factions']);
+  const stage = ['advancement', 'IS', 'prototype'];
+  for (const field of ['year', 'approximate'])
+    changed(false, [...stage, field]);
+  for (const year of [-2, 1.5, '1950', null, true])
+    changed(false, [...stage, 'year'], year);
+  changed(false, [...stage, 'approximate'], 1);
+  changed(false, [...stage, 'cached'], 1950);
+  changed(true, ['factions', 'prototype'], ['TH', 'CWF']);
+  changed(false, ['factions', 'prototype'], ['TH', 'TH']);
+  changed(false, ['factions', 'prototype'], ['clan']);
+  changed(false, ['factions', 'common'], []);
+  return cases;
+}
+
+test('generated technology sidecar contract agrees with its JSON Schema without changing data', () => {
+  const cases = technologyCases();
+  assert.equal(cases.length, 50);
   const { TechnologyAdvancementsContract } = tsxRequire(
     '../../src/types/contracts/generated/technology-advancements.zod.ts',
     import.meta.url,
   );
   for (const entry of cases) {
     const before = structuredClone(entry.document);
+    const errors = validate('technology_advancements', entry.document);
+    assert.equal(
+      errors.length === 0,
+      entry.accepted,
+      'JSON Schema ' + entry.name,
+    );
     const result = TechnologyAdvancementsContract.safeParse(entry.document);
     assert.equal(result.success, entry.accepted, entry.name);
     assert.deepEqual(entry.document, before, entry.name);
@@ -268,7 +347,7 @@ test('generated technology sidecar contract agrees with Python cases without cha
   }
   const source = readFileSync(
     new URL(
-      '../../src/types/contracts/generated/technology-advancements.zod.ts',
+      '../../packages/engine/src/types/contracts/generated/technology-advancements.zod.ts',
       import.meta.url,
     ),
     'utf8',
@@ -279,7 +358,7 @@ test('generated technology sidecar contract agrees with Python cases without cha
   );
 });
 
-test('all five equipment contracts preserve optional native-name references in Python and Zod', () => {
+test('all five equipment contracts preserve optional native-name references in JSON Schema and Zod', () => {
   const root = new URL('../../', import.meta.url);
   const shared = JSON.parse(
     readFileSync(
@@ -414,38 +493,12 @@ test('all five equipment contracts preserve optional native-name references in P
       accepted: false,
     });
   }
-  const python = [
-    'import copy,json,sys',
-    'sys.path.insert(0,sys.argv[1])',
-    'from schema_gate import SHAPE_VALIDATORS',
-    'cases=json.load(sys.stdin)',
-    'before=copy.deepcopy(cases)',
-    'results=[not SHAPE_VALIDATORS[c["shape"]](c["document"]) for c in cases]',
-    'assert cases==before',
-    'print(json.dumps(results))',
-  ].join('\n');
-  const pythonResults = JSON.parse(
-    execFileSync(
-      'python',
-      [
-        '-B',
-        '-c',
-        python,
-        fileURLToPath(new URL('scripts/megameklab-conversion/', root)),
-      ],
-      {
-        input: JSON.stringify(cases),
-        encoding: 'utf8',
-        cwd: tmpdir(),
-      },
-    ),
-  );
-  assert.equal(pythonResults.length, cases.length);
-  cases.forEach((entry, index) => {
+  cases.forEach((entry) => {
     const label = entry.shape + ': ' + entry.name;
     const before = structuredClone(entry.document);
     const result = contracts[entry.exportName].safeParse(entry.document);
-    assert.equal(pythonResults[index], entry.accepted, 'Python ' + label);
+    const errors = validate(entry.shape, entry.document);
+    assert.equal(errors.length === 0, entry.accepted, 'JSON Schema ' + label);
     assert.equal(result.success, entry.accepted, 'Zod ' + label);
     assert.deepEqual(entry.document, before, label);
     if (result.success)

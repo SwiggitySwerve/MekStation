@@ -138,6 +138,10 @@ function runHook(isolated, childExit = 0) {
       resolve(isolated.cwd, guard),
       readFileSync(resolve(root, guard)),
     );
+  // A stand-in for the package boundary gate, which reads a whole repository.
+  const gate = resolve(isolated.cwd, 'scripts/qc/boundaries');
+  mkdirSync(gate, { recursive: true });
+  writeFileSync(resolve(gate, 'check-boundaries.mjs'), 'process.exit(0);\n');
   return spawnSync('sh', ['-e', resolve(root, '.husky/pre-commit')], {
     cwd: isolated.cwd,
     env: { ...process.env, PATH: bin + delimiter + process.env.PATH },
@@ -255,7 +259,6 @@ test('existing generator exceptions and artifact exclusions remain narrow', () =
     'node_modules/ignore-hygiene-probe.json',
     'coverage/output.json',
     'test-results/output.json',
-    'public/data/units/battlemechs/__pycache__/output.pyc',
   ]) {
     assertIgnored(path, true);
   }

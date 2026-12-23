@@ -27,6 +27,7 @@ import { frontFace } from '../gallery/stripCandidates';
 import { galleryEyes, stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 80;
@@ -220,13 +221,17 @@ itWithModels(
     const { choice, stock } = await load();
     const { record, row } = await assembleVictor();
     expect(record.modelId).toBe(id);
-    expect(row.clear).toBe(8);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.approved).toBe(false);
     expect(record.checks).toMatchObject({
       registration: true,
       paired: 4,
-      geometry: true,
+      removals: true,
+      sections: true,
+      custom: true,
     });
+    expect(record.review).toEqual([]);
     for (const level of LEVELS) {
       const { strip, cutPlan } = choice[level];
       const { table, surfaceHash } = record.levels[level];

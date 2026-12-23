@@ -42,7 +42,7 @@
  *     may be passed through; any other option puts the run in 'off' mode.
  * Files ignored by git (.env.local, fetched or generated data) are hashed too,
  * except build output, dependency directories and the files a test run itself
- * writes (GENERATED_OUTPUTS: data/, __pycache__, ...); a symlink inside a data
+ * writes (GENERATED_OUTPUTS: data/, tsconfig.tsbuildinfo, ...); a symlink inside a data
  * domain makes the file unkeyable.
  *
  * FAIL OPEN. An exception while keying, a bare `process.env`, a computed
@@ -51,11 +51,11 @@
  * resolution candidate (.js and .ts) of an import joins the closure. Reads that
  * the scan cannot see (a path built from a variable in a closure that also names
  * a directory) are the one residual gap; --verify-hits and the always-uncached
- * main/nightly runs are the backstops for it.
+ * daily run are the backstops for it.
  *
  * MODES. `use` (PR default) skips hits. `record` runs every file and still
- * records passes; it is forced on main pushes, scheduled runs and --coverage,
- * so main/nightly are always uncached and keep the cache seeded. `off` (any
+ * records passes; it is forced on scheduled runs and --coverage, so the daily run
+ * is always uncached and keeps the cache seeded. A push to main skips hits too. `off` (any
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
  * writes the cache. Passes are recorded only from a jest run that exited 0.
@@ -71,6 +71,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { deferredMatcher } = require('../../config/jest/deferred-tests');
+const { aliasPaths, SOURCE_ROOTS } = require('../lib/package-roots.cjs');
 
 const KEY_VERSION = 1;
 const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
@@ -90,6 +92,7 @@ const GLOBAL_FILES = [
   'tsconfig.json',
   'jest.config.js',
   'next.config.ts',
+  'scripts/lib/package-roots.cjs', // jest.config.js reads the `@/` roots here
 ];
 const GLOBAL_PREFIXES = ['config/jest/'];
 // Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
@@ -129,22 +132,21 @@ const isUnsupportedJestOption = (arg) =>
 // not force a whole-repo key. Add to this list only with the reason.
 const HERMETIC_FS_READERS = new Set([
   // reads E2E fault sentinels from the runtime-created data/.e2e-fault dir
-  'src/lib/multiplayer/server/DurableMatchStore.ts',
+  'packages/server/src/lib/multiplayer/server/DurableMatchStore.ts',
   // renderer-only hook: declares IElectronAPI.readFile, never imports node:fs
   'src/components/settings/useElectron.ts',
   // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
   'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
   // reads back only the SQLite file it created in its own mkdtemp dir
-  'src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
+  'packages/server/src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database
-// and E2E sentinels (`data/`), the equipment validation report, Python bytecode, and
+// and E2E sentinels (`data/`), the equipment validation report, and
 // scenario-pack recapture output. Outputs, never inputs: see buildFileIndex.
 const GENERATED_OUTPUTS = [
   /^data\//,
   /^equipment-validation-report\.json$/,
-  /(?:^|\/)__pycache__\//,
   /^\.sisyphus\/scenario-pack-recapture\//,
   /\.tsbuildinfo$/, // `npm run typecheck` is incremental and writes tsconfig.tsbuildinfo
 ];
@@ -187,9 +189,29 @@ function noteSymlink(root, rel, index) {
   }
 }
 
+/**
+ * A repo path -> digest map that counts its own changes, so a keyer can tell
+ * whether what it resolved against it still holds.
+ */
+class FileIndex extends Map {
+  version = 0;
+  set(rel, digest) {
+    this.version += 1;
+    return super.set(rel, digest);
+  }
+  delete(rel) {
+    this.version += 1;
+    return super.delete(rel);
+  }
+  clear() {
+    this.version += 1;
+    super.clear();
+  }
+}
+
 /** git blob ids for tracked files (no reads), content hashes for dirty ones. */
 function buildFileIndex(root, excludePrefix = null) {
-  const index = new Map();
+  const index = new FileIndex();
   // Symlinks are inputs whose targets this index does not follow; a key whose
   // data domain contains one is refused (see keyFor).
   index.symlinks = new Set();
@@ -256,8 +278,7 @@ function buildFileIndex(root, excludePrefix = null) {
   }
   // Files a test run (or the app it starts) writes into the tree are outputs, not
   // inputs, and a fresh checkout, which CI keys, has none: left in, every local run
-  // changed the next run's keys. Tracked files stay, edited or not (the repo tracks a
-  // few .pyc files), and so does anything that could not be read (null digest). Without
+  // changed the next run's keys. Tracked files stay, edited or not, and so does anything that could not be read (null digest). Without
   // git, tracking is unknown, so nothing is dropped.
   if (gitKnown) {
     for (const file of [...index.keys()]) {
@@ -538,7 +559,9 @@ function typeOnlySpecCounts(text) {
         add(node.argument);
         break;
     }
-    for (const value of Object.values(node)) visit(value, type);
+    // Object.values would build an array for each of millions of nodes. The
+    // AST is parsed JSON, so for-in sees the same own keys in the same order.
+    for (const field in node) visit(node[field], type);
   };
   try {
     visit(ast, false);
@@ -727,7 +750,10 @@ function resolveAccessorLiterals(code, param, accessIndex) {
   return names;
 }
 
-/** One matcher per repo top-level name: [regex, prefix to digest]. */
+/**
+ * One matcher per repo top-level name: [regex, prefix to digest]. Naming `src`
+ * also names the packages: a file that walks the source reaches every root.
+ */
 function buildNameMatchers(index) {
   const names = new Map(); // name -> isDirectory
   for (const file of index.keys()) {
@@ -735,10 +761,21 @@ function buildNameMatchers(index) {
     if (slash === -1) names.set(file, names.get(file) ?? false);
     else names.set(file.slice(0, slash), true);
   }
-  return [...names].map(([name, isDir]) => [
-    new RegExp(`(?:['"\`]|[\\\\/])${escapeRegex(name)}(?:['"\`]|[\\\\/])`),
-    isDir ? `${name}/` : name,
-  ]);
+  const packages = new Set(
+    SOURCE_ROOTS.map((root) => root.split('/')[0]).filter(
+      (name) => name !== 'src' && names.has(name),
+    ),
+  );
+  return [...names].flatMap(([name, isDir]) => {
+    const matcher = new RegExp(
+      `(?:['"\`]|[\\\\/])${escapeRegex(name)}(?:['"\`]|[\\\\/])`,
+    );
+    const also = name === 'src' ? [...packages] : [];
+    return [
+      [matcher, isDir ? `${name}/` : name],
+      ...also.map((folder) => [matcher, `${folder}/`]),
+    ];
+  });
 }
 
 function analyzeSource(text, rel, nameMatchers) {
@@ -854,7 +891,8 @@ function createKeyer({
     nameMatchers.map(([, prefix]) => prefix.replace(/\/$/, '')),
   );
   const analysisCache = new Map();
-  const candidatePlans = new Map();
+  const links = new Map(); // rel -> link(rel), as of index.version `linkedAt`
+  let linkedAt;
   const isFile = (rel) => index.has(rel);
   const digestOf = (rel) => index.get(rel) ?? hashFile(root, rel);
 
@@ -874,42 +912,87 @@ function createKeyer({
   }
 
   function planCandidates(spec, fromRel) {
-    let base;
+    let bases;
     if (spec.startsWith('.'))
-      base = path.posix.join(path.posix.dirname(fromRel), spec);
-    else if (spec.startsWith('@/')) base = `src/${spec.slice(2)}`;
+      bases = [path.posix.join(path.posix.dirname(fromRel), spec)];
+    else if (spec.startsWith('@/')) bases = aliasPaths(spec);
     else if (namedDirs.has(spec.split('/')[0]) && spec.includes('/'))
-      base = spec;
+      bases = [spec];
     else return 'external';
-    const stem = base.replace(/\.(?:[cm]?js|jsx)$/, '');
     // Every existing candidate joins the closure, whichever extension Jest's
     // moduleFileExtensions order would pick first (a .js and a .ts can coexist).
     return [
-      ...new Set([
-        base,
-        ...RESOLVE_EXTENSIONS.map((ext) => base + ext),
-        ...RESOLVE_EXTENSIONS.map((ext) => `${stem}${ext}`),
-        ...RESOLVE_EXTENSIONS.map((ext) => `${base}/index${ext}`),
-      ]),
+      ...new Set(
+        bases.flatMap((base) => {
+          const stem = base.replace(/\.(?:[cm]?js|jsx)$/, '');
+          return [
+            base,
+            ...RESOLVE_EXTENSIONS.map((ext) => base + ext),
+            ...RESOLVE_EXTENSIONS.map((ext) => `${stem}${ext}`),
+            ...RESOLVE_EXTENSIONS.map((ext) => `${base}/index${ext}`),
+          ];
+        }),
+      ),
     ];
   }
 
   function resolveSpec(spec, fromRel) {
-    let plans = candidatePlans.get(fromRel);
-    if (!plans) candidatePlans.set(fromRel, (plans = new Map()));
-    let candidates = plans.get(spec);
-    if (!candidates) {
-      candidates = planCandidates(spec, fromRel);
-      plans.set(spec, candidates);
-    }
+    const candidates = planCandidates(spec, fromRel);
     if (candidates === 'external') return 'external';
-    // Reuse only path arithmetic across test closures. Membership is checked
-    // each time so an added/removed competing extension or missing import is
-    // never hidden by a cached hit or miss. Plans live only in this keyer.
     const hits = candidates.filter(isFile);
     if (hits.length > 0) return hits;
     // bare spec that is not an in-repo path (e.g. 'scripts' package-like name)
     return spec.startsWith('.') || spec.startsWith('@/') ? null : 'external';
+  }
+
+  // What one file adds to every closure that reaches it: the files its imports
+  // resolve to, in order, and its reasons for a repo-wide key. null for a file
+  // that is not source; `unkeyable` when the file makes a closure unkeyable.
+  function linkFile(rel) {
+    const info = analyze(rel);
+    if (!info) return null;
+    if (info.envBare)
+      return { unkeyable: `${rel}: uses process.env as a whole object` };
+    if (info.envUnresolved)
+      return {
+        unkeyable: `${rel}: reads process.env[...] with a name that is not a same-file string const`,
+      };
+    const why = [];
+    const targets = [];
+    if (info.dynamicLoad) why.push(`dynamic require/import in ${rel}`);
+    if (info.childProcess) why.push(`child process in ${rel}`);
+    for (const spec of info.specs) {
+      const target = resolveSpec(spec, rel);
+      if (target === null) {
+        if (info.codeSpecs.has(spec))
+          why.push(`unresolved import '${spec}' in ${rel}`);
+      } else if (target !== 'external') targets.push(...target);
+    }
+    for (const spec of info.extraSpecs) {
+      const target = resolveSpec(spec, rel);
+      if (target && target !== 'external') targets.push(...target);
+    }
+    return {
+      why,
+      targets,
+      readsFs: info.usesFs && !HERMETIC_FS_READERS.has(rel),
+      envNames: info.envNames,
+      tokens: info.tokens,
+    };
+  }
+
+  // Many test closures share a file, so each is linked once. Any change to the
+  // index (a competing extension added, an import removed) drops every link; an
+  // index that does not count its changes is linked anew every time.
+  function link(rel) {
+    if (index.version === undefined) return linkFile(rel);
+    if (index.version !== linkedAt) {
+      links.clear();
+      linkedAt = index.version;
+    }
+    let linked = links.get(rel);
+    if (linked === undefined) links.set(rel, (linked = linkFile(rel)));
+    return linked;
   }
 
   // package.json without `scripts` (see the KEY note); the whole file if it does
@@ -962,30 +1045,14 @@ function createKeyer({
         const rel = queue.pop();
         if (closure.has(rel)) continue;
         closure.add(rel);
-        const info = analyze(rel);
-        if (!info) continue;
-        if (info.envBare)
-          return { unkeyable: `${rel}: uses process.env as a whole object` };
-        if (info.envUnresolved)
-          return {
-            unkeyable: `${rel}: reads process.env[...] with a name that is not a same-file string const`,
-          };
-        info.envNames.forEach((name) => envNames.add(name));
-        if (info.dynamicLoad) why.push(`dynamic require/import in ${rel}`);
-        if (info.childProcess) why.push(`child process in ${rel}`);
-        if (info.usesFs && !HERMETIC_FS_READERS.has(rel)) fsFiles.push(rel);
-        info.tokens.forEach((token) => domains.add(token));
-        for (const spec of info.specs) {
-          const target = resolveSpec(spec, rel);
-          if (target === null) {
-            if (info.codeSpecs.has(spec))
-              why.push(`unresolved import '${spec}' in ${rel}`);
-          } else if (target !== 'external') queue.push(...[target].flat());
-        }
-        for (const spec of info.extraSpecs) {
-          const target = resolveSpec(spec, rel);
-          if (target && target !== 'external') queue.push(...[target].flat());
-        }
+        const linked = link(rel);
+        if (!linked) continue;
+        if (linked.unkeyable) return { unkeyable: linked.unkeyable };
+        for (const name of linked.envNames) envNames.add(name);
+        for (const reason of linked.why) why.push(reason);
+        if (linked.readsFs) fsFiles.push(rel);
+        for (const token of linked.tokens) domains.add(token);
+        for (const target of linked.targets) queue.push(target);
       }
       if (fsFiles.length > 0 && domains.size === 0) {
         why.push(`fs reads but no named directory in ${fsFiles[0]}`);
@@ -1005,12 +1072,13 @@ function createKeyer({
         .filter((name, i, all) => all.indexOf(name) === i)
         .sort()
         .map((name) => [name, env[name] ?? null]);
+      const files = [...closure].sort();
       return {
         key: sha(
           JSON.stringify({
             global: globalDigest,
             test: testRel,
-            closure: [...closure].sort().map((f) => [f, digestOf(f)]),
+            closure: files.map((f) => [f, digestOf(f)]),
             domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
             repo: repoWide ? digests.prefix('') : null,
             env: envEntries,
@@ -1018,7 +1086,7 @@ function createKeyer({
         ),
         repoWide,
         why,
-        closure: [...closure].sort(),
+        closure: files,
         domains: [...domains].sort(),
         closureSize: closure.size,
       };
@@ -1216,8 +1284,6 @@ function resolveMode({ uncached, passthrough, env }) {
   if (passthrough.some(isUnsupportedJestOption)) return 'off';
   if (uncached) return 'record';
   if (env.GITHUB_EVENT_NAME === 'schedule') return 'record';
-  if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main')
-    return 'record';
   if (
     passthrough.some((arg) => arg === '--coverage' || arg === '--coverage=true')
   )
@@ -1339,6 +1405,9 @@ function listTests({ root, baseArgs }) {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'inherit'],
+      // Shard the whole list and drop deferred files afterwards. Dropping them
+      // first moves other files to a shard that lacks their saved passes.
+      env: { ...process.env, DEFER_TEST_GROUPS: '' },
     },
   );
   const line = stdout
@@ -1390,8 +1459,9 @@ async function main(argv) {
     passthrough,
   });
   const filter = values.filter ? new RegExp(values.filter) : null;
+  const isDeferred = deferredMatcher(process.env.DEFER_TEST_GROUPS);
   const files = listTests({ root, baseArgs }).filter(
-    (file) => !filter || filter.test(file),
+    (file) => (!filter || filter.test(file)) && !isDeferred(file),
   );
   const store = createStore(path.resolve(root, values['cache-dir']));
   const started = Date.now();

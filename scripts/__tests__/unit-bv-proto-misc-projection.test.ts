@@ -1,24 +1,30 @@
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { ProtoMechUnitHandler } from '../../src/services/units/handlers/ProtoMechUnitHandler';
-import { ProtoLocation } from '../../src/types/unit/ProtoMechInterfaces';
-import * as equipmentBV from '../../src/utils/construction/equipmentBVResolver';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { ProtoMechUnitHandler } from '../../packages/engine/src/services/units/handlers/ProtoMechUnitHandler';
+import { ProtoLocation } from '../../packages/engine/src/types/unit/ProtoMechInterfaces';
+import * as equipmentBV from '../../packages/engine/src/utils/construction/equipmentBVResolver';
 import {
   calculateProtoMechBV,
   protoMechBVTerms,
-} from '../../src/utils/construction/protomech';
-import sources from '../../src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
+} from '../../packages/engine/src/utils/construction/protomech';
+import sources from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
 import {
   buildProto,
   mount,
-} from '../../src/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
-import { withProtoMechNativeIndices } from '../../src/utils/construction/protomech/nativeTraceEnrichment';
+} from '../../packages/engine/src/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
+import { withProtoMechNativeIndices } from '../../packages/engine/src/utils/construction/protomech/nativeTraceEnrichment';
 
-jest.mock('../../src/utils/construction/equipmentBVResolver', () => {
-  const actual = jest.requireActual<
-    typeof import('../../src/utils/construction/equipmentBVResolver')
-  >('../../src/utils/construction/equipmentBVResolver');
-  return { ...actual, resolveEquipmentBV: jest.fn(actual.resolveEquipmentBV) };
-});
+jest.mock(
+  '../../packages/engine/src/utils/construction/equipmentBVResolver',
+  () => {
+    const actual = jest.requireActual<
+      typeof import('../../packages/engine/src/utils/construction/equipmentBVResolver')
+    >('../../src/utils/construction/equipmentBVResolver');
+    return {
+      ...actual,
+      resolveEquipmentBV: jest.fn(actual.resolveEquipmentBV),
+    };
+  },
+);
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech native offensive-misc diagnostics', () => {
@@ -280,7 +286,7 @@ describe('ProtoMech resolved-zero misc diagnostics', () => {
   afterEach(() => jest.mocked(equipmentBV.resolveEquipmentBV).mockReset());
   beforeEach(() => {
     const actual = jest.requireActual<
-      typeof import('../../src/utils/construction/equipmentBVResolver')
+      typeof import('../../packages/engine/src/utils/construction/equipmentBVResolver')
     >('../../src/utils/construction/equipmentBVResolver');
     jest
       .mocked(equipmentBV.resolveEquipmentBV)

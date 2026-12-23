@@ -9,9 +9,7 @@ import { verifyGalleryResult } from '../gallery/results';
 import { fitVariantShield, shieldPrint } from '../gallery/variantShield';
 import { readHeldPrint } from './galleryHeldTool.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 50;
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -57,12 +55,12 @@ itWithModels(
               sections: geometry.sections.filter((s) => s !== hand),
             },
           },
-          TONNAGE,
+          body.tonnage,
         ),
       ).toBeUndefined();
     }
     expect(
-      fitVariantShield({ ...input, board: input.studio }, TONNAGE),
+      fitVariantShield({ ...input, board: input.studio }, body.tonnage),
     ).toBeUndefined();
     for (const loadout of [
       [...roster.loadout, hatchet],
@@ -78,7 +76,10 @@ itWithModels(
       ),
     ])
       expect(
-        fitVariantShield({ ...input, roster: { ...roster, loadout } }, TONNAGE),
+        fitVariantShield(
+          { ...input, roster: { ...roster, loadout } },
+          body.tonnage,
+        ),
       ).toBeUndefined();
   },
   60_000,
@@ -101,12 +102,14 @@ itWithModels(
       removals: true,
     });
     const v = record.variants.find((v) => v.stockId === stock)!;
+    // The donor's centre lasers keep their printed shape and do not meet.
     expect(v).toMatchObject({
       clear: true,
       studio: [],
       board: [],
       shieldFit: { modelId: stock },
     });
+    await expectListedGaps(record);
     expect(
       record.variants.filter((v) => v.shieldFit).map((v) => v.stockId),
     ).toEqual([stock]);

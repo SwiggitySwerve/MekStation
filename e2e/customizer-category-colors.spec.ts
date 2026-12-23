@@ -1,7 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test';
 
+import { EquipmentCategory } from '../packages/engine/src/types/equipment/EquipmentCategory';
 import { PROTECTED_SLOT_COLORS } from '../src/components/customizer/protected/protectedSlotColors';
-import { EquipmentCategory } from '../src/types/equipment/EquipmentCategory';
 
 const { tint, fixedSystems, equipment, fills } = PROTECTED_SLOT_COLORS;
 

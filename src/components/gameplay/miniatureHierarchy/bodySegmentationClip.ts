@@ -3,30 +3,29 @@
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import {
-  MechPartGroup,
-  MechPartMaterial,
-} from '@/components/gameplay/tabletop/mechKitParts';
-
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';
 import type { ISectionCut, ISectionCutBounds } from './hardpoints';
 
 import {
   clipBoundedVolume,
+  clipRepairedPlane,
   type IClipResult,
+  type IPlaneClip,
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
+import { SAME_LINE, uncappedLength } from './capCoverage';
+import { appendCapTriangles } from './capSurface';
 import { forgetPoints, pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
   capLoops2D,
   liveEdges,
   planeFrame,
+  planeUv,
   traceLoops,
   type IPlaneFrame,
-  type Uv2,
 } from './planarClip';
 import { edgeKey, PointWeld } from './pointWeld';
 
@@ -76,6 +75,15 @@ export const signedDist = (
   (y - f.origin[1]) * f.normal[1] +
   (z - f.origin[2]) * f.normal[2];
 
+/** How far from the plane a point can lie and still count as in it. */
+export function planeTolerance(pieces: readonly IMiniatureSurface[]): number {
+  let largest = 1;
+  for (const { positions } of pieces)
+    for (let i = 0; i < positions.length; i++)
+      largest = max(largest, abs(positions[i]));
+  return 1e-5 * largest;
+}
+
 function canonicalCutPoint(
   a: FrameVec3,
   da: number,
@@ -121,91 +129,32 @@ function isTidy({ positions, indices }: IMiniatureSurface): boolean {
   return 3 * next === positions.length;
 }
 
-function appendCapTriangles(
-  out: IMiniatureSurface[],
-  group: MechPartGroup,
-  frame: IPlaneFrame,
-  planePts: readonly FrameVec3[],
-  tris: readonly (readonly [number, number, number])[],
-  separate = false,
-): void {
-  const nodeMap = new Map<number, number>();
-  const pos: number[] = [];
-  const norm: number[] = [];
-  const idx: number[] = [];
-  const capVert = (n: number) => {
-    let v = nodeMap.get(n);
-    if (v === undefined) {
-      v = pos.length / 3;
-      nodeMap.set(n, v);
-      pos.push(...planePts[n]);
-      norm.push(...frame.normal);
-    }
-    return v;
-  };
-  for (const [a, b, c] of tris) idx.push(capVert(a), capVert(b), capVert(c));
-
-  const existing = separate
-    ? -1
-    : out.findIndex(
-        (s) => s.group === group && s.material === MechPartMaterial.Frame,
-      );
-  if (existing < 0) {
-    out.push({
-      group,
-      material: MechPartMaterial.Frame,
-      positions: new Float32Array(pos),
-      normals: new Float32Array(norm),
-      indices: new Uint32Array(idx),
-    });
-    return;
-  }
-  const prev = out[existing];
-  const vOff = prev.positions.length / 3;
-  const mergedPos = new Float32Array(prev.positions.length + pos.length);
-  const mergedNorm = new Float32Array(prev.normals.length + norm.length);
-  const mergedIdx = new Uint32Array(prev.indices.length + idx.length);
-  mergedPos.set(prev.positions);
-  mergedPos.set(pos, prev.positions.length);
-  mergedNorm.set(prev.normals);
-  mergedNorm.set(norm, prev.normals.length);
-  mergedIdx.set(prev.indices);
-  for (let k = 0; k < idx.length; k++) {
-    mergedIdx[prev.indices.length + k] = idx[k] + vOff;
-  }
-  out[existing] = {
-    group: prev.group,
-    material: prev.material,
-    positions: mergedPos,
-    normals: mergedNorm,
-    indices: mergedIdx,
-  };
-}
-
 export function applyClipAndCapCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
+  repair = false,
 ): IClipResult {
   if (cut.clipBounds && cut.bounds) {
     return clipBoundedVolume(surfaces, cut, cut.bounds, clipPlane);
   }
-  return clipPlane(surfaces, cut);
+  // A plain plane that caps its whole outline stays as it always was. Where the print
+  // itself has a hole, the repair can close one part and open a longer one.
+  const plain = clipPlane(surfaces, cut, undefined, repair);
+  if (!repair || !plain.open) return plain;
+  const repaired = clipRepairedPlane(surfaces, cut, clipPlane);
+  return repaired.open < plain.open - SAME_LINE
+    ? { ...repaired, plain: plain.surfaces }
+    : plain;
 }
 
 function clipPlane(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
   split?: IPlaneSplit,
-) {
+  measured = split?.keepsFlat,
+): IPlaneClip {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
-  let largest = 1;
-  for (const s of surfaces) {
-    if (s.group !== cut.group) continue;
-    for (let i = 0; i < s.positions.length; i++) {
-      largest = max(largest, abs(s.positions[i]));
-    }
-  }
-  const tol = 1e-5 * largest;
+  const tol = planeTolerance(surfaces.filter((s) => s.group === cut.group));
 
   const planePtId = new PointWeld(256);
   const planePts: FrameVec3[] = [];
@@ -218,7 +167,11 @@ function clipPlane(
 
   const boundary: (readonly [number, number])[] = [];
   const removedOnPlane = new Set<number>();
+  const removedEdges: (readonly [number, number])[] = [];
   const keptOnPlane: (readonly [number, number])[] = [];
+  // Other edges that stay in the plane: of faces that lie in it, and of faces
+  // that the box spares.
+  const alsoOnPlane: (readonly [number, number])[] = [];
   let removedTriangles = 0;
   const out: IMiniatureSurface[] = [];
 
@@ -296,6 +249,20 @@ function clipPlane(
       return nv;
     };
 
+    const edgesInPlane = (a: number, b: number, c: number) => {
+      const verts = [a, b, c];
+      const edges: (readonly [number, number])[] = [];
+      for (let e = 0; e < 3; e++) {
+        const from = verts[e],
+          to = verts[(e + 1) % 3];
+        if (dist[from] !== 0 || dist[to] !== 0) continue;
+        const pa = regPt(readP(from));
+        const pb = regPt(readP(to));
+        if (pa !== pb) edges.push([pa, pb]);
+      }
+      return edges;
+    };
+
     const bounds = cut.bounds;
     const within = (v: number) =>
       inBounds(
@@ -318,6 +285,7 @@ function clipPlane(
         i2 = indices[i + 2];
       if (bounds && !within(i0) && !within(i1) && !within(i2)) {
         keep(i0, i1, i2);
+        if (measured) alsoOnPlane.push(...edgesInPlane(i0, i1, i2));
         continue;
       }
 
@@ -332,34 +300,23 @@ function clipPlane(
       if (
         hi <= 0 &&
         (!split ||
+          split.keepsFlat ||
           lo < 0 ||
           ownsWall(readP(i0), readP(i1), readP(i2), frame.normal))
       ) {
         keep(i0, i1, i2);
-        if ((lo < 0 || split?.caps) && (d0 === 0 || d1 === 0 || d2 === 0)) {
-          const verts = [i0, i1, i2],
-            ds = [d0, d1, d2];
-          for (let e = 0; e < 3; e++) {
-            if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
-              const pa = regPt(readP(verts[e]));
-              const pb = regPt(readP(verts[(e + 1) % 3]));
-              if (pa !== pb) keptOnPlane.push([pa, pb]);
-            }
-          }
-        }
+        if (d0 !== 0 && d1 !== 0 && d2 !== 0) continue;
+        if (lo === 0 && measured) alsoOnPlane.push(...edgesInPlane(i0, i1, i2));
+        else if (lo < 0 || split?.caps)
+          keptOnPlane.push(...edgesInPlane(i0, i1, i2));
         continue;
       }
       if (lo >= 0) {
         removedTriangles++;
         if (d0 !== 0 && d1 !== 0 && d2 !== 0) continue;
-        const verts = [i0, i1, i2],
-          ds = [d0, d1, d2];
-        for (let e = 0; e < 3; e++) {
-          if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
-            const pa = regPt(readP(verts[e]));
-            const pb = regPt(readP(verts[(e + 1) % 3]));
-            if (pa !== pb) removedOnPlane.add(edgeKey(pa, pb));
-          }
+        for (const edge of edgesInPlane(i0, i1, i2)) {
+          removedOnPlane.add(edgeKey(edge[0], edge[1]));
+          removedEdges.push(edge);
         }
         continue;
       }
@@ -443,27 +400,30 @@ function clipPlane(
     }
   }
 
-  for (const [pa, pb] of keptOnPlane) {
+  // Everything kept that ends in the plane, whether or not this cut opened it.
+  const kept = [...keptOnPlane, ...alsoOnPlane];
+  const facing = (edges: typeof kept) =>
+    edges.map(([pa, pb]) => [pb, pa] as const);
+  const rim = [...boundary, ...facing(kept)];
+  // A face in the plane needs a cap beside it only where the other kept faces
+  // do not already close it.
+  const standing = split?.keepsFlat
+    ? liveEdges(kept, { preserveMultiplicity: true }).edges
+    : keptOnPlane;
+  for (const [pa, pb] of standing) {
     if (removedOnPlane.has(edgeKey(pb, pa))) boundary.push([pb, pa]);
   }
 
   let capTriangles = 0;
-  if (boundary.length >= 3 && !split?.skipCaps) {
+  let open = 0;
+  if ((boundary.length >= 3 || measured) && !split?.skipCaps) {
     // Distinct closed artist shells can share a directed edge along part
     // of the cut. Both loops need it. Opposite edges still cancel in pairs.
     const contours = { preserveMultiplicity: Boolean(split?.caps) };
     const live = liveEdges(boundary, contours);
-    if (live.edges.length >= 3) {
-      const [ox, oy, oz] = frame.origin;
-      const [ux, uy, uz] = frame.u;
-      const [vx, vy, vz] = frame.v;
-      const uv = (node: number): Uv2 => {
-        const p = planePts[node];
-        return [
-          (p[0] - ox) * ux + (p[1] - oy) * uy + (p[2] - oz) * uz,
-          (p[0] - ox) * vx + (p[1] - oy) * vy + (p[2] - oz) * vz,
-        ];
-      };
+    // Copies of an edge can cancel out of the plain walk and still be open.
+    if (live.edges.length >= 3 || measured) {
+      const uv = (node: number) => planeUv(frame, planePts[node]);
       const tris = capLoops2D(
         split?.snaps
           ? boundedContours(
@@ -478,6 +438,10 @@ function clipPlane(
         uv,
         contours,
       );
+      if (measured) {
+        const before = facing([...kept, ...removedEdges]);
+        open = uncappedLength(rim, tris, uv, before);
+      }
       if (tris.length > 0) {
         capTriangles = tris.length;
         appendCapTriangles(
@@ -492,5 +456,5 @@ function clipPlane(
       }
     }
   }
-  return { surfaces: out, removedTriangles, capTriangles };
+  return { surfaces: out, removedTriangles, capTriangles, open };
 }

@@ -147,6 +147,31 @@ describe('artist barrel fit', () => {
         expect(issues).toHaveLength(adjustment === multi ? 0 : 1);
       }
     });
+
+    it.each(['width', 'height'] as const)(
+      'compares the %s in model units, within a quarter of the smaller one',
+      (side) => {
+        const narrow = gun({ ...basic, [side]: 1.5 });
+        expect(compare(narrow, gun(basic))).toMatchObject(mismatch);
+        expect(compare(gun(basic), narrow)).toMatchObject(mismatch);
+        // The same local size is within tolerance at a larger seat scale.
+        expect(
+          compare(gun({ ...basic, [side]: 1.5 }, 1.1), gun(basic)).issue,
+        ).toBeUndefined();
+        expect(
+          compare(gun({ ...basic, [side]: 1.6 }), gun(basic)).issue,
+        ).toBeUndefined();
+      },
+    );
+
+    it.each(['width', 'height', 'front'] as const)(
+      'never matches a %s that is not a number',
+      (side) => {
+        const broken = gun({ ...basic, [side]: NaN });
+        expect(compare(gun(basic), broken)).toMatchObject(mismatch);
+        expect(compare(broken, broken)).toMatchObject(mismatch);
+      },
+    );
   });
 
   it('keeps the measured depth of a short paired plug without claiming a bore from its bounding box', () => {

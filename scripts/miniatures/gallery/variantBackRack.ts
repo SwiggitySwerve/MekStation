@@ -37,6 +37,7 @@ import {
   segmentBodySurfaces,
 } from '../meshMemory';
 import { meshTree } from '../mounts/checks';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import {
   measureJennerBackRack,
   rackPlacement,
@@ -84,6 +85,8 @@ type Proof = Readonly<Record<MountLevel, IFit>>;
 interface IVariant {
   readonly stockId: string;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly weapons: Stock['status']['weapons'];
   readonly backRack?: Proof;
 }
@@ -110,6 +113,12 @@ function stockRack(id: string, weapons: IVariant['weapons']) {
     Object.hasOwn(ROSTERS, id) && matchesStockWeapons(weapons, ROSTERS[id])
   );
 }
+
+/** The chin socket and the launcher on it are the fitting's own. */
+const ownParts = (weapons: IVariant['weapons']) => [
+  'ct-front',
+  ...weapons.flatMap((w) => (w.style === SRM ? [w.instanceId] : [])),
+];
 
 /** The bare centre-torso chin plug that the round-1 fit uses. */
 function chinSeat(table: Table): ISeatHardpoint | undefined {
@@ -200,6 +209,7 @@ export function fitVariantBackRack(
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
   directory: string,
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     !Object.hasOwn(ROSTERS, item.id) ||
@@ -240,7 +250,11 @@ export function fitVariantBackRack(
       hardware,
     );
     if (
-      verifier.checkLoadout(loadout).length ||
+      !gate.allows(
+        level,
+        verifier.checkLoadout(loadout),
+        ownParts(item.status.weapons),
+      ) ||
       verifier.checkSections().length ||
       !heldAfterHeadLoss(bodySurfaces, table, hardware, seat, level, sizing)
     )
@@ -310,7 +324,7 @@ export function verifiedBackRack(
     record.modelId !== model ||
     record.stockId !== model ||
     !record.selection.identified ||
-    !variant.clear ||
+    !keepsOnlyGaps(variant, ownParts(variant.weapons)) ||
     !stockRack(variant.stockId, variant.weapons) ||
     !proof.studio ||
     !proof.board ||

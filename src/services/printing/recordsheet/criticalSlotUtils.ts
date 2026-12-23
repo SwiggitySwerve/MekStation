@@ -4,7 +4,14 @@
  * Helper functions for critical slot allocation, engine slots, gyro slots, and fixed equipment.
  */
 
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import {
+  EngineType,
+  getEngineSideTorsoSlots,
+  resolveXXLEngineSide,
+} from '@/types/construction/EngineType';
+import { parseTechBase } from '@/types/enums/TechBase';
 
 const ENGINE_PLACEHOLDER = 'ENGINE_PLACEHOLDER';
 
@@ -108,40 +115,21 @@ export function getFixedSlotContent(
 }
 
 /**
- * Calculate engine slot requirements based on type and rating
+ * Engine slots for a sheet that carries no resolved critical table. The unit's
+ * tech base decides the side only when the engine name does not state one.
  */
 export function getEngineSlots(
   engineType: string,
-  _rating: number,
+  unitTechBase: string,
+  tonnage: number,
 ): { ct: number; sideTorso: number } {
-  const type = engineType.toLowerCase();
-
-  // Standard, Light ICE, and Compact engines fit entirely in CT
-  if (
-    type.includes('standard') ||
-    type.includes('ice') ||
-    type.includes('compact')
-  ) {
-    return { ct: 6, sideTorso: 0 };
-  }
-
-  // XL engines use 3 CT + 3 each side torso
-  if (type.includes('xl')) {
-    return { ct: 6, sideTorso: 3 };
-  }
-
-  // Light engines use 6 CT + 2 each side torso
-  if (type.includes('light')) {
-    return { ct: 6, sideTorso: 2 };
-  }
-
-  // XXL engines use 6 CT + 6 each side torso
-  if (type.includes('xxl')) {
-    return { ct: 6, sideTorso: 6 };
-  }
-
-  // Default to standard
-  return { ct: 6, sideTorso: 0 };
+  const techBase = parseTechBase(unitTechBase);
+  const type = mapEngineType(engineType, techBase);
+  const sided =
+    engineType === EngineType.XXL_CLAN
+      ? type
+      : resolveXXLEngineSide(type, techBase);
+  return { ct: 6, sideTorso: getEngineSideTorsoSlots(sided, tonnage > 100) };
 }
 
 /**
@@ -164,8 +152,8 @@ export function getGyroSlots(gyroType: string): number {
 export function formatEngineName(engineType: string): string {
   const type = engineType.toLowerCase();
 
-  if (type.includes('xl')) return 'XL Engine';
   if (type.includes('xxl')) return 'XXL Engine';
+  if (type.includes('xl')) return 'XL Engine';
   if (type.includes('light')) return 'Light Engine';
   if (type.includes('compact')) return 'Compact Engine';
   if (type.includes('ice')) return 'ICE';

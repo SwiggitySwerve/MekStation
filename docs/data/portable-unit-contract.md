@@ -129,7 +129,7 @@ unit document and a recorded combat snapshot are distinct serialization surfaces
 
 ## Explicit migration and generated examples
 
-`migratePortableUnitDocument` in `src/utils/serialization/portableUnitDocument.ts`
+`migratePortableUnitDocument` in `packages/engine/src/utils/serialization/portableUnitDocument.ts`
 is the single version-keyed migration owner. Call it explicitly with a string
 reference or `{id, family}`; a bare string or omitted reference family means
 BattleMech. The reference and document must agree. Existing loader APIs retain
@@ -159,14 +159,17 @@ The opaque `org.mekstation:example` annotation identifies the real catalog JSON
 path and its byte hash, not original MTF/BLK provenance. Examples retain source
 design identities in their own collection; they are not new catalog entries.
 
-## Independent conformance
+## Corpus conformance
 
-`scripts/portable_unit_reader.py` is a second consumer written only from this
-document and the JSON Schema; it imports the Python standard library and
-`jsonschema`, never application loaders or converters. It reads absent
-`schemaVersion` as `1.0.0` without adding the field, checks `unitType` against
-the lookup family and `family:id` references, keeps battle armor `tonnage` as an
-integer nominal trooper count equal to `squadSize`, and keeps missing, stored,
-complete and defensive-only BV distinct. Run `python scripts/portable_unit_reader.py`
-to read every committed catalog record and one example per family; its tests in
-`scripts/__tests__/test_portable_unit_reader.py` run with `test:conversion:python`.
+`packages/engine/src/types/contracts/__tests__/unit.contract.test.ts` reads every committed unit
+document of all seven families through the generated `UnitContract`. It also
+checks what the schema does not state for every family: `unitType` belongs to
+the family folder, ids are unique within a family, movement points are whole
+numbers, battle armor `tonnage` is an integer nominal trooper count equal to
+`squadSize`, and a stored `bv` is not negative.
+
+The calculation-scope rules above live in
+`packages/engine/src/utils/serialization/calculationScope.ts`: `complete` requires a
+non-negative `final`, `defensive-only` has neither `final` nor `offensive`, and
+no other scope exists. The corpus test and `npm run units:validate` both apply
+them.

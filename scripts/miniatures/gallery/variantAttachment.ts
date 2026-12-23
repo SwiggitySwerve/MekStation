@@ -1,6 +1,7 @@
 /**
  * An alternate print can supply one replacement assembly for a variant.
- * Keep the evidence alongside its roster and never mask a failed ranged fit.
+ * Keep the evidence alongside its roster and never mask a failed ranged fit:
+ * the fitted build's own issues become the variant's (see fittingIssues).
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -9,6 +10,7 @@ import type { IGalleryJob } from './inputs';
 import type { registerPreviewContacts } from './previewRegistration';
 import type { IGalleryPrint } from './selection';
 
+import { fittingGate } from './fittingIssues';
 import { fitMantisLance } from './mantisLance';
 import { rosterStatus } from './rosters';
 import { fitStockAdjustment } from './stockAdjustment';
@@ -37,6 +39,9 @@ interface IVariantInput {
 }
 
 interface IVariantAttachment extends Pick<Stock, 'roster' | 'status'> {
+  /** What the fitted build has at each level. */
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly evidence: {
     readonly rail?: NonNullable<ReturnType<typeof fitVariantRail>>['rail'];
     readonly sword?: NonNullable<ReturnType<typeof fitVariantSword>>['sword'];
@@ -65,16 +70,28 @@ export function fitVariantAttachment({
   low,
   directory,
 }: IVariantInput): IVariantAttachment | undefined {
-  if (studio.length || board.length) return;
-  const { id, roster, status, transfer, shieldSource } = item;
+  const { id, roster, transfer, shieldSource } = item;
+  let gate = fittingGate(studio, board);
+  // One gate for each attempt, so that a refused one leaves nothing behind.
+  const judge = () => (gate = fittingGate(studio, board));
+  const attach = (
+    evidence: IVariantAttachment['evidence'],
+    fit: Pick<Stock, 'roster' | 'status'> = item,
+  ): IVariantAttachment => ({
+    roster: fit.roster,
+    status: fit.status,
+    evidence,
+    studio: gate.fitted.studio,
+    board: gate.fitted.board,
+  });
   const wrist = (
     fit: Pick<Stock, 'roster'>,
     evidence: IVariantAttachment['evidence'],
-  ) => ({
-    roster: fit.roster,
-    status: rosterStatus(fit.roster, false),
-    evidence,
-  });
+  ) =>
+    attach(evidence, {
+      roster: fit.roster,
+      status: rosterStatus(fit.roster, false),
+    });
   if (transfer) {
     const bracket = fitVariantRail(
       transfer,
@@ -84,6 +101,7 @@ export function fitVariantAttachment({
       high,
       low,
       body.tonnage,
+      judge(),
     );
     if (bracket) return wrist(bracket, { rail: bracket.rail });
   }
@@ -95,8 +113,11 @@ export function fitVariantAttachment({
     high,
     low,
     directory,
+    judge(),
   );
   if (sword) return wrist(sword, { sword: sword.sword });
+  // Spikes add no gun, so the plain build's issues stay the variant's.
+  judge();
   const spikes = fitVariantSpikes(
     body,
     choice.asset,
@@ -105,20 +126,10 @@ export function fitVariantAttachment({
     levels,
     directory,
   );
-  if (spikes)
-    return {
-      roster: spikes.roster,
-      status: spikes.status,
-      evidence: { spikes: spikes.proof },
-    };
+  if (spikes) return attach({ spikes: spikes.proof }, spikes);
   if (shieldSource) {
-    const shield = fitVariantShield(shieldSource, body.tonnage);
-    if (shield)
-      return {
-        roster: shield.roster,
-        status: shield.status,
-        evidence: { shieldFit: shield.proof },
-      };
+    const shield = fitVariantShield(shieldSource, body.tonnage, judge());
+    if (shield) return attach({ shieldFit: shield.proof }, shield);
   }
   const lance = fitMantisLance(
     body,
@@ -128,12 +139,27 @@ export function fitVariantAttachment({
     high,
     low,
     directory,
+    judge(),
   );
   if (lance) return wrist(lance, { lance: lance.proof });
-  const armLaunchers = fitVariantArmLaunchers(body, choice, item, levels);
-  if (armLaunchers) return { roster, status, evidence: { armLaunchers } };
-  const podLasers = fitVariantPodLasers(body, choice, item, levels, high, low);
-  if (podLasers) return { roster, status, evidence: { podLasers } };
+  const armLaunchers = fitVariantArmLaunchers(
+    body,
+    choice,
+    item,
+    levels,
+    judge(),
+  );
+  if (armLaunchers) return attach({ armLaunchers });
+  const podLasers = fitVariantPodLasers(
+    body,
+    choice,
+    item,
+    levels,
+    high,
+    low,
+    judge(),
+  );
+  if (podLasers) return attach({ podLasers });
   const backRack = fitVariantBackRack(
     body,
     choice,
@@ -142,8 +168,9 @@ export function fitVariantAttachment({
     high,
     low,
     directory,
+    judge(),
   );
-  if (backRack) return { roster, status, evidence: { backRack } };
+  if (backRack) return attach({ backRack });
   const stockAdjustment = fitStockAdjustment(
     body,
     choice,
@@ -151,10 +178,19 @@ export function fitVariantAttachment({
     levels,
     high,
     low,
+    judge(),
   );
-  if (stockAdjustment) return { roster, status, evidence: { stockAdjustment } };
-  const wristPpc = fitVariantWristPpc(body, choice, item, levels, high, low);
-  if (wristPpc) return { roster, status, evidence: { wristPpc } };
+  if (stockAdjustment) return attach({ stockAdjustment });
+  const wristPpc = fitVariantWristPpc(
+    body,
+    choice,
+    item,
+    levels,
+    high,
+    low,
+    judge(),
+  );
+  if (wristPpc) return attach({ wristPpc });
   const forearmPods = fitVariantForearmPods(
     body,
     choice,
@@ -162,6 +198,7 @@ export function fitVariantAttachment({
     levels,
     high,
     low,
+    judge(),
   );
-  if (forearmPods) return { roster, status, evidence: { forearmPods } };
+  if (forearmPods) return attach({ forearmPods });
 }

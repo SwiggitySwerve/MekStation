@@ -106,6 +106,7 @@ interface StructureTabMovementSectionProps {
   readonly readOnly: boolean;
   readonly walkMP: number;
   readonly runMP: number;
+  readonly armorType?: string;
   readonly walkMPRange: { min: number; max: number };
   readonly maxJumpMP: number;
   readonly maxRunMP?: number;
@@ -129,6 +130,7 @@ export function StructureTabMovementSection({
   readOnly,
   walkMP,
   runMP,
+  armorType,
   walkMPRange,
   maxJumpMP,
   maxRunMP,
@@ -151,7 +153,7 @@ export function StructureTabMovementSection({
   // the canonical "TSM active" walk MP rather than embedding the
   // arithmetic inline.
   const tsmEffectiveWalkMP = getEffectiveWalkMP(walkMP, 9, true);
-  const tsmEffectiveRunMP = calculateRunMP(tsmEffectiveWalkMP);
+  const tsmEffectiveRunMP = calculateRunMP(tsmEffectiveWalkMP, armorType);
 
   return (
     <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>

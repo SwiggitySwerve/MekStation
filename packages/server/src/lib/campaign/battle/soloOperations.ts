@@ -1,0 +1,169 @@
+/**
+ * One authenticated read of the campaign desk. No private save, raw command,
+ * opponent record, credential, or draft selection is part of the response.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+import type {
+  ISoloOperationDesk,
+  SoloOperationStatus,
+} from '@/types/campaign/SoloOperations';
+
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
+import {
+  soloContracts,
+  describeSoloOffer,
+} from '@/lib/campaign/battle/soloOffers';
+import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
+import {
+  readSoloOperation,
+  settledSoloOperations,
+  type SavedSoloOperation,
+} from '@/services/campaignPersistence/SoloOperationStore';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { isContract } from '@/types/campaign/Mission';
+import { GameStatus } from '@/types/gameplay';
+
+import { soloDatabase } from '../authority/soloAuthority';
+import { soloRecoveryQuotes } from '../authority/soloRecovery';
+import { assertSoloWorkspace } from '../authority/soloWorkspace';
+import { readSoloEncounterSnapshot } from './soloEncounter';
+import { matchReviewedLaunch } from './soloOperationReview';
+export {
+  prepareSoloOperation,
+  launchSoloOperation,
+  cancelSoloOperation,
+} from './soloOperationReview';
+
+function operationStatus(
+  stage: SavedSoloOperation | undefined,
+  { source, history, preview }: ReturnType<typeof readSoloEncounterSnapshot>,
+): SoloOperationStatus | null {
+  if (!stage) return null;
+  const launchId = stage.settings.commandId;
+  const contract = deserializeCampaignBody(source.record.body).missions.get(
+    stage.selection.missionId,
+  );
+  if (history) {
+    const { session } = history;
+    return {
+      kind:
+        session.currentState.status === GameStatus.Completed
+          ? 'ended'
+          : 'playing',
+      name: contract?.name ?? 'Operation',
+      matchId: session.id,
+      turn: session.currentState.turn,
+    };
+  }
+  try {
+    if (
+      !preview ||
+      !contract ||
+      !isContract(contract) ||
+      isContractInert(contract)
+    )
+      throw new Error('Unavailable deployment');
+    return {
+      kind: 'review',
+      request: matchReviewedLaunch(stage, preview.request),
+      settings: stage.settings,
+      offer: describeSoloOffer(contract),
+      opponents: stage.opponents,
+    };
+  } catch (error) {
+    return {
+      kind: 'unavailable',
+      launchId,
+      reason:
+        error instanceof SoloOperationConflict
+          ? error.message
+          : 'The saved deployment could not be verified. Reload the campaign or cancel this deployment.',
+    };
+  }
+}
+
+export function soloOperationDesk(
+  access: ISoloCampaignAccess,
+): ISoloOperationDesk {
+  const db = soloDatabase();
+  return db
+    .transaction(() => {
+      assertSoloWorkspace(access);
+      const stage = readSoloOperation(db, access.campaignId);
+      const snapshot = readSoloEncounterSnapshot(
+        access,
+        stage && {
+          launchId: stage.settings.commandId,
+          selection: stage.selection,
+        },
+      );
+      const { source, rules } = snapshot;
+      const {
+        record: { body, campaignId },
+        head,
+        journalState,
+      } = source;
+      const ruleMigration = campaignRuleNotice(db, source.record);
+      const roster = body.rosterProjection;
+      if (!roster || roster.campaignId !== campaignId)
+        throw new Error('Missing campaign roster');
+      const authority = projectReadinessAuthority(
+        journalState ? { kind: 'journal' } : { kind: 'snapshot' },
+        journalState?.rosterUnits,
+      );
+      const operation = operationStatus(stage, snapshot);
+      const receipts = settledSoloOperations(
+        db,
+        campaignId,
+        source.ownerId,
+        new Set(body.processedBattleIds),
+      );
+      return {
+        campaignId,
+        name: body.name,
+        currentDate: body.currentDate,
+        balance: body.finances.balance,
+        head,
+        rules,
+        ...(ruleMigration && { ruleMigration }),
+        forces: body.forces.map(([id, force]) => ({
+          id,
+          name: force.name,
+          unitIds: force.unitIds,
+        })),
+        pilots: roster.pilots,
+        missions: roster.missions,
+        units: roster.units.map((unit) => ({
+          // The launch preview refuses on this verdict's first blocker.
+          ...selectSoloUnitReadiness({
+            unit,
+            pilot: roster.pilots.find(
+              (pilot) => pilot.pilotId === unit.pilotId,
+            ),
+            authority,
+            campaign: body,
+          }),
+          condition: body.unitCombatStates[unit.unitId],
+          limits: body.unitMaxStates?.[unit.unitId],
+        })),
+        repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
+        ...(rules &&
+          betweenSoloMissions(body, !!stage) &&
+          soloRecoveryQuotes(source)),
+        transactions: body.finances.transactions,
+        salvage: body.salvageReports ?? {},
+        receipts,
+        operation,
+        offers:
+          operation || !rules ? [] : soloContracts(body).map(describeSoloOffer),
+      };
+    })
+    .deferred();
+}

@@ -15,7 +15,7 @@
  * consequence, so the cost of the volley reads before the detail.
  *
  * All numbers arrive via the pure ledger model (`buildLedgerModel`) —
- * heat SSOT (`src/constants/heat.ts`) + phase-1 totals.
+ * heat SSOT (`packages/engine/src/constants/heat.ts`) + phase-1 totals.
  *
  * @spec openspec/specs/tactical-attack-intent/spec.md
  */

@@ -33,6 +33,7 @@ import {
   segmentBodySurfaces,
 } from '../meshMemory';
 import { galleryCutPlan } from './cuts';
+import { donorGaps, type IFittingGate } from './fittingIssues';
 import { attachTools, heldAssembly } from './heldAssembly';
 import { shieldArms } from './shieldArms';
 import { enclosedHatchet, fittedShield } from './shieldGrip';
@@ -140,6 +141,7 @@ export function shieldLevel(
   axeId: string,
   shieldId: string,
   tonnage: number,
+  gate: IFittingGate,
 ):
   | {
       readonly hatchet: IHeldTool;
@@ -216,8 +218,16 @@ export function shieldLevel(
     tools,
   );
   const { loadout } = roster;
+  // The donor's print takes over the whole body, so its own guns without
+  // the hands are the plain build here.
+  const plain = createGalleryVerifier(body, table, level, tonnage, resolve);
   if (
-    verify.checkLoadout(loadout).length ||
+    !gate.allows(
+      level,
+      verify.checkLoadout(loadout),
+      [axeId, shieldId],
+      donorGaps(plain.checkLoadout(loadout)),
+    ) ||
     verify.checkLoadout([]).length ||
     verify.checkSections().length
   )

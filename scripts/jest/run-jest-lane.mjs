@@ -5,20 +5,20 @@ import { fileURLToPath } from 'node:url';
 const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 const perfSensitiveTests = [
-  'src/simulation/__tests__/simulation.test.ts',
-  'src/simulation/__tests__/integration.test.ts',
-  'src/simulation/__tests__/simulation-combat-integration.test.ts',
-  'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
-  'src/simulation/__tests__/swarm-throughput.test.ts',
-  'src/simulation/__tests__/scenarioGenerator.test.ts',
+  'packages/engine/src/simulation/__tests__/simulation.test.ts',
+  'packages/engine/src/simulation/__tests__/integration.test.ts',
+  'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+  'packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+  'packages/engine/src/simulation/__tests__/swarm-throughput.test.ts',
+  'packages/engine/src/simulation/__tests__/scenarioGenerator.test.ts',
   'src/components/gameplay/__tests__/perfBudgets.test.tsx',
   // Stays in the unit shards for its functional assertions; its broadcast
   // wall-clock budget is asserted only here (SIMULATION_PERF_ASSERTIONS=true).
-  'src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
-  'src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
-  'src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
+  'packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
   'src/__tests__/performance.test.tsx',
-  'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+  'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
 ];
 
 const lanes = {
@@ -28,16 +28,12 @@ const lanes = {
     },
     args: ['jest', '--watchAll=false'],
   },
-  // Whole-catalog suites and roadmap tooling tests, split out of `unit` by
-  // JEST_SPLIT_CORPUS (config/jest/corpus-suites.js). CI runs them as their own
-  // jobs; locally, `test:corpus` / `test:roadmap` run just those.
+  // Whole-catalog suites, split out of `unit` by JEST_SPLIT_CORPUS
+  // (config/jest/corpus-suites.js). CI runs them as their own project;
+  // locally, `test:corpus` runs just those.
   corpus: {
     env: { JEST_SPLIT_CORPUS: 'true' },
     args: ['jest', '--selectProjects', 'corpus', '--watchAll=false'],
-  },
-  roadmap: {
-    env: { JEST_SPLIT_CORPUS: 'true' },
-    args: ['jest', '--selectProjects', 'roadmap', '--watchAll=false'],
   },
   'perf-sensitive': {
     env: {

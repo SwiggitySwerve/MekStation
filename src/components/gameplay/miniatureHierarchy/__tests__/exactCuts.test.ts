@@ -83,6 +83,38 @@ it.each<[string, ISectionCut, string, number, number]>([
   ]).toEqual([mark, removed, caps]);
 });
 
+it.each<[string, readonly ISectionCut[], string, number, number]>([
+  ['across', [cut({})], '6201d083b13dd123', 406, 60],
+  ['along a slope', [cut({ plane: slope })], '7573884ae3f55cdb', 483, 26],
+  ['inside a box', [cut({ bounds: box })], 'd5b001a34347fdfd', 54, 48],
+  [
+    'through the middle',
+    [cut({ plane: { point: [0, 0, 0], normal: [1, 0, 0] } })],
+    'af45e6f5d9fae753',
+    970,
+    38,
+  ],
+  [
+    'twice',
+    [cut({}), cut({ section: SectionId.LEFT_TORSO, plane: slope })],
+    '4852eecc2e55f0d1',
+    615,
+    46,
+  ],
+])('repairs the cut of awkward surfaces %s', (_, own, mark, removed, caps) => {
+  const result = segmentBodySurfaces(
+    awkwardSurfaces(),
+    own.map((c) => c.section),
+    own,
+    { repair: true },
+  );
+  expect([
+    bits(result.surfaces),
+    result.removedTriangles,
+    result.capTriangles,
+  ]).toEqual([mark, removed, caps]);
+});
+
 describe('a surface that no cut reaches', () => {
   const [tidy] = [surface(G.Upper, M.Armor, [[-3, 0, 0, 1, 1, 1]])];
   const { positions, normals, indices } = tidy;

@@ -154,7 +154,6 @@ describe('PilotAbilitiesPanel', () => {
     await waitFor(() => {
       expect(mockPurchaseSPA).toHaveBeenCalledWith('pilot-test', 'vdni', {
         designation: undefined,
-        isCreationFlow: true,
       });
     });
   });
@@ -217,11 +216,9 @@ describe('PilotAbilitiesPanel', () => {
     fireEvent.click(selectBtn!);
 
     await waitFor(() => {
-      expect(mockPurchaseSPA).toHaveBeenCalledWith(
-        'pilot-test',
-        target!.id,
-        expect.objectContaining({ isCreationFlow: false }),
-      );
+      expect(mockPurchaseSPA).toHaveBeenCalledWith('pilot-test', target!.id, {
+        designation: undefined,
+      });
     });
   });
 
@@ -240,7 +237,7 @@ describe('PilotAbilitiesPanel', () => {
     expect(mockRemoveSPA).not.toHaveBeenCalled();
   });
 
-  it('calls removeSPA with isCreationFlow=true when removing during creation', async () => {
+  it('calls removeSPA when removing during creation', async () => {
     const ability = getAllSPAs()[0];
     const owned: IPilotAbilityRef = {
       abilityId: ability.id,
@@ -259,9 +256,7 @@ describe('PilotAbilitiesPanel', () => {
     fireEvent.click(removeBtn);
 
     await waitFor(() => {
-      expect(mockRemoveSPA).toHaveBeenCalledWith('pilot-test', ability.id, {
-        isCreationFlow: true,
-      });
+      expect(mockRemoveSPA).toHaveBeenCalledWith('pilot-test', ability.id);
     });
   });
 });

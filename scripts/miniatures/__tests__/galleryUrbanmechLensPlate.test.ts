@@ -4,7 +4,7 @@
  * with the old lens faces, and the plate leaves with the left arm.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { Vector3 } from 'three';
+import { Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
@@ -37,9 +37,6 @@ import {
   urbanmechUpperLens,
 } from '../gallery/urbanmechUpperLens';
 import { countOpenSeams } from '../gallery/verifySeams';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 30;
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -183,8 +180,9 @@ for (const level of ['studio', 'board'] as const)
       for (let x = CAP.x[0] + 0.02; x < CAP.x[1]; x += 0.1)
         expect([x, seen(x, LOWER_APEX.z)]).toEqual([x, M.Armor]);
 
-      // The plate sits under the barrel with a visible gap, for every stock
-      // laser, and never reaches the muzzle.
+      // The plate never covers the laser, for every stock laser. The laser
+      // reaches below the plate's top edge: its bore is above the plate and
+      // its front stands ahead of the plate over the whole overlap.
       const intact = new Set(
         body.flatMap(({ positions: p }) =>
           Array.from({ length: p.length / 3 }, (_, i) =>
@@ -196,7 +194,7 @@ for (const level of ['studio', 'board'] as const)
       );
       for (const loadout of input.loadouts) {
         const mount = assembleCustomMount({
-          tonnage: TONNAGE,
+          tonnage: input.body.tonnage,
           assetId: modelId,
           level,
           bodySurfaces: body,
@@ -206,22 +204,56 @@ for (const level of ['studio', 'board'] as const)
         expect(
           mount.placements.filter((p) => p.hardpointId === 'la-front'),
         ).toHaveLength(1);
+        const key = (v: Point) => v.map((n) => n.toFixed(4)).join();
+        const added = (v: Point) =>
+          Math.abs(v[0] - LOWER_APEX.x) < 1.5 &&
+          v[2] > CAP.z[0] - 1 &&
+          v[2] < CAP.z[1] + 2 &&
+          !intact.has(key(v));
         const gun: Point[] = [];
-        for (const { positions: p } of mount.surfaces)
-          for (let i = 0; i < p.length; i += 3) {
-            const v: Point = [p[i], p[i + 1], p[i + 2]];
-            if (
-              Math.abs(v[0] - LOWER_APEX.x) < 1.5 &&
-              v[2] > CAP.z[0] - 1 &&
-              v[2] < CAP.z[1] + 2 &&
-              !intact.has(v.map((n) => n.toFixed(4)).join())
-            )
-              gun.push(v);
+        const faces: Vector3[][] = [];
+        for (const { positions: p, indices } of mount.surfaces) {
+          const at = (i: number): Point => [
+            p[3 * i],
+            p[3 * i + 1],
+            p[3 * i + 2],
+          ];
+          for (let i = 0; i < p.length / 3; i++)
+            if (added(at(i))) gun.push(at(i));
+          for (let i = 0; i < indices.length; i += 3) {
+            const corners = [0, 1, 2].map((k) => at(indices[i + k]));
+            if (corners.every(added))
+              faces.push(corners.map((v) => new Vector3(...v)));
           }
+        }
         expect(gun.length).toBeGreaterThan(100);
-        const bottom = Math.min(...gun.map(up));
-        expect(top).toBeLessThan(bottom - 0.05);
-        expect(top).toBeGreaterThan(bottom - 0.2);
+        const heights = gun.map(up);
+        const low = Math.min(...heights);
+        expect(low).toBeLessThan(top);
+        expect((low + Math.max(...heights)) / 2).toBeGreaterThan(top);
+        // Look back along the bore at the part of the laser below the top
+        // edge: the frontmost point of the laser is ahead of the plate face.
+        const back = new Vector3(0, -fy, -fz);
+        const xs = gun.map((v) => v[0]);
+        const hidden: number[][] = [];
+        let seenBelow = 0;
+        for (let x = Math.min(...xs) + 0.005; x < Math.max(...xs); x += 0.02)
+          for (let h = low + 0.005; h < top; h += 0.02) {
+            const ray = new Ray(
+              new Vector3(x, uy + h * vy + 50 * fy, uz + h * vz + 50 * fz),
+              back,
+            );
+            let front = -Infinity;
+            const hit = new Vector3();
+            for (const [a, b, c] of faces)
+              if (ray.intersectTriangle(a, b, c, false, hit))
+                front = Math.max(front, ahead(hit.toArray()));
+            if (front === -Infinity) continue;
+            seenBelow++;
+            if (front <= 0) hidden.push([x, h, front]);
+          }
+        expect(seenBelow).toBeGreaterThan(0);
+        expect(hidden).toEqual([]);
       }
 
       // The plate goes with the left arm and stays for every other loss.

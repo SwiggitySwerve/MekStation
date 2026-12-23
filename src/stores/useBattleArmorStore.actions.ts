@@ -3,9 +3,13 @@
  *
  * Pure action-group builders for `useBattleArmorStore.ts`, delegating domain
  * synchronization to the single Battle Armor owners in
- * `src/utils/construction/battlearmor/`.
+ * `packages/engine/src/utils/construction/battlearmor/`.
  */
 
+import {
+  BattleArmorStore,
+  createBattleArmorMountedEquipment,
+} from '@/stores/battleArmorState';
 import {
   addMountedEquipment,
   clearMountedEquipment,
@@ -36,12 +40,7 @@ import {
   syncBattleArmorUmuMP,
 } from '@/utils/construction/battlearmor/propulsionSync';
 import { toPersonnelBattleArmorWeightClass } from '@/utils/construction/battlearmor/weightClass';
-import { generateUnitId } from '@/utils/uuid';
-
-import {
-  BattleArmorStore,
-  createBattleArmorMountedEquipment,
-} from './battleArmorState';
+import { generateUUID } from '@/utils/uuid';
 
 export type BattleArmorStoreSet = (
   partial:
@@ -121,7 +120,7 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
     setMotionType: (motionType: BattleArmorStore['motionType']) =>
       set((state) =>
         modifiedPatch(
-          syncBattleArmorMotionType(motionType, state, generateUnitId),
+          syncBattleArmorMotionType(motionType, state, generateUUID),
         ),
       ),
     setGroundMP: (groundMP: number) =>
@@ -129,7 +128,7 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
     setJumpMP: (jumpMP: number) => {
       if (Number.isFinite(jumpMP))
         set((state) =>
-          modifiedPatch(syncBattleArmorJumpMP(jumpMP, state, generateUnitId)),
+          modifiedPatch(syncBattleArmorJumpMP(jumpMP, state, generateUUID)),
         );
     },
     setMechanicalJumpBoosters: (hasMechanicalJumpBoosters: boolean) =>
@@ -138,14 +137,14 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
           syncBattleArmorMechanicalJumpBoosters(
             hasMechanicalJumpBoosters,
             state,
-            generateUnitId,
+            generateUUID,
           ),
         ),
       ),
     setUmuMP: (umuMP: number) => {
       if (Number.isFinite(umuMP))
         set((state) =>
-          modifiedPatch(syncBattleArmorUmuMP(umuMP, state, generateUnitId)),
+          modifiedPatch(syncBattleArmorUmuMP(umuMP, state, generateUUID)),
         );
     },
   };
@@ -255,7 +254,7 @@ export function createBattleArmorEquipmentActions(
 > {
   return {
     addEquipment: (item: IEquipmentItem, location?) => {
-      const instanceId = generateUnitId();
+      const instanceId = generateUUID();
       const mounted = createBattleArmorMountedEquipment(
         item,
         instanceId,

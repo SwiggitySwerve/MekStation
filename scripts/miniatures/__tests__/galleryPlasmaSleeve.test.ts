@@ -29,10 +29,12 @@ import { pairedStockProfiles } from '../gallery/stockProfiles';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { tableSized } from '../gallery/tableSized';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedBuild } from './listedBuild.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 45;
@@ -66,7 +68,14 @@ itWithModels(
         level,
         print[level],
       );
-      expect(stockIssues.flat()).toEqual([]);
+      await expectListedBuild(
+        model,
+        TONNAGE,
+        stock.map(({ id }) => id),
+        { record, stockIssues },
+        // The O and U hold the blade of the print, fitted as a tool.
+        ['mount:recovered:retractable-blade:Left Arm@4,5,6,7'],
+      );
       expect(record.registrationIssues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);
@@ -103,7 +112,15 @@ itWithModels(
         level,
         SIZING,
       ).weapons[0];
-      expect(surfaceDigest(piece)).toBe(surfaceDigest(edit.removed(original)));
+      // The artist's cut-out gun, at its table size.
+      const cut = tableSized(
+        { surfaces: edit.removed(original) },
+        seat,
+        'ppc.plasma.s2',
+        level,
+        { tonnage: TONNAGE, chassisId: table.chassisId },
+      );
+      expect(surfaceDigest(piece)).toBe(surfaceDigest(cut.surfaces));
       const swapped = artistStock!.hardware(
         seat,
         ['ppc.heavy.s3'],

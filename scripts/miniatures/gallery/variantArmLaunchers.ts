@@ -33,6 +33,12 @@ import {
   type IArmRack,
   type ILauncherCarrier,
 } from './armLauncherBlocks';
+import {
+  fittingGate,
+  keepsOnlyGaps,
+  placedGuns,
+  type IFittingGate,
+} from './fittingIssues';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { seatContact } from './seats';
 import { distinctSurfaceHashes } from './stockHash';
@@ -84,6 +90,19 @@ function rackFor(
   return { pair, scale: pair ? 1.1 : 1.25 };
 }
 
+/** The arm sockets and the arm guns are the fitting's own. */
+const ownParts = (
+  seats: readonly { readonly id: string }[],
+  weapons: Weapons,
+) => [
+  ...seats.map((s) => s.id),
+  ...weapons.flatMap((w) =>
+    w.location === L.LEFT_ARM || w.location === L.RIGHT_ARM
+      ? [w.instanceId]
+      : [],
+  ),
+];
+
 function fittedTable(carrier: ILauncherCarrier, seats: Blocks['seats']) {
   const { table } = carrier;
   return {
@@ -102,13 +121,15 @@ function fitLevel(
   level: MountLevel,
   { loadout }: IGalleryRoster,
   tonnage: number,
+  gate: IFittingGate,
+  own: readonly string[],
 ) {
   const { body, sleeves } = block;
   const table = fittedTable(carrier, seats);
   if (hardpointTableErrors(table).length) return;
   const verify = createGalleryVerifier(body, table, level, tonnage);
   if (
-    verify.checkLoadout(loadout).length ||
+    !gate.allows(level, verify.checkLoadout(loadout), own) ||
     verify.checkLoadout([]).length ||
     verify.checkSections().length
   )
@@ -169,6 +190,7 @@ export function fitVariantArmLaunchers(
   print: IGalleryPrint,
   item: IGalleryPrint['stock'][number],
   levels: Carriers,
+  gate = fittingGate(),
 ): Proof | undefined {
   const { id, status, roster } = item;
   if (status.issues || roster.heldTool || roster.secondTool) return;
@@ -193,6 +215,7 @@ export function fitVariantArmLaunchers(
     })
   )
     return;
+  const own = ownParts(high.seats, status.weapons);
   const studio = fitLevel(
     levels.studio,
     high,
@@ -200,6 +223,8 @@ export function fitVariantArmLaunchers(
     MountLevel.Studio,
     roster,
     body.tonnage,
+    gate,
+    own,
   );
   const board =
     studio &&
@@ -210,6 +235,8 @@ export function fitVariantArmLaunchers(
       MountLevel.Board,
       roster,
       body.tonnage,
+      gate,
+      own,
     );
   if (studio && board) return { studio, board };
 }
@@ -224,15 +251,22 @@ export function verifiedArmLaunchers(
     readonly stockId: string;
     readonly weapons: Weapons;
     readonly clear: boolean;
+    readonly studio: readonly string[];
+    readonly board: readonly string[];
   },
   proof: Proof,
 ): boolean {
   const { stockId, weapons } = variant;
   const rack = rackFor(body, asset, stockId, weapons);
-  if (!rack || !variant.clear) return false;
+  if (
+    !rack ||
+    !keepsOnlyGaps(variant, ownParts(proof?.studio?.seats ?? [], weapons))
+  )
+    return false;
   for (const level of LEVELS) {
     const fit = proof?.[level],
-      carrier = levels[level];
+      carrier = levels[level],
+      placed = placedGuns(weapons, variant[level]);
     if (
       !fit ||
       fit.carrierHash !== carrier.surfaceHash ||
@@ -241,7 +275,7 @@ export function verifiedArmLaunchers(
       !Array.isArray(fit.seats) ||
       fit.seats.length !== (rack.pair ? 4 : 2) ||
       !Array.isArray(fit.placements) ||
-      fit.placements.length !== weapons.length ||
+      fit.placements.length !== placed.length ||
       !Array.isArray(fit.losses) ||
       fit.losses.length !== losses.length ||
       fit.losses.some((lost, i) => lost?.section !== losses[i]) ||
@@ -259,7 +293,7 @@ export function verifiedArmLaunchers(
     if (
       hardpointTableErrors(table).length ||
       fit.placements.some((p, i) => {
-        const w = weapons[i],
+        const w = placed[i],
           seat = table.hardpoints.find((s) => s.id === p?.hardpointId);
         return (
           !seat ||

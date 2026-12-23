@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
+import { STATIC_CHECKS } from '../ci/static-checks.mjs';
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
 import {
   BV_PROVENANCE_FILES,
@@ -75,7 +76,12 @@ function startsJest(command, scripts, readFile, seen = new Set()) {
  * Asserts every workflow step that starts Jest is a perf lane or is modeled in
  * JOB_ENVS, with its MODELED_ENV_VARS env exactly as modeled.
  */
-function assertJestStepsModeled(workflows, scripts, readFile) {
+function assertJestStepsModeled(
+  workflows,
+  scripts,
+  readFile,
+  staticChecks = STATIC_CHECKS,
+) {
   const jestSteps = Object.entries(workflows).flatMap(([file, workflow]) =>
     Object.entries(workflow.jobs ?? {}).flatMap(([jobName, job]) =>
       (job.steps ?? [])
@@ -88,17 +94,14 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
       JOB_ENVS.unitShard,
     ],
     'pr-checks.yml › unit-test-shards › Run corpus test shard': [
-      JOB_ENVS.corpusRoadmap,
-    ],
-    'pr-checks.yml › unit-test-shards › Roadmap tooling tests': [
-      JOB_ENVS.corpusRoadmap,
+      JOB_ENVS.corpus,
     ],
     'pr-checks.yml › unit-test-shards › Validate Combat Suite': [
       JOB_ENVS.combatSuite,
     ],
     // The model tests are ordinary unit files, run again with the model
     // pack present, so they keep the unit shard's env: the PR part on unit
-    // shard 4, the gallery part in Nightly Validation.
+    // shard 8, the gallery part in Nightly Validation.
     'pr-checks.yml › unit-test-shards › Miniature model tests': [
       JOB_ENVS.unitShard,
     ],
@@ -109,7 +112,7 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
       [JOB_ENVS.coverage],
     'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
       [JOB_ENVS.coverage],
-    'pr-checks.yml › static-checks › Start parallel background checks': [
+    'pr-checks.yml › static-checks › Run static checks': [
       JOB_ENVS.a11y,
       JOB_ENVS.bvProvenance,
     ],
@@ -144,23 +147,24 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
     steps['Run unit tests with coverage thresholds'],
     /--selectProjects unit\b/,
   );
-  const background = steps['Start parallel background checks'];
-  const jestLines = background
-    .split('\n')
-    .filter((line) => /\bnpx jest\b/.test(line));
-  for (const line of jestLines)
-    assert.match(line, /start (a11y-tests|bv-provenance) /, line);
-  const a11yLines = jestLines.filter((line) => /start a11y-tests /.test(line));
-  const bvLines = jestLines.filter((line) => /start bv-provenance /.test(line));
-  assert.ok(a11yLines.length > 0 && bvLines.length > 0);
-  for (const line of a11yLines) assert.match(line, /--selectProjects a11y\b/);
-  for (const line of bvLines) {
-    assert.match(line, /--selectProjects unit\b/);
-    assert.deepEqual(
-      line.split('--runTestsByPath ')[1].trim().split(/\s+/),
-      BV_PROVENANCE_FILES,
-    );
-  }
+  // The static check list starts Jest in two checks, neither with an env.
+  const jestChecks = staticChecks.filter(({ run }) =>
+    startsJest(run.join('\n'), scripts, readFile),
+  );
+  assert.deepEqual(
+    jestChecks.map(({ name, env }) => ({ name, env })),
+    [
+      { name: 'Test BV converted-input provenance gate', env: undefined },
+      { name: 'A11y Tests', env: undefined },
+    ],
+  );
+  const [bvProvenance, a11y] = jestChecks.map(({ run }) => run.join('\n'));
+  assert.match(a11y, /--selectProjects a11y\b/);
+  assert.match(bvProvenance, /--selectProjects unit\b/);
+  assert.deepEqual(
+    bvProvenance.split('--runTestsByPath ')[1].trim().split(/\s+/),
+    BV_PROVENANCE_FILES,
+  );
   // The combat step runs Jest over exactly COMBAT_SUITE_FILES.
   assert.equal(
     steps['Validate Combat Suite'].trim(),
@@ -176,7 +180,7 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
   );
   assert.ok(
     COMBAT_SUITE_FILES.has(
-      'src/simulation/__tests__/simulation-combat-integration.test.ts',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
     ),
   );
 }
@@ -280,7 +284,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     assert.equal(result.violations[0].rule, 'no-e2e-app-imports');
   });
 
-  it('rejects ambient Math.random() in src/engine/', () => {
+  it('rejects ambient Math.random() in packages/engine/src/engine/', () => {
     const dir = createTempRepo({
       'src/engine/BadEngine.ts':
         'export function roll() { return Math.random(); }\n',
@@ -314,7 +318,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "it('c', () => { expect(run().durationMs).toBeGreaterThan(-1); });",
       ].join('\n'),
       // Allowed: only perf-sensitive test files load this helper.
-      'src/simulation/__tests__/integration.test.ts':
+      'packages/engine/src/simulation/__tests__/integration.test.ts':
         "import './integration.chunk.test-helpers';\n",
       'src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
       // Not a measurement: timestamp bracketing and earlier timestamps.
@@ -405,7 +409,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
-  it('rejects budgets in a11y, corpus and roadmap jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
+  it('rejects budgets in a11y and corpus jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
     // simulation.test.ts's perfIt: closed where JEST_EXCLUDE_PERF_SENSITIVE is
     // true, open where nothing perf-related is set.
     const orPerfIt =
@@ -419,17 +423,18 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         clocked(['if (on) expect(elapsed).toBeLessThan(5);']),
       ].join('\n'),
-      'src/services/units/__tests__/realCatalog.families.test.ts':
+      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts':
         orPerfIt + gatedBudget, // 7
-      'scripts/__tests__/roadmap-loop-scripts.test.ts': clocked([
-        "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
-      ]),
+      'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts':
+        clocked([
+          "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
+        ]),
       // The same gate in an ordinary unit file is closed in its jobs.
       'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'scripts/__tests__/roadmap-loop-scripts.test.ts:5',
-      'src/services/units/__tests__/realCatalog.families.test.ts:7',
+      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts:7',
+      'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts:5',
       'src/ui/__tests__/panel.a11y.test.tsx:5',
     ]);
   });
@@ -471,11 +476,10 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // No entry is seen to load it, so every job env applies.
       'src/sim/__tests__/orphan.test-helpers.ts': orPerfIt + gatedBudget, // 7
       // Closed in the corpus shard, open in Nightly coverage.
-      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts': clocked(
-        [
+      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts':
+        clocked([
           "if (process.env.JEST_SPLIT_CORPUS !== 'true') expect(elapsed).toBeLessThan(5);", // 5
-        ],
-      ),
+        ]),
       // Static Checks' bv-provenance lane sets no perf env.
       'scripts/__tests__/unit-bv-provenance.test.ts': orPerfIt + gatedBudget, // 7
       // Loaded only by an ordinary unit test: closed in its jobs.
@@ -484,7 +488,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     });
     assert.deepEqual(hits, [
       'scripts/__tests__/unit-bv-provenance.test.ts:7',
-      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
+      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);
@@ -495,22 +499,25 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);";
     const hits = wallClockHits({
       // Perf-sensitive: no unit shard or coverage job runs it, but this step does.
-      'src/simulation/__tests__/simulation-combat-integration.test.ts': [
-        clocked(['expect(elapsed).toBeLessThan(5);']), // 5
-        clocked([excludeGate]), // 11
-        clocked([
-          "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
-        ]),
-      ].join(''),
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts':
+        [
+          clocked(['expect(elapsed).toBeLessThan(5);']), // 5
+          clocked([excludeGate]), // 11
+          clocked([
+            "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
+          ]),
+        ].join(''),
       // Closed in the unit shard and coverage, open in this step.
-      'src/utils/gameplay/__tests__/heat.test.ts': clocked([excludeGate]), // 5
+      'packages/engine/src/utils/gameplay/__tests__/heat.test.ts': clocked([
+        excludeGate,
+      ]), // 5
       // Not on COMBAT_VALIDATION_TESTS: closed in every job that runs it.
       'src/utils/gameplay/__tests__/heatOther.test.ts': clocked([excludeGate]),
     });
     assert.deepEqual(hits, [
-      'src/simulation/__tests__/simulation-combat-integration.test.ts:11',
-      'src/simulation/__tests__/simulation-combat-integration.test.ts:5',
-      'src/utils/gameplay/__tests__/heat.test.ts:5',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:11',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:5',
+      'packages/engine/src/utils/gameplay/__tests__/heat.test.ts:5',
     ]);
   });
 

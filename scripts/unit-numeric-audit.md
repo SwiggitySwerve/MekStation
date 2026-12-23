@@ -37,7 +37,7 @@ Every emitted stage belongs to **exactly one** mutually exclusive category:
   - `mass.local.weightExact` (`scripts/unit-construction-quantities.ts:508` copies `weights.total`).
   - `mass.local.weightRounded` (`scripts/unit-construction-quantities.ts:516` copies `weights.roundedTotal`).
 - **`audit-only-comparison`**:
-  - `mass.verifierStructure` (`calculateVerifierStructureWeight`, `src/utils/construction/structureCalculations.ts:125`, zero `src/` callers).
+  - `mass.verifierStructure` (`calculateVerifierStructureWeight`, `packages/engine/src/utils/construction/structureCalculations.ts:125`, zero `src/` callers).
   - `quantity.criticalSlots` across all families (`getBlkVerifierCriticalSlots` zero `src/` callers on non-ProtoMech BLK rows; `PROTO_CRITICAL_SLOT_COUNT` zero `src/` callers on `TestProtoMek`; inline static chassis capacity reduce on `TestMek` at `scripts/unit-construction-quantities.ts:556-560`).
 - **`audit-only-reconstruction`**: `mass.local.sum`, `mass.subtotal.*`,
   `mass.local.charge`, `mass.local.design`, and `mass.local.rounding` on every

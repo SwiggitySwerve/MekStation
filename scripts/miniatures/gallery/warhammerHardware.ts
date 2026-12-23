@@ -40,7 +40,6 @@ import {
   ChassisSource,
   cutCapDepth,
   HardpointFacing,
-  HEEL_INSET,
   isPrimarySeat,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -128,33 +127,17 @@ function mouth(
   };
 }
 
-/** Roll the paired lower box about its actual armor contact. Expanding the
- * outboard 7CS rack horizontally would hit the inboard one. */
+/** A Streak box on its own seat, with the mouths of its table-size tubes. */
 function lowerRack(
   seat: ISeatHardpoint,
   level: MountLevel,
   sizing: IGunSizing,
-  scale: number,
-  roll: boolean,
 ): Hardware {
   const rest = seat.anchor.rest;
-  const frame = roll
-    ? {
-        ...rest,
-        origin: applyFrame(rest, [0, HEEL_INSET * (1 - scale / rest.scale), 0]),
-        scale,
-        up: [1, 0, 0] as const,
-      }
-    : rest;
-  const mounted = seatHardware(
-    { ...seat, anchor: { ...seat.anchor, rest: frame } },
-    [streak],
-    level,
-    sizing,
-  );
+  const mounted = seatHardware(seat, [streak], level, sizing);
   // The rack is drawn at its table size in body units, whatever the frame.
   const { across, along } = gunFactors(streak, sizing);
-  const drawn = { ...frame, scale: 1 };
+  const drawn = { ...rest, scale: 1 };
   const mouths = wells.map(({ x, z, radius }) =>
     mouth(
       drawn,
@@ -164,7 +147,7 @@ function lowerRack(
       cellBoreRadius(2 * radius) * across,
     ),
   );
-  return { ...mounted, slotFrames: [frame], mouths };
+  return { ...mounted, slotFrames: [rest], mouths };
 }
 
 /** The MML fits a centered short row turned along the tall side. A twin
@@ -285,7 +268,7 @@ export function warhammerHardware(
     );
     if (!lower || lower.podFace || lower.barrelFit || lower.emptyCover) return;
     const { scale } = lower.anchor.rest;
-    fitted.set(lower, lowerRack(lower, level, sizing, scale, false));
+    fitted.set(lower, lowerRack(lower, level, sizing));
     if (stockId === 'warhammer-whm-7cs') {
       const outer = torsoSeat(table, 'rt-front-4');
       if (
@@ -297,7 +280,7 @@ export function warhammerHardware(
         outer.anchor.rest.origin[0] <= lower.anchor.rest.origin[0]
       )
         return;
-      fitted.set(outer, lowerRack(outer, level, sizing, scale, true));
+      fitted.set(outer, lowerRack(outer, level, sizing));
     }
   }
   const panel = shoulder(top, level, sizing, lower);

@@ -35,7 +35,7 @@
  *    demonstration) — one clean contract closure (income) + daily salary
  *    expenses (`useRoleBasedSalaries: false`) yields ≥1 contract paid,
  *    mixed transaction types.
- *  - **maintenance**: `combatTeamCount: 11` with a manually-driven
+ *  - **maintenance**: `combatTeamCount: 8` with a manually-driven
  *    bridge/fight/drain loop (NOT the all-in-one `fastForwardCampaign()`
  *    helper) so `campaign.unitMaxStates` can be injected BETWEEN the fight
  *    day and the drain day (verified empirically during authoring:
@@ -58,17 +58,17 @@
  *    fail") is therefore real, not simulated.
  *
  * @spec openspec/specs/scenario-packs/spec.md
- * @see openspec/changes/archive/2026-07-11-add-scenario-packs/design.md (D7 layer 1, D11)
  */
 
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { CapturedBattleOutcome } from '@/__tests__/integration/fastForwardTestSupport';
 import type {
   FastForwardBattleRunner,
   FastForwardBridgedScenarioHandoff,
-} from '@/lib/campaign/fastForward/fastForwardCampaign';
+} from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
@@ -76,6 +76,12 @@ import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
+import {
+  CANONICAL_COMBAT_SHEETS,
+  createCapturingRunner,
+  makeAdaptedUnit,
+  resetWorld,
+} from '@/__tests__/integration/fastForwardTestSupport';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
@@ -93,14 +99,19 @@ import {
 } from '@/lib/campaign/fastForward/invariants/comparableRunState';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import {
+  campaignPackSchema,
+  type CampaignPackPayload,
+} from '@/lib/scenarioPacks/packSchemas';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import {
   groupRepairBayByUnit,
   selectRepairBay,
 } from '@/stores/campaign/campaignBaySelectors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -109,19 +120,12 @@ import { GameSide } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
-import type { CapturedBattleOutcome } from '../../../__tests__/integration/fastForwardTestSupport';
-
-import {
-  CANONICAL_COMBAT_SHEETS,
-  createCapturingRunner,
-  makeAdaptedUnit,
-  resetWorld,
-} from '../../../__tests__/integration/fastForwardTestSupport';
 import {
   buildFastForwardRosterProjectionSnapshot,
   dumpAndCanonicalizeFastForwardCampaign,
 } from '../mintFastForwardPack';
-import { campaignPackSchema, type CampaignPackPayload } from '../packSchemas';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),
@@ -400,12 +404,12 @@ async function fightAndDrainMaintenanceFixture(
  * with on first use.
  */
 async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
-  // The live AI now uses actual range. Eight teams produce 6.4 hours of
-  // repairs, so no ordering can leave partial work after an eight-hour day.
-  // Eleven teams produce 11.4 hours at the same seed. The real queue,
-  // Move Up action and day processor still decide which job spans days.
+  // Eight teams produce 12.1 hours of repairs, so an order exists that leaves
+  // partial work after an eight-hour day. Eleven teams' battle logs no longer
+  // fit the browser store's 5 MB while they wait to be processed. The real
+  // queue, Move Up action and day processor still decide which job spans days.
   const { afterDrain, startingBalanceCents, captured } =
-    await fightAndDrainMaintenanceFixture(11);
+    await fightAndDrainMaintenanceFixture(8);
   const store = useCampaignStore();
   const mintedRepairQueue = afterDrain.repairQueue ?? [];
   if (mintedRepairQueue.length === 0) {
@@ -446,8 +450,8 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
   // whether a boundary falls inside one depends on their order: before T1,
   // damage from different battles piled onto shared session keys and made
   // a few large tickets, which a fixed "raise the longest job one slot"
-  // happened to split; with honest 0.5-2.5h tickets this seed's day ended
-  // exactly on a ticket boundary (8.0h). So the fixture now tries the
+  // happened to split; with honest tickets of an hour or two a day can end
+  // exactly on a ticket boundary. So the fixture now tries the
   // RepairBay Move Up control (the public action repair-bay.tsx:54 calls)
   // on each movable job, longest first, and keeps the first order a dry
   // run of the real `repairProgressProcessor` shows leaving a ticket
@@ -669,7 +673,6 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   it('drains every battle outcome from a pilot vault that starts unloaded, whatever ran before', async () => {
     usePilotStore.setState({ pilots: [], vaultLoaded: false, error: null });
 
-    // Keep the original eight-team run as the isolated drain control.
     const { afterDrain, captured } = await fightAndDrainMaintenanceFixture(8);
 
     expect(captured.length).toBeGreaterThan(0);
@@ -1105,7 +1108,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
 // =============================================================================
 
 const MINT_PACK_ID = process.env.MEKSTATION_MINT_FASTFORWARD_PACK_ID ?? null;
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
 interface MintProvenance {
   readonly genesisSource: string;

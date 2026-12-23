@@ -1,33 +1,32 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { VehicleState } from '@/stores/vehicleState';
 import type { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { TechBase } from '@/types/enums/TechBase';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-
-import type { VehicleState } from '../vehicleState';
-
 import {
   createDefaultAerospaceState,
   type AerospaceState,
-} from '../aerospaceState';
-import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
-import { stringifyUnitSaveFingerprint } from '../unitSaveFingerprints';
+} from '@/stores/aerospaceState';
+import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorLibrarySavePatch,
   getEditorSaveState,
-} from '../unitSaveStateAdapters';
+} from '@/stores/unitSaveStateAdapters';
 import {
   rederiveVehicleCrew,
   withDerivedVehicleCrew,
-} from '../vehicleCrewDerivation';
+} from '@/stores/vehicleCrewDerivation';
+import { TechBase } from '@/types/enums/TechBase';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
+import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
 import {
   clearAllVehicleStores,
   createVehicleFromFullState,
@@ -71,11 +70,16 @@ it.each(nonMechSaveCases)(
     rewrite({ isModified: store.getState().isModified });
     // 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A): a vehicle's stored crew is not an input;
     // the rewrite carries the derived count (50 t Tank: ceil(50 / 15) = 4) and
-    // nothing else changes.
-    expect(JSON.parse(localStorage.getItem(sample.storageKey) ?? '{}')).toEqual(
+    // nothing else changes. Infantry BV is derived the same way: the old draft
+    // stored a breakdown with weapons at BV 0.
+    const derived =
       family === 'vehicle'
-        ? { ...envelope, state: { ...envelope.state, crewSize: 4 } }
-        : envelope,
+        ? { crewSize: 4 }
+        : family === 'infantry'
+          ? { bvBreakdown: expect.objectContaining({ final: 55 }) }
+          : {};
+    expect(JSON.parse(localStorage.getItem(sample.storageKey) ?? '{}')).toEqual(
+      { ...envelope, state: { ...envelope.state, ...derived } },
     );
   },
 );

@@ -66,7 +66,7 @@ describe('combat determinism CI audit', () => {
     fixtureRoots.push(root);
     writeFixture(
       root,
-      'src/utils/gameplay/diceTypes.ts',
+      'packages/engine/src/utils/gameplay/diceTypes.ts',
       'export const defaultRoll = () => Math.random();\n',
     );
 

@@ -1,14 +1,14 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-19T19:59:20.541Z",
-  "baseCommit": "6d81093c40e022807631282fdcd8672894182545",
+  "mintedAt": "2026-12-23T08:00:23.592Z",
+  "baseCommit": "55f144a696147f5bb8e3c9a06c57b4f0431d27c7",
   "invariantSummary": {
     "battles": [
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "opponent",
-        "endReason": "destruction",
+        "winner": "draw",
+        "endReason": "turn_limit",
         "unitDeltas": [
           {
             "unitId": "opponent-1-marauder-mad-3r",
@@ -16,16 +16,20 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 9,
-              "center_torso": 36,
+              "head": 4,
+              "center_torso": 31,
               "left_torso": 26,
-              "right_torso": 26
+              "right_torso": 26,
+              "center_torso_rear": 0,
+              "left_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 23,
               "left_torso": 16,
-              "right_torso": 16
+              "right_torso": 16,
+              "center_torso_rear": 23,
+              "left_torso_rear": 16
             }
           },
           {
@@ -35,9 +39,9 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 37,
+              "center_torso": 42,
               "left_torso": 27,
-              "right_torso": 32,
+              "right_torso": 17,
               "center_torso_rear": 5
             },
             "internalsRemaining": {
@@ -46,13 +50,14 @@
               "left_torso": 21,
               "right_torso": 21,
               "left_torso_rear": 21,
-              "center_torso_rear": 31
+              "center_torso_rear": 31,
+              "right_torso_rear": 21
             }
           }
         ]
       }
     ],
-    "balanceDeltaCents": 29960000,
+    "balanceDeltaCents": 44960000,
     "transactions": [
       {
         "type": "expense",
@@ -64,7 +69,7 @@
       },
       {
         "type": "income",
-        "amountCents": 30000000
+        "amountCents": 45000000
       }
     ],
     "xpCounters": [
@@ -100,7 +105,7 @@
     "contractStatuses": [
       {
         "contractId": "fast-forward-fixture-contract",
-        "status": "Failed"
+        "status": "Partial Success"
       }
     ],
     "repairTickets": []

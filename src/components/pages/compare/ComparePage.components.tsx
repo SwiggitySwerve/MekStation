@@ -6,6 +6,7 @@ import { Card, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 interface ICompareSearchResultsProps {
   catalogStatus: 'loading' | 'ready' | 'error';
@@ -177,7 +178,9 @@ function MobileComparisonCards({
             <MobileStatRow
               label="Run MP"
               value={
-                unit.movement?.walk ? Math.ceil(unit.movement.walk * 1.5) : '--'
+                unit.movement?.walk
+                  ? calculateRunMP(unit.movement.walk, unit.armor?.type)
+                  : '--'
               }
               mono
             />
@@ -265,7 +268,9 @@ function DesktopComparisonTable({
               label="Run MP"
               units={selectedUnits}
               getValue={(u) =>
-                u.movement?.walk ? Math.ceil(u.movement.walk * 1.5) : '--'
+                u.movement?.walk
+                  ? calculateRunMP(u.movement.walk, u.armor?.type)
+                  : '--'
               }
               mono
             />

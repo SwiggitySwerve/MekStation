@@ -36,6 +36,7 @@ export function getMovementProfile(
   engineRating: number,
   tonnage: number,
   cockpitType = '',
+  armorType?: string,
 ): { walkMP: number; runMP: number } {
   const walkMP =
     engineRating > 0 && tonnage > 0
@@ -43,7 +44,7 @@ export function getMovementProfile(
       : 0;
   return {
     walkMP,
-    runMP: calculateRunMP(walkMP),
+    runMP: calculateRunMP(walkMP, armorType),
   };
 }
 
@@ -78,6 +79,7 @@ export function buildBattleMechPreviewProjection(
     state.engineRating,
     state.tonnage,
     state.cockpitType,
+    state.armorType,
   );
   const editableMech = buildEditableMech(state, walkMP);
   const battleValue = equipmentDefinitionsReady

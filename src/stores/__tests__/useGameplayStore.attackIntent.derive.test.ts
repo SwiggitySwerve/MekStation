@@ -311,7 +311,7 @@ describe('deriveSecondaryTargetContext (secondary-target-tracking, consumed as-i
     );
     expect(
       deriveSecondaryTargetContext(state, 't2', ATTACKER, rearTarget),
-    ).toEqual({ isSecondary: true, inFrontArc: false });
+    ).toEqual({ isSecondary: true, inFrontArc: false, inRearArc: true });
   });
 });
 

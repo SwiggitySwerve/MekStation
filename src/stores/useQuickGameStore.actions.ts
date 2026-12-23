@@ -4,6 +4,10 @@ import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { scenarioGenerator } from '@/services/generators';
+import {
+  computeQuickGameForceTotals,
+  createQuickGameUnitRecord,
+} from '@/stores/quickGameBV';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameStatus,
@@ -28,10 +32,6 @@ import { Era } from '@/types/temporal/Era';
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
-import {
-  computeQuickGameForceTotals,
-  createQuickGameUnitRecord,
-} from './quickGameBV';
 import { resolveQuickGameEnemyFaction } from './quickGameEnemyFaction';
 import {
   adaptUnits,

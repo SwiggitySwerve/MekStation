@@ -1,8 +1,8 @@
-﻿/** Independent Node consumer of actual Python CLI output; no application stores. */
+﻿/** Independent Node consumer of the actual output of the provenance command; no application stores. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { SourceProvenanceContract } from '../../../src/types/contracts/generated/source-provenance.zod';
+import { SourceProvenanceContract } from '../../../packages/engine/src/types/contracts/generated/source-provenance.zod';
 
 const document: unknown = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const parsed = SourceProvenanceContract.parse(document);

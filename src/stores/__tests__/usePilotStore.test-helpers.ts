@@ -980,7 +980,7 @@ describe('pilot mutation refresh outcomes', () => {
     },
     {
       name: 'removeSPA',
-      run: (s) => s.removeSPA('pilot-1', 'spa-1', { isCreationFlow: true }),
+      run: (s) => s.removeSPA('pilot-1', 'spa-1'),
       success: true,
       failure: false,
     },

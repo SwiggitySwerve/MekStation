@@ -1,0 +1,164 @@
+import type { IHexCoordinate } from '@/types/gameplay';
+
+import { calculateECCMCountering } from './countering';
+import {
+  getEnemyECMSources,
+  getFriendlyECCMSources,
+  getFriendlyECMSources,
+} from './ecmSources';
+import { IECMStatus, IElectronicWarfareState } from './types';
+
+export function resolveECMStatus(
+  position: IHexCoordinate,
+  teamId: string,
+  _entityId: string,
+  ewState: IElectronicWarfareState,
+): IECMStatus {
+  const friendlyECMs = getFriendlyECMSources(position, teamId, ewState);
+  const enemyECMs = getEnemyECMSources(position, teamId, ewState);
+  const friendlyECCMs = getFriendlyECCMSources(position, teamId, ewState);
+
+  const { uncounteredEnemyECMs } = calculateECCMCountering(
+    enemyECMs,
+    friendlyECCMs,
+  );
+
+  const ecmProtected = friendlyECMs.length > 0;
+  const ecmDisrupted = uncounteredEnemyECMs.length > 0;
+  const electronicsNullified = ecmDisrupted;
+
+  return {
+    ecmProtected,
+    ecmDisrupted,
+    electronicsNullified,
+    friendlyECMSources: friendlyECMs.map((ecm) => ecm.entityId),
+    enemyECMSources: uncounteredEnemyECMs.map((ecm) => ecm.entityId),
+    eccmSources: friendlyECCMs.map((ecm) => ecm.entityId),
+  };
+}
+
+export function areElectronicsNullified(
+  targetPosition: IHexCoordinate,
+  attackerTeamId: string,
+  targetEntityId: string,
+  ewState: IElectronicWarfareState,
+): boolean {
+  const status = resolveECMStatus(
+    targetPosition,
+    attackerTeamId,
+    targetEntityId,
+    ewState,
+  );
+
+  return status.ecmProtected;
+}
+
+type AttackECMProtectionArgs = readonly [
+  attackerPosition: IHexCoordinate,
+  attackerTeamId: string,
+  attackerEntityId: string,
+  targetPosition: IHexCoordinate,
+  targetTeamId: string,
+  targetEntityId: string,
+  ewState: IElectronicWarfareState,
+];
+
+interface IAttackECMProtectionContext {
+  readonly attackerPosition: IHexCoordinate;
+  readonly attackerTeamId: string;
+  readonly targetPosition: IHexCoordinate;
+  readonly targetTeamId: string;
+  readonly ewState: IElectronicWarfareState;
+}
+
+function toAttackECMProtectionContext(
+  args: AttackECMProtectionArgs,
+): IAttackECMProtectionContext {
+  const [
+    attackerPosition,
+    attackerTeamId,
+    ,
+    targetPosition,
+    targetTeamId,
+    ,
+    ewState,
+  ] = args;
+
+  return {
+    attackerPosition,
+    attackerTeamId,
+    targetPosition,
+    targetTeamId,
+    ewState,
+  };
+}
+
+function resolveAttackECMProtection(
+  context: IAttackECMProtectionContext,
+): boolean {
+  const targetFriendlyECMs = getFriendlyECMSources(
+    context.targetPosition,
+    context.targetTeamId,
+    context.ewState,
+  );
+
+  if (targetFriendlyECMs.length === 0) {
+    return false;
+  }
+
+  const attackerECCMs = getFriendlyECCMSources(
+    context.attackerPosition,
+    context.attackerTeamId,
+    context.ewState,
+  );
+
+  const { uncounteredEnemyECMs } = calculateECCMCountering(
+    targetFriendlyECMs,
+    attackerECCMs,
+  );
+
+  if (uncounteredEnemyECMs.length === 0) {
+    return false;
+  }
+
+  // Active probes cancel nothing: ECM shuts them off instead
+  // (MegaMek 48fcb2f64a1b CoreRulesEquipment.java:182).
+  return uncounteredEnemyECMs.length > 0;
+}
+
+export const isAttackECMProtected = (
+  ...args: AttackECMProtectionArgs
+): boolean => resolveAttackECMProtection(toAttackECMProtectionContext(args));
+
+export const getECMProtectedFlag = (
+  ...args: AttackECMProtectionArgs
+): boolean => isAttackECMProtected(...args);
+
+export function resolveC3ECMDisruption(
+  members: readonly {
+    readonly entityId: string;
+    readonly teamId: string;
+    readonly position: IHexCoordinate;
+    readonly iNarcPods?: readonly {
+      readonly teamId?: string;
+      readonly podType: string;
+    }[];
+  }[],
+  ewState: IElectronicWarfareState,
+): ReadonlyMap<string, boolean> {
+  const result = new Map<string, boolean>();
+
+  for (const member of members) {
+    const status = resolveECMStatus(
+      member.position,
+      member.teamId,
+      member.entityId,
+      ewState,
+    );
+    const hasINarcECMPod =
+      member.iNarcPods?.some((pod) => pod.podType === 'ecm') === true;
+    result.set(member.entityId, status.ecmDisrupted || hasINarcECMPod);
+  }
+
+  return result;
+}

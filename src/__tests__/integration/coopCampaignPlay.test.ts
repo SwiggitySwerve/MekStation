@@ -28,11 +28,9 @@ import type {
 import type { IEncounter } from '@/types/encounter';
 
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
-import {
-  _resetActiveCoopHosts,
-  reconcileCoopOutcomeForCampaign,
-} from '@/lib/campaign/coop/coopHostRegistry';
+import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';

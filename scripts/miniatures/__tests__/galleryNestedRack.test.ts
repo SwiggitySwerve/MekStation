@@ -31,6 +31,7 @@ import {
   witnessedShell,
 } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
+import { expectListedBuild } from './listedBuild.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 100;
@@ -92,8 +93,13 @@ itWithModels(
       [MountLevel.Board, print.board, board],
     ] as const) {
       const { original, strip, paired } = source;
-      const { record, stockIssues } = fit;
-      expect(stockIssues.flat()).toEqual([]);
+      const { record } = fit;
+      await expectListedBuild(
+        print.asset.id,
+        job.body.tonnage,
+        print.stock.map((row) => row.id),
+        fit,
+      );
       expect(record).toMatchObject({
         issues: [],
         warnings: [],

@@ -61,6 +61,18 @@
           "forearm-bed-ppc",
           "forearm-bed-plasma"
         ],
+        "saddle": {
+          "center": [
+            -1.15,
+            0.65,
+            0
+          ],
+          "size": [
+            0.5,
+            1.7,
+            1.2
+          ]
+        },
         "muzzle": 21.452,
         "moved": {
           "from": [
@@ -68,7 +80,7 @@
             3.303071056768367,
             32.22722542984064
           ],
-          "why": "At one size the gun hung 1.5 units beside the arm. Now it lies against the outer side of the forearm sleeve, on the sleeve middle (z 32.05), breech against the elbow block. Set back 1.3 (y 3.30 to 2.0) and turned out (3 degrees; 3.5 on the turned seat) so it clears the knuckle ridge of the fist, which stands 0.57 proud of the sleeve.",
+          "why": "At one size the gun hung 1.5 units beside the arm. Now it lies against the outer side of the forearm sleeve, on the sleeve middle (z 32.05), breech against the elbow block. Set back 1.3 (y 3.30 to 2.0) and turned out (3 degrees; 3.5 on the turned seat) so it clears the knuckle ridge of the fist, which stands 0.57 proud of the sleeve. The saddle joins guns narrower than the PPC to the sleeve, whose outer face is at x 13.6.",
           "was": {
             "id": "right-forearm",
             "section": "right-forearm",

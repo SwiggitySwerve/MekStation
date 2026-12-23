@@ -149,9 +149,15 @@ for (const level of LEVELS) {
         ]);
         expect(fit.supports).toEqual(original.supports);
         expect(crosses(meshTree(rack), armLost)).toBe(true);
-        // Known contact at the table size: the rack reaches the remaining torso.
-        // Nothing is shrunk to clear it; the seat is for the hardpoint survey.
+        // Known contact at the table size: the rack reaches the remaining
+        // torso, by less than 0.25. On the board mesh every place that clears
+        // the torso shows the rack's rear face, so it stays here.
         expect(crosses(meshTree(rack), torsoLost)).toBe(true);
+        const outward = rack.map((s) => ({
+          ...s,
+          positions: s.positions.map((v, i) => (i % 3 ? v : v - 0.25)),
+        }));
+        expect(crosses(meshTree(outward), torsoLost)).toBe(false);
         const rear = rearFace(rack);
         expect(rear.length).toBeGreaterThan(0);
         expect(crosses(meshTree(rear), armLost)).toBe(false);

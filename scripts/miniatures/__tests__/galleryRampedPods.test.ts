@@ -24,14 +24,15 @@ import { pairedBoardSocket } from '../gallery/pods';
 import { prepareBody } from '../gallery/prepare';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 85;
-const SIZING = { tonnage: TONNAGE };
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 85;
+const SIZING = { tonnage: TONNAGE };
 
 const profile = {
   outline: [
@@ -120,7 +121,14 @@ itWithModels(
     const { record } = await prepareBody(job, recipes, directory, false);
     const asset = job.body.models.find((m) => m.id === record.modelId)!;
     expect(record.modelId).toBe('blood-kite-2');
-    expect(record.checks.geometry).toBe(true);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      registration: true,
+      custom: true,
+    });
+    expect(record.review).toEqual([]);
+    await expectListedGaps(record);
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const { removals, table } = record.levels[level];
       // Joining the five pieces at the waist must not swap the inner and

@@ -14,6 +14,7 @@ import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -128,7 +129,7 @@ for (const sample of cases) {
       expect(record.selection.identified).toBe(false);
       expect(record.review).toContain('strip-unlabeled:' + job.asset.id);
       expect(record.variants).toHaveLength(sample.variants);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       for (const level of ['studio', 'board'] as const) {
         const { removals, warnings, table, stockPlacements } =
           record.levels[level];
@@ -158,6 +159,19 @@ for (const sample of cases) {
           expect(side.issue).toBeUndefined();
           expect(Math.abs(main.depth! - sample.mainReach)).toBeLessThan(0.2);
           expect(Math.abs(side.depth! - sample.sideReach)).toBeLessThan(0.2);
+          // The sleeves are still measured off the artist's barrels.
+          for (const [row, width] of [
+            [main, sample.mainWidth],
+            [side, sample.sideWidth],
+          ] as const) {
+            const { anchor, barrelFit } = table.hardpoints.find(
+              (s) => s.id === row.seat,
+            )!;
+            expect(barrelFit!.width * anchor.rest.scale).toBeCloseTo(
+              width,
+              sample.primary === 'AC/5' && row === main ? 2 : 1,
+            );
+          }
           // Each gun has its table thickness, whatever the sleeve.
           for (const row of [main, side]) {
             const { style } = stockPlacements.find(

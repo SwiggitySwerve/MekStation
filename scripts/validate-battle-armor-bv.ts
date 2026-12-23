@@ -26,13 +26,13 @@ import {
   BAArmorType,
   BAManipulator,
   BAWeightClass,
-} from '../src/types/unit/BattleArmorInterfaces';
+} from '../packages/engine/src/types/unit/BattleArmorInterfaces';
 import {
   calculateBattleArmorBV,
   type BAAmmoBVMount,
   type BAWeaponBVMount,
   type IBattleArmorBVInput,
-} from '../src/utils/construction/battlearmor/battleArmorBV';
+} from '../packages/engine/src/utils/construction/battlearmor/battleArmorBV';
 
 // =============================================================================
 // Paths

@@ -680,12 +680,12 @@ describe('useGameplayStore utility actions', () => {
     );
     expect(event?.payload as IFacingChangedPayload).toMatchObject({
       unitId: 'player-a',
-      secondaryFacing: Facing.Northeast,
-      torsoTwist: 'left',
+      secondaryFacing: Facing.Northwest,
+      twist: 'left',
     });
     expect(updated.currentState.units['player-a'].facing).toBe(Facing.North);
     expect(updated.currentState.units['player-a'].secondaryFacing).toBe(
-      Facing.Northeast,
+      Facing.Northwest,
     );
   });
 

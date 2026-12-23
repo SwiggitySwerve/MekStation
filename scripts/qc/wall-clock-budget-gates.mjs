@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
+import { aliasPaths } from '../lib/package-roots.cjs';
 import {
   collectDeclarations,
   isClosed,
@@ -271,17 +272,18 @@ function isBudget({ small, big }, ctx) {
 
 const IMPORT_RE = /(?:^|\n)\s*(?:import|export)\b[^'"]*?['"]([^'"]+)['"]/g;
 
-function relativeImports(relFile, text) {
+/** Per local import, the paths it can name in resolution order. */
+function localImports(relFile, text) {
   const out = [];
   for (const [, spec] of text.matchAll(IMPORT_RE)) {
     if (spec.startsWith('.')) {
-      out.push(
+      out.push([
         path.posix.normalize(
           path.posix.join(path.posix.dirname(relFile), spec),
         ),
-      );
+      ]);
     } else if (spec.startsWith('@/')) {
-      out.push(`src/${spec.slice(2)}`);
+      out.push(aliasPaths(spec));
     }
   }
   return out;
@@ -302,8 +304,10 @@ export function checkWallClockBudgets(root, codeFiles, add) {
 
   for (const relFile of sources) {
     const text = fs.readFileSync(path.join(root, relFile), 'utf8');
-    for (const target of relativeImports(relFile, text)) {
-      const resolved = byStem.get(target.replace(/\.(js|ts|tsx)$/, ''));
+    for (const targets of localImports(relFile, text)) {
+      const resolved = targets
+        .map((target) => byStem.get(target.replace(/\.(js|ts|tsx)$/, '')))
+        .find(Boolean);
       if (resolved) importers.get(resolved).push(relFile);
     }
     if (!/Date\.now|performance\.now|process\.hrtime|durationMs/.test(text))

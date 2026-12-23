@@ -55,6 +55,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 
 import { assembleCustomMount } from '../meshMemory';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { rayHits } from './rayHits';
 import { fitsCarrier } from './stockHash';
@@ -92,6 +93,8 @@ interface IVariant {
   readonly stockId: string;
   readonly weapons: Weapons;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly forearmPods?: Proof;
 }
 interface ICandidate {
@@ -138,6 +141,16 @@ function armRacks(weapons: Weapons): IRack[] | undefined {
   }
   return racks.length ? racks : undefined;
 }
+
+/** The pod seats and the launchers on them are the fitting's own. */
+const ownParts = (racks: readonly IRack[], weapons: Weapons) => [
+  ...racks.map((r) => r.id),
+  ...weapons.flatMap((w) =>
+    isLauncherStyle(w.style) && racks.some((r) => r.location === w.location)
+      ? [w.instanceId]
+      : [],
+  ),
+];
 
 function nativeBounds(style: ModuleStyle) {
   const mesh = surfaces(
@@ -276,6 +289,7 @@ export function fitVariantForearmPods(
   levels: Carriers,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     !canFitForearmPods(body) ||
@@ -313,8 +327,9 @@ export function fitVariantForearmPods(
       level,
       body.tonnage,
     );
+    const own = ownParts(racks, item.status.weapons);
     if (
-      verify.checkLoadout(loadout).length ||
+      !gate.allows(level, verify.checkLoadout(loadout), own) ||
       verify.checkLoadout([]).length ||
       verify.checkSections().length
     )
@@ -361,9 +376,10 @@ export function fitVariantForearmPods(
 function consistent(record: ICandidate, variant: IVariant): boolean {
   const proof = variant.forearmPods;
   if (!proof) return true;
-  if (!eligible(record, variant.stockId) || !variant.clear) return false;
+  if (!eligible(record, variant.stockId)) return false;
   const racks = armRacks(variant.weapons);
-  if (!racks) return false;
+  if (!racks || !keepsOnlyGaps(variant, ownParts(racks, variant.weapons)))
+    return false;
   return LEVELS.every((level) => {
     const row = proof[level];
     return (

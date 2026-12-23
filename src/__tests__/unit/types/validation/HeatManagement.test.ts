@@ -2,7 +2,7 @@
  * Heat Management Tests
  *
  * Verifies `HeatManagement.ts` is a thin derived view over the canonical
- * thresholds in `src/constants/heat.ts`. After the `fix-combat-rule-accuracy`
+ * thresholds in `packages/engine/src/constants/heat.ts`. After the `fix-combat-rule-accuracy`
  * consolidation, all to-hit penalties, shutdown TNs, and movement penalties
  * SHALL come from the canonical source — no divergent tables.
  *

@@ -149,7 +149,7 @@ A weapon SHALL have one size per weight class of the mech, taken from one table 
 
 ### Requirement: Artist's length on a measured barrel
 
-A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. This holds for the artist's own cut-out gun as for a module. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length, a launcher takes no length from a barrel, and a flush lens stays flush.
+A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length unless it is a flush lens: a face that stands out less than half the smaller of its width and height SHALL keep that front. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes.
 
 #### Scenario: A measured barrel
 
@@ -230,7 +230,7 @@ Every seat, today's ordinary seats included, is to be centred on the face that c
 
 ### Requirement: Left-off guns are named and stock variants miss none
 
-A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the assembly result. Only a custom build may miss a gun this way for good. A stock variant MUST NOT: the weapon size check (`npm run miniatures:weapon-sizes`) SHALL compare the guns drawn with the loadout itself, at both detail levels, and SHALL name the variant and the gun. Until every stock gun has a point, the known gaps (a gun left off, a reviewed pair on one point, a weapon the roster cannot draw) SHALL be named one by one in `scripts/miniatures/mounts/missingStockGuns.json`. The check SHALL fail on a gap that is not in that list and on a listed gap that is gone, for the bodies of the run. A wrong size SHALL fail and can never be listed. Of a launcher in a printed bay the check measures the tubes, not the box. It does not replay hand fits or the artist's cut-out guns.
+A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the assembly result. Only a custom build may miss a gun this way for good. A stock variant MUST NOT: the weapon size check (`npm run miniatures:weapon-sizes`) SHALL compare the guns drawn with the loadout itself, at both detail levels, and SHALL name the variant and the gun. Until every stock gun has a point, the known gaps (a gun left off, a reviewed pair on one point, a weapon the roster cannot draw) SHALL be named one by one in `scripts/miniatures/mounts/missingStockGuns.json`. The check SHALL fail on a gap that is not in that list and on a listed gap that is gone, for the bodies of the run. A wrong size SHALL fail and can never be listed. Of a launcher in a printed bay the check measures the tubes, not the box. It does not replay hand fits or the artist's cut-out guns. The build of a pack with bare bodies SHALL refuse a body with a `missing`, `withheld`, `collision`, `blocked` or `twist` entry.
 
 #### Scenario: A stock gun loses its point
 
@@ -248,6 +248,31 @@ A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the
 - **THEN** the gaps it finds are exactly those in `scripts/miniatures/mounts/missingStockGuns.json`, by body, variant, gun, location and kind: `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw it)
 - **AND** a prepared gallery body is held to the same list, which there also names guns that cannot stand at full size yet: `collision` (two guns touch), `blocked` (something stands in front of the muzzle) or `twist` (the gun hits the mech when the waist turns); a variant with no listed gap but `shared` is clear
 - **AND** a new gap fails, and so does a listed gap that is no longer there
+
+### Requirement: A gap stays with its own gun
+
+A gun of a prepared gallery body without a good place SHALL change nothing else on that body. It MUST NOT move another seat off its printed collar, take a fitting such as a sword, shield, rail or launcher pod from its variant, or decide between prints ahead of a body fault. Both detail levels SHALL hold the same seats.
+
+#### Scenario: A fitting beside a gap
+
+- **WHEN** a variant has a gun without a place and a sword the print can supply
+- **THEN** the sword is fitted and the gap stays listed
+- **AND** a fitting is refused for an issue the plain build does not have, and for any issue against a gun, tool or seat of its own
+
+#### Scenario: A stock gun does not fit at its printed place
+
+- **WHEN** a table-size gun collides on a seat that a printed gun was paired with
+- **THEN** the seat stays on its printed collar at both detail levels and the collision is listed
+
+#### Scenario: Two prints fit a mech
+
+- **WHEN** one print fails its section or registration check and another passes both
+- **THEN** the second is used, however many of its guns lack a place
+
+#### Scenario: A gun runs through a printed tool or hand
+
+- **WHEN** a gun crosses a blade, drill or hand that is part of its own print and named in `scripts/miniatures/gallery/printedParts.ts`
+- **THEN** it is a collision and is listed
 
 ### Requirement: Table tubes in printed launcher bays
 
@@ -276,6 +301,15 @@ Where the drawn gun is clearly thinner than the printed barrel, the flat cut fac
 
 - **WHEN** the gun is about as thick as the printed barrel, or no cut face lies under the barrel
 - **THEN** no plate SHALL be drawn
+
+### Requirement: Longer heel behind a gun on a bevel
+
+Where the drawn gun is wider than the armor under it and corners of its back would stand in front of the armor, the seat MAY store how far to carry that back face, in its own outline, straight into the armor. The depth SHALL be measured once, offline, at each detail level, so that every corner ends inside the body. The heel is a support, not a part of the gun: it SHALL NOT change the gun's size or place, it belongs to the seat's section and disappears with it, and a moved seat keeps no depth from its old place.
+
+#### Scenario: A gun wider than the plate
+
+- **WHEN** a seat stores a heel depth and holds the stock gun it was measured with
+- **THEN** every corner of the back of what is drawn there SHALL lie inside the armor, and the heel SHALL NOT come out elsewhere on the body or reach past the gun's outline
 
 ### Requirement: Size rules keep the viewer boundary and approved pack files
 

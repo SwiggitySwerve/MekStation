@@ -51,9 +51,9 @@
         "/compendium/rules/[id]",
         "/compendium/units/[id]"
       ],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/compendium.spec.ts e2e/audit-capture.spec.ts --workers=1",
-      "proofTests": ["e2e/compendium.spec.ts", "e2e/audit-capture.spec.ts"],
-      "reason": "Catalog and rules detail routes need stable catalog-backed IDs or screenshot fixtures before the route can prove useful recovery state."
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/compendium.spec.ts --workers=1",
+      "proofTests": ["e2e/compendium.spec.ts"],
+      "reason": "Catalog and rules detail routes need stable catalog-backed IDs before the route can prove useful recovery state."
     },
     {
       "label": "campaign generated detail and subsystem routes",
@@ -76,7 +76,7 @@
         "/gameplay/campaigns/[id]/salvage",
         "/gameplay/campaigns/[id]/starmap"
       ],
-      "proofCommand": "npm.cmd run verify:qc:campaign-economy:browser && npm.cmd run qc:campaign-long:browser && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/playtest-campaign-smoke.spec.ts e2e/playtest-subsystem-contracts.spec.ts e2e/playtest-subsystem-hiring.spec.ts e2e/playtest-subsystem-loans.spec.ts --workers=1",
+      "proofCommand": "npm run verify:qc:campaign-economy:browser && npm run qc:campaign-long:browser && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/playtest-campaign-smoke.spec.ts e2e/playtest-subsystem-contracts.spec.ts e2e/playtest-subsystem-hiring.spec.ts e2e/playtest-subsystem-loans.spec.ts --workers=1",
       "proofTests": [
         "e2e/campaign-flow.spec.ts",
         "e2e/campaign-subroute-recovery.spec.ts",
@@ -106,7 +106,7 @@
         "/gameplay/encounters/[id]/select-force",
         "/gameplay/encounters/[id]/sim"
       ],
-      "proofCommand": "npm.cmd run verify:qc:encounter-combat-continuity && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/encounter-flow.spec.ts e2e/encounter.spec.ts --workers=1",
+      "proofCommand": "npm run verify:qc:encounter-combat-continuity && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/encounter-flow.spec.ts e2e/encounter.spec.ts --workers=1",
       "proofTests": [
         "e2e/encounter-flow.spec.ts",
         "e2e/encounter.spec.ts",
@@ -118,11 +118,7 @@
       "label": "force and pilot generated detail routes",
       "patterns": ["/gameplay/forces/[id]", "/gameplay/pilots/[id]"],
       "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/force.spec.ts e2e/replay-player.spec.ts --workers=1",
-      "proofTests": [
-        "e2e/force.spec.ts",
-        "e2e/replay-player.spec.ts",
-        "e2e/audit-capture.spec.ts"
-      ],
+      "proofTests": ["e2e/force.spec.ts", "e2e/replay-player.spec.ts"],
       "reason": "Force and pilot detail routes require a generated roster object to prove title, tabs, recovery state, and actions."
     },
     {
@@ -134,7 +130,7 @@
         "/gameplay/games/[id]/victory",
         "/gameplay/matches/[id]"
       ],
-      "proofCommand": "npm.cmd run verify:qc:replay-recovery && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/game.spec.ts e2e/quick-play.spec.ts e2e/encounter-combat-continuity.spec.ts --workers=1",
+      "proofCommand": "npm run verify:qc:replay-recovery && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/game.spec.ts e2e/quick-play.spec.ts e2e/encounter-combat-continuity.spec.ts --workers=1",
       "proofTests": [
         "e2e/active-session-recovery.spec.ts",
         "e2e/replay-player.spec.ts",
@@ -151,7 +147,7 @@
         "/multiplayer/lobby/[roomCode]",
         "/multiplayer/spectate/[matchId]"
       ],
-      "proofCommand": "npm.cmd run verify:qc:multiplayer:browser",
+      "proofCommand": "npm run verify:qc:multiplayer:browser",
       "proofTests": [
         "e2e/p2p-sync.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts",
@@ -163,8 +159,8 @@
     {
       "label": "custom unit generated detail route",
       "patterns": ["/units/[id]"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts e2e/audit-capture.spec.ts --workers=1",
-      "proofTests": ["e2e/customizer.spec.ts", "e2e/audit-capture.spec.ts"],
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts --workers=1",
+      "proofTests": ["e2e/customizer.spec.ts"],
       "reason": "Custom unit detail routes need a generated saved unit before page identity and action recovery are meaningful."
     },
     {

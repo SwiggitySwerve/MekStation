@@ -8,7 +8,6 @@ import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAsse
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { coverPlateSurface } from '@/components/gameplay/miniatureAssets/coverPlate';
@@ -22,6 +21,7 @@ import {
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { ChassisSource } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import type { IMeasuredMouth } from './measuredMouth';
 import type { GalleryTable } from './refine';
 import type { IStockShellFit } from './stockShellPairs';
 import type { IRemoval } from './types';
@@ -41,6 +41,8 @@ import { witnessedShell } from './stripShellGeometry';
 import { tableSized } from './tableSized';
 import { steppedBankMouths } from './tripodBanks';
 
+export type { IMeasuredMouth };
+
 interface IStockInput {
   readonly stockId: string;
   readonly asset: IMiniatureAsset;
@@ -51,12 +53,6 @@ interface IStockInput {
   readonly paired: readonly IRemoval[];
   readonly placements: readonly ICustomWeaponPlacement[];
   readonly tonnage: number;
-}
-
-export interface IMeasuredMouth {
-  readonly origin: FrameVec3;
-  readonly direction: FrameVec3;
-  readonly radius: number;
 }
 
 interface IStockPiece extends ICustomWeaponPlacement {

@@ -2,7 +2,7 @@
  * Refusals, collisions and older schemas in the Phase 5 browser rehearsal.
  * Generated copies only: fake-indexeddb factories and in-memory Storage.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5: block activation on loss or ambiguity)
+ * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5: block activation on loss or ambiguity)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { IDBFactory } from 'fake-indexeddb';

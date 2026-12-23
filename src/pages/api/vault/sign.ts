@@ -32,6 +32,7 @@ import {
   signMessage,
   getPublicIdentity,
 } from '@/services/vault/IdentityService';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Request Body Types
@@ -166,7 +167,7 @@ export default async function handler(
       suggestedFilename,
     });
   } catch (error) {
-    console.error('Failed to sign bundle:', error);
+    logger.error('Failed to sign bundle:', error);
     return res.status(500).json({
       error: error instanceof Error ? error.message : 'Failed to sign bundle',
     });

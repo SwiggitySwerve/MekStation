@@ -5,6 +5,7 @@ import { parseDocument } from 'yaml';
 
 import { reportingLimits } from './budget-config.mjs';
 import { decide } from './ci-changes.mjs';
+import { STATIC_CHECKS } from './static-checks.mjs';
 
 function parseWorkflowSource(text) {
   if (typeof text !== 'string')
@@ -156,7 +157,16 @@ export function inducedWorkflowCensus(root, paths) {
   };
 }
 
+// The aggregator reports as the required check except on a draft, whose partial
+// run gets a name branch protection does not know.
+export const AGGREGATOR = 'Lint and Test';
+export const AGGREGATOR_NAME = `\${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || '${AGGREGATOR}' }}`;
+/** The job-level form of detect-changes' `ready` output, for a root job. */
+export const READY_IF =
+  "github.event_name != 'pull_request' || !github.event.pull_request.draft";
+
 function expandedJobNames(id, job) {
+  if (job.name === AGGREGATOR_NAME) return [AGGREGATOR];
   return expandJob(id, job).map((entry) => {
     const name = (job.name ?? id).replace(
       /\$\{\{\s*matrix\.(\w+)\s*\}\}/g,
@@ -241,14 +251,15 @@ export function jobRetryOf(job) {
 }
 
 /**
- * A job-level `if:` is null or a conjunction of detect-changes gates; a
- * retry job's gates are those inside its retry condition (it counts as
+ * A job-level `if:` is null, `ready` spelled from the event, or a conjunction
+ * of detect-changes gates; a retry job's gates are those inside its retry condition (it counts as
  * running wherever they hold, the worst case).
  */
 export function jobGate(job) {
   if (job.if === undefined || job.if === 'always()') return null;
   if (typeof job.if !== 'string')
     throw new Error(`Unknown job condition: ${job.if}`);
+  if (job.if === READY_IF) return ['ready'];
   const condition = jobRetryOf(job) ? RETRY_IF.exec(job.if)[1] : job.if;
   return condition.split(' && ').map((term) => {
     const match = /^needs\.detect-changes\.outputs\.([\w-]+) == 'true'$/.exec(
@@ -291,30 +302,12 @@ export function expandJob(id, job) {
   return rows.map((values) => ({ id, matrix: values }));
 }
 
-// Jobs that do more work on non-pull-request events, with the limit those
-// events get. budgets.json holds the pull request limit for every job.
-const OTHER_EVENT_MINUTES = { 'unit-test-shards': 20 };
-const EVENT_TIMEOUT =
-  /^\$\{\{ github\.event_name == 'pull_request' && (\d+) \|\| (\d+) \}\}$/;
-
-/** The limit budgets.json owns: the pull request one, for a two-limit job. */
-function budgetedTimeout(id, job) {
-  const timeout = job['timeout-minutes'];
-  if (!Object.hasOwn(OTHER_EVENT_MINUTES, id)) return timeout;
-  const match = EVENT_TIMEOUT.exec(timeout);
-  if (Number(match?.[2]) !== OTHER_EVENT_MINUTES[id])
-    throw new Error(
-      `${id}: timeout must give other events ${OTHER_EVENT_MINUTES[id]} minutes`,
-    );
-  return Number(match[1]);
-}
-
 export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
   const jobs = workflow.jobs,
     aggregator = jobs['lint-and-test'];
   if (Object.values(jobs).some((job) => job['continue-on-error']))
     throw new Error('Job failure cannot be ignored by the aggregator');
-  if (aggregator?.name !== 'Lint and Test' || aggregator.if !== 'always()')
+  if (aggregator?.name !== AGGREGATOR_NAME || aggregator.if !== 'always()')
     throw new Error('Unconditional Lint and Test aggregator missing');
   const expected = Object.keys(jobs)
     .filter((id) => id !== 'lint-and-test')
@@ -324,17 +317,29 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     JSON.stringify([...aggregator.needs].sort()) !== JSON.stringify(expected)
   )
     throw new Error('Every job must be accounted for by Lint and Test');
-  const check = jobs['static-checks']?.steps?.find((s) =>
-    s.run?.includes('node scripts/ci/budget-check.mjs'),
+  // One step runs the whole list, and the list holds the budget gate and the
+  // tests of its red paths, ungated.
+  const statics = jobs['static-checks'];
+  const check = statics?.steps?.find((s) =>
+    s.run?.includes('scripts/ci/static-checks.mjs'),
   );
+  const ungated = (command) =>
+    STATIC_CHECKS.some(
+      ({ run, gates }) => !gates && run.length === 1 && run[0] === command,
+    );
   if (
-    check?.run?.trim() !==
-      'node --test scripts/ci/*.test.mjs\nnode scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"' ||
-    check.if !== '${{ !cancelled() }}' ||
+    check?.run !== 'node scripts/ci/static-checks.mjs' ||
+    check.if !== undefined ||
     check['continue-on-error'] ||
-    jobs['static-checks']['continue-on-error'] ||
+    statics['continue-on-error'] ||
+    statics.if !== undefined ||
+    check.env?.CI_GATES !== '${{ toJSON(steps.changes.outputs) }}' ||
     check.env?.PR_LABELS_JSON !==
-      '${{ toJSON(github.event.pull_request.labels.*.name) }}'
+      '${{ toJSON(github.event.pull_request.labels.*.name) }}' ||
+    !ungated('node --test scripts/ci/*.test.mjs') ||
+    !ungated(
+      'node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"',
+    )
   )
     throw new Error('Deterministic budget gate disabled or bypassed');
   // The installer census runs where the full installer is built: pull
@@ -380,24 +385,13 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     step['continue-on-error'] ||
     aggregator['continue-on-error'] ||
     step.env?.NEEDS_JSON !== '${{ toJSON(needs) }}' ||
+    step.env?.CHECK_NAME !== AGGREGATOR_NAME ||
     JSON.stringify(JSON.parse(step.env?.GATES_JSON ?? 'null')) !==
       JSON.stringify(gates) ||
     JSON.stringify(JSON.parse(step.env?.RETRIES_JSON ?? '{}')) !==
       JSON.stringify(retries)
   )
     throw new Error('Aggregator command or gate inputs bypassed');
-  const approval = aggregator.steps?.find(
-    (s) =>
-      s.name === 'Enforce budget-raise approval with read-only live inputs',
-  );
-  if (
-    approval?.uses !== 'actions/github-script@v8' ||
-    approval.if !== "github.event_name == 'pull_request'" ||
-    approval['continue-on-error'] ||
-    !approval.with?.script.includes('checkBudgetPolicy') ||
-    !approval.with.script.includes('if (!result.allowed) throw')
-  )
-    throw new Error('Budget approval gate disabled or bypassed');
   const expanded = Object.entries(jobs).flatMap(([id, job]) =>
     expandJob(id, job),
   );
@@ -406,6 +400,8 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     gates['pr-desktop'] = gates.desktop;
     // Profiles count a ready PR's run: drafts hold jobs, never add them.
     gates.ready = true;
+    // A pull request runs no test suites during the repository split.
+    gates.tests = false;
     const census = expanded.map((entry) => {
       const gate = jobGate(jobs[entry.id]);
       for (const name of gate ?? [])
@@ -435,7 +431,7 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     };
   });
   const timeouts = Object.fromEntries(
-    Object.entries(jobs).map(([id, job]) => [id, budgetedTimeout(id, job)]),
+    Object.entries(jobs).map(([id, job]) => [id, job['timeout-minutes']]),
   );
   if (
     Object.keys(timeouts).sort().join('|') !==

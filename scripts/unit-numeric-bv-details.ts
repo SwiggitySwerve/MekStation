@@ -1,13 +1,13 @@
 /**
  * Comparable BV detail term auditing and local-only comparable detail detection.
  * Reuses public foldWeaponTerms and compareTerms from scripts/unit-bv-parity.ts
- * and aligns namespaces to scripts/megameklab-conversion/java_bv_terms.py:38-117.
+ * and aligns namespaces to scripts/java-reference/bv-terms.ts.
  */
 import {
   calculationStage,
   type CalculationUnit,
   type ICalculationStage,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import { compareTerms, foldWeaponTerms, type IFigure } from './unit-bv-parity';
 import {
   STAGE_KEYS,
@@ -17,7 +17,7 @@ import {
 
 export type LocalOnlyTermKind = 'comparable-detail' | 'local-metadata';
 
-/** Java trace detail namespaces emitted by java_bv_terms.py:38-117. */
+/** Java trace detail namespaces emitted by scripts/java-reference/bv-terms.ts. */
 const COMPARABLE_DETAIL_PREFIXES: readonly string[] = [
   'weapon.',
   'ammo.',
@@ -28,7 +28,7 @@ const COMPARABLE_DETAIL_PREFIXES: readonly string[] = [
   'infantry.',
 ];
 
-/** Flat infantry detail keys emitted by java_bv_terms.py:74,86. */
+/** Flat infantry detail keys emitted by scripts/java-reference/bv-terms.ts. */
 const COMPARABLE_FLAT_DETAIL_KEYS: ReadonlySet<string> = new Set([
   'fieldGunWeaponBV',
   'primaryBV',
@@ -72,7 +72,7 @@ function detailUnit(key: string): CalculationUnit {
 }
 
 /**
- * Accumulator scale for detail keys recovered by subtraction in java_bv_terms.py:
+ * Accumulator scale for detail keys recovered by subtraction in scripts/java-reference/bv-terms.ts:
  * - ammo.arc.*: offensiveValue - old during LargeAeroBVCalculator.processAmmo (:60-62)
  * - section.* / trooper.N.section.*: offensiveValue - old (:107-108)
  * - infantry.weaponRemainderBV: weaponBV - primary - secondary - guns - anti (:88)
@@ -128,7 +128,7 @@ export function auditDetailTerms(options: {
       calculationStage({
         id: `bv.detail.${comparison.term}`,
         unit: detailUnit(comparison.term),
-        rule: `Compare folded BV detail term ${comparison.term} (java_bv_terms.py:38-117; unit-bv-parity.ts:159-199)`,
+        rule: `Compare folded BV detail term ${comparison.term} (scripts/java-reference/bv-terms.ts; unit-bv-parity.ts:159-199)`,
         policy,
         expected: comparison.java,
         actual: comparison.ours,
@@ -153,7 +153,7 @@ export function auditDetailTerms(options: {
         calculationStage({
           id: `bv.unexpectedDetail.${key}`,
           unit: detailUnit(key),
-          rule: `Unexpected local-only comparable BV detail ${key} absent from Java reference (java_bv_terms.py:38-117; unit-bv-parity.ts:159-177)`,
+          rule: `Unexpected local-only comparable BV detail ${key} absent from Java reference (scripts/java-reference/bv-terms.ts; unit-bv-parity.ts:159-177)`,
           policy: isIntegerDetailKey(key) ? 'integer' : 'binary64',
           expected: null,
           actual: foldedOurs[key],

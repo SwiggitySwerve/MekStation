@@ -49,6 +49,7 @@ import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaig
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
@@ -186,7 +187,7 @@ describe('T6 compute-first against the real co-op host', () => {
 
       // The day: one processor that counts its runs.
       const trail: string[] = [];
-      registerBuiltinProcessors();
+      registerBuiltinProcessors(campaignDayStores);
       const pipeline = getDayPipeline();
       pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
       pipeline.register({

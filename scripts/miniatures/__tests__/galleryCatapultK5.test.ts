@@ -6,6 +6,7 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -14,6 +15,7 @@ import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints'
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
@@ -21,17 +23,16 @@ import { barrelFaces, firstHit } from '../gallery/barrelAxis';
 import { prepareCatapultK5 } from '../gallery/catapultK5';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 import {
   expectDrumOnly,
   HIP_DRUMS,
+  expectSizedGuns,
   expectTorsoShells,
+  seatCorners,
   expectWholeHipTops,
   vertices,
 } from './catapult.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
-const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -39,6 +40,9 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'catapult-cplt-k5';
 const asset = stockModel(id)!;
+/** The mech's tonnage sets every gun's size. */
+const { tonnage: TONNAGE } = checkedGalleryUnit(id, C.BIPED);
+const SIZING = { tonnage: TONNAGE };
 
 it('requires the exact K5 source and stock design at both detail levels', async () => {
   await expect(prepareCatapultK5(asset, 'different-design')).rejects.toThrow(
@@ -83,7 +87,7 @@ describeWithModels('K5 artist carrier', () => {
         ['left-chin', 'mount:Center Torso:medium-pulse-laser:0'],
         ['right-chin', 'mount:Center Torso:medium-pulse-laser:1'],
       ]);
-      expectTorsoShells(result.levels[level], [18, 19, 30, 31]);
+      expectTorsoShells(result.levels[level], level, [18, 19, 30, 31], TONNAGE);
       for (const { seat } of pieces.filter((p) => p.style === 'pulse.s2')) {
         expect(seat.section).toBe(S.CENTER_TORSO);
         expect(seat.anchor.rest.forward[2]).toBeCloseTo(-0.08641, 4);
@@ -107,17 +111,38 @@ describeWithModels('K5 artist carrier', () => {
         expect(seat.anchor.rest.forward[2]).toBeCloseTo(0.00066, 4);
         const { mouths } = hardware(seat, [style], level, SIZING);
         expect(mouths).toHaveLength(30);
+        // The insert is scaled about its seat until its tubes are the
+        // table size, so its face, cells and depth all scale alike.
+        const radius = gunFactors(style, SIZING).mouth! / 2;
+        const insert = stripMesh(
+          pieces.find((p) => p.seat === seat)!.surfaces,
+          G.Upper,
+        );
+        const print = stripMesh(result.levels[level].original, G.Upper);
+        const wide = (mesh: typeof print, shell: number) => {
+          const x = seatCorners(mesh, mesh.shells[shell], seat).map(
+            (p) => p[0],
+          );
+          return Math.max(...x) - Math.min(...x);
+        };
+        expect(insert.shells).toHaveLength(1);
+        const scale =
+          wide(insert, 0) / wide(print, seat.id === 'left-pod' ? 30 : 31);
         const local = invertFrame(seat.anchor.rest);
         const cells = mouths!.map((m) => {
           const [x, y, z] = applyFrame(local, m.origin);
-          expect(y).toBeCloseTo(fit.front, 5);
-          expect(m.direction).toEqual(seat.anchor.rest.forward);
+          expect(y).toBeCloseTo(fit.front * scale, 5);
+          m.direction.forEach((v, i) =>
+            expect(v).toBeCloseTo(seat.anchor.rest.forward[i], 9),
+          );
           return [
-            Math.floor((x / fit.width + 0.5) * 5),
-            Math.floor((z / fit.height + 0.5) * 6),
+            Math.floor((x / (fit.width * scale) + 0.5) * 5),
+            Math.floor((z / (fit.height * scale) + 0.5) * 6),
           ].join('/');
         });
         expect(new Set(cells).size).toBe(30);
+        const mean = mouths!.reduce((sum, m) => sum + m.radius, 0) / 30;
+        expect(mean).toBeCloseTo(radius, 3);
       }
     },
   );
@@ -202,7 +227,9 @@ describeWithModels('K5 artist carrier', () => {
     'keeps the hip tops whole when a side torso or an arm is lost on %s',
     // The second left top stands on the thigh casting, so it goes with it.
     (level) =>
-      expectWholeHipTops(result.levels[level], 3, { [S.LEFT_THIGH]: 1 }),
+      expectWholeHipTops(result.levels[level], level, TONNAGE, 3, {
+        [S.LEFT_THIGH]: 1,
+      }),
     240000,
   );
 
@@ -222,13 +249,20 @@ describeWithModels('K5 artist carrier', () => {
       const { original, assemble } = result.levels[level];
       const print = stripMesh(original, G.Upper),
         lost = assemble([S.HEAD]);
+      const lenses = expectSizedGuns(
+        result.levels[level],
+        level,
+        [18, 19, 30, 31],
+        TONNAGE,
+      );
       expect(lost.placements).toHaveLength(4);
       const remaining = vertices(stripMesh(lost.surfaces, G.Upper));
       for (const n of [1, 2, 18, 19])
         expect(
-          [...vertices(print, print.shells[n].triangles)].filter(
-            (v) => !remaining.has(v),
-          ),
+          [
+            ...(lenses.get(n)?.points ??
+              vertices(print, print.shells[n].triangles)),
+          ].filter((v) => !remaining.has(v)),
         ).toHaveLength(0);
     },
   );
@@ -238,6 +272,12 @@ describeWithModels('K5 artist carrier', () => {
     (level) => {
       const { original, assemble } = result.levels[level];
       const print = stripMesh(original, G.Upper);
+      const guns = expectSizedGuns(
+        result.levels[level],
+        level,
+        [18, 19, 30, 31],
+        TONNAGE,
+      );
       const left = [9, 10, 11, 28, 30],
         right = [12, 13, 14, 29, 31];
       for (const [arm, torso, removed, kept] of [
@@ -250,7 +290,10 @@ describeWithModels('K5 artist carrier', () => {
           expect(lost.placements.some((p) => p.section === arm)).toBe(false);
           const remaining = vertices(stripMesh(lost.surfaces, G.Upper));
           for (const n of [...removed, ...kept, 1, 2, 18, 19]) {
-            const points = vertices(print, print.shells[n].triangles);
+            // A gun shell stands there at its table size.
+            const points = new Set(
+              guns.get(n)?.points ?? vertices(print, print.shells[n].triangles),
+            );
             expect([...points].filter((v) => remaining.has(v))).toHaveLength(
               removed.includes(n) ? 0 : points.size,
             );

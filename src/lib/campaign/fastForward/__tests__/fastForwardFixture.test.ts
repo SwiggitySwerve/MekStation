@@ -16,6 +16,7 @@ import {
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
@@ -78,7 +79,7 @@ describe('buildFastForwardFixture', () => {
 
     for (const rngSeed of candidateSeeds) {
       resetWorld();
-      registerBuiltinProcessors();
+      registerBuiltinProcessors(campaignDayStores);
 
       const fixture = buildFastForwardFixture({
         useRoleBasedSalaries: false,
@@ -100,7 +101,7 @@ describe('buildFastForwardFixture', () => {
   });
 
   it('resolves every combat team force so bridged encounters are Ready, not Draft', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
 
     for (const forceId of fixture.combatTeamForceIds) {
@@ -167,7 +168,7 @@ describe('buildFastForwardFixture', () => {
   );
 
   it('expires outside the one-day fight deferral window and before the next Monday', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
     const contract = fixture.campaign.missions.get(fixture.contractId);
     expect(contract?.endDate).toBeDefined();

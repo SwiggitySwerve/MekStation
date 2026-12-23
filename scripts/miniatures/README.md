@@ -97,7 +97,7 @@ An artist tool needs its own support and damage chain. A hand-held sword leaves 
 
 A weapon has one size per weight class of the mech: light (and ultralight), medium, heavy, assault, and one step larger above assault. The numbers are in [weaponSizes.json](../../src/components/gameplay/miniatureAssets/weaponSizes.json), and [weaponSize.ts](../../src/components/gameplay/miniatureAssets/weaponSize.ts) is the only reader. The printed barrel, the room and the number of guns never change a size. One exception sets a length: a gun alone on a seat with a measured barrel, or a recorded muzzle, keeps the artist's length. A connection point holds one gun, except a reviewed pair that fits both at full size. The [requirements](../../openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md) state the rules in full.
 
-To change the numbers, edit the reviewed size table and remake the committed data. `--check` compares the two without writing.
+The reviewed source table is not in the repository; `weaponSizes.json` is the committed result. With a source table at hand, the first command below remakes that file from it and `--check` compares the two without writing.
 
 ```sh
 node --import tsx scripts/miniatures/weaponSizes.ts --from <table.json>

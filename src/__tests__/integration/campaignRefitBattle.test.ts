@@ -1,0 +1,404 @@
+/**
+ * A finished refit is the design the unit fights with, before and after the
+ * campaign is saved. Uses the refit action, the day step, the campaign's own
+ * database and the battle builder.
+ */
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IForce } from '@/types/force';
+import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
+
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import {
+  getUnitRepository,
+  resetUnitRepository,
+} from '@/services/units/UnitRepository';
+import {
+  getVersionRepository,
+  resetVersionRepository,
+} from '@/services/units/VersionRepository';
+import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
+import { commitRefitOrder } from '@/stores/campaign/campaignRefitActions';
+import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
+import {
+  COMBAT_OUTCOME_VERSION,
+  CombatEndReason,
+  PilotFinalStatus,
+  UnitFinalStatus,
+} from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import atlas from '../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+
+const UNIT = 'roster-atlas';
+const atlasUnit: IRosterUnitProjection = {
+  unitId: UNIT,
+  unitRef: atlas.id,
+  unitSource: 'canonical',
+  unitName: 'Atlas AS7-D',
+  chassisVariant: 'AS7-D',
+  readiness: 'Ready',
+};
+const current: MechBuildConfig = {
+  ...DEFAULT_UNIT_CONFIGURATION,
+  tonnage: 100,
+  engineRating: 300,
+  totalArmorPoints: 304,
+};
+const target: MechBuildConfig = { ...current, totalArmorPoints: 300 };
+
+const live = () => campaignStore().getState().campaign!;
+const roster = () => useCampaignRosterStore.getState();
+
+/** Save the campaign the way the server stores it. */
+function save(baseVersion: number): void {
+  const { campaignId, units, pilots, missions, activeMissionId, missionCount } =
+    roster();
+  const result = saveCampaign(
+    buildSerializedCampaign(live(), 'device', baseVersion, {
+      campaignId: campaignId!,
+      units,
+      pilots: pilots.map(serializeRosterEntry),
+      missions,
+      activeMissionId,
+      missionCount,
+    }),
+    baseVersion,
+  );
+  expect(result.kind).toBe('ok');
+}
+
+/** The refit's design: the Atlas with 30 armor on the left arm. */
+function saveRefitDesign() {
+  const saved = getUnitRepository().create({
+    chassis: 'Atlas',
+    variant: 'AS7-D Refit',
+    data: {
+      ...atlas,
+      id: 'editor-tab',
+      armor: {
+        ...atlas.armor,
+        allocation: { ...atlas.armor.allocation, LEFT_ARM: 30 },
+      },
+    },
+  });
+  if (!saved.success || !saved.data?.version)
+    throw new Error('library save failed');
+  return {
+    unitRef: saved.data.id,
+    sourceVersion: saved.data.version,
+    chassis: 'Atlas',
+    variant: 'AS7-D Refit',
+  };
+}
+
+const orderRefit = (design = saveRefitDesign()) =>
+  commitRefitOrder({
+    unitId: UNIT,
+    currentConfiguration: current,
+    targetConfiguration: target,
+    saveDesign: async () => design,
+  });
+
+/** Advance days until the refit leaves the queue. */
+async function workRefit(): Promise<void> {
+  for (let day = 0; day < 400; day += 1) {
+    if (live().refitOrders?.[0]?.status !== 'in-progress') return;
+    if (!(await campaignStore().getState().advanceDay())) return;
+  }
+  throw new Error('the refit never finished');
+}
+
+/** Armor the unit brings to a battle launched now. */
+async function armorInBattle(): Promise<Record<string, number>> {
+  const [unit] = roster().units;
+  const { playerAdapted } = await buildPreparedBattleData({
+    playerForce: {
+      assignments: [
+        { unitId: unit.unitRef, pilotId: null, rosterUnitId: unit.unitId },
+      ],
+    } as unknown as IForce,
+    opponentForce: undefined,
+    pilots: [],
+    campaignRoster: roster().units,
+    readCampaignDesign: async (bound) => readAssignedDesign(live().id, bound),
+  });
+  return playerAdapted[0].armor as Record<string, number>;
+}
+
+beforeEach(() => {
+  resetSQLiteService();
+  getSQLiteService({ path: ':memory:' }).initialize();
+  jest
+    .spyOn(customUnitApiService, 'getVersion')
+    .mockImplementation(async (id, version) => {
+      const saved = getVersionRepository().getVersion(id, version);
+      return saved
+        ? {
+            version: saved.version,
+            savedAt: saved.savedAt,
+            notes: null,
+            revertSource: null,
+            data: { ...JSON.parse(saved.data), id },
+          }
+        : null;
+    });
+  resetCampaignStore();
+  roster().reset();
+  useCampaignPersistenceStore.getState().reset();
+  campaignStore().getState().createCampaign('Refit', 'mercenary');
+  // The forces store is what every save rebuilds the campaign's forces from.
+  const forces = campaignStore().getState().getForcesStore()!;
+  forces.getState().updateForce(live().rootForceId, { unitIds: [UNIT] });
+  campaignStore()
+    .getState()
+    .updateCampaign({ forces: new Map(forces.getState().forces) });
+  roster().initRoster(live().id);
+  roster().addUnit(atlasUnit);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  useCampaignPersistenceStore.getState().reset();
+  resetCampaignStore();
+  resetUnitRepository();
+  resetVersionRepository();
+  resetSQLiteService();
+});
+
+it('sends the refitted unit into the next battle', async () => {
+  save(0);
+  expect((await armorInBattle()).left_arm).toBe(34);
+  expect(await orderRefit()).toMatchObject({
+    applied: true,
+    order: { status: 'in-progress' },
+  });
+  save(1);
+  expect((await armorInBattle()).left_arm).toBe(34);
+
+  await workRefit();
+  save(2);
+  expect((await armorInBattle()).left_arm).toBe(30);
+  expect(roster().units[0]).toMatchObject({
+    unitId: UNIT,
+    unitName: 'Atlas AS7-D Refit',
+  });
+  save(3);
+});
+
+it('finishes with the ordered design after the library loses it', async () => {
+  save(0);
+  const design = saveRefitDesign();
+  expect(await orderRefit(design)).toMatchObject({ applied: true });
+  save(1);
+  expect(getUnitRepository().delete(design.unitRef).success).toBe(true);
+  await workRefit();
+  save(2);
+  expect((await armorInBattle()).left_arm).toBe(30);
+});
+
+it('refits a unit from a save older than stored designs', async () => {
+  save(0);
+  for (const table of ['construction', 'assignment'])
+    getSQLiteService()
+      .getDatabase()
+      .prepare(`DELETE FROM campaign_unit_${table}`)
+      .run();
+  expect(await orderRefit()).toMatchObject({ applied: true });
+  save(1);
+  await workRefit();
+  save(2);
+  expect((await armorInBattle()).left_arm).toBe(30);
+});
+
+it('keeps the damage that was there before the refit', async () => {
+  const before = { left_arm: 34, right_arm: 34 };
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      unitMaxStates: {
+        [UNIT]: {
+          unitId: UNIT,
+          maxArmorPerLocation: before,
+          maxStructurePerLocation: { left_arm: 17 },
+          maxAmmoPerBin: {},
+        },
+      },
+      unitCombatStates: {
+        [UNIT]: {
+          ...createInitialCombatState({
+            unitId: UNIT,
+            armorPerLocation: { left_arm: 24, right_arm: 34 },
+            structurePerLocation: { left_arm: 15 },
+          }),
+        },
+      },
+    });
+  await orderRefit();
+  await workRefit();
+  const max = live().unitMaxStates![UNIT];
+  const state = live().unitCombatStates[UNIT];
+  expect(max.maxArmorPerLocation.left_arm).toBe(30);
+  expect(state.currentArmorPerLocation.left_arm).toBe(20);
+  expect(state.currentArmorPerLocation.right_arm).toBe(34);
+  expect(state.currentStructurePerLocation.left_arm).toBe(15);
+});
+
+it('takes the refit back when the day is not saved', async () => {
+  await orderRefit();
+  // Only the day that finishes the refit is refused.
+  const { getState, setState } = campaignStore();
+  const { saveCampaign: accept } = getState();
+  setState({
+    saveCampaign: () =>
+      live().refitOrders?.[0].status === 'completed'
+        ? { committed: false, reason: 'Offline.' }
+        : accept(),
+  });
+  await workRefit();
+  expect(live().refitOrders?.[0].status).toBe('in-progress');
+  expect(roster().units).toEqual([atlasUnit]);
+
+  setState({ saveCampaign: accept });
+  await workRefit();
+  expect(roster().units[0].unitSource).toBe('custom');
+});
+
+it('closes an old order that never recorded a design, leaving the unit alone', async () => {
+  save(0);
+  await orderRefit();
+  const { targetDesign: _dropped, ...old } = live().refitOrders![0];
+  campaignStore()
+    .getState()
+    .updateCampaign({ refitOrders: [old] });
+  save(1);
+  const day = refitProcessor.process(live(), live().currentDate);
+  expect(day.campaign.refitOrders?.[0].status).toBe('cancelled');
+  expect(day.events).toEqual([
+    expect.objectContaining({
+      severity: 'warning',
+      description: expect.stringContaining('Order it again'),
+    }),
+  ]);
+  campaignStore().getState().updateCampaign(day.campaign);
+  save(2);
+  expect((await armorInBattle()).left_arm).toBe(34);
+});
+
+/** One battle's result for the unit, as the finished battle reports it. */
+function battleDamage(matchId: string): IAppliedCombatOutcome {
+  const limits = live().unitMaxStates![UNIT];
+  const sessionId = `player-1-${roster().units[0].unitRef}`;
+  return {
+    version: COMBAT_OUTCOME_VERSION,
+    matchId,
+    contractId: null,
+    scenarioId: null,
+    endReason: CombatEndReason.Destruction,
+    report: {
+      version: 1,
+      matchId,
+      winner: GameSide.Player,
+      reason: 'destruction',
+      turnCount: 5,
+      units: [],
+      mvpUnitId: null,
+      log: [],
+    },
+    unitManifest: { [sessionId]: { rosterUnitId: UNIT } },
+    unitDeltas: [
+      {
+        unitId: sessionId,
+        side: GameSide.Player,
+        destroyed: false,
+        finalStatus: UnitFinalStatus.Damaged,
+        armorRemaining: { ...limits.maxArmorPerLocation, left_arm: 24 },
+        internalsRemaining: { ...limits.maxStructurePerLocation },
+        destroyedLocations: [],
+        destroyedComponents: ['Medium Laser'],
+        heatEnd: 0,
+        ammoRemaining: { ...limits.maxAmmoPerBin },
+        pilotState: {
+          conscious: true,
+          wounds: 0,
+          killed: false,
+          finalStatus: PilotFinalStatus.Active,
+        },
+      },
+    ],
+    capturedAt: live().currentDate.toISOString(),
+  };
+}
+
+it('carries a unit from battle damage through repair and refit to the next battle', async () => {
+  const { getState } = campaignStore();
+  getState().updateCampaign({
+    options: { ...live().options, useAcquisitionSystem: true },
+  });
+  jest
+    .spyOn(getCanonicalUnitService(), 'getById')
+    .mockResolvedValue(atlas as never);
+  await ensureCampaignUnitMaxStates();
+  expect(live().unitMaxStates?.[UNIT].maxArmorPerLocation.left_arm).toBe(34);
+  save(0);
+
+  const openTickets = () =>
+    (live().repairQueue ?? []).filter(isActiveRepairTicket);
+  getState().enqueueOutcome(battleDamage('match-1'));
+  await getState().advanceDay();
+  expect(openTickets().map((ticket) => ticket.kind)).toEqual([
+    'armor',
+    'component',
+  ]);
+
+  // Order exactly what the acquisitions page lists.
+  for (const need of partsNeeded(
+    live().repairQueue,
+    live().partsInventory,
+    live().shoppingList,
+  ))
+    addAcquisitionRequest({ ...need, availability: AvailabilityRating.A });
+  for (let day = 0; day < 200 && openTickets().length > 0; day += 1)
+    await getState().advanceDay();
+  expect(openTickets()).toEqual([]);
+  expect(live().unitCombatStates[UNIT]).toMatchObject({
+    destroyedComponents: [],
+    currentArmorPerLocation: { left_arm: 34 },
+  });
+  save(1);
+  expect((await armorInBattle()).left_arm).toBe(34);
+
+  expect((await orderRefit()).reason).toBeUndefined();
+  await workRefit();
+  save(2);
+  expect((await armorInBattle()).left_arm).toBe(30);
+
+  // The refitted unit is damaged and repaired against its new design.
+  getState().enqueueOutcome(battleDamage('match-2'));
+  await getState().advanceDay();
+  expect(
+    openTickets().find((ticket) => ticket.kind === 'armor')?.pointsToRestore,
+  ).toBe(6);
+});

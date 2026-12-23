@@ -3,6 +3,8 @@ import { Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
@@ -22,6 +24,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { galleryBounds, stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -40,7 +43,6 @@ const cases = [
     heel: [-4.51, 22.74, 35],
     tip: [-3.59, 25.22, 35.35],
     direction: [0.345, 0.929, 0.133],
-    diameter: 2.04,
     extent: 25.33,
     reach: 2.665,
   },
@@ -56,7 +58,6 @@ const cases = [
     heel: [14.19, 9.064, 38.657],
     tip: [14.19, 10.86, 38.657],
     direction: [0, 1, 0],
-    diameter: 1.86,
     extent: 10.86,
     reach: 1.796,
   },
@@ -191,8 +192,8 @@ for (const sample of cases) {
       if (!sample.identified)
         expect(record.review).toContain('strip-unlabeled:' + sample.print);
       expect(record.variants).toHaveLength(sample.variants);
-      expect(record.variants.filter((v) => !v.clear)).toEqual([]);
-      for (const level of ['studio', 'board'] as const) {
+      await expectListedGaps(record);
+      for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const result = record.levels[level];
         const roots = result.removals.filter((r) => r.location === sample.arm);
         expect(roots).toHaveLength(1);
@@ -203,7 +204,15 @@ for (const sample of cases) {
         ).toHaveLength(1);
         expect(result.sectionIssues).toEqual([]);
         expect(result.registrationIssues).toEqual([]);
-        expect(result.customIssues).toEqual([]);
+        // The racks a raised arm covers on the Cossack's shoulder are named
+        // one by one in galleryRaisedArmClearance.test.ts.
+        const raised = 'raised-arm-clearance:lt-front@';
+        expect(
+          result.customIssues.filter(
+            (issue) =>
+              sample.ref !== 'cossack-c-sk1' || !issue.startsWith(raised),
+          ),
+        ).toEqual([]);
         expect(result.probeIssues).toEqual([]);
         const seats = result.table.hardpoints.filter(
           (s) => s.location === sample.arm,
@@ -218,8 +227,16 @@ for (const sample of cases) {
         expect(match?.source).toBe('Measured barrel');
         expect(match?.issue).toBeUndefined();
         expect(match?.depth).toBeCloseTo(sample.reach, 1);
-        expect(match?.width).toBeCloseTo(sample.diameter, 1);
-        expect(match?.height).toBeCloseTo(sample.diameter, 1);
+        // Thickness comes from the table, length from the artist's barrel.
+        const stock = result.stockPlacements.find(
+          (p) => p.hardpointId === seat.id,
+        );
+        expect(stock?.style).toBe('laser.s2');
+        const box = gunExtents('laser.s2', level, {
+          tonnage: job.body.tonnage,
+        });
+        expect(match?.width).toBeCloseTo(box.width, 1);
+        expect(match?.height).toBeCloseTo(box.height, 1);
         const rest = seat.anchor.rest;
         const nose = applyFrame(rest, [0, seat.barrelFit!.front, 0]);
         for (let i = 0; i < 3; i++) {

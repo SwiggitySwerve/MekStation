@@ -1,6 +1,6 @@
-# Smoke matrix configs — Phase 1 of the Waves 1-5 playtest
+# Smoke matrix configs
 
-These are the swarm configs driven by Phase 1 of the playtest (see [playtest/baseline.md](../../../playtest/baseline.md)). Each config exercises one representative cell in the axes the runner actually supports:
+Each config exercises one representative cell in the axes the runner actually supports:
 
 | Axis       | Values                                                              |
 | ---------- | ------------------------------------------------------------------- |
@@ -9,7 +9,7 @@ These are the swarm configs driven by Phase 1 of the playtest (see [playtest/bas
 | pilotSkill | regular, elite                                                      |
 | mapRadius  | 8, 12, 20                                                           |
 
-Biome and AI-tier are **not** in the matrix — `terrainBiome` only supports `"none"` today (other values warn-and-fall-back per swarmConfigSchema.ts), and `aiVariant` is the legacy 4-name enum, not the Wave-2 AITierRegistry. Both are logged as gaps for a future Phase-7-style wave.
+Biome and AI-tier are **not** in the matrix — `terrainBiome` is only recorded with the run and does not change the simulated map, and `aiVariant` is the legacy 4-name enum, not the Wave-2 AITierRegistry. Both are logged as gaps for a future Phase-7-style wave.
 
 ## Running the whole matrix
 
@@ -27,9 +27,9 @@ done
 Or via the driver script:
 
 ```bash
-node scripts/swarm-configs/smoke/run-matrix.js
+node scripts/swarm-configs/smoke/run-matrix.mjs
 ```
 
 ## Triage
 
-After running, sweep the JSONL outputs through `src/simulation/invariants/checkers.ts` + `src/simulation/detectors/`. Cross-reference findings against `src/simulation/known-limitations.md` and `playtest/baseline.md`. Anything not already covered goes to `playtest/ISSUES.md` as a Phase-1 defect.
+After running, sweep the JSONL outputs through `packages/engine/src/simulation/invariants/checkers.ts` + `packages/engine/src/simulation/detectors/`. Cross-reference findings against `packages/engine/src/simulation/known-limitations.md`.

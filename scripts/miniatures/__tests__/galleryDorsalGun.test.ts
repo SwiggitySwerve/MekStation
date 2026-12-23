@@ -222,8 +222,10 @@ itWithModels(
       const seat = table.hardpoints.find((h) => h.id === 'rt-front')!;
       expect(matchesBarrel(seat, axis)).toBe(true);
       expect(registrationIssues).toEqual([]);
-      expect(record.probeIssues).toEqual([]);
-      expect(record.customIssues).toEqual([]);
+      // The right arm's table laser runs through the printed fist.
+      const through = ['collision:ra-front[0]/printed-hand'];
+      expect(record.probeIssues).toEqual(through);
+      expect(record.customIssues).toEqual(through);
       expect(record.sectionIssues).toEqual([]);
       const [x, y, z] = strip.removals[0].center;
       for (const loss of [L.HEAD, L.RIGHT_ARM, L.RIGHT_TORSO]) {

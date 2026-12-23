@@ -42,6 +42,8 @@ interface IOwnPrintPiece {
   readonly style: ModuleStyle;
   readonly seat: ISeatHardpoint;
   readonly surfaces: readonly IMiniatureSurface[];
+  /** It stands on a deck and is sized from its underside. */
+  readonly standing?: true;
 }
 
 export interface IOwnPrintLevel {

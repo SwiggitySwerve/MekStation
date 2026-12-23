@@ -25,6 +25,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { boreBasis, type ICatapultCandidate } from '../gallery/catapultCarrier';
 import { prepareCatapultK2 } from '../gallery/catapultK2';
@@ -32,6 +33,7 @@ import { detailComparison } from '../gallery/registration';
 import { candidateLibrary, stockPieceHardware } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 import {
   expectDrumOnly,
   HIP_DRUMS,
@@ -39,10 +41,6 @@ import {
   expectWholeHipTops,
   vertices,
 } from './catapult.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
-const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -56,6 +54,9 @@ jest.mock('../gallery/stockPieces', () => {
 
 const id = 'catapult-cplt-k2';
 const asset = stockModel(id)!;
+/** The mech's tonnage sets every gun's size. */
+const { tonnage: TONNAGE } = checkedGalleryUnit(id, C.BIPED);
+const SIZING = { tonnage: TONNAGE };
 const seat: ISeatHardpoint = {
   id: 'left-pod',
   group: G.Upper,
@@ -223,7 +224,12 @@ describeWithModels('K2 artist carrier', () => {
       // Six PPC shells and four torso tubes detach. The four overlapping
       // collar shells remain with the torso and must leave with their side.
       const detached = [14, 15, 16, 17, 26, 27, 28, 29, 30, 31];
-      expectTorsoShells(result.levels[level], detached);
+      const sized = expectTorsoShells(
+        result.levels[level],
+        level,
+        detached,
+        TONNAGE,
+      );
       // Bounded clipping can subdivide a retained face. Check every original
       // collar vertex survives the cockpit cut, even on re-triangulated faces.
       const headless = vertices(
@@ -258,8 +264,14 @@ describeWithModels('K2 artist carrier', () => {
           stock.placements.find((p) => p.hardpointId === seat.id)?.style,
         ).toBe('ppc.s2');
         const originalShell = (n: number) => shellWitness(print.shells[n]);
+        // A gun stands in the assembled print at its table size.
+        const gunShell = (n: number) => sized.get(n)!.witness;
+        const whole = stripMesh(stock.surfaces, G.Upper);
         expect(witnessedShell(bare, originalShell(housing))).toBeDefined();
         expect(witnessedShell(bare, originalShell(ppc))).toBeUndefined();
+        expect(witnessedShell(bare, gunShell(ppc))).toBeUndefined();
+        expect(witnessedShell(whole, gunShell(ppc))).toBeDefined();
+        expect(witnessedShell(whole, gunShell(opposite))).toBeDefined();
         for (const [section, remaining] of [
           [arm, 5],
           [torso, 3],
@@ -271,11 +283,9 @@ describeWithModels('K2 artist carrier', () => {
           expect(
             witnessedShell(damaged, originalShell(housing)),
           ).toBeUndefined();
-          expect(witnessedShell(damaged, originalShell(ppc))).toBeUndefined();
+          expect(witnessedShell(damaged, gunShell(ppc))).toBeUndefined();
           expect(witnessedShell(damaged, originalShell(other))).toBeDefined();
-          expect(
-            witnessedShell(damaged, originalShell(opposite)),
-          ).toBeDefined();
+          expect(witnessedShell(damaged, gunShell(opposite))).toBeDefined();
           const destroyedCollars = side === 'left' ? [2, 4] : [1, 3];
           const remainingPoints = vertices(damaged);
           for (const n of [1, 2, 3, 4]) {
@@ -292,7 +302,9 @@ describeWithModels('K2 artist carrier', () => {
   it('keeps the K2 hip tops whole when a side torso or an arm is lost', () => {
     for (const level of LEVELS)
       // The rear right top stands on a thigh casting.
-      expectWholeHipTops(result.levels[level], 3, { [S.RIGHT_THIGH]: 1 });
+      expectWholeHipTops(result.levels[level], level, TONNAGE, 3, {
+        [S.RIGHT_THIGH]: 1,
+      });
   }, 240000);
 
   it('leaves only the hip drum on the side of a lost K2 leg', () => {

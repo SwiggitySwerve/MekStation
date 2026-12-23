@@ -30,6 +30,7 @@ import type { IGalleryPrint } from './selection';
 
 import { assembleCustomMount } from '../meshMemory';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { fittingGate, type IFittingGate } from './fittingIssues';
 import { heldAssembly } from './heldAssembly';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { distinctSurfaceHashes } from './stockHash';
@@ -113,6 +114,7 @@ function fitLevel(
   roster: IGalleryRoster,
   directory: string,
   tonnage: number,
+  gate: IFittingGate,
 ) {
   const { donor, pose, carrier: asset } = pair;
   if (
@@ -160,7 +162,7 @@ function fitLevel(
     assembly,
   );
   if (
-    check.checkLoadout(fitted.loadout).length ||
+    !gate.allows(level, check.checkLoadout(fitted.loadout), [instanceId]) ||
     check.checkLoadout([]).length ||
     check.checkSections().length
   )
@@ -212,6 +214,7 @@ export function fitVariantSword(
   high: Mesh,
   low: Mesh,
   directory: string,
+  gate = fittingGate(),
 ): { roster: IGalleryRoster; sword: IVariantSword } | undefined {
   const { id, roster } = item;
   const pair = match(body, print.asset, id);
@@ -253,6 +256,7 @@ export function fitVariantSword(
       roster,
       directory,
       body.tonnage,
+      gate,
     );
   const studio = run(MountLevel.Studio, high),
     board = studio && run(MountLevel.Board, low);

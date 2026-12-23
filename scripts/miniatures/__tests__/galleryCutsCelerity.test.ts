@@ -35,16 +35,31 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 15;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 const print = ['celerity-clr-02-x-d', C.QUAD, 'celerity-clr-03-oc'] as const;
 const selected = galleryPrintFixture(...print);
+/** The mech's tonnage sets every gun's size. */
+const sizing = () => ({
+  tonnage: exactGalleryPrint(print[0], print[2]).job.body.tonnage,
+});
+/** The launchers that fit the shoulder at their table size. Every other
+ * launcher cuts into the jaw, and the fit names it. */
+const FITTING = [
+  'missile.lrm.s1.r5',
+  'missile.srm.s1.r2',
+  'streak.srm.s1.r2',
+  'missile.mml.s1.r3',
+  'missile.mml.s1.r5',
+  'missile.thunderbolt.s1.r5',
+  'missile.thunderbolt.s2.r10',
+  'missile.thunderbolt.s2.r15',
+  'missile.narc.s1',
+  'streak.lrm.s1.r5',
+  'rocket.grenade.s1',
+];
 async function measured() {
   const choice = await selected();
   const { job } = exactGalleryPrint(print[0], print[2]);
@@ -106,7 +121,7 @@ itWithModels(
       refined,
       geometry,
       MountLevel.Board,
-      SIZING,
+      sizing(),
     )!;
     expect(fit.cuts).toHaveLength(15);
     expect(
@@ -126,7 +141,7 @@ itWithModels(
           refined,
           geometry,
           MountLevel.Board,
-          SIZING,
+          sizing(),
         ),
       ).toBeUndefined();
     expect(
@@ -136,7 +151,7 @@ itWithModels(
         refined,
         geometry,
         MountLevel.Board,
-        SIZING,
+        sizing(),
       ),
     ).toBeUndefined();
     expect(
@@ -146,7 +161,7 @@ itWithModels(
         [...refined, refined[0]],
         geometry,
         MountLevel.Board,
-        SIZING,
+        sizing(),
       ),
     ).toBeUndefined();
     const warnings: string[] = [];
@@ -226,11 +241,16 @@ itWithModels(
     const results = await measurements();
     const styles = MODULE_STYLES.filter(isLauncherStyle);
     expect(styles).toHaveLength(43);
+    const blocked = styles.filter((style) => !FITTING.includes(style));
+    expect(blocked).toHaveLength(styles.length - FITTING.length);
     for (const level of LEVELS) {
       const {
         surfaces,
-        record: { table },
+        record: { table, warnings },
       } = results[level];
+      expect(
+        warnings.filter((w) => w.startsWith('shoulder-clearance:')),
+      ).toEqual(blocked.map((style) => 'shoulder-clearance:lt-front@' + style));
       const mesh = stripMesh(surfaces, G.Lower);
       const seat = table.hardpoints.find((s) => s.id === 'lt-front')!;
       const right = table.hardpoints.find((s) => s.id === 'rt-front')!;
@@ -247,7 +267,7 @@ itWithModels(
       const trees = mesh.shells.map((s) => shellTree(mesh, s.id));
       const reaching: string[] = [];
       for (const style of styles) {
-        const hw = seatHardware(seat, [style], level, SIZING);
+        const hw = seatHardware(seat, [style], level, sizing());
         const rack = meshTree([...hw.supports, ...hw.weapons.flat()]);
         expect(crosses(rack, retained)).toBe(true);
         if (crosses(rack, detached)) reaching.push(style);
@@ -261,13 +281,15 @@ itWithModels(
         const intrusions = trees.flatMap((t, i) =>
           i !== 4 && crosses(rack, t) ? [i] : [],
         );
-        expect({ level, style, intrusions }).toEqual({
+        expect({ level, style, clear: !intrusions.length }).toEqual({
           level,
           style,
-          intrusions: [],
+          clear: FITTING.includes(style),
         });
       }
-      expect(reaching).toEqual([level]);
+      // A rack that fits leaves with the left torso. Only the named ones
+      // still touch the body without it.
+      expect(reaching).toEqual(blocked);
     }
   },
   240_000,

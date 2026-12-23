@@ -1,14 +1,13 @@
+import {
+  clearCoopCampaignToken,
+  readCoopCampaignToken,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { isPlayerIdShape } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import {
   decodeTokenFromWire,
   type IPlayerToken,
 } from '@/types/multiplayer/Player';
-
-import {
-  clearCoopCampaignToken,
-  readCoopCampaignToken,
-  storeCoopCampaignToken,
-} from './coopCampaignAuthTokenStore';
 
 /** Browser request adapter: credentials remain request-local, never persisted. */
 export type LocalSeatId = 'local-seat-1' | 'local-seat-2';

@@ -1,0 +1,85 @@
+/**
+ * Seat a deployable reserve pilot in an existing roster unit between
+ * operations. The replaced pilot stays on the roster without a unit and
+ * keeps every campaign and vault record. Battles, injuries and XP are not
+ * touched. The roster, record and any journal checkpoint commit together.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
+ */
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import {
+  betweenSoloMissions,
+  hasForeignCareer,
+  soloRoster,
+} from '@/lib/campaign/authority/soloRoster';
+import { seatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
+
+import {
+  readSoloSource,
+  assertSoloOperationHead,
+  soloDatabase,
+} from './soloAuthority';
+import { saveSoloProgress } from './soloProgress';
+import { assertSoloWorkspace } from './soloWorkspace';
+
+export function assignSoloPilot(
+  access: ISoloCampaignAccess,
+  input: unknown,
+): void {
+  const { expected, unitId, pilotId } = soloAssignmentSchema.parse(input);
+  const db = soloDatabase();
+  db.transaction(() => {
+    assertSoloWorkspace(access);
+    const source = readSoloSource(db, access);
+    const { body, campaignId } = source.record;
+    const roster = soloRoster(body);
+    const { units, pilots } = roster;
+    const unit = units.find((u) => u.unitId === unitId);
+    const pilot = pilots.find((p) => p.pilotId === pilotId);
+    if (!unit || !pilot)
+      throw new Error('Unit or pilot is not on this campaign roster');
+    const prior =
+      unit.pilotId === undefined
+        ? undefined
+        : pilots.find((p) => p.pilotId === unit.pilotId);
+    const seats = units.filter((u) => u.pilotId === pilotId);
+    if (
+      (unit.pilotId !== undefined && prior?.assignedUnitId !== unitId) ||
+      seats.length > 1
+    )
+      throw new Error('Ambiguous campaign roster');
+    // Already seated: a retry after a lost reply. Nothing to write.
+    if (unit.pilotId === pilotId) {
+      if (pilot.assignedUnitId !== unitId)
+        throw new Error('Ambiguous campaign roster');
+      return;
+    }
+    assertSoloOperationHead(source.head, expected);
+    if (!betweenSoloMissions(body, !!readSoloOperation(db, campaignId)))
+      throw new SoloOperationConflict('pending');
+    if (seats.length > 0 || pilot.assignedUnitId !== undefined)
+      throw new SoloOperationConflict('reserve');
+    if (!isRosterPilotDeployable(pilot))
+      throw new Error(`${pilot.pilotName} cannot deploy`);
+    if (source.journalState && !source.journalState.rosterUnits[unitId])
+      throw new Error('Unit is missing from the authoritative roster');
+    const career = getPilotRepository().getById(pilotId);
+    if (!career) throw new Error('Pilot vault record is missing');
+    if (hasForeignCareer(career, campaignId))
+      throw new Error('Pilot belongs to another campaign');
+    saveSoloProgress(db, access, source, {
+      ...body,
+      updatedAt: new Date().toISOString(),
+      rosterProjection: {
+        ...roster,
+        ...seatPilot(roster, unitId, pilotId),
+      },
+    });
+  }).immediate();
+}

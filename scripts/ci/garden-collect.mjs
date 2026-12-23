@@ -1,5 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 import { verifyArtifactProducer } from './garden-producer-provenance.mjs';
@@ -8,25 +6,41 @@ import {
   SOURCE_WORKFLOW_PATH,
 } from './garden-run-provenance.mjs';
 import { DAY_MS } from './garden-week.mjs';
+import { readZip } from './zip.cjs';
 
+const MAX_BYTES = 8 * 1024 * 1024;
+
+/** Read one bounded JSON member without extracting any archive paths. */
 export function decodeObservationArtifact(bytes, filename) {
-  const output = execFileSync(
-    process.platform === 'win32' ? 'python' : 'python3',
-    [
-      '-B',
-      fileURLToPath(new URL('./garden-artifact.py', import.meta.url)),
-      filename,
-    ],
-    {
-      input: Buffer.from(bytes),
-      encoding: 'utf8',
-      maxBuffer: 8 * 1024 * 1024,
-      timeout: 10000,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  );
-  return JSON.parse(output);
+  try {
+    const archive = Buffer.from(bytes);
+    if (archive.length > MAX_BYTES)
+      throw new Error('Observation archive exceeds eight MiB');
+    if (!/^ci-observation-[1-9]\d*-[1-9]\d*\.json$/.test(filename))
+      throw new Error('Unexpected observation filename');
+    const entries = readZip(archive);
+    if (entries.length !== 1 || entries[0].name !== filename)
+      throw new Error(
+        'Observation archive must contain exactly the expected JSON member',
+      );
+    const [entry] = entries;
+    const type = entry.mode & 0o170000;
+    if ((type !== 0 && type !== 0o100000) || entry.flags & 1)
+      throw new Error('Observation member is not an ordinary unencrypted file');
+    if (entry.size <= 0 || entry.size > MAX_BYTES)
+      throw new Error('Observation JSON exceeds size bounds');
+    const text = new TextDecoder('utf-8', {
+      fatal: true,
+      ignoreBOM: true,
+    }).decode(entry.read());
+    return JSON.parse(text, (_key, value) => {
+      if (typeof value === 'number' && !Number.isFinite(value))
+        throw new Error('Observation number is out of range');
+      return value;
+    });
+  } catch (error) {
+    throw new Error(`Observation rejected: ${error.message}`);
+  }
 }
 
 export async function collectGardenObservations({

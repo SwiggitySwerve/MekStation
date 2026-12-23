@@ -32,11 +32,11 @@ const runCli = (args: string[], cwd?: string) =>
 /** One planted line per rule, at a path outside that rule's allowlist. */
 const PLANTED: Record<string, { file: string; line: string }> = {
   'seat-writes-through-cas': {
-    file: 'src/lib/multiplayer/server/ServerMatchHostLobbyIntents.ts',
+    file: 'packages/server/src/lib/multiplayer/server/ServerMatchHostLobbyIntents.ts',
     line: 'await ctx.store.updateMatchMetaIf(id, { expectedRevision: 1 }, patch);',
   },
   'auto-release-rule-callers': {
-    file: 'src/lib/multiplayer/server/ServerMatchHost.ts',
+    file: 'packages/server/src/lib/multiplayer/server/ServerMatchHost.ts',
     line: 'if (isAutoReleasableSpectatorSeat(seat, meta)) release(seat);',
   },
   'match-store-singleton': {
@@ -53,15 +53,15 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     line: 'const result = await customUnitApiService.save(overwriteId, unitData);',
   },
   'retired-mtf-importer': {
-    file: 'src/services/conversion/index.ts',
+    file: 'packages/engine/src/services/conversion/index.ts',
     line: "export { MTFImportService } from './MTFImportService';",
   },
   'pause-frames-transport-only': {
-    file: 'src/lib/events/replay/CombatVehicleBaselineSchemaPack.ts',
+    file: 'packages/engine/src/lib/events/replay/CombatVehicleBaselineSchemaPack.ts',
     line: "const kinds = ['MatchPaused'];",
   },
   'default-roller-seam': {
-    file: 'src/engine/InteractiveSession.commands.ts',
+    file: 'packages/engine/src/engine/InteractiveSession.commands.ts',
     line: 'const roll = defaultD6Roller();',
   },
   'retired-construction-tech-base-validation': {
@@ -69,26 +69,26 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     line: "import { getAvailableArmorTypes } from '@/utils/construction/techBaseValidation';",
   },
   'small-support-vehicle-threshold': {
-    file: 'src/utils/construction/vehicle/supportWeight.ts',
+    file: 'packages/engine/src/utils/construction/vehicle/supportWeight.ts',
     // The wrong-boundary copy this rule retired (the handler's determineSizeClass).
     line: 'const small = unit.tonnage <= 5;',
   },
   'vehicle-crew-formula': {
-    file: 'src/stores/vehicleCrewDerivation.ts',
+    file: 'packages/engine/src/stores/vehicleCrewDerivation.ts',
     line: 'const crew = Math.ceil(state.tonnage / 15);',
   },
   'aerospace-weight-class-owner': {
-    file: 'src/stores/aerospaceState.ts',
+    file: 'packages/engine/src/stores/aerospaceState.ts',
     // The store copy this rule retired (Mek-like 19/39/69 bands with Assault).
     line: 'function getAerospaceWeightClass(tonnage: number): WeightClass {',
   },
   'vehicle-weight-class-owner': {
-    file: 'src/stores/vehicleState.ts',
+    file: 'packages/engine/src/stores/vehicleState.ts',
     // The store copy this rule retired (≤19 Light / ≤39 Medium bands).
     line: 'function getVehicleWeightClass(tonnage: number): WeightClass {',
   },
   'vehicle-weight-class-bands': {
-    file: 'src/stores/vehicleState.ts',
+    file: 'packages/engine/src/stores/vehicleState.ts',
     // A renamed copy of the owner's bands (review r1 probe P1).
     line: 'if (tonnage <= 39) return WeightClass.LIGHT;',
   },
@@ -140,7 +140,8 @@ describe('check-domain-ownership', () => {
     ['tonnage < 50', false],
     ['tonnage <= 5.5', false],
   ])('small-support-vehicle-threshold: `%s` fires = %s', (expr, fires) => {
-    const file = 'src/utils/construction/vehicle/supportWeight.ts';
+    const file =
+      'packages/engine/src/utils/construction/vehicle/supportWeight.ts';
     const root = plant({
       [file]: `export const small = (unit) => unit.${expr};\n`,
     });
@@ -154,7 +155,7 @@ describe('check-domain-ownership', () => {
   it.each([
     [
       'renamed function',
-      'src/stores/vehicleState.ts',
+      'packages/engine/src/stores/vehicleState.ts',
       [
         'export function vehicleClassForTonnage(tonnage: number): string {',
         "  if (tonnage <= 39) return 'Light';",
@@ -171,7 +172,7 @@ describe('check-domain-ownership', () => {
     ],
     [
       'arrow function',
-      'src/stores/vehicleState.ts',
+      'packages/engine/src/stores/vehicleState.ts',
       [
         "export const getVehicleWeightClass = (t: number) => t <= 39 ? 'Light' : t <= 59 ? 'Medium' : t <= 79 ? 'Heavy' : 'Assault';",
       ],
@@ -179,7 +180,7 @@ describe('check-domain-ownership', () => {
     ],
     [
       'arrow alias without bands',
-      'src/stores/vehicleState.ts',
+      'packages/engine/src/stores/vehicleState.ts',
       ['export const getVehicleWeightClass = classify;'],
       ['vehicle-weight-class-owner'],
     ],
@@ -207,13 +208,13 @@ describe('check-domain-ownership', () => {
     ],
     [
       'short tonnage name',
-      'src/stores/vehicleState.ts',
+      'packages/engine/src/stores/vehicleState.ts',
       ["const light = t <= 39 ? 'Light' : null;"],
       ['vehicle-weight-class-bands'],
     ],
     [
       'property and suffixed tonnage names',
-      'src/stores/vehicleState.ts',
+      'packages/engine/src/stores/vehicleState.ts',
       [
         "if (unit.tonnage <= 59) return 'Medium';",
         "if (maxTonnage <= 79) return 'Heavy';",
@@ -671,39 +672,45 @@ describe('gameplay-view-model-boundary', () => {
   it.each([
     [
       "import { GameEngine } from '@/engine/GameEngine';",
-      'src/engine/GameEngine',
+      'packages/engine/src/engine/GameEngine',
     ],
     [
       "import type { IWeapon } from '../../../simulation/ai/types';",
-      'src/simulation/ai/types',
+      'packages/engine/src/simulation/ai/types',
     ],
     [
       "import { isPhaseActivationEligible } from '@/utils/gameplay/gameSessionActivation';",
-      'src/utils/gameplay/gameSessionActivation',
+      'packages/engine/src/utils/gameplay/gameSessionActivation',
     ],
     [
       "type S = import('@/engine/InteractiveSession').InteractiveSession;",
-      'src/engine/InteractiveSession',
+      'packages/engine/src/engine/InteractiveSession',
     ],
     [
       "const { finalize } = await import('@/lib/combat/combatResolution');",
-      'src/lib/combat/combatResolution',
+      'packages/engine/src/lib/combat/combatResolution',
     ],
-    ["import { x } from '@/engine';", 'src/engine'],
-    ["const e = require('@/engine/GameEngine');", 'src/engine/GameEngine'],
-    ["import '@/simulation/runner';", 'src/simulation/runner'],
+    ["import { x } from '@/engine';", 'packages/engine/src/engine'],
+    [
+      "const e = require('@/engine/GameEngine');",
+      'packages/engine/src/engine/GameEngine',
+    ],
+    ["import '@/simulation/runner';", 'packages/engine/src/simulation/runner'],
     [
       "export { GameEngine } from '@/engine/GameEngine';",
-      'src/engine/GameEngine',
+      'packages/engine/src/engine/GameEngine',
     ],
     [
       "export * from '@/utils/gameplay/gameState';",
-      'src/utils/gameplay/gameState',
+      'packages/engine/src/utils/gameplay/gameState',
     ],
-    ['const m = await import(`@/engine/GameEngine`);', 'src/engine/GameEngine'],
+    [
+      'const m = await import(`@/engine/GameEngine`);',
+      'packages/engine/src/engine/GameEngine',
+    ],
     [
       "import engine = require('@/engine/GameEngine');",
-      'src/engine/GameEngine',
+      'packages/engine/src/engine/GameEngine',
     ],
     [
       "import { reduce } from '@/utils/gameplay/gameState/apply';",
@@ -712,11 +719,11 @@ describe('gameplay-view-model-boundary', () => {
     ["import { acar } from '@/lib/combat/acar.ts';", 'src/lib/combat/acar.ts'],
     [
       "import { e } from '@/utils/gameplay/gameEvents/index';",
-      'src/utils/gameplay/gameEvents/index',
+      'packages/engine/src/utils/gameplay/gameEvents/index',
     ],
     [
       "import { GameEngine } from '@/stores/../engine/GameEngine';",
-      'src/engine/GameEngine',
+      'packages/engine/src/engine/GameEngine',
     ],
   ])('rejects %s', (line, target) => {
     expect(boundaryHits({ [view]: `export {};\n${line}\n` })).toEqual([
@@ -750,7 +757,9 @@ describe('gameplay-view-model-boundary', () => {
       expect.objectContaining({
         file,
         line: 1,
-        why: expect.stringContaining('imports src/engine/InteractiveSession.'),
+        why: expect.stringContaining(
+          'imports packages/engine/src/engine/InteractiveSession.',
+        ),
       }),
     ]);
   });
@@ -812,7 +821,7 @@ describe('gameplay-view-model-boundary', () => {
       {
         request: 'VM-T',
         why: 'test',
-        imports: { [file]: ['src/engine/InteractiveSession'] },
+        imports: { [file]: ['packages/engine/src/engine/InteractiveSession'] },
       },
     ];
     const allowed =
@@ -836,7 +845,9 @@ describe('gameplay-view-model-boundary', () => {
         expect.objectContaining({
           file,
           line: 2,
-          why: expect.stringContaining('imports src/engine/GameEngine.'),
+          why: expect.stringContaining(
+            'imports packages/engine/src/engine/GameEngine.',
+          ),
         }),
       ]);
     });
@@ -876,7 +887,7 @@ describe('gameplay-view-model-boundary', () => {
     const cli = runCli(['--root', root]);
     expect(cli.status).toBe(1);
     expect(cli.stderr).toContain(
-      `${view}:1 [gameplay-view-model-boundary] imports src/engine/GameEngine.`,
+      `${view}:1 [gameplay-view-model-boundary] imports packages/engine/src/engine/GameEngine.`,
     );
   });
 });
@@ -902,16 +913,16 @@ describe('stripComments', () => {
 
 describe('battle-facade-no-engine-leak', () => {
   const ENGINE = {
-    'src/engine/InteractiveSession.ts':
+    'packages/engine/src/engine/InteractiveSession.ts':
       'export class InteractiveSession { getId(): string { return "s"; } }\n',
-    'src/engine/types.ts':
+    'packages/engine/src/engine/types.ts':
       'export interface IAdaptedUnit { id: string; heat: number }\n',
     'src/engine/X.ts':
       'export const engineValue = 1;\nexport class EngineThing {}\n',
     'src/types/force.ts':
       'export interface IForce { id: string; units: string[] }\n',
     'src/types/unit.ts': 'export interface IAdaptedUnit { id: string }\n',
-    'src/types/gameplay/GameSessionStateTypes.ts':
+    'packages/engine/src/types/gameplay/GameSessionStateTypes.ts':
       'export interface IGameSession { id: string; turn: number }\n',
   };
   const facadeHits = (files: Record<string, string>) =>
@@ -928,13 +939,13 @@ describe('battle-facade-no-engine-leak', () => {
       'returns InteractiveSession',
       `${importSession}export function launchBattle(): InteractiveSession { return new InteractiveSession(); }\n`,
       2,
-      'exports launchBattle, whose type reaches InteractiveSession (src/engine/InteractiveSession.ts)',
+      'exports launchBattle, whose type reaches InteractiveSession (packages/engine/src/engine/InteractiveSession.ts)',
     ],
     [
       'takes an IAdaptedUnit parameter',
       "import type { IAdaptedUnit } from '@/engine/types';\nexport function launchBattle(unit: IAdaptedUnit): string { return unit.id; }\n",
       2,
-      'whose type reaches IAdaptedUnit (src/engine/types.ts)',
+      'whose type reaches IAdaptedUnit (packages/engine/src/engine/types.ts)',
     ],
     [
       'takes IAdaptedUnit declared outside the forbidden roots',
@@ -1357,21 +1368,21 @@ describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
       symbol: 'calculateWalkMP',
     },
     'construction-gyro-weight-owner': {
-      file: 'src/services/units/UnitFactoryService.calculations.ts',
+      file: 'packages/engine/src/services/units/UnitFactoryService.calculations.ts',
       def: 'export function calculateGyroWeight(engineRating: number): number { return Math.ceil(engineRating / 100); }',
       call: "import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';\nexport const g = calculateGyroWeight(300, 'Standard Gyro' as never);",
       symbol: 'calculateGyroWeight',
     },
     'construction-armor-weight-owner': {
-      file: 'src/services/construction/ValidationService.ts',
+      file: 'packages/engine/src/services/construction/ValidationService.ts',
       def: 'export class V {\n  private calculateArmorWeight(points: number): number { return Math.ceil((points / 16) * 2) / 2; }\n}',
       call: "import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';\nexport const a = calculateArmorWeight(160, 'Standard' as never);",
       symbol: 'calculateArmorWeight',
     },
     'construction-franken-structure-owner': {
-      file: 'scripts/validate-bv-unit-derived.ts',
+      file: 'packages/engine/src/utils/construction/validate-bv-unit-derived.ts',
       def: 'function calcFrankenStructure(ton: number): number { return ton; }',
-      call: "import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';\nexport { calculateFrankenStructurePoints };",
+      call: "import { calculateFrankenStructurePoints } from './structureCalculations';\nexport { calculateFrankenStructurePoints };",
       symbol: 'calcFrankenStructure',
     },
   };
