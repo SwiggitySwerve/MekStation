@@ -252,7 +252,9 @@ for (const level of LEVELS) {
       expect(surfaceDigest(bodies[level])).toBe(BARE_BODY[level]);
       for (const [stockId, pin] of Object.entries(PINS)) {
         const variant = record.variants.find((v) => v.stockId === stockId)!;
-        expect(sha(variant)).toBe(pin.row);
+        // The pin is of the fit. The backs are measured after it.
+        const { hanging: _, ...row } = variant;
+        expect(sha(row)).toBe(pin.row);
         expect(backRackHardware(record, variant, level)).toBeUndefined();
         const intact = assembleCustomMount({
           assetId: record.modelId,

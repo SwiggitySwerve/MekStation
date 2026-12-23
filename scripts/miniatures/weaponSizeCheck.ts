@@ -5,13 +5,15 @@
  * gallery run; it needs no model files.
  *
  *   node --import tsx scripts/miniatures/weaponSizeCheck.ts
- *     [--candidates <dir>] [--list <file>] [--write-missing]
+ *     [--candidates <dir>] [--list <file>] [--hanging <file>]
+ *     [--write-missing]
  *
  * The guns which have no point yet, and the points which hold a reviewed
  * pair, are named one by one in `mounts/missingStockGuns.json`. The check
  * fails on a gap which is not in that list and on a listed one which is gone.
- * `--write-missing` writes the list anew for the bodies of the run. A wrong
- * size can never be listed.
+ * A gun of a gallery run whose back stands in the air is held to its own list
+ * (see hangingGuns). `--write-missing` writes both lists anew for the bodies
+ * of the run. A wrong size can never be listed.
  *
  * A launcher in a printed bay keeps the bay, so only its tubes are measured.
  * Hand fits and the artist's cut-out guns are not replayed here.
@@ -70,6 +72,13 @@ import type { IGalleryRoster } from './gallery/rosters';
 
 import { CONTACT_KINDS, StockGapKind } from './gallery/fittingIssues';
 import { stripMesh } from './gallery/stripMesh';
+import {
+  formatHangingList,
+  HANGING_LIST,
+  hangingReport,
+  readHangingList,
+  type HangingLevels,
+} from './hangingGuns';
 import { movedSeats } from './mounts/points';
 
 export { StockGapKind };
@@ -104,6 +113,8 @@ export interface ISizedVariant {
 
 export interface IStockRow extends ISizedVariant {
   readonly stockId: string;
+  /** The guns whose back stands in the air, as the gallery measured them. */
+  readonly hanging?: HangingLevels;
 }
 
 interface IFault {
@@ -264,7 +275,7 @@ function inspect({
       `the roster cannot draw ${mount.name} (${place(mount)})`,
     );
   const guns = loadout.filter((m) => weaponModuleStyle(m));
-  /** The guns whose barrel gives a gun its length at the first level. */
+  /** The seat whose barrel gives a gun its length at the first level. */
   const givers = new Map<string, string>();
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
@@ -350,13 +361,14 @@ function inspect({
       );
     }
     const seats = customMountSeats(table);
+    const rule = { tonnage, chassisId: table.chassisId };
     for (const { instanceId, hardpointId } of placements) {
-      const giver = lengthGiver(
-        seats.find((s) => s.id === hardpointId)!,
-        seats,
-        placements,
-      );
-      const from = giver === undefined ? 'the table' : onSeat(giver).join();
+      const from =
+        lengthGiver(
+          seats.find((s) => s.id === hardpointId)!,
+          seats,
+          placements,
+        ) ?? 'the table';
       const first = givers.get(instanceId) ?? from;
       givers.set(instanceId, first);
       if (first !== from)
@@ -364,10 +376,7 @@ function inspect({
           `${variant}: length of ${name(instanceId)} on ${hardpointId} comes from ${first} at ${LEVELS[0]} and from ${from} at ${level}`,
         );
     }
-    const sizingAt = placedSizing(seats, placements, {
-      tonnage,
-      chassisId: table.chassisId,
-    });
+    const sizingAt = placedSizing(seats, placements, rule);
     for (const [seatId, [seat, styles, size]] of drawn) {
       if (styles.length > 1) {
         const ids = onSeat(seatId);
@@ -549,6 +558,7 @@ interface IGalleryVariant
     Pick<IGalleryRoster, 'unresolved' | 'warnings'>,
     Readonly<Record<MountLevel, readonly string[]>> {
   readonly stockId: string;
+  readonly hanging: HangingLevels;
   readonly weapons: readonly Pick<
     IMiniatureMount & { readonly style: ModuleStyle },
     'instanceId' | 'location' | 'style'
@@ -575,7 +585,10 @@ function handFitted(variant: IGalleryVariant): string[] {
 /** The variants of one gallery record, without their loadouts. */
 export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
   record.variants.map((variant) => {
-    const { stockId, studio, board, unresolved, warnings } = variant;
+    const { stockId, studio, board, hanging, unresolved, warnings } = variant;
+    // Taken for a released body, an old record would pass unmeasured.
+    if (!hanging)
+      throw Error(`${record.modelId} was prepared before backs were measured`);
     return {
       variant: `${record.modelId} ${stockId}`,
       stockId,
@@ -583,6 +596,7 @@ export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
       boardTable: record.levels.board.table,
       tonnage: record.tonnage,
       issues: { studio, board },
+      hanging,
       handFitted: handFitted(variant),
       shown: { unresolved, warnings },
     };
@@ -622,6 +636,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     options: {
       candidates: { type: 'string' },
       list: { type: 'string', default: MISSING_LIST },
+      hanging: { type: 'string', default: HANGING_LIST },
       'write-missing': { type: 'boolean', default: false },
     },
   });
@@ -682,7 +697,11 @@ export async function main(argv: readonly string[]): Promise<void> {
     ? readMissingList(JSON.parse(readFileSync(values.list, 'utf8')))
     : [];
   const report = weaponSizeReport(stock, listed);
-  let { failures } = report;
+  const hangs = existsSync(values.hanging)
+    ? readHangingList(JSON.parse(readFileSync(values.hanging, 'utf8')))
+    : [];
+  const hanging = hangingReport(stock, hangs);
+  let failures = [...report.failures, ...hanging.failures];
   let gaps = report.found.length;
   if (values['write-missing']) {
     // Bodies outside this run keep their entries.
@@ -692,15 +711,26 @@ export async function main(argv: readonly string[]): Promise<void> {
       ...report.found,
     ];
     writeFileSync(values.list, formatMissingList(next));
-    failures = report.wrong;
+    const measured = new Set(
+      stock.flatMap((row) => (row.hanging ? row.table.chassisId : [])),
+    );
+    const nextHangs = [
+      ...hangs.filter((hang) => !measured.has(hang.body)),
+      ...hanging.found,
+    ];
+    writeFileSync(values.hanging, formatHangingList(nextHangs));
+    failures = [...report.wrong, ...hangingReport(stock, nextHangs).failures];
     gaps = next.length;
+    process.stdout.write(
+      `wrote ${nextHangs.length} hanging guns to ${values.hanging}\n`,
+    );
     process.stdout.write(`wrote ${next.length} gaps to ${values.list}\n`);
   }
   for (const line of [...movedLines(stock), ...failures])
     process.stdout.write(line + '\n');
   const variants = new Set(failures.map((f) => f.split(':')[0]));
   process.stdout.write(
-    `weapon size check: ${stock.length} stock variants, ${variants.size} failing, ${failures.length} failures, ${gaps} listed or found gaps\n`,
+    `weapon size check: ${stock.length} stock variants, ${variants.size} failing, ${failures.length} failures, ${gaps} listed or found gaps, ${hanging.found.length} hanging guns\n`,
   );
   if (failures.length || !stock.length) process.exitCode = 1;
 }

@@ -1,7 +1,8 @@
 /**
  * Holds a prepared gallery mech to the one list of stock guns without a good
  * place, in both directions: a new gap fails, and so does a listed one that
- * is gone.
+ * is gone. A gun whose back stands in the air is held to its own list, which
+ * only says how far it may hang.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
@@ -11,6 +12,8 @@ import {
 
 import type { prepareBody } from '../gallery/prepare';
 
+import { hangingReport, readHangingList } from '../hangingGuns';
+import hanging from '../mounts/hangingGuns.json';
 import list from '../mounts/missingStockGuns.json';
 import {
   readMissingList,
@@ -22,6 +25,12 @@ import {
 import faults from './galleryFaults.json';
 
 const listed = readMissingList(list);
+const hangs = readHangingList(hanging);
+
+/** The guns of these variants which hang without leave, or too far. */
+export const wrongHangs = (
+  rows: Parameters<typeof hangingReport>[0],
+): string[] => hangingReport(rows, hangs).failures;
 
 /** The known faults of a print, apart from its stock guns. */
 interface IKnownFaults {
@@ -65,6 +74,7 @@ export async function expectListedGaps(record: GalleryRecord): Promise<void> {
   const rows = await withRosters(recordRows(record));
   const { failures } = weaponSizeReport(rows, listedGaps(record));
   expect(failures).toEqual([]);
+  expect(wrongHangs(rows)).toEqual([]);
   const wanted = listedVariants(record);
   expect(
     record.variants

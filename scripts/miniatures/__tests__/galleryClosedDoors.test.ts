@@ -324,7 +324,7 @@ itWithModels(
         TONNAGE,
       );
       expect(verifier.checkLoadout([])).toEqual([]);
-      const unseated = new Set<string>();
+      const paired = new Set<string>();
       for (const [variant, { loadout }] of rosters) {
         const racks = loadout.filter(
           (m) =>
@@ -338,34 +338,24 @@ itWithModels(
           for (const omit of [undefined, L.LEFT_TORSO, L.RIGHT_TORSO]) {
             const fitted = order.filter((m) => m.location !== omit);
             const result = assembleCustomMount({ ...input, loadout: fitted });
-            // A torso's second rack has no seat until its extra point
-            // exists; this goes away with the point.
-            const spare = fitted
-              .filter(
-                (m, i) =>
-                  fitted.findIndex((o) => o.location === m.location) !== i,
-              )
-              .map((m) => m.instanceId);
-            for (const id of spare) unseated.add(variant + ' ' + id);
-            expect(result.placements.map((p) => p.instanceId)).toEqual(
-              fitted
-                .map((m) => m.instanceId)
-                .filter((id) => !spare.includes(id)),
+            // Two equal racks of one torso share its door's face.
+            expect(
+              result.placements.map((p) => [p.instanceId, p.hardpointId]),
+            ).toEqual(
+              fitted.map((m) => [
+                m.instanceId,
+                doors.find((s) => s.location === m.location)!.id,
+              ]),
             );
-            expect(result.leftOff).toEqual(spare);
+            expect(result.leftOff).toEqual([]);
             expect(result.emptyCovers).toEqual([]);
-            expect(verifier.checkLoadout(fitted)).toEqual(
-              spare.map((id) => 'missing:' + id),
-            );
+            expect(verifier.checkLoadout(fitted)).toEqual([]);
           }
         }
+        if (new Set(racks.map((m) => m.location)).size < racks.length)
+          paired.add(variant);
       }
-      // Either copy of the DV-9D's two, by the order they were listed in.
-      expect([...unseated].sort()).toEqual(
-        ['Left', 'Right'].flatMap((side) =>
-          [0, 1].map((n) => `dervish-dv-9d mount:${side} Torso:mml-5:${n}`),
-        ),
-      );
+      expect([...paired]).toEqual(['dervish-dv-9d']);
     }
   },
   60000,

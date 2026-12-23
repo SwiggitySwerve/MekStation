@@ -25,8 +25,9 @@ import {
 import { cutCapDepth } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
-import { podFaceGrid } from './weapons/layout';
+import { FACE_RIM, isLauncherStyle, podFaceGrid } from './weapons/layout';
 import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
+import { cellGrid, MIN_PITCH } from './weapons/rackCells';
 import { cells, face } from './weapons/racks';
 
 /** On a splayed pair, straight extrusion crosses the centerline behind
@@ -98,6 +99,50 @@ export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
  * between 0.313 and 0.352 of the mouth at either level. */
 const FLUSH_RECESS = 1 / 3;
 
+/** Scale of the rim on a face with very narrow cells, so that it never closes
+ * the bores. */
+const rimScale = (width: number, height: number) => Math.min(1, width, height);
+
+/** Half of a plain bay, and its middle in the seat's coordinates. */
+interface IHalfFace {
+  readonly at: FrameVec3;
+  readonly pod: IPodFace;
+}
+
+/** Two equal launchers on one plain bay each take half of its face: side by
+ * side, else one above the other. None where the table's tubes have no room
+ * inside the rims of both halves. */
+export function pairedFaces(
+  seat: ISeatHardpoint,
+  styles: readonly ModuleStyle[],
+  mouthSize: number | undefined,
+): readonly IHalfFace[] | undefined {
+  const [style, other] = styles;
+  const pod = seat.podFace;
+  if (styles.length !== 2 || style !== other || !isLauncherStyle(style)) return;
+  // A graded launcher is tilted about its own contact, which a pair has not.
+  if (seat.launcherGrade !== undefined) return;
+  if (!pod || pod.profile || mouthSize === undefined) return;
+  const { width, height } = pod;
+  const region = launcherRegion(seat.location);
+  const half = [
+    { ...pod, width: width / 2 },
+    { ...pod, height: height / 2 },
+  ].find(({ width: w, height: h }) => {
+    const { openings, columns } = podFaceGrid(style, region, w, h);
+    const rim = 2 * FACE_RIM * rimScale(w, h);
+    const room = { width: w - rim, height: h - rim };
+    const { step } = cellGrid({ n: openings, cols: columns, ...room });
+    return step >= mouthSize / MIN_PITCH;
+  });
+  if (!half) return;
+  const [x, z] = [(width - half.width) / 2, (height - half.height) / 2];
+  return [
+    { at: [-x, 0, z], pod: half },
+    { at: [x, 0, -z], pod: half },
+  ];
+}
+
 /** The pod already provides the launcher box. A plate replaces its face.
  * The core must reach the armor even with tiny, shallow tube openings. */
 export function launcher(
@@ -134,8 +179,7 @@ export function launcher(
     return;
   }
   const { openings, columns } = podFaceGrid(style, region, width, height);
-  // Scale the rim with very narrow cells so it never closes the bores.
-  const scale = Math.min(1, width, height);
+  const scale = rimScale(width, height);
   const plate =
     scale === 1 ? f : f.map('rim', ([x, y, z]) => [x * scale, y, z * scale]);
   const room =

@@ -185,6 +185,37 @@ export function isPortFace(fit: IBarrelFit): boolean {
   return fit.sleeveWells !== undefined && isShallow(fit);
 }
 
+/** Seat units by which a gun moves forward to show its muzzle past the collar
+ * it stands in. `reach` is from its origin to its muzzle, in body units. */
+export function collarTravel(
+  { anchor, collarFront, barrelFit, podFace, emptyCover }: ISeatHardpoint,
+  style: ModuleStyle,
+  reach: number,
+): number {
+  if (collarFront === undefined || (podFace?.profile && emptyCover)) return 0;
+  if (barrelFit && !isLauncherStyle(style)) return 0;
+  return Math.max(0, collarFront + 0.65 - reach / anchor.rest.scale);
+}
+
+/** A gun as short as a lens is worth its place only where it shows and holds.
+ * It stands out of the armor by a quarter of its thickness: on armor which
+ * slopes 1 in 2 the surface rises that much from its middle to its rim, so
+ * the whole rim is still in front. And its back stays in the armor where a
+ * collar moves it forward. */
+export function standsOut(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+  reach: number,
+  sizing: IGunSizing,
+): boolean {
+  const { width, height } = gunBox(style, sizing);
+  const { scale } = seat.anchor.rest;
+  return (
+    reach - HEEL_INSET * scale >= Math.min(width, height) / 4 &&
+    collarTravel(seat, style, reach) < HEEL_INSET
+  );
+}
+
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
  * seat with a printed barrel keeps it, longer or shorter than the table,
  * whether the barrel was measured or estimated. A face of ports, an estimate

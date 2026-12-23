@@ -32,12 +32,11 @@ import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
 import { isKnownTonnage } from './knownTonnage';
 import { loadoutSizing } from './loadoutSizing';
-import { customMountSeats, seatHardware } from './seatHardware';
+import { bayPairs, customMountSeats, seatHardware } from './seatHardware';
 import { isMeasuredBore, spaceLauncherPair } from './spaceLauncherPair';
 import { groupBounds, merge } from './surfaces';
 import { LEVELS, MountLevel, transformByFrame } from './weaponGeometry';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
-import { pairedPodRows } from './weapons/pairedPodRows';
 import { parseStyle } from './weapons/styles';
 import { weaponModuleStyle } from './weaponStyle';
 
@@ -194,7 +193,7 @@ function sharesPoint(
 ): boolean {
   if (
     !weaponLayout(seat.weaponLayouts, styles) &&
-    !(seat.podFace && seat.emptyCover && pairedPodRows(seat, styles))
+    !bayPairs(seat, styles, sizing)
   )
     return false;
   const local = invertFrame({ ...seat.anchor.rest, scale: 1 });
@@ -214,10 +213,10 @@ function sharesPoint(
   });
 }
 
-/** One gun per connection point. Ordinary seats fill first. Extra points,
- * nearest first, take only the guns left over that they are large enough
- * for, so their presence changes no other build. A rear gun without a rear
- * seat takes a rear extra point before it falls back to the front. */
+/** One gun per connection point. Ordinary seats fill first. A gun left over
+ * joins a reviewed pair or paired bay, else takes an extra point, nearest
+ * first, which it is large enough for. A rear gun without a rear seat takes
+ * a rear extra point before it falls back to the front. */
 function assignSeats(
   present: readonly ISeatHardpoint[],
   loadout: readonly IMiniatureMount[],
@@ -329,21 +328,21 @@ function assignSeats(
   const shared = new Set<ISeatHardpoint>();
   for (const request of overflow) {
     const { style } = request;
-    const extra = request.extras.find(
-      (seat) => !taken.has(seat) && holds(seat, style, sizing),
-    );
+    const pair = request.ranked.find(
+      ({ seat }) =>
+        !shared.has(seat) &&
+        pairs(seat, [
+          ...[...at].filter(([, s]) => s === seat).map(([r]) => r.style),
+          style,
+        ]),
+    )?.seat;
     const seat =
-      extra ??
-      request.ranked.find(
-        ({ seat }) =>
-          !shared.has(seat) &&
-          pairs(seat, [
-            ...[...at].filter(([, s]) => s === seat).map(([r]) => r.style),
-            style,
-          ]),
-      )?.seat;
+      pair ??
+      request.extras.find(
+        (point) => !taken.has(point) && holds(point, style, sizing),
+      );
     if (!seat) continue;
-    if (!extra) shared.add(seat);
+    if (pair) shared.add(pair);
     taken.add(seat);
     at.set(request, seat);
   }
