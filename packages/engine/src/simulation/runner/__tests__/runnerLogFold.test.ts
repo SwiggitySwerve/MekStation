@@ -59,7 +59,15 @@ jest.mock('../SimulationRunnerTerminalEvent', () => {
 const MEKS = 'battlemechs';
 const ATLAS = `${MEKS}/2-star-league/standard/Atlas AS7-D`;
 
-const BATTLES = [
+// No arm guns, so shooting leaves both arms free.
+const HATCHETMAN = `${MEKS}/4-clan-invasion/advanced/Hatchetman HCT-5D`;
+
+const BATTLES: readonly {
+  readonly name: string;
+  readonly seed: number;
+  readonly units: readonly [string, string];
+  readonly abilities?: readonly string[];
+}[] = [
   {
     name: 'heavy heat: Black Hawk Prime against Awesome',
     seed: 3,
@@ -97,7 +105,13 @@ const BATTLES = [
     seed: 4,
     units: [ATLAS, ATLAS],
   },
-] as const;
+  ...[1, 2, 3].map((seed) => ({
+    name: `melee pilots, seed ${seed}: Hatchetman against Hatchetman`,
+    seed,
+    units: [HATCHETMAN, HATCHETMAN] as const,
+    abilities: ['street_fighter', 'melee_master', 'zweihander', 'bvdni'],
+  })),
+];
 
 const FIELDS = [
   'weaponsFiredThisTurn',
@@ -107,7 +121,7 @@ const FIELDS = [
   'lockState',
 ] as const;
 
-function play(seed: number, files: readonly [string, string]) {
+function play({ seed, units: files, abilities }: (typeof BATTLES)[number]) {
   mockSeen.length = 0;
   const hydration = new Map(
     [GameSide.Player, GameSide.Opponent].flatMap((side, sideIndex) =>
@@ -119,7 +133,10 @@ function play(seed: number, files: readonly [string, string]) {
             runnerUnitId,
             side,
             position: { q: 0, r: 0 },
-            fullUnit: readCatalogUnit(files[sideIndex]) as IFullUnit,
+            fullUnit: {
+              ...readCatalogUnit(files[sideIndex]),
+              ...(abilities ? { abilities } : {}),
+            } as IFullUnit,
             gunnery: 4,
             piloting: 5,
           },
@@ -155,11 +172,11 @@ function play(seed: number, files: readonly [string, string]) {
 
 /**
  * The first boundary at which each field differs. A phase that wrote no event
- * has left nothing in the log to rebuild from, so only the last state seen at
- * each log length counts, and only once that phase has written something.
+ * has left nothing in the log to rebuild from, so only the first state seen at
+ * each log length counts.
  */
-function firstDifferences(seed: number, files: readonly [string, string]) {
-  const { result, seen } = play(seed, files);
+function firstDifferences(battle: (typeof BATTLES)[number]) {
+  const { result, seen } = play(battle);
   const atLength = new Map<number, IGameState>();
   for (const { state, count } of seen)
     if (!atLength.has(count)) atLength.set(count, state);
@@ -182,8 +199,8 @@ function firstDifferences(seed: number, files: readonly [string, string]) {
 }
 
 describe('a battle rebuilt from the runner log', () => {
-  it.each(BATTLES)('holds the running state: $name', ({ seed, units }) => {
-    const { differences, result } = firstDifferences(seed, units);
+  it.each(BATTLES)('holds the running state: $name', (battle) => {
+    const { differences, result } = firstDifferences(battle);
 
     expect(result.events.map((event) => event.type)).toEqual(
       expect.arrayContaining([
