@@ -1,0 +1,367 @@
+/**
+ * Prisoners of war, through the real store: capture after a won battle,
+ * release and recruit, ransom offers, prisoner events and the reload.
+ */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IPrisoner } from '@/types/campaign/Prisoner';
+
+import {
+  deserializeCampaignBody,
+  serializeCampaign as serializeBody,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import { applyPreset } from '@/lib/campaign/presetService';
+import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
+import { MissionStatus } from '@/types/campaign/enums';
+import { createContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
+import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
+import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import {
+  COMBAT_OUTCOME_VERSION,
+  CombatEndReason,
+  PilotFinalStatus,
+  UnitFinalStatus,
+  type ICombatOutcome,
+  type IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
+import {
+  GameEventType,
+  GameSide,
+} from '@/types/gameplay/GameSessionInterfaces';
+
+import { acceptContractOffer } from '../campaignCommandActions';
+import { campaignDayStores } from '../campaignDayStores';
+import {
+  ransomPrisoner,
+  recruitPrisoner,
+  releasePrisoner,
+} from '../prisonerActions';
+import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '../useCampaignStore';
+import {
+  deserializeCampaign,
+  serializeCampaign,
+} from '../useCampaignStore.persistence';
+
+const CONTRACT = 'contract-1';
+const state = () => campaignStore().getState();
+const campaign = () => state().campaign!;
+const prisoners = () => campaign().prisoners ?? [];
+const balance = () => campaign().finances.balance.amount;
+
+/** A new campaign that signed a contract on Saturday 1 January 3025. */
+function sign({ seed = 7, days = 400, usePrisonerEvents = true } = {}): void {
+  window.localStorage.clear();
+  resetCampaignStore();
+  useCampaignRosterStore.getState().reset();
+  useCampaignPersistenceStore.getState().reset();
+  state().createCampaign('Gray Dawn', 'mercenary', {
+    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
+    usePrisonerEvents,
+    // Nothing but prisoners moves money.
+    useRandomEvents: false,
+    useAtBScenarios: false,
+    payForSalaries: false,
+    payForMaintenance: false,
+    useRoleBasedSalaries: false,
+    useTurnover: false,
+  });
+  const start = new Date('3025-01-01T00:00:00.000Z');
+  const end = new Date(start.getTime() + days * 86_400_000);
+  state().switchCampaign({
+    ...campaign(),
+    rngSeed: seed,
+    currentDate: start,
+    contractMarket: {
+      offers: [
+        createContract({
+          id: CONTRACT,
+          name: 'Border Raid',
+          employerId: 'Davion',
+          targetId: 'Kurita',
+          status: MissionStatus.PENDING,
+          startDate: start.toISOString(),
+          endDate: end.toISOString(),
+          paymentTerms: createPaymentTerms({
+            basePayment: new Money(0),
+            successPayment: new Money(0),
+            partialPayment: new Money(0),
+            failurePayment: new Money(0),
+          }),
+        }),
+      ],
+      declinedOfferIds: [],
+    },
+  } as ICampaignWithCommand);
+  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
+}
+
+function enemy(
+  unitId: string,
+  unit: Partial<IUnitCombatDelta> = {},
+  killed = false,
+): IUnitCombatDelta {
+  return {
+    unitId,
+    side: GameSide.Opponent,
+    destroyed: true,
+    finalStatus: UnitFinalStatus.Destroyed,
+    armorRemaining: {},
+    internalsRemaining: {},
+    destroyedLocations: [],
+    destroyedComponents: [],
+    heatEnd: 0,
+    ammoRemaining: {},
+    pilotState: {
+      conscious: true,
+      wounds: 0,
+      killed,
+      finalStatus: killed ? PilotFinalStatus.KIA : PilotFinalStatus.Active,
+    },
+    ...unit,
+  };
+}
+
+function fight(
+  matchId: string,
+  unitDeltas: readonly IUnitCombatDelta[],
+  winner = GameSide.Player,
+  log: ICombatOutcome['report']['log'] = [],
+): void {
+  const outcome: ICombatOutcome = {
+    version: COMBAT_OUTCOME_VERSION,
+    matchId,
+    contractId: CONTRACT,
+    scenarioId: null,
+    endReason: CombatEndReason.Destruction,
+    capturedAt: '2026-01-01T00:00:00.000Z',
+    report: {
+      version: 1,
+      matchId,
+      winner,
+      reason: 'destruction',
+      turnCount: 3,
+      units: [],
+      mvpUnitId: null,
+      log,
+    },
+    unitDeltas,
+  };
+  state().enqueueOutcome(outcome);
+  state().retryOutcomeApplication(matchId);
+}
+
+function held(count: number, over: Partial<IPrisoner> = {}): IPrisoner[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `prisoner-${index}`,
+    name: `Captive ${index}`,
+    faction: 'Kurita',
+    gunnery: 4,
+    piloting: 5,
+    capturedOn: '3025-01-01',
+    matchId: 'match-old',
+    contractId: CONTRACT,
+    willingToDefect: false,
+    ...over,
+  }));
+}
+
+function hold(list: readonly IPrisoner[]): void {
+  state().updateCampaign({ prisoners: list });
+}
+
+function advanceUntil(done: () => boolean, days = 370): void {
+  for (let day = 0; day < days && !done(); day += 1) state().advanceDay();
+  expect(done()).toBe(true);
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  registerBuiltinProcessors(campaignDayStores);
+  sign();
+});
+
+afterEach(() => {
+  jest.clearAllTimers();
+  jest.useRealTimers();
+});
+
+it('takes living enemy pilots prisoner after a won battle, once', () => {
+  const units = [
+    enemy('wreck'),
+    enemy('dead', {}, true),
+    enemy('fled', {
+      destroyed: false,
+      finalStatus: UnitFinalStatus.Crippled,
+      exitReason: 'retreated',
+    }),
+    enemy('whole', {
+      destroyed: false,
+      finalStatus: UnitFinalStatus.Intact,
+    }),
+    enemy('left-behind', {
+      destroyed: false,
+      finalStatus: UnitFinalStatus.Crippled,
+    }),
+    enemy('ours', { side: GameSide.Player }),
+  ];
+  // The battle's opening names each unit's skills.
+  const created = {
+    type: GameEventType.GameCreated,
+    payload: { units: [{ id: 'wreck', gunnery: 3, piloting: 4 }] },
+  } as unknown as ICombatOutcome['report']['log'][number];
+  fight('match-1', units, GameSide.Player, [created]);
+  expect(prisoners()[0]).toMatchObject({ gunnery: 3, piloting: 4 });
+  expect(prisoners().map(({ id }) => id)).toEqual([
+    'prisoner-match-1-wreck',
+    'prisoner-match-1-left-behind',
+  ]);
+  expect(prisoners()[0]).toMatchObject({
+    faction: 'Kurita',
+    contractId: CONTRACT,
+    capturedOn: '3025-01-01',
+  });
+  const first = prisoners();
+  fight('match-1', units);
+  expect(prisoners()).toEqual(first);
+});
+
+it('picks up only some of the pilots who ejected', () => {
+  const ejected = Array.from({ length: 40 }, (_, index) =>
+    enemy(`pod-${index}`, {
+      destroyed: false,
+      finalStatus: UnitFinalStatus.Ejected,
+      exitReason: 'ejected',
+    }),
+  );
+  fight('match-1', ejected);
+  // Two rolls of 2d6 against 10 find about three in ten.
+  expect(prisoners().length).toBeGreaterThan(0);
+  expect(prisoners().length).toBeLessThan(30);
+});
+
+it('takes nobody after a lost battle or with prisoner events off', () => {
+  fight('match-1', [enemy('wreck')], GameSide.Opponent);
+  expect(prisoners()).toEqual([]);
+  sign({ usePrisonerEvents: false });
+  fight('match-2', [enemy('wreck')]);
+  expect(prisoners()).toEqual([]);
+});
+
+it('releases a prisoner and recruits only a willing one', () => {
+  hold([
+    ...held(2),
+    ...held(1, { id: 'willing', name: 'Turncoat', willingToDefect: true }),
+  ]);
+  expect(releasePrisoner('prisoner-0')).toEqual({ applied: true });
+  expect(releasePrisoner('prisoner-0').applied).toBe(false);
+  expect(recruitPrisoner('prisoner-1').applied).toBe(false);
+  expect(recruitPrisoner('willing')).toEqual({ applied: true });
+  expect(recruitPrisoner('willing').applied).toBe(false);
+  expect(prisoners().map(({ id }) => id)).toEqual(['prisoner-1']);
+  expect(useCampaignRosterStore.getState().pilots).toEqual([
+    expect.objectContaining({
+      pilotId: 'hired-willing',
+      pilotName: 'Turncoat',
+      statblockData: { name: 'Turncoat', gunnery: 4, piloting: 5 },
+    }),
+  ]);
+});
+
+it('offers a monthly ransom, pays it once and lets it lapse', () => {
+  hold(held(12));
+  const offer = () => campaign().prisonerRansomOffer;
+  advanceUntil(() => !!offer());
+  // A tenth of them, at a fifth of a regular MechWarrior's 25,000 each.
+  expect(offer()).toMatchObject({ amount: 10_000 });
+  expect(offer()!.prisonerIds).toHaveLength(2);
+  const offered = offer()!.offeredOn;
+  advanceUntil(() => offer()?.offeredOn !== offered, 32);
+
+  advanceUntil(() => !!offer());
+  const { amount, prisonerIds } = offer()!;
+  const before = balance();
+  expect(ransomPrisoner()).toEqual({ applied: true });
+  expect(ransomPrisoner().applied).toBe(false);
+  expect(balance() - before).toBe(amount);
+  expect(prisoners()).toHaveLength(12 - prisonerIds.length);
+  expect(offer()).toBeUndefined();
+});
+
+it('shrinks the offer when one of its prisoners goes', () => {
+  hold(held(2));
+  state().updateCampaign({
+    prisonerRansomOffer: {
+      prisonerIds: ['prisoner-0', 'prisoner-1'],
+      amount: 10_000,
+      offeredOn: '3025-01-01',
+    },
+  });
+  releasePrisoner('prisoner-0');
+  expect(campaign().prisonerRansomOffer).toMatchObject({
+    prisonerIds: ['prisoner-1'],
+    amount: 5_000,
+  });
+  releasePrisoner('prisoner-1');
+  expect(campaign().prisonerRansomOffer).toBeUndefined();
+});
+
+it('offers the full ransom when the contract that took them ends', () => {
+  sign({ days: 10 });
+  hold(held(3));
+  advanceUntil(() => !!campaign().prisonerRansomOffer, 20);
+  expect(campaign().prisonerRansomOffer).toMatchObject({ amount: 75_000 });
+  expect(campaign().prisonerRansomOffer!.prisonerIds).toHaveLength(3);
+  expect(prisoners().every((one) => one.contractEnded)).toBe(true);
+});
+
+it('loses prisoners, money and morale to events when over capacity', () => {
+  hold(held(400));
+  const before = balance();
+  const unrest = () =>
+    (campaign().moraleTransitions ?? []).some(({ reason }) =>
+      reason.includes('prisoners'),
+    );
+  advanceUntil(
+    () => prisoners().length < 400 && balance() < before && unrest(),
+    300,
+  );
+});
+
+it('keeps prisoners and the offer through both saves', () => {
+  hold(held(2, { willingToDefect: true }));
+  const offer = {
+    prisonerIds: ['prisoner-0'],
+    amount: 5_000,
+    offeredOn: '3025-01-01',
+  };
+  state().updateCampaign({ prisonerRansomOffer: offer });
+  const saved = serializeCampaign(campaign(), [], [], {});
+  const local = deserializeCampaign(
+    JSON.parse(JSON.stringify(saved)),
+    campaign().forces,
+    campaign().missions,
+  );
+  const server = deserializeCampaignBody(
+    JSON.parse(JSON.stringify(serializeBody(campaign()))),
+  );
+  for (const loaded of [local, server]) {
+    expect(loaded.prisoners).toEqual(prisoners());
+    expect(loaded.prisonerRansomOffer).toEqual(offer);
+  }
+});
+
+it('lists the switch under Contracts', () => {
+  const contracts = campaignOptionSections(campaign().options).find(
+    ({ title }) => title === 'Contracts',
+  );
+  expect(contracts?.fields.map(({ meta }) => meta.label)).toContain(
+    'Prisoners Of War',
+  );
+});

@@ -27,6 +27,7 @@ import type {
 } from './LegacyCombatStateMigration';
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
+import type { IPrisoner, IPrisonerRansomOffer } from './Prisoner';
 import type { IRefitOrder } from './Refit';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageAllocation, ISalvageReport } from './Salvage';
@@ -316,6 +317,12 @@ export interface ICampaign {
    * invariants are enforced together.
    */
   readonly currentSystemId?: string;
+
+  /** Enemy pilots held as prisoners of war. Absent when none. */
+  readonly prisoners?: readonly IPrisoner[];
+
+  /** The ransom offer open on some of them. Absent when none. */
+  readonly prisonerRansomOffer?: IPrisonerRansomOffer;
 }
 
 // =============================================================================
