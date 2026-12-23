@@ -155,6 +155,7 @@ describe('Definition Lookups', () => {
         EngineType.XL_CLAN,
         EngineType.LIGHT,
         EngineType.XXL,
+        EngineType.XXL_CLAN,
         EngineType.COMPACT,
       ])('%s should be fusion', (type) => {
         expect(getEngineDefinition(type)?.isFusion).toBe(true);

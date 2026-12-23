@@ -1,6 +1,7 @@
 import {
   EngineType,
   getEngineDefinition,
+  getEngineSideTorsoSlots,
 } from '@/types/construction/EngineType';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
@@ -268,6 +269,7 @@ const fixedSlots = (
 export interface IStructuralCriticalSlotOptions {
   readonly engineType: EngineType;
   readonly gyroType?: GyroType;
+  readonly isSuperheavy?: boolean;
 }
 
 /**
@@ -283,7 +285,10 @@ export function buildStructuralCriticalSlotManifest(
 ): CriticalSlotManifest {
   const engine = getEngineDefinition(options.engineType);
   const ctEngineSlots = engine?.ctSlots ?? 6;
-  const sideTorsoSlots = engine?.sideTorsoSlots ?? 0;
+  const sideTorsoSlots = getEngineSideTorsoSlots(
+    options.engineType,
+    options.isSuperheavy,
+  );
   const gyroSlots =
     getGyroDefinition(options.gyroType ?? GyroType.STANDARD)?.criticalSlots ??
     4;

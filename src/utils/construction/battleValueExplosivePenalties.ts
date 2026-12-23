@@ -1,6 +1,6 @@
 import {
   EngineType,
-  getEngineDefinition,
+  getEngineSideTorsoSlots,
 } from '../../types/construction/EngineType';
 
 /** Native non-explosive ammunition families, shared with the legacy crit scanner. */
@@ -49,6 +49,7 @@ export interface ExplosivePenaltyConfig {
   caseLocations: MechLocation[];
   caseIILocations: MechLocation[];
   engineType?: EngineType;
+  isSuperheavy?: boolean;
   isQuad?: boolean;
 }
 
@@ -68,12 +69,6 @@ function getPenaltyPerSlot(category: ExplosivePenaltyCategory): number {
   }
 }
 
-function getEngineSideTorsoSlots(engineType?: EngineType): number {
-  if (!engineType) return 0;
-  const definition = getEngineDefinition(engineType);
-  return definition?.sideTorsoSlots ?? 0;
-}
-
 function hasExplosiveEquipmentPenalty(
   location: MechLocation,
   config: ExplosivePenaltyConfig,
@@ -83,7 +78,9 @@ function hasExplosiveEquipmentPenalty(
   }
 
   const hasCASE = config.caseLocations.includes(location);
-  const sideTorsoSlots = getEngineSideTorsoSlots(config.engineType);
+  const sideTorsoSlots = config.engineType
+    ? getEngineSideTorsoSlots(config.engineType, config.isSuperheavy)
+    : 0;
 
   if (!config.isQuad && (location === 'LA' || location === 'RA')) {
     if (hasCASE) {

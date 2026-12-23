@@ -293,6 +293,7 @@ export const AEROSPACE_ENGINE_BY_ENGINE_TYPE: Readonly<
   [EngineType.STANDARD]: AerospaceEngineType.FUSION,
   [EngineType.LIGHT]: AerospaceEngineType.FUSION,
   [EngineType.XXL]: AerospaceEngineType.FUSION,
+  [EngineType.XXL_CLAN]: AerospaceEngineType.FUSION,
   [EngineType.FISSION]: AerospaceEngineType.FUSION,
   [EngineType.XL_IS]: AerospaceEngineType.XL,
   [EngineType.XL_CLAN]: AerospaceEngineType.XL,

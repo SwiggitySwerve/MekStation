@@ -1,4 +1,5 @@
 import { ISelectionMemory } from '@/stores/unitState';
+import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -127,10 +128,13 @@ export function getSelectionWithMemory(
   for (const selectionKey of affectedSelections) {
     switch (selectionKey) {
       case 'engineType': {
-        const memoryValue = memory.engine[newTechBase];
+        const memoryValue =
+          memory.engine[newTechBase] &&
+          resolveXXLEngineSide(memory.engine[newTechBase], newTechBase);
         const newValue = getValueWithMemory(
           COMPONENT_VALIDATORS.engine,
-          currentSelections.engineType,
+          // Both sides build an XXL, so the choice survives a side change.
+          resolveXXLEngineSide(currentSelections.engineType, newTechBase),
           newTechBase,
           memoryValue,
         );

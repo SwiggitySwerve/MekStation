@@ -8,12 +8,10 @@
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import {
-  EngineType,
-  getEngineDefinition,
-} from '@/types/construction/EngineType';
-import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
+import { EngineType } from '@/types/construction/EngineType';
+import { GyroType } from '@/types/construction/GyroType';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 // =============================================================================
 // Types
@@ -42,44 +40,7 @@ function getSystemSlotIndices(
   engineType: EngineType,
   gyroType: GyroType,
 ): Set<number> {
-  const slots = new Set<number>();
-
-  switch (location) {
-    case MechLocation.CENTER_TORSO: {
-      const engineDef = getEngineDefinition(engineType);
-      const gyroDef = getGyroDefinition(gyroType);
-      const engineCTSlots = engineDef?.ctSlots ?? 6;
-      const gyroSlots = gyroDef?.criticalSlots ?? 4;
-
-      // Engine takes first 3, then gyro, then remaining engine
-      for (let i = 0; i < Math.min(3, engineCTSlots); i++) {
-        slots.add(i);
-      }
-      for (let i = 0; i < gyroSlots; i++) {
-        slots.add(3 + i);
-      }
-      for (let i = 3; i < engineCTSlots; i++) {
-        slots.add(3 + gyroSlots + (i - 3));
-      }
-      break;
-    }
-
-    case MechLocation.LEFT_TORSO:
-    case MechLocation.RIGHT_TORSO: {
-      const engineDef = getEngineDefinition(engineType);
-      const sideTorsoSlots = engineDef?.sideTorsoSlots ?? 0;
-      for (let i = 0; i < sideTorsoSlots; i++) {
-        slots.add(i);
-      }
-      break;
-    }
-
-    // Other locations don't have variable system slots based on config
-    default:
-      break;
-  }
-
-  return slots;
+  return new Set(getFixedSlotNames(location, engineType, gyroType).keys());
 }
 
 /**

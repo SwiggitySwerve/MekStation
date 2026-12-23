@@ -57,9 +57,10 @@ const ENGINE_TYPE_BY_NORMALIZED_VALUE: Readonly<Record<string, EngineType>> = {
   LIGHTENGINE: EngineType.LIGHT,
   XXL: EngineType.XXL,
   XXLENGINE: EngineType.XXL,
-  // 'XXL Engine (Clan)' / '(IS)': the normalizer keeps parentheses. XXL weight is tech-base
-  // independent (MegaMek 48fcb2f64 Engine.java:422-423), so both resolve to the one XXL member.
-  'XXLENGINE(CLAN)': EngineType.XXL,
+  // A bare XXL token names no side: mek state adds it from the engine's component
+  // tech base (resolveXXLEngineSide); vehicles and aerospace keep their own flag.
+  // The normalizer keeps parentheses.
+  'XXLENGINE(CLAN)': EngineType.XXL_CLAN,
   'XXLENGINE(IS)': EngineType.XXL,
   COMPACT: EngineType.COMPACT,
   COMPACTENGINE: EngineType.COMPACT,
@@ -380,7 +381,8 @@ export function resolveMechEngineTechBase(
       token,
       mapTechBase(String(definition.techBase ?? 'INNER_SPHERE')),
     );
-    if (engineType === EngineType.XL_CLAN) return TechBase.CLAN;
+    if (engineType === EngineType.XL_CLAN || engineType === EngineType.XXL_CLAN)
+      return TechBase.CLAN;
     if (engineType === EngineType.XL_IS) return TechBase.INNER_SPHERE;
   }
   return resolveDefinitionComponentTechBase(definition, 'engine');

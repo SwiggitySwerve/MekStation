@@ -55,7 +55,7 @@ describe('componentMappers legacy tags', () => {
   it('XXL resolves to XXL, never XL (MegaMek 48fcb2f64 Engine.java:422-423)', () => {
     expect(mapEngineType('XXL', TechBase.CLAN)).toBe(EngineType.XXL);
     expect(mapEngineType('XXL Engine (Clan)', TechBase.CLAN)).toBe(
-      EngineType.XXL,
+      EngineType.XXL_CLAN,
     );
     expect(mapEngineType('XXL Engine (IS)', TechBase.INNER_SPHERE)).toBe(
       EngineType.XXL,
