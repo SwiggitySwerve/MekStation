@@ -295,11 +295,14 @@ function knockedPsr(target: CatalogUnitFile, type: 'kick' | 'trip'): number {
 }
 
 describe('a stable catalog unit in battle', () => {
-  it.each(['kick'] as const)('rolls 1 easier to stay up after a %s', (type) => {
-    const bare = knockedPsr(plain('Helepolis HEP-1H'), type);
+  it.each(['kick', 'trip'] as const)(
+    'rolls 1 easier to stay up after a %s',
+    (type) => {
+      const bare = knockedPsr(plain('Helepolis HEP-1H'), type);
 
-    expect(knockedPsr(unit('Helepolis HEP-1H'), type)).toBe(bare - 1);
-  });
+      expect(knockedPsr(unit('Helepolis HEP-1H'), type)).toBe(bare - 1);
+    },
+  );
 });
 
 /** The attacker's punch or kick, declared against an Atlas in the next hex. */

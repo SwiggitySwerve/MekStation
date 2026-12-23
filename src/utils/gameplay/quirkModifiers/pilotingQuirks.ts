@@ -14,8 +14,16 @@ const SMALL_PILOT_ABILITY_ID = 'small_pilot';
 
 type PilotingQuirkPSRReason = PSRTrigger | string | undefined;
 
+/**
+ * Kick, push and trip checks. A trip check has no reason code, so it arrives
+ * as its trigger source.
+ */
 function isStablePSR(reasonCode: PilotingQuirkPSRReason): boolean {
-  return reasonCode === PSRTrigger.Kicked || reasonCode === PSRTrigger.Pushed;
+  return (
+    reasonCode === PSRTrigger.Kicked ||
+    reasonCode === PSRTrigger.Pushed ||
+    reasonCode === 'trip'
+  );
 }
 
 function isEasyToPilotPSR(
@@ -49,7 +57,8 @@ export function calculatePilotingQuirkPSRModifier(
 ): number {
   let modifier = 0;
 
-  // Stable: MegaMek applies -1 only to kick/push PSRs.
+  // Stable: -1 to kick, push and trip PSRs only, MegaMek 48fcb2f64
+  // TWGameManager.java:17293, called from 12876, 14849 and 15005.
   if (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.STABLE) && isStablePSR(reasonCode)) {
     modifier -= 1;
   }
