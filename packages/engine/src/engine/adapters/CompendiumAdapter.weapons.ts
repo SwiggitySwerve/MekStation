@@ -19,6 +19,7 @@ import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnit
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
+import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
@@ -111,6 +112,7 @@ export function extractWeapons(
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
       ammoWeaponType: data.id,
+      ...torpedoMount(sourceWeaponId),
       location,
       ...weaponMountArcsFromEquipment(item, unitData),
     });
