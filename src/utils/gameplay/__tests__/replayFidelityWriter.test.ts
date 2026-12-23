@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

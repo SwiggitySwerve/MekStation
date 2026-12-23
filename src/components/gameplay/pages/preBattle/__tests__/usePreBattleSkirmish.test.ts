@@ -1,5 +1,6 @@
 import type { NextRouter } from 'next/router';
 
+import '@/lib/p2p/localBattleHost';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IAdaptedUnit } from '@/engine/types';

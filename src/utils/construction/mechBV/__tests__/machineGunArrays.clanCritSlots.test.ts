@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { WeaponEntry } from '../../../../../scripts/validate-bv-calculator-weapons';
-import type { UnitData } from '../../../../../scripts/validate-bv-types';
+import type { WeaponEntry } from '../../validate-bv-calculator-weapons';
+import type { UnitData } from '../../validate-bv-types';
 
 import { calculateUnitBV } from '../calculator';
 import { applyMechMachineGunArrays } from '../machineGunArrays';

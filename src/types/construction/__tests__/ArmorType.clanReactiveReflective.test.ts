@@ -18,9 +18,9 @@ import {
 } from '@/services/conversion/BlkArmorCodes';
 import { mapArmorType } from '@/services/units/unitLoaderService/componentMappers';
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
+import { mapArmorType as bvArmorKey } from '@/utils/construction/validate-bv-unit-derived';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';
 
-import { mapArmorType as bvArmorKey } from '../../../../scripts/validate-bv-unit-derived';
 import { RulesLevel } from '../../enums/RulesLevel';
 import { TechBase } from '../../enums/TechBase';
 import { getArmorBVMultiplier } from '../../validation/BattleValue';

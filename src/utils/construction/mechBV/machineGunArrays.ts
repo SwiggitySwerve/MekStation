@@ -1,11 +1,6 @@
-import type { WeaponEntry } from '../../../../scripts/validate-bv-calculator-weapons';
-import type { UnitData } from '../../../../scripts/validate-bv-types';
+import type { WeaponEntry } from '../validate-bv-calculator-weapons';
+import type { UnitData } from '../validate-bv-types';
 
-import { criticalWeaponId } from '../../../../scripts/validate-bv-crit-weapon-mounts';
-import {
-  normalizeCritName,
-  toMechLoc,
-} from '../../../../scripts/validate-bv-normalizers';
 import {
   catalogMachineGunKey,
   getMachineGunArrayBVGroup,
@@ -21,6 +16,8 @@ import {
   getEquipmentEntry,
   normalizeEquipmentId,
 } from '../equipmentBVResolver';
+import { criticalWeaponId } from '../validate-bv-crit-weapon-mounts';
+import { normalizeCritName, toMechLoc } from '../validate-bv-normalizers';
 
 interface ICompatibilityGroup {
   typeId: string;

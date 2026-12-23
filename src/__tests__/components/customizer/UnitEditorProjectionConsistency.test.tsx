@@ -8,8 +8,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-
-import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
+import { calcTotalStructure } from '@/utils/construction/validate-bv-unit-derived';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true, recheckReady: jest.fn() }),

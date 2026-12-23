@@ -36,10 +36,6 @@ export interface ICatalogEquipmentPlacement {
   readonly error?: string;
 }
 
-export type AddEquipmentAtLocationResult =
-  | { readonly success: true; readonly instanceId: string }
-  | { readonly success: false; readonly error: string };
-
 export function previewCatalogEquipmentPlacement(
   item: IEquipmentItem,
   state: CatalogPlacementState,

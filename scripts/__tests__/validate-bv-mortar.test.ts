@@ -1,8 +1,8 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { calculateAmmoBVPools } from '../../src/utils/construction/battleValueAmmo';
-import { resolveAmmoByPattern } from '../validate-bv-ammo-resolution';
-import { scanCrits } from '../validate-bv-crit-scan';
+import { resolveAmmoByPattern } from '../../src/utils/construction/validate-bv-ammo-resolution';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
 
 // MegaMek 48fcb2f64: AmmoType.java:11919-12130 defines shaped-charge
 // mortar bins; the size-4 factories assign 3.6 BV, not a rounded 4.

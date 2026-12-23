@@ -2,6 +2,7 @@
  * BACKLOG "OPEN + GATE: host-stamped event streams are refused by the replay-library NDJSON and match-log-idb formats"
  * If P2P starts stamping events, satisfy that gate before changing this contract.
  */
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { writeFileSync } from 'node:fs';

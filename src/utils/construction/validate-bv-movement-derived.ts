@@ -4,7 +4,7 @@ import type { UnitData } from './validate-bv-types';
 import {
   calculateMechRunMP,
   getPartialWingJumpWeightClassBonus,
-} from '../src/utils/construction/mechMovement';
+} from './mechMovement';
 
 export interface BvHeatAndMovement {
   effectiveHSCount: number;

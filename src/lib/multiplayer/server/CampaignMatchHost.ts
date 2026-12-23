@@ -34,7 +34,6 @@
  * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
-import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import type {
   CampaignHostCommand,
   CampaignIntentResult,
@@ -43,6 +42,7 @@ import type {
   ICampaignIntentError,
   ICampaignSnapshotPublishedPayload,
 } from '@/types/campaign/CampaignSync';
+import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';

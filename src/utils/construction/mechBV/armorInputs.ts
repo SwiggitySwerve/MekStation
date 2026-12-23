@@ -1,17 +1,14 @@
-import type { UnitData } from '../../../../scripts/validate-bv-types';
 import type { DefensiveBVConfig } from '../battleValueDefensive';
+import type { UnitData } from '../validate-bv-types';
 
-import { scanCrits } from '../../../../scripts/validate-bv-crit-scan';
-import { mechBVLocationCode } from '../../../../scripts/validate-bv-normalizers';
-import {
-  calcTotalArmor,
-  getArmorBAR,
-} from '../../../../scripts/validate-bv-unit-derived';
 import {
   getModularArmorBVPoints,
   getNativeArmorBVMultiplier,
   getNativeArmorName,
 } from '../battleValueDefensive';
+import { scanCrits } from '../validate-bv-crit-scan';
+import { mechBVLocationCode } from '../validate-bv-normalizers';
+import { calcTotalArmor, getArmorBAR } from '../validate-bv-unit-derived';
 
 export function patchworkArmorTypes(
   armor: UnitData['armor'],

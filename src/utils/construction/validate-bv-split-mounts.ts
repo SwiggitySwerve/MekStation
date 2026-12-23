@@ -1,4 +1,4 @@
-import type { ExplosiveEquipmentEntry } from '../src/utils/construction/battleValueExplosivePenalties';
+import type { ExplosiveEquipmentEntry } from './battleValueExplosivePenalties';
 import type { UnitData } from './validate-bv-types';
 
 import { criticalWeaponIdentity } from './validate-bv-crit-weapon-mounts';

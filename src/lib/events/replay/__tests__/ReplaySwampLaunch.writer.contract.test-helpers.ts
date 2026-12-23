@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import { IDBFactory } from 'fake-indexeddb';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

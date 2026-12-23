@@ -1,4 +1,4 @@
-import type { UnitData } from '../../validate-bv-types';
+import type { UnitData } from '../../../src/utils/construction/validate-bv-types';
 
 // mm-data 50f7efef: meks/3055U/Morpheus MRP-3W.mtf; SHA256 dde2f90da8638003b2a938a622ba38e5b6807029163ae17eda8de659aeb3377e.
 // Native BV inputs; non-BV catalog metadata omitted.

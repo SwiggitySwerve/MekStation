@@ -4,7 +4,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { matchLogStorage, persistMatchEvent } from '@/lib/p2p/matchLogStorage';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import {
   applyBattlefieldWreckTerrainForSessionEvents,
@@ -17,6 +16,11 @@ import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import { createPendingOutcomePublication } from './combatOutcomeJournal';
+import {
+  getInteractiveSessionHost,
+  persistMatchEvent,
+  type IInteractiveMatchLog,
+} from './InteractiveSession.host';
 import { reportMatchLogDivergence } from './InteractiveSession.persistence';
 
 export function appendAndPersistInteractiveSessionEvent(
@@ -39,7 +43,8 @@ export function persistNewInteractiveSessionEvents(
   context: IInteractiveSessionRuntimeContext,
   sessionBeforeEvents: IGameSession,
 ): void {
-  if (typeof window === 'undefined') return;
+  const matchLog = getInteractiveSessionHost()?.matchLog;
+  if (typeof window === 'undefined' || !matchLog) return;
   if (context.hasMatchLogDiverged()) return;
 
   const session = context.getSession();
@@ -59,7 +64,7 @@ export function persistNewInteractiveSessionEvents(
 
   const newEvents = session.events.slice(sessionBeforeEvents.events.length);
   for (const event of newEvents) {
-    persistInteractiveSessionMatchLogEvent(context, event);
+    persistInteractiveSessionMatchLogEvent(context, event, matchLog);
   }
 }
 
@@ -94,13 +99,14 @@ export function applyBattlefieldWreckTerrainForNewInteractiveSessionEvents(
 function persistInteractiveSessionMatchLogEvent(
   context: IInteractiveSessionRuntimeContext,
   event: IGameEvent,
+  matchLog: IInteractiveMatchLog,
 ): void {
   const session = context.getSession();
   const matchId = session.matchId ?? session.id;
   void persistMatchEvent(
     matchId,
     event,
-    matchLogStorage,
+    matchLog,
     event.type === GameEventType.GameEnded
       ? createPendingOutcomePublication(matchId, event)
       : undefined,

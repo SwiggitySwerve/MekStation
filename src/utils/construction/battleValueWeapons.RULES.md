@@ -76,7 +76,7 @@ validate-bv-magshot.test.ts includes the Morpheus MASS prerequisite.
 
 # Marked weapon identity
 
-The [critical-mount resolver](../../../scripts/validate-bv-crit-weapon-mounts.ts)
+The [critical-mount resolver](./validate-bv-crit-weapon-mounts.ts)
 matches rear and turret markers by location, weapon family and, on mixed
 designs, the resolved tech base. Each run of marked cells uses that variant's
 slot count. The [loader's catalog routes](../../services/units/unitLoaderService/criticalSlotEquipment.RULES.md#mixed-tech-identity)

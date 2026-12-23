@@ -14,11 +14,16 @@ import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
+import '../lib/p2p/localBattleHost';
 import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
 // Import only browser-safe services directly to avoid Node.js-only SQLite
 import { getEquipmentRegistry } from '../services/equipment/EquipmentRegistry';
+import { formulaRegistry } from '../services/equipment/FormulaRegistry';
+import { customFormulaStorage } from '../services/persistence/customFormulaStorage';
 import { getIndexedDBService } from '../services/persistence/IndexedDBService';
 import { logger } from '../utils/logger';
+
+formulaRegistry.useStorage(customFormulaStorage);
 
 /**
  * Initialize browser-safe services

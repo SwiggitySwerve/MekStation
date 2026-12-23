@@ -1,10 +1,11 @@
+import { isMTFCriticalSlotSystemName } from '@/services/conversion/MTFVocabulary';
+import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
+
 import type { UnitData } from './validate-bv-types';
 
-import { isMTFCriticalSlotSystemName } from '../src/services/conversion/MTFVocabulary';
-import { normalizeMechBVSourceName } from '../src/utils/construction/battleValueAmmo';
-import { getAmsBVWeaponKind } from '../src/utils/construction/battleValueDefensive';
-import { getEquipmentEntry } from '../src/utils/construction/equipmentBVResolver';
-import { parseEquipmentSizeNumber } from '../src/utils/equipmentSize';
+import { normalizeMechBVSourceName } from './battleValueAmmo';
+import { getAmsBVWeaponKind } from './battleValueDefensive';
+import { getEquipmentEntry } from './equipmentBVResolver';
 import { processCritAmmoSlot } from './validate-bv-crit-scan-ammo';
 import { finalizeCritScan } from './validate-bv-crit-scan-finalize';
 import {
