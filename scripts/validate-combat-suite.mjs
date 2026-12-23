@@ -99,6 +99,7 @@ function run(label, command, args, options = {}) {
       ...process.env,
       BASELINE_BROWSER_MAPPING_IGNORE_OLD_DATA: 'true',
       BROWSERSLIST_IGNORE_OLD_DATA: 'true',
+      ...options.env,
     },
     shell: useShell,
     stdio: ['inherit', 'pipe', 'pipe'],
@@ -128,11 +129,28 @@ function run(label, command, args, options = {}) {
   });
 }
 
-await run('Jest catalog and behavior coverage', process.execPath, [
-  'node_modules/jest/bin/jest.js',
-  '--runTestsByPath',
-  ...COMBAT_VALIDATION_TESTS,
-]);
+// simulation-combat-integration plays 200 and 50 whole games in two cases, four
+// fifths of this suite's time. Nightly's full-statistical-proofs keeps those
+// sizes; here the same assertions run over the first 95 and 10 games. The first
+// 95 hold every way a unit is destroyed in the 200 (pilot death, engine, head).
+// The two statistical batches (20 and 50 games) stay at full size.
+const BATCH_COUNTS = {
+  SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT:
+    process.env.SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT ?? '95',
+  SIMULATION_COMBAT_FULL_BATCH_COUNT:
+    process.env.SIMULATION_COMBAT_FULL_BATCH_COUNT ?? '10',
+};
+
+await run(
+  'Jest catalog and behavior coverage',
+  process.execPath,
+  [
+    'node_modules/jest/bin/jest.js',
+    '--runTestsByPath',
+    ...COMBAT_VALIDATION_TESTS,
+  ],
+  { env: BATCH_COUNTS },
+);
 
 await run(
   'Assert unresolved gap inventory baseline',
