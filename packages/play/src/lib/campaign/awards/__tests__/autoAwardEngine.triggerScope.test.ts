@@ -9,6 +9,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
@@ -101,7 +102,11 @@ const pilot: IPilot = {
 };
 
 const categoriesFor = (trigger: AutoAwardTrigger): Set<AutoAwardCategory> =>
-  new Set(processAutoAwards(campaign, trigger).map((e) => e.category));
+  new Set(
+    processAutoAwards(campaign, trigger, campaignDayStores).map(
+      (e) => e.category,
+    ),
+  );
 
 beforeEach(() => {
   useCampaignRosterStore.setState({
@@ -167,9 +172,11 @@ describe('P3(b): the trigger chooses the categories evaluated', () => {
         },
       },
     };
-    const kills = processAutoAwards(best, 'post_mission').filter(
-      (e) => e.category === AutoAwardCategory.KILL,
-    );
+    const kills = processAutoAwards(
+      best,
+      'post_mission',
+      campaignDayStores,
+    ).filter((e) => e.category === AutoAwardCategory.KILL);
     expect(kills.map((e) => e.awardId)).toEqual(['warrior']);
   });
 });
@@ -177,16 +184,20 @@ describe('P3(b): the trigger chooses the categories evaluated', () => {
 describe('ruling (3): participantPilotIds limits the roster evaluated', () => {
   it('an empty list evaluates nobody; absent evaluates the whole roster', () => {
     expect(
-      processAutoAwards(campaign, 'post_mission', { participantPilotIds: [] }),
+      processAutoAwards(campaign, 'post_mission', campaignDayStores, {
+        participantPilotIds: [],
+      }),
     ).toEqual([]);
     expect(
       new Set(
-        processAutoAwards(campaign, 'post_mission').map((e) => e.personId),
+        processAutoAwards(campaign, 'post_mission', campaignDayStores).map(
+          (e) => e.personId,
+        ),
       ),
     ).toEqual(new Set([PILOT]));
     expect(
       new Set(
-        processAutoAwards(campaign, 'post_mission', {
+        processAutoAwards(campaign, 'post_mission', campaignDayStores, {
           participantPilotIds: [PILOT],
         }).map((e) => e.personId),
       ),

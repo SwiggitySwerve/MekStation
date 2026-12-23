@@ -19,18 +19,13 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 
 import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 
 import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
-
-export interface IEventHistoryEffectiveStreamHead {
-  readonly branchId: string;
-  readonly revision: number;
-  readonly digest: string;
-}
 
 const MISSING_HEAD: IEventHistoryEffectiveStreamHead = Object.freeze({
   branchId: ROOT_EVENT_BRANCH_ID,

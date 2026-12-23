@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 
 import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 import {
@@ -28,8 +29,6 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import {

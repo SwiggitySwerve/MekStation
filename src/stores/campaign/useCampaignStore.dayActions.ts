@@ -1,3 +1,5 @@
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
 import { toast } from '@/components/shared/Toast';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
@@ -27,11 +29,21 @@ import {
   type ICampaignAdvance,
   type IComputedDay,
 } from './campaignDayCommit';
+import { campaignDayStores } from './campaignDayStores';
 import {
   advanceCoopDayThroughHost,
   coopHostTransport,
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
+
+type LoadPilotVault = (
+  campaign: ICampaign,
+  outcomes: readonly ICombatOutcome[],
+) => Promise<void> | null;
+
+/** loadPilotVaultFor over the app's own stores. */
+const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
+  loadPilotVaultFor(campaign, outcomes, campaignDayStores);
 
 export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
 
@@ -100,7 +112,7 @@ function advanceDayAction(
 function advanceOneDay(
   set: CampaignSet,
   get: CampaignGet,
-  loadVault: typeof loadPilotVaultFor = loadPilotVaultFor,
+  loadVault: LoadPilotVault = loadPilotVault,
   advance: ICampaignAdvance = ONE_DAY,
 ): MaybePromise<DayReport | null> {
   const { campaign } = get();
@@ -151,11 +163,11 @@ function advanceHostOrLocalDay(
  * with the clock lock held. The battle stays queued: applyOutcome refuses it
  * while the vault is unloaded. A later advance or retry loads again.
  */
-function loadVaultOncePerRun(): typeof loadPilotVaultFor {
+function loadVaultOncePerRun(): LoadPilotVault {
   let tried = false;
   return (campaign, outcomes) => {
     if (tried) return null;
-    const load = loadPilotVaultFor(campaign, outcomes);
+    const load = loadPilotVault(campaign, outcomes);
     tried = load !== null;
     return load;
   };
@@ -201,7 +213,7 @@ function advanceDaysAction(
 async function finishAsyncAdvanceDays(
   set: CampaignSet,
   get: CampaignGet,
-  loadVault: typeof loadPilotVaultFor,
+  loadVault: LoadPilotVault,
   firstPending: Promise<DayReport | null>,
   reports: DayReport[],
   nextIndex: number,
@@ -247,7 +259,7 @@ function travelToSystemAction(
         logTravelCommitSucceeded(report.campaign, preview);
         return true;
       };
-      const report = advanceOneDay(set, get, loadPilotVaultFor, {
+      const report = advanceOneDay(set, get, loadPilotVault, {
         days: preview.elapsedDays,
         name: 'jump',
         depart: (campaign) => departForSystem(campaign, preview),
@@ -271,7 +283,11 @@ function previewTravelToSystemAction(
       return null;
     }
 
-    const preview = buildStarmapTravelPreview(campaign, systemId);
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      systemId,
+      campaignDayStores,
+    );
     logTravelPreview(campaign, systemId, preview);
     return preview;
   };

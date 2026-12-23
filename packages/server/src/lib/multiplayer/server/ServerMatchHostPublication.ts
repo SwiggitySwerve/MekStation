@@ -2,6 +2,10 @@ import type {
   IMatchStore,
   IPublicationOutboxStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchCommandBatch,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 /**
  * The commit / publish passes of a match command.
@@ -30,11 +34,6 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
-
-import type {
-  IMatchCommandBatch,
-  MatchBatchAppendResult,
-} from './matchCommandBatch';
 
 import { exitForE2EFault } from './DurableMatchStore';
 

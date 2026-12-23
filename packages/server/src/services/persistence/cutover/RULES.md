@@ -1,6 +1,6 @@
 # Switch live data once
 
-These are the rules for converting players' data to the current format. The code in this folder rehearses the conversion on copies. **No player's data has been switched.** The remaining work is in [Open work](../../../../docs/OPEN-WORK.md#desktop-app-and-data).
+These are the rules for converting players' data to the current format. The code in this folder rehearses the conversion on copies. **No player's data has been switched.** The remaining work is in [Open work](../../../../../../docs/OPEN-WORK.md#desktop-app-and-data).
 
 The code and its comments call this work "Phase 5". The two sections below are kept word for word from the plan of December 2026 (`openspec/planning/ACTIVE-CHANGES-ROADMAP.md`) and the audit of 12 December 2026 (`docs/audits/2026-12-12-mekstation-direction.md`). Only links and one list of finished test runs were changed. File lines are as they were on that date.
 
@@ -8,9 +8,9 @@ The code and its comments call this work "Phase 5". The two sections below are k
 
 **5.1 · Shared rules and conversion.** The [shared campaign source](../../../lib/campaign/authority/sharedCampaignRules.ts) verifies the GM at commit. Members review the saved rules before launch. Solo, shared, standalone and simulated battles use the recorded opening. The Phase 5 audit (`git show 718d1917c:docs/audits/2026-12-14-phase-5-shared-battles.md`) records where designs, visibility, replay, rewind and continued play were checked. A host can retry the original request from the same page or reopen a checkpointed encounter. Co-op preview limits (`git show 718d1917c:docs/audits/2026-12-15-phase-5-recovery.md`) include a reload before that checkpoint, participation across browsers and delivery of hosted outcomes.
 
-**House rules.** [Shared review and older saves](../../../../docs/CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover) use the authenticated campaign source. Only verified equivalence permits an automatic v1 selection. A difference or unknown prior behavior needs a GM decision. A saved choice applies to future battles.
+**House rules.** [Shared review and older saves](../../../../../../docs/CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover) use the authenticated campaign source. Only verified equivalence permits an automatic v1 selection. A difference or unknown prior behavior needs a GM decision. A saved choice applies to future battles.
 
-**5.2 · Coordinated activation.** The [current readers and writers](../../../types/gameplay/ReplayFidelityVersion.RULES.md) support producer 3. The [offline rehearsal](rehearsal/README.md) backs up supplied copies, restores a control, converts a separate stage and repeats the conversion. It checks identities, required links, access, delivery, outcomes and active battles. An unresolved decision can survive a clean copy and still prevent activation.
+**5.2 · Coordinated activation.** The [current readers and writers](../../../../../engine/src/types/gameplay/ReplayFidelityVersion.RULES.md) support producer 3. The [offline rehearsal](rehearsal/README.md) backs up supplied copies, restores a control, converts a separate stage and repeats the conversion. It checks identities, required links, access, delivery, outcomes and active battles. An unresolved decision can survive a clean copy and still prevent activation.
 
 **Operational boundary.** A live switch needs a complete inventory, stopped writers, fresh verified backups, a successful rehearsal with every required store accounted for and a coordinated change of runtime paths. Retain all originals for rollback. The repository checks do not change player data.
 

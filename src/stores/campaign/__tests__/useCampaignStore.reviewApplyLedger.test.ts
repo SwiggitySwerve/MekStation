@@ -13,6 +13,7 @@ import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBat
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -75,7 +76,7 @@ describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6
   ): void {
     const state = store.getState();
     const campaign = state.campaign as ICampaignWithBattleState;
-    const result = applyPostBattle(outcome, campaign);
+    const result = applyPostBattle(outcome, campaign, campaignDayStores);
     state.updateCampaign(result.campaign);
     state.markBattleReviewed(outcome.matchId);
   }

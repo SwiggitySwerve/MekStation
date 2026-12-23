@@ -10,7 +10,8 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -30,6 +31,8 @@ import {
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 jest.mock('@/lib/campaign/processors', () => ({

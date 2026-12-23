@@ -1,3 +1,4 @@
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { IDayEvent, IDayProcessor } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -10,7 +11,7 @@ import type {
 
 import {
   contractProcessor,
-  dailyCostsProcessor,
+  createDailyCostsProcessor,
   repairProgressProcessor,
   unitMarketProcessor,
   personnelMarketProcessor,
@@ -47,18 +48,22 @@ export interface IGmTimeCascadeProjectedEffectFailure {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const TIME_CASCADE_PROCESSORS = [
-  repairProgressProcessor,
-  contractProcessor,
-  dailyCostsProcessor,
-  unitMarketProcessor,
-  personnelMarketProcessor,
-  contractMarketProcessor,
-] as const satisfies readonly IDayProcessor[];
+const timeCascadeProcessors = (
+  stores: ICampaignDayStores,
+): readonly IDayProcessor[] =>
+  [
+    repairProgressProcessor,
+    contractProcessor,
+    createDailyCostsProcessor(stores),
+    unitMarketProcessor,
+    personnelMarketProcessor,
+    contractMarketProcessor,
+  ].sort((a, b) => a.phase - b.phase);
 
 export function buildGmTimeCascadeProjectedEffect(
   payload: IGmTimeCascadeInterventionCommandPayload,
   state: IGmTimeCascadeInterventionState,
+  stores: ICampaignDayStores,
 ): IGmTimeCascadeProjectedEffectResult | IGmTimeCascadeProjectedEffectFailure {
   const { correction } = payload;
   if (correction.family !== 'time-advance') {
@@ -116,7 +121,12 @@ export function buildGmTimeCascadeProjectedEffect(
     state,
     correction.destinationSystemId,
   );
-  const projection = projectDays(initialCampaign, correction.days, generatedAt);
+  const projection = projectDays(
+    initialCampaign,
+    correction.days,
+    generatedAt,
+    stores,
+  );
   const externalEffects = correction.projectedExternalEffects ?? [];
   const externalConflicts = buildExternalConflicts(
     correction.externalEffectRefs,
@@ -178,11 +188,13 @@ function projectDays(
   campaign: ICampaign,
   days: number,
   generatedAt: string,
+  stores: ICampaignDayStores,
 ): {
   readonly campaign: ICampaignWithCommand;
   readonly daySummaries: IGmTimeCascadeProjectedEffect['daySummaries'];
   readonly events: readonly IDayEvent[];
 } {
+  const processors = timeCascadeProcessors(stores);
   let current = campaign as ICampaignWithCommand;
   const allEvents: IDayEvent[] = [];
   const daySummaries: IGmTimeCascadeProjectedEffect['daySummaries'][number][] =
@@ -194,9 +206,7 @@ function projectDays(
     const dayEvents: IDayEvent[] = [];
     let working = current;
 
-    for (const processor of [...TIME_CASCADE_PROCESSORS].sort(
-      (a, b) => a.phase - b.phase,
-    )) {
+    for (const processor of processors) {
       const result = processor.process(working, processedDate);
       working = result.campaign as ICampaignWithCommand;
       dayEvents.push(...result.events);

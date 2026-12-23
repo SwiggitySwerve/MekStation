@@ -39,6 +39,7 @@ import {
 } from '@/lib/campaign/processors';
 import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -528,7 +529,7 @@ async function buildWorld(pending: readonly ICombatOutcome[] = []) {
   installCampaignPersistenceWiring();
   useCampaignPersistenceStore.getState().markDirty();
   await useCampaignPersistenceStore.getState().saveCampaign();
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   STUB_PROCESSORS.forEach(pipeline.register);

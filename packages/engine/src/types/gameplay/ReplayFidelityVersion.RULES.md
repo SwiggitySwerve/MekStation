@@ -19,7 +19,7 @@ Producer 3 retains the following two rules. Its opening cannot carry a turn sequ
 - `recordedHouseRules` requires a complete opening with a bounded map, turn limit, seed, pinned base, selection revision and every effective value. [Opening validation](../../utils/gameplay/battleOpening.ts) detaches, checks and freezes the record. New decisions read the recorded choices even if the campaign changes later.
 - `campaignDeployment` carries starting condition and moves off-board starting units to free hexes in their deployment half. This can change positions and subsequent results for a newly launched simulation. A stored log retains its original events.
 
-[Hosted creation](../../lib/multiplayer/server/ServerMatchHostBootstrap.ts) binds the session and every new event's `gameId` to the server match ID. Recovery preserves historical event IDs. Hosted dice stay under server control. [Local recordings](../../engine/RULES.md) carry separate evidence for dice and AI decisions.
+[Hosted creation](../../../../server/src/lib/multiplayer/server/ServerMatchHostBootstrap.ts) binds the session and every new event's `gameId` to the server match ID. Recovery preserves historical event IDs. Hosted dice stay under server control. [Local recordings](../../engine/RULES.md) carry separate evidence for dice and AI decisions.
 
 Public replay admission requires the standalone selection or an ordinary encounter binding verified by the server. It refuses private starting conditions, reserved development and co-op IDs, incomplete settings and mismatched event sequences.
 
@@ -29,6 +29,6 @@ The historical source at `d5b4184e848829c6f087996691178522d7d90f72` and the late
 
 An explicit continuation with [externally verified provenance](../../utils/gameplay/battleOpening.ts) supports a producer 2 BattleMech opening from that exact revision. A mixed-family opening or an unknown source fails this check. The review helper reports “Rules not recorded” and preserves the event bytes. The historical comparison (`git show 718d1917c:docs/audits/2026-12-14-phase-3-campaign-encounters.md`) covers the measured shots only.
 
-Legacy compatibility paths still exist. Successful playback alone cannot guarantee a historical next shot. The [offline rehearsal](../../services/persistence/cutover/rehearsal/README.md) allows review of a completed log with missing provenance and blocks an active battle whose continuation it cannot prove.
+Legacy compatibility paths still exist. Successful playback alone cannot guarantee a historical next shot. The [offline rehearsal](../../../../server/src/services/persistence/cutover/rehearsal/README.md) allows review of a completed log with missing provenance and blocks an active battle whose continuation it cannot prove.
 
-See [the published writer change](../../../openspec/changes/activate-replay-fidelity-writer/proposal.md) and the lock proofs (`git show 718d1917c:docs/audits/2026-12-11-r11a-fidelity-writer.md`).
+See [the published writer change](../../../../../openspec/changes/activate-replay-fidelity-writer/proposal.md) and the lock proofs (`git show 718d1917c:docs/audits/2026-12-11-r11a-fidelity-writer.md`).

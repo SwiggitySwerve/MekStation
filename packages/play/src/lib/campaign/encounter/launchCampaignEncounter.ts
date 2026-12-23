@@ -18,7 +18,7 @@
  * @module lib/campaign/encounter/launchCampaignEncounter
  */
 
-import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 

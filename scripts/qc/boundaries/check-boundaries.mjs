@@ -171,6 +171,19 @@ function mapChanges(main, here, files) {
 /** Main's history is missing, so nothing can be compared with it. */
 class UnreadableMain extends Error {}
 
+/** The commits being merged into HEAD, when a merge is not committed yet. */
+function mergeHeads(git) {
+  const file = git(
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-path',
+    'MERGE_HEAD',
+  ).trim();
+  return fs.existsSync(file)
+    ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
+    : [];
+}
+
 /** Returns a reader of main's JSON files: null for one main does not have. */
 function mainReader(root) {
   const git = (...args) =>
@@ -180,7 +193,8 @@ function mainReader(root) {
     });
   let base;
   try {
-    base = git('merge-base', 'HEAD', 'origin/main').trim();
+    // Before a merge is committed, HEAD alone still points at the old base.
+    base = git('merge-base', 'origin/main', 'HEAD', ...mergeHeads(git)).trim();
   } catch {
     throw new UnreadableMain(
       'Cannot compare the boundary files with main: `git merge-base HEAD origin/main` failed. ' +

@@ -11,6 +11,7 @@
  * with an unchanged projector version and digest.
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
@@ -32,7 +33,6 @@ import {
   isMaterializedSnapshotCompatible,
   recordFirstJournalAuthorityCommand,
   rollbackToSnapshotAuthority,
-  type ICampaignCutoverMarker,
 } from '../campaignAuthorityMigration';
 
 const NOW = '3025-01-03T00:00:00.000Z';

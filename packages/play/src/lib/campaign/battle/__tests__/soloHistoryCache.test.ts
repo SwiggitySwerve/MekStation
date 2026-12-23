@@ -10,6 +10,7 @@ import {
   recoverCampaignBattle,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
+import { readCampaignBattleRecord } from '@/lib/campaign/battle/campaignBattleRecord';
 import {
   commitSoloAction,
   launchSoloEncounter,
@@ -27,7 +28,6 @@ import { EncounterStatus } from '@/types/encounter';
 import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 
-import { readCampaignBattleRecord } from '../campaignBattleRecord';
 import {
   createSoloVerifiedHistoryCache,
   SOLO_VERIFIED_HISTORY_LIMIT,
@@ -41,20 +41,19 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
 });
 
 jest.mock('@/lib/campaign/battle/campaignBattle', () => {
-  const actual =
-    jest.requireActual<typeof import('@/lib/campaign/battle/campaignBattle')>(
-      '../campaignBattle',
-    );
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/battle/campaignBattle')
+  >('@/lib/campaign/battle/campaignBattle');
   return {
     ...actual,
     recoverCampaignBattle: jest.fn(actual.recoverCampaignBattle),
   };
 });
 
-jest.mock('../campaignBattleRecord', () => {
-  const actual = jest.requireActual<typeof import('../campaignBattleRecord')>(
-    '../campaignBattleRecord',
-  );
+jest.mock('@/lib/campaign/battle/campaignBattleRecord', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/battle/campaignBattleRecord')
+  >('@/lib/campaign/battle/campaignBattleRecord');
   return {
     ...actual,
     readCampaignBattleRecord: jest.fn(actual.readCampaignBattleRecord),

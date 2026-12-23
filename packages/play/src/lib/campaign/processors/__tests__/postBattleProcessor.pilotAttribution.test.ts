@@ -17,6 +17,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -201,7 +202,7 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       unitDeltas: [createDelta(sessionUnitId, { pilotRef: vaultPilotId })],
     });
 
-    const { summary } = applyPostBattle(outcome, campaign);
+    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
 
     // Nonzero pilotsUpdated via the linkage — the D9 acceptance bar.
     expect(summary.pilotsUpdated).toEqual([vaultPilotId]);
@@ -225,7 +226,7 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       unitDeltas: [createDelta('unit-A')],
     });
 
-    const { summary } = applyPostBattle(outcome, campaign);
+    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
 
     expect(summary.pilotsUpdated).toEqual(['unit-A']);
     const updated = useCampaignRosterStore
@@ -248,10 +249,13 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       ],
     });
 
-    expect(() => applyPostBattle(outcome, campaign)).not.toThrow();
+    expect(() =>
+      applyPostBattle(outcome, campaign, campaignDayStores),
+    ).not.toThrow();
     const { summary } = applyPostBattle(
       outcome,
       createTestCampaign({ id: 'camp-pilot-attribution-2' }),
+      campaignDayStores,
     );
     expect(summary.pilotsUpdated).toHaveLength(0);
     // T1: opponent units have no roster unit, so no campaign unit state
@@ -302,7 +306,7 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       ],
     });
 
-    const { summary } = applyPostBattle(outcome, campaign);
+    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
     expect(summary.pilotsUpdated).toEqual([vaultPilotId]);
     const updated = useCampaignRosterStore
       .getState()
@@ -347,7 +351,7 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       unitDeltas: [createDelta(unitId, { side: GameSide.Player })],
     });
 
-    const { summary } = applyPostBattle(outcome, campaign);
+    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
     expect(summary.errors).toEqual([]);
     expect(summary.pilotsUpdated).toEqual([unitId]);
     const updated = useCampaignRosterStore
@@ -367,7 +371,7 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       unitDeltas: [createDelta('unit-B', { pilotRef: null })],
     });
 
-    const { summary } = applyPostBattle(outcome, campaign);
+    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
     expect(summary.pilotsUpdated).toEqual(['unit-B']);
   });
 });

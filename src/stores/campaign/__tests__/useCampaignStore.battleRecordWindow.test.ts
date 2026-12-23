@@ -28,6 +28,7 @@ import {
   vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
@@ -216,7 +217,7 @@ describe('PR3a: outside the pipeline the record is saved at once, and a re-apply
     const { store, held, outcome, pilotId } = world;
 
     // What review.tsx handleApply does.
-    applyPostBattle(outcome, store.getState().campaign!);
+    applyPostBattle(outcome, store.getState().campaign!, campaignDayStores);
     expect(openPut(held, pilotId)).toBeDefined();
     await drain(held);
     expect(recordIds(pilotId)).toEqual({ vault: [BATTLE], sqlite: [BATTLE] });
@@ -224,7 +225,7 @@ describe('PR3a: outside the pipeline the record is saved at once, and a re-apply
     await reloadAfterFailedCampaignSave(world);
     expect(recordIds(pilotId).vault).toEqual([BATTLE]);
 
-    applyPostBattle(outcome, store.getState().campaign!);
+    applyPostBattle(outcome, store.getState().campaign!, campaignDayStores);
     await drain(held);
 
     expect(recordIds(pilotId)).toEqual({ vault: [BATTLE], sqlite: [BATTLE] });

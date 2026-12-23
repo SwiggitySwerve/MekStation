@@ -1,29 +1,31 @@
+import type { ICampaignDayStores } from '../campaignDayStores';
+
 import { getDayPipeline } from '../dayPipeline';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
-import { autoAwardsProcessor } from './autoAwardsProcessor';
+import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractMoraleProcessor } from './contractMoraleProcessor';
 import { contractProcessor } from './contractProcessor';
-import { dailyCostsProcessor } from './dailyCostsProcessor';
+import { createDailyCostsProcessor } from './dailyCostsProcessor';
 import { factionStandingProcessor } from './factionStandingProcessor';
-import { financialProcessor } from './financialProcessor';
-import { healingProcessor } from './healingProcessor';
-import { inventoryProjectionProcessor } from './inventoryProjectionProcessor';
+import { createFinancialProcessor } from './financialProcessor';
+import { createHealingProcessor } from './healingProcessor';
+import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
 import {
   contractMarketProcessor,
   personnelMarketProcessor,
   unitMarketProcessor,
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
-import { postBattleProcessor } from './postBattleProcessor';
-import { randomEventsProcessor } from './randomEventsProcessor';
+import { createPostBattleProcessor } from './postBattleProcessor';
+import { createRandomEventsProcessor } from './randomEventsProcessor';
 import { refitProcessor } from './refitProcessor';
 import { repairProgressProcessor } from './repairProgressProcessor';
 import { repairQueueBuilderProcessor } from './repairQueueBuilderProcessor';
 import { salvageProcessor } from './salvageProcessor';
 import { scenarioEncounterBridgeProcessor } from './scenarioEncounterBridgeProcessor';
 import { scenarioGenerationProcessor } from './scenarioGenerationProcessor';
-import { turnoverProcessor } from './turnoverProcessor';
-import { vocationalTrainingProcessor } from './vocationalTrainingProcessor';
+import { createTurnoverProcessor } from './turnoverProcessor';
+import { createVocationalTrainingProcessor } from './vocationalTrainingProcessor';
 
 let registered = false;
 
@@ -60,22 +62,25 @@ let registered = false;
  * training (EVENTS = 800, independent roster bookkeeping), and faction
  * standing (EVENTS = 800, last EVENTS step per MekHQ's end-of-day
  * `performFactionStandingChecks`).
+ *
+ * `stores` is the roster and vault every day reads and writes. Only the first
+ * call registers, so its stores stay until `_resetBuiltinRegistration`.
  */
-export function registerBuiltinProcessors(): void {
+export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   if (registered) return;
 
   const pipeline = getDayPipeline();
-  pipeline.register(postBattleProcessor);
+  pipeline.register(createPostBattleProcessor(stores));
   pipeline.register(salvageProcessor);
   pipeline.register(repairQueueBuilderProcessor);
   pipeline.register(repairProgressProcessor);
-  pipeline.register(healingProcessor);
+  pipeline.register(createHealingProcessor(stores));
   pipeline.register(contractProcessor);
   // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager
   // .java:1264-1271 (e7adc2c).
   pipeline.register(contractMoraleProcessor);
-  pipeline.register(dailyCostsProcessor);
+  pipeline.register(createDailyCostsProcessor(stores));
   // Per audit finding D-2 (2026-06-09): the role-based financial
   // processor (phase FINANCES, same as dailyCosts) was shipped and
   // unit-tested but never registered here. The two finance processors
@@ -83,15 +88,15 @@ export function registerBuiltinProcessors(): void {
   // dailyCosts no-ops when the flag is true, financial no-ops when it
   // is false — so registering both never double-charges. This mirrors
   // MekHQ's `finances.newDay` running after personnel/markets/units.
-  pipeline.register(financialProcessor);
-  pipeline.register(autoAwardsProcessor);
+  pipeline.register(createFinancialProcessor(stores));
+  pipeline.register(createAutoAwardsProcessor(stores));
   // Per audit finding D-2: turnover (phase PERSONNEL) registers after
   // healing and auto-awards so departures are evaluated against the
   // day's settled personnel state — MekHQ runs retirement/turnover
   // bookkeeping inside personnel processing after per-person medical
   // work, and turnover payouts must debit the balance before the
   // FINANCES phase settles the day's books.
-  pipeline.register(turnoverProcessor);
+  pipeline.register(createTurnoverProcessor(stores));
   registerAcquisitionProcessor();
   // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
   // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
@@ -104,8 +109,8 @@ export function registerBuiltinProcessors(): void {
   // module's own contract) registers after morale — it is independent
   // personnel-progression bookkeeping (roster-store timer/XP patches)
   // with no dependency on the day's other EVENTS processors.
-  pipeline.register(vocationalTrainingProcessor);
-  pipeline.register(randomEventsProcessor);
+  pipeline.register(createVocationalTrainingProcessor(stores));
+  pipeline.register(createRandomEventsProcessor(stores));
   pipeline.register(unitMarketProcessor);
   pipeline.register(personnelMarketProcessor);
   pipeline.register(contractMarketProcessor);
@@ -122,7 +127,7 @@ export function registerBuiltinProcessors(): void {
   // and inventory projection (CLEANUP) still sort after it by phase.
   pipeline.register(factionStandingProcessor);
   pipeline.register(scenarioEncounterBridgeProcessor);
-  pipeline.register(inventoryProjectionProcessor);
+  pipeline.register(createInventoryProjectionProcessor(stores));
 
   registered = true;
 }

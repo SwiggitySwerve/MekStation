@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 
 import {
   CombatEndReason,
@@ -35,8 +36,6 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import {
   COMPLETED_MATCH_RETENTION_MS,

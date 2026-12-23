@@ -35,7 +35,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 

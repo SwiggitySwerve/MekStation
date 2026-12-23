@@ -21,6 +21,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
@@ -37,9 +38,11 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import { DayPhase } from '../../dayPipeline';
 import {
-  autoAwardsProcessor,
+  createAutoAwardsProcessor,
   persistDayAwardGrants,
 } from '../autoAwardsProcessor';
+
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 // ----------------------------------------------------------------------------
 // Fixtures
@@ -327,7 +330,7 @@ describe('autoAwardsProcessor — vault persistence', () => {
     const campaign = createTestCampaign();
     const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
 
-    persistDayAwardGrants(result.events);
+    persistDayAwardGrants(result.events, campaignDayStores);
 
     const putCalls = mockFetch.mock.calls.filter(
       (call) => ((call[1] as RequestInit)?.method ?? 'GET') === 'PUT',

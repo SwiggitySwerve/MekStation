@@ -1,10 +1,10 @@
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import {
   AutoAwardTrigger,
   IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaign } from '@/types/campaign/Campaign';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { evaluateAutoAwards } from './planAutoAwards';
 
@@ -13,7 +13,7 @@ export { getEligiblePersonnel } from './planAutoAwards';
 /**
  * Process auto-awards for all eligible personnel.
  *
- * Reads entries from useCampaignRosterStore and vault from usePilotStore
+ * Reads the roster and the vault from `stores`
  * (PR3 task 5.5) and evaluates them with the store-free
  * `evaluateAutoAwards` (planAutoAwards.ts), which owns the rules.
  *
@@ -27,6 +27,7 @@ export { getEligiblePersonnel } from './planAutoAwards';
 export function processAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
+  stores: ICampaignDayStores,
   context?: {
     missionId?: string;
     scenarioId?: string;
@@ -38,8 +39,8 @@ export function processAutoAwards(
   return evaluateAutoAwards({
     campaign,
     trigger,
-    roster: useCampaignRosterStore.getState().pilots,
-    pilots: usePilotStore.getState().pilots,
+    roster: stores.roster.getState().pilots,
+    pilots: stores.vault.getState().pilots,
     participantPilotIds: context?.participantPilotIds,
   });
 }

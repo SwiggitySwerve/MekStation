@@ -7,7 +7,7 @@ import type Database from 'better-sqlite3';
 
 import { randomUUID } from 'node:crypto';
 
-import type { ICampaignLaunchHead } from '@/lib/campaign/authority/campaignLaunchHead';
+import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
 import type {
   BattleRulesRequest,

@@ -30,7 +30,7 @@ These four optional design models grew out of the TLA-ts audit of 18 December 20
 
 ### Committed retry on a live connection
 
-Five cases model the interruption reproduced in [the live client and SQLite tests](../../../src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts). A command can reach the match store before the journal or the host applies it.
+Five cases model the interruption reproduced in [the live client and SQLite tests](../../../packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts). A command can reach the match store before the journal or the host applies it.
 
 | Case                             | Design under test                                   | Expected                                                                         |
 | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |

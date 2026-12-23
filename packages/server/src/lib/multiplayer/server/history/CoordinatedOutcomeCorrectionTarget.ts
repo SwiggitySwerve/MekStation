@@ -41,13 +41,13 @@ import type { IRetainedSourceEvent } from '@/lib/campaign/rebuild/CampaignReplac
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IEventHistoryCorrectionLease } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
-import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
-
 import type {
   CoordinatedCorrectionSagaState,
-  IAcceptedCoordinatedOutcomeCorrection,
   ICoordinatedCorrectionSaga,
-} from './CoordinatedOutcomeCorrectionSaga';
+} from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+
+import type { IAcceptedCoordinatedOutcomeCorrection } from './CoordinatedOutcomeCorrectionSaga';
 import type { ICampaignCombatOutcomeReplacementReceipt } from './CoordinatedOutcomeCorrectionTarget.steps';
 
 import { throwForE2EFault } from '../DurableMatchStore';

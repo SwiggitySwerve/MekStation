@@ -13,7 +13,7 @@
  * 2.3 owns routing the host through append-at-revision.
  */
 
-import type { IAdaptedUnit } from '@/engine/types';
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type {
   IGameEvent,
@@ -39,21 +39,6 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { stampRollsOnNewEvents } from './ServerMatchHostEvents';
-
-export interface IDecideCommandBatchDeps {
-  readonly randomSeed: number;
-  readonly diceSeed: number;
-  readonly playerUnits?: readonly IAdaptedUnit[];
-  readonly opponentUnits?: readonly IAdaptedUnit[];
-  /**
-   * When set, the scratch session consumes this roller instead of
-   * re-seeding from `diceSeed`. The journal-authority host passes the
-   * live capture so decide continues the match dice cursor (L1).
-   * Server-owned commands (the co-op opponent) must pass it too: a
-   * `diceSeed` derived from public facts would make their rolls predictable.
-   */
-  readonly d6Roller?: D6Roller;
-}
 
 export interface ICommandDecision {
   readonly events: readonly IGameEvent[];

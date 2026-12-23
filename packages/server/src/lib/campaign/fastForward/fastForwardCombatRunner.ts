@@ -42,8 +42,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ICampaignBattleUnitManifestRecord } from '@/lib/campaign/battleUnitManifest';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
-import type { FastForwardBridgedScenarioHandoff } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { IPilotVaultPort } from '@/lib/campaign/campaignDayStores';
+import type {
+  FastForwardBattleRunner,
+  FastForwardBridgedScenarioHandoff,
+} from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -112,7 +115,7 @@ export interface IFastForwardCampaignStores {
   readonly getCampaign: () => ICampaign | null;
   readonly getRoster: () => IFastForwardRoster;
   readonly setRoster: (roster: IFastForwardRoster) => void;
-  readonly getPilots: () => readonly IPilot[];
+  readonly vault: Pick<IPilotVaultPort, 'getState'>;
   /** False when the campaign is no longer the live one. */
   readonly recordBattleUnitManifest: (
     record: ICampaignBattleUnitManifestRecord,
@@ -487,7 +490,7 @@ export async function runFastForwardBattle(
   // Task 3.3(d): real catalog-adapted construction — the same path the
   // live SP auto-resolve launch uses. Roster-linked slots resolve against
   // the admitted launch roster, so each fights as its assigned revision.
-  const pilots: readonly IPilot[] = stores.getPilots();
+  const pilots: readonly IPilot[] = stores.vault.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,

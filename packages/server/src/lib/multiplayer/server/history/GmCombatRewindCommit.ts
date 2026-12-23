@@ -60,6 +60,11 @@ export {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
+export {
+  GM_COMBAT_REWIND_COMMIT_REFUSALS,
+  type GmCombatRewindCommitRefusal,
+  type GmCombatRewindCommitResult,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 const DEFAULT_LEASE_TTL_MS = 30_000;
 

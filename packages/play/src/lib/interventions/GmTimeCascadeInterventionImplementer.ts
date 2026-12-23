@@ -1,3 +1,4 @@
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type {
   IGmPrivateMetadata,
   IGmTimeCascadeInterventionCommandPayload,
@@ -35,7 +36,9 @@ type TimeCascadeRecord = IInterventionLedgerRecord<
   IGmTimeCascadeInterventionDomainPayload
 >;
 
-export function createGmTimeCascadeInterventionImplementer(): IInterventionLedgerImplementer<
+export function createGmTimeCascadeInterventionImplementer(
+  stores: ICampaignDayStores,
+): IInterventionLedgerImplementer<
   TimeCascadeCommand,
   IGmTimeCascadeInterventionState,
   IGmPrivateMetadata,
@@ -56,6 +59,7 @@ export function createGmTimeCascadeInterventionImplementer(): IInterventionLedge
       const projected = buildGmTimeCascadeProjectedEffect(
         command.payload,
         state,
+        stores,
       );
       if (!projected.effect) {
         return blockedTimeCascadePreview(
@@ -116,9 +120,12 @@ export function createGmTimeCascadeInterventionImplementer(): IInterventionLedge
 
 export function registerGmTimeCascadeInterventionImplementer(
   ledger: InterventionLedger<IGmTimeCascadeInterventionState>,
+  stores: ICampaignDayStores,
 ): InterventionLedger<IGmTimeCascadeInterventionState> {
   return ledger.register(
-    createGmTimeCascadeInterventionImplementer() as IInterventionLedgerImplementer<
+    createGmTimeCascadeInterventionImplementer(
+      stores,
+    ) as IInterventionLedgerImplementer<
       IInterventionLedgerCommand,
       IGmTimeCascadeInterventionState
     >,

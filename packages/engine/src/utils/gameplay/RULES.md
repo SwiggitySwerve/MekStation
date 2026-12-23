@@ -1,6 +1,6 @@
 # Alternating battles
 
-The new playable sequence is a MekStation house rule approved on 2026-12-16. Its contract is in [the orchestration specification](../../../openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md).
+The new playable sequence is a MekStation house rule approved on 2026-12-16. Its contract is in [the orchestration specification](../../../../../openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md).
 
 ## Authority and compatibility
 
@@ -63,4 +63,4 @@ A hosted player's broadcast can deliver a declaration after the lock that releas
 
 ## Movement and displacement
 
-[Movement consequences](../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) are selected by the same opening. The [movement rules](movement/README.md) explain legal transit, landing, moving footprints and the preview. A forced displacement uses the live board after earlier resolutions. A hosted preview is advisory and consumes no dice. A refusal due to a hidden occupant must not identify the unit.
+[Movement consequences](../../../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) are selected by the same opening. The [movement rules](movement/README.md) explain legal transit, landing, moving footprints and the preview. A forced displacement uses the live board after earlier resolutions. A hosted preview is advisory and consumes no dice. A refusal due to a hidden occupant must not identify the unit.

@@ -268,8 +268,6 @@ export const P2P_CONFIG = {
   ] as const,
   /** Maximum number of peer connections */
   maxConnections: 20,
-  /** Room code length */
-  roomCodeLength: 6,
   /** Reconnection attempts before giving up */
   maxReconnectAttempts: 5,
   /** Base delay for exponential backoff (ms) */

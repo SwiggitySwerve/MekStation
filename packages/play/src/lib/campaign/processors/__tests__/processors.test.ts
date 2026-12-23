@@ -1,5 +1,6 @@
 import type { ILoan } from '@/types/campaign/Loan';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
@@ -24,9 +25,12 @@ import { createInjury } from '@/types/campaign/Person';
 
 import { DayPhase, getDayPipeline, _resetDayPipeline } from '../../dayPipeline';
 import { contractProcessor } from '../contractProcessor';
-import { dailyCostsProcessor } from '../dailyCostsProcessor';
-import { healingProcessor } from '../healingProcessor';
+import { createDailyCostsProcessor } from '../dailyCostsProcessor';
+import { createHealingProcessor } from '../healingProcessor';
 import { registerBuiltinProcessors, _resetBuiltinRegistration } from '../index';
+
+const healingProcessor = createHealingProcessor(campaignDayStores);
+const dailyCostsProcessor = createDailyCostsProcessor(campaignDayStores);
 
 function createTestForce(id: string, unitIds: string[] = []): IForce {
   return {
@@ -358,7 +362,7 @@ describe('registerBuiltinProcessors', () => {
   });
 
   it('should register all twenty-three builtin processors', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
 
     // 22 = 17 prior + financial, turnover, faction-standing,
@@ -397,15 +401,15 @@ describe('registerBuiltinProcessors', () => {
   });
 
   it('should be idempotent (calling twice registers once)', () => {
-    registerBuiltinProcessors();
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
+    registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
     expect(processors).toHaveLength(23);
   });
 
   it('should register processors in correct phase order', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
 
     // Wave 5 (round-trip wiring) reordered the battle-effects block:

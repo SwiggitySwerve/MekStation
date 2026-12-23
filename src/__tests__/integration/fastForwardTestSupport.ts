@@ -36,7 +36,7 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 

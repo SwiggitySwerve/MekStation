@@ -18,16 +18,16 @@ import type { IEventHistoryCorrectionLease } from '@/lib/events/journal/EventHis
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
+import type {
+  GmCombatRewindCommitRefusal,
+  GmCombatRewindCommitResult,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import { GENERATION_EXHAUSTED } from '@/lib/events/journal/EventHistoryActivation';
 import { EventHistoryArtifactManifestError } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EventHistoryCorrectionLeaseError } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
-import {
-  GM_COMBAT_REWIND_COMMIT_REFUSALS,
-  type GmCombatRewindCommitRefusal,
-  type GmCombatRewindCommitResult,
-} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import type { IRewindMatchReaders } from './CombatRewindBoundary';
 import type { IGmCombatRewindPreviewRequest } from './GmCombatRewindPreview';

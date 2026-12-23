@@ -3,6 +3,8 @@
  * task 4.1). In the explicit shadow fixture, the decide path is compare-only.
  */
 
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -32,7 +34,6 @@ import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
   decideCommandBatch,
   digestCommandPostState,
-  type IDecideCommandBatchDeps,
 } from '../ServerMatchHostDecision';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 

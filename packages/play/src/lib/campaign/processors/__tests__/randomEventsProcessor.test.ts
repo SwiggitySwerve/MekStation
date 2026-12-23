@@ -1,9 +1,12 @@
 import { describe, it, expect } from '@jest/globals';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 
 import { DayPhase } from '../../dayPipeline';
-import { randomEventsProcessor } from '../randomEventsProcessor';
+import { createRandomEventsProcessor } from '../randomEventsProcessor';
+
+const randomEventsProcessor = createRandomEventsProcessor(campaignDayStores);
 
 describe('randomEventsProcessor', () => {
   it('should have correct id, phase, and displayName', () => {

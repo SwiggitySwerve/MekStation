@@ -4,6 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -15,10 +16,13 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import {
-  vocationalTrainingProcessor,
+  createVocationalTrainingProcessor,
   processVocationalTraining,
   registerVocationalTrainingProcessor,
 } from '../vocationalTrainingProcessor';
+
+const vocationalTrainingProcessor =
+  createVocationalTrainingProcessor(campaignDayStores);
 
 type RandomFn = () => number;
 
@@ -150,7 +154,11 @@ describe('processVocationalTraining', () => {
     });
     usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
 
-    const { updatedCampaign } = processVocationalTraining(campaign, () => 0);
+    const { updatedCampaign } = processVocationalTraining(
+      campaign,
+      () => 0,
+      campaignDayStores,
+    );
     const updated = useCampaignRosterStore
       .getState()
       .pilots.find((__p) => __p.pilotId === 'person-001');
@@ -185,6 +193,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       random,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(1);
@@ -225,6 +234,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       random,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(0);
@@ -257,6 +267,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       () => 0,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(0);
@@ -291,6 +302,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       () => 0,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(0);
@@ -322,6 +334,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       () => 0,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(0);
@@ -354,6 +367,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       () => 0,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(0);
@@ -385,7 +399,11 @@ describe('processVocationalTraining', () => {
 
     // Roll 2 (1+1) vs TN 12 = failure
     const random = randomFor2d6(1, 1);
-    const { updatedCampaign } = processVocationalTraining(campaign, random);
+    const { updatedCampaign } = processVocationalTraining(
+      campaign,
+      random,
+      campaignDayStores,
+    );
 
     const updated = useCampaignRosterStore
       .getState()
@@ -412,7 +430,11 @@ describe('processVocationalTraining', () => {
 
     // Roll 7 (3+4) vs default TN 7 = success
     const random = randomFor2d6(3, 4);
-    const { events } = processVocationalTraining(campaign, random);
+    const { events } = processVocationalTraining(
+      campaign,
+      random,
+      campaignDayStores,
+    );
 
     expect(events).toHaveLength(1);
     expect(events[0].description).toContain('rolled 7');
@@ -447,6 +469,7 @@ describe('processVocationalTraining', () => {
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
       random,
+      campaignDayStores,
     );
 
     expect(events).toHaveLength(1);
@@ -488,7 +511,11 @@ describe('processVocationalTraining', () => {
     usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
 
     const random1 = randomFor2d6(3, 4);
-    const { events: events1 } = processVocationalTraining(campaign, random1);
+    const { events: events1 } = processVocationalTraining(
+      campaign,
+      random1,
+      campaignDayStores,
+    );
 
     // Per PR4: roster store is mutated by processVocationalTraining
     // (timer reset + xp grant). Re-seed so the second call has the same
@@ -497,7 +524,11 @@ describe('processVocationalTraining', () => {
     seed();
 
     const random2 = randomFor2d6(3, 4);
-    const { events: events2 } = processVocationalTraining(campaign, random2);
+    const { events: events2 } = processVocationalTraining(
+      campaign,
+      random2,
+      campaignDayStores,
+    );
 
     expect(events1).toEqual(events2);
   });
@@ -543,7 +574,7 @@ describe('registerVocationalTrainingProcessor', () => {
   });
 
   it('should register processor in pipeline', () => {
-    registerVocationalTrainingProcessor();
+    registerVocationalTrainingProcessor(campaignDayStores);
     const pipeline = getDayPipeline();
     const processors = pipeline.getProcessors();
     const processor = processors.find((p) => p.id === 'vocational-training');

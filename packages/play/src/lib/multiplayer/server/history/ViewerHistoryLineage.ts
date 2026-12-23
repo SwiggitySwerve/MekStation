@@ -20,7 +20,7 @@ import type {
   IEventHistoryStreamRef,
   IEventHistorySupersession,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
+import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 
 export type ViewerLineageAudience = 'gm' | 'player';
 

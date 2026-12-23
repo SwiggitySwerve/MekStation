@@ -33,7 +33,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBattleProcessor';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
