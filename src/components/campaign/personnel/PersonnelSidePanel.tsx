@@ -128,7 +128,7 @@ export function PersonnelSidePanel({
 
       {/* Tab strip */}
       <div
-        className="border-border-theme-subtle flex gap-1 border-b"
+        className="border-border-theme-subtle flex flex-wrap gap-1 border-b"
         role="tablist"
       >
         <TabButton

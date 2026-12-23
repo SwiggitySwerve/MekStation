@@ -68,7 +68,7 @@ export function ServicePanel({
       <label className="text-text-theme-primary flex items-center gap-2 font-medium">
         Rank
         <select
-          className="border-border-theme bg-surface-raised rounded-md border px-2 py-1"
+          className="border-border-theme bg-surface-raised rounded-md border py-1 pr-10 pl-2"
           value={entry.rankIndex}
           disabled={guest}
           onChange={(event) =>
@@ -88,7 +88,7 @@ export function ServicePanel({
       <label className="text-text-theme-primary flex items-center gap-2 font-medium">
         Second Job
         <select
-          className="border-border-theme bg-surface-raised rounded-md border px-2 py-1"
+          className="border-border-theme bg-surface-raised rounded-md border py-1 pr-10 pl-2"
           value={entry.secondaryRole ?? ''}
           disabled={guest || !serving}
           onChange={(event) =>
