@@ -32,16 +32,19 @@ export const EXPERIENCE_RANK: Record<MarketExperienceLevel, number> = {
 };
 
 /**
- * Green 1 to Elite 4: the level they were hired at, else the best pilot
- * template both their skills reach, else (no skills known) Regular.
+ * Green 1 to Elite 4. A pilot counts as the best template both skills reach,
+ * so training moves them up; support staff count as their level. Regular when
+ * nothing is known.
  */
 export function experienceRank(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
 ): number {
-  if (entry.experienceLevel) return EXPERIENCE_RANK[entry.experienceLevel];
   const skills = pilot?.skills ?? entry.statblockData;
-  if (!skills) return EXPERIENCE_RANK[MarketExperienceLevel.REGULAR];
+  if (!skills)
+    return EXPERIENCE_RANK[
+      entry.experienceLevel ?? MarketExperienceLevel.REGULAR
+    ];
   const reaches = (level: PilotExperienceLevel) =>
     skills.gunnery <= PILOT_TEMPLATES[level].skills.gunnery &&
     skills.piloting <= PILOT_TEMPLATES[level].skills.piloting;
@@ -63,22 +66,75 @@ const ADMIN_ROLES: ReadonlySet<CampaignPersonnelRole> = new Set([
   CampaignPersonnelRole.ADMIN_HR,
 ]);
 
+const TECHNICIAN_ROLES: ReadonlySet<CampaignPersonnelRole> = new Set([
+  CampaignPersonnelRole.TECH,
+  CampaignPersonnelRole.MEK_TECH,
+  CampaignPersonnelRole.MECHANIC,
+  CampaignPersonnelRole.AERO_TEK,
+  CampaignPersonnelRole.BA_TECH,
+]);
+
+/** The jobs offered as a second job: the ones whose work the campaign counts. */
+const SECOND_JOBS: readonly CampaignPersonnelRole[] = [
+  CampaignPersonnelRole.DOCTOR,
+  CampaignPersonnelRole.ADMIN_HR,
+];
+
 type WithRoles = Pick<ICampaignRosterEntry, 'primaryRole' | 'secondaryRole'>;
 
 /** Medics treat patients too; there are no separate medic teams here. */
+const treatsPatients = (role: CampaignPersonnelRole | undefined) =>
+  role === CampaignPersonnelRole.DOCTOR || role === CampaignPersonnelRole.MEDIC;
+
+const doesOfficeWork = (role: CampaignPersonnelRole | undefined) =>
+  role !== undefined && ADMIN_ROLES.has(role);
+
+/** The second jobs someone can take: none like the job they have. */
+export function secondJobsFor({
+  primaryRole,
+}: WithRoles): readonly CampaignPersonnelRole[] {
+  return SECOND_JOBS.filter((job) =>
+    treatsPatients(job)
+      ? !treatsPatients(primaryRole)
+      : !doesOfficeWork(primaryRole),
+  );
+}
+
+export function isTechnician({ primaryRole }: WithRoles): boolean {
+  return TECHNICIAN_ROLES.has(primaryRole);
+}
+
 export function isDoctor(entry: WithRoles): boolean {
-  return [entry.primaryRole, entry.secondaryRole].some(
-    (role) =>
-      role === CampaignPersonnelRole.DOCTOR ||
-      role === CampaignPersonnelRole.MEDIC,
+  return (
+    treatsPatients(entry.primaryRole) || treatsPatients(entry.secondaryRole)
   );
 }
 
 export function isAdministrator(entry: WithRoles): boolean {
   return (
-    ADMIN_ROLES.has(entry.primaryRole) ||
-    (entry.secondaryRole !== undefined && ADMIN_ROLES.has(entry.secondaryRole))
+    doesOfficeWork(entry.primaryRole) || doesOfficeWork(entry.secondaryRole)
   );
+}
+
+/**
+ * The level a doctor works at: their own, but Green when treating patients is
+ * their second job. Undefined for doctors from before staff had levels.
+ */
+export function medicalLevel(
+  entry: ICampaignRosterEntry,
+): MarketExperienceLevel | undefined {
+  return !treatsPatients(entry.primaryRole) &&
+    treatsPatients(entry.secondaryRole)
+    ? MarketExperienceLevel.GREEN
+    : entry.experienceLevel;
+}
+
+/** Administration skill level: Green in a second job, Regular when unknown. */
+export function administrationSkill(entry: ICampaignRosterEntry): number {
+  const level = doesOfficeWork(entry.primaryRole)
+    ? (entry.experienceLevel ?? MarketExperienceLevel.REGULAR)
+    : MarketExperienceLevel.GREEN;
+  return SUPPORT_SKILL_LEVEL[level];
 }
 
 /** What this doctor needs on two dice to heal an injury. */
@@ -88,12 +144,11 @@ export function medicineTarget(
 ): number {
   const own = (from: unknown) =>
     (from as { readonly medicine?: number } | undefined)?.medicine;
+  const level = medicalLevel(entry);
   return (
     entry.medicineSkill ??
     own((entry.statblockData as { skills?: unknown } | undefined)?.skills) ??
     own(pilot?.skills) ??
-    (entry.experienceLevel
-      ? SURGERY_BASE - SUPPORT_SKILL_LEVEL[entry.experienceLevel]
-      : OLD_MEDICINE)
+    (level ? SURGERY_BASE - SUPPORT_SKILL_LEVEL[level] : OLD_MEDICINE)
   );
 }

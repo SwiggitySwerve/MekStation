@@ -8,10 +8,9 @@
  * - calculatePersonSalary: Calculate individual salary from roster entry + vault pilot
  * - calculateTotalMonthlySalary: Calculate total monthly salary for all campaign personnel
  *
- * Salary formula:
- *   salary = baseSalary × xpMultiplier × rankMultiplier × salaryMultiplier
- *   if (secondaryRole && payForSecondaryRole):
- *     salary += secondaryRoleBaseSalary × 0.5
+ * Salary formula (a second job counts only with payForSecondaryRole):
+ *   (baseSalary + secondJobBaseSalary × 0.5) × xpMultiplier × rankMultiplier
+ *   × salaryMultiplier
  *
  * NPC domain matrix (finance = PROCESS): NPC roster entries (pilot === null) still
  * incur salary costs — NPCs cost money regardless of vault pilot presence. XP level
@@ -30,6 +29,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { getRankPayMultiplier } from '../campaign/ranks/rankPay';
 import { campaignRankSystem } from '../campaign/ranks/rankSystems';
+import { DEFAULT_DAILY_SALARY } from './FinanceService';
 
 // =============================================================================
 // Experience Level Types
@@ -241,17 +241,13 @@ export interface SalaryOptions {
   readonly rankSystemCode?: string;
 }
 
-/**
- * Creates SalaryOptions from ICampaignOptions with defaults for
- * salary-specific fields not yet in ICampaignOptions.
- */
+/** The options of a campaign that salaries depend on. */
 export function createSalaryOptions(
   campaignOptions: ICampaignOptions,
 ): SalaryOptions {
   return {
     salaryMultiplier: campaignOptions.salaryMultiplier,
-    // Default to true — secondary roles are paid by default
-    payForSecondaryRole: true,
+    payForSecondaryRole: campaignOptions.payForSecondaryRole ?? true,
     rankSystemCode: campaignOptions.rankSystemCode,
   };
 }
@@ -279,8 +275,8 @@ export function getBaseSalaryForRole(role: CampaignPersonnelRole): number {
  * Calculates the monthly salary for a single roster entry.
  *
  * Formula:
- *   salary = baseSalary × xpMultiplier × rankMultiplier × salaryMultiplier
- *   (no secondary role: ICampaignRosterEntry has no secondaryRole field)
+ *   (baseSalary + second job) × xpMultiplier × rankMultiplier × salaryMultiplier
+ *   A second job adds half its base salary: MekHQ Person.getSalary (e7adc2c).
  *
  * NPC domain matrix (finance = PROCESS): NPC entries (pilot === null) still
  * incur salary costs. XP defaults to 0 when no vault pilot is present.
@@ -304,7 +300,12 @@ export function calculatePersonSalary(
   pilot: IPilot | null,
   options: SalaryOptions,
 ): Money {
-  const baseSalary = getBaseSalaryForRole(entry.primaryRole);
+  const secondJob =
+    entry.secondaryRole && options.payForSecondaryRole
+      ? getBaseSalaryForRole(entry.secondaryRole) *
+        SPECIAL_MULTIPLIERS.secondaryRoleRatio
+      : 0;
+  const baseSalary = getBaseSalaryForRole(entry.primaryRole) + secondJob;
   const xpLevel = getExperienceLevel(entry, pilot);
   const xpMult = XP_SALARY_MULTIPLIER[xpLevel] ?? 1.0;
   const rankMult = getRankPayMultiplier(
@@ -312,12 +313,23 @@ export function calculatePersonSalary(
     campaignRankSystem(options.rankSystemCode),
   );
 
-  // ICampaignRosterEntry has no secondaryRole field — secondary role bonus is
-  // not applicable at this layer. If secondaryRole support is added to the
-  // roster entry in a future change, wire it here.
   const salary = baseSalary * xpMult * rankMult * options.salaryMultiplier;
 
   return new Money(salary);
+}
+
+/**
+ * What the campaign pays this person a month under its own pay rule: by role,
+ * or the flat daily salary for thirty days.
+ */
+export function monthlySalary(
+  entry: ICampaignRosterEntry,
+  pilot: IPilot | null,
+  options: ICampaignOptions,
+): Money {
+  return options.useRoleBasedSalaries
+    ? calculatePersonSalary(entry, pilot, createSalaryOptions(options))
+    : new Money(DEFAULT_DAILY_SALARY * 30 * options.salaryMultiplier);
 }
 
 // =============================================================================

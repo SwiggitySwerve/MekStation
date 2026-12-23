@@ -23,16 +23,6 @@ import {
   getSkillDesirabilityModifier,
   getBaseTargetModifier,
   getMissionStatusModifier,
-  getFatigueModifier,
-  getHRStrainModifier,
-  getManagementSkillModifier,
-  getSharesModifier,
-  getUnitRatingModifier,
-  getHostileTerritoryModifier,
-  getLoyaltyModifier,
-  getFactionCampaignModifier,
-  getFactionOriginModifier,
-  getFamilyModifier,
 } from '../index';
 
 function createTestEntry(
@@ -260,12 +250,14 @@ describe('Turnover Personal Modifiers', () => {
     it.each([
       ['3010-01-01', -1],
       ['3005-06-16', -1],
-      ['3005-06-15', 0],
-      ['3000-01-01', 0],
+      ['3005-06-15', -1],
+      ['3004-06-15', 0],
       ['2975-01-01', 3],
-      ['2970-01-01', 5],
-      ['2965-01-01', 6],
-      ['2960-01-01', 8],
+      ['2960-01-01', 4],
+      ['2950-01-01', 5],
+      ['2940-01-01', 6],
+      ['2930-01-01', 7],
+      ['2920-01-01', 8],
     ])('reads the age from the birth date %s', (birthDate, modifier) => {
       expect(
         getAgeModifier(createTestEntry(), bornOn(birthDate), campaign),
@@ -329,92 +321,64 @@ describe('Turnover Personal Modifiers', () => {
   });
 
   describe('getOfficerModifier', () => {
-    it('should return -1 for PC commander (pilot present + isCommander)', () => {
-      const entry = createTestEntry({ isCommander: true });
-      const pilot = createTestPilot();
-      expect(getOfficerModifier(entry, pilot)).toBe(-1);
-    });
-
-    it('should return 0 for NPC (pilot === null) — SKIP domain', () => {
-      // NPCs do not hold officer rank; modifier is SKIP for pilot===null
-      const entry = createTestEntry({ isCommander: true });
-      expect(getOfficerModifier(entry, null)).toBe(0);
-    });
-
-    it('should return 0 for regular PC (not commander)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot();
-      expect(getOfficerModifier(entry, pilot)).toBe(0);
-    });
-
-    it('should return -1 when isCommander is true on entry with PC pilot', () => {
-      const entry = createTestEntry({ isCommander: true });
-      const pilot = createTestPilot();
-      expect(getOfficerModifier(entry, pilot)).toBe(-1);
+    const campaign = createTestCampaign();
+    it.each([
+      ['a commander', { isCommander: true }, -1],
+      ['an officer', { rankIndex: 40 }, -1],
+      ['anyone else', {}, 0],
+    ])('counts %s, pilot or staff', (_name, overrides, expected) => {
+      const entry = createTestEntry(overrides);
+      expect(getOfficerModifier(entry, createTestPilot(), campaign)).toBe(
+        expected,
+      );
+      expect(getOfficerModifier(entry, null, campaign)).toBe(expected);
     });
   });
 
-  describe('getServiceContractModifier', () => {
-    it('should return 0 (not yet implemented)', () => {
-      const entry = createTestEntry();
-      expect(getServiceContractModifier(entry, null)).toBe(0);
-    });
+  it.each([
+    ['3022-06-16', -3],
+    ['3022-06-15', 0],
+  ])('counts a service contract from %s as %d', (hired, expected) => {
+    const entry = createTestEntry({ hireDate: new Date(hired) });
+    expect(getServiceContractModifier(entry, null, createTestCampaign())).toBe(
+      expected,
+    );
   });
 
   describe('getSkillDesirabilityModifier', () => {
-    it('should return -2 for elite pilot (avg skill <= 2)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 2, piloting: 2 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(-2);
+    const campaign = createTestCampaign();
+    it.each([
+      [2, 3, 2],
+      [3, 4, 1],
+      [4, 5, 0],
+      [5, 6, -1],
+      [2, 5, 0],
+    ])('counts gunnery %d and piloting %d as %d', (gun, pilot, expected) => {
+      const skills = { gunnery: gun, piloting: pilot };
+      expect(
+        getSkillDesirabilityModifier(
+          createTestEntry(),
+          createTestPilot({ skills }),
+          campaign,
+        ),
+      ).toBe(expected);
+      expect(
+        getSkillDesirabilityModifier(
+          createTestEntry({ statblockData: { name: 'NPC', ...skills } }),
+          null,
+          campaign,
+        ),
+      ).toBe(expected);
     });
 
-    it('should return -1 for veteran pilot (avg skill <= 3)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 3, piloting: 3 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(-1);
-    });
-
-    it('should return 0 for regular pilot (avg skill <= 4)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 4, piloting: 4 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(0);
-    });
-
-    it('should return +1 for green pilot (avg skill 5-6)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 5, piloting: 5 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(1);
-    });
-
-    it('should return +2 for ultra-green pilot (avg skill >= 7)', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 7, piloting: 8 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(2);
-    });
-
-    it('should handle mixed skill levels', () => {
-      const entry = createTestEntry();
-      const pilot = createTestPilot({ skills: { gunnery: 2, piloting: 4 } });
-      const campaign = createTestCampaign();
-      expect(getSkillDesirabilityModifier(entry, pilot, campaign)).toBe(-1);
-    });
-
-    it('should fall back to statblockData skills for NPC (pilot === null)', () => {
-      const entry = createTestEntry({
-        statblockData: {
-          name: 'NPC',
-          gunnery: 2,
-          piloting: 2,
-        },
+    it('stops at the age of retirement', () => {
+      const elite = createTestPilot({
+        skills: { gunnery: 2, piloting: 3 },
+        birthDate: '2970-01-01',
       });
-      const campaign = createTestCampaign();
-      // NPC with elite statblock skills → -2
-      expect(getSkillDesirabilityModifier(entry, null, campaign)).toBe(-2);
+      expect(
+        getSkillDesirabilityModifier(createTestEntry(), elite, campaign),
+      ).toBe(0);
     });
   });
 });
@@ -549,55 +513,5 @@ describe('Turnover Campaign Modifiers', () => {
       const campaign = createTestCampaign({ missions });
       expect(getMissionStatusModifier(campaign)).toBe(1);
     });
-  });
-});
-
-// =============================================================================
-// Stub Modifiers
-// =============================================================================
-
-describe('Turnover Stub Modifiers', () => {
-  const entry = createTestEntry();
-  const pilot = createTestPilot();
-  const campaign = createTestCampaign();
-
-  it('getFatigueModifier should return 0', () => {
-    expect(getFatigueModifier(entry, pilot)).toBe(0);
-  });
-
-  it('getHRStrainModifier should return 0', () => {
-    expect(getHRStrainModifier(campaign)).toBe(0);
-  });
-
-  it('getManagementSkillModifier should return 0', () => {
-    expect(getManagementSkillModifier(campaign)).toBe(0);
-  });
-
-  it('getSharesModifier should return 0', () => {
-    expect(getSharesModifier(entry, pilot, campaign)).toBe(0);
-  });
-
-  it('getUnitRatingModifier should return 0', () => {
-    expect(getUnitRatingModifier(campaign)).toBe(0);
-  });
-
-  it('getHostileTerritoryModifier should return 0', () => {
-    expect(getHostileTerritoryModifier(campaign)).toBe(0);
-  });
-
-  it('getLoyaltyModifier should return 0', () => {
-    expect(getLoyaltyModifier(entry, pilot)).toBe(0);
-  });
-
-  it('getFactionCampaignModifier should return 0', () => {
-    expect(getFactionCampaignModifier(campaign)).toBe(0);
-  });
-
-  it('getFactionOriginModifier should return 0', () => {
-    expect(getFactionOriginModifier(entry, pilot)).toBe(0);
-  });
-
-  it('getFamilyModifier should return 0', () => {
-    expect(getFamilyModifier(entry, pilot, campaign)).toBe(0);
   });
 });

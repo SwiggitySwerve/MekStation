@@ -111,5 +111,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     sharesPercent: 20,
     automaticAwards: false,
     awardVeterancyAbilities: false,
+    useHRStrain: false,
   };
 }

@@ -12,32 +12,20 @@ interface TurnoverReportPanelProps {
 interface ModifierRowProps {
   displayName: string;
   value: number;
-  isStub: boolean;
 }
 
 const ModifierRow = memo(function ModifierRow({
   displayName,
   value,
-  isStub,
 }: ModifierRowProps) {
-  if (value === 0 && isStub) return null;
+  if (value === 0) return null;
 
   const sign = value > 0 ? '+' : '';
-  const colorClass =
-    value > 0
-      ? 'text-red-400'
-      : value < 0
-        ? 'text-green-400'
-        : 'text-text-theme-secondary';
+  const colorClass = value > 0 ? 'text-red-400' : 'text-green-400';
 
   return (
     <div className="flex justify-between py-0.5 text-xs">
-      <span
-        className={`${isStub ? 'text-text-theme-muted italic' : 'text-text-theme-secondary'}`}
-      >
-        {displayName}
-        {isStub && ' (stub)'}
-      </span>
+      <span className="text-text-theme-secondary">{displayName}</span>
       <span className={`font-mono ${colorClass}`}>
         {sign}
         {value}
@@ -129,7 +117,6 @@ const DepartureCard = memo(function DepartureCard({
                 key={mod.modifierId}
                 displayName={mod.displayName}
                 value={mod.value}
-                isStub={mod.isStub}
               />
             ))}
           </div>

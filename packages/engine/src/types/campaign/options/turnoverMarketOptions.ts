@@ -46,12 +46,22 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'turnoverPayoutMultiplier',
     group: OptionGroupId.Turnover,
     label: 'Retirement Payout',
-    description: 'Monthly salaries paid to someone who retires.',
+    description:
+      'Monthly salaries paid to someone who leaves at 50 or later, or for a permanent injury.',
     type: 'number',
     min: 0,
     max: 100,
     step: 1,
     defaultValue: defaults.turnoverPayoutMultiplier,
+  },
+  useHRStrain: {
+    key: 'useHRStrain',
+    group: OptionGroupId.Turnover,
+    label: 'Office Staff Needed',
+    description:
+      'More people leave when there are too few administrators. A Regular one looks after 30 people.',
+    type: 'boolean',
+    defaultValue: defaults.useHRStrain,
   },
   trackFactionStanding: {
     key: 'trackFactionStanding',

@@ -155,6 +155,7 @@ const SECTIONS: readonly {
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
       { key: 'automaticAwards', whenAbsent: false },
+      { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
     ],
   },
   {

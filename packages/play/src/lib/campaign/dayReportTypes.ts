@@ -93,7 +93,6 @@ export interface TurnoverDepartureEvent {
     modifierId: string;
     displayName: string;
     value: number;
-    isStub: boolean;
   }[];
 }
 

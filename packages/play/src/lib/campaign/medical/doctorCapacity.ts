@@ -14,6 +14,7 @@ import {
 import {
   EXPERIENCE_RANK,
   isDoctor,
+  medicalLevel,
   medicineTarget,
 } from '@/lib/campaign/personnel/supportSkills';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
@@ -30,10 +31,10 @@ export function getDoctorCapacity(
   options: ICampaignOptions,
 ): number {
   const base = options.maxPatientsPerDoctor;
-  if (!options.doctorsUseAdministration || !doctor.experienceLevel) return base;
+  const level = medicalLevel(doctor);
+  if (!options.doctorsUseAdministration || !level) return base;
   const steps =
-    EXPERIENCE_RANK[doctor.experienceLevel] -
-    EXPERIENCE_RANK[MarketExperienceLevel.REGULAR];
+    EXPERIENCE_RANK[level] - EXPERIENCE_RANK[MarketExperienceLevel.REGULAR];
   return Math.round(base * (1 + 0.2 * steps));
 }
 

@@ -132,4 +132,6 @@ export interface ICampaignOptions {
   readonly automaticAwards?: boolean;
   /** A pilot who becomes a veteran gains an ability. */
   readonly awardVeterancyAbilities?: boolean;
+  /** People leave sooner when there are too few administrators. */
+  readonly useHRStrain?: boolean;
 }
