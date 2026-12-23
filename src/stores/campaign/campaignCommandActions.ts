@@ -267,9 +267,14 @@ function offerToRosterEntry(
   offer: IPersonnelMarketOffer,
   hireDate: Date,
 ): ICampaignRosterEntry {
+  const { gunnery, piloting } = offer.skills;
   return {
     pilotId: hiredPilotId(offer.id),
     pilotName: offer.name,
+    // Support staff have no combat skills to record.
+    ...(gunnery !== undefined && piloting !== undefined
+      ? { statblockData: { name: offer.name, gunnery, piloting } }
+      : {}),
     status: CampaignPilotStatus.Active,
     wounds: 0,
     recoveryTime: 0,
