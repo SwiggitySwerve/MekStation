@@ -12,18 +12,13 @@ import {
 import {
   resolveCampaignAction,
   saveCampaignBattle,
-  recoverCampaignBattle,
   rewindCampaignBattle,
   type ICampaignBattle,
 } from '../campaignBattle';
 import { open } from './campaignBattleFixture';
+import { recoverNewBattle as recover } from './replayCampaignBattle';
 
 const live = () => open({ sequencedTurns: true });
-function recover(battle: ICampaignBattle) {
-  return recoverCampaignBattle(
-    JSON.parse(JSON.stringify(saveCampaignBattle(battle))),
-  );
-}
 it('requires the winning side and restores the same roll and decision before and after rewind', () => {
   const first = live();
   const roll = { kind: 'AdvancePhase' };

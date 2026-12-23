@@ -28,7 +28,6 @@ import {
 } from '../campaignAutomation';
 import {
   CampaignActionRefused,
-  recoverCampaignBattle,
   resolveCampaignAction,
   saveCampaignBattle,
   type ICampaignBattle,
@@ -38,6 +37,7 @@ import {
   playerId,
   opponentId,
 } from './campaignBattleFixture';
+import { recoverNewBattle } from './replayCampaignBattle';
 const advance = { kind: 'AdvancePhase' } as const;
 const jsonCopy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 
@@ -201,9 +201,7 @@ it('turns an automated physical proposal that cannot be declared into one accept
       .map((command) => command.action.kind);
     expect(turnOne).not.toContain('Physical');
     expect(turnOne.filter((kind) => kind === 'Pass')).toHaveLength(2);
-    expect(recoverCampaignBattle(jsonCopy(saveCampaignBattle(live)))).toEqual(
-      live,
-    );
+    expect(recoverNewBattle(live)).toEqual(live);
   } finally {
     planner.mockRestore();
   }
@@ -296,7 +294,5 @@ it('still accepts and rolls a legal physical attack, whether it hits or misses',
   expect(Number.isFinite(resolved[0].toHitNumber)).toBe(true);
   expect(resolved[0].roll).toBeGreaterThanOrEqual(2);
   expect(resolved[0].roll).toBeLessThanOrEqual(12);
-  expect(recoverCampaignBattle(jsonCopy(saveCampaignBattle(battle)))).toEqual(
-    battle,
-  );
+  expect(recoverNewBattle(battle)).toEqual(battle);
 });

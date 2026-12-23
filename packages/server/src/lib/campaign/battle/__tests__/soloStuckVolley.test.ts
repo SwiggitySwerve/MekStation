@@ -17,7 +17,6 @@ import {
 import { playCampaignBattle } from '../campaignAutomation';
 import {
   campaignOutcome,
-  recoverCampaignBattle,
   resolveCampaignAction,
   rewindCampaignBattle,
   saveCampaignBattle,
@@ -29,6 +28,7 @@ import {
   prepareSoloOperation,
   soloOperationDesk,
 } from '../soloOperations';
+import { recoverNewBattle } from './replayCampaignBattle';
 import { findSoloBattle, restart, withSoloDatabase } from './soloFixture';
 import {
   enrollSeededPair,
@@ -182,9 +182,7 @@ it('finishes the last volley when a skipped, unconscious pilot is hit in the hea
     ),
   ).toBe(false);
 
-  const recovered = recoverCampaignBattle(
-    JSON.parse(JSON.stringify(saveCampaignBattle(after))),
-  );
+  const recovered = recoverNewBattle(after);
   const continued = playCampaignBattle(recovered);
   expect(saveCampaignBattle(continued)).toEqual(saveCampaignBattle(finished));
   expect(continued.diceState).toBe(finished.diceState);

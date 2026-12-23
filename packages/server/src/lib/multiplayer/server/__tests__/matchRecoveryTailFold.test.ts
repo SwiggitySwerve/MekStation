@@ -517,21 +517,44 @@ describe('match recovery folds once and matches the frozen reference', () => {
   });
 
   /**
-   * D-8 fail-closed (C4 ruling): a head slot already holding ANOTHER claim
-   * fails the match, inline and at boot, exactly as 8c8577add did: the
+   * A row recorded at this head before a rules fix. The match was restarted
+   * once without a move, then again on the new version.
+   */
+  it('opens a match whose head slot was recorded by earlier rules', async () => {
+    await recordDrifted(HEAD);
+    const db = getSQLiteService().getDatabase();
+    const occupant = rowAt(db, MATCH_ID, HEAD);
+    const current = canonicalizeJsonV1(foldMatchSession(MATCH_ID, EVENTS));
+    for (const options of [{}, { deferCheckpointWrites: true }]) {
+      const result = await recoverActiveMatches(
+        store,
+        undefined,
+        undefined,
+        options,
+      );
+      expect(result.failed).toStrictEqual([]);
+      expect(
+        canonicalizeJsonV1(result.hosts.get(MATCH_ID)!.getSessionForTests()),
+      ).toBe(current);
+      for (const { write } of result.deferredCheckpointWrites ?? [])
+        await write();
+    }
+    expect(rowAt(db, MATCH_ID, HEAD)).toStrictEqual(occupant);
+  });
+
+  /**
+   * D-8 fail-closed (C4 ruling): a head slot holding a row that cannot
+   * vouch for this history fails the match, inline and at boot, exactly as 8c8577add did: the
    * same duplicate-checkpoint error in the per-match catch, failed and
    * not blocked, no host, no quarantine, the match still active, and no
-   * checkpoint write queued for it. The offer only ever returns the
-   * drifted occupant, so the check reads the slot itself.
+   * checkpoint write queued for it.
    */
   it.each([
-    ["drifted (valid digests, another reducer's state)", 'drifted'],
     ['corrupt (bytes no longer hash to the digest)', 'corrupt'],
     ['attesting another history', 'unattested'],
   ])(
     'fails the match closed when the head slot holds a row %s',
     async (_label, occupant) => {
-      if (occupant === 'drifted') await recordDrifted(HEAD);
       if (occupant === 'corrupt') {
         await recordAt(
           store,

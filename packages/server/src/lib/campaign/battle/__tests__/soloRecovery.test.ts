@@ -24,7 +24,7 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
 
 withSoloDatabase();
 
-it('rechecks unknown histories once per open database, and never trusts a claimed checksum or caller object', async () => {
+it('opens the record without playing it again, and never trusts a claimed checksum or caller object', async () => {
   const { access, selection } = setupSolo('journal');
   const request = {
     ...previewSoloEncounter(access, selection).request,
@@ -50,7 +50,7 @@ it('rechecks unknown histories once per open database, and never trusts a claime
   restart();
   expect(loadSoloBattle(access, id)).toEqual(expected);
   expect(loadSoloBattle(access, id)).toEqual(expected);
-  expect(decisions).toHaveBeenCalledTimes(2);
+  expect(decisions).toHaveBeenCalledTimes(1);
   expect(() =>
     loadSoloBattle({ ...access, credential: '0'.repeat(64) }, id),
   ).toThrow(/owner/);
@@ -60,7 +60,7 @@ it('rechecks unknown histories once per open database, and never trusts a claime
     .prepare('SELECT save FROM solo_battles WHERE match_id=?')
     .get(id) as { save: string };
   const { digest, ...body } = JSON.parse(row.save);
-  body.commands[0].action = { kind: 'Concede', side: 'player' };
+  body.commands[0].action = { kind: 'Unsupported' };
   const replace = db.prepare('UPDATE solo_battles SET save=? WHERE match_id=?');
   for (const checksum of [digest, hashState(body)]) {
     replace.run(JSON.stringify({ ...body, digest: checksum }), id);

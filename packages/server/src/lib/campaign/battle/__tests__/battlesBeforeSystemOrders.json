@@ -1,0 +1,384 @@
+{
+  "alternating": {
+    "pausedAfter": 14,
+    "pausedDigest": "e9c6a333c4e33aec1c9df1f96fcfbcc23a8b13d7fafefa3c63dcb60ff982a99f",
+    "finishedDigest": "707a754adb9eaf6b7585ffc6a192cee682168b21f5f0e0642d0c4fb130a5a85f",
+    "commands": [
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase", "firstMover": "player" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -2, "r": 2 },
+        "facing": 0,
+        "movementType": "walk"
+      },
+      {
+        "kind": "Move",
+        "unitId": "opponent-1-locust-lct-1v",
+        "to": { "q": -3, "r": 2 },
+        "facing": 2,
+        "movementType": "run"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "opponent-1-locust-lct-1v",
+        "targetId": "player-1-awesome-aws-8q",
+        "attackType": "charge"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q",
+        "secondaryFacing": 5
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase", "firstMover": "player" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -2, "r": 3 },
+        "facing": 4,
+        "movementType": "run"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      { "kind": "Pass", "unitId": "player-1-awesome-aws-8q" },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-ppc-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q",
+        "secondaryFacing": 3
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase", "firstMover": "opponent" },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -3, "r": 4 },
+        "facing": 5,
+        "movementType": "walk"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-ppc-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q",
+        "secondaryFacing": 4
+      },
+      { "kind": "AdvancePhase" },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "AdvancePhase" }
+    ]
+  },
+  "simultaneous": {
+    "pausedAfter": 14,
+    "pausedDigest": "9a8ea816b50b1feac6a22f2120bf8abd5846352012c0306510fb2ddb1d8ec355",
+    "finishedDigest": "6cd9fa62b11d3a4e8db184e408356a569455963c1adeb7c1442db80cefc2244d",
+    "commands": [
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -2, "r": 0 },
+        "facing": 0,
+        "movementType": "run"
+      },
+      {
+        "kind": "Move",
+        "unitId": "opponent-1-locust-lct-1v",
+        "to": { "q": -2, "r": -1 },
+        "facing": 4,
+        "movementType": "walk"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      {
+        "kind": "Physical",
+        "attackerId": "opponent-1-locust-lct-1v",
+        "targetId": "player-1-awesome-aws-8q",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Move",
+        "unitId": "opponent-1-locust-lct-1v",
+        "to": { "q": -1, "r": -1 },
+        "facing": 5,
+        "movementType": "run"
+      },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -2, "r": -1 },
+        "facing": 1,
+        "movementType": "run"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "opponent-1-locust-lct-1v",
+        "targetId": "player-1-awesome-aws-8q",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -1, "r": -2 },
+        "facing": 3,
+        "movementType": "walk"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": 0, "r": -2 },
+        "facing": 5,
+        "movementType": "run"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-1",
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": -1, "r": -2 },
+        "facing": 3,
+        "movementType": "walk"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": [
+          "locust-lct-1v-machine-gun-2",
+          "locust-lct-1v-medium-laser-1"
+        ],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "kind": "Physical",
+        "attackerId": "player-1-awesome-aws-8q",
+        "targetId": "opponent-1-locust-lct-1v",
+        "attackType": "kick",
+        "limb": "rightLeg"
+      },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "AdvancePhase" },
+      { "kind": "Pass", "unitId": "opponent-1-locust-lct-1v" },
+      {
+        "kind": "Move",
+        "unitId": "player-1-awesome-aws-8q",
+        "to": { "q": 0, "r": -2 },
+        "facing": 3,
+        "movementType": "walk"
+      },
+      { "kind": "AdvancePhase" },
+      {
+        "targetId": "player-1-awesome-aws-8q",
+        "weaponIds": ["locust-lct-1v-machine-gun-2"],
+        "kind": "Attack",
+        "attackerId": "opponent-1-locust-lct-1v"
+      },
+      {
+        "targetId": "opponent-1-locust-lct-1v",
+        "weaponIds": ["awesome-aws-8q-small-laser-1"],
+        "kind": "Attack",
+        "attackerId": "player-1-awesome-aws-8q"
+      },
+      { "kind": "AdvancePhase" }
+    ]
+  }
+}

@@ -39,10 +39,6 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import {
-  mayOrderStealthArmorSwitch,
-  orderedStealthArmorOn,
-} from '@/utils/gameplay/stealthArmorSwitch';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
@@ -54,6 +50,7 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
+import { stealthArmorOrderFor } from '../unitSystemOrders';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -199,14 +196,9 @@ export function TacticalActionDock({
     ({ session }) =>
       session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId),
   );
-  const stealthArmorOrder = useGameplaySelector(({ session }) => {
-    const unitId = ctx.activeUnitId;
-    if (!session || !unitId) return undefined;
-    if (!mayOrderStealthArmorSwitch(session, unitId)) return undefined;
-    return orderedStealthArmorOn(session.currentState.units[unitId])
-      ? 'off'
-      : 'on';
-  });
+  const stealthArmorOrder = useGameplaySelector(({ session }) =>
+    stealthArmorOrderFor(session, ctx.activeUnitId),
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
