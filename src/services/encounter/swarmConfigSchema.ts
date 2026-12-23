@@ -86,7 +86,7 @@ export function wholeNumber(min: 0 | 1): z.ZodNumber {
 /** One of `values`; the message lists them. */
 export function oneOf<const T extends readonly [string, ...string[]]>(
   values: T,
-) {
+): z.ZodEnum<z.core.util.ToEnum<T[number]>> {
   return z.enum(values, { error: `must be one of ${values.join(', ')}` });
 }
 
