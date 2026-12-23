@@ -51,9 +51,9 @@
         "/compendium/rules/[id]",
         "/compendium/units/[id]"
       ],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/compendium.spec.ts e2e/audit-capture.spec.ts --workers=1",
-      "proofTests": ["e2e/compendium.spec.ts", "e2e/audit-capture.spec.ts"],
-      "reason": "Catalog and rules detail routes need stable catalog-backed IDs or screenshot fixtures before the route can prove useful recovery state."
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/compendium.spec.ts --workers=1",
+      "proofTests": ["e2e/compendium.spec.ts"],
+      "reason": "Catalog and rules detail routes need stable catalog-backed IDs before the route can prove useful recovery state."
     },
     {
       "label": "campaign generated detail and subsystem routes",
@@ -118,11 +118,7 @@
       "label": "force and pilot generated detail routes",
       "patterns": ["/gameplay/forces/[id]", "/gameplay/pilots/[id]"],
       "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/force.spec.ts e2e/replay-player.spec.ts --workers=1",
-      "proofTests": [
-        "e2e/force.spec.ts",
-        "e2e/replay-player.spec.ts",
-        "e2e/audit-capture.spec.ts"
-      ],
+      "proofTests": ["e2e/force.spec.ts", "e2e/replay-player.spec.ts"],
       "reason": "Force and pilot detail routes require a generated roster object to prove title, tabs, recovery state, and actions."
     },
     {
@@ -163,8 +159,8 @@
     {
       "label": "custom unit generated detail route",
       "patterns": ["/units/[id]"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts e2e/audit-capture.spec.ts --workers=1",
-      "proofTests": ["e2e/customizer.spec.ts", "e2e/audit-capture.spec.ts"],
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts --workers=1",
+      "proofTests": ["e2e/customizer.spec.ts"],
       "reason": "Custom unit detail routes need a generated saved unit before page identity and action recovery are meaningful."
     },
     {

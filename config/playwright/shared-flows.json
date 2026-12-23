@@ -634,10 +634,6 @@
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
     {
-      "spec": "e2e/audit-capture.spec.ts",
-      "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
-    },
-    {
       "spec": "e2e/awards.spec.ts",
       "reason": "Nightly coverage of pilot awards; outside the approved shared-flow selections."
     },
