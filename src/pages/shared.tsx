@@ -1,7 +1,8 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { ISharedItem, ViewMode } from '@/pages-modules/shared/types';
+import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
+import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { runFinishLoadingOperation } from '@/components/common/runUiOperation';
 import {

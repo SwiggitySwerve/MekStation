@@ -40,10 +40,10 @@ import { GameEventType } from '@/types/gameplay';
 // explicit cwd `persistEncounterGame` is a no-op under NODE_ENV=test, which
 // would hide the write this suite is checking for.
 let mockReports = '';
-jest.mock('@/components/quickgame/persistQuickGame', () => {
+jest.mock('@/replay-library/persistQuickGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/components/quickgame/persistQuickGame')
-  >('@/components/quickgame/persistQuickGame');
+    typeof import('@/replay-library/persistQuickGame')
+  >('@/replay-library/persistQuickGame');
   return {
     ...actual,
     persistQuickGame: jest.fn(
@@ -52,10 +52,10 @@ jest.mock('@/components/quickgame/persistQuickGame', () => {
     ),
   };
 });
-jest.mock('@/components/encounter/persistEncounterGame', () => {
+jest.mock('@/replay-library/persistEncounterGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/components/encounter/persistEncounterGame')
-  >('@/components/encounter/persistEncounterGame');
+    typeof import('@/replay-library/persistEncounterGame')
+  >('@/replay-library/persistEncounterGame');
   return {
     ...actual,
     persistEncounterGame: jest.fn(
@@ -78,9 +78,9 @@ jest.mock('@/replay-library/index-reader', () => {
 });
 
 // eslint-disable-next-line import/first
-import { persistEncounterGame } from '@/components/encounter/persistEncounterGame';
-// eslint-disable-next-line import/first
 import handler from '@/pages/api/replay-library/encounter';
+// eslint-disable-next-line import/first
+import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
 
 withSoloDatabase();
 beforeEach(() => {

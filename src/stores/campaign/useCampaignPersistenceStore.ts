@@ -22,7 +22,7 @@ import type {
 
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
-import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';

@@ -23,16 +23,16 @@ import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import {
+  MissionReplySchema,
+  openRouteFixture,
+  post,
+} from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
 import type { LaunchCoopMissionAdmission } from '../launchCoopMission';
 
-import {
-  MissionReplySchema,
-  openRouteFixture,
-  post,
-} from '../../../multiplayer/server/__tests__/coopMissionCreate.harness';
 import { launchCoopMission } from '../launchCoopMission';
 
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({

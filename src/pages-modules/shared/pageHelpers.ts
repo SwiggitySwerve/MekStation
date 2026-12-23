@@ -1,13 +1,14 @@
 import type {
   ISharedItem,
   SharedItemsResponse,
-  ViewMode,
-} from '@/pages-modules/shared/types';
+} from '@/services/vault/sharedItems';
 
 interface SharedItemsLists {
   readonly sharedWithMe: ISharedItem[];
   readonly mySharedItems: ISharedItem[];
 }
+
+export type ViewMode = 'received' | 'shared';
 
 export async function fetchSharedItemsList(): Promise<SharedItemsLists> {
   const response = await fetch('/api/vault/shared');

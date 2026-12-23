@@ -17,19 +17,17 @@
  */
 
 import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';
+import type { IAuthorityRecoverySource } from '@/lib/events/checkpoints/AuthorityRecovery';
 
 import {
   detectAuthorityCorruption,
   quarantineAuthorityCorruption,
 } from '@/lib/events/checkpoints/AuthorityQuarantine';
+import { referenceRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';
 import {
   ReplayQuarantineRegistry,
   ReplayScopeQuarantinedError,
 } from '@/lib/events/replay/ReplayQuarantineRegistry';
-
-import type { IAuthorityRecoverySource } from '../AuthorityRecoveryPort';
-
-import { referenceRecoveryPort } from '../AuthorityRecoveryPort';
 
 const DIGEST = (seed: string): string => seed.repeat(64).slice(0, 64);
 

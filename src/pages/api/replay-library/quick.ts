@@ -38,18 +38,18 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IGameEvent } from '@/types/gameplay';
 
 import {
-  buildQuickManifestEntry,
-  persistQuickGame,
-  type IPersistQuickGameInput,
-  type IPersistQuickGameResult,
-} from '@/components/quickgame/persistQuickGame';
-import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
 } from '@/pages-modules/api/routeHelpers';
 import { isReplayBvTotal } from '@/replay-library/eventMetadata';
 import { readReplayIndex } from '@/replay-library/index-reader';
 import { repairQuickManifestMetadata } from '@/replay-library/index-writer';
+import {
+  buildQuickManifestEntry,
+  persistQuickGame,
+  type IPersistQuickGameInput,
+  type IPersistQuickGameResult,
+} from '@/replay-library/persistQuickGame';
 import { ReplaySource } from '@/types/gameplay';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';

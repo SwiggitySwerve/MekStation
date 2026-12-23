@@ -11,13 +11,13 @@
 
 import type { StateStorage } from 'zustand/middleware';
 
-import { AWARD_STORE_PERSIST_VERSION } from '@/stores/useAwardStore';
 import {
   createLifecycleAwareStorage,
   dismissOutdatedTabNotice,
   getOutdatedTabNotices,
   LIFECYCLE_SLOT_SUFFIX,
-} from '@/stores/utils/lifecycleAwareStorage';
+} from '@/lib/campaign/persistence/lifecycleStorage';
+import { AWARD_STORE_PERSIST_VERSION } from '@/services/persistence/browserStoreNames';
 
 import {
   campaignLink,

@@ -27,7 +27,7 @@ import {
 } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';

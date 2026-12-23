@@ -27,7 +27,7 @@ import type { IForce } from '@/types/campaign/Force';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
-import { createDefaultCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import {
   CampaignGmArbiter,
   PRODUCTION_PROPOSAL_TIMEOUT_MS,
@@ -102,9 +102,7 @@ export async function openCoopRuntimeSession(
   const host = new CampaignMatchHost({
     campaignId: campaign.id,
     hostPlayerId: options.hostPlayerId ?? 'host',
-    // The cutover-flag factory, called with no journal factory: it returns
-    // the in-memory store whatever CAMPAIGN_JOURNAL_AUTHORITY_ENABLED holds.
-    eventStore: createDefaultCampaignEventStore(),
+    eventStore: new InMemoryCampaignEventStore(),
     initialState: buildCampaignAuthoritativeState(campaign),
     intentContext: campaignMarketIntentContext(
       campaign.id,

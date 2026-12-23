@@ -1349,7 +1349,7 @@
         "packages/server/src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts",
         "packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
         "packages/play/src/lib/campaign/coop/__tests__/campaignSyncTransport.test.ts",
-        "packages/server/src/lib/campaign/coop/__tests__/coopRuntimeSession.test.ts",
+        "packages/play/src/lib/campaign/coop/__tests__/coopRuntimeSession.test.ts",
         "src/lib/multiplayer/**/__tests__"
       ],
       "commands": [

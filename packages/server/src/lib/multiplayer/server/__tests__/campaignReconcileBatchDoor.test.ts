@@ -45,6 +45,7 @@ import type {
 
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -52,7 +53,6 @@ import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-import { CampaignMatchHost } from '../CampaignMatchHost';
 
 const CAMPAIGN_ID = 'campaign-1';
 const HOST_ID = 'host-player-1';

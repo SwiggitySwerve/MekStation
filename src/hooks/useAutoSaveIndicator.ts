@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 
 import { DRAFT_LABEL } from '@/components/customizer/shared/BrowserDraftStatus';
+import { useToast } from '@/components/shared/Toast';
 import {
   getCustomizerDraftStorageKey,
   type CustomizerDraftTarget as AutoSaveIndicatorTarget,
-} from '@/components/customizer/shared/customizerDraftStorage';
-import { useToast } from '@/components/shared/Toast';
+} from '@/services/persistence/customizerDraftKeys';
 import { subscribeToStorageWriteReceipts } from '@/stores/utils/clientSafeStorage';
 
-export { getCustomizerDraftStorageKey } from '@/components/customizer/shared/customizerDraftStorage';
-export type { CustomizerDraftTarget as AutoSaveIndicatorTarget } from '@/components/customizer/shared/customizerDraftStorage';
+export { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
+export type { CustomizerDraftTarget as AutoSaveIndicatorTarget } from '@/services/persistence/customizerDraftKeys';
 
 /**
  * Reports failed browser-draft writes for the active customizer unit.

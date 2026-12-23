@@ -12,7 +12,7 @@ import {
   LIFECYCLE_SLOT_SUFFIX,
   getOutdatedTabNotices,
   resetOutdatedTabNotices,
-} from '@/stores/utils/lifecycleAwareStorage';
+} from '@/lib/campaign/persistence/lifecycleStorage';
 
 import { createCampaignStore } from '../useCampaignStore';
 import {

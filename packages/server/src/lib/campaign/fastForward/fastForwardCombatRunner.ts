@@ -41,11 +41,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
-import type { FastForwardBridgedScenarioHandoff } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
+import type { ICampaignBattleUnitManifestRecord } from '@/lib/campaign/battleUnitManifest';
+import type { IPilotVaultPort } from '@/lib/campaign/campaignDayStores';
+import type {
+  FastForwardBattleRunner,
+  FastForwardBridgedScenarioHandoff,
+} from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -85,10 +91,6 @@ import {
 } from '@/services/encounter/encounterLifecycleClient';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createMission } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
@@ -99,7 +101,29 @@ import { createInProcessApiFetch } from './inProcessApiRouter';
 
 type FetchImpl = typeof fetch;
 
+/** The campaign roster the runner reads and re-links to stored pilots. */
+export interface IFastForwardRoster {
+  readonly units: IRosterUnitProjection[];
+  readonly pilots: ICampaignRosterEntry[];
+}
+
+/**
+ * The live campaign the runner fights for. Every read happens when the
+ * runner calls it, so each battle sees the campaign as it stands then.
+ */
+export interface IFastForwardCampaignStores {
+  readonly getCampaign: () => ICampaign | null;
+  readonly getRoster: () => IFastForwardRoster;
+  readonly setRoster: (roster: IFastForwardRoster) => void;
+  readonly vault: Pick<IPilotVaultPort, 'getState'>;
+  /** False when the campaign is no longer the live one. */
+  readonly recordBattleUnitManifest: (
+    record: ICampaignBattleUnitManifestRecord,
+  ) => boolean;
+}
+
 export interface FastForwardCombatRunnerOptions {
+  readonly stores: IFastForwardCampaignStores;
   /** Defaults to a fresh `createInProcessApiFetch()` (design D3). */
   readonly fetchImpl?: FetchImpl;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
@@ -194,9 +218,10 @@ async function readForce(
  * combat team's force id — `buildEncounterFromScenario.ts:209-223`);
  * `campaign.forces.get(forceId).unitIds` names the roster-projection
  * `unitId`s assigned to that force. Intersecting against
- * `useCampaignRosterStore().units` yields the real roster subset.
+ * `stores.getRoster().units` yields the real roster subset.
  */
 function resolveTeamRoster(
+  stores: IFastForwardCampaignStores,
   campaign: ICampaignWithBridgeState,
   bridged: IEncounter,
 ): readonly IRosterUnitProjection[] {
@@ -211,8 +236,8 @@ function resolveTeamRoster(
     );
   }
   const memberUnitIds = new Set(teamForce.unitIds);
-  const roster = useCampaignRosterStore
-    .getState()
+  const roster = stores
+    .getRoster()
     .units.filter((unit) => memberUnitIds.has(unit.unitId));
   if (roster.length === 0) {
     throw new Error(
@@ -245,6 +270,7 @@ function resolveTeamRoster(
  * (a prior call already remapped it) is left untouched.
  */
 function ensureRealPilotIds(
+  stores: IFastForwardCampaignStores,
   rosterUnits: readonly IRosterUnitProjection[],
 ): readonly IRosterUnitProjection[] {
   const repo = getPilotRepository();
@@ -270,8 +296,8 @@ function ensureRealPilotIds(
     return rosterUnits;
   }
 
-  const rosterState = useCampaignRosterStore.getState();
-  useCampaignRosterStore.setState({
+  const rosterState = stores.getRoster();
+  stores.setRoster({
     pilots: rosterState.pilots.map((entry) => {
       const nextId = remap.get(entry.pilotId);
       return nextId ? { ...entry, pilotId: nextId } : entry;
@@ -300,7 +326,7 @@ function ensureRealPilotIds(
  * design Open Questions, since the bridge itself could not resolve a
  * force to fight with.
  *
- * Reads the LIVE campaign from `useCampaignStore()` rather than
+ * Reads the LIVE campaign from `options.stores` rather than
  * accepting one as a parameter: the driver (`fastForwardCampaign`)
  * already owns subscription liveness (design D5 rule 1) and the
  * current-day campaign snapshot by the time it offers a bridged
@@ -310,17 +336,12 @@ function ensureRealPilotIds(
  */
 export async function runFastForwardBattle(
   handoff: FastForwardBridgedScenarioHandoff,
-  options: FastForwardCombatRunnerOptions = {},
+  options: FastForwardCombatRunnerOptions,
 ): Promise<FastForwardBattleRunDetail | null> {
+  const { stores } = options;
   const fetchImpl = options.fetchImpl ?? createInProcessApiFetch();
 
-  // `useCampaignStore` follows Zustand's `use*` naming convention but is
-  // a plain lazy-init function (not a React hook) — safe to call from a
-  // headless runner (same precedent as `fastForwardCampaign.ts`).
-  // oxlint-disable-next-line react-hooks/rules-of-hooks
-  const campaign = useCampaignStore()
-    .getState()
-    .getCampaign() as ICampaignWithBridgeState | null;
+  const campaign = stores.getCampaign() as ICampaignWithBridgeState | null;
   if (!campaign) {
     throw new Error(
       'fastForwardCombatRunner: no campaign loaded in the store — the caller must switchCampaign() before offering a bridged scenario to the runner',
@@ -357,12 +378,12 @@ export async function runFastForwardBattle(
           .rosterUnits
       : undefined,
   );
-  const readiness = resolveTeamRoster(campaign, bridged).map((unit) =>
+  const readiness = resolveTeamRoster(stores, campaign, bridged).map((unit) =>
     selectUnitReadiness({
       unit,
       campaign,
       authority,
-      pilots: useCampaignRosterStore.getState().pilots,
+      pilots: stores.getRoster().pilots,
     }),
   );
   const blocked = readiness.find((unit) => unit.status === 'blocked');
@@ -393,7 +414,7 @@ export async function runFastForwardBattle(
   }
   // Committed rules, read before any pilot, force or encounter write.
   const houseRules = readFastForwardBattleRules(campaign.id);
-  const launchRoster = ensureRealPilotIds(rosterUnits);
+  const launchRoster = ensureRealPilotIds(stores, rosterUnits);
 
   // Design D2: synthesize a one-mission `CampaignMissionSource` view
   // (`Pick<ICampaign, 'id' | 'name' | 'missions'>`) keyed by the
@@ -440,7 +461,7 @@ export async function runFastForwardBattle(
     readinessContext: {
       campaign,
       authority,
-      pilots: useCampaignRosterStore.getState().pilots,
+      pilots: stores.getRoster().pilots,
     },
     catalog,
     assignedDesigns,
@@ -469,7 +490,7 @@ export async function runFastForwardBattle(
   // Task 3.3(d): real catalog-adapted construction — the same path the
   // live SP auto-resolve launch uses. Roster-linked slots resolve against
   // the admitted launch roster, so each fights as its assigned revision.
-  const pilots: readonly IPilot[] = usePilotStore.getState().pilots;
+  const pilots: readonly IPilot[] = stores.vault.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
@@ -527,7 +548,7 @@ export async function runFastForwardBattle(
   // T1: the launch manifest lands on the campaign before the outcome, so
   // the apply can key damage by roster unit.
   if (
-    !recordCampaignBattleUnitManifest({
+    !stores.recordBattleUnitManifest({
       campaignId: campaign.id,
       matchId: outcome.matchId,
       units: prepared.unitManifest,
@@ -583,7 +604,7 @@ function loadBundledCanonicalIndex(): readonly { readonly id?: unknown }[] {
  * 3.3: "wire the group-2 callback to the real runner").
  */
 export function createFastForwardCombatRunner(
-  options: FastForwardCombatRunnerOptions = {},
+  options: FastForwardCombatRunnerOptions,
 ): FastForwardBattleRunner {
   return async (handoff) => {
     // The driver owns the run-wide head; per-call options still win so

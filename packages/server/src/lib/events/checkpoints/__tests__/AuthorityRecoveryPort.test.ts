@@ -20,6 +20,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IAuthorityRecoverySource } from '@/lib/events/checkpoints/AuthorityRecovery';
+
+import {
+  AUTHORITY_HISTORY_START,
+  AuthorityRecoveryBlockedError,
+  referenceRecoveryPort,
+} from '@/lib/events/checkpoints/AuthorityRecovery';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
   getSQLiteService,
@@ -28,17 +35,13 @@ import {
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 import type {
-  IAuthorityRecoverySource,
   IBranchCheckpointPipeline,
   IBranchHistoryReader,
 } from '../AuthorityRecoveryPort';
 
 import {
-  AUTHORITY_HISTORY_START,
-  AuthorityRecoveryBlockedError,
   BranchCheckpointCache,
   checkpointRecoveryPort,
-  referenceRecoveryPort,
 } from '../AuthorityRecoveryPort';
 
 const FINGERPRINT = 'f'.repeat(64);

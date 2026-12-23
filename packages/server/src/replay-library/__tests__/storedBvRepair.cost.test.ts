@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
+import { persistQuickGame } from '@/replay-library/persistQuickGame';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import { readReplayIndex } from '../index-reader';

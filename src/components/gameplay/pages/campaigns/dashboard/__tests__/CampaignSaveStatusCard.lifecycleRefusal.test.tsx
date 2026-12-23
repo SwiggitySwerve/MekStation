@@ -15,11 +15,9 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { resetOutdatedTabNotices } from '@/lib/campaign/persistence/lifecycleStorage';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import {
-  lifecycleAwareStorage,
-  resetOutdatedTabNotices,
-} from '@/stores/utils/lifecycleAwareStorage';
+import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 
 import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
 

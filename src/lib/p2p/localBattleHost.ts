@@ -5,8 +5,7 @@
  */
 import { toast } from '@/components/shared/Toast';
 import { setInteractiveSessionHost } from '@/engine/InteractiveSession.host';
-
-import { matchLogStorage } from './matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 
 setInteractiveSessionHost({
   matchLog: matchLogStorage,

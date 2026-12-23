@@ -105,7 +105,7 @@ export interface ISyncRoomOptions {
  * `balance >= 0` ledger invariant. Campaign state is synchronized
  * instead through the server-authoritative `CampaignMatchHost`
  * `intent → validate → commit → broadcast` loop
- * (`packages/server/src/lib/multiplayer/server/CampaignMatchHost.ts`). Do NOT introduce
+ * (`packages/play/src/lib/multiplayer/server/CampaignMatchHost.ts`). Do NOT introduce
  * a `'campaign'` member — that reintroduces the ledger-corruption bug
  * the Council's DP2 decision ruled out.
  */
