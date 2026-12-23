@@ -65,6 +65,7 @@ import { sheetRows } from '../gunPoints/sheet';
 import { isBuried } from '../gunPoints/solid';
 import { aimsFor, createSpots, mirrored, turned } from '../gunPoints/spots';
 import { createState, seatPoint } from '../gunPoints/state';
+import { hangingReport } from '../hangingGuns';
 import { meshTree } from '../mounts/checks';
 import { MISSING_LIST, StockGapKind } from '../weaponSizeCheck';
 
@@ -676,6 +677,13 @@ describe('one small print', () => {
           'ct-front-extra-1',
         );
         expect(existsSync(join(out, 'dart-drt-6t.png'))).toBe(true);
+        // Every gun which takes the new point, those of variants it was not
+        // searched for too, has its back in the armor.
+        writeFileSync(join(out, 'dart-drt-6t.json'), JSON.stringify(file));
+        const plain = await prepareMech('dart-drt-6t');
+        const proved = await prepareMech('dart-drt-6t', out);
+        const before = hangingReport(plain.rows, []).found;
+        expect(hangingReport(proved.rows, before).failures).toEqual([]);
       } finally {
         rmSync(out, { recursive: true, force: true });
       }

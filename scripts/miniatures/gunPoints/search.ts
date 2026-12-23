@@ -35,8 +35,8 @@ import {
 import { relieveTouching } from './relief';
 import { mirrored, type IPoorSpot, type ISpotCandidate } from './spots';
 import {
-  BURIED,
   createState,
+  MISFIT,
   REFUSED,
   seatPoint,
   type IRefusedSpot,
@@ -91,7 +91,7 @@ const KINDS: readonly (readonly [string, string])[] = [
   ['floating:', 'the gun floats'],
   ['twist:', 'it hits the mech when the torso turns'],
   ['cross-group:', 'it reaches into the other half of the body'],
-  [BURIED, 'another stock gun would sit in the armor there'],
+  [MISFIT, 'a gun would hang in the air or sit in the armor there'],
 ];
 const describe = (issue: string) =>
   KINDS.find(([prefix]) => issue.startsWith(prefix))?.[1] ?? issue;
@@ -199,7 +199,7 @@ export function searchPoints(
       if (!noWorse(before, after)) {
         const fresh = newIssues(before, after);
         // Another stock gun took the point: search the spot for it too.
-        const also = fresh.includes(BURIED + id)
+        const also = fresh.includes(MISFIT + id)
           ? after.placed
               .filter((p) => p.seatId === id && !styles.includes(p.gun.style))
               .map((p) => p.gun.style)

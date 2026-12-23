@@ -24,6 +24,7 @@ import {
 import type { ISeatPoint } from '../mounts/points';
 import type { IMech } from './mech';
 
+import { beyondHeel, createHang } from '../gallery/gunBacks';
 import { NICKED } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import {
@@ -49,9 +50,10 @@ export interface IRefusedSpot {
 /** No point goes this close to a refused one of its location. */
 export const REFUSED_WITHIN = 1.5;
 export const REFUSED = 'a person refused a spot this close';
-/** A gun on a new point which stands farther in the armor than the search
- * allows the guns it looked for. */
-export const BURIED = 'buried:';
+/** A gun on a new point which stands wrong there: with its back in the air,
+ * as the gallery measures it, or, where the search never looked for it, too
+ * far in the armor. */
+export const MISFIT = 'misfit:';
 
 export interface ISearchState {
   readonly judge: IJudge;
@@ -145,10 +147,19 @@ export function createState(
   };
   const searched = new WeakMap<IExtraPoint, ReadonlySet<ModuleStyle>>();
   const shapes = new Map<ModuleStyle, IGunShape>();
+  const backs = Object.fromEntries(
+    LEVELS.map((level) => [
+      level,
+      createHang({
+        body: mech.surfaces[level],
+        level,
+        tonnage: mech.tonnage,
+      }),
+    ]),
+  ) as Record<MountLevel, ReturnType<typeof createHang>>;
 
-  /** The new points whose gun the search never held against the armor there,
-   * and which the armor covers by more than it allows. */
-  function buried(
+  /** The new points with a gun which stands wrong there. */
+  function misfits(
     table: Tables[MountLevel],
     level: MountLevel,
     placed: readonly IPlacedOn[],
@@ -157,7 +168,10 @@ export function createState(
     return placed.flatMap(({ seatId, gun }) => {
       const seat = seats.find((s) => s.id === seatId)!;
       const known = seat.extraPoint && searched.get(seat.extraPoint);
-      if (!known || known.has(gun.style)) return [];
+      if (!known) return [];
+      const [back] = backs[level]({ seat, styles: [gun.style], sizing });
+      if (beyondHeel(back)) return [MISFIT + seatId];
+      if (known.has(gun.style)) return [];
       const { forward, up, origin } = seat.anchor.rest;
       const face = spots.face(level, { forward, up, angle: 0 });
       if (!face) return [];
@@ -165,8 +179,16 @@ export function createState(
       if (!shape)
         shapes.set(gun.style, (shape = gunShape([gun.style], sizing)));
       const [x, depth, z] = face.local(origin);
-      const { clear } = spots.bearing(level, face, seat, shape, x, depth, z);
-      return clear < 1 - NICKED ? [BURIED + seatId] : [];
+      const { clear, held } = spots.bearing(
+        level,
+        face,
+        seat,
+        shape,
+        x,
+        depth,
+        z,
+      );
+      return clear < 1 - NICKED || held < 1 ? [MISFIT + seatId] : [];
     });
   }
 
@@ -181,7 +203,7 @@ export function createState(
           level,
           [
             ...found.issues[level],
-            ...buried(tables[level], level, found.placed),
+            ...misfits(tables[level], level, found.placed),
           ],
         ]),
       ) as Record<MountLevel, string[]>;

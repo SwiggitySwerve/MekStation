@@ -192,12 +192,18 @@ function inside(
 
 /** The gap behind each gun on a seat. A printed bay's leaning plate has no
  * flat back and is part of the bay. */
-type Hang = (drawn: IDrawnSeat, heelDepth?: number) => IGap[];
+type Hang = (
+  drawn: Pick<IDrawnSeat, 'seat' | 'styles' | 'sizing'>,
+  heelDepth?: number,
+) => IGap[];
 
 const rests = ({ gap, open }: IGap) => !open && gap === 0;
 const hangs = ({ gap, open }: IGap) => open || gap > HANG_LIMIT;
+/** A gun which hangs and which no heel could carry into the armor. */
+export const beyondHeel = (found: IGap) =>
+  hangs(found) && (found.open || found.gap + HEEL_SINK > HEEL_LIMIT);
 
-function createHang({ body, level }: IScene): Hang {
+export function createHang({ body, level }: IScene): Hang {
   const armor = new Map<
     ISeatHardpoint['group'],
     { mesh: IStripMesh; tree: Tree }
