@@ -61,9 +61,15 @@ Partially visible events SHALL be redacted while keeping what the recipient legi
 #### Scenario: A viewer knows only the target
 
 - **WHEN** the viewer owns or sees the target of `AttackResolved` but neither owns nor sees the shooter
-- **THEN** the event SHALL retain only the target ID, attack roll, target number, hit result and any reported location, damage and dice in its payload
-- **AND** it SHALL omit the actor, attacker, mount, ammunition and attacker arc even for a third player
+- **THEN** the event SHALL retain only the target ID, attack roll, hit result and any reported location, damage and dice in its payload
+- **AND** it SHALL omit the actor, attacker, mount, ammunition, attacker arc and target number even for a third player
 - **AND** a viewer who knows neither participant SHALL receive no such event
+
+#### Scenario: Missile defence against a hidden shooter
+
+- **WHEN** `AMSInterception` reaches a viewer who knows the defender but neither owns nor sees the shooter
+- **THEN** it SHALL keep only the defender, target, defending mount, its ammunition, the missiles it shot down and the dice
+- **AND** any other event about a known unit SHALL be withheld if it names a hidden `attackerId`
 
 #### Scenario: Out-of-LOS destruction omits details
 

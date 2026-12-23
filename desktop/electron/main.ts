@@ -9,7 +9,7 @@
  * - Native desktop application experience
  * - Auto-updater for seamless updates
  * - System tray integration
- * - Local file storage and backups
+ * - Local file storage and data export
  * - Cross-platform compatibility (Windows, Mac, Linux)
  * - Native application menus with keyboard shortcuts
  * - Desktop settings and preferences
@@ -19,7 +19,6 @@
 import { app, BrowserWindow, Tray, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
-import { BackupService } from '../services/local/BackupService';
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { RecentFilesService } from '../services/local/RecentFilesService';
@@ -30,13 +29,11 @@ import {
   RECENT_FILES_IPC_CHANNELS,
 } from '../types/BaseTypes';
 import {
-  createBackup as createBackupAction,
   importUnitFile as importUnitFileAction,
   notifyUpdateAvailable as notifyUpdateAvailableAction,
   notifyUpdateError as notifyUpdateErrorAction,
   notifyUpdateReady as notifyUpdateReadyAction,
   resetProgressBar as resetProgressBarAction,
-  restoreBackup as restoreBackupAction,
   updateDownloadProgress as updateDownloadProgressAction,
 } from './main.actions';
 import {
@@ -53,8 +50,10 @@ import {
   IDesktopAppConfig,
   IUpdateAvailableInfo,
 } from './main.config';
+import { exportData } from './main.export';
 import { setupIpcHandlers } from './main.ipc';
 import { registerAppEvents } from './main.lifecycle';
+import { serverDatabases } from './main.server';
 import { initializeDesktopServices } from './main.services';
 import { buildTrayMenu } from './main.tray';
 import {
@@ -72,7 +71,6 @@ class MekStationApp {
   private mainWindow: BrowserWindow | null = null;
   private tray: Tray | null = null;
   private localStorage: LocalStorageService | null = null;
-  private backupService: BackupService | null = null;
   private settingsService: SettingsService | null = null;
   private recentFilesService: RecentFilesService | null = null;
   private menuManager: MenuManager | null = null;
@@ -125,9 +123,6 @@ class MekStationApp {
 
     // Setup IPC handlers
     this.setupIpcHandlers();
-
-    // Setup periodic tasks
-    this.setupPeriodicTasks();
 
     // Apply startup behavior settings
     await this.applyStartupSettings();
@@ -208,17 +203,14 @@ class MekStationApp {
   private async initializeServices(): Promise<void> {
     try {
       const services = await initializeDesktopServices({
-        config: this.config,
         onRecentFilesUpdate: () => this.updateRecentFilesMenu(),
         onSettingsChange: (event) => this.handleSettingsChange(event),
         userDataPath: this.userDataPath,
-        appVersion: app.getVersion(),
       });
 
       this.localStorage = services.localStorage;
       this.settingsService = services.settingsService;
       this.recentFilesService = services.recentFilesService;
-      this.backupService = services.backupService;
     } catch (error) {
       console.error('Failed to initialize services:', error);
       throw error;
@@ -383,7 +375,6 @@ class MekStationApp {
 
     const contextMenu = buildTrayMenu({
       checkForUpdates: () => this.checkForUpdates(),
-      createBackup: () => this.createBackup(),
       handleOpenRecent: (fileId) => this.handleOpenRecent(fileId),
       importUnitFile: () => this.importUnitFile(),
       recentFiles: this.recentFilesService?.list() ?? [],
@@ -406,37 +397,22 @@ class MekStationApp {
   private setupIpcHandlers(): void {
     setupIpcHandlers({
       checkForUpdates: () => this.checkForUpdates(),
-      createBackup: () => this.createBackup(),
       developmentMode: this.config.developmentMode,
+      exportData: async (browserData) =>
+        exportData({
+          appVersion: app.getVersion(),
+          browserData,
+          databases: await serverDatabases(this.userDataPath),
+          mainWindow: this.mainWindow,
+          settings: this.settingsService?.getAll() ?? null,
+          userDataPath: this.userDataPath,
+        }),
       getMainWindow: () => this.mainWindow,
       getMenuManager: () => this.menuManager,
       getRecentFilesService: () => this.recentFilesService,
       getSettingsService: () => this.settingsService,
-      restoreBackup: (backupPath) => this.restoreBackup(backupPath),
       userDataPath: this.userDataPath,
     });
-  }
-
-  /**
-   * Setup periodic tasks
-   */
-  private setupPeriodicTasks(): void {
-    console.log('⏰ Setting up periodic tasks...');
-
-    // Auto-save awaits service orchestrator support.
-
-    // Auto-backup
-    if (this.config.enableBackups) {
-      setInterval(async () => {
-        try {
-          await this.createBackup();
-        } catch (error) {
-          console.error('Auto-backup failed:', error);
-        }
-      }, this.config.backupInterval);
-    }
-
-    console.log('✅ Periodic tasks setup complete');
   }
 
   /**
@@ -532,20 +508,6 @@ class MekStationApp {
   }
 
   /**
-   * Create backup
-   */
-  private async createBackup(): Promise<boolean> {
-    return await createBackupAction(this.backupService);
-  }
-
-  /**
-   * Restore backup
-   */
-  private async restoreBackup(backupPath: string): Promise<boolean> {
-    return await restoreBackupAction(this.backupService, backupPath);
-  }
-
-  /**
    * Notify about available update
    */
   private async notifyUpdateAvailable(
@@ -594,7 +556,6 @@ class MekStationApp {
     this.isCleaningUp = true;
 
     await cleanupServices({
-      backupService: this.backupService,
       localStorage: this.localStorage,
       recentFilesService: this.recentFilesService,
       sendToRenderer: (channel, ...args) =>

@@ -173,7 +173,7 @@ describe('runInteractiveSessionAITurn unit scoping', () => {
     session = withUnitFieldsRemoved(session, 'opponent-1', ['side']);
     session = withUnitFieldsRemoved(session, 'opponent-2', ['side']);
     Reflect.deleteProperty(session.units[2], 'side');
-    const playAttackPhase = jest.fn(() => null);
+    const playAttackPhase = jest.fn<BotPlayer['playAttackPhase']>(() => null);
     const context = createAIContext(
       () => session,
       (next) => {

@@ -1,0 +1,67 @@
+import { BrowserWindow, dialog } from 'electron';
+
+import type { IDesktopSettings, IExportDataResult } from '../types/BaseTypes';
+
+import { exportUserData, IExportDatabases } from '../services/local/dataExport';
+
+interface IExportDataContext {
+  readonly appVersion: string;
+  /** Sent by the page, so its type is not trusted. */
+  readonly browserData: unknown;
+  /** Null while the server that owns the databases is not running. */
+  readonly databases: IExportDatabases | null;
+  readonly mainWindow: BrowserWindow | null;
+  readonly settings: IDesktopSettings | null;
+  readonly userDataPath: string;
+}
+
+let running = false;
+
+/**
+ * Exports the player's data to a file they pick here. The page never names
+ * the file, so it cannot use the export to write somewhere else.
+ */
+export async function exportData({
+  browserData,
+  databases,
+  mainWindow,
+  settings,
+  ...sources
+}: IExportDataContext): Promise<IExportDataResult> {
+  if (running) return failed('An export is already running.');
+  if (!mainWindow || !databases || !settings) {
+    return failed('MekStation is still starting. Try again in a moment.');
+  }
+  if (typeof browserData !== 'string') {
+    return failed('The page data could not be read.');
+  }
+
+  running = true;
+  try {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export Data',
+      defaultPath: `mekstation-export-${localDate(new Date())}.zip`,
+      filters: [{ name: 'Zip Files', extensions: ['zip'] }],
+    });
+    if (canceled || !filePath) return { status: 'cancelled' };
+    const { leftOut } = await exportUserData(
+      { ...sources, browserData, databases, settings },
+      filePath,
+    );
+    return { status: 'saved', filePath, leftOut };
+  } catch (error) {
+    console.error('Data export failed:', error);
+    return failed(error instanceof Error ? error.message : String(error));
+  } finally {
+    running = false;
+  }
+}
+
+function failed(error: string): IExportDataResult {
+  return { status: 'failed', error };
+}
+
+function localDate(now: Date): string {
+  const two = (value: number): string => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}

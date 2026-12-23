@@ -42,30 +42,33 @@ async function resolveExistingOrAbsolute(value: string): Promise<string> {
   }
 }
 
+/**
+ * Real location of a file that may not exist yet: its nearest existing parent
+ * is resolved. A name that exists but cannot be resolved is refused, because
+ * writing through a dangling symlink creates the file it points to.
+ */
 async function resolveWritableTarget(filePath: string): Promise<string> {
-  try {
-    return await fs.realpath(filePath);
-  } catch {
-    const absolute = path.resolve(filePath);
-    const parent = await resolveNearestExistingParent(path.dirname(absolute));
-    return path.join(parent.realPath, path.relative(parent.path, absolute));
+  const absolute = path.resolve(filePath);
+  let current = absolute;
+  while (true) {
+    try {
+      const realPath = await fs.realpath(current);
+      return path.join(realPath, path.relative(current, absolute));
+    } catch {
+      if (await isPresent(current)) throw new Error(PATH_OUTSIDE_SANDBOX_ERROR);
+      const parent = path.dirname(current);
+      if (parent === current) return absolute;
+      current = parent;
+    }
   }
 }
 
-async function resolveNearestExistingParent(
-  startPath: string,
-): Promise<{ path: string; realPath: string }> {
-  let current = path.resolve(startPath);
-  while (true) {
-    try {
-      return { path: current, realPath: await fs.realpath(current) };
-    } catch {
-      const parent = path.dirname(current);
-      if (parent === current) {
-        return { path: current, realPath: current };
-      }
-      current = parent;
-    }
+async function isPresent(filePath: string): Promise<boolean> {
+  try {
+    await fs.lstat(filePath);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
   }
 }
 

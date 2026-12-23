@@ -71,11 +71,16 @@ it.each(nonMechSaveCases)(
     rewrite({ isModified: store.getState().isModified });
     // 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A): a vehicle's stored crew is not an input;
     // the rewrite carries the derived count (50 t Tank: ceil(50 / 15) = 4) and
-    // nothing else changes.
-    expect(JSON.parse(localStorage.getItem(sample.storageKey) ?? '{}')).toEqual(
+    // nothing else changes. Infantry BV is derived the same way: the old draft
+    // stored a breakdown with weapons at BV 0.
+    const derived =
       family === 'vehicle'
-        ? { ...envelope, state: { ...envelope.state, crewSize: 4 } }
-        : envelope,
+        ? { crewSize: 4 }
+        : family === 'infantry'
+          ? { bvBreakdown: expect.objectContaining({ final: 55 }) }
+          : {};
+    expect(JSON.parse(localStorage.getItem(sample.storageKey) ?? '{}')).toEqual(
+      { ...envelope, state: { ...envelope.state, ...derived } },
     );
   },
 );

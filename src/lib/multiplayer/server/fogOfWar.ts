@@ -22,6 +22,7 @@ import {
   filterDamageAppliedForViewer,
   filterUnitDestroyedForViewer,
   withoutEventActor,
+  withoutHiddenShooter,
 } from './fogOfWarCreditRedaction';
 
 export type FogEventVisibility = GameEventVisibility;
@@ -263,7 +264,9 @@ function filterObserverVisibleEvent(
     return event;
   }
 
-  return canSeeUnitCached(context, unitId) ? event : null;
+  return canSeeUnitCached(context, unitId)
+    ? withoutHiddenShooter(event, (id) => isUnitKnown(context, id))
+    : null;
 }
 
 function filterTargetVisibleEvent(
@@ -286,7 +289,9 @@ function filterTargetVisibleEvent(
     return event;
   }
 
-  return canSeeUnitCached(context, unitId) ? event : null;
+  return canSeeUnitCached(context, unitId)
+    ? withoutHiddenShooter(event, (id) => isUnitKnown(context, id))
+    : null;
 }
 
 function filterAttackResolvedEvent(
@@ -315,13 +320,17 @@ function isUnitKnown(context: IFilterContext, unitId: string): boolean {
   );
 }
 
+/**
+ * What a viewer who does not know the shooter may learn. The number the shot
+ * needed is left out because it follows from the shooter's range, movement
+ * and gunnery.
+ */
 function redactAttackResolvedPayload(
   payload: IAttackResolvedPayload,
 ): IRedactedAttackResolvedPayload {
   return {
     targetId: payload.targetId,
     roll: payload.roll,
-    toHitNumber: payload.toHitNumber,
     hit: payload.hit,
     ...(payload.location !== undefined ? { location: payload.location } : {}),
     ...(payload.damage !== undefined ? { damage: payload.damage } : {}),

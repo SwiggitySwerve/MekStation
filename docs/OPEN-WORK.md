@@ -20,7 +20,6 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
 - **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
 - **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
-- **Remove backups from the desktop app and add "Export Data".** Leave existing backup files alone. _Where:_ `enableBackups` in `desktop/electron/main.config.ts`, `BackupService`.
 
 ## Playing together
 
@@ -49,9 +48,9 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 
 ## Campaign
 
-- **Contracts end properly.** Morale can reach "routed", but nothing then ends the contract early, pays it out or sends reinforcements. _Where:_ `contractMoraleProcessor.ts`, `scenarioGenerationProcessor.ts` and `src/lib/campaign/contracts/RULES.md`, which carries the design. The first two steps are on main and switched off.
+- **Contracts end properly.** The monthly morale check never runs in a campaign, so morale cannot reach "routed", and nothing would then end the contract early, pay it out or send reinforcements. _Where:_ `contractMoraleProcessor.ts`, `scenarioGenerationProcessor.ts` and `src/lib/campaign/contracts/RULES.md`, which carries the design. The first two steps are on main and switched off.
 - **Negotiate a contract.** The market works out negotiated clauses and throws them away (`_clauses` in `src/lib/campaign/contractMarket.ts`). There is no negotiation screen. Outside solo campaigns, salvage rights are always none, because the rolled share is never copied to the contract.
-- **Faction standing matters.** Standing is tracked daily, but its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `src/lib/campaign/markets/marketStandingIntegration.ts`.
+- **Faction standing matters.** No standing entry is ever created, and its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `src/lib/campaign/markets/marketStandingIntegration.ts`.
 - **Buy units on the market.** `purchaseUnit` in the unit market has no caller and no screen.
 - **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
@@ -75,7 +74,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 ## Units, sheets and designs
 
-- **Set quirks on a design.** Quirks affect battles and show on the unit page, but the customizer has no control to add or remove them, for a unit or for a weapon. _Where:_ nothing under `src/components/customizer` handles quirks; the read-only card is `src/components/units/UnitQuirkSummary.tsx`. _Source:_ `docs/audits/2026-10-18-unit-type-coverage.md`, "Unit and mounted-weapon quirks" and G9.
+- **Set quirks on a design.** Quirks show on the unit page, but they have no effect in a player's battle yet (only the test simulator reads them), and the customizer has no control to add or remove them, for a unit or for a weapon. _Where:_ nothing under `src/components/customizer` handles quirks; the read-only card is `src/components/units/UnitQuirkSummary.tsx`. _Source:_ `docs/audits/2026-10-18-unit-type-coverage.md`, "Unit and mounted-weapon quirks" and G9.
 - **Share a design with a link.** The Share page lists links, but the dialog that makes one is never shown, and no menu leads to Share, Shared Items or Contacts. Folders, sync status and conflict choice are also built and never shown; conflict choice calls a route that does not exist. Connect them or remove them. _Where:_ `src/components/vault/`, `src/pages/share.tsx`, `shared.tsx`, `contacts.tsx`. _Source:_ `openspec/changes/archive/2026-01-18-add-vault-sharing`, `2026-01-21-add-p2p-vault-sync`.
 - **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `src/services/printing/recordsheet/RULES.md`.
 - **Import every published unit correctly.** _Where:_ the open changes `establish-all-unit-data-parity` and `critical-slot-recovery-core`.
@@ -83,6 +82,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 ## Desktop app and data
 
+- **Import an exported file.** Export Data writes one zip with everything of the player's, but nothing can read it back in yet. _Where:_ `desktop/services/local/dataExport.ts`.
 - **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../src/services/persistence/cutover/RULES.md).
 - **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.

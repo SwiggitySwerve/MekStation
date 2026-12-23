@@ -14,14 +14,12 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import { hasExplicitInfantryCatalogFacts } from '@/utils/construction/infantry/infantryMotionFacts';
 import {
   HEAVY_WEAPON_MOTIVES,
   totalTroopers,
 } from '@/utils/construction/infantry/platoonComposition';
 import {
-  INFANTRY_WEAPON_TABLE,
-  findInfantryBVWeapon,
+  getInfantryWeaponTable,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
@@ -88,7 +86,6 @@ export interface InfantryWeaponControls {
   secondaryWeaponId: string | undefined;
   secondaryWeaponCount: number;
   secondaryWeaponOptions: readonly IInfantryWeaponEntry[];
-  canPriceOption: (weapon: IInfantryWeaponEntry) => boolean;
   /** The selected weapon field BV cannot price, if any. */
   bvUnavailableField: InfantryBVWeaponField | undefined;
   handlePrimaryWeaponChange: (event: ChangeEvent<HTMLSelectElement>) => void;
@@ -279,7 +276,6 @@ export function useInfantryWeaponControls(
   const secondaryWeapon = useInfantryStore((s) => s.secondaryWeapon);
   const secondaryWeaponId = useInfantryStore((s) => s.secondaryWeaponId);
   const secondaryWeaponCount = useInfantryStore((s) => s.secondaryWeaponCount);
-  const usesSourceBV = useInfantryStore(hasExplicitInfantryCatalogFacts);
   const bvUnavailableField = useInfantryStore(
     (s) => s.bvUnavailableWeapon?.field,
   );
@@ -302,7 +298,7 @@ export function useInfantryWeaponControls(
         return;
       }
 
-      const entry = INFANTRY_WEAPON_TABLE.find(
+      const entry = getInfantryWeaponTable().find(
         (weapon) => weapon.id === event.target.value,
       );
       if (entry) {
@@ -326,7 +322,7 @@ export function useInfantryWeaponControls(
         return;
       }
 
-      const entry = INFANTRY_WEAPON_TABLE.find(
+      const entry = getInfantryWeaponTable().find(
         (weapon) => weapon.id === selectedId,
       );
       const refusal =
@@ -360,9 +356,7 @@ export function useInfantryWeaponControls(
     secondaryWeapon,
     secondaryWeaponId,
     secondaryWeaponCount,
-    secondaryWeaponOptions: INFANTRY_WEAPON_TABLE,
-    canPriceOption: (weapon) =>
-      !usesSourceBV || findInfantryBVWeapon(weapon.name) !== undefined,
+    secondaryWeaponOptions: getInfantryWeaponTable(),
     bvUnavailableField,
     handlePrimaryWeaponChange,
     handleSecondaryWeaponChange,

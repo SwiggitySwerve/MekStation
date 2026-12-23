@@ -5,8 +5,8 @@ import * as path from 'path';
 export const MATCH_DB_FILE = 'multiplayer-matches.db';
 
 /**
- * The match database has its own folder in userData. BackupService archives
- * and restores `data` while the server runs, which corrupts an open database.
+ * The match database has its own folder in userData, outside `data`, where the
+ * page may read and write files.
  */
 export const MATCHES_DIR = 'matches';
 

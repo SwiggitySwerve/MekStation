@@ -212,7 +212,7 @@ function formatAttackResolved(
     weaponId?: string;
     hit: boolean;
     roll: number;
-    toHitNumber: number;
+    toHitNumber?: number;
     damage?: number;
     location?: string;
     hitGroups?: readonly IHitGroup[];

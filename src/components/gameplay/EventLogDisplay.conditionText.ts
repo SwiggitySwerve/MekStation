@@ -43,6 +43,7 @@ import {
   type ISwarmAttachedPayload,
   type ISwarmDamagePayload,
   type ISwarmDismountedPayload,
+  type IRedactedAMSInterceptionPayload,
   type ITerrainChangedPayload,
   type ITransferDamagePayload,
   type ITrooperKilledPayload,
@@ -147,10 +148,14 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Ammo used',
     (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
-  [GameEventType.AMSInterception]: condition<IAMSInterceptionPayload>(
+  [GameEventType.AMSInterception]: condition<
+    IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
+  >(
     'Missiles intercepted',
     (p) =>
-      `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+      p.incomingProjectiles === undefined
+        ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
+        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:
