@@ -44,6 +44,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { createGalleryVerifier } from '../gallery/verify';
+import { missingArmRacks } from './orionArmRacks.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -291,7 +292,8 @@ itWithModels(
   async () => {
     // The measurement probes every location on the open body only. A face
     // that blocks a rear mount would show only in that probe.
-    const { configuration, rearLocations } = (await load()).print.geometry;
+    const { body, print } = await load();
+    const { configuration, rearLocations } = print.geometry;
     const probe = exerciseLoadout(configuration, rearLocations);
     const probed: string[][] = [],
       recorded: (readonly string[])[] = [];
@@ -306,15 +308,30 @@ itWithModels(
         expect(volume).toBeGreaterThan(0);
       }
       expect(faces.map((f) => Math.sign(box(f).lo[0]))).toEqual([-1, 1]);
-      const { stock } = (await load()).print;
+      const { stock } = print;
       expect(stock.map((row) => row.id)).toEqual(variants);
-      const verifier = createGalleryVerifier(surfaces, record.table, name);
-      for (const loadout of [
-        record.customLoadout,
-        ...stock.map((row) => row.roster.loadout),
-      ])
-        expect(verifier.checkLoadout(loadout)).toEqual([]);
+      const verifier = createGalleryVerifier(
+        surfaces,
+        record.table,
+        name,
+        body.tonnage,
+      );
+      const before = createGalleryVerifier(
+        open,
+        record.table,
+        name,
+        body.tonnage,
+      );
+      expect(verifier.checkLoadout(record.customLoadout)).toEqual([]);
+      // Closing the windows adds no issue to any stock build.
+      const racks = missingArmRacks(stock);
+      expect(racks.flat()).toHaveLength(6);
+      for (const [i, { roster }] of stock.entries()) {
+        expect(before.checkLoadout(roster.loadout)).toEqual(racks[i]);
+        expect(verifier.checkLoadout(roster.loadout)).toEqual(racks[i]);
+      }
       const rear = assembleCustomMount({
+        tonnage: body.tonnage,
         assetId: id,
         level: name,
         bodySurfaces: surfaces,

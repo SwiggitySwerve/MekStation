@@ -23,6 +23,10 @@ import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 35;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -85,6 +89,7 @@ itWithModels(
           pad,
           ['ppc.s2'],
           level === studio ? MountLevel.Studio : MountLevel.Board,
+          SIZING,
         ).weapons[0],
       );
       const before = stripMesh(body, G.Upper);

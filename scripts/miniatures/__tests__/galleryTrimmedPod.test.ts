@@ -35,6 +35,10 @@ import type { IGalleryGeometry, IRemoval } from '../gallery/types';
 
 import { fitPodFaces } from '../gallery/pods';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const geometry: IGalleryGeometry = {
   configuration: C.BIPED,
   sections: sectionTreeForConfiguration(C.BIPED).map((n) => n.id),
@@ -102,7 +106,7 @@ function panel(scale = 1, patch: Partial<IRemoval> = {}) {
 }
 
 function mesh(seat: ISeatHardpoint, style: ModuleStyle, level: MountLevel) {
-  return seatHardware(seat, [style], level).weapons[0];
+  return seatHardware(seat, [style], level, SIZING).weapons[0];
 }
 
 // Measure the real dark well floor and the outermost point on its perimeter.
@@ -200,7 +204,7 @@ it.each(LEVELS)(
     expect(uncapped).toEqual(shell);
     for (const styles of [[], ['missile.srm.s1.r6'], ['laser.s1']] as const) {
       const digest = (s: ISeatHardpoint) => {
-        const h = seatHardware(s, styles, level);
+        const h = seatHardware(s, styles, level, SIZING);
         return surfaceDigest([...h.supports, ...h.weapons.flat()]);
       };
       expect(digest(seat)).toBe(digest(uncapped));

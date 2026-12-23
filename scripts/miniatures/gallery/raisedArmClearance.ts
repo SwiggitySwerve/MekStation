@@ -1,8 +1,10 @@
 /**
  * An upturned forearm can mask just one edge of a free launcher while the
- * center of the module stays clear. Only refit the affected single racks.
+ * center of the module stays clear. Only refit the affected single racks,
+ * and name the ones which stay covered.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
@@ -23,6 +25,11 @@ import {
   CELL_END_RADIUS,
   cellBoreRadius,
 } from '@/components/gameplay/miniatureAssets/weapons/racks';
+import {
+  gunFactors,
+  type IGunFactors,
+  type IGunSizing,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
@@ -59,8 +66,17 @@ import { supportedDrop } from './wristClearance';
 
 /** Each sculpted tube has a concentric dark floor and a steel lip. Read the
  * actual rack geometry so variants with different grids and depths do not
- * need a second size table. A partial set cannot prove an unobstructed fit. */
-function openings(style: ModuleStyle, level: MountLevel, recessed = false) {
+ * need a second size table. A partial set cannot prove an unobstructed fit.
+ * The factors give the rack at another size than the module's. */
+function openings(
+  style: ModuleStyle,
+  level: MountLevel,
+  recessed = false,
+  { across, along }: Pick<IGunFactors, 'across' | 'along'> = {
+    across: 1,
+    along: 1,
+  },
+) {
   const parts = sculpt(level, (f) => sculptModule(f, style));
   const floors = parts.filter((p) => p.id.startsWith('sample/well/'));
   const lips = parts.filter((p) => p.id.startsWith('sample/lip/'));
@@ -72,13 +88,15 @@ function openings(style: ModuleStyle, level: MountLevel, recessed = false) {
   const front = lips[0].center[1] + lips[0].size[1] / 2;
   if (lips.some((p) => Math.abs(p.center[1] + p.size[1] / 2 - front) > 1e-6))
     return;
-  const start = recessed
-    ? Math.min(...floors.map((p) => p.center[1] + p.size[1] / 2))
-    : front;
+  const start =
+    along *
+    (recessed
+      ? Math.min(...floors.map((p) => p.center[1] + p.size[1] / 2))
+      : front);
   const wells = floors.map(({ center, size }) => ({
-    x: center[0],
-    z: center[2],
-    radius: size[0] / (2 * CELL_END_RADIUS),
+    x: across * center[0],
+    z: across * center[2],
+    radius: (across * size[0]) / (2 * CELL_END_RADIUS),
   }));
   const sleeves = wells.map((well) => ({
     ...well,
@@ -145,6 +163,7 @@ function clearArmRacks(
   seat: ISeatHardpoint,
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   warnings: string[],
   loadouts: readonly Loadout[],
   reference?: readonly ISeatHardpoint[],
@@ -177,7 +196,7 @@ function clearArmRacks(
     sectionSubtree(seat.section, table.configuration),
     table.sectionCuts,
   ).surfaces;
-  const verifier = createClearanceCheck(body, level);
+  const verifier = createClearanceCheck(body, level, sizing);
   const layouts: IWeaponLayout[] = [];
   const original = seat.anchor.rest;
   const prior = reference?.find((s) => s.id === seat.id)?.weaponLayouts;
@@ -194,7 +213,7 @@ function clearArmRacks(
       supportedDrop(
         seat,
         style,
-        { mesh, plate, level },
+        { mesh, plate, level, sizing },
         verifier,
         (rest) => blocked(body, rest, true) === false,
         target,
@@ -205,10 +224,34 @@ function clearArmRacks(
   return layouts.length ? { ...seat, weaponLayouts: layouts } : seat;
 }
 
+const RAISED = 'raised-arm-clearance:';
+
+/** A stock rack named above is a gap of its variant, like any covered
+ * muzzle. `place` seats a loadout; one gun stands on such a shoulder. */
+export function addRaisedArmGaps(
+  warnings: readonly string[],
+  loadouts: readonly Loadout[],
+  place: (loadout: Loadout) => readonly ICustomWeaponPlacement[],
+  stockIssues: readonly string[][],
+): void {
+  if (!warnings.some((w) => w.startsWith(RAISED))) return;
+  loadouts.forEach((loadout, i) => {
+    for (const { hardpointId, style } of place(loadout)) {
+      const issue = 'blocked:' + hardpointId + '[0]';
+      if (
+        warnings.includes(RAISED + hardpointId + '@' + style) &&
+        !stockIssues[i].includes(issue)
+      )
+        stockIssues[i].push(issue);
+    }
+  });
+}
+
 export function fitRaisedArmClearance(
   table: GalleryTable,
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   warnings: string[],
   loadouts: readonly Loadout[] = [],
   reference?: readonly ISeatHardpoint[],
@@ -220,6 +263,7 @@ export function fitRaisedArmClearance(
         seat,
         body,
         level,
+        sizing,
         warnings,
         loadouts,
         reference,
@@ -233,34 +277,39 @@ export function fitRaisedArmClearance(
       table.sectionCuts,
     ).surfaces;
     const support = meshTree(without);
-    const verifier = createClearanceCheck(body, level);
+    const verifier = createClearanceCheck(body, level, sizing);
     const layouts: IWeaponLayout[] = [];
     const rest = seat.anchor.rest;
     for (const style of MODULE_STYLES.filter(isLauncherStyle)) {
       const blocked = openings(style, level);
-      if (!blocked?.(body, rest) || blocked(without, rest) !== false) continue;
-      let placed = false;
-      for (let degrees = 1; degrees <= MAX_LAUNCHER_DIP; degrees++) {
-        const frame = launcherPivot(
-          -Math.tan((degrees * Math.PI) / 180),
-          HEEL_INSET,
-        );
-        if (blocked(body, composeFrames(rest, frame), true) !== false) continue;
-        const layout = { slots: [{ style, frame }] };
-        const candidate = { ...seat, weaponLayouts: [layout] };
-        const check = verifier.inspect({ seat: candidate, styles: [style] });
-        if (
-          check.issues.length ||
-          check.contacts.length !== 1 ||
-          !crosses(check.contacts[0], support)
-        )
-          continue;
-        layouts.push(layout);
-        placed = true;
-        break;
-      }
-      if (!placed)
-        warnings.push('raised-arm-clearance:' + seat.id + '@' + style);
+      // The dip is the best effort, chosen on the module.
+      let aim = rest;
+      if (blocked?.(body, rest) && blocked(without, rest) === false)
+        for (let degrees = 1; degrees <= MAX_LAUNCHER_DIP; degrees++) {
+          const frame = launcherPivot(
+            -Math.tan((degrees * Math.PI) / 180),
+            HEEL_INSET,
+          );
+          if (blocked(body, composeFrames(rest, frame), true) !== false)
+            continue;
+          const layout = { slots: [{ style, frame }] };
+          const candidate = { ...seat, weaponLayouts: [layout] };
+          const check = verifier.inspect({ seat: candidate, styles: [style] });
+          if (
+            check.issues.length ||
+            check.contacts.length !== 1 ||
+            !crosses(check.contacts[0], support)
+          )
+            continue;
+          layouts.push(layout);
+          aim = composeFrames(rest, frame);
+          break;
+        }
+      // The rack is drawn at table size, in body units. Name every one which
+      // the body still covers there.
+      const drawn = openings(style, level, false, gunFactors(style, sizing));
+      if (drawn?.(body, { ...aim, scale: 1 }) !== false)
+        warnings.push(RAISED + seat.id + '@' + style);
     }
     return layouts.length ? { ...seat, weaponLayouts: layouts } : seat;
   });

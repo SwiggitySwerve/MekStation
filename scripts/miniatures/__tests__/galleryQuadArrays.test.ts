@@ -23,6 +23,9 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 35;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -82,6 +85,7 @@ itWithModels(
         addSocketSeats(strip.surfaces, geometry, cuts, paired, primary, prior),
       );
       const input = {
+        tonnage: TONNAGE,
         level,
         bodySurfaces: strip.surfaces,
         assetId: print.asset.id,

@@ -1,0 +1,32 @@
+{
+  "panther-alley-cat-1": {
+    "prepared": {
+      "board": "be4fcdb21c9aefff54b83e525acc9624c78527978cd0a3cf0daa10bb1308e536",
+      "studio": "d21b9c954aa1e98878d03e85dcbb3266e17b6379d38c5b84c91fa07d3d2a42c8"
+    },
+    "surface": {
+      "studio": "b6a3a32c3c96c444a2f801650f0f575565475c23a9463332f921c9c3f6e4750e",
+      "board": "79b1151634d80d6d1dbc6ae89192eb358df969ecb98d6e124bae5a533df3a2ca"
+    }
+  },
+  "wasp-wsp-1l": {
+    "prepared": {
+      "board": "f94d717142312575c9a2ecbab6a7fadc54acc6e39ab3b37f077ef468eb71f588",
+      "studio": "0c1220fbe85cf1a17ef1072ca57432690873ac91bbb1cf31455ff77788f3ef12"
+    },
+    "surface": {
+      "studio": "77c1f876b12c2e28a9eb3a4bec25558d5de91b99c67670fd32d6a6b7876f37b8",
+      "board": "3d60d8566d88cb80235b3f1044eec990ad0be0c0d2657efbbc4491df97efac44"
+    }
+  },
+  "catapult-cplt-c1": {
+    "prepared": {
+      "board": "8cd6738f3cacab9729779e43b74461325174abe01b1568255c0d9f7e497db9ed",
+      "studio": "4246cb435f38757bf62d289a9ec686bbf0225e9386192f6da366e0fca786497f"
+    },
+    "surface": {
+      "studio": "f4da3ac0dc31297d6d0531d5993f63423563599afc69754aec5992d160baba88",
+      "board": "eaba0a40169c99b9056dd2fd0580b72d6a51c42ce66a359fb2a368b774da1b30"
+    }
+  }
+}

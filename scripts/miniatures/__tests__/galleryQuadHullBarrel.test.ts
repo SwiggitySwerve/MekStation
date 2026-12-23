@@ -32,6 +32,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -266,11 +267,13 @@ describe('fixed center barrel under a quad turret', () => {
             ),
           );
         expect(paint(strip.surfaces)).toBe(paint(original));
-        const { record, stockIssues } = await measureLevel(
-          input,
-          level,
-          choice[level],
-          reference,
+        const fit = await measureLevel(input, level, choice[level], reference);
+        const { record } = fit;
+        await expectListedBuild(
+          asset.id,
+          job.body.tonnage,
+          stock.map((v) => v.id),
+          fit,
         );
         const points = record.table.hardpoints;
         const gun = points.find((h) => h.id === 'ct-front')!;
@@ -301,7 +304,6 @@ describe('fixed center barrel under a quad turret', () => {
           ...record.customIssues,
           ...record.registrationIssues,
           ...record.sectionIssues,
-          ...stockIssues.flat(),
         ]).toEqual([]);
         reference = points;
       }

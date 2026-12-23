@@ -11,6 +11,7 @@ import {
   MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -25,6 +26,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { dervishHipArmour } from '../gallery/dervishHipArmour';
+import { fittingGate, keepsOnlyGaps } from '../gallery/fittingIssues';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
@@ -35,6 +37,13 @@ import {
   podLaserHardware,
 } from '../gallery/variantPodLasers';
 import { crosses, meshTree } from '../mounts/checks';
+import list from '../mounts/missingStockGuns.json';
+import {
+  readMissingList,
+  recordRows,
+  weaponSizeReport,
+  withRosters,
+} from '../weaponSizeCheck';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -83,14 +92,30 @@ for (const level of LEVELS) {
       level,
     async () => {
       const loaded = await load();
-      const { record, loadout } = loaded;
+      const { job, record, loadout } = loaded;
+      // The mech's tonnage sets every gun's size.
+      const sizing = { tonnage: job.body.tonnage };
+      // The torso launchers without a place take nothing from the optics.
+      // This job holds two of the mech's variants, so compare those of one.
+      const rows = await withRosters(
+        recordRows(loaded.result.record).filter((r) => r.stockId === target),
+      );
+      const known = readMissingList(list).filter((g) => g.variant === target);
+      expect(weaponSizeReport(rows, known).failures).toEqual([]);
       expect(
         record.variants.filter((v) => v.podLasers).map((v) => v.stockId),
       ).toEqual([target]);
       const variant = record.variants.find((v) => v.stockId === target)!;
       const { table } = record.levels[level],
         bodySurfaces = measured(loaded, level);
-      const input = { level, bodySurfaces, table, loadout, assetId: donor };
+      const input = {
+        tonnage: job.body.tonnage,
+        level,
+        bodySurfaces,
+        table,
+        loadout,
+        assetId: donor,
+      };
       const current = assembleCustomMount(input);
       const hardware = podLaserHardware(record, variant, level)!;
       const proposed = assembleCustomMount(input, hardware);
@@ -102,7 +127,11 @@ for (const level of LEVELS) {
         ),
       ).toBeUndefined();
       expect(record.approved).toBe(false);
-      expect(proposed.placements).toHaveLength(8);
+      const gaps = variant[level];
+      for (const issue of gaps) expect(issue).toMatch(/^missing:.*Torso:/);
+      expect(proposed.placements).toHaveLength(
+        variant.weapons.length - gaps.length,
+      );
       expect(proposed.placements).toEqual(current.placements);
       expect(surfaceDigest(proposed.surfaces)).toBe(
         variant.podLasers![level].stockHash,
@@ -119,10 +148,10 @@ for (const level of LEVELS) {
           weapons: [inner],
           supports,
           slotFrames,
-        } = hardware(pod, ['laser.er.s2'], level);
+        } = hardware(pod, ['laser.er.s2'], level, sizing);
         const {
           weapons: [other],
-        } = seatHardware(outer, ['laser.er.s2'], level);
+        } = seatHardware(outer, ['laser.er.s2'], level, sizing);
         const [slot] = slotFrames!;
         expect(slot.forward).toEqual(outer.anchor.rest.forward);
         expect(slot.up).toEqual(outer.anchor.rest.up);
@@ -158,9 +187,12 @@ for (const level of LEVELS) {
           for (const [index, value] of first[end].entries())
             expect(value).toBeCloseTo(second[end][index], 4);
         expect(first.hi[1]).toBeCloseTo(0.528, 2);
-        expect(first.hi[0] - first.lo[0]).toBeCloseTo(1.072, 2);
+        expect(first.hi[0] - first.lo[0]).toBeCloseTo(
+          gunExtents('laser.er.s2', level, sizing).width,
+          2,
+        );
         expect(surfaceDigest(supports)).toBe(
-          surfaceDigest(seatHardware(pod, [], level).supports),
+          surfaceDigest(seatHardware(pod, [], level, sizing).supports),
         );
         expect(crosses(meshTree(inner), meshTree(supports))).toBe(true);
         expect(crosses(meshTree(supports), hull)).toBe(true);
@@ -169,9 +201,13 @@ for (const level of LEVELS) {
         expect(crosses(meshTree(inner), hull)).toBe(false);
         for (const otherStyle of ['laser.s2', 'missile.srm.s1.r2'] as const) {
           expect(
-            surfaceDigest(hardware(pod, [otherStyle], level).weapons[0]),
+            surfaceDigest(
+              hardware(pod, [otherStyle], level, sizing).weapons[0],
+            ),
           ).toBe(
-            surfaceDigest(seatHardware(pod, [otherStyle], level).weapons[0]),
+            surfaceDigest(
+              seatHardware(pod, [otherStyle], level, sizing).weapons[0],
+            ),
           );
         }
       }
@@ -208,10 +244,17 @@ itWithModels(
     expect(v.podLasers).toBeDefined();
     const item = print.stock.find((s) => s.id === target)!;
     const { levels } = record;
-    const fit = (source: typeof print, request: typeof item, tables = levels) =>
-      fitVariantPodLasers(job.body, source, request, tables, high, low);
+    const fit = (
+      source: typeof print,
+      request: typeof item,
+      tables = levels,
+      gate = fittingGate(v.studio, v.board),
+    ) =>
+      fitVariantPodLasers(job.body, source, request, tables, high, low, gate);
     // The refusals below mean something only if the unchanged request fits.
     expect(fit(print, item)).toBeDefined();
+    // Where the plain build has no gap, the same gap is new and refuses.
+    expect(fit(print, item, levels, fittingGate())).toBeUndefined();
     expect(
       fit({ ...print, asset: { ...print.asset, designId: undefined } }, item),
     ).toBeUndefined();
@@ -272,3 +315,27 @@ itWithModels(
   },
   120_000,
 );
+
+it('refuses a fitting for a new issue and for any against its own parts', () => {
+  const gun = 'mount:Left Torso:mml-5:1';
+  const plain = ['missing:' + gun, 'collision:lt-front[0]/lt-front-2[0]'];
+  const gate = fittingGate(plain, plain);
+  const [studio] = LEVELS;
+  expect(gate.allows(studio, plain, ['la-pod'])).toBe(true);
+  expect(gate.fitted[studio]).toEqual(plain);
+  expect(
+    gate.allows(studio, [...plain, 'collision:la-pod[0]/lt-front[0]'], []),
+  ).toBe(false);
+  for (const own of [gun, 'lt-front', 'lt-front-2'])
+    expect(gate.allows(studio, plain, [own])).toBe(false);
+  expect(gate.allows(studio, ['cover:lt-front'], [], ['cover:lt-front'])).toBe(
+    false,
+  );
+  const variant = { clear: false, studio: plain, board: plain };
+  expect(keepsOnlyGaps(variant, ['la-pod'])).toBe(true);
+  expect(keepsOnlyGaps(variant, [gun])).toBe(false);
+  expect(keepsOnlyGaps({ ...variant, clear: true }, [])).toBe(false);
+  expect(keepsOnlyGaps({ clear: false, studio: [], board: [] }, [])).toBe(
+    false,
+  );
+});

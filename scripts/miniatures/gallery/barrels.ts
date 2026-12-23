@@ -2,18 +2,10 @@
  * Reproduce a printed gun's bore and exposure in the original model frame.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import {
-  MountLevel,
-  transformByFrame,
-} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   applyFrame,
-  invertFrame,
   type FrameVec3,
 } from '@/components/gameplay/miniatureHierarchy/frames';
-import { MIN_HOUSING_SCALE } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 import {
   HardpointFacing,
   type ISeatHardpoint,
@@ -207,30 +199,10 @@ export function fitBarrels(
         ...(axis && root.sleeveWells && root.sleeveWells > 1
           ? { sleeveWells: root.sleeveWells }
           : {}),
-        ...(axis && root.opticRim
-          ? {
-              rim: {
-                front: HEEL_INSET + (reach + root.opticRim.extension) / scale,
-                styles: root.opticRim.styles,
-              },
-            }
-          : {}),
         ...(!axis ? { estimated: true as const } : {}),
       },
     };
-    if (!axis || !root.boardRoof) return fitted;
-    // The asymmetric frame projects higher than half the measured shaft.
-    // Keep both the original axis and aperture depth on the reduced mesh.
-    const { clearance, style } = root.boardRoof;
-    const { weapons } = seatHardware(fitted, [style], MountLevel.Board);
-    const local = transformByFrame(weapons[0], invertFrame(axis.frame));
-    const top = groupBounds(local, seat.group).hi[2];
-    const housingScale = clearance / top;
-    if (!(housingScale >= MIN_HOUSING_SCALE && housingScale < 1)) return fitted;
-    return {
-      ...fitted,
-      barrelFit: { ...fitted.barrelFit, housingScale, housingStyles: [style] },
-    };
+    return fitted;
   });
 }
 

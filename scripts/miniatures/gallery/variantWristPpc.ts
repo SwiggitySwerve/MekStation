@@ -33,6 +33,7 @@ import type { IRemoval } from './types';
 
 import { crosses, meshTree } from '../mounts/checks';
 import { matchesBarrel, pairedBarrel } from './barrels';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import { seatContact } from './seats';
 import { fitsCarrier } from './stockHash';
 import { stripMesh } from './stripMesh';
@@ -63,6 +64,8 @@ interface IVariant {
   readonly stockId: string;
   readonly weapons: Stock['status']['weapons'];
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly wristPpc?: Proof;
 }
 interface ICandidate {
@@ -85,6 +88,14 @@ function singlePpc(weapons: IVariant['weapons']) {
     left[0].isRearMounted === false
   );
 }
+
+/** The joined socket and the PPC in it are the fitting's own. */
+const ownParts = (seat: ISeatHardpoint, weapons: IVariant['weapons']) => [
+  seat.id,
+  ...weapons.flatMap((w) =>
+    w.location === L.LEFT_ARM && w.style === style ? [w.instanceId] : [],
+  ),
+];
 
 function sleeves(row: ICarrier) {
   return row.removals
@@ -162,6 +173,7 @@ function seated(
   row: ICarrier,
   seat: ISeatHardpoint,
   level: MountLevel,
+  tonnage: number,
 ) {
   const hand = row.table.sectionCuts?.find((c) => c.section === S.LEFT_HAND);
   if (!hand?.bounds || hand.plane.normal[1] !== 1) return false;
@@ -194,7 +206,12 @@ function seated(
     if (palm) fingers.push(i / 3);
     if (cap !== undefined) caps[cap].triangles.push(i / 3);
   }
-  const gun = meshTree(seatHardware(seat, [style], level).weapons[0]);
+  const gun = meshTree(
+    seatHardware(seat, [style], level, {
+      tonnage,
+      chassisId: row.table.chassisId,
+    }).weapons[0],
+  );
   return (
     fingers.length > 0 &&
     !crosses(gun, fragmentTree(mesh, [{ triangles: fingers }])) &&
@@ -211,6 +228,7 @@ export function fitVariantWristPpc(
   levels: Carriers,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     item.id !== target ||
@@ -231,13 +249,19 @@ export function fitVariantWristPpc(
     if (
       row.surfaceHash !== surfaceDigest(bodySurfaces) ||
       hardpointTableErrors(table).length ||
-      !seated(bodySurfaces, row, seat, level)
+      !seated(bodySurfaces, row, seat, level, body.tonnage)
     )
       return;
     const { loadout } = item.roster;
-    const verifier = createGalleryVerifier(bodySurfaces, table, level);
+    const verifier = createGalleryVerifier(
+      bodySurfaces,
+      table,
+      level,
+      body.tonnage,
+    );
+    const own = ownParts(seat, item.status.weapons);
     if (
-      verifier.checkLoadout(loadout).length ||
+      !gate.allows(level, verifier.checkLoadout(loadout), own) ||
       verifier.checkSections().length
     )
       return;
@@ -247,6 +271,7 @@ export function fitVariantWristPpc(
       table,
       level,
       loadout,
+      tonnage: body.tonnage,
     });
     return {
       seat,
@@ -269,13 +294,13 @@ export function verifiedWristPpc(
     record.referenceId !== donor ||
     record.modelId !== model ||
     variant.stockId !== target ||
-    !variant.clear ||
     !singlePpc(variant.weapons)
   )
     return false;
   const seat = combinedSeat(record.levels);
   return (
     !!seat &&
+    keepsOnlyGaps(variant, ownParts(seat, variant.weapons)) &&
     LEVELS.every((level) => {
       const row = proof[level];
       return (

@@ -1,6 +1,6 @@
 /**
- * Plates, saddles, launchers and shared casings sculpted in seat
- * coordinates.
+ * Plates, saddles and launchers sculpted in seat
+ * coordinates, and the longer heel behind a drawn gun.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -10,21 +10,21 @@ import type {
   ISeatHardpoint,
   ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
-import type { IWeaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import type { Sculpt } from '../miniatureWorkshop/sculpture/sculpt';
+import type { MechPartGroup } from '../tabletop/mechKitParts';
 import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
 
 import {
   applyFrame,
-  invertFrame,
+  cross,
+  dot,
   rotation,
+  type FrameVec3,
 } from '../miniatureHierarchy/frames';
 import { cutCapDepth } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
-import { groupBounds } from './surfaces';
-import { sculptModule } from './weapons';
 import { podFaceGrid } from './weapons/layout';
 import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
 import { cells, face } from './weapons/racks';
@@ -105,11 +105,18 @@ export function launcher(
   style: ModuleStyle,
   seat: ISeatHardpoint,
   pod: IPodFace,
+  mouthSize?: number,
 ): void {
   const region = launcherRegion(seat.location);
   const { width, height, front } = pod;
   if (pod.profile && seat.emptyCover) {
-    const geometry = podCellGeometry(pod, seat.emptyCover.depth, style, region);
+    const geometry = podCellGeometry(
+      pod,
+      seat.emptyCover.depth,
+      style,
+      region,
+      mouthSize,
+    );
     if (!geometry)
       throw Error('No clear launcher layout for ' + seat.id + ' ' + style);
     const { plate, mouth, recess } = geometry;
@@ -149,7 +156,79 @@ export function launcher(
     room === undefined
       ? undefined
       : room - Math.min(room / 2, 0.001 / seat.anchor.rest.scale),
+    mouthSize === undefined ? undefined : mouthSize / scale,
   );
+}
+
+/** The back face of a drawn gun carried straight into the armor: a support
+ * in the gun's own outline, so the gun keeps its size and place. It is open
+ * toward the gun, whose back closes it. */
+export function heelSurface(
+  gun: readonly IMiniatureSurface[],
+  forward: FrameVec3,
+  depth: number,
+  group: MechPartGroup,
+): IMiniatureSurface {
+  const triangles = gun.flatMap(({ positions, indices }) =>
+    Array.from({ length: indices.length / 3 }, (_, t) =>
+      [0, 1, 2].map((k): FrameVec3 => {
+        const n = indices[t * 3 + k] * 3;
+        return [positions[n], positions[n + 1], positions[n + 2]];
+      }),
+    ),
+  );
+  const back = triangles
+    .flat()
+    .reduce((low, p) => Math.min(low, dot(p, forward)), Infinity);
+  const face = triangles.filter((corners) =>
+    corners.every((p) => dot(p, forward) - back < 1e-4),
+  );
+  const key = (p: FrameVec3) => p.map((v) => Math.round(v * 1000)).join();
+  const outline = new Map<string, readonly [FrameVec3, FrameVec3]>();
+  for (const [a, b, c] of face)
+    for (const [m, n] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      // An edge shared by two triangles is inside the outline.
+      if (!outline.delete(key(n) + '/' + key(m)))
+        outline.set(key(m) + '/' + key(n), [m, n]);
+    }
+  const sunk = ([x, y, z]: FrameVec3): FrameVec3 => [
+    x - forward[0] * depth,
+    y - forward[1] * depth,
+    z - forward[2] * depth,
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const add = (normal: FrameVec3, ...corners: FrameVec3[]) => {
+    for (const corner of corners) {
+      positions.push(...corner);
+      normals.push(...normal);
+    }
+  };
+  const rear: FrameVec3 = [-forward[0], -forward[1], -forward[2]];
+  for (const corners of face) add(rear, ...corners.map(sunk));
+  for (const [m, n] of Array.from(outline.values())) {
+    const side = cross(forward, [n[0] - m[0], n[1] - m[1], n[2] - m[2]]);
+    const length = Math.hypot(...side);
+    // An edge from a point to itself has no wall.
+    if (!length) continue;
+    const normal: FrameVec3 = [
+      side[0] / length,
+      side[1] / length,
+      side[2] / length,
+    ];
+    add(normal, m, n, sunk(n), m, sunk(n), sunk(m));
+  }
+  return {
+    group,
+    material: M.Frame,
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i),
+  };
 }
 
 export function launcherSleeves(
@@ -191,53 +270,4 @@ export function launcherSleeves(
       ],
     });
   }
-}
-
-/** Reviewed twins can share a solid housing on the print. Keep both bore
- * centers and the full muzzle depth in the separate custom pieces. Only
- * squeeze the outer edges of the casing where the two envelopes overlap. */
-export function twinHousing(
-  layout: IWeaponLayout,
-  build: (draw: (f: Sculpt) => void) => IMiniatureSurface[],
-  seat: ISeatHardpoint,
-): IMiniatureSurface[] | undefined {
-  const [a, b] = layout.slots;
-  if (
-    layout.slots.length !== 2 ||
-    a.plate ||
-    b.plate ||
-    a.style !== b.style ||
-    a.frame.scale !== b.frame.scale ||
-    a.frame.up.some((v, i) => v !== b.frame.up[i])
-  )
-    return;
-  const delta = applyFrame(invertFrame(a.frame), b.frame.origin);
-  const axis = Math.abs(delta[0]) > Math.abs(delta[2]) ? 0 : 2;
-  const spacing = Math.abs(delta[axis]);
-  if (
-    spacing <= 0 ||
-    Math.abs(delta[2 - axis]) > 1e-6 ||
-    Math.abs(delta[1]) > 1e-6
-  )
-    return;
-  const original = build((f) => sculptModule(f, a.style));
-  const { lo, hi } = groupBounds(original, seat.group);
-  const span = hi[axis] - lo[axis];
-  if (span < spacing) return original;
-  const ratio = (0.99 * spacing) / span;
-  return build((f) =>
-    sculptModule(
-      f.map('twin', (p) => {
-        const v = p[axis],
-          edge = v < 0 ? -lo[axis] : hi[axis];
-        const start = (edge * ratio) / 2;
-        if (Math.abs(v) <= start) return p;
-        const fitted =
-          Math.sign(v) *
-          (start + ((Math.abs(v) - start) * start) / (edge - start));
-        return axis === 0 ? [fitted, p[1], p[2]] : [p[0], p[1], fitted];
-      }),
-      a.style,
-    ),
-  );
 }

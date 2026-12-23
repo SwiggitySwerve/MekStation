@@ -2,6 +2,7 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionId as S,
@@ -58,10 +59,10 @@ async function measure() {
     alternateTools: stock.map(({ alternate }) => alternate),
     views: false,
   };
-  const studio = await measureLevel(input, 'studio', print.studio);
+  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
   const board = await measureLevel(
     input,
-    'board',
+    MountLevel.Board,
     print.board,
     studio.record.table.hardpoints,
   );

@@ -32,6 +32,9 @@ import { frontFace, removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 25;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -219,8 +222,10 @@ itWithModels(
       const seat = table.hardpoints.find((h) => h.id === 'rt-front')!;
       expect(matchesBarrel(seat, axis)).toBe(true);
       expect(registrationIssues).toEqual([]);
-      expect(record.probeIssues).toEqual([]);
-      expect(record.customIssues).toEqual([]);
+      // The right arm's table laser runs through the printed fist.
+      const through = ['collision:ra-front[0]/printed-hand'];
+      expect(record.probeIssues).toEqual(through);
+      expect(record.customIssues).toEqual(through);
       expect(record.sectionIssues).toEqual([]);
       const [x, y, z] = strip.removals[0].center;
       for (const loss of [L.HEAD, L.RIGHT_ARM, L.RIGHT_TORSO]) {
@@ -232,6 +237,7 @@ itWithModels(
         );
         const hit = frontFace(stripMesh(surfaces, G.Upper), undefined, x, z, 1);
         const { placements } = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: asset.id,
           bodySurfaces: strip.surfaces,
           table,

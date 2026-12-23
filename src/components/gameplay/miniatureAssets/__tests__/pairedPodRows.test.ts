@@ -14,6 +14,9 @@ import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
 import { seatHardware } from '../seatHardware';
 import { groupBounds, surfaceDigest } from '../surfaces';
 import { LEVELS } from '../weaponGeometry';
+import { gunFactors } from '../weaponSize';
+
+const SIZING = { tonnage: 65 };
 
 const style = 'missile.lrm.s1.r5';
 const pair = [style, style] as const;
@@ -54,7 +57,7 @@ const seat: ISeatHardpoint = {
 
 describe.each(LEVELS)('paired torso inserts on %s', (level) => {
   it('fits two independent, flush rows of five on one offset backing', () => {
-    const { supports, weapons } = seatHardware(seat, pair, level);
+    const { supports, weapons } = seatHardware(seat, pair, level, SIZING);
     const backing = groupBounds(supports, seat.group);
     expect(weapons).toHaveLength(2);
     expect(backing.lo[1]).toBeCloseTo(-0.44);
@@ -65,8 +68,11 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
       expect(hi[1]).toBeCloseTo(front, 5);
       expect((hi[0] + lo[0]) / 2).toBeCloseTo(-0.1);
       expect((hi[2] + lo[2]) / 2).toBeCloseTo(0.15 + ((i ? -1 : 1) * 4.9) / 4);
-      expect(hi[0] - lo[0]).toBeGreaterThan(2.6);
-      expect(hi[2] - lo[2]).toBeLessThan(0.56);
+      // Five table tubes are wider than this bay, and spread past it.
+      const tube = gunFactors(style, SIZING).mouth!;
+      const pitch = tube / 0.96;
+      expect(hi[0] - lo[0]).toBeGreaterThan(5 * pitch - 0.01);
+      expect(hi[2] - lo[2]).toBeCloseTo(pitch, 3);
       // A dark recessed floor at each opening distinguishes real sleeves
       // from a blank face plate with the same outer bounds.
       const floor = mesh.filter((s) => s.material === MechPartMaterial.Frame);
@@ -77,16 +83,17 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
           // only its visible end, in front of that support.
           if (positions[v + 1] <= backing.hi[1]) continue;
           expect(positions[v + 1]).toBeLessThan(front);
-          pits[Math.floor((positions[v] + 1.5) / 0.56)].push(positions[v]);
+          const column = Math.round((positions[v] + 0.1) / pitch) + 2;
+          pits[column].push(positions[v]);
         }
       for (const pit of pits)
-        expect(Math.max(...pit) - Math.min(...pit)).toBeGreaterThan(0.36);
+        expect(Math.max(...pit) - Math.min(...pit)).toBeGreaterThan(0.6 * tube);
     }
   });
 
-  it('preserves unmatched loadouts, reviewed layouts and nonstandard panels', () => {
+  it('shares no unmatched loadout, reviewed layout or nonstandard panel', () => {
     const digest = (s: ISeatHardpoint, styles: readonly ModuleStyle[]) => {
-      const h = seatHardware(s, styles, level);
+      const h = seatHardware(s, styles, level, SIZING);
       return surfaceDigest([...h.supports, ...h.weapons.flat()]);
     };
     function unchanged(
@@ -99,16 +106,24 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
     }
     unchanged(seat, []);
     unchanged(seat, [style]);
-    unchanged(seat, [style, 'missile.srm.s1.r4']);
-    unchanged(seat, ['rocket.s2.r10', 'rocket.s2.r10']);
-    unchanged({ ...seat, allowed: [style] });
-    unchanged({ ...seat, facing: HardpointFacing.REAR });
-    unchanged({ ...seat, weaponLayouts: [] });
-    unchanged({
+    // Where two launchers do not pair, no point takes both.
+    const refused = (
+      s: ISeatHardpoint,
+      styles: readonly ModuleStyle[] = pair,
+    ) =>
+      expect(() => seatHardware(s, styles, level, SIZING)).toThrow(
+        /One gun per connection point/,
+      );
+    refused(seat, [style, 'missile.srm.s1.r4']);
+    refused(seat, ['rocket.s2.r10', 'rocket.s2.r10']);
+    refused({ ...seat, allowed: [style] });
+    refused({ ...seat, facing: HardpointFacing.REAR });
+    refused({ ...seat, weaponLayouts: [] });
+    refused({
       ...seat,
       emptyCover: { ...panel, depth: 1.09, retainDoor: true },
     });
-    unchanged({
+    refused({
       ...seat,
       podFace: {
         ...panel,
@@ -120,12 +135,12 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
         },
       },
     });
-    unchanged({ ...seat, podFace: { ...panel, profile: { outline } } });
-    unchanged({
+    refused({ ...seat, podFace: { ...panel, profile: { outline } } });
+    refused({
       ...seat,
       podFace: { ...panel, profile: { outline, wells: wells.slice(0, 8) } },
     });
-    unchanged({
+    refused({
       ...seat,
       podFace: { ...panel, profile: { outline, wells, shieldClearance: 0.1 } },
     });

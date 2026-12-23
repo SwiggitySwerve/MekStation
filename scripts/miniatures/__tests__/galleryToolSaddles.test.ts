@@ -18,6 +18,10 @@ import { stripMesh } from '../gallery/stripMesh';
 import { fragmentTree } from '../gallery/stripShellGeometry';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -74,7 +78,12 @@ itWithModels(
       ] as const) {
         const seat = l.table.hardpoints.find((s) => s.location === location)!;
         const gun = l.customLoadout.find((m) => m.location === location)!;
-        const hardware = seatHardware(seat, [weaponModuleStyle(gun)!], level);
+        const hardware = seatHardware(
+          seat,
+          [weaponModuleStyle(gun)!],
+          level,
+          SIZING,
+        );
         const mounted = meshTree([
           ...hardware.supports,
           ...hardware.weapons.flat(),

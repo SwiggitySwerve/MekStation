@@ -69,33 +69,3 @@ export function seatTurnedBays(
   result.push(...local.slice(1));
   return true;
 }
-
-/** Heel depths change along the diagonal. Permit a staggered clearance
- * trial only for three real shafts below a common six-bore shoulder. */
-export function staggeredWaist(
-  seat: ISeatHardpoint,
-  seats: readonly ISeatHardpoint[],
-): boolean {
-  if (
-    seat.facing !== HardpointFacing.FRONT ||
-    seat.anchor.rest.forward[0] < 0.2 ||
-    (seat.location !== L.LEFT_TORSO && seat.location !== L.RIGHT_TORSO)
-  )
-    return false;
-  const row = seats.filter(
-    (s) =>
-      s.section === seat.section &&
-      s.location === seat.location &&
-      s.facing === seat.facing,
-  );
-  const rack = row.find((s) => s.podFace?.profile?.wells?.length === 6);
-  if (row.length !== 4 || !rack) return false;
-  return row.every(
-    (s) =>
-      s === rack ||
-      (s.barrelFit &&
-        !s.barrelFit.estimated &&
-        s.anchor.rest.origin[2] < rack.anchor.rest.origin[2] &&
-        distance(s.anchor.rest.forward, rack.anchor.rest.forward) < 0.001),
-  );
-}

@@ -15,6 +15,8 @@ import {
 import { seatHardware } from '../seatHardware';
 import { LEVELS } from '../weaponGeometry';
 
+const SIZING = { tonnage: 65 };
+
 const style = 'missile.srm.s1.r2';
 const outline = [
   [-2, -1],
@@ -70,7 +72,8 @@ it.each(LEVELS)(
       [0.55, false],
     ] as const) {
       const render = (limit?: number) =>
-        seatHardware(seat(front, raised, limit), [style], level).weapons[0];
+        seatHardware(seat(front, raised, limit), [style], level, SIZING)
+          .weapons[0];
       const plain = render();
       const limit = 0.02;
       const fitted = render(limit);
@@ -98,9 +101,9 @@ it.each(LEVELS)(
       const floor = moved.get(M.Frame) ?? [];
       expect(Math.max(...floor)).toBeCloseTo((limit * 0.35516) / 0.448, 5);
       expect(Math.min(...floor)).toBeCloseTo(Math.max(...floor), 5);
-      expect(seatHardware(seat(front, raised, limit), [], level)).toEqual(
-        seatHardware(seat(front, raised), [], level),
-      );
+      expect(
+        seatHardware(seat(front, raised, limit), [], level, SIZING),
+      ).toEqual(seatHardware(seat(front, raised), [], level, SIZING));
     }
   },
 );

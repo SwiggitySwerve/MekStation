@@ -52,6 +52,11 @@ interface IItem {
   readonly pts: readonly [Vector3, Vector3, Vector3];
   readonly box: Box3;
 }
+interface ISortedItem extends IItem {
+  /** Ends of the box on the axis its node is split along. */
+  lo: number;
+  hi: number;
+}
 interface INode {
   readonly box: Box3;
   readonly items?: IItem[];
@@ -59,16 +64,32 @@ interface INode {
   readonly r?: INode;
 }
 
-function tree(items: IItem[]): INode {
+/** The smallest box around some boxes. Plain numbers: this runs for every
+ * triangle at every level of the tree. */
+function around(items: readonly IItem[]): Box3 {
   const box = new Box3();
-  for (const i of items) box.union(i.box);
+  const { min, max } = box;
+  for (const { box: own } of items) {
+    if (own.min.x < min.x) min.x = own.min.x;
+    if (own.min.y < min.y) min.y = own.min.y;
+    if (own.min.z < min.z) min.z = own.min.z;
+    if (own.max.x > max.x) max.x = own.max.x;
+    if (own.max.y > max.y) max.y = own.max.y;
+    if (own.max.z > max.z) max.z = own.max.z;
+  }
+  return box;
+}
+
+function tree(items: ISortedItem[]): INode {
+  const box = around(items);
   if (items.length <= 10) return { box, items };
   const d = box.getSize(new Vector3());
   const axis = d.x >= d.y && d.x >= d.z ? 'x' : d.y >= d.z ? 'y' : 'z';
-  items.sort(
-    (a, b) =>
-      a.box.min[axis] + a.box.max[axis] - b.box.min[axis] - b.box.max[axis],
-  );
+  for (const item of items) {
+    item.lo = item.box.min[axis];
+    item.hi = item.box.max[axis];
+  }
+  items.sort((a, b) => a.lo + a.hi - b.lo - b.hi);
   const half = items.length >> 1;
   return { box, l: tree(items.slice(0, half)), r: tree(items.slice(half)) };
 }
@@ -79,7 +100,7 @@ interface IMeshLike {
 }
 
 export function meshTree(mesh: readonly IMeshLike[]): INode {
-  const items: IItem[] = [];
+  const items: ISortedItem[] = [];
   for (const { positions, indices } of mesh) {
     const v = Array.from({ length: positions.length / 3 }, (_, k) =>
       new Vector3().fromArray(
@@ -88,12 +109,21 @@ export function meshTree(mesh: readonly IMeshLike[]): INode {
       ),
     );
     for (let k = 0; k < indices.length; k += 3) {
-      const pts = [
-        v[indices[k]],
-        v[indices[k + 1]],
-        v[indices[k + 2]],
-      ] as const;
-      items.push({ pts, box: new Box3().setFromPoints([...pts]) });
+      const a = v[indices[k]],
+        b = v[indices[k + 1]],
+        c = v[indices[k + 2]];
+      const box = new Box3();
+      box.min.set(
+        Math.min(a.x, b.x, c.x),
+        Math.min(a.y, b.y, c.y),
+        Math.min(a.z, b.z, c.z),
+      );
+      box.max.set(
+        Math.max(a.x, b.x, c.x),
+        Math.max(a.y, b.y, c.y),
+        Math.max(a.z, b.z, c.z),
+      );
+      items.push({ pts: [a, b, c], box, lo: 0, hi: 0 });
     }
   }
   return tree(items);

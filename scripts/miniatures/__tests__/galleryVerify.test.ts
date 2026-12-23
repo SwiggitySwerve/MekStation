@@ -38,6 +38,10 @@ import { muzzleRays } from '../gallery/verifyClearance';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/components/gameplay/miniatureAssets/assembleCustomMount', () => {
   const actual = jest.requireActual<
     typeof import('@/components/gameplay/miniatureAssets/assembleCustomMount')
@@ -118,7 +122,7 @@ describe('gallery loadout verification', () => {
   it.each([MountLevel.Board, MountLevel.Studio])(
     'accepts connected weapons and ignores internal gear at %s detail',
     (level) => {
-      const verifier = createGalleryVerifier(body, table, level);
+      const verifier = createGalleryVerifier(body, table, level, TONNAGE);
       expect(
         verifier.checkLoadout([
           laser,
@@ -138,7 +142,7 @@ describe('gallery loadout verification', () => {
   );
 
   it('reports omitted or repeated exterior IDs and rear guns routed to front seats', () => {
-    const v = createGalleryVerifier(body, table, MountLevel.Board);
+    const v = createGalleryVerifier(body, table, MountLevel.Board, TONNAGE);
     expect(v.checkLoadout([{ ...laser, location: L.HEAD }])).toContain(
       'missing:l',
     );
@@ -149,7 +153,7 @@ describe('gallery loadout verification', () => {
   });
 
   it('rechecks a seat moved or resized under the same id without corrupting the original fit', () => {
-    const v = createGalleryVerifier(body, table, MountLevel.Board);
+    const v = createGalleryVerifier(body, table, MountLevel.Board, TONNAGE);
     const moved = seat('port', [-3, 10, 12]);
     const current = seat();
     const shrunk = {
@@ -163,9 +167,10 @@ describe('gallery loadout verification', () => {
     expect(
       v.checkLoadout([laser], { ...table, hardpoints: [moved] }),
     ).toContain('floating:port[0]');
-    expect(
-      v.checkLoadout([laser], { ...table, hardpoints: [shrunk] }),
-    ).toContain('blocked:port[0]');
+    // A seat's scale never resizes the gun, so the same full-size gun passes.
+    expect(v.checkLoadout([laser], { ...table, hardpoints: [shrunk] })).toEqual(
+      [],
+    );
     expect(v.checkLoadout([laser], { ...table, hardpoints: [] })).toContain(
       'missing:l',
     );
@@ -182,6 +187,7 @@ describe('gallery loadout verification', () => {
       [...body, strut],
       { ...table, hardpoints: [floating] },
       MountLevel.Board,
+      TONNAGE,
     );
     const errors = v.checkLoadout([laser]);
     expect(errors).toEqual(
@@ -192,7 +198,12 @@ describe('gallery loadout verification', () => {
 
   it('detects an obstruction beyond the muzzle even when the gun touches only the correct armor', () => {
     const wall = box(G.Upper, [-3, 16, 12], [4, 1, 4]);
-    const v = createGalleryVerifier([...body, wall], table, MountLevel.Board);
+    const v = createGalleryVerifier(
+      [...body, wall],
+      table,
+      MountLevel.Board,
+      TONNAGE,
+    );
     expect(v.checkLoadout([laser])).toContain('blocked:port[0]');
   });
 
@@ -214,11 +225,17 @@ describe('gallery loadout verification', () => {
           radius: 0.2,
         }));
         const wall = box(G.Upper, [x, y, z], [0.025, 0.025, 0.025]);
-        const v = createGalleryVerifier([...body, wall], table, level, () => ({
-          supports: [],
-          weapons: [pieces],
-          mouths,
-        }));
+        const v = createGalleryVerifier(
+          [...body, wall],
+          table,
+          level,
+          TONNAGE,
+          () => ({
+            supports: [],
+            weapons: [pieces],
+            mouths,
+          }),
+        );
         return v.checkLoadout([laser]);
       };
       const blocked = ['blocked:port[0]'];
@@ -261,7 +278,7 @@ describe('gallery loadout verification', () => {
       const errors: string[] = [];
       validateSeatGeometry({ ...turned }, turned.id, errors);
       expect(errors).toEqual([]);
-      const mesh = seatHardware(turned, ['laser.s2'], level).weapons[0];
+      const mesh = seatHardware(turned, ['laser.s2'], level, SIZING).weapons[0];
       const [center, rim] = muzzleRays(
         mesh,
         composeFrames(turned.anchor.rest, frame),
@@ -272,6 +289,7 @@ describe('gallery loadout verification', () => {
           [...body, wall],
           { ...table, hardpoints: [turned] },
           level,
+          TONNAGE,
         );
         return v.checkLoadout([laser]);
       };
@@ -289,6 +307,7 @@ describe('gallery loadout verification', () => {
       body,
       { ...table, hardpoints: [reversed] },
       MountLevel.Board,
+      TONNAGE,
     );
     expect(v.checkLoadout([{ ...laser, isRearMounted: true }])).toContain(
       'facing:l@port',
@@ -309,15 +328,16 @@ describe('gallery loadout verification', () => {
         body,
         { ...table, hardpoints: [correct] },
         MountLevel.Board,
+        TONNAGE,
       ).checkLoadout([{ ...laser, isRearMounted: true }]),
     ).toEqual([]);
   });
 
-  it('allows independent guns on a shared, attached plate', () => {
-    const v = createGalleryVerifier(body, table, MountLevel.Board);
+  it('never puts a second gun on a plain connection point', () => {
+    const v = createGalleryVerifier(body, table, MountLevel.Board, TONNAGE);
     expect(
       v.checkLoadout([laser, { ...laser, instanceId: 'neighbor' }]),
-    ).toEqual([]);
+    ).toEqual(['missing:neighbor']);
   });
 
   it('checks different seats against each other even if each passes alone', () => {
@@ -325,6 +345,7 @@ describe('gallery loadout verification', () => {
       body,
       { ...table, hardpoints: [seat(), seat('other', [-2.7, -0.2, 12])] },
       MountLevel.Board,
+      TONNAGE,
     );
     expect(v.checkLoadout([laser])).toEqual([]);
     expect(v.checkLoadout([laser, { ...laser, instanceId: 'other' }])).toEqual(
@@ -346,6 +367,7 @@ describe('gallery loadout verification', () => {
       [legs, rear],
       { ...table, hardpoints: [shin] },
       MountLevel.Board,
+      TONNAGE,
     );
     const errors = v.checkLoadout([{ ...laser, location: L.LEFT_LEG }]);
     expect(errors).toEqual(
@@ -356,7 +378,12 @@ describe('gallery loadout verification', () => {
 
   it('tests upper weapons against the lower body during a turn even without a leg weapon', () => {
     const strut = box(G.Lower, [3, -4, 12], [2, 2, 2]);
-    const v = createGalleryVerifier([...body, strut], table, MountLevel.Board);
+    const v = createGalleryVerifier(
+      [...body, strut],
+      table,
+      MountLevel.Board,
+      TONNAGE,
+    );
     expect(v.checkLoadout([laser])).toEqual(
       expect.arrayContaining([expect.stringMatching(/^twist:port@-?3$/)]),
     );
@@ -461,17 +488,28 @@ describe('gallery section verification', () => {
 
   it('tracks identical probes by their intact sockets when the launcher is preferred over the first seat', () => {
     expect(
-      createGalleryVerifier(body, mixed, MountLevel.Board).checkSections(),
+      createGalleryVerifier(
+        body,
+        mixed,
+        MountLevel.Board,
+        TONNAGE,
+      ).checkSections(),
     ).toEqual([]);
   });
 
   it('uses the selected receiver and backing for intact and surviving section probes', () => {
     const mount: typeof seatHardware = (hp, styles, level) => {
-      const hardware = seatHardware(hp, styles, level);
+      const hardware = seatHardware(hp, styles, level, SIZING);
       const plate = box(G.Upper, [-3, -0.1, 12], [1, 0.5, 1]);
       return { ...hardware, supports: [...hardware.supports, plate] };
     };
-    const verify = createGalleryVerifier(body, table, MountLevel.Board, mount);
+    const verify = createGalleryVerifier(
+      body,
+      table,
+      MountLevel.Board,
+      TONNAGE,
+      mount,
+    );
     expect(verify.checkLoadout([laser])).toEqual([]);
     expect(verify.checkSections()).toEqual([]);
   });
@@ -492,7 +530,12 @@ describe('gallery section verification', () => {
       });
     try {
       expect(
-        createGalleryVerifier(body, table, MountLevel.Board).checkSections(),
+        createGalleryVerifier(
+          body,
+          table,
+          MountLevel.Board,
+          TONNAGE,
+        ).checkSections(),
       ).toEqual(['cut-hardware:left-upper-arm']);
     } finally {
       spy.mockImplementation(actual.assembleCustomMount);
@@ -520,7 +563,12 @@ describe('gallery section verification', () => {
     });
     try {
       expect(
-        createGalleryVerifier(body, mixed, MountLevel.Board).checkSections(),
+        createGalleryVerifier(
+          body,
+          mixed,
+          MountLevel.Board,
+          TONNAGE,
+        ).checkSections(),
       ).toContain('cut-hardware:left-upper-arm');
     } finally {
       spy.mockImplementation(actual.assembleCustomMount);
@@ -551,7 +599,12 @@ describe('gallery section verification', () => {
         });
       try {
         expect(
-          createGalleryVerifier(body, mixed, MountLevel.Board).checkSections(),
+          createGalleryVerifier(
+            body,
+            mixed,
+            MountLevel.Board,
+            TONNAGE,
+          ).checkSections(),
         ).toContain('probe-hardware');
       } finally {
         spy.mockImplementation(actual.assembleCustomMount);
@@ -577,7 +630,12 @@ describe('gallery section verification', () => {
       });
     try {
       expect(
-        createGalleryVerifier(body, table, MountLevel.Board).checkSections(),
+        createGalleryVerifier(
+          body,
+          table,
+          MountLevel.Board,
+          TONNAGE,
+        ).checkSections(),
       ).toContain('cut-cascade-open:left-torso@19');
     } finally {
       inspect.mockImplementation(actual.countOpenSeams);
@@ -588,6 +646,7 @@ describe('gallery section verification', () => {
       surfaces,
       { ...table, sectionCuts },
       MountLevel.Board,
+      TONNAGE,
     ).checkSections();
 
   it('shares cut checks across retries, never across changed planes or meshes', () => {
@@ -603,7 +662,12 @@ describe('gallery section verification', () => {
     expect(createSectionGeometryCheck([legs])(arm)).toContain(
       'cut-empty:left-upper-arm',
     );
-    const verifier = createGalleryVerifier(body, table, MountLevel.Board);
+    const verifier = createGalleryVerifier(
+      body,
+      table,
+      MountLevel.Board,
+      TONNAGE,
+    );
     expect(verifier.checkSections()).toEqual([]);
     expect(
       verifier.checkSections({ ...table, sectionCuts: [missed, torso] }),
@@ -623,7 +687,12 @@ describe('gallery section verification', () => {
   });
 
   it('catches a surviving torso weapon whose only support leaves with the arm', () => {
-    const verifier = createGalleryVerifier(body, table, MountLevel.Board);
+    const verifier = createGalleryVerifier(
+      body,
+      table,
+      MountLevel.Board,
+      TONNAGE,
+    );
     const misplaced = seat('flank', [-6.4, -0.2, 12]);
     const moved = { ...table, hardpoints: [misplaced] };
     expect(verifier.checkLoadout([laser], moved)).toEqual([]);
@@ -634,7 +703,12 @@ describe('gallery section verification', () => {
   });
 
   it('checks the second attachment of a pair on the final table', () => {
-    const verifier = createGalleryVerifier(body, table, MountLevel.Board);
+    const verifier = createGalleryVerifier(
+      body,
+      table,
+      MountLevel.Board,
+      TONNAGE,
+    );
     const paired = {
       ...table,
       hardpoints: [seat(), seat('flank', [-6.4, -0.2, 12])],
@@ -682,7 +756,12 @@ describe('gallery section verification', () => {
       sections: [...table.sections, S.LEFT_FOREARM],
       sectionCuts: [arm, torso, forearm],
     };
-    const verifier = createGalleryVerifier(body, equipped, MountLevel.Board);
+    const verifier = createGalleryVerifier(
+      body,
+      equipped,
+      MountLevel.Board,
+      TONNAGE,
+    );
     expect(verifier.checkSections()).toEqual([]);
     const sameFacing = {
       ...equipped,
@@ -720,6 +799,7 @@ describe('gallery section verification', () => {
         body,
         { ...table, sections },
         MountLevel.Board,
+        TONNAGE,
       ).checkSections(),
     ).toEqual([
       'cut-missing:left-forearm',
@@ -743,7 +823,12 @@ describe('gallery section verification', () => {
       sectionCuts: [],
     };
     expect(
-      createGalleryVerifier(body, config, MountLevel.Board).checkSections(),
+      createGalleryVerifier(
+        body,
+        config,
+        MountLevel.Board,
+        TONNAGE,
+      ).checkSections(),
     ).toEqual([
       'cuts:missing',
       'cut-missing:rear-left-thigh',
@@ -787,6 +872,7 @@ describe('gallery section verification', () => {
         rigidBody,
         rigidTable,
         MountLevel.Board,
+        TONNAGE,
       ).checkSections(),
     ).toEqual([]);
   });
@@ -818,6 +904,7 @@ describe('gallery section verification', () => {
       [...body, armor],
       candidate,
       MountLevel.Board,
+      TONNAGE,
     ).checkSections();
     expect(issues).toEqual(['cut-ownership:left-thigh']);
   });

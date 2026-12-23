@@ -29,10 +29,8 @@ import {
   sculptModule,
   type ModuleStyle,
 } from '@/components/gameplay/miniatureAssets/weapons';
-import {
-  isLauncherStyle,
-  launcherOpenings,
-} from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { dot, rotation } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointAnchorKind,
@@ -57,6 +55,7 @@ import type { registerPreviewContacts } from './previewRegistration';
 import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { rayHits } from './rayHits';
 import { fitsCarrier } from './stockHash';
@@ -73,15 +72,6 @@ const arms = [
   [L.LEFT_ARM, S.LEFT_FOREARM, 'la-pod'],
   [L.RIGHT_ARM, S.RIGHT_FOREARM, 'ra-pod'],
 ] as const;
-/** The artist's printed torso racks. Like weapons size alike, so an arm rack
- * takes its tube scale from the printed rack of its own missile family. */
-const printedRacks: readonly {
-  readonly family: string;
-  readonly style: ModuleStyle;
-}[] = [
-  { family: 'missile.lrm.', style: 'missile.lrm.s2.r15' },
-  { family: 'missile.srm.', style: 'missile.srm.s1.r4' },
-];
 /** Press the pod this far into the forearm crown so it bears on the armor. */
 const EMBED = 0.1;
 /** The bracket reaches this far past the rack into the forearm. */
@@ -103,9 +93,12 @@ interface IVariant {
   readonly stockId: string;
   readonly weapons: Weapons;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly forearmPods?: Proof;
 }
 interface ICandidate {
+  readonly tonnage: number;
   readonly referenceId: string;
   readonly modelId: string;
   readonly levels: Readonly<
@@ -149,6 +142,16 @@ function armRacks(weapons: Weapons): IRack[] | undefined {
   return racks.length ? racks : undefined;
 }
 
+/** The pod seats and the launchers on them are the fitting's own. */
+const ownParts = (racks: readonly IRack[], weapons: Weapons) => [
+  ...racks.map((r) => r.id),
+  ...weapons.flatMap((w) =>
+    isLauncherStyle(w.style) && racks.some((r) => r.location === w.location)
+      ? [w.instanceId]
+      : [],
+  ),
+];
+
 function nativeBounds(style: ModuleStyle) {
   const mesh = surfaces(
     sculpt(MountLevel.Studio, (f) => sculptModule(f, style)),
@@ -167,36 +170,19 @@ function oneSeat(
   return found.length === 1 ? found[0] : undefined;
 }
 
-/** The scale at which a module's face covers its family's printed rack. */
-function tubeScale(
-  table: GalleryTable,
-  style: ModuleStyle,
-): number | undefined {
-  const printed = printedRacks.find((r) => style.startsWith(r.family));
-  if (!printed) return;
-  const torso = oneSeat(
-    table,
-    (s) =>
-      s.location === L.LEFT_TORSO &&
-      s.podFace?.profile?.wells?.length === launcherOpenings(printed.style),
-  );
-  if (!torso?.podFace) return;
-  const native = nativeBounds(printed.style);
-  const face = (b: typeof native) => (b.hi[0] - b.lo[0]) * (b.hi[2] - b.lo[2]);
-  const { width, height } = torso.podFace;
-  return torso.anchor.rest.scale * Math.sqrt((width * height) / face(native));
-}
-
 /** Derive every pod from the measured table and the artist's studio print. */
 function podSeats(
   table: GalleryTable,
   print: readonly IMiniatureSurface[],
   racks: readonly IRack[],
+  tonnage: number,
 ): ISeatHardpoint[] | undefined {
   const seats: ISeatHardpoint[] = [];
   for (const rack of racks) {
-    const scale = tubeScale(table, rack.style);
-    if (!scale) return;
+    const { across: wide, along: deep } = gunFactors(rack.style, {
+      tonnage,
+      chassisId: table.chassisId,
+    });
     const wrist = oneSeat(
       table,
       (s) => s.location === rack.location && s.barrelFit !== undefined,
@@ -208,13 +194,17 @@ function podSeats(
     if (Math.abs(right[0]) < 0.9 || !side) return;
     const outboard: Vec =
       right[0] * side > 0 ? right : [-right[0], -right[1], -right[2]];
-    const { lo, hi } = nativeBounds(rack.style);
+    // The rack is drawn at its table size, so measure the pod from that
+    // box. The seat scale is 1: seat units are body units.
+    const native = nativeBounds(rack.style);
+    const lo = [native.lo[0] * wide, native.lo[1] * deep, native.lo[2] * wide];
+    const hi = [native.hi[0] * wide, native.hi[1] * deep, native.hi[2] * wide];
     const muzzle = (wrist.collarFront ?? 0) * rest.scale;
-    const heel = muzzle - hi[1] * scale;
+    const heel = muzzle - hi[1];
     // The rack keeps its upright face: width outboard, height vertical.
     const half = Math.max(-lo[0], hi[0]);
-    const across = (hi[2] - lo[2]) * scale;
-    const reach = 2 * half * scale;
+    const across = hi[2] - lo[2];
+    const reach = 2 * half;
     const rays: { lateral: number; hits: number[] }[] = [];
     for (let i = 0; i <= STEPS; i++) {
       const along = add(
@@ -239,14 +229,14 @@ function podSeats(
     const origin = add(
       add(
         add(rest.origin, mul(forward, heel)),
-        mul(outboard, skin - EMBED + half * scale),
+        mul(outboard, skin - EMBED + half),
       ),
-      mul(up, (-(lo[2] + hi[2]) / 2) * scale),
+      mul(up, -(lo[2] + hi[2]) / 2),
     );
     // A bracket from the rack axis into the forearm, hidden inside the
     // rack, also carries any narrower weapon on the pod.
     const inboard = -Math.sign(dot(outboard, right));
-    const bracket = half + SADDLE_BITE / scale;
+    const bracket = half + SADDLE_BITE;
     seats.push({
       id: rack.id,
       location: rack.location,
@@ -262,7 +252,7 @@ function podSeats(
           origin: [...origin],
           forward: [...forward],
           up: [...up],
-          scale,
+          scale: 1,
         },
       },
       saddle: {
@@ -299,6 +289,7 @@ export function fitVariantForearmPods(
   levels: Carriers,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     !canFitForearmPods(body) ||
@@ -313,7 +304,12 @@ export function fitVariantForearmPods(
     return;
   const racks = armRacks(item.status.weapons);
   if (!racks) return;
-  const seats = podSeats(levels.studio.table, choice.studio.original, racks);
+  const seats = podSeats(
+    levels.studio.table,
+    choice.studio.original,
+    racks,
+    body.tonnage,
+  );
   if (!seats) return;
   const { loadout } = item.roster;
   const measure = (level: MountLevel): IFit | undefined => {
@@ -325,9 +321,15 @@ export function fitVariantForearmPods(
       hardpointTableErrors(table).length
     )
       return;
-    const verify = createGalleryVerifier(bodySurfaces, table, level);
+    const verify = createGalleryVerifier(
+      bodySurfaces,
+      table,
+      level,
+      body.tonnage,
+    );
+    const own = ownParts(racks, item.status.weapons);
     if (
-      verify.checkLoadout(loadout).length ||
+      !gate.allows(level, verify.checkLoadout(loadout), own) ||
       verify.checkLoadout([]).length ||
       verify.checkSections().length
     )
@@ -338,6 +340,7 @@ export function fitVariantForearmPods(
       table,
       level,
       loadout,
+      tonnage: body.tonnage,
     };
     const { placements, surfaces: assembled } = assembleCustomMount(input);
     if (
@@ -373,9 +376,10 @@ export function fitVariantForearmPods(
 function consistent(record: ICandidate, variant: IVariant): boolean {
   const proof = variant.forearmPods;
   if (!proof) return true;
-  if (!eligible(record, variant.stockId) || !variant.clear) return false;
+  if (!eligible(record, variant.stockId)) return false;
   const racks = armRacks(variant.weapons);
-  if (!racks) return false;
+  if (!racks || !keepsOnlyGaps(variant, ownParts(racks, variant.weapons)))
+    return false;
   return LEVELS.every((level) => {
     const row = proof[level];
     return (
@@ -403,6 +407,7 @@ export function verifiedForearmPods(
     record.levels.studio.table,
     readGalleryLevel(asset, MountLevel.Studio, galleryDir),
     racks,
+    record.tonnage,
   );
   return !!seats && isDeepStrictEqual(proof.studio.seats, seats);
 }

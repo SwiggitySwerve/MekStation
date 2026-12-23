@@ -5,6 +5,9 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -20,6 +23,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -51,7 +55,7 @@ describe('unlabeled stacked arm optics', () => {
       const before = [digest(studio), digest(board)];
       const preview = pairedArmOptics(choice)!;
       expect(preview.optic.location).toBe(L.LEFT_ARM);
-      for (const level of ['studio', 'board'] as const) {
+      for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const original = choice[level];
         const result = preview[level];
         expect(result.strip.removals).toBe(original.strip.removals);
@@ -98,7 +102,7 @@ describe('unlabeled stacked arm optics', () => {
         positions: Float32Array.from(blocker.getAttribute('position').array),
         normals: Float32Array.from(blocker.getAttribute('normal').array),
       };
-      for (const level of ['studio', 'board'] as const) {
+      for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const { strip } = choice[level];
         const edits = [
           [...strip.surfaces, obstruction],
@@ -157,8 +161,8 @@ describe('unlabeled stacked arm optics', () => {
         custom: true,
       });
       expect(record.variants).toHaveLength(16);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
-      for (const level of ['studio', 'board'] as const) {
+      await expectListedGaps(record);
+      for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const { table, warnings, removals, stockPlacements } =
           record.levels[level];
         expect(removals.map((r) => r.location)).toEqual([L.RIGHT_ARM]);
@@ -186,11 +190,21 @@ describe('unlabeled stacked arm optics', () => {
         )!;
         expect(fit.pitch).toBeCloseTo(-5.625, 2);
         expect(fit.yaw).toBeCloseTo(0, 2);
-        expect(fit.width).toBeGreaterThan(1);
-        expect(fit.width).toBeLessThan(1.87);
-        expect(fit.depth).toBeGreaterThan(0.75);
-        // The pitched arm brings the upper apex forward of the midpoint.
-        expect(fit.depth).toBeLessThan(1);
+        const { width, length } = gunExtents('laser.s1', level, {
+          tonnage: job.body.tonnage,
+          chassisId: table.chassisId,
+        });
+        expect(fit.width).toBeCloseTo(width, 2);
+        // The lens stands out further than half its face, so it is no flush
+        // lens: the laser has the table length from the trimmed face.
+        const face = seat.barrelFit!;
+        expect(face.front - HEEL_INSET).toBeGreaterThan(
+          Math.min(face.width, face.height) / 2,
+        );
+        expect(fit.depth).toBeCloseTo(
+          length - HEEL_INSET * seat.anchor.rest.scale,
+          2,
+        );
         expect(fit.issue).toBe('Original axis unmeasured');
       }
     },

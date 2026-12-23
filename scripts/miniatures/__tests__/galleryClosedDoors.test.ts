@@ -36,6 +36,10 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { createGalleryVerifier } from '../gallery/verify';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -179,20 +183,33 @@ it('flags a mismatched empty door even when both levels have identical dimension
 it.each(LEVELS)(
   'preserves the %s backing when occupied and covers ordinary empty panels',
   (level) => {
-    expect(seatHardware(panel, [], level).supports.length).toBeGreaterThan(0);
-    const input = { assetId: 'panel', bodySurfaces: [], level, loadout: [] };
+    expect(
+      seatHardware(panel, [], level, SIZING).supports.length,
+    ).toBeGreaterThan(0);
+    const input = {
+      tonnage: TONNAGE,
+      assetId: 'panel',
+      bodySurfaces: [],
+      level,
+      loadout: [],
+    };
     expect(
       assembleCustomMount({ ...input, table: candidate([panel]) }).emptyCovers,
     ).toEqual([panel.id]);
     expect(
       assembleCustomMount({ ...input, table: candidate([door]) }).emptyCovers,
     ).toEqual([]);
-    const empty = seatHardware(door, [], level);
+    const empty = seatHardware(door, [], level, SIZING);
     expect(empty.supports.length).toBe(0);
     expect(empty.weapons.length).toBe(0);
     for (const style of ['missile.lrm.s2.r10', 'laser.s2'] as const) {
       const hardware = (seat: ISeatHardpoint) => {
-        const { supports, weapons } = seatHardware(seat, [style], level);
+        const { supports, weapons } = seatHardware(
+          seat,
+          [style],
+          level,
+          SIZING,
+        );
         return surfaceDigest([...supports, ...weapons.flat()]);
       };
       expect(hardware(door)).toBe(hardware(panel));
@@ -228,7 +245,7 @@ async function dervishDoors(ids: string[]) {
       reference,
     });
     expect(fit).toBeDefined();
-    return { doors: fit!.place(seeds), bodySurfaces };
+    return { tonnage: TONNAGE, doors: fit!.place(seeds), bodySurfaces };
   }
   return { job, rosters, measure };
 }
@@ -245,6 +262,7 @@ itWithModels(
       left,
       ['missile.lrm.s2.r10'],
       MountLevel.Board,
+      SIZING,
     ).weapons;
     const local = invertFrame(rest);
     const latch = stripMesh(transformByFrame(bodySurfaces, local), G.Upper);
@@ -289,13 +307,25 @@ itWithModels(
       reference = doors;
       const table = candidate(doors);
       expect(hardpointTableErrors(table)).toEqual([]);
-      const input = { assetId: job.asset.id, level, table, bodySurfaces };
+      const input = {
+        tonnage: TONNAGE,
+        assetId: job.asset.id,
+        level,
+        table,
+        bodySurfaces,
+      };
       const empty = assembleCustomMount({ ...input, loadout: [] });
       expect(empty.emptyCovers).toEqual([]);
       expect(empty.surfaces === bodySurfaces).toBe(true);
-      const verifier = createGalleryVerifier(bodySurfaces, table, level);
+      const verifier = createGalleryVerifier(
+        bodySurfaces,
+        table,
+        level,
+        TONNAGE,
+      );
       expect(verifier.checkLoadout([])).toEqual([]);
-      for (const { loadout } of rosters.values()) {
+      const unseated = new Set<string>();
+      for (const [variant, { loadout }] of rosters) {
         const racks = loadout.filter(
           (m) =>
             weaponModuleStyle(m) &&
@@ -308,14 +338,34 @@ itWithModels(
           for (const omit of [undefined, L.LEFT_TORSO, L.RIGHT_TORSO]) {
             const fitted = order.filter((m) => m.location !== omit);
             const result = assembleCustomMount({ ...input, loadout: fitted });
+            // A torso's second rack has no seat until its extra point
+            // exists; this goes away with the point.
+            const spare = fitted
+              .filter(
+                (m, i) =>
+                  fitted.findIndex((o) => o.location === m.location) !== i,
+              )
+              .map((m) => m.instanceId);
+            for (const id of spare) unseated.add(variant + ' ' + id);
             expect(result.placements.map((p) => p.instanceId)).toEqual(
-              fitted.map((m) => m.instanceId),
+              fitted
+                .map((m) => m.instanceId)
+                .filter((id) => !spare.includes(id)),
             );
+            expect(result.leftOff).toEqual(spare);
             expect(result.emptyCovers).toEqual([]);
-            expect(verifier.checkLoadout(fitted)).toEqual([]);
+            expect(verifier.checkLoadout(fitted)).toEqual(
+              spare.map((id) => 'missing:' + id),
+            );
           }
         }
       }
+      // Either copy of the DV-9D's two, by the order they were listed in.
+      expect([...unseated].sort()).toEqual(
+        ['Left', 'Right'].flatMap((side) =>
+          [0, 1].map((n) => `dervish-dv-9d mount:${side} Torso:mml-5:${n}`),
+        ),
+      );
     }
   },
   60000,

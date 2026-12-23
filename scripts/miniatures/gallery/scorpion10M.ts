@@ -52,7 +52,10 @@ import type { GalleryTable } from './refine';
 import type { IGalleryGeometry, IRemoval } from './types';
 
 import { connectedVertices } from '../articulation';
-import { physicalSectionsForBody } from '../mounts/hardpoints';
+import {
+  checkedGalleryUnit,
+  physicalSectionsForBody,
+} from '../mounts/hardpoints';
 import { galleryCutPlan } from './cuts';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';
@@ -79,6 +82,7 @@ interface IPiece {
   readonly style: ModuleStyle;
   readonly seat: ISeatHardpoint;
   readonly surfaces: Surfaces;
+  readonly standing?: true;
 }
 
 /** Keep the part of a removed selection on the far side of the plane. */
@@ -325,6 +329,7 @@ function stripLevel(
       style: styles.rack,
       seat: rackSeat(rack.piece, rack.deck, pitch, styles.rack),
       surfaces: rack.piece,
+      standing: true,
     },
     {
       key: keys.ppc,
@@ -341,6 +346,7 @@ function finishLevel(
   level: MountLevel,
   geometry: IGalleryGeometry,
   roster: Awaited<ReturnType<typeof readGalleryRoster>>,
+  tonnage: number,
   { original, body, pieces: selected }: IScorpionLevel,
   sectionCuts: readonly ISectionCut[],
 ): IOwnPrintLevel {
@@ -358,7 +364,15 @@ function finishLevel(
   };
   return assembleOwnPrint(
     { name: 'Scorpion SCP-10M', scope: level },
-    { original, body, table, level, selected, loadout: roster.loadout },
+    {
+      original,
+      body,
+      table,
+      level,
+      selected,
+      loadout: roster.loadout,
+      tonnage,
+    },
   );
 }
 
@@ -449,6 +463,7 @@ export async function prepareScorpion10M(
     sections: physicalSectionsForBody(id, configuration),
   };
   const roster = await readGalleryRoster(stockId, configuration);
+  const { tonnage } = checkedGalleryUnit(stockId, configuration);
   const status = rosterStatus(roster, false);
   const weapons = status.weapons.filter((w) => !w.isRearMounted);
   const launcher = weapons.find(
@@ -471,7 +486,7 @@ export async function prepareScorpion10M(
   const board = stripLevel(read(MountLevel.Board), keys, styles, studio);
   const cuts = scorpion10MCuts(studio, board, geometry);
   const finish = (level: MountLevel, strip: IScorpionLevel) =>
-    finishLevel(asset, level, geometry, roster, strip, cuts[level]);
+    finishLevel(asset, level, geometry, roster, tonnage, strip, cuts[level]);
   return {
     modelId: asset.id,
     stockId,

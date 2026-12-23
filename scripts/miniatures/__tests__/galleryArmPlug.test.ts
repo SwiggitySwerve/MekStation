@@ -16,6 +16,7 @@ import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -72,7 +73,7 @@ itWithModels(
 );
 
 itWithModels(
-  'fits both Juggernaut guns along the blank right forearm and drops them with it',
+  'fits one Juggernaut gun along the blank right forearm and drops it with it',
   async () => {
     const {
       jobs: [job],
@@ -81,15 +82,22 @@ itWithModels(
     } = readGalleryJobs([id]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.approved).toBe(false);
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(record.variants.length).toBe(4);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     expect(record.checks).toMatchObject({
       paired: 19,
       requested: 26,
-      geometry: false,
       removals: false,
-      custom: true,
+      custom: false,
       sections: true,
+      registration: true,
     });
+    // At table size one custom gun is blocked, on the board mesh only.
+    expect(record.levels.studio.customIssues).toEqual([]);
+    expect(record.levels.board.customIssues).toEqual(['blocked:la-front-3[0]']);
     const roster = await readGalleryRoster(id, C.BIPED);
     const print = selectGalleryPrint(
       job,
@@ -123,17 +131,34 @@ itWithModels(
         record.details.find((d) => d.id === seat.id)?.issue,
       ).toBeUndefined();
       const arms = stockPlacements.filter((p) => p.hardpointId === seat.id);
-      expect(arms.map((p) => p.style)).toEqual(['pulse.s3', 'pulse.s2']);
+      // One full-size gun per point. The second has none and is listed.
+      expect(arms.map((p) => p.style)).toEqual(['pulse.s3']);
+      expect(
+        assembleCustomMount({
+          tonnage: job.body.tonnage,
+          assetId: print.asset.id,
+          level,
+          bodySurfaces: print[level].strip.surfaces,
+          table,
+          loadout: roster.loadout,
+        }).leftOff,
+      ).toEqual(['mount:Right Arm:medium-pulse-laser:0']);
       const bodySurfaces = print[level].strip.surfaces;
       expect(surfaceDigest(bodySurfaces)).toBe(
         record.levels[level].surfaceHash,
       );
-      const source = { assetId: print.asset.id, level, bodySurfaces, table };
+      const source = {
+        tonnage: job.body.tonnage,
+        assetId: print.asset.id,
+        level,
+        bodySurfaces,
+        table,
+      };
       const empty = assembleCustomMount({ ...source, loadout: [] });
       expect(empty.placements).toEqual([]);
       expect(empty.surfaces === bodySurfaces).toBe(true);
       for (const [loadout, count] of [
-        [roster.loadout, 2],
+        [roster.loadout, 1],
         [customLoadout, 1],
       ] as const) {
         const full = assembleCustomMount({ ...source, loadout }).placements;

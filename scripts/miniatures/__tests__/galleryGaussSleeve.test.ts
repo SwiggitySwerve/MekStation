@@ -19,6 +19,9 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -96,6 +99,7 @@ itWithModels(
         artistStock?.pieces.find((p) => p.style === 'gauss.s2')?.section,
       ).toBe(S.LEFT_FOREARM);
       const base = {
+        tonnage: TONNAGE,
         assetId: asset.id,
         level,
         bodySurfaces: strip.surfaces,

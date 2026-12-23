@@ -3,7 +3,14 @@ import { Vector3 } from 'three';
 
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  sculpt,
+  surfaces,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { sculptModule } from '@/components/gameplay/miniatureAssets/weapons';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   frameErrors,
@@ -28,6 +35,10 @@ import { fitBarrels, pairedBarrel, pairedEnvelope } from '../gallery/barrels';
 import { HEEL_INSET } from '../gallery/seats';
 import { stripMesh } from '../gallery/stripMesh';
 import { twinMortarFrame } from '../gallery/twinMortar';
+
+/** The Antlion LK-3D, which carries this mortar. Its tonnage sets every
+ * gun's size. */
+const TONNAGE = 45;
 
 type Shape =
   | 'intact'
@@ -239,6 +250,7 @@ describe('twin mortar observation', () => {
     const report = (seated: ISeatHardpoint) =>
       stockAlignment({
         level: MountLevel.Studio,
+        sizing: { tonnage: TONNAGE },
         seats: [seated],
         paired: [root],
         details: [],
@@ -261,7 +273,20 @@ describe('twin mortar observation', () => {
       })[0];
     const check = report(fit);
     expect(check.pitch).toBeCloseTo(40, 3);
-    expect(check.depth).toBeCloseTo(6.3, 3);
+    // An estimated barrel gives no length: the mortar has the table's, and
+    // its breech sits HEEL_INSET behind the face.
+    const { hi } = groupBounds(
+      surfaces(
+        sculpt(MountLevel.Studio, (f) =>
+          sculptModule(f, 'artillery.mortar.s2.r4'),
+        ),
+      ),
+      G.Upper,
+    );
+    const { along } = gunFactors('artillery.mortar.s2.r4', {
+      tonnage: TONNAGE,
+    });
+    expect(check.depth).toBeCloseTo(hi[1] * along - HEEL_INSET, 3);
     expect(check.source).toBe('Twin mortar frame');
     expect(check.issue).toContain('2 artist openings');
     expect(check.issue).toContain('4 replacement openings');

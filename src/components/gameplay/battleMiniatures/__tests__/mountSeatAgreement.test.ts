@@ -159,6 +159,7 @@ it('seats a loadout as the customizer does, intact and after a section loss', as
       bodySurfaces: [],
       table,
       loadout: customizer,
+      tonnage: 65,
       omittedSections,
     });
   expect(assemble).toHaveBeenCalledTimes(6);

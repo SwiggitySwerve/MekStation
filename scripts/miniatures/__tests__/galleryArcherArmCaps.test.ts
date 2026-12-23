@@ -39,10 +39,14 @@ import { stockAdjustmentHardware } from '../gallery/stockAdjustment';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { ARCHER_VARIANTS, archerId } from './archerBody.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
 
 type Mesh = readonly IMiniatureSurface[];
 const arms = [
@@ -267,9 +271,10 @@ for (const level of LEVELS) {
             table,
             bodySurfaces: strip.surfaces,
             loadout: rosters.get(id)!.loadout,
+            tonnage: TONNAGE,
           },
-          (seat, styles, l) => {
-            const fitted = hardware(seat, styles, l);
+          (seat, styles, l, sizing) => {
+            const fitted = hardware(seat, styles, l, sizing);
             guns.set(seat.id, fitted.weapons.flat());
             return fitted;
           },
@@ -362,7 +367,7 @@ itWithModels(
     const { print, record } = await load();
     expect(record.modelId).toBe('archer-primitive');
     expect(record.variants).toHaveLength(18);
-    expect(record.variants.filter((v) => !v.clear)).toEqual([]);
+    await expectListedGaps(record);
     for (const level of LEVELS) {
       const { surfaceHash, sectionIssues, customIssues } = record.levels[level];
       expect(surfaceHash).toBe(surfaceDigest(print[level].strip.surfaces));
@@ -386,13 +391,13 @@ itWithModels(
         expect(barrelFit!.front).toBeCloseTo(3.4146, 3);
       }
     }
-    // These fits need the measured carrier, which still stands on the four
-    // roots found before the lugs were capped.
-    expect(
-      record.variants
-        .filter((v) => 'stockAdjustment' in v)
-        .map((v) => v.stockId),
-    ).toEqual(['2rb', '5s', '6w'].map(archerId));
+    // No variant has hand-fitted stock hardware, and the carrier stands on
+    // its four removed roots.
+    expect(record.variants.filter((v) => 'stockAdjustment' in v)).toEqual([]);
+    for (const level of LEVELS)
+      expect(
+        record.levels[level].removals.map((r) => r.location).sort(),
+      ).toEqual([L.LEFT_ARM, L.LEFT_TORSO, L.RIGHT_ARM, L.RIGHT_TORSO]);
   },
   240000,
 );
