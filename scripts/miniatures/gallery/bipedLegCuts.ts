@@ -1,6 +1,7 @@
 /**
- * Shared preconditions for replacing both root cuts of a biped print, and
- * the check that both losses together still leave one closed pelvis.
+ * Shared preconditions for replacing both root cuts of a biped print, the
+ * hinged plane and hip crowns those cuts are fitted to, and the check that
+ * both losses together still leave one closed pelvis.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -28,7 +29,7 @@ interface ILegChain {
   readonly ankle: ISectionCut;
 }
 
-interface IBipedLegs {
+export interface IBipedLegs {
   /** Lowest point of the lower group. */
   readonly floor: number;
   readonly waist: number;
@@ -74,6 +75,31 @@ export function bipedLegs(
   const center = legs[0].bounds.hi[0];
   if (center !== legs[1].bounds.lo[0]) return;
   return { floor: lower.lo[2], waist, center, legs };
+}
+
+/** A 45 degree plane hinged on the top edge of a hip wall. The whole box
+ * outside the wall lies below it, including faces level with the waist. */
+export function hingedThighPlane(
+  right: boolean,
+  wall: number,
+  waist: number,
+): ISectionCut['plane'] {
+  return {
+    point: [wall, 0, waist],
+    normal: [(right ? 1 : -1) * Math.SQRT1_2, 0, -Math.SQRT1_2],
+  };
+}
+
+/** Upper shells that stand on the waist wholly outside one hip wall. */
+export function hipCrowns(
+  upper: IStripMesh,
+  right: boolean,
+  wall: number,
+  waist: number,
+): IStripMesh['shells'] {
+  return upper.shells.filter(
+    (s) => s.lo[2] === waist && (right ? s.lo[0] > wall : s.hi[0] < wall),
+  );
 }
 
 /** The pelvis left when both legs go, if it is one closed shell. */

@@ -28,12 +28,13 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { archerHardware } from '../gallery/variantArcher';
 import { crosses, meshTree } from '../mounts/checks';
+import { archerId } from './archerBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-const ids = ['2r', '2rb', '5s', '6s', '6w'].map((s) => 'archer-arc-' + s);
+const ids = ['2r', '2rb', '5s', '6s', '6w'].map(archerId);
 async function read() {
   const {
     jobs: [job],
@@ -55,7 +56,7 @@ let cached: ReturnType<typeof read> | undefined;
 const load = () => (cached ??= read());
 async function trial(code: string, level: MountLevel) {
   const { record, rosters, print } = await load();
-  const stockId = 'archer-arc-' + code;
+  const stockId = archerId(code);
   const variant = record.variants.find((v) => v.stockId === stockId)!;
   const { table } = record.levels[level];
   const request = {

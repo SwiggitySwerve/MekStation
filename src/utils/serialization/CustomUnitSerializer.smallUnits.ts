@@ -8,6 +8,7 @@ import {
   mapProtoMechDefinitionToState,
   mapBattleArmorDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { savedSourceDefinition } from '@/stores/unitSaveLineage';
 import {
   applyUnitTechBaseIdentity,
   serializeTechBaseMode,
@@ -231,10 +232,13 @@ export function serializeCustomSmallUnitState(
     clearedSourceFields.turretSize = undefined;
     clearedSourceFields.hasModularTurret = undefined;
   }
+  // The editor's recorded original replaces any record the source carried.
+  const { sourceDefinition: _sourceLineage, ...sourceFacts } = source ?? {};
   const definition = UnitContract.parse({
-    ...source,
+    ...sourceFacts,
     ...patch,
     ...clearedSourceFields,
+    ...savedSourceDefinition(state.sourceDefinition),
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
     chassis: identity.chassis,

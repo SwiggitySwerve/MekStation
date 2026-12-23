@@ -2,7 +2,29 @@
  * Tests for equipment name abbreviations utility
  */
 
-import { abbreviateEquipmentName } from '@/utils/equipmentNameAbbreviations';
+import {
+  abbreviateBattleWeapon,
+  abbreviateEquipmentName,
+} from '@/utils/equipmentNameAbbreviations';
+
+/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+describe('battle log weapon shorthand', () => {
+  it.each([
+    ['Small Laser', 'SL'],
+    ['Medium Laser', 'ML'],
+    ['Large Laser', 'LL'],
+    ['Machine Gun', 'MG'],
+    ['LRM 15', 'LRM-15'],
+    ['SRM 4', 'SRM-4'],
+    ['AC/20', 'AC/20'],
+    ['PPC', 'PPC'],
+    ['ER Medium Laser', 'ER Medium Laser'],
+    ['Machine Gun Ammo', 'Machine Gun Ammo'],
+  ])('displays %s as %s without changing the equipment name', (name, short) => {
+    expect(abbreviateBattleWeapon(name)).toBe(short);
+    expect(abbreviateEquipmentName(name)).toBe(name);
+  });
+});
 
 describe('abbreviateEquipmentName', () => {
   it('should abbreviate (Clan) to (C)', () => {

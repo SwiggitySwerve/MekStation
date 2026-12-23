@@ -4,6 +4,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
  * Tests for /api/units/import endpoint
  */
 import { createMocks } from 'node-mocks-http';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import handler from '@/pages/api/units/import';
 import {
@@ -32,6 +34,25 @@ const mockSQLiteService = getSQLiteService as jest.MockedFunction<
 const mockGetUnitRepository = getUnitRepository as jest.MockedFunction<
   typeof getUnitRepository
 >;
+
+/** A committed canonical design, so request bodies satisfy the unit contract. */
+const canonical = JSON.parse(
+  readFileSync(
+    join(
+      process.cwd(),
+      'public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json',
+    ),
+    'utf8',
+  ),
+) as Record<string, unknown>;
+const atlas = (fields: Record<string, unknown> = {}) => ({
+  ...canonical,
+  chassis: 'Atlas',
+  model: 'AS7-D',
+  variant: 'AS7-D',
+  tonnage: 100,
+  ...fields,
+});
 
 /**
  * Extended import response with suggested name
@@ -136,6 +157,22 @@ describe('/api/units/import', () => {
       );
     });
 
+    it('still rejects a BattleMech with an empty model and no variant', async () => {
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'POST',
+        body: atlas({ model: '', variant: undefined }),
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(parseImportResponse(res).error?.validationErrors).toContain(
+        'Missing field: variant or model',
+      );
+      expect(mockUnitRepository.nameExists).not.toHaveBeenCalled();
+      expect(mockUnitRepository.create).not.toHaveBeenCalled();
+    });
+
     it('should accept variant field', async () => {
       mockUnitRepository.nameExists.mockReturnValue(false);
       mockUnitRepository.create.mockReturnValue({
@@ -145,11 +182,7 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          tonnage: 100,
-        },
+        body: atlas({ model: 'AS7-D', variant: 'AS7-D-Variant' }),
       });
 
       await handler(req, res);
@@ -157,6 +190,9 @@ describe('/api/units/import', () => {
       expect(res._getStatusCode()).toBe(201);
       const data = parseImportResponse(res);
       expect(data.success).toBe(true);
+      expect(mockUnitRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: 'AS7-D-Variant' }),
+      );
     });
 
     it('should accept model field', async () => {
@@ -168,16 +204,83 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          model: 'AS7-D',
-          tonnage: 100,
-        },
+        body: atlas({ variant: undefined }),
       });
 
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(201);
+      expect(mockUnitRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: 'AS7-D' }),
+      );
+    });
+
+    it.each([
+      ['raw JSON', (unit: Record<string, unknown>) => unit],
+      [
+        'a versioned envelope',
+        (unit: Record<string, unknown>) => ({ formatVersion: '1.0.0', unit }),
+      ],
+    ])(
+      'should import variant-only legacy %s and save it with its model',
+      async (_shape, wrap) => {
+        mockUnitRepository.nameExists.mockReturnValue(false);
+        mockUnitRepository.create.mockReturnValue({
+          success: true,
+          data: { id: 'custom-1' },
+        });
+        const { model: _model, ...variantOnly } = atlas();
+
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'POST',
+          body: wrap(variantOnly),
+        });
+
+        await handler(req, res);
+
+        expect(res._getStatusCode()).toBe(201);
+        expect(mockUnitRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            variant: 'AS7-D',
+            data: expect.objectContaining({ model: 'AS7-D', variant: 'AS7-D' }),
+          }),
+        );
+      },
+    );
+
+    it.each([
+      ['a non-string model', { model: 42 }],
+      ['a null model', { model: null }],
+    ])('should still refuse %s beside a variant', async (_case, fields) => {
+      mockUnitRepository.nameExists.mockReturnValue(false);
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'POST',
+        body: atlas(fields),
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      const data = parseImportResponse(res);
+      expect(data.error?.validationErrors?.join('; ')).toContain('model');
+      expect(mockUnitRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a structurally malformed unit without creating it', async () => {
+      mockUnitRepository.nameExists.mockReturnValue(false);
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'POST',
+        body: { formatVersion: '1.0.0', unit: atlas({ armor: 'lots' }) },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      const data = parseImportResponse(res);
+      expect(data.error?.message).toBe('Validation failed');
+      expect(data.error?.validationErrors?.join('; ')).toContain('armor');
+      expect(mockUnitRepository.nameExists).not.toHaveBeenCalled();
+      expect(mockUnitRepository.create).not.toHaveBeenCalled();
     });
   });
 
@@ -193,11 +296,7 @@ describe('/api/units/import', () => {
         method: 'POST',
         body: {
           formatVersion: '1.0.0',
-          unit: {
-            chassis: 'Atlas',
-            variant: 'AS7-D',
-            tonnage: 100,
-          },
+          unit: atlas(),
         },
       });
 
@@ -243,11 +342,7 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          tonnage: 100,
-        },
+        body: atlas(),
       });
 
       await handler(req, res);
@@ -270,12 +365,7 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          tonnage: 100,
-          techBase: 'Inner Sphere',
-        },
+        body: atlas(),
       });
 
       await handler(req, res);
@@ -302,11 +392,7 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          tonnage: 100,
-        },
+        body: atlas(),
       });
 
       await handler(req, res);
@@ -353,11 +439,7 @@ describe('/api/units/import', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          tonnage: 100,
-        },
+        body: atlas(),
       });
 
       await handler(req, res);

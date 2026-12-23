@@ -7,10 +7,10 @@
  * predicate that reads infantryMotive from the store.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.2
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StoreApi } from 'zustand';
 
 import { INFANTRY_TABS } from '@/components/customizer/shared/tabRegistry';
@@ -19,7 +19,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
 import {
   calculatePlatoonStrength,
@@ -33,6 +33,7 @@ import {
 import { formatTons } from '@/utils/formatting';
 
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
+import { getInfantryBuildGuidance } from './infantryBuildGuidance';
 
 // =============================================================================
 // Types
@@ -95,6 +96,13 @@ function InfantryCustomizerInner({
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
   const carryingWeight = computeInfantryStateCarryingWeight(state);
+  const fieldGunsTabVisible = visibleSpecs.some(
+    (spec) => spec.id === 'fieldGuns',
+  );
+  const guidance = useMemo(
+    () => getInfantryBuildGuidance(state, { fieldGunsTabVisible }),
+    [state, fieldGunsTabVisible],
+  );
 
   return (
     <div data-testid="infantry-customizer" className="flex h-full flex-col">
@@ -122,8 +130,10 @@ function InfantryCustomizerInner({
           title={state.bvUnavailableReason}
         />
       </UnitStatusBar>
-      {/* Tab Bar */}
-      <CustomizerTabs
+      <PersonnelTabs
+        familyLabel="infantry"
+        unitName={state.chassis}
+        issues={guidance}
         tabs={tabConfigs}
         activeTab={activeTab}
         onTabChange={setActiveTab}

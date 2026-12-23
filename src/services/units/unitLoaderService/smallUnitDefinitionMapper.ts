@@ -34,9 +34,14 @@ import {
   renewSmallUnitMounts,
 } from '@/types/unit/SmallUnitSerialization';
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
+import { isBAPersonnelMountItem } from '@/utils/construction/battlearmor/battleArmorCapabilities';
+import { placeBattleArmorContractMount } from '@/utils/construction/battlearmor/libraryMapping';
 import { parseBattleArmorManipulator } from '@/utils/construction/battlearmor/manipulators';
 import { isMechanicalJumpBoosterMount } from '@/utils/construction/battlearmor/propulsionSync';
-import { encodeBattleArmorMountEquipmentId } from '@/utils/construction/battlearmor/sourceEquipment';
+import {
+  encodeBattleArmorMountEquipmentId,
+  parseBattleArmorEquipmentLine,
+} from '@/utils/construction/battlearmor/sourceEquipment';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { parseBattleArmorCatalogWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import {
@@ -303,20 +308,30 @@ export function mapBattleArmorDefinitionToState(
       );
     return result;
   };
-  const equipment = [...(definition.equipment ?? [])].map((item, index) => ({
-    id: `${state.id}-${index}`,
-    sourceRow: index,
-    equipmentId: encodeBattleArmorMountEquipmentId(item),
-    name: item.name ?? item.id,
-    location:
-      item.location === 'NONE'
-        ? BattleArmorLocation.SQUAD
-        : enumValue(BattleArmorLocation, item.location),
-    unitLocation: item.unitLocation,
-    isAPMount: item.isAPMMounted ?? false,
-    isTurretMounted: item.location === 'TURRET',
-    isModular: false,
-  }));
+  const equipment = [...(definition.equipment ?? [])].map((item, index) => {
+    // Raw-BLK imports carry suit location and AP as line tokens in the squad.
+    const placed = placeBattleArmorContractMount({
+      equipmentId: encodeBattleArmorMountEquipmentId(item),
+      name: item.name ?? item.id,
+      location:
+        item.location === 'NONE'
+          ? BattleArmorLocation.SQUAD
+          : enumValue(BattleArmorLocation, item.location),
+      unitLocation: item.unitLocation,
+      isAPMMounted: item.isAPMMounted,
+    });
+    return {
+      id: `${state.id}-${index}`,
+      sourceRow: index,
+      equipmentId: placed.equipmentId,
+      name: placed.name,
+      location: placed.location,
+      unitLocation: item.unitLocation,
+      isAPMount: placed.isAPMount,
+      isTurretMounted: placed.location === BattleArmorLocation.TURRET,
+      isModular: false,
+    };
+  });
   const mapped: BattleArmorState = {
     ...state,
     ...fields,
@@ -340,7 +355,14 @@ export function mapBattleArmorDefinitionToState(
     leftManipulator: manipulator(source.manipulators.leftArm),
     rightManipulator: manipulator(source.manipulators.rightArm),
     hasMechanicalJumpBoosters: equipment.some(isMechanicalJumpBoosterMount),
-    hasAPMount: definition.hasAntiPersonnelMount ?? false,
+    // A raw-BLK import has no AP flag of its own; its mounted items name it.
+    hasAPMount:
+      (definition.hasAntiPersonnelMount ?? false) ||
+      equipment.some((mount) =>
+        isBAPersonnelMountItem(
+          parseBattleArmorEquipmentLine(mount.equipmentId, 0).equipName,
+        ),
+      ),
     hasModularMount: definition.hasModularWeaponMount ?? false,
     hasTurretMount:
       definition.turretSize !== undefined

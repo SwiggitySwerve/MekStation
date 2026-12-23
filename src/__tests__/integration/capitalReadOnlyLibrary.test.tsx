@@ -18,6 +18,7 @@ import {
 import { UnitTypeRouter } from '@/components/customizer/UnitTypeRouter';
 import listHandler from '@/pages/api/units/custom';
 import customHandler from '@/pages/api/units/custom/[id]';
+import eligibilityHandler from '@/pages/api/units/custom/[id]/eligibility';
 import exportHandler from '@/pages/api/units/custom/[id]/export';
 import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
 import CustomUnitDetailPage from '@/pages/units/[id]';
@@ -119,7 +120,7 @@ async function api(
   method: RequestMethod,
   id: string,
   body?: unknown,
-  operation?: 'export' | 'revert',
+  operation?: 'export' | 'revert' | 'eligibility',
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
@@ -131,7 +132,9 @@ async function api(
       ? exportHandler
       : operation === 'revert'
         ? revertHandler
-        : customHandler
+        : operation === 'eligibility'
+          ? eligibilityHandler
+          : customHandler
   )(req, res);
   return res;
 }
@@ -149,7 +152,7 @@ async function localFetch(
   )
     throw new Error(`Unexpected test request method: ${method}`);
   const custom =
-    /^\/api\/units\/custom\/([^/]+)(?:\/(export|revert\/\d+))?$/.exec(
+    /^\/api\/units\/custom\/([^/]+)(?:\/(export|eligibility|revert\/\d+))?$/.exec(
       url.pathname,
     );
   let response;
@@ -158,8 +161,8 @@ async function localFetch(
       method,
       decodeURIComponent(custom[1]),
       init?.body ? JSON.parse(String(init.body)) : undefined,
-      custom[2] === 'export'
-        ? 'export'
+      custom[2] === 'export' || custom[2] === 'eligibility'
+        ? custom[2]
         : custom[2]?.startsWith('revert')
           ? 'revert'
           : undefined,
@@ -617,11 +620,15 @@ describe('capital custom-record read-only lifecycle', () => {
     const opened = tabs[1];
     expect(mockPush).toHaveBeenCalledWith(`/customizer/${opened.id}/overview`);
     expect(opened.id).not.toBe(dirtyTabId);
-    expect(getUnitStore(opened.id)!.getState()).toMatchObject({
+    // @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
+    // This saved record has no original. Its identity belongs to the receipt.
+    const editor = getUnitStore(opened.id)!.getState();
+    expect(editor).toMatchObject({
       chassis: atlas.chassis,
       model: 'Saved Edit',
-      sourceDefinition: { source: 'custom', id, version: 1 },
+      librarySave: { id, version: 1 },
     });
+    expect(editor.sourceDefinition).toBeUndefined();
     expect(getCapitalShipView(opened.id)).toBeUndefined();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -661,6 +668,12 @@ describe('capital custom-record read-only lifecycle', () => {
       </React.StrictMode>,
     );
     const open = await screen.findByRole('button', { name: 'Open read-only' });
+    expect(
+      await screen.findByRole('listitem', { name: 'Combat' }),
+    ).toHaveTextContent('Not Eligible');
+    expect(
+      screen.getByTestId('unit-design-download-unavailable'),
+    ).toHaveTextContent('view-only');
     expect(
       screen.queryByRole('button', { name: 'Edit' }),
     ).not.toBeInTheDocument();

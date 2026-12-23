@@ -15,17 +15,22 @@ import { SvgIcon, type IconSize } from '@/components/ui/SvgIcon';
 // Brand Icons
 // =============================================================================
 
+/** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
 export function MekStationIcon({
   className = '',
+  size = 20,
+  decorative = false,
 }: {
   className?: string;
+  size?: number;
+  decorative?: boolean;
 }): React.ReactElement {
   return (
     <Image
-      src="/mekstation-logo-40.png"
-      alt="MekStation"
-      width={20}
-      height={20}
+      src={size > 20 ? '/icons/icon-128x128.png' : '/mekstation-logo-40.png'}
+      alt={decorative ? '' : 'MekStation'}
+      width={size}
+      height={size}
       className={className}
       style={{ objectFit: 'contain' }}
     />

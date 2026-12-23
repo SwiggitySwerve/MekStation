@@ -13,7 +13,10 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import { IDENTITY_FRAME, type IFrame } from '../frames';
-import { createHardpointRegistry } from '../hardpointRegistry';
+import {
+  createHardpointRegistry,
+  proceduralHardpointTable,
+} from '../hardpointRegistry';
 import {
   ChassisSource,
   HardpointAnchorKind,
@@ -449,9 +452,13 @@ describe('hardpoints', () => {
       sectionCuts: [cut],
     };
     expect(hardpointTableErrors(candidate)).toEqual([]);
-    expect(isChassisHardpointTable({ ...base, sectionCuts: [cut] })).toBe(
-      false,
-    );
+    // A prepared table may cap head and side-torso cuts only.
+    expect(
+      isChassisHardpointTable({
+        ...base,
+        sectionCuts: [{ ...cut, section: SectionId.CENTER_TORSO }],
+      }),
+    ).toBe(false);
     for (const invalid of [
       { clipBounds: 'yes' },
       { clipBounds: null },
@@ -472,29 +479,64 @@ describe('hardpoints', () => {
     ).toBe(true);
   });
 
-  it('lets a prepared table cap only its bounded upper clip-and-cap head cut', () => {
-    // The prepared Catapult C1 head cut stops above the CT chin collars, so
-    // its canopy rim lies on the box floor and needs a bounded cap.
-    const base = validPreparedTable();
-    const head = {
-      section: SectionId.HEAD,
-      group: MechPartGroup.Upper,
-      mode: SectionCutMode.CLIP_AND_CAP,
-      plane: { point: [0, 12.5, 29], normal: [0, 1, 0] },
-      bounds: { lo: [-5.5, 12, 28.5], hi: [5.5, 21.5, 37.5] },
-      clipBounds: true,
-    } as const;
-    const prepared = (cut: Record<string, unknown>) =>
-      isChassisHardpointTable({ ...base, sectionCuts: [cut] });
-    expect(hardpointTableErrors({ ...base, sectionCuts: [head] })).toEqual([]);
-    for (const invalid of [
-      { section: SectionId.CENTER_TORSO },
-      { section: SectionId.LEFT_TORSO },
-      { group: MechPartGroup.Lower },
-      { mode: SectionCutMode.REMOVE_SHELLS },
-      { bounds: undefined },
-    ])
-      expect(prepared({ ...head, ...invalid })).toBe(false);
+  // The prepared Catapult C1 needs capped box walls. Its head cut stops above
+  // the CT chin collars, so the canopy rim lies on the box floor, and its
+  // side-torso walls end on a floor above the hips.
+  const preparedCut = {
+    group: MechPartGroup.Upper,
+    mode: SectionCutMode.CLIP_AND_CAP,
+    plane: { point: [0, 12.5, 29], normal: [0, 1, 0] },
+    bounds: { lo: [-5.5, 12, 28.5], hi: [5.5, 21.5, 37.5] },
+    clipBounds: true,
+  } as const;
+  const preparedCutErrors = (cut: Record<string, unknown>) =>
+    hardpointTableErrors({ ...validPreparedTable(), sectionCuts: [cut] });
+  const NO_CAP = [
+    'SectionCut[0]: clipBounds requires a bounded upper clip-and-cap head or side-torso cut',
+  ];
+
+  it.each([SectionId.HEAD, SectionId.LEFT_TORSO, SectionId.RIGHT_TORSO])(
+    'lets a prepared table cap its bounded upper clip-and-cap %s cut',
+    (section) => {
+      const cut = { ...preparedCut, section };
+      expect(preparedCutErrors(cut)).toEqual([]);
+      for (const invalid of [
+        { group: MechPartGroup.Lower },
+        { mode: SectionCutMode.REMOVE_SHELLS },
+        { bounds: undefined },
+      ])
+        expect(preparedCutErrors({ ...cut, ...invalid })).toEqual(NO_CAP);
+      for (const clipBounds of ['yes', null])
+        expect(preparedCutErrors({ ...cut, clipBounds })).toEqual([
+          'SectionCut[0]: clipBounds must be a boolean',
+        ]);
+    },
+  );
+
+  it.each([SectionId.HEAD, SectionId.LEFT_TORSO, SectionId.RIGHT_TORSO])(
+    'refuses a procedural table that caps its %s cut',
+    (section) => {
+      const table = proceduralHardpointTable('procedural-test');
+      const errors = (cut: Record<string, unknown>) =>
+        hardpointTableErrors({ ...table, sectionCuts: [cut] });
+      const cut = { ...preparedCut, section };
+      expect(errors({ ...cut, clipBounds: false })).toEqual([]);
+      expect(errors(cut)).toEqual([
+        'SectionCut[0]: clipBounds requires a bounded gallery clip-and-cap cut',
+      ]);
+    },
+  );
+
+  it.each([
+    SectionId.CENTER_TORSO,
+    SectionId.LEFT_UPPER_ARM,
+    SectionId.RIGHT_UPPER_ARM,
+    SectionId.LEFT_THIGH,
+    SectionId.RIGHT_THIGH,
+  ])('refuses a prepared table that caps its %s cut', (section) => {
+    const cut = { ...preparedCut, section };
+    expect(preparedCutErrors(cut)).toEqual(NO_CAP);
+    expect(preparedCutErrors({ ...cut, clipBounds: false })).toEqual([]);
   });
 
   it('only allows rigid gallery candidates to attach all weapons to Lower', () => {
@@ -622,6 +664,102 @@ describe('hardpoints', () => {
         /right-elbow.*backing/,
       );
     }
+  });
+
+  // The CLNT-6S has no centre-torso weapon: a fitted barrel seat keeps its
+  // envelope for an occupant and closes its trimmed housing when empty.
+  describe('fitted barrel seats with a plain empty cover', () => {
+    const table = {
+      ...validPreparedTable(),
+      source: ChassisSource.GALLERY_CANDIDATE,
+    };
+    const fit = { width: 1.77, height: 1.77, front: 1.61, estimated: true };
+    const cover = {
+      width: 1.89,
+      height: 1.89,
+      depth: 0.45,
+      material: MechPartMaterial.Armor,
+    };
+    const seat = {
+      id: 'ct-front',
+      section: SectionId.CENTER_TORSO,
+      location: MechLocation.CENTER_TORSO,
+      facing: HardpointFacing.FRONT,
+      group: MechPartGroup.Upper,
+      role: SeatRole.PRIMARY,
+      customOnly: true,
+      collarFront: 1,
+      anchor: {
+        kind: HardpointAnchorKind.SEAT,
+        seatId: 'ct-front',
+        rest: { ...IDENTITY_FRAME, scale: 1.0368 },
+      },
+      barrelFit: fit,
+    };
+    const errors = (hp: object, source = ChassisSource.GALLERY_CANDIDATE) =>
+      hardpointTableErrors({ ...table, source, hardpoints: [hp] });
+    const dedicated = expect.arrayContaining([
+      expect.stringMatching(/ct-front: barrelFit .*dedicated seat/),
+    ]);
+
+    it('accepts barrelFit with a plain emptyCover', () => {
+      expect(errors(seat)).toEqual([]);
+      expect(errors({ ...seat, emptyCover: cover })).toEqual([]);
+      const unpainted = { width: 1.89, height: 1.89, depth: 0.45 };
+      expect(errors({ ...seat, emptyCover: unpainted })).toEqual([]);
+    });
+
+    it.each([
+      ['podFace', { podFace: { width: 1.89, height: 1.89, front: 0.3 } }],
+      [
+        'saddle',
+        { saddle: { center: [0.5, 0, 0] as const, size: [1, 1, 1] as const } },
+      ],
+      ['retainDoor', { emptyCover: { ...cover, retainDoor: true as const } }],
+      // A cover takes a measured bore out of the ranking by bore size.
+      ['a measured fit', { barrelFit: { ...fit, estimated: undefined } }],
+    ])('still rejects barrelFit with an emptyCover and %s', (_name, change) => {
+      expect(errors({ ...seat, emptyCover: cover, ...change })).toEqual(
+        dedicated,
+      );
+    });
+
+    it.each([
+      { width: 0 },
+      { height: NaN },
+      { front: -1 },
+      { width: 1e39 },
+      { estimated: false },
+      { housingScale: 0.5 },
+      { sleeveWells: 2 },
+    ])(
+      'keeps rejecting an invalid barrelFit %p with or without a cover',
+      (change) => {
+        const bad = { ...seat, barrelFit: { ...fit, ...change } };
+        expect(errors(bad)).toEqual(dedicated);
+        expect(errors({ ...bad, emptyCover: cover })).toEqual(dedicated);
+      },
+    );
+
+    it('keeps rejecting invalid covers and non-candidate barrel seats', () => {
+      for (const emptyCover of [
+        { ...cover, width: 0 },
+        { ...cover, depth: -1 },
+        { ...cover, material: 'paint' },
+        'cover',
+      ])
+        expect(errors({ ...seat, emptyCover })).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/ct-front: (invalid )?emptyCover/),
+          ]),
+        );
+      for (const hp of [seat, { ...seat, emptyCover: cover }])
+        expect(errors(hp, ChassisSource.PREPARED_BODY)).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/barrelFit requires a gallery candidate/),
+          ]),
+        );
+    });
   });
 
   describe('measured launcher profiles', () => {

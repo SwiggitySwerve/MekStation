@@ -87,6 +87,11 @@ export interface ITabletopLabelsProps {
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource> | null;
   /** HUD and route annotations in the same projected CSS pixels as the plates. */
   readonly overlayKeepouts?: readonly ILabelRect[];
+  /**
+   * Publish the drawn plates, models and keep-outs to `children` through
+   * TabletopFootprintsContext outside shooting too. Shooting always does.
+   */
+  readonly publishFootprints?: boolean;
 }
 
 const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
@@ -293,6 +298,7 @@ export function TabletopLabels({
   targetUnitId = null,
   movementLookup = null,
   overlayKeepouts,
+  publishFootprints = false,
 }: ITabletopLabelsProps): React.ReactElement | null {
   const surface = useBattleSurface();
   const focus = surface?.focusedId;
@@ -309,9 +315,7 @@ export function TabletopLabels({
   const measureText = useLabelTextMeasure(group);
   // The compact target uses sights on its miniature and a full name at the
   // top edge. A second name plate and leader can cover a neighbouring unit.
-  const aimedId = surface?.shooting
-    ? surface.aim?.intent.focusedTargetId
-    : null;
+  const aimedId = shooting ? surface.aim?.intent.focusedTargetId : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
   // A focused tag can move beyond two rings to keep the overview action
   // available. Hover never moves a tag.
@@ -395,7 +399,7 @@ export function TabletopLabels({
   ]);
 
   const footprints = useMemo(() => {
-    if (!shooting) return null;
+    if (!shooting && !publishFootprints) return null;
     return {
       viewport: model.viewport,
       occupied: [
@@ -404,7 +408,7 @@ export function TabletopLabels({
         ...(overlayKeepouts ?? []),
       ],
     };
-  }, [model, aimedId, overlayKeepouts, shooting]);
+  }, [model, aimedId, overlayKeepouts, shooting, publishFootprints]);
   const inverse = 1 / scale;
 
   const labels = model.placements.length > 0 && scale > 0 && (

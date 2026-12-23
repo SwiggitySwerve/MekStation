@@ -92,8 +92,12 @@ export function offsetRect(rect: ILabelRect, by: ILabelPoint): ILabelRect {
   return { ...rect, x: rect.x + by.x, y: rect.y + by.y };
 }
 
-export function rectInside(rect: ILabelRect, viewport: ILabelRect): boolean {
-  const inset = LABEL_VIEWPORT_INSET_PX;
+/** Supply a converted inset if both rectangles are in map coordinates. */
+export function rectInside(
+  rect: ILabelRect,
+  viewport: ILabelRect,
+  inset = LABEL_VIEWPORT_INSET_PX,
+): boolean {
   return (
     rect.x >= viewport.x + inset &&
     rect.y >= viewport.y + inset &&

@@ -891,7 +891,7 @@
 
   /* Keep the section name when enlarged text leaves no room for the
      position. The accessible name always includes both. */
-  @container (width < 8.5em) {
+  @container (width < 11em) {
     .sectionSelector > span:nth-child(2) {
       display: none;
     }
@@ -1203,6 +1203,18 @@
   }
 }
 
+/* Keep the space between stats instead of around their slashes.
+   @spec openspec/specs/unit-info-banner/spec.md */
+@media (max-width: 380px) {
+  .compactMetrics .readoutGroupKey > div {
+    column-gap: 4px;
+  }
+
+  .compactMetrics .budgetStat :has(> .budgetValue) {
+    gap: 0;
+  }
+}
+
 /* Leave room for all three capacity values on the narrowest phones. */
 @media (max-width: 359px) {
   .compactBar {
@@ -1212,6 +1224,22 @@
   .compactStatus .buildStatusStatic {
     white-space: normal;
     text-align: center;
+  }
+
+  /* Stack one warning over its amount within the existing 44px button. */
+  .compactStatus .buildStatusChip:has([data-status-label='with-amount']) {
+    gap: 0 !important;
+    padding-inline: 1px !important;
+  }
+
+  .compactStatus
+    .buildStatusChip
+    > span:has([data-status-label='with-amount']) {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.2;
   }
 }
 

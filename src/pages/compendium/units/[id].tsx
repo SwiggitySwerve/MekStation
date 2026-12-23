@@ -24,6 +24,8 @@ import {
   getCompendiumDetailPresentation,
   type IDetailMovementStat,
 } from '@/pages-modules/units/compendiumDetail.presentation';
+import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
+import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
 
@@ -304,6 +306,18 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
       title={displayName}
       subtitle={`${unit.tonnage} tons • ${unit.techBase?.replace(/_/g, ' ') || 'Unknown Tech'}`}
       breadcrumbs={[{ label: 'Units', href: listHref }, { label: displayName }]}
+      headerActions={
+        <div className="flex flex-wrap items-center gap-2 sm:max-w-sm sm:justify-end">
+          <OpenDesignButton
+            key={`${family}:${unit.id}`}
+            source="canonical"
+            id={unit.id}
+            family={family}
+            unitType={unit.unitType}
+          />
+          <UnitComparisonLink source="canonical" id={unit.id} family={family} />
+        </div>
+      }
     >
       <UnitHeaderCard unit={unit} displayName={displayName} />
 

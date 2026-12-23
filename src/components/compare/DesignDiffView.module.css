@@ -1,0 +1,22 @@
+/* @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
+/* Give a long field name its own line when the reader enlarges the text.
+   The original headers and cell order stay the same for both tables. */
+@container (width < 18rem) {
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.68fr);
+  }
+  .table tr > :first-child {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-bottom: 0;
+  }
+  .table tr > :last-child {
+    width: auto;
+  }
+}

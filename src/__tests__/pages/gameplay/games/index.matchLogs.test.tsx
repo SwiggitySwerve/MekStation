@@ -113,6 +113,10 @@ describe('GamesListPage real match history', () => {
     );
 
     expect(screen.getByTestId('games-empty-state')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Guided Battle' })).toHaveAttribute(
+      'href',
+      '/gameplay/demo',
+    );
     expect(screen.queryByTestId('game-card-demo')).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Watch demo replay' }),

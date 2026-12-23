@@ -456,7 +456,8 @@ describe('unit token effects under fog', () => {
     expect(token).toHaveAttribute('data-token-facing', `${Facing.Southwest}`);
   });
 
-  it('shows no damage number on a mounted battle armor passenger the viewer cannot see', () => {
+  // @spec openspec/specs/tactical-map-interface/spec.md
+  it('shows no carrier badge or damage number on a passenger at its last-known hex', () => {
     const host = mechToken('host', { position: GHOST_HEX });
     const passenger = {
       ...mechToken('ba', {
@@ -482,18 +483,29 @@ describe('unit token effects under fog', () => {
           events={events}
           allTokens={[host, passenger]}
         />
+        <UnitTokenForType
+          token={passenger}
+          onClick={jest.fn()}
+          events={events}
+          allTokens={[host, passenger]}
+        />
       </svg>,
     );
     act(() => {
       jest.advanceTimersByTime(0);
     });
-    const badge = screen.getByTestId('unit-token-ba');
+    const contact = screen.getByTestId('unit-token-ba');
+    expect(screen.queryByTestId('ba-badge-ba')).toBeNull();
+    expect(contact).toContainElement(screen.getByTestId('unknown-contact-ba'));
+    expect(contact).toHaveAccessibleName(
+      /Unknown contact; last known position 1,0/,
+    );
     expect(
-      badge.querySelector('[data-testid="damage-floater-entry"]'),
+      container.querySelector('[data-testid="damage-floater-entry"]'),
     ).toBeNull();
-    expect(badge.getAttribute('aria-label')).not.toContain('4,-1');
-    expect(badge.getAttribute('aria-label')).not.toMatch(/facing/);
-    expect(badge).not.toHaveAttribute('data-token-source-position');
+    expect(contact.getAttribute('aria-label')).not.toContain('4,-1');
+    expect(contact.getAttribute('aria-label')).not.toMatch(/facing/);
+    expect(contact).not.toHaveAttribute('data-token-source-position');
     expect(container.textContent).not.toContain('9');
   });
 });

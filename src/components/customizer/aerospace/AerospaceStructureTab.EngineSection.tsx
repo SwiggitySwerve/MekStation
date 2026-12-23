@@ -12,7 +12,10 @@ import React, { useCallback, useId, useState } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
-import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import {
+  AerospaceEngineType,
+  AerospaceSubType,
+} from '@/types/unit/AerospaceInterfaces';
 import { fwsEditorFuelMetrics } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
 import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
 
@@ -109,6 +112,13 @@ export function EngineSection({
 }: EngineSectionProps): React.ReactElement {
   const id = useId();
   const isSupport = useAerospaceStore((s) => s.isFixedWingSupport);
+  // Only conventional fighters are limited to ICE or Fuel Cell
+  // (thrustCalculations.ts LEGAL_ENGINES_BY_SUBTYPE).
+  const isConventionalFighter = useAerospaceStore(
+    (s) =>
+      !s.isFixedWingSupport &&
+      s.aerospaceSubType === AerospaceSubType.CONVENTIONAL_FIGHTER,
+  );
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const engineType = useAerospaceStore((s) => s.engineType);
   const aerospaceEngineType = useAerospaceStore((s) => s.aerospaceEngineType);
@@ -171,7 +181,7 @@ export function EngineSection({
         >
           <SelectOptions options={AEROSPACE_ENGINE_TYPE_OPTIONS} />
         </select>
-        {!isSupport && (
+        {isConventionalFighter && (
           <p className="text-text-theme-secondary mt-1 text-xs">
             Conventional fighters: ICE or Fuel Cell only
           </p>
