@@ -2,11 +2,6 @@ import { useRouter } from 'next/router';
 /**
  * Encounters List Page
  * Browse, search, and manage encounter configurations.
- *
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State,
- *        Requirement: Empty-State Seed Samples)
  */
 import { useEffect, useState, useCallback } from 'react';
 

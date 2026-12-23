@@ -1,8 +1,6 @@
 /**
  * Heat Utility Module
  * Calculates terrain-based heat effects for BattleMech combat.
- *
- * @spec openspec/specs/terrain-system/spec.md
  */
 
 import type {

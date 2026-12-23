@@ -17,9 +17,6 @@
  * immutable state. Replaying an event log from sequence 0 therefore
  * reconstructs the host's authoritative state exactly (spec scenario
  * "Replaying the log reconstructs campaign state").
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D2, D5)
  */
 
 import type {

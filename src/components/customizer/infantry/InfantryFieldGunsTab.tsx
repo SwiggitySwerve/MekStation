@@ -2,8 +2,6 @@
  * Infantry Field Guns Tab
  *
  * Focused editor for the optional field-gun construction state.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import React, { useCallback } from 'react';

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import { expect, test, type Page } from '@playwright/test';
 
 import {

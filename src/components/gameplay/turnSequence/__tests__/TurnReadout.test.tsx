@@ -1,5 +1,4 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import React from 'react';
 
 import {

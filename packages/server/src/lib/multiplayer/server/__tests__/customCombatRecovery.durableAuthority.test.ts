@@ -5,8 +5,6 @@
  * it through DurableMatchStore, closes and reopens the match file, mutates
  * and deletes the mutable custom library, then recovers the active session
  * from the recorded history. In-memory recovery is not the proof here.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import Database from 'better-sqlite3';

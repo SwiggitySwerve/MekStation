@@ -3,8 +3,6 @@
  *
  * GET /api/vault/folders - List all folders
  * POST /api/vault/folders - Create a new folder
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

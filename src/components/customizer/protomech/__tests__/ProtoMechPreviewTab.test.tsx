@@ -5,11 +5,6 @@
  * throw the shipped "useUnitStore must be used within a UnitStoreProvider"
  * crash, and that the protomech unit-object dispatches to the 'protomech'
  * record-sheet kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/customizer-tabs/spec.md
- *        Requirement: Preview Tab — Scenario: Preview tab opens without crashing
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/multi-unit-tabs/spec.md
- *        Requirement: Per-Type Preview Wiring
  */
 
 jest.mock('jspdf', () => ({

@@ -11,9 +11,6 @@
  * Slot-reallocation philosophy (from design.md):
  *   "Responsive behavior is slot reallocation. Same shell slots move/collapse
  *    rather than rendering unrelated mobile components."
- *
- * @spec openspec/changes/add-responsive-tactical-hud-accessibility/specs/mobile-interaction-patterns/spec.md
- *   "Tactical HUD Responsive Slot Reallocation" ADDED requirement
  */
 
 import type { SlotId } from './TacticalShellInterfaces';

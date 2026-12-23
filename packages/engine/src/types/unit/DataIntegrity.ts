@@ -2,8 +2,6 @@
  * Data Integrity Types
  *
  * Defines validation and integrity checking for unit data.
- *
- * @spec openspec/specs/data-integrity-validation/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';

@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * `add-sp-combat-determinism` task 2.2 — persistence round-trip proof
  * for design D3 / risk R2.
  *

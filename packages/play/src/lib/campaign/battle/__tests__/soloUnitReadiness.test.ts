@@ -2,10 +2,6 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {

@@ -7,7 +7,6 @@
  * these components keep that pattern in one place so all four surfaces
  * stay consistent.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/BayStates
  */
 

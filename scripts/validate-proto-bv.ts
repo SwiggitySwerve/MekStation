@@ -22,8 +22,6 @@
  *   --output <path>       Output path for the JSON report
  *                         (default: validation-output/protomech-bv-validation-report.json)
  *   --help                Show this help message
- *
- * @spec openspec/changes/add-protomech-battle-value/tasks.md §7 Parity Harness
  */
 
 import * as fs from 'fs';

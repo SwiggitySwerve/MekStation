@@ -1,7 +1,6 @@
 /**
  * Choices for seating a pilot, read from the server desk: reserves, and
  * survivors whose own unit is destroyed. The server rechecks every fact; this only hides choices it would refuse.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 

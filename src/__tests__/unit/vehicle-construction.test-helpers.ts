@@ -7,8 +7,6 @@
  *   Manticore     — 50t tracked tank, standard fusion
  *   Savannah Master — 5t hover scout, ICE engine
  *   VTOL Warrior  — 4t VTOL gunship
- *
- * @spec openspec/changes/add-vehicle-construction/tasks.md §§ 3–9
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -555,7 +553,6 @@ describe('VAL-VEHICLE-TURRET', () => {
   });
 });
 
-// @spec openspec/specs/vehicle-unit-system/spec.md
 // MML 62bf193 UnitUtil.java:900-916 has no independent hull/turret maximum.
 // MegaMek 48fcb2f64 TestTank.java:338 limits a 50t Tank to 215 total points.
 describe('pinned vehicle armor location and total diagnostics', () => {

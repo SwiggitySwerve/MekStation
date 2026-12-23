@@ -3,9 +3,6 @@
  * Operations. Everything goes through the real editor, library and wizard.
  * The only reads outside the browser are the library API and a read-only
  * look at the construction the campaign pinned.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';

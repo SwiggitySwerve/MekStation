@@ -19,9 +19,6 @@
  *   npm run validate:infantry
  *   # or
  *   npx tsx scripts/validate-infantry-bv.ts
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
- * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'fs';

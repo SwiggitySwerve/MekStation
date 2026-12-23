@@ -9,8 +9,6 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Live InteractiveSession commands across both physical windows with an
  * asymmetric roster: the early window holds only the charger and an
  * opposing Street Fighter, the charger gets no melee after shooting, the

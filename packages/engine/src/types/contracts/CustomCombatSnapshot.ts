@@ -1,7 +1,5 @@
 /**
  * Strict saved combat construction; the original Mech record stays pinned.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import { z } from 'zod';

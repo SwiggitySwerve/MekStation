@@ -9,8 +9,6 @@
  * - Low Profile: -4 cluster table roll penalty on a low-profile glancing blow
  * - MRM with an Apollo: -1 to the cluster roll (Total Warfare)
  * - Streak SRM: All-or-nothing (verification)
- *
- * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
  */
 
 import { FiringArc, CombatLocation } from '@/types/gameplay';

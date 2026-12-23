@@ -15,8 +15,6 @@ Therefore GM completion bypasses elapsed work time but blocks an atomic ticket w
 
 ## Second battles
 
-@spec openspec/specs/repair-maintenance/spec.md
-
 [Settlement](../processors/repairQueueBuilderProcessor.ts) considers the newly applied match, and the day processor every retained one. Before the existing ticket builder computes the deficit, [reconciliation](repairQueueBuilder.reconcile.ts) offsets the points already reserved by active tickets for that unit, location and kind or ammunition bin. A component replacement covers one matching destroyed component. The offset uses a temporary view capped at the recorded maxima. It changes neither saved condition nor existing tickets.
 
 A second battle with no additional damage creates no duplicate work, in Solo or on a campaign day. The day processor also cancels a battle ticket that repeats another battle's ticket and has no damage left to cover, which clears the full shortages older saves queued again after each battle. Cancelled and completed tickets reserve nothing. A physically Ready unit can still have an ammunition ticket. The [readiness rules](../readiness/selectUnitReadiness.RULES.md) distinguish queued warnings from blocking work.

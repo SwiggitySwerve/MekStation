@@ -5,8 +5,6 @@
  * the moment `screenInventory.ts` drifts from the manifest or from D9's
  * per-viewport coverage rule, so a new route or a narrowed affordance set
  * cannot silently fall out of the sweep's classification.
- *
- * @spec openspec/specs/e2e-testing/spec.md
  */
 
 import { expect, test } from '@playwright/test';

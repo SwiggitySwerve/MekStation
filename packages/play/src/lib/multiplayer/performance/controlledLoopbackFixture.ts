@@ -24,9 +24,6 @@
  * The 2,000 ms Playwright wait that appears in the pack is a FUNCTIONAL
  * timeout - the point at which the harness gives up waiting for a frame -
  * and is never the latency gate. The gate is `evaluate` below.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (Strict Performance UX Evidence and Hygiene Catalog)
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (23.1, 23.2)
  */
 
 /** Campaign command kinds the controlled runner issues. */

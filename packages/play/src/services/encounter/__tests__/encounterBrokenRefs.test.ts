@@ -5,9 +5,6 @@
  * (broken-pill rendering) and the detail page (repair banner) share one
  * source of truth. These tests intentionally do NOT touch the DB or any
  * service layer — the helper is pure.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Broken-Reference Detection Helper)
  */
 
 import {

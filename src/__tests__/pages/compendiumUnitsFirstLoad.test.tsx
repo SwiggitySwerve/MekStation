@@ -1,6 +1,5 @@
 /**
  * Compendium → Units first-load UX.
- * @spec openspec/specs/compendium-browser/spec.md (Unit Browser Filtering)
  *
  * While /api/catalog is in flight the page keeps its shell (title,
  * breadcrumb, family picker, search and filters) usable and shows one

@@ -2,8 +2,6 @@
 /**
  * The credential a multiplayer socket upgrade carries: where it is read from
  * and how it is verified. multiplayerHttpServer.js is the only caller.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 const { createPublicKey, verify: verifySignature } = require('node:crypto');

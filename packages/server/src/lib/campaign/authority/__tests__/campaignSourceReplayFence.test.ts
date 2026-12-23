@@ -36,9 +36,6 @@
  *
  * Real SQLite on a temp file with a cold reopen, because every property here
  * is durable: a fence that lives only in process memory fences nothing.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12, D13)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import Database from 'better-sqlite3';

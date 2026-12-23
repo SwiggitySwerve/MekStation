@@ -4,9 +4,6 @@
  * Owns the server-side save/load lifecycle for a campaign: dirty
  * tracking, debounced auto-save, manual save, load/restore, and a
  * save-state machine. Campaign content stays in `useCampaignStore`.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import { create, type StateCreator } from 'zustand';
@@ -335,8 +332,6 @@ function flushedEnvelopeDigest(envelope: SerializedCampaign): string {
 /**
  * Compare the read-back record as written by the client. An ordinary PUT
  * retains the server's house rules, which are absent from the browser PUT.
- *
- * @spec openspec/changes/activate-shared-campaign-battles/specs/campaign-persistence/spec.md
  */
 function storedFlushDigest(record: SerializedCampaign): string {
   return flushedEnvelopeDigest({

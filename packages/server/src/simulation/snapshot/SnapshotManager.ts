@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/replay-library/spec.md
  * SnapshotManager
  * Manages persistence and loading of failed simulation scenarios.
  */

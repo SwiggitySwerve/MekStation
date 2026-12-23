@@ -1,6 +1,5 @@
 import type { IToHitModifierDetail } from '@/types/gameplay';
 
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   DEFAULT_HOUSE_RULES,
   HISTORICAL_RANGED_RULES,

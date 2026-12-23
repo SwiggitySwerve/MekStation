@@ -1,8 +1,6 @@
 /**
  * Client boundary for the shared battle-rules route. Every success is a bare
  * view, parsed here and checked against the campaign and session asked for.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import {
   sharedRulesViewSchema,

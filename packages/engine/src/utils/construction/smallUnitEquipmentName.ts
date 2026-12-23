@@ -1,6 +1,5 @@
 /**
  * Display catalog names without changing a saved reference or a custom label.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { getEquipmentEntry } from './equipmentBVResolver';
 import { isProtoQuadMeleeKey } from './protomech/systemEquipment';

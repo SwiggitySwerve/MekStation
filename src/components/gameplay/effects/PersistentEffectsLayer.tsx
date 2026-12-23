@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React, { useMemo } from 'react';
 
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';

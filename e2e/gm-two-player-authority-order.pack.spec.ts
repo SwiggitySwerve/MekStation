@@ -15,8 +15,6 @@
  * Closing Movement with AdvancePhase now commits a single event, so it can
  * no longer prove a multi-event batch.
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  * @tags @authority-order @E2E-04 @E2E-07
  */
 

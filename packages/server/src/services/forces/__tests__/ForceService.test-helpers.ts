@@ -2,8 +2,6 @@
  * Force Service Tests
  *
  * Tests for force management and assignment operations.
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import {

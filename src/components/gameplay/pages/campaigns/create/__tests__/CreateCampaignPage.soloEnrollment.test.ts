@@ -1,8 +1,6 @@
 /**
  * Review-step refusals for the solo creation path, derived from the wizard's
  * own state before anything is sent.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';

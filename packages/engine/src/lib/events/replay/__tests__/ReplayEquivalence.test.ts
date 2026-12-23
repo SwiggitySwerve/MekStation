@@ -12,8 +12,6 @@
  * ever derives from an incompatible cache; and every fixture runs
  * twice with byte-identical digests. Checkpoint use stays disabled by
  * default (this harness has no production importer).
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import {

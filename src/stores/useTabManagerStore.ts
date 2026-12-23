@@ -7,8 +7,6 @@
  * - Tab open/close/reorder operations
  *
  * Unit data is stored separately in individual unit stores.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { create } from 'zustand';

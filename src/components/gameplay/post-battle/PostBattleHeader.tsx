@@ -9,7 +9,6 @@
  * Pure presentational — caller resolves contract name + outcome label
  * before passing them in.
  *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  * @module components/gameplay/post-battle/PostBattleHeader
  */
 

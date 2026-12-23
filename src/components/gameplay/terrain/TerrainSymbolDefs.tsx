@@ -4,8 +4,6 @@
  * Inlines every terrain asset as an SVG `<symbol>` so each asset loads
  * once per page and is referenced by every hex via `<use href="#...">`.
  *
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-rendering/spec.md
- *
  * Why symbols: per the change's perf budget (task 9.1/9.2), we want the
  * terrain layer paint time to stay <= 16ms on a 30x30 map. A 900-hex
  * map with inline per-hex SVG chunks would thrash the renderer;

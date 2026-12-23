@@ -7,11 +7,6 @@
  *  - Max pips derived from weightClass (e.g. Medium → 7, Assault → 15)
  *  - Per-trooper damage reduces remaining pips
  *  - Summary shows correct armor-per-trooper and total
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Requirement: BattleArmor Per-Trooper Grid
- *       Scenario: Weight class determines pip maximum
- *       Scenario: Squad leader indicated on trooper 0
  */
 
 import { render, screen } from '@testing-library/react';

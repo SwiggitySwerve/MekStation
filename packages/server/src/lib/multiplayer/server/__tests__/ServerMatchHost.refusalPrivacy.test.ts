@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import { EventEmitter } from 'node:events';
 
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';

@@ -1,9 +1,5 @@
 /**
  * Canonical ProtoMech BV 2.0 fixture tests.
- *
- * @spec openspec/changes/add-protomech-battle-value/tasks.md section 9.2
- * @spec openspec/changes/add-protomech-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

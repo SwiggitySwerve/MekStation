@@ -14,7 +14,6 @@
  * Not covered here (needs a build): the hydrated standalone layout, where
  * server.js loads the guard from the copied src tree. The packaged-socket
  * validator row and the installer rehearsal own that.
- * @spec openspec/specs/api-layer/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

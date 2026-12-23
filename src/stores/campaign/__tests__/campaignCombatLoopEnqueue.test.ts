@@ -4,8 +4,6 @@
  * Per `add-campaign-combat-loop` task 4.4: a campaign-linked session
  * completion enqueues exactly once; a standalone skirmish is ignored;
  * a duplicate `matchId` is dropped.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

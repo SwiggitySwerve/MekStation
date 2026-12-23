@@ -2,8 +2,6 @@
  * Unit Persistence Types
  *
  * Types for custom unit storage and version history.
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';

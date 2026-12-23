@@ -14,7 +14,6 @@
  * A day with no morale-affecting signals yields no transition — the
  * campaign is returned unchanged (reference equality preserved).
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/processors/moraleProcessor
  */
 

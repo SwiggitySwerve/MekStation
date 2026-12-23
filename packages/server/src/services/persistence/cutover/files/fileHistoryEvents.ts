@@ -6,9 +6,6 @@
  * owner's playable-log and opening checks, and the backfill turn count.
  * This module only maps their verdicts onto report codes.
  * See RULES.md §History analysis.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import type {

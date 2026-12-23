@@ -1,7 +1,6 @@
 /**
  * Valued fixtures exercise pinned armor/internal and movement defense.
  * These are not native-source total-BV goldens; complete totals await part 2.
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import {

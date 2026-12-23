@@ -2,9 +2,6 @@
  * Multi-Unit Tab Store Types
  *
  * Type definitions for multi-unit tab management.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/specs/component-configuration/spec.md
  */
 
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';

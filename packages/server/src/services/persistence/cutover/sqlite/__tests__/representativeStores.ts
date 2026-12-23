@@ -4,7 +4,6 @@
  * full migration ladder and `DurableMatchStore` creates its own schema.
  * Both handles stay open, so the newest rows are still in each `-wal`
  * file, the state a copy taken from a stopped but uncheckpointed app sees.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

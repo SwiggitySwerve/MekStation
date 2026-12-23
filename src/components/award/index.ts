@@ -1,8 +1,6 @@
 /**
  * Award Components Index
  * Centralized exports for award/achievement UI components.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 // AwardBadge - Single award display

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounter } from '@/types/encounter';
 
 import { EncounterStatus } from '@/types/encounter';

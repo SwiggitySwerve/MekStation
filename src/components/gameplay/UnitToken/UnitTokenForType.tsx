@@ -10,9 +10,6 @@
  *
  * This is the ONLY component HexMapDisplay should import for unit tokens —
  * the per-type components are internal implementation details.
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — dispatcher routes to correct renderer
  */
 
 import React, { useCallback, useEffect, useMemo } from 'react';

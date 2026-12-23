@@ -5,8 +5,6 @@
  * (spectator fog-of-war scope): a spectator receives the replay then
  * live events, never an event about a unit hidden from a participant,
  * and any intent from a spectator seat is rejected.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type {

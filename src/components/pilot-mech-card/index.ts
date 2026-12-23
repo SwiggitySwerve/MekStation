@@ -11,8 +11,6 @@
  * - PilotSection: Pilot information display
  * - MechSection: Mech information display
  * - EffectiveStatsSection: Combat stats display
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 export {

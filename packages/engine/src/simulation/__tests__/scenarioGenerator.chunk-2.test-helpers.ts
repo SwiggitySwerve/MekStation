@@ -58,7 +58,6 @@ describe('WeightedTable usage', () => {
 
 // =============================================================================
 // Procedural map preset terrain wiring
-// @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
 // =============================================================================
 
 describe('ScenarioGenerator preset terrain', () => {

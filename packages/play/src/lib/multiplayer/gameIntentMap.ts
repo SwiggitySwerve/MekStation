@@ -15,8 +15,6 @@
  * malformed intent returns `null` so the caller can surface a non-fatal
  * notification rather than send garbage (D3 / scenario "Rejected intent
  * surfaces without breaking the surface").
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';

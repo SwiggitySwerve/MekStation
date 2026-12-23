@@ -3,8 +3,6 @@
  *
  * Orchestrates round-trip validation: MTF -> JSON -> MTF -> diff
  * Identifies discrepancies between original MTF files and regenerated output.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 import * as fs from 'fs';

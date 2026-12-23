@@ -6,9 +6,6 @@
  * `config/mm-data-assets.json` resolve through `MmDataAssetService`'s
  * three-source fallback chain (local → jsDelivr CDN → GitHub raw)
  * BEFORE any renderer code exists.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/mm-data-asset-integration/spec.md
- *   (Requirement: Non-Mech Wave-1 Template Registration)
  */
 
 // Mock fetch before importing the service.

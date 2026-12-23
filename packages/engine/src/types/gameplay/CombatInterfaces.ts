@@ -1,8 +1,6 @@
 /**
  * Combat Interfaces
  * Compatibility barrel for combat type modules.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 export { MechLocation } from '../construction/CriticalSlotAllocation';

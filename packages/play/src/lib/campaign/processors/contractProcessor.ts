@@ -16,8 +16,6 @@
  * system is in its own change (`add-faction-standing`). The hook is
  * present (we emit a `contract_closed` event with the success modifier)
  * so the standing processor can pick it up downstream.
- *
- * @spec openspec/specs/contract-types/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

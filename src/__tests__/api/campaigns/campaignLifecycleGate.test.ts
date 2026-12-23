@@ -5,8 +5,6 @@
  * be refused 426 - and must never be handed that contract through the 409
  * conflict path. Auth comes first: an unauthenticated caller learns only that
  * it must authenticate.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 

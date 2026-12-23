@@ -4,8 +4,6 @@
  * Provides read-only access to bundled canonical unit data.
  * Uses lazy loading for full unit data.
  * Supports both server-side (Node.js) and client-side (browser) loading.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import {

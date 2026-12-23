@@ -10,7 +10,6 @@ import {
 import { calculateVehicleOffensiveBV } from '../vehicleBV';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned MegaMek vehicle offensive mass contribution', () => {
   it('Tamerlane (Flamer), Java total 436: offense equals the Java component', () => {
     // UL-16 coord-r3/oracle/full.jsonl: Java defense 141.75, offense 293.76.

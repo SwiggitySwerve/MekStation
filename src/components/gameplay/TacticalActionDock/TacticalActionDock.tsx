@@ -18,7 +18,6 @@
  * label, a `disabled` button state, and a tooltip carrying the
  * engine-derived reason.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.1, §2.3
  */
 

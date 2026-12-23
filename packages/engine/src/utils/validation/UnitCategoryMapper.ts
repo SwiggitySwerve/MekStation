@@ -2,8 +2,6 @@
  * Unit Category Mapper
  *
  * Maps unit types to their categories for validation rule selection.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '../../types/unit/BattleMechInterfaces';

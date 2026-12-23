@@ -5,7 +5,6 @@
  * multi-weapon volley). All variants set `requiresConfirmation: true`
  * because a charge or DFA can self-damage and a player must opt in.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 

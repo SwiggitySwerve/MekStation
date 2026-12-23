@@ -1,4 +1,3 @@
-/** @spec openspec/specs/mm-data-asset-integration/spec.md */
 import { AssetLoadError, getMmDataAssetService } from '../MmDataAssetService';
 import { offlineSheetLookup } from '../offlineRecordSheet';
 

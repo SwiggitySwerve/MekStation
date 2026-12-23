@@ -2,7 +2,6 @@
  * The recovery section shows the server's quotes exactly and sends only the
  * chosen quote id after an explicit confirmation. The server prices, dates
  * and applies every order.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

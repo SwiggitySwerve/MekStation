@@ -37,8 +37,6 @@
  * `sourceInstanceId` it already stores. Until then this gate narrows the
  * caller from anyone on the network to a holder of a token for this
  * grant; it does not pin where they may point it.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

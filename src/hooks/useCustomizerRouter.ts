@@ -8,8 +8,6 @@
  * - /customizer - Main customizer (redirects to active unit or shows empty state)
  * - /customizer/[unitId] - Specific unit (defaults to structure tab)
  * - /customizer/[unitId]/[tabId] - Specific unit and tab
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import type { ParsedUrlQuery } from 'querystring';

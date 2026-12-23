@@ -1,5 +1,4 @@
 import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import type {
   ICreateEncounterInput,

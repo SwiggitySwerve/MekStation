@@ -20,9 +20,6 @@
  * order (North, Northeast, Southeast, South, Southwest, Northwest), so the
  * result is fully deterministic — identical request always yields an
  * identical `IAIPath` — without consuming `SeededRandom`.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: AI Terrain-Cost Pathfinder
  */
 
 import type {

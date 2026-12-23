@@ -1,8 +1,5 @@
 /**
  * Tests for forceSummaryBuilder (page-side glue layer).
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -236,7 +233,6 @@ describe('buildForceSummaryInput', () => {
 // → deep-equal summary, changed forces → re-derivation, unrelated
 // changes (map radius / mode) → no re-derivation needed.
 //
-// @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
 // =============================================================================
 
 describe('onForcesChange callback contract (pre-battle useEffect)', () => {

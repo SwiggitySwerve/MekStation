@@ -24,8 +24,6 @@
  * projections) use tolerant checkpoints plus structured findings so the flow
  * still completes with evidence rather than aborting — the same capture-tolerant
  * discipline the umbrella journey specs use.
- *
- * @spec openspec/changes/add-flow-audit-routines/specs/flow-audit-routines/spec.md
  */
 
 import {

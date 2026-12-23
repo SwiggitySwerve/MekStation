@@ -40,8 +40,6 @@
  * quarantined: a mirror that fell behind is a desynchronized copy, not
  * authority data that is wrong, and `quarantineAuthorityCorruption`
  * draws that same line.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

@@ -7,8 +7,6 @@
  * whether obscured or in neither subset (a mixed hex where another contact
  * is selected), is counted as an unknown contact. Technical `data-*`
  * attributes keep the raw ids; this owner covers visible and aria text only.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ICombatRangeHex } from '@/types/gameplay';
 

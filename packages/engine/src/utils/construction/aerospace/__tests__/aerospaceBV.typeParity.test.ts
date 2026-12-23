@@ -6,7 +6,6 @@ import { calculateAerospaceDefensiveBV } from '../aerospaceBV';
 
 /**
  * MegaMek 48fcb2f64, AeroBVCalculator.java:118-134 and Entity.java:16132-16136.
- * @spec establish-all-unit-data-parity: Aerospace Defensive BV
  */
 describe('aerospace aircraft type defensive modifier', () => {
   it.each([

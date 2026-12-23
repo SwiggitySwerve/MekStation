@@ -8,9 +8,6 @@
  * Space, +/-), so one keystroke never both pans the camera and edits the
  * movement composition. The composer listener, the palette chips, the dock's
  * Evade command and the help overlay all read the keys from here.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import type { PostureActionType } from '@/types/gameplay';

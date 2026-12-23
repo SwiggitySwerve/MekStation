@@ -2,8 +2,6 @@
  * Vault Folder Repository
  *
  * Handles persistence of vault folders and folder-item assignments to SQLite.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

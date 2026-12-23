@@ -2,8 +2,6 @@
  * Validation Service
  *
  * Validates mech builds against BattleTech construction rules.
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-persistence/spec.md */
 import Database from 'better-sqlite3';
 import {
   appendFileSync,

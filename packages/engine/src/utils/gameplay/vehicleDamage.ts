@@ -9,8 +9,6 @@
  *   - Trigger a crit on TAC rolls (2 / 12) or structure-exposing damage.
  *   - Are destroyed when any location's structure reaches 0, turret and rotor
  *     included.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import {

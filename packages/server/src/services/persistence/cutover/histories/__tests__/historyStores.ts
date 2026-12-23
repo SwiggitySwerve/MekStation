@@ -6,8 +6,7 @@
  * built from those recorded events under new match ids: a completed match,
  * an active match, and an active match whose opening is rewritten to the
  * older v2 form that records no rules. Nothing else is authored.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/event-store/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { copyFileSync } from 'node:fs';

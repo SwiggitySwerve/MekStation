@@ -24,11 +24,6 @@
  *   npm run validate:vehicle
  *   # or
  *   npx tsx scripts/validate-vehicle-bv.ts
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
- *       — Requirement: BV Parity Harness for Vehicles
- * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
- *       — Requirement: Vehicle BV Dispatch
  */
 
 import * as fs from 'fs';

@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import type { IAttackResolvedPayload, IHitGroup } from '@/types/gameplay';
 
 import { shotWeaponName } from '@/lib/gameplay/battleWeaponNames';

@@ -6,8 +6,6 @@
  * blocker. Nothing is recomputed from terrain. When the evidence does not
  * support a value (selected weapons disagree, the number is capped, or the
  * stack does not sum to it) that value is left out instead of guessed.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {

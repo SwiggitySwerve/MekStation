@@ -2,7 +2,6 @@
  * v28 action-audit session identity. PK stays command_id; the named
  * pair index and action_audit_no_update are additive. The admitted
  * stamp is the same accepted-to-published transition as v11.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import Database from 'better-sqlite3';

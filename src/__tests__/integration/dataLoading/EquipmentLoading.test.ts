@@ -3,9 +3,6 @@
  *
  * Tests that equipment data loads correctly from JSON files.
  * Validates file structure, content integrity, and service integration.
- *
- * @spec openspec/specs/data-loading-architecture/spec.md
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import * as fs from 'fs';

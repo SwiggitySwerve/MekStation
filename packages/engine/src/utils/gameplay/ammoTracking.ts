@@ -1,9 +1,6 @@
 /**
  * Ammo Tracking Module (Facade)
  * Re-exports from focused subdirectory modules.
- *
- * @spec openspec/changes/full-combat-parity/specs/ammo-tracking/spec.md
- * @spec openspec/changes/full-combat-parity/specs/ammo-explosion-system/spec.md
  */
 
 export {

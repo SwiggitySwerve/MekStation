@@ -2,8 +2,6 @@
  * Unit Search Service
  *
  * MiniSearch-powered full-text search across all units.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import MiniSearch from 'minisearch';

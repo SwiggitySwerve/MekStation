@@ -638,7 +638,7 @@ async function expectRouteIdentity(
   route: RouteProof,
 ): Promise<void> {
   // Browser titles name the route (or a page's more specific title), never
-  // the bare app name. @spec openspec/specs/app-navigation/spec.md
+  // the bare app name.
   await expect(
     page,
     `${route.label} browser title names the route`,

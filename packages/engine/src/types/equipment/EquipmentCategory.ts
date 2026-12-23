@@ -3,8 +3,6 @@
  *
  * Defines the categories for equipment in the BattleTech universe.
  * Separated into its own file to avoid circular dependencies.
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 /**

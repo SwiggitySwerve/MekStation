@@ -3,9 +3,6 @@
  *
  * Asserts the routing switch picks the correct per-type diagram
  * component based on the supplied unit.type.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Requirement: Per-Type Diagram Selection
  */
 
 import { render, screen } from '@testing-library/react';

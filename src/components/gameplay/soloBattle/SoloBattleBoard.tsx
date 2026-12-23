@@ -30,7 +30,6 @@ import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
  * proposes CampaignActions through props. It never resolves an action,
  * drives an engine, fetches or navigates. The parent owns transport,
  * feedback, rules, outcomes and resume.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
 import { ServerBattle } from '../serverBattle/ServerBattle';

@@ -10,8 +10,6 @@
  * The `/e2e/tactical-map` harness is a standalone board and keeps the legacy
  * map toolbar.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @command-screen @movement
  */
 
@@ -699,7 +697,6 @@ async function readMovementDeclarations(
 }
 
 test.describe('tactical command journey @game @command-screen', () => {
-  /** @spec openspec/specs/tactical-movement-intent/spec.md */
   test('keeps every mode cost on the hovered hex and charges the selected jump through Lock In', async ({
     page,
   }) => {
@@ -784,10 +781,6 @@ test.describe('tactical command journey @game @command-screen', () => {
     ]);
   });
 
-  /**
-   * @spec openspec/specs/tactical-movement-intent/spec.md
-   * @spec openspec/specs/tactical-map-interface/spec.md
-   */
   test('prices a bent ground route by jump distance once Jump is selected', async ({
     page,
   }) => {
@@ -942,7 +935,6 @@ test.describe('tactical command journey @game @command-screen', () => {
     ]);
   });
 
-  /** @spec openspec/specs/tactical-movement-intent/spec.md */
   test('drafts a turn at the current hex and commits once through Lock In', async ({
     page,
   }) => {
@@ -1623,7 +1615,6 @@ async function playPassedTurn(page: Page): Promise<void> {
 }
 
 test.describe('battle history drawer @game @command-screen', () => {
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   test('reads, searches and dismisses the desktop battle history without losing a movement draft', async ({
     page,
   }, info) => {

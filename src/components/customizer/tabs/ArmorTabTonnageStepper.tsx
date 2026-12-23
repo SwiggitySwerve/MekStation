@@ -3,8 +3,6 @@
  * tab uses (same classes as StructureStepper), with the value shown as tonnes
  * ("19.0 t") so it matches the summary bar. While the field has focus it shows
  * what the user is typing; every edit still commits straight away.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

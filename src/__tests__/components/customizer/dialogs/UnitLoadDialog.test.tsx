@@ -474,7 +474,6 @@ describe('UnitLoadDialog', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  /** @spec openspec/specs/multi-unit-tabs/spec.md */
   it('describes the selected unit failure beside Load Unit without replacing the list', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<UnitLoadDialog {...defaultProps} />);

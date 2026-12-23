@@ -5,8 +5,6 @@
  *   Spec § Requirement: Tab Dirty Tracking
  *     – Scenario: Dirty marker appears on edit
  *     – Scenario: Navigation warning: leaving a dirty tab prompts confirm
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import {

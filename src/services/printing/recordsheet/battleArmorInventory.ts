@@ -1,7 +1,6 @@
 /**
  * Compact inventory for the read-only sheet and print. The editor still owns
  * individual mounts and the original unit locations.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 

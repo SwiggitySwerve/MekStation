@@ -6,8 +6,6 @@
  * counts and the Total column carries the one maximum: front and rear share
  * the location's cap, so there is no separate per-side maximum to misread.
  * Selecting a row selects the location exactly like clicking its plate.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

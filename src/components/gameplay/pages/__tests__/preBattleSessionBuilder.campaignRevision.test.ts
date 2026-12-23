@@ -1,8 +1,6 @@
 /**
  * Campaign launches bind each roster-linked slot to the revision its roster
  * unit was assigned, and freeze that construction for recovery.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import '@/lib/p2p/localBattleHost';

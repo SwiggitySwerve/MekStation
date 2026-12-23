@@ -27,8 +27,6 @@
  * SSR safety: this hook MUST NOT call `connect()` during server render.
  * All real work runs inside the `useEffect` branch so SSR sees a stable
  * initial state.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

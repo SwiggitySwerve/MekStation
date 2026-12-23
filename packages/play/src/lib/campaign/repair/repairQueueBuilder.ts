@@ -132,7 +132,6 @@ function componentTicketId(
 
 /** One slot per order. Existing generated IDs already carry the exact slot.
  * A manual ticket with no slot identifies one matching component by name.
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 export function withoutReplacedComponent(
   destroyed: readonly IDestroyedComponent[],

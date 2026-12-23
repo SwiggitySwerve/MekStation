@@ -2,8 +2,6 @@
  * Forces API - Swap Assignments
  *
  * POST /api/forces/assignments/swap - Swap two assignments
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

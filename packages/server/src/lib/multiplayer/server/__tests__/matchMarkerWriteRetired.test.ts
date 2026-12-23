@@ -23,8 +23,6 @@
  * several suites still hand a marker to `appendCommandBatch` directly
  * to build pre-cutover fixtures, and pulling the shape out from under
  * them belongs with their migration, not here.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
  */
 
 import Database from 'better-sqlite3';

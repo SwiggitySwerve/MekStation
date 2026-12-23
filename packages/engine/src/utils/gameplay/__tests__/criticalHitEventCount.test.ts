@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/combat-resolution/spec.md
- */
-
 import { criticalHitEventCount } from '../criticalHitEventCount';
 
 describe('criticalHitEventCount', () => {

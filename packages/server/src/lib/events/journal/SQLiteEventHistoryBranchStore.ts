@@ -23,8 +23,6 @@
  *   unless it was constructed with a seam that permits it, and the default
  *   seam does not. Production surfaces stay genesis-only until PR 2's
  *   authorized build path exists.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

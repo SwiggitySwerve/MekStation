@@ -11,8 +11,6 @@
  * If the pilot does not exist in vault (e.g., stale campaign reference), the
  * Progression and Abilities tabs render an explanatory message; Assignment
  * still renders since it operates on the pilotId directly.
- *
- * @spec openspec/changes/add-pilot-xp-spend-from-campaign/specs/campaign-ui/spec.md
  */
 
 import React, { useState } from 'react';

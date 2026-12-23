@@ -17,8 +17,6 @@
  * Checkpoint use stays disabled by default: nothing in production
  * imports this module (library integration is PR 18+, and even there
  * recovery is opt-in).
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { ReplayProjector } from './ReplayProjectorRegistry';

@@ -5,8 +5,6 @@
  * (identity, source/version coupling, digest shape, non-empty JSON) and
  * the write-once trigger. No foreign key into campaigns: the campaign
  * writer saves by INSERT OR REPLACE, which would cascade a delete.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import Database from 'better-sqlite3';

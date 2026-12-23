@@ -1,4 +1,3 @@
-/** @spec openspec/specs/toast-notifications/spec.md */
 import { createContext, useCallback, useRef, useState } from 'react';
 
 import { useToast, type ToastConfig } from '@/components/shared/Toast';
@@ -15,7 +14,6 @@ interface IUnitLoadFeedback {
   showLoadFeedback: (notification: Omit<ToastConfig, 'id'>) => void;
 }
 
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 export function useUnitLoadFeedback(dialogOpen: boolean): IUnitLoadFeedback {
   const { showToast, dismissToast } = useToast();
   const [unitLoadError, setUnitLoadError] = useState<string | null>(null);

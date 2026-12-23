@@ -1,8 +1,6 @@
 /**
  * Quick Game Store Tests
  * Tests for useQuickGameStore - quick session mode state management.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import '@/lib/p2p/localBattleHost';
@@ -269,7 +267,6 @@ describe('Quick Game force admission', () => {
       expect(useQuickGameStore.getState().error).toBeNull();
     });
 
-    // @spec openspec/specs/quick-session/spec.md (Requirement: Shared
     // Infrastructure — combat uses the same resolution with consistent results)
     // Generated enemies cannot be edited in Quick Game setup, so the opponent
     // advice points at generating the scenario again instead.

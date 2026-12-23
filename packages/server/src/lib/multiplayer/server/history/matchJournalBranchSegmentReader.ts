@@ -26,8 +26,6 @@
  * and the rebuild fold all consume the game event itself, so
  * `payload.matchEvent` is what each projectable event carries. A stored
  * event without a game event there is refused as `branch-integrity`.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type {

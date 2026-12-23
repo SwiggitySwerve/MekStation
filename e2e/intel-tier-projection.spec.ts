@@ -26,7 +26,6 @@
  * would otherwise ship silently — mirroring the 6-month indirect-fire
  * helper orphan precedent.
  *
- * @spec openspec/changes/add-tactical-unit-inspector-drawers/specs/tactical-map-interface/spec.md
  * @tags @smoke @intel @wave-8
  */
 

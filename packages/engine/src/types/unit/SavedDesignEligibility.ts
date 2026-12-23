@@ -5,9 +5,6 @@
  * The verdicts are computed on the server by the real combat parser and the
  * real Solo enrollment check; this module only describes the answer. It
  * carries no construction data.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { z } from 'zod';
 

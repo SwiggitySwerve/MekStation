@@ -5,8 +5,6 @@
  * Domain-specific screens may keep richer local preview types. This contract
  * is the common projection layer for preview-before-commit, logging, ledger
  * references, authority, and redaction.
- *
- * @spec openspec/changes/add-playable-command-screens/specs/playable-command-screens/spec.md
  */
 
 export type CommandScreenDomain =

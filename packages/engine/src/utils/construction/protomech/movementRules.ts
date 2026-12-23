@@ -13,8 +13,6 @@
  * stand in for these have no pinned counterpart and are not applied here.
  *
  * Pure: no React, store or UI imports. The messages are Java's, without the line end.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { computeRunMP } from './movementCaps';

@@ -1,11 +1,5 @@
 # Solo campaign battle
 
-@spec openspec/specs/campaign-combat-loop/spec.md
-@spec openspec/specs/campaign-unit-combat-state/spec.md
-@spec openspec/specs/encounter-system/spec.md
-@spec openspec/specs/game-engine-orchestration/spec.md
-@spec openspec/specs/game-session-management/spec.md
-
 ## Review and launch
 
 The [operations desk](soloOperations.ts) reads the authenticated campaign, open operation and history in one SQLite snapshot. The [offer reader](soloOffers.ts) generates terms for the current campaign date and mission count. [Preparing a review](soloOperationReview.ts) accepts a current offer, records a pending mission, stages an encounter with two forces and records the review together. A campaign can hold one open operation until withdrawal or settlement. Each side fields the same number of units. The [formation and map check](soloDeploymentCapacity.ts) uses the actual placement algorithm.

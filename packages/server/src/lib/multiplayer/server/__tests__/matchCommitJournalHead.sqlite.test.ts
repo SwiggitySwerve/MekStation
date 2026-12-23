@@ -25,8 +25,6 @@
  * head-sourced expectation is what makes such a stream mirrorable
  * again, and therefore what makes its race and its duplicate refusal
  * reachable for the first time.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S5)
  */
 
 import Database from 'better-sqlite3';

@@ -6,8 +6,6 @@
  * `commitPhysicalAttack` cleared the draft and returned that unchanged
  * session, so the panel announced "Declared ..." although nothing was
  * declared. A refusal now returns `null` and keeps the draft editable.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import {
   applyPhysicalAttackCommitResult,

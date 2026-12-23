@@ -1,6 +1,5 @@
 /** Only the page's static data loader imports this module. Keep the full
  * equipment tables and simulation adapters out of the viewer bundle.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   DemoWeapon,

@@ -2,7 +2,6 @@
  * Builds scripted demo frames from authored actions. Every frame is derived
  * from the previous one, so before/after condition, location and timeline stay
  * consistent; an authored action that breaks the script throws at build time.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   GamePhase,

@@ -1,8 +1,6 @@
 /**
  * Quick Game Timeline Component
  * Displays events from the current quick game session.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { Card } from '@/components/ui';

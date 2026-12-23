@@ -2,8 +2,6 @@
  * The one predicate that decides whether a movement rejection could disclose
  * a hidden occupant (fog-of-war spec, Event Redaction Rules). The P2P
  * translator and the live event log both read it.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

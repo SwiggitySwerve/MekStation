@@ -15,7 +15,6 @@
  * items. A page whose rules commit was withheld delivers no item, so this is
  * how an active guest's replica follows a later change or clear; the first
  * page of a rejoin refreshes a replica written before these facts existed.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

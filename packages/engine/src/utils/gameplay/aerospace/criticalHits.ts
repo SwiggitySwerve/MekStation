@@ -12,8 +12,6 @@
  *
  * Fuel hits bleed 5 fuel points + carry an ignition chance (simplified here
  * to a deterministic "5 fuel lost" consequence).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 5)
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/repair-maintenance/spec.md */
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
   IUnitCombatState,

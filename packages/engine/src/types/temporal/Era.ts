@@ -3,8 +3,6 @@
  *
  * Defines all canonical BattleTech eras with their historical year ranges.
  * This is the SINGLE SOURCE OF TRUTH for Era definitions.
- *
- * @spec openspec/specs/era-temporal-system/spec.md
  */
 
 /**

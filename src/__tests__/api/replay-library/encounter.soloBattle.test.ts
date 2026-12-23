@@ -7,9 +7,6 @@
  * `soloEncounterEvidenceError` the service applies on completion. A client
  * log that the server did not commit must be refused before the replay
  * JSONL or the manifest is written.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

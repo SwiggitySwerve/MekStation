@@ -5,8 +5,6 @@
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587: `BLKBattleArmorFile.java:215-227`
  * reads `:Body`, `:LA`, `:RA`, `:TU` in that order; `BLKFile.java:1511-1522`
  * writes the same tokens.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 import { formatBattleArmorEquipmentLine } from '@/services/conversion/BlkExportBattleArmor';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';

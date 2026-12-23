@@ -1,8 +1,6 @@
 /**
  * The owner cookie is path-scoped by the server. The UI only keeps the
  * selected campaign, visible view and outstanding proposal in memory.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type {

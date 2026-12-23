@@ -3,8 +3,6 @@
  *
  * Centralized registry for all BattleTech construction formulas.
  * Each formula references its source in the TechManual.
- *
- * @spec openspec/specs/formula-registry/spec.md
  */
 
 /**

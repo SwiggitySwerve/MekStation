@@ -5,8 +5,6 @@
  * chosen heading. Names and values stay the world compass ones.
  * Standalone network orders use `BareFacingDial`. Live player battles
  * use the same heading on their edge control at every width.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useCallback } from 'react';
 

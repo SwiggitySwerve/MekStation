@@ -5,8 +5,6 @@
  * / `ObjectiveLost` / `ObjectiveProgress` events fully describe the
  * mutable objective state, so replaying the event log reconstructs
  * `state.objectives` exactly.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type {

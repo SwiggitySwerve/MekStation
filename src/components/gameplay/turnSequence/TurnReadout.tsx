@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';

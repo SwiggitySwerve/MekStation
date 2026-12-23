@@ -1,11 +1,6 @@
 /**
  * Game Replay Page
  * Replay completed games with VCR-style controls.
- *
- * @spec openspec/specs/audit-timeline/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/quick-session/spec.md
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import Head from 'next/head';

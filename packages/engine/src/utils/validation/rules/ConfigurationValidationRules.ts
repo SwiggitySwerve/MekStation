@@ -3,8 +3,6 @@
  *
  * Aggregator module that collects all configuration-specific validation rules.
  * Individual rules are now organized in separate files by configuration type.
- *
- * @spec openspec/specs/quad-mech-support/spec.md
  */
 
 import { IValidationRuleDefinition } from '@/types/validation/rules/ValidationRuleInterfaces';

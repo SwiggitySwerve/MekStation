@@ -1,7 +1,5 @@
 /**
  * MP-RECOVERY-UNITS-2: the recovered host uses disk units and captures fresh dice.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';

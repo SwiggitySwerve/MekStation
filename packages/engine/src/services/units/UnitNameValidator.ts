@@ -6,8 +6,6 @@
  *
  * CRITICAL: Canonical units are NEVER overwritable. If a name matches a canonical
  * unit, the save is BLOCKED and the user must choose a different name.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';

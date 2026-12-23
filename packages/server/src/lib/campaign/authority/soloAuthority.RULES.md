@@ -1,10 +1,5 @@
 # Solo campaign authority
 
-@spec openspec/specs/campaign-authority/spec.md
-@spec openspec/specs/coop-campaign-sync/spec.md
-@spec openspec/specs/campaign-combat-loop/spec.md
-@spec openspec/specs/event-store/spec.md
-
 The local service creates a source campaign, a random principal and a separate secret. The caller keeps the secret. SQLite retains its hash, the principal, campaign, host instance and storage mode. A matching display name, local device ID, missing host or former seat cannot establish ownership. Existing campaigns have no adoption path in the operations screen.
 
 The [wizard](soloEnrollment.ts) resolves every chosen design on the server and validates one-to-one pilot assignments before creating vault records. [Workspace enrollment](soloWorkspace.ts) saves the workspace binding with the initial campaign and checks an exact enrollment digest on retry. The [route](../../../pages-modules/api/soloCampaignRoute.ts) sets a path-scoped HttpOnly cookie before creation. Reopening requires that browser credential. A headless binding alone cannot open a workspace.

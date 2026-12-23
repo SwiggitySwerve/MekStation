@@ -11,7 +11,6 @@
  * `in-progress` once its `targetConfiguration` passes
  * `validateConstruction` (see `add-campaign-refit-and-prestige` design D4).
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module types/campaign/Refit
  */
 

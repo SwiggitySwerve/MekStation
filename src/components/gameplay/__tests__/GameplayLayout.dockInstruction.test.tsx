@@ -5,7 +5,6 @@
  * the phase instead of asking them to select a unit that has nothing left to
  * do. The count comes from the queue projection's `unresolvedUnits`, the
  * same list behind the rail's Pending tokens and the End Phase gate.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

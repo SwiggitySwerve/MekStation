@@ -12,9 +12,6 @@
  * Cancellation: calling `cancel()` aborts the underlying batch; the
  * hook exposes `wasCancelled` and the partial `IBatchResult` in
  * `partialResult`, leaving the successful `result` null.
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md
- * @spec openspec/changes/guard-quick-resolve-cancellation/specs/simulation-system/spec.md
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

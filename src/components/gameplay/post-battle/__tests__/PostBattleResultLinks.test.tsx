@@ -3,9 +3,6 @@
  * report both offer "Watch Replay" at the durable replay route, and offer
  * "Quick Game Results" only when the persisted Quick Game's active tactical
  * session is this exact match.
- *
- * @spec openspec/specs/combat-analytics/spec.md
- * @spec openspec/specs/quick-session/spec.md
  */
 
 import '@testing-library/jest-dom';

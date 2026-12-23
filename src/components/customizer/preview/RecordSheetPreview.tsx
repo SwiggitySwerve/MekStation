@@ -1,7 +1,5 @@
 /**
  * Live BattleMech record-sheet canvas.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import React, { useMemo, useRef } from 'react';

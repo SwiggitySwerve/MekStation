@@ -7,8 +7,6 @@
  *
  * Lives under `src/__tests__/pages/` (not `src/pages/__tests__/`) so the
  * Next.js route validator does not treat the spec as a broken route.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {
@@ -756,7 +754,6 @@ describe('Multiplayer lobby page — in-match header', () => {
     window.sessionStorage.clear();
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
   it('keeps the full preview warning and plain header before the match', async () => {
     mockSession = baseSession('lobby');
     render(<LobbyPage />);
@@ -769,7 +766,6 @@ describe('Multiplayer lobby page — in-match header', () => {
     ).toHaveAttribute('href', '/multiplayer');
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
   it('moves hub link, preview notice and room code into the Battle menu once live', async () => {
     mockSession = baseSession('active');
     render(<LobbyPage />);
@@ -898,7 +894,6 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     window.sessionStorage.clear();
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('leaves pregame navigation in place and claims nothing before the match', async () => {
     mockSession = baseSession('lobby');
     renderInLayout();
@@ -909,7 +904,6 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     expect(screen.queryByTestId('lobby-match-surface')).toBeNull();
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('claims the battle viewport and fills it edge to edge once live', async () => {
     mockSession = baseSession('active');
     renderInLayout();
@@ -955,7 +949,6 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     );
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('releases the claim when the live match unmounts', async () => {
     mockSession = baseSession('active');
     const view = renderInLayout();

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';

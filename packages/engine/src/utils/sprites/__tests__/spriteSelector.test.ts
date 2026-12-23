@@ -10,8 +10,6 @@
  *   - Weight collapse: ULTRALIGHT → light, SUPERHEAVY → assault.
  *   - Missing weightClass → medium default.
  *   - `assetUrl` always points under `/sprites/mechs/`.
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
  */
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';

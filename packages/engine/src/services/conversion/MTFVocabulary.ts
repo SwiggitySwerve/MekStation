@@ -10,7 +10,6 @@ import {
 } from './MTFParser.types';
 
 /** MTF adapter vocabulary, not a replacement for the canonical wire schema.
- * @spec openspec/changes/repair-mtf-adapter-vocabulary/specs/serialization-formats/spec.md
  * Sources: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
  * Engine.java:317-346; MtfFile.java:387-466,867-905.
  * Gyro, cockpit, heat sink and rules level names live in

@@ -1,6 +1,5 @@
 /**
  * Tests for Base Event Interfaces
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 // Jest globals are available

@@ -2,7 +2,6 @@
  * The next turn step of a recovery fixture: the initiative winner's order
  * choice, the active unit's pass, or a plain phase advance. A six-phase
  * session only ever takes the plain advance.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';

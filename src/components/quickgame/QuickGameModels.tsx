@@ -1,7 +1,6 @@
 /**
  * Share the skirmish catalog, search and page controls. The clicked design
  * is adapted from its full record before it can enter a Quick Game.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { useMemo, useState } from 'react';
 

@@ -4,8 +4,6 @@
  * Compact always-visible status bar for mobile devices showing key unit stats.
  * Displays Weight, Slots, Heat, and BV with color-coded status indicators.
  * Tapping expands to full-screen equipment list.
- *
- * @spec c:\Users\wroll\.cursor\plans\mobile_loadout_full-screen_redesign_00a59d27.plan.md
  */
 
 import React from 'react';

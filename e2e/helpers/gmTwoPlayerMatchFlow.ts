@@ -128,8 +128,6 @@ export async function markReady(page: Page, slotId: string): Promise<void> {
  * puts `first` (the host unless told otherwise) first, landing both sides
  * on Movement with that seat's activation live. Packs that need a live
  * match with a live socket start here.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 export async function launchOneVersusOne(input: {
   readonly browser: Browser;

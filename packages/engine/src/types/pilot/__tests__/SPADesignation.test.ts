@@ -1,8 +1,6 @@
 /**
  * ISPADesignation — Wave 2b unit tests for the typed discriminated union,
  * zod schema, type guards, and the legacy stub migrator.
- *
- * @spec openspec/changes/add-spa-designation-persistence/tasks.md
  */
 
 import {

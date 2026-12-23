@@ -4,8 +4,6 @@
  * Armor-arc → SI damage chain. Unlike mech damage, aerospace damage never
  * transfers between arcs — excess damage converts to SI damage at 10% efficiency
  * (`floor(excess / 10)`), and SI destruction destroys the whole unit.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';

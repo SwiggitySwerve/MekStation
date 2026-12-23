@@ -16,8 +16,6 @@
  * difference, and each saved fact the format cannot hold, is a caveat. The
  * reader is MekStation's own importer; other programs may read differently.
  * Capital ships stay view-only.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 
 import type { UnitState } from '@/stores/unitState';

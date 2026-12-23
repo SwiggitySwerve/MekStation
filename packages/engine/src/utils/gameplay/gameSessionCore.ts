@@ -1,5 +1,4 @@
-﻿/** @spec openspec/specs/game-session-management/spec.md */
-import { v4 as uuidv4 } from 'uuid';
+﻿import { v4 as uuidv4 } from 'uuid';
 
 import { stampReplayBvTotal } from '@/replay-library/eventMetadata';
 import {

@@ -10,7 +10,6 @@
  * The projection itself is derived by `useUnitInspectorProjection`; this
  * component only selects the appropriate view.
  *
- * @spec openspec/changes/add-tactical-unit-inspector-drawers/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md
  */
 

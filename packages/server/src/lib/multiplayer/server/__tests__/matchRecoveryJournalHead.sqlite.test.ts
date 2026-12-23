@@ -21,9 +21,6 @@
  * Real boundary only: two temp-file SQLite databases opened the way
  * production opens them (match db + campaign capability db), and every
  * recovery row runs after a COLD REOPEN of both.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   IActuatorDamage,
   IIndirectFire,

@@ -31,8 +31,6 @@
  * row, and it sits at revision 0 on the genesis digest. Answering 0 by
  * accident - because a missing row coalesces to zero - is right for the
  * wrong reason, and stops being right the moment the branch is not root.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type Database from 'better-sqlite3';

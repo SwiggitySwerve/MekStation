@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';

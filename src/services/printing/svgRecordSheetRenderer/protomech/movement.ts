@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import type { IProtoMechRecordSheetData } from '@/types/printing';
 
 /**

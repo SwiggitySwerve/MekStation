@@ -5,7 +5,6 @@
  * modules names an engine type, even through the server-side player view.
  * The gameplay-view-model-boundary rule checks only a view's direct imports,
  * so this pins the same intent one hop further.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import fs from 'node:fs';
 import path from 'node:path';

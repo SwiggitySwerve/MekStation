@@ -30,9 +30,6 @@
  * this graph prepares its own P2CB launch view outside SQL and
  * revalidates it inside the same read transaction instead: accepted
  * application receipts, not numeric cursors, decide convergence.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

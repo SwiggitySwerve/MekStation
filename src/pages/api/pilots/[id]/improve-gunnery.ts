@@ -2,8 +2,6 @@
  * Pilots API - Improve Gunnery
  *
  * POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill (enforces XP cost)
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

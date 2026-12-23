@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Single owner for AI ranged target to-hit estimation, shared by
  * `AttackAITargetScoring.scoreTarget` and `AIFireCoordinator.expectedDamage`.
  *

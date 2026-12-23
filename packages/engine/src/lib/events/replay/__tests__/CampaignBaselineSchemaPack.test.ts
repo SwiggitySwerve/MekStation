@@ -14,8 +14,6 @@
  * field and an ill-typed or out-of-range `sourceVersion` are still refused;
  * and the pipeline fingerprint changes for, and only for, histories that
  * hold a payload nesting the roster unit.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

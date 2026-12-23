@@ -5,7 +5,6 @@
  * may invoke whenever the gameplay loop is active. They surface in
  * the dock's overflow group and the token context menu.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 

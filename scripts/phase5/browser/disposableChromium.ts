@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/campaign-persistence/spec.md
  * A disposable headless Chromium profile in a fresh temp directory, serving
  * one synthetic origin from `route.fulfill`. No server runs and no request
  * leaves the process: every other request is aborted and counted, the host

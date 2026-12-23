@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
- */
 import { GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { replayToSequence } from '@/utils/gameplay/gameSessionReplay';

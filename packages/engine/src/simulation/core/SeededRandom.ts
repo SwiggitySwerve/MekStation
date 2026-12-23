@@ -1,7 +1,6 @@
 /**
  * Mulberry32 PRNG implementation for deterministic random number generation
  * @see https://github.com/bryc/code/blob/master/jshash/PRNGs.md#mulberry32
- * @spec openspec/specs/simulation-system/spec.md
  */
 // Mulberry32 adds this constant on every draw. The state keeps the unwrapped
 // sum, so an exact (safe-integer) state names exactly one draw count.

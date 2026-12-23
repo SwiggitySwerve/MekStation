@@ -2,8 +2,6 @@
  * A token is drawn only at the hex the viewer may know it by
  * (`viewerKnownTokenPosition`). A contact with no known hex draws nothing,
  * never its live `position`.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import * as H from './UnitTokenForType.test-helpers';
 

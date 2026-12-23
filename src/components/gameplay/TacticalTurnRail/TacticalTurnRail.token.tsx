@@ -8,8 +8,6 @@
  * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
  *
  * Wave 7.0 Gate 4 invariant: clicks call `onClick` → `setSelectedUnit` only.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

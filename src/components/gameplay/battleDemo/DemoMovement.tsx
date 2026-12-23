@@ -1,6 +1,5 @@
 /** The demo's moving unit. Only DemoMovingUnit reads the
  * per-frame clock, so a move repaints one miniature, not the board.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useMemo } from 'react';
 

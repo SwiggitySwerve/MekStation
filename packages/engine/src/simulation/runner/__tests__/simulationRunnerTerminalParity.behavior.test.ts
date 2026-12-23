@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import {
   GameEventType,
   GameSide,

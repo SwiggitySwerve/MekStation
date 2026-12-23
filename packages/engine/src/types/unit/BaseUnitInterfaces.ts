@@ -261,9 +261,6 @@ export interface IAerospaceUnit extends IBaseUnit {
    *
    * Type imported via `type`-only import avoids a runtime cycle with the
    * aerospace BV calculator, which imports types from this module.
-   *
-   * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
-   *       — Requirement: Aerospace BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IAerospaceBVBreakdown;
 }

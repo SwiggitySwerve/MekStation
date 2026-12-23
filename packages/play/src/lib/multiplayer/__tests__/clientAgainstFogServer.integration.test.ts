@@ -20,8 +20,6 @@
  * `socketFactory`, and the server's `IMatchSocket` is a plain
  * send/close/readyState interface; an in-memory duplex pairing the two
  * is enough to make the real producer drive the real consumer.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (5.3)
  */
 
 import '@/lib/p2p/localBattleHost';

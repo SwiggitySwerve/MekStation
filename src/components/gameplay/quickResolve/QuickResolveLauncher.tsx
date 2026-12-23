@@ -7,8 +7,6 @@
  * supplies a richer result-display surface; this component forwards
  * the aggregated `IBatchResult` up via `onComplete` so the parent can
  * route the user to that surface.
- *
- * @spec openspec/specs/simulation-system/spec.md § 6
  */
 
 import Link from 'next/link';

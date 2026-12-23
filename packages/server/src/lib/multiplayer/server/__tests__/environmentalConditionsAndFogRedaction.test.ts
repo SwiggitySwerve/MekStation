@@ -15,7 +15,6 @@
  * 3. Custom BattleMech `weaponLocationById` enabled in `GameCreated` for
  *    authoritative server arm/leg legality and owner view, with full fog-on
  *    privacy across every viewer surface.
- * @spec openspec/specs/fog-of-war/spec.md
  */
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';

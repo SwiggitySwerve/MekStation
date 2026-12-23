@@ -6,8 +6,6 @@
  * bonus (ProtoMek.java:452-492); only a mounted Partial Wing adds jump (+2 in a
  * standard atmosphere, :470-487). MML 62bf193 MovementView.java:265-268 pins the
  * jump spinner of a glider at 0 and :456-465 shows "+2 (Partial wing)".
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';

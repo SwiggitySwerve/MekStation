@@ -6,8 +6,6 @@
  * skill table with Gunnery and fixed Piloting 5, then round the final value.
  * No generic chassis modifier applies; chassis rules enter through their
  * component owners. Equipment pools and optional bonuses remain separate.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md
  */
 import type { IProtoMechBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';

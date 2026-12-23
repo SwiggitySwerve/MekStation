@@ -49,8 +49,6 @@
  * refuses an event whose `branchId` is not the segment's own, so a read
  * that served the baseline segment while stamping root would only trade
  * `unknown-branch` for `branch-integrity`. The segment's id is echoed.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';

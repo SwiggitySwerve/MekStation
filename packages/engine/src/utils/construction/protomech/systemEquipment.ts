@@ -14,8 +14,6 @@
  * - `PMStructureTab.java:584-624` (`jumpChanged`: trims trailing jump jet mounts or appends active jump jet type)
  * - `PMStructureTab.java:754-784` (`setEnhancement`: adds once without duplicating, or removes on uncheck)
  * - `MovementView.java:216-222` (preserves mounted jump jet type when already present)
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';

@@ -1,5 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import React, { useId } from 'react';
 
 import {

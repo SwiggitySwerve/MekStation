@@ -7,8 +7,6 @@
  * - Replaces incompatible selections
  * - Updates critical slot calculations
  * - Maintains state integrity across stores
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { act } from '@testing-library/react';

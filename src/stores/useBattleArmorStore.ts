@@ -4,8 +4,6 @@ import { createContext, useContext } from 'react';
  *
  * Creates isolated Zustand stores for individual Battle Armor units.
  * Each BA has its own store instance with independent persistence.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1
  */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';

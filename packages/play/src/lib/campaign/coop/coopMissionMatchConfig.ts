@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleVictory';
 

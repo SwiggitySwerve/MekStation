@@ -6,8 +6,6 @@
  * foreign epochs share one stale-epoch shape; visible facts get gapless
  * sequences that survive reconnect and restart; a thrown assignment
  * leaves no reserved gap.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

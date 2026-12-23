@@ -18,9 +18,6 @@
  * rawForceIds)` so this component shares the same predicate as the detail
  * page repair banner. The page passes `rawForceIds` in from the store
  * slot populated by `loadEncounters()`.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State)
  */
 
 import { Badge, Card } from '@/components/ui';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/event-store/spec.md */
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';

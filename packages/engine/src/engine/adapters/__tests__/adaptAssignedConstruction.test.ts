@@ -1,8 +1,6 @@
 /**
  * The synchronous pinned-construction adapter must match the async
  * `adaptUnit` custom path and the catalog data path it replaces.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 

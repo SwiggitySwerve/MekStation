@@ -2,9 +2,6 @@
  * Game Outcome Calculator
  * Shared logic for calculating game outcomes across quick games and campaign games.
  * Extracts and centralizes victory determination logic.
- *
- * @spec openspec/specs/quick-session/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import {

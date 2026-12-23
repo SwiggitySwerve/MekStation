@@ -6,8 +6,6 @@
  * before one `confirmApplied`; a failure sends no receipt, a stale binding
  * reports nothing, and every recovery signal rejoins once from EMPTY.
  * Quiet-window rejoins are bounded per mounted campaign seat (CF-H7).
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D9)
  */
 
 import { useCallback, useRef, useState, type MutableRefObject } from 'react';

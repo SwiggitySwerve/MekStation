@@ -3,8 +3,6 @@
  *
  * Business logic for managing offline message queue.
  * Handles queuing, retry logic, and expiry management.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

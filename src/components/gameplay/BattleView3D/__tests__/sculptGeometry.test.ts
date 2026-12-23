@@ -1,8 +1,6 @@
 /**
  * Orbit sculpt adapter: the fitted Tabletop sculpt drawn in the 3D view
  * through the shared ground pass, batched into a constant set of buffers.
- *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import type { IToken3D } from '../battleView3d.model';

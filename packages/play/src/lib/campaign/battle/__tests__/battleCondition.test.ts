@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';

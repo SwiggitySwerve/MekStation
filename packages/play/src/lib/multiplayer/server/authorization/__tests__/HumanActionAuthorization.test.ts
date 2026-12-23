@@ -10,8 +10,6 @@
  * another match refuse with wrong-session without revealing whether
  * that match exists; a broken store surfaces
  * MembershipSourceUnavailableError rather than an authorization refusal.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/multiplayer-server/spec.md
  */
 
 import type { IGameUnit } from '@/types/gameplay';

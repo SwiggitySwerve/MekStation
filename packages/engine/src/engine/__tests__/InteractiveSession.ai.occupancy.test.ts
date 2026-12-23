@@ -2,11 +2,6 @@
  * V211-01 regression: the interactive AI must plan and validate movement
  * against live unit occupancy, including moves other units already locked
  * this turn, so it never ends movement in an occupied hex.
- *
- * @spec openspec/specs/movement-system/spec.md (committed validation
- *   occupancy/stacking gate shared by projection and engine)
- * @spec openspec/specs/combat-resolution/spec.md (runner-vs-interactive
- *   movement parity cites interactive movement validation paths)
  */
 
 import { describe, expect, it, jest } from '@jest/globals';

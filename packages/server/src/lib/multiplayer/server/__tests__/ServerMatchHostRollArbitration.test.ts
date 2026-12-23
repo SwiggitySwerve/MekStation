@@ -8,8 +8,6 @@
  *     `?seed=N` debug path).
  *   - Rejects intents whose payload smuggles dice fields with an
  *     `INVALID_INTENT` error with fixed, diagnostic-free wording.
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';

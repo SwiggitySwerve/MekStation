@@ -3,8 +3,6 @@
  *
  * Focused hook for equipment-related validation data.
  * Provides critical slot allocation by location for validation.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo } from 'react';

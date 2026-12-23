@@ -3,7 +3,6 @@ import type { IUnitGameState, IVehicleCombatState } from '@/types/gameplay';
 /**
  * First stun starts at two rounds; another stun adds one remaining round.
  * MegaMek 48fcb2f64: megamek/src/megamek/common/units/Tank.java:1065-1071.
- * @spec openspec/changes/correct-repeated-vehicle-crew-stun/specs/game-state-management/spec.md
  */
 export function stunCrew(vehicle: IVehicleCombatState): IVehicleCombatState {
   return {

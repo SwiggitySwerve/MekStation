@@ -1,8 +1,5 @@
 /**
  * Infantry morale-check tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Morale Rule
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

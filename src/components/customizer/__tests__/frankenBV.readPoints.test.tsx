@@ -11,9 +11,6 @@
  * Java (pinned MegaMek 48fcb2f64, MekBVCalculator.java:80-123; Mek.java:1062-1087 owns donor-tonnage
  * internals): Sneede 1248, Sneede II 2165, Temax Cat Ninjabolt 1490, Schwerer Gustav 1643;
  * Atlas AS7-D 1897 as the ordinary control.
- *
- * @spec openspec/specs/battle-value-system/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { act, render, renderHook } from '@testing-library/react';
 import fs from 'node:fs';

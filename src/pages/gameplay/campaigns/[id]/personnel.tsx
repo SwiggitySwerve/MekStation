@@ -13,8 +13,6 @@ import React, { useState } from 'react';
  * `usePilotById` inside the side panel. The XP-spend mechanic flows through
  * the existing `usePilotStore` actions, which already POST to the correct
  * routes.
- *
- * @spec openspec/changes/add-pilot-xp-spend-from-campaign/specs/campaign-ui/spec.md
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

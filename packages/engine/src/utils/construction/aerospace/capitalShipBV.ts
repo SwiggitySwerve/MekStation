@@ -17,7 +17,6 @@ export interface ICapitalShipBVUnit
 }
 export type ICapitalShipDefensiveBVBreakdown = IDropShipDefensiveBVBreakdown;
 
-/** @spec establish-all-unit-data-parity: Capital ship defensive BV dispatch */
 export function calculateCapitalShipDefensiveBV(
   unit: ICapitalShipBVUnit,
 ): ICapitalShipDefensiveBVBreakdown {

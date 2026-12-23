@@ -4,8 +4,6 @@
  * Returns available filter options for the equipment browser.
  *
  * GET /api/equipment/filters - Get all available filter values
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

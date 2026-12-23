@@ -12,7 +12,6 @@
  * should have exactly one `primary: true` owner. ShellSlot defaults to
  * `primary={true}`; pass `primary={false}` for secondary peek surfaces.
  *
- * @spec openspec/changes/add-tactical-command-shell/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-command-shell/tasks.md §2.2
  */
 

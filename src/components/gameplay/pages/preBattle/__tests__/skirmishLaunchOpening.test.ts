@@ -3,8 +3,6 @@
  * the seed SeededRandom actually uses, the launched grid's terrain, the
  * encounter's configured scenario flags and victory conditions, and the
  * standalone defaults.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { NextRouter } from 'next/router';
 

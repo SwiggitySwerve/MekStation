@@ -19,8 +19,6 @@
  *    let one through.
  *  - The projection is POST-WIRE. A pre-serialization capture needs a
  *    seam in `src/lib/multiplayer/server/projection/`, not owned here.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-78)
  */
 
 import { expect, test, type Page } from '@playwright/test';

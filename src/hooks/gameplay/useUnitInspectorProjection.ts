@@ -5,8 +5,6 @@
  *
  * Redaction is data-level, not CSS. When the projection is 'redacted',
  * the shape contains no exact values, not even the unit name.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {

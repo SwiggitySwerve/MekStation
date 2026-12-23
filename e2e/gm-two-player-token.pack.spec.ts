@@ -14,8 +14,6 @@
  * `socketCredentialProtocol`; URL observation is deliberately across the
  * complete scenario, not only the retry.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-16, E2E-17)
- *
  * @tags @token-pack @E2E-16 @E2E-17
  */
 

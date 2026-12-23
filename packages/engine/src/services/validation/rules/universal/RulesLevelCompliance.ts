@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-012: Rules Level Compliance
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

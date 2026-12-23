@@ -13,8 +13,6 @@
  * The scope filter therefore forces a separate path. The cursor-first
  * control flow is the same: validateCursor before any projection or
  * assignSequences; a stale cursor returns the typed baseline only.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {

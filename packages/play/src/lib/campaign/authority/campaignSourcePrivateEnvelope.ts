@@ -35,9 +35,6 @@
  * journal rows (export, backup, replay to another host, support bundle) carries
  * this private field and needs the same decision. To show guests a contract
  * detail, add a new scoped event; do not filter this one.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import { sha256 } from 'js-sha256';

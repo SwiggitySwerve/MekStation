@@ -15,8 +15,6 @@
  * Forwarded headers confer no authority. A request with no Origin and no
  * fetch metadata (curl, Node, Playwright `request`, Electron main) is
  * admitted by design: the guard stops browser-mediated attacks only.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IncomingHttpHeaders } from 'node:http';

@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Recorded ranged house rules reach the live AI only through
  * `withAttackSight`, which copies `currentState.rangedRules` onto the shooter
  * projected by `toAIUnitState`. Every production weapon-attack entry point

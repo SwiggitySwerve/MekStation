@@ -2,8 +2,6 @@
  * Coarse-pointer touch-target assertion for the movement dock. Unprefixed
  * sizing is what coarse (and unknown) pointers get, so it must reach 44px;
  * the dense desktop sizing may only appear behind a `pointer-fine:` variant.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 const TOUCH_HEIGHT = /^(min-h-11|h-11|size-11)$/;

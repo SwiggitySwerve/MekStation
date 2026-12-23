@@ -1,8 +1,6 @@
 /**
  * Cluster Hit Table
  * Standard BattleTech cluster hit table (TotalWarfare/MegaMek canonical).
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 /**

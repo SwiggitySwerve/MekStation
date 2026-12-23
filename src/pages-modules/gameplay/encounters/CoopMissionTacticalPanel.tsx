@@ -7,9 +7,6 @@
  * stream through the existing `useMultiplayerSession` and
  * `NetworkedGameSurface`, and never starts a local battle. Anything it
  * cannot verify ends in a refusal that names the way back in.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import Link from 'next/link';
 import { useMemo, type ReactElement } from 'react';

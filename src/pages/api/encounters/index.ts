@@ -3,8 +3,6 @@
  *
  * GET /api/encounters - List all encounters
  * POST /api/encounters - Create a new encounter
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

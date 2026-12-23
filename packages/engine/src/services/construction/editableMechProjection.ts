@@ -368,7 +368,6 @@ export function matchSourceMounts<
   return matches;
 }
 
-/** @spec openspec/specs/battle-value-system/spec.md */
 export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   const context = mech.bvContext;
   const source = context?.source;

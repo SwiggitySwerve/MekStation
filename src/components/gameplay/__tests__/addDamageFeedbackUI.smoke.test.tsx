@@ -7,8 +7,6 @@
  *   it after the 400ms window
  * - Damage entry formatters produce human-readable strings with
  *   leading glyphs (✓ hit, ⚠ critical, ✕ destroyed) per spec § 9.5
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { act, render, screen } from '@testing-library/react';

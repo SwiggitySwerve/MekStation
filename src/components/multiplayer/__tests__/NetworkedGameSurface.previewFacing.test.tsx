@@ -3,9 +3,6 @@
  * route total announces that facing alongside the cost. A refused
  * destination or no draft at all shows neither.
  * Rendered through the real hosted surface, overlay and traces.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

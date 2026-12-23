@@ -5,7 +5,6 @@
  * Each rule group is delegated to its specialist module; this file
  * aggregates results into a unified ConstructionResult shape.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Construction Validation Rule Set
  */
 

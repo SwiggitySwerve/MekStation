@@ -40,8 +40,6 @@
  * production opens them (match db + campaign capability db), because
  * the capability-db-closed state these rows turn on does not exist in
  * a fake.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

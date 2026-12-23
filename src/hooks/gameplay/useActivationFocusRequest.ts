@@ -12,9 +12,6 @@
  *   the live activeUnit. The shell's `inspectedUnit` carries the cursor
  *   unit in replay, so we read that when shellMode === 'replay'.
  * - Returns `null` when there is no active unit or no position data.
- *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/game-session-management/spec.md
- *   "Activation Focus Requests" ADDED requirement
  */
 
 import { useRef } from 'react';

@@ -6,8 +6,7 @@
  * against a restored copy. Each negative verifier case changes one copied
  * row or schema object.
  *
- * @spec docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
- * @spec openspec/specs/campaign-authority/spec.md
+ * @see docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';

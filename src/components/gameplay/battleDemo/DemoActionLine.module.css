@@ -1,4 +1,3 @@
-/* @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 /* One track for the action, shared by every row irrespective of label length.
    Only the step number and the short trailing detail sit outside this trio. */
 .row,

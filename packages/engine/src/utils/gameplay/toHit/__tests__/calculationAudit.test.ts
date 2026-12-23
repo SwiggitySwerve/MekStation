@@ -367,7 +367,6 @@ function assertStageContract(
 }
 
 describe('ranged attack calculation audit', () => {
-  /** @spec openspec/specs/replay-library/spec.md */
   it('continues the verified d5b4184e8 uncovered shot without rewriting the historical opening', () => {
     const placements = [
       {
@@ -466,7 +465,6 @@ describe('ranged attack calculation audit', () => {
     expect(JSON.stringify(events)).toBe(bytes);
   });
 
-  // @spec openspec/specs/to-hit-resolution/spec.md
   it.each<[0 | 1, 'replace' | 'stack', number, boolean]>([
     [1, 'replace', 8, false],
     [0, 'stack', 7, true],

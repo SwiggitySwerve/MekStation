@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * The panel forecast must keep hydrated crew modifiers when it adds
  * environmental ones. MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:425-441
  * prices aerospace pilot hits and vehicle commander hits independently of the

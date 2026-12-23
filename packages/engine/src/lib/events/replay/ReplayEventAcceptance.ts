@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';

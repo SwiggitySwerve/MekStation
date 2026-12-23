@@ -56,8 +56,6 @@
  *    the causal dependency task 5.3's acceptance requires
  *    ("removing the post-load action makes the repair-bay assertion
  *    fail") is therefore real, not simulated.
- *
- * @spec openspec/specs/scenario-packs/spec.md
  */
 
 import { execSync } from 'node:child_process';

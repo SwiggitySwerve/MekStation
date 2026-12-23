@@ -4,8 +4,6 @@ import type { StoreEquipmentActions } from '@/stores/equipmentStoreActions';
  *
  * Defines the complete state for a single vehicle (combat vehicle, VTOL, or support vehicle).
  * Parallels the UnitState interface for BattleMechs but with vehicle-specific properties.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.1
  */
 import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';

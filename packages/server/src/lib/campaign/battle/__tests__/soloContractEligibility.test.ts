@@ -1,4 +1,3 @@
-/** @spec openspec/specs/mission-contracts/spec.md */
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 
 import { previewSoloEncounter, launchSoloEncounter } from '../soloEncounter';

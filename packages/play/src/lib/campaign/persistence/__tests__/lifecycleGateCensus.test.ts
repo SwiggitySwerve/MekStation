@@ -5,8 +5,6 @@
  *    header (one helper, counted per site) or is on the allow-list of calls that
  *    neither send nor receive a campaign body, each with its reason.
  *  - Every route that serves or accepts a campaign body imports the gate.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import * as fs from 'fs';
 import * as path from 'path';

@@ -1,7 +1,6 @@
 /**
  * Clear Turret Jam and Stealth Armor beside the unit in a server battle, whose
  * dock leaves out the other commands. Each shows only while the unit may do it.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

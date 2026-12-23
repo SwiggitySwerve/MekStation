@@ -7,8 +7,6 @@
  * signaling servers. The core sync logic is tested via unit tests in:
  * - src/lib/p2p/__tests__/useSyncedVaultStore.test.ts
  * - packages/play/src/lib/p2p/__tests__/roomCodes.test.ts
- *
- * @spec openspec/changes/add-p2p-vault-sync/tasks.md - Tasks 6.4, 6.5
  */
 
 import { test, expect, type Page } from '@playwright/test';

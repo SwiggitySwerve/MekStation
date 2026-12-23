@@ -8,9 +8,6 @@
  * default database, adds a route, or reads player data. The caller supplies
  * the owner credential in memory or on stdin. It is never logged, returned,
  * written to a file or passed on a command line.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type Database from 'better-sqlite3';
 

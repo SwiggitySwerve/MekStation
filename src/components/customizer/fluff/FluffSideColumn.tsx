@@ -10,8 +10,6 @@
  * the other cards scroll normally. If even the Sections card alone would cover
  * half the scroll area, nothing is sticky, so no card is ever hidden behind
  * another one.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';

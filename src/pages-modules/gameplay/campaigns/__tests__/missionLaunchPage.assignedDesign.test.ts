@@ -3,8 +3,6 @@
  * at launch (task 1.2.2): the server revalidates it against the stored
  * campaign, a refusal stops before any launch request or write, and a
  * verified copy reaches materialization.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';

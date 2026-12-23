@@ -19,9 +19,6 @@
  *   - All inbound messages are zod-validated; `BAD_ENVELOPE` traffic is
  *     dropped silently with a console warn (not surfaced to the
  *     consumer to avoid drowning the UI in malformed-frame noise).
- *
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';

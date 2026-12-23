@@ -2,8 +2,6 @@
  * Unit Index and Query Types
  *
  * Domain types for unit search, browsing, and filtering.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import { Era } from '@/types/enums/Era';

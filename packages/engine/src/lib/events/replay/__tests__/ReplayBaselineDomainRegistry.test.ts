@@ -10,8 +10,6 @@
  * fail typed - full iteration, no representative sampling; and the
  * runtime completeness guard rejects missing, extra, and duplicated
  * registrations with full evidence lists.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { VALID_REPLAY_BASELINE_EVENT_PAYLOADS } from '../__fixtures__/ReplayBaselineDomainRegistry.fixture';

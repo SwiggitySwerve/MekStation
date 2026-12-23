@@ -1,8 +1,6 @@
 /**
  * Pilot Types Barrel Export
  * Central export point for all pilot-related types.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 export * from './PilotInterfaces';

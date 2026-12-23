@@ -3,8 +3,6 @@
  *
  * Dialog for creating shareable links with configurable permissions,
  * expiration, and usage limits.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback } from 'react';

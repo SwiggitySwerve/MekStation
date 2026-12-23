@@ -1,5 +1,4 @@
 /** Keep focus and scrolling in one compact battle tool at a time.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useLayoutEffect, useRef } from 'react';
 

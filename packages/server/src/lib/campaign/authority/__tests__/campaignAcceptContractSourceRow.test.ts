@@ -38,9 +38,6 @@
  * Real SQLite on a temp file, with a cold reopen, because the property under
  * test is transactional and durable: an in-memory journal has no transaction
  * for the row write to share and no file for the reopen to prove.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12, D13)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import Database from 'better-sqlite3';

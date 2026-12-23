@@ -14,8 +14,6 @@
  * approaches expiry. `issuePlayerToken` accepts an optional cache; the
  * cache returns the stored token unless we're within `refreshWindowMs`
  * of expiry, in which case it mints a fresh one.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import type {

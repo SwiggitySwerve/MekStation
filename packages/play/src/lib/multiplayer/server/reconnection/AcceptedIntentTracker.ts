@@ -23,8 +23,6 @@
  * `ServerMatchHostEvents.stampIntentIdOnNewEvents`). This closes the
  * replay window across a restart so a previously-accepted intent cannot
  * be re-sent after recovery.
- *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

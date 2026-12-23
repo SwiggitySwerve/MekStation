@@ -1,8 +1,5 @@
 /**
  * Networked 1v1 lobby contracts.
- *
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/multiplayer-sync/spec.md
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/game-session-management/spec.md
  */
 
 import { z } from 'zod';

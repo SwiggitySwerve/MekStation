@@ -7,7 +7,6 @@ import {
   abbreviateEquipmentName,
 } from '@/utils/equipmentNameAbbreviations';
 
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 describe('battle log weapon shorthand', () => {
   it.each([
     ['Small Laser', 'SL'],

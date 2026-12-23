@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { hashState } from '@/utils/events/hashUtils';

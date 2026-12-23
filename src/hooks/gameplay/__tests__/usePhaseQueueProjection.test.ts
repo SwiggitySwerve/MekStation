@@ -93,7 +93,6 @@ describe('usePhaseQueueProjection', () => {
     });
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   it('only puts eligible survivors in the post-shooting melee queue', () => {
     const base = buildSession({
       phase: GamePhase.PhysicalAttack,
@@ -134,7 +133,6 @@ describe('usePhaseQueueProjection', () => {
     expect(result.current.initiativeOrder).toEqual(['o1']);
     expect(result.current.activeUnitId).toBe('o1');
   });
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('retains the roster without asking for any remaining orders after a battle ends', () => {
     const base = buildSession({
       phase: GamePhase.Movement,

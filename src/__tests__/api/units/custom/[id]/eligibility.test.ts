@@ -1,7 +1,5 @@
 /**
  * GET /api/units/custom/[id]/eligibility
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

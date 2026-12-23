@@ -5,8 +5,6 @@
  * The GM ledger page builds the intent from an approval and sends it on the
  * host's active campaign-sync transport; the host commits it as one
  * FundsChanged, which every viewer folds like any other.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md (Co-op player-safe GM result projection)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

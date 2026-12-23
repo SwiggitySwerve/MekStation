@@ -1,7 +1,5 @@
 /**
  * Shared helpers for Universal Validation Rules
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { RulesLevel } from '@/types/enums';

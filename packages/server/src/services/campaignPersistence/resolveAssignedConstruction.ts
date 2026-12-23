@@ -5,8 +5,6 @@
  * revision. The returned JSON always comes from the server's own catalog or
  * library rows, never from a client payload. A missing, mismatched or
  * unreadable source returns null; no other revision or design substitutes.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type Database from 'better-sqlite3';

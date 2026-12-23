@@ -3,8 +3,6 @@
  * review and the victory screen's unit table: destroyed first, then an
  * exit (ejected before retreated), then shutdown. Pure wording; callers
  * decide what to show for a unit with no recorded state.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IUnitGameState } from '@/types/gameplay';
 

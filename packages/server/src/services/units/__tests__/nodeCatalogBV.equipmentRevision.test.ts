@@ -2,9 +2,6 @@
  * Focused tests for NodeCatalogBVEnricher equipment dependency revision
  * invalidation, async in-flight family invalidation, explicit report isolation,
  * and cold asset safety on small disposable service catalogs.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'node:fs';

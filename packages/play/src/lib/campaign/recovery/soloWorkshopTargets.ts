@@ -1,8 +1,6 @@
 /**
  * Compare outstanding tickets with the work the repair owner would issue
  * for this unit today. Several battles can have contributed to one deficit.
- * @spec openspec/specs/repair-maintenance/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type {
   IRepairTicket,

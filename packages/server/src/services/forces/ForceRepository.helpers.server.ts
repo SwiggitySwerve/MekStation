@@ -1,4 +1,3 @@
-/** @spec openspec/specs/force-management/spec.md */
 import {
   type ICampaignUnitConstruction,
   readCampaignUnitConstruction,

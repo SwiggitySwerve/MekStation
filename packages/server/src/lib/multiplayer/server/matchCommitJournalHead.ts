@@ -34,8 +34,6 @@
  * journal head is the authority for this stream; `off` (the production
  * const) and `shadow` keep the store-derived answer, byte for byte.
  * Nothing here flips a cutover.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S5)
  */
 
 import type Database from 'better-sqlite3';

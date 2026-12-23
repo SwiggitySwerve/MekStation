@@ -4,7 +4,6 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 
 import { calculateDropShipFinalBV } from '../dropShipComplete';
 
-/** @spec establish-all-unit-data-parity: DropShip defensive BV dispatch */
 describe('DropShip final stage and complete scope (MegaMek 48fcb2f64)', () => {
   const unit = {
     unitType: UnitType.DROPSHIP,

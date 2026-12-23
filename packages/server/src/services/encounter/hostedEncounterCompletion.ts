@@ -2,9 +2,6 @@
  * Completion half of the hosted encounter link. The match host graph imports
  * this module from `matchCompletion.ts`, so it must stay free of the
  * solo-battle and battle-opening modules `HostedEncounterLink.ts` uses.
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md (section 4)
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

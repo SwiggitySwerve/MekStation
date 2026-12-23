@@ -1,7 +1,5 @@
 /**
  * Anti-mech leg attack tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §9 (Anti-Mech Leg / Swarm)
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

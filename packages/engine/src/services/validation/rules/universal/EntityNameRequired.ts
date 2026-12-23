@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-002: Entity Name Required
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

@@ -5,8 +5,6 @@
  * chamfered top-left / bottom-right corner motif taken from the hex badge.
  * "MEK" uses the badge cyan and "STATION" follows the theme text colour, so
  * the mark reads on every dark theme without a framing block.
- *
- * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  */
 import React from 'react';
 

@@ -4,8 +4,6 @@
  * Asserts the MapConfigEditor surfaces radius + terrain controls,
  * exposes the canonical 4 radius options + all TerrainPreset values,
  * and emits change events with partial-config diffs.
- *
- * @spec openspec/changes/add-skirmish-setup-ui/tasks.md § 4-5
  */
 
 import {

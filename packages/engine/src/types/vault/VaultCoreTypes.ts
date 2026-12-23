@@ -3,8 +3,6 @@
  *
  * Foundational type definitions for the vault system including identity,
  * key pairs, storage, and content type aliases.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 // =============================================================================

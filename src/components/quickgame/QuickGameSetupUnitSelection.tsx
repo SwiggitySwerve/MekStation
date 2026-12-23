@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { useEffect, useRef, useState } from 'react';
 
 import type { IQuickGameUnitRequest } from '@/types/quickgame';

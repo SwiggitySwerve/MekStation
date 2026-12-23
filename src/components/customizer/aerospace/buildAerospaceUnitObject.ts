@@ -6,9 +6,6 @@
  * `RecordSheetService.extractData`. The `unitType` hint resolves via
  * `dispatchTargetFromUnit` to the `'aerospace'` dispatch kind for both
  * Aerospace Fighters and Conventional Fighters.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import type { IAerospaceRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';

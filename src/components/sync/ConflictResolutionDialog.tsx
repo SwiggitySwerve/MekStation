@@ -2,8 +2,6 @@
  * ConflictResolutionDialog Component
  * Modal dialog for resolving sync conflicts when CRDT auto-merge fails.
  * Shows local vs remote versions and allows user to choose resolution.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React, { useState } from 'react';
 

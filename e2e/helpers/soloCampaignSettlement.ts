@@ -1,8 +1,6 @@
 /**
  * Verify the commit itself and both sides of a lost reply. Scoped to the
  * disposable run that contains the campaign selected in the browser.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';

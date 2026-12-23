@@ -6,7 +6,6 @@
  * mixed-BV scenarios, and enforces a per-chassis duplicate cap to
  * prevent homogeneous forces.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md
  * @design D5 — greedy fill, inverse-BV weights, chassis cap, no retry loop
  */
 

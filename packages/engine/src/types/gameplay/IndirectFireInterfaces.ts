@@ -7,10 +7,6 @@
  *
  * Extracted from CombatInterfaces.ts (PR-types-split — G9) to pre-empt the
  * 1000+ LOC threshold before Wave 9 aero-combat additions land.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/weapon-system/spec.md
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/combat-resolution/spec.md
  */
 
 import type { IHexCoordinate } from './HexGridInterfaces';
@@ -33,8 +29,6 @@ export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
  * Fire mode toggle for per-weapon combat state.
  * Indirect-eligible weapons (LRM family, MML-LRM mode, Mek Mortar) may be
  * toggled to 'Indirect'; all others SHALL remain 'Direct'.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/weapon-system/spec.md
  */
 export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat';
 
@@ -44,8 +38,6 @@ export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat';
  * Consumed by the to-hit pipeline before each attack roll resolves.
  * When `permitted` is false, the attack MUST be rejected; the `reason`
  * string is surfaced to the UI / event log.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md
  */
 export interface IIndirectFireResolution {
   /** Whether indirect fire is permitted for this attack. */
@@ -103,8 +95,6 @@ export interface IIndirectFireResolution {
  * Shared payload fields carried by every indirect-fire event.
  * All four event types embed these fields for consistent event-log
  * queries and columnar formatting.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/combat-resolution/spec.md
  */
 export interface IIndirectFireEventBase {
   /** The unit that declared the attack. */
@@ -133,8 +123,6 @@ export interface IIndirectFireEventBase {
 /**
  * Emitted when a friendly LOS spotter is successfully elected for an
  * indirect-fire attack (basis='los').
- *
- * @spec Requirement: Indirect-Fire Event Coverage — scenario "LOS spotter selected"
  */
 export interface IIndirectFireSpotterSelectedPayload extends IIndirectFireEventBase {
   /** Always 'los' for this event type. */
@@ -146,8 +134,6 @@ export interface IIndirectFireSpotterSelectedPayload extends IIndirectFireEventB
 /**
  * Emitted when the elected spotter is destroyed between to-hit time and
  * damage resolution, forcing an auto-miss.
- *
- * @spec Requirement: Indirect-Fire Event Coverage — scenario "Spotter destroyed mid-attack"
  */
 export interface IIndirectFireSpotterLostPayload extends IIndirectFireEventBase {
   /** Human-readable destruction reason. */
@@ -158,8 +144,6 @@ export interface IIndirectFireSpotterLostPayload extends IIndirectFireEventBase 
  * Emitted in addition to IndirectFireSpotterSelected when the spotter's
  * pilot has the FORWARD_OBSERVER SPA and the +1 spotter-walked penalty
  * is cancelled.
- *
- * @spec Requirement: Indirect-Fire Event Coverage — scenario "Forward Observer SPA active"
  */
 export interface IIndirectFireForwardObserverPayload extends IIndirectFireEventBase {
   /** Number of penalty points cancelled by the FO ability (always 1). */
@@ -169,8 +153,6 @@ export interface IIndirectFireForwardObserverPayload extends IIndirectFireEventB
 /**
  * Emitted when indirect fire is permitted via NARC or iNarc beacon
  * (no LOS spotter required; basis='narc'|'inarc').
- *
- * @spec Requirement: Indirect-Fire Event Coverage — scenario "NARC override"
  */
 export interface IIndirectFireNarcOverridePayload extends IIndirectFireEventBase {
   /** 'narc' or 'inarc' for this event type. */

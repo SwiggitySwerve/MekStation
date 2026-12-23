@@ -3,8 +3,6 @@
  *
  * Tests for vault folder persistence including folder CRUD operations
  * and folder-item assignments.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import {

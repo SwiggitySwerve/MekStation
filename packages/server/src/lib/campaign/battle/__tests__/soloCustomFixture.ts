@@ -1,9 +1,6 @@
 /**
  * A saved custom BattleMech in the production library, enrolled through the
  * wizard's server enrollment with only the campaign date and seed pinned.
- * @spec openspec/specs/unit-entity-model/spec.md
- * @spec openspec/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 

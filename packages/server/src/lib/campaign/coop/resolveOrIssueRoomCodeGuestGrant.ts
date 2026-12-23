@@ -10,8 +10,6 @@
  *
  * Lives in coop/ rather than grants/ so grants does not import delivery
  * (delivery already depends on grants).
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/tasks.md (3.5)
  */
 
 import type {

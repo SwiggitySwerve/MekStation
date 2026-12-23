@@ -5,9 +5,6 @@
  * leg/swarm attacks, vibro-claw, stealth/mimetic modifiers) behind one
  * import path. The damage-dispatch integration lives in `damageDispatch.ts`
  * one directory up and imports directly from these submodules.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/battle-armor-unit-system/spec.md
  */
 
 export * from './state';

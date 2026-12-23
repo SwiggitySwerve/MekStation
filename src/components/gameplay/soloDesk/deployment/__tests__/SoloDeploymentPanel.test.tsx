@@ -2,7 +2,6 @@
  * The deployment panel proposes, reviews and hands over solo operations; the
  * server owns every decision, so these tests check only what is shown and
  * what the panel asks the caller to send.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

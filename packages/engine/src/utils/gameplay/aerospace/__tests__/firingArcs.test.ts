@@ -1,7 +1,5 @@
 /**
  * Aerospace firing-arc classification tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 9)
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

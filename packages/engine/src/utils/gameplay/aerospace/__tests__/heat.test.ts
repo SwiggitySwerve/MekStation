@@ -1,7 +1,5 @@
 /**
  * Aerospace heat tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 10)
  */
 
 import {

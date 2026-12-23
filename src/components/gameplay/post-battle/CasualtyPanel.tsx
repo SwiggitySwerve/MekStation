@@ -11,7 +11,6 @@
  * outcome; exits are read through `readDeltaExitReason`, which consults
  * the report log only for outcomes stored before `exitReason` existed.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 3 (Casualty Panel)
  * @module components/gameplay/post-battle/CasualtyPanel
  */
 

@@ -1,6 +1,5 @@
 /** Aerospace combat admission and construction projection.
  * Reuses schema admission, SI/thrust/BV owners and the shared mounted-weapon adapter.
- * @spec establish-all-unit-data-parity: Aerospace definition to editor state
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAerospaceArcArmor } from '@/utils/gameplay/aerospace/state';

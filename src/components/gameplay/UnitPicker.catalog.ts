@@ -1,5 +1,4 @@
 /** Stock picker identity, tonnage, search and pagination.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IUnitIndexEntry } from '@/services/common/types';
 
@@ -62,7 +61,6 @@ export interface ICatalogFilterResult {
   readonly page: number;
 }
 
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 export function bodyForRow(
   entry: IUnitIndexEntry,
 ): ReturnType<typeof modelBody> {

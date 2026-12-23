@@ -226,7 +226,6 @@ describe('calculateOffensiveSpeedFactor (BV-2.0 formula)', () => {
   });
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('legacy validation TMM compatibility', () => {
   it.each([
     [-Infinity, 0, 1.0],
@@ -287,7 +286,6 @@ describe('legacy validation TMM compatibility', () => {
   );
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('defensive movement brackets and inverse lookup', () => {
   it.each([
     [-Infinity, 0, 0],

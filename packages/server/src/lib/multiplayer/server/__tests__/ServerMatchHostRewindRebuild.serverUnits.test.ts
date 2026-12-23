@@ -1,8 +1,6 @@
 /**
  * MP-RECOVERY-UNITS-2: a real activated journal branch rebuilds without HTTP.
  * MP-REWIND-DICE-1: live rolls use capture; recovery and replay consume no dice.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';

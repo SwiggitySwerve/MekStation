@@ -1,6 +1,5 @@
 /**
  * Assignment ownership is independent of force summaries and client routes.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

@@ -26,10 +26,6 @@
  *   --output <path>      Output path for the JSON report
  *                        (default: validation-output/aerospace-bv-validation-report.json)
  *   --help               Show this help message
- *
- * @spec openspec/changes/add-aerospace-battle-value/tasks.md §9 BV Parity Harness
- * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
- *       — Requirement: Aerospace BV Parity Harness
  */
 
 import * as fs from 'fs';

@@ -6,8 +6,6 @@
  * or that was crippled. Surfaces the engine's `ForcedWithdrawalTriggered`
  * events so the player understands a unit they did not declare is now
  * heading off the map.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.2
  */
 
 import React from 'react';

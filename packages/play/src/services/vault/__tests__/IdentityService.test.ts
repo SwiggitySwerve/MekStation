@@ -3,8 +3,6 @@
  *
  * Tests for cryptographic identity management including keypair generation,
  * friend codes, encryption, and signing.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import {

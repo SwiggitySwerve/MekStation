@@ -4,10 +4,6 @@
  * persisted match (`GET /api/matches/:id`, the same source the reload-safe
  * `/gameplay/matches/<id>` route reads) instead of dead-ending on
  * "No active session".
- *
- * @spec openspec/specs/game-session-management/spec.md "Session Publishes
- *   Outcome Ready Event" (completed outcome is POSTed to /api/matches)
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';

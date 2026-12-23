@@ -2,9 +2,6 @@
  * Enrollment facts shared by the creation wizard's local submit and the
  * server-side solo enrollment: pilot naming, vault pilot defaults, the
  * initial roster entry and the wizard's pilot-assignment resolution.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 

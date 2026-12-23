@@ -1,8 +1,6 @@
 /**
  * CausalityZoomControls Component
  * Zoom and pan controls for the causality graph.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

@@ -12,7 +12,6 @@
  *   (`recoverServerInteractiveSession`).
  *
  * Tracking asserts live here too: they are hard failures.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import { createHash } from 'node:crypto';

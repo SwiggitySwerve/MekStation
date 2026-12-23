@@ -1,8 +1,6 @@
 /**
  * One viewer for the interactive map, movement preview and hex selection.
  * Keeps the authoritative session intact when a contact is outside sight.
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
 

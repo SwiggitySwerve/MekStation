@@ -3,8 +3,6 @@
  *
  * Covers tasks.md 2.5 and the spec scenarios "Hiring page lists market
  * candidates" and "Hiring page empty state".
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -16,8 +16,6 @@
  * `CampaignMatchHost`, `CampaignGmArbiter`, `IGuestProposal`, the React
  * components — but no campaign carried the bit that said "I am a co-op
  * campaign". This module adds that bit.
- *
- * @spec openspec/changes/wire-coop-campaign-route/specs/coop-campaign-sync/spec.md
  */
 
 // =============================================================================

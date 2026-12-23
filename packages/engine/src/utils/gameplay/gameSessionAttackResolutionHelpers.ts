@@ -222,7 +222,6 @@ export function hasUnitDestroyedEvent(
 /**
  * Idempotent per unit (L0-05): later hits in the same phase still apply
  * damage, but a unit is destroyed, and credited as a kill, exactly once.
- * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
 export function buildUnitDestroyedEventOnce(
   history: readonly IGameEvent[],

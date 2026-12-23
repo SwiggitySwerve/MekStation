@@ -6,8 +6,6 @@
  *
  * Note: This is a simplified implementation. Full WebRTC with STUN/TURN
  * would be added in a production release.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

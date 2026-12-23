@@ -37,8 +37,6 @@
  * `psr_resolved` has a second arm: `automaticFailure: true` stores the
  * resolved impossibility instead of `targetNumber`. The presence checker
  * recognizes this substitution after strict schema validation.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';

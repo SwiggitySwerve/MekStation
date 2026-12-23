@@ -4,9 +4,6 @@
  * Carries only the creation wizard's own fields. The server owns pilot
  * statistics, funds, authority, the stored envelope, design data and history,
  * so a strict object rejects any of them before enrollment runs.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { z } from 'zod';
 

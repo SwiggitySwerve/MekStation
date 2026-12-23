@@ -5,8 +5,6 @@
  * results, and match reference provenance and calculation settings beforehand.
  * Discrete facts (including counts) must use exact comparisons. This boundary
  * evaluates supplied terms; it cannot prove complete reference/family coverage.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md
  */
 
 export interface IParityTerm {

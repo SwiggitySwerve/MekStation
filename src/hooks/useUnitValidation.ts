@@ -3,8 +3,6 @@
  *
  * Provides real-time validation results for the current unit in the customizer.
  * Connects the UnitValidationOrchestrator to the React UI layer.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo, useEffect, useRef } from 'react';

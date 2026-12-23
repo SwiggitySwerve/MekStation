@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Phase 2 — Attack resolution lifecycle, spotter binding, multi-weapon indirect
  * volley events, and rejected-shot firing heat exclusion (A6a-A6d).
  *

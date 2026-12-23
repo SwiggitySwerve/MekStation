@@ -2,8 +2,6 @@
  * Weight Utilities
  *
  * Utilities for working with component weights per BattleTech rules.
- *
- * @spec openspec/specs/physical-properties-system/spec.md
  */
 
 import { atTonnageBoundary } from './tonnage';

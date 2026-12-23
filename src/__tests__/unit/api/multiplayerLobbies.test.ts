@@ -4,8 +4,6 @@
  * Covers the Joinable-Lobby Endpoint requirement: an authenticated
  * request returns the joinable-lobby projection; an unauthenticated
  * request is rejected `401`.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

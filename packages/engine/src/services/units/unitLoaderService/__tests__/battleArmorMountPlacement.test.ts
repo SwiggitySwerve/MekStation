@@ -10,8 +10,6 @@
  * - `BLKBattleArmorFile.java:278-289`: an AP mount or armored glove takes the
  *   next `:APM` weapon; `:APM` on the mount item itself is not a flag.
  * - `BLKFile.java:1030-1037,1505-1527` writes the same tokens back.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 import fs from 'fs';
 

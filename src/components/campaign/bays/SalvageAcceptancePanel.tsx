@@ -11,7 +11,6 @@
  * `recoveredValue` across `accepted` items, so declining an item drops it
  * from the total with no incremental accumulator that could double-count.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/SalvageAcceptancePanel
  */
 

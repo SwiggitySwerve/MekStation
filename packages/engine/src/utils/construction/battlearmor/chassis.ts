@@ -4,7 +4,6 @@
  * Rules for Biped vs Quad chassis: manipulator count, slot capacity,
  * and arm-mount eligibility.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Manipulator Configuration
  */
 

@@ -8,7 +8,6 @@ import {
  * campaign body is compared with the SQLite envelope body of the same id
  * by `hashState` (canonical JSON, the hash the browser inventory uses for
  * its own copy check). Rosters, outcomes and pilots are compared by id.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { hashState } from '@/utils/events/hashUtils';
 

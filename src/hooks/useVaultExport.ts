@@ -3,8 +3,6 @@
  *
  * Provides export functionality for units, pilots, and forces.
  * All signing happens server-side via the /api/vault/sign endpoint.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';

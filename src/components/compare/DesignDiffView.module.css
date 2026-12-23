@@ -1,4 +1,3 @@
-/* @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
 /* Give a long field name its own line when the reader enlarges the text.
    The original headers and cell order stay the same for both tables. */
 @container (width < 18rem) {

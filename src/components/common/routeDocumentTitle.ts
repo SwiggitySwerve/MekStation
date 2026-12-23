@@ -2,8 +2,6 @@
  * Route document titles: the single owner of the fallback browser title for
  * each Next.js route pattern. Pages that render their own `<Head><title>`
  * keep their more specific title; this table only fills the gap.
- *
- * @spec openspec/specs/app-navigation/spec.md
  */
 
 export const APP_DOCUMENT_TITLE = 'MekStation';

@@ -5,8 +5,6 @@
  * whose catalog lacks it refuses the file (startup check, row N). Until S7, the
  * stub must stay out of the catalog, and the whole chain must hold: applying
  * the stub by hand makes a catalog-without-it refuse the file.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';

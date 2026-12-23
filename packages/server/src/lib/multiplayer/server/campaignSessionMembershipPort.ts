@@ -10,8 +10,6 @@
  * function on purpose: a default would reach for SQLite from every test
  * that binds a socket, and those tests have no database. Absence stays
  * the structural flag; production is the thing that supplies it.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (6.1, 6.2)
  */
 
 import {

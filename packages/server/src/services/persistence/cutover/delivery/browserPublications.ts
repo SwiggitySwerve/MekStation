@@ -17,7 +17,6 @@
  * A terminal-event mismatch inside a present log, unverified items and
  * pending/processed conflicts are already raised by the browser inventory
  * and the reconcile join; publications without a campaign are skirmishes.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import {
   outcomePublicationRecordSchema,

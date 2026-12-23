@@ -22,8 +22,7 @@ import {
  * owners, SQLite stores built by the link inventory's own fixture, and
  * replay files analysed by the file adapter in a fresh temp directory.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import {

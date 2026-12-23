@@ -12,7 +12,6 @@
  * processor level because the post-battle processor de-dupes outcomes by
  * `matchId` before this step ever runs.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/prestige/applyOutcomePrestige
  */
 

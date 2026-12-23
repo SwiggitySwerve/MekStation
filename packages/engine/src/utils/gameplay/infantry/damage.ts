@@ -16,13 +16,6 @@
  * Critical-hit resolution is NEVER run against infantry — mechs have crits,
  * infantry have casualties. Callers must short-circuit the normal
  * `resolveCriticalHits` step when targeting an infantry platoon.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Damage Divisor
- *       #requirement Infantry Casualties from Effective Damage
- *       #requirement Infantry Combat Dispatch
- * @spec openspec/changes/add-infantry-combat-behavior/specs/infantry-unit-system/spec.md
- *       #requirement Field Gun Crew Damage
  */
 
 import { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';

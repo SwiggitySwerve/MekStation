@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,

@@ -14,8 +14,6 @@
  * `tactical-movement-intent-composer` design; its MP cost is 0 (Evade consumes a move declaration, not path MP —
  * the run/evade budget is what the resolver charges against), so it never
  * shrinks the placeable-hex set on its own.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import { MovementPostureCommands } from '@/components/gameplay/TacticalActionDock/commands/movementPostureCommands';

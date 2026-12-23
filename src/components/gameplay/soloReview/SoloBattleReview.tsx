@@ -2,9 +2,6 @@
  * Review of a finished solo campaign battle: outcome, per-unit results,
  * the recorded rules, a read-only replay and the one-time apply step.
  * Presentational only; the caller owns every request and the receipt.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 

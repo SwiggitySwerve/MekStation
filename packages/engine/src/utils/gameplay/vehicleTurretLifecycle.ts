@@ -9,9 +9,6 @@
  * it survives reconstruction and lapses at the next turn without a clear
  * step. These helpers only build hand-made states for fixtures and pure
  * to-hit tests.
- *
- * @spec openspec/specs/firing-arc-calculation/spec.md
- *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
 import {

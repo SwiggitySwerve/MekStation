@@ -1,7 +1,6 @@
 /**
  * Clear Turret Jam and Stealth Armor in a solo campaign battle: decided by the
  * server, recorded as commands and recovered from them.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';

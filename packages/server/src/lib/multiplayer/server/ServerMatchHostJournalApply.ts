@@ -6,7 +6,6 @@ import type {
 /**
  * Apply a verified batch to the live host and record the outcome of the
  * journal path. Both fresh decisions and resumed receipts use these steps.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 

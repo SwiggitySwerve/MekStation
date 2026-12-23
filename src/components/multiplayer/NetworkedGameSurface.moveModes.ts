@@ -4,9 +4,6 @@
  * order's mode list and the planner's forecast mode, so both agree.
  *
  * With no known capability every mode stays offered and the server decides.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
 

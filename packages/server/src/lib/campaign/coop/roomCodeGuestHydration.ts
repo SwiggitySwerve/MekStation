@@ -17,8 +17,6 @@
  * rules over the re-folded history the snapshot already covers, and after
  * join takes them from the replica's latest committed-rules fact, which the
  * live session records for every page, quiet ones included.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

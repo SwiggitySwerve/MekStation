@@ -2,8 +2,6 @@
  * Battle Armor Squad Tab Component
  *
  * Configuration of squad size, armor, and per-trooper equipment.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useCallback } from 'react';

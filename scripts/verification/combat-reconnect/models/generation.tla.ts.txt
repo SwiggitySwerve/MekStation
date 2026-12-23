@@ -1,5 +1,4 @@
 // Generation check on rejoin. One seat, one order, one rewind, one disconnect.
-// @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
 // A rewind forces a complete replay on the seat's next join, even after a push.
 // The client compares its applied generation with the server generation and
 // resets only when they differ, so an old order is dropped and an order issued

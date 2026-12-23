@@ -6,8 +6,6 @@
  *   - `drain()` clears the buffer so the next tick starts empty.
  *   - SeededDiceRoller is deterministic for a given seed (this is what
  *     the `?seed=N` debug path relies on for bug reproduction).
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import { CryptoDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';

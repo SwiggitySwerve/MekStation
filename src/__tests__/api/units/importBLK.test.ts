@@ -109,7 +109,6 @@ async function blankModelBackup() {
   return { source, original, envelope };
 }
 
-// @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
 it.each(['envelope', 'raw'])(
   'restores a blank native model from the %s JSON backup under a new id',
   async (shape) => {

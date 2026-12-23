@@ -1,8 +1,6 @@
 /**
  * Scenario Generator Service
  * Orchestrates complete scenario generation including templates, OpFor, and modifiers.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

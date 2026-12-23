@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
- */
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import {
   Facing,

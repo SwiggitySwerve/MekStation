@@ -11,8 +11,6 @@
  *
  * Main Gun and arm placement includes slot and weight limits. Torso placement
  * includes the armor slot; variable miscellaneous mass remains separate.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import type { ProtoMechLocation } from '@/types/construction/UnitLocation';

@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
@@ -1019,7 +1015,6 @@ test('one map and one order survive touch, inspection and rotation @game', async
   await expect(advance(page)).toContainText('Lock movement');
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md
 test('Map floats by its trigger without taking a column or a row from the battlefield @game', async ({
   page,
 }, info) => {
@@ -1141,7 +1136,6 @@ test('Map floats by its trigger without taking a column or a row from the battle
   }
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 test('opening the other battle overlays leaves the same playable field and staged move @game', async ({
   page,
 }, info) => {

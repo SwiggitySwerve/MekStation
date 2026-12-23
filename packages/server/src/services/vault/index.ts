@@ -1,7 +1,5 @@
 /**
  * Vault Services Index
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 // Phase 1: Identity & Bundle Services

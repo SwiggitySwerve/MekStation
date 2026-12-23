@@ -1,9 +1,6 @@
 /**
  * Saved-design downloads round-trip through the real MTF and BLK parsers and
  * the library importers, and refuse or explain anything they cannot carry.
- *
- * @spec openspec/specs/serialization-formats/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 import fs from 'fs';
 import path from 'path';
@@ -284,7 +281,6 @@ describe('caveats name what does not survive', () => {
   // BA mounts sit in <Squad Equipment> with their suit location and AP flag
   // as line tokens (BLKFile.java:1030-1037,1505-1527); reading the file puts
   // them back on Left Arm, Body and the rest (BLKBattleArmorFile.java:197-236).
-  // @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
   it('reads BA mounts back on their suit locations with their AP flags', async () => {
     const result = expectReady(
       await exportSavedUnitDesign(

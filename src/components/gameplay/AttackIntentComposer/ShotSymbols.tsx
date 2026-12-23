@@ -1,5 +1,5 @@
 /** The firing strip, map and compact Help share one symbol key.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+ */
 import React from 'react';
 
 import type { IToHitModifier } from '@/types/gameplay';

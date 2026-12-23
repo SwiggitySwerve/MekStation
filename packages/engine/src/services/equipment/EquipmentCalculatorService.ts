@@ -3,8 +3,6 @@
  *
  * Calculates variable equipment properties using the formula registry.
  * Supports both built-in and custom equipment formulas.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import {

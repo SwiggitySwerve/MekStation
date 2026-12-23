@@ -6,7 +6,6 @@
  * are joined back to campaigns, sessions, missions and encounters, and
  * each encounter launch record (an ordinary opening or a hosted link) is
  * attached to the battle it launched.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 

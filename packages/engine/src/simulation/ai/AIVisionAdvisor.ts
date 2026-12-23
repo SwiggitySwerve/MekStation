@@ -27,9 +27,6 @@
  *
  * This module is a pure deterministic function of unit / grid state — it
  * never consumes `SeededRandom` (design D6).
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Spotting and Vision Awareness
  */
 
 import type {

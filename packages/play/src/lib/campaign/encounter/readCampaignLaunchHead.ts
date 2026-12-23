@@ -14,8 +14,6 @@
  * this guards against is a client that sends a plausible-looking
  * `{branchId: 'root', revision: 0}` it invented and gets admitted by a
  * comparison that was supposed to catch exactly that.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';

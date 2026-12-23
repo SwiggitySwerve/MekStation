@@ -6,9 +6,6 @@
  * checkpoint that awaits its stages from one that merely lists them.
  * The stores are the shipped ones against a real temp-file SQLite, so a
  * "committed" here means a row exists, not that a mock was called.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

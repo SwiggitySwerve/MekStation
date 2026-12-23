@@ -3,7 +3,6 @@
  *
  * Tests for force list, creation, detail, and management functionality.
  *
- * @spec openspec/changes/add-comprehensive-e2e-tests/specs/e2e-testing/spec.md
  * @tags @force
  */
 

@@ -11,9 +11,6 @@
  * composer is on the board, and the legacy fire/clear dock verbs, weapon
  * planning panel and desktop-only controls are gone.
  *
- * @spec openspec/specs/tactical-attack-intent/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @command-screen @combat
  */
 

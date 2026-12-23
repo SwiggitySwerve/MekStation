@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 export function turnUnit(
   id: string,

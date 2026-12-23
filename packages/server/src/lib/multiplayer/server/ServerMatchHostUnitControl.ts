@@ -6,8 +6,6 @@
  * instead, and the owner gets them back after reconnecting. Each change is a
  * `UnitControlChanged` event, so a restarted server and a replay both know
  * who commanded what. Versus matches never reach this module's rules.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { createHash } from 'node:crypto';
 

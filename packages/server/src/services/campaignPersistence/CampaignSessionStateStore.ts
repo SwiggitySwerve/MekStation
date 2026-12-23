@@ -5,8 +5,6 @@
  * still remember the revision that projection is validated against and
  * the branch the session was on, or it accepts readiness acked against
  * a world that no longer exists / materializes from the wrong lineage.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
 import { getSQLiteService } from '../persistence/SQLiteService';

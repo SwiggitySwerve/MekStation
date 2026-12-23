@@ -4,8 +4,6 @@
  * or accepts a campaign body with contracts calls this AFTER its auth verdict
  * and BEFORE any 409 that could carry the stored record, so a reader that
  * cannot process a contract never receives it through the conflict path.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -30,7 +28,6 @@ function preventLifecycleCaching(res: NextApiResponse): void {
 /**
  * The reader level affects the answer, but an offline HTTP cache can
  * replay a response without checking Vary. Keep these reads network-only.
- * @spec openspec/specs/pwa-offline-system/spec.md
  */
 export function varyByLifecycleRules(res: NextApiResponse): void {
   preventLifecycleCaching(res);

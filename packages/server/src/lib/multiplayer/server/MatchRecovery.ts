@@ -19,8 +19,6 @@
  * write — recovery replays only fully-committed events. A match whose
  * log cannot be rebuilt (missing `GameCreated`, corrupt blob) is
  * skipped with a warning rather than crashing the whole boot.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

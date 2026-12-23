@@ -1,8 +1,6 @@
 /**
  * Damage Calculator
  * Shared logic for calculating damage percentages and unit status.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { IUnitGameState } from '@/types/gameplay';

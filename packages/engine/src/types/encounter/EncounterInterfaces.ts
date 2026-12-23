@@ -1,8 +1,6 @@
 /**
  * Encounter System Interfaces
  * Type definitions for encounter configuration and game setup.
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 // =============================================================================

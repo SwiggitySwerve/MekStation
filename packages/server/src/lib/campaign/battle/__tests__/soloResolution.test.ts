@@ -1,8 +1,4 @@
-﻿/**
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- */
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+﻿import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   campaignActivation,
   CampaignActionRefused,

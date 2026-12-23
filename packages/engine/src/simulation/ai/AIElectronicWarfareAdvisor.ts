@@ -20,9 +20,6 @@
  *
  * This module is a pure deterministic function of unit / EW state — it never
  * consumes `SeededRandom` (design D6).
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Electronic-Warfare Awareness
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';

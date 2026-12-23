@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-engine-orchestration/spec.md
  * Campaign Daily RNG — seeded random streams for day processors
  *
  * Per audit finding D-10 (2026-06-09 audit, remediation W3.4): daily

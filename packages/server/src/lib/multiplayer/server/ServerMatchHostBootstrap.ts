@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { IJournalAuthorityPrivacyGateWiring } from '@/lib/multiplayer/server/journalAuthorityAdmission';

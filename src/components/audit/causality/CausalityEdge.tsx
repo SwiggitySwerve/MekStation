@@ -2,8 +2,6 @@
  * CausalityEdge Component
  * Arrow/line connecting two nodes in the causality graph.
  * Uses CSS borders and transforms for styling (no SVG needed).
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

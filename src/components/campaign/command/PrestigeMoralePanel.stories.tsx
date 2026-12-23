@@ -3,8 +3,6 @@
  *
  * Covers tasks.md 8.4: populated, empty, and error variants of the
  * Prestige & Morale surface (CP3 — `add-campaign-refit-and-prestige`).
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

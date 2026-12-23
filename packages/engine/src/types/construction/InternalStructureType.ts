@@ -2,8 +2,6 @@
  * Internal Structure Type Definitions
  *
  * Defines all standard BattleTech internal structure types.
- *
- * @spec openspec/specs/internal-structure-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

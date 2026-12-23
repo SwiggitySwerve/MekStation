@@ -17,8 +17,6 @@
  * That keeps the camera state single-sourced (inside the map hook)
  * while still letting the minimap and the GameplayLayout call the
  * same actions.
- *
- * @spec openspec/changes/add-minimap-and-camera-controls/specs/camera-controls/spec.md
  */
 
 import { useCallback, useMemo } from 'react';

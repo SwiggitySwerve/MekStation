@@ -2,8 +2,6 @@
  * Vault Import Hook
  *
  * Provides import functionality for bundles.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { useState, useCallback } from 'react';

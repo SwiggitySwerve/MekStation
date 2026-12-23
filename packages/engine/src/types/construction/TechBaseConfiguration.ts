@@ -4,7 +4,7 @@
  * Defines interfaces for global and per-component tech base settings.
  * Supports Inner Sphere, Clan, and Mixed Tech configurations.
  *
- * @spec Based on BattleTech TechManual mixed tech rules
+ * Based on BattleTech TechManual mixed tech rules
  */
 
 import type { IUnitContract } from '@/types/contracts';

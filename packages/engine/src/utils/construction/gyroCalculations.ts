@@ -2,8 +2,6 @@
  * Gyro Calculations
  *
  * Functions for calculating gyro weight and slots.
- *
- * @spec openspec/specs/gyro-system/spec.md
  */
 
 import { GyroType, getGyroDefinition } from '../../types/construction/GyroType';

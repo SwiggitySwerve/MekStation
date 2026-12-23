@@ -4,8 +4,6 @@
  * Pins: baseline + replay frames match store contents for an admitted
  * member, and viewer-resolution failure produces a typed Close with no
  * baseline or replay frames.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { IGameUnit } from '@/types/gameplay';

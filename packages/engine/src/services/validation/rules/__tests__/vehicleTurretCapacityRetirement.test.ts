@@ -4,7 +4,6 @@ import {
 } from '@/services/validation/initializeUnitValidation';
 /**
  * Owner ruling 5: turret mass has no independent generic capacity.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/unit-validation-framework/spec.md
  */
 import * as publicRules from '@/services/validation/rules';
 import { getUnitValidationRegistry } from '@/services/validation/UnitValidationRegistry';

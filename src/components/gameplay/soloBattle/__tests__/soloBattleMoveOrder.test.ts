@@ -1,9 +1,6 @@
 /**
  * The move order preview must price a whole order, final facing included,
  * exactly as the campaign command path accepts or refuses it.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md (Solo battle presentation and order preview)
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import * as occupancy from '@/utils/gameplay/movement/occupancy';
 

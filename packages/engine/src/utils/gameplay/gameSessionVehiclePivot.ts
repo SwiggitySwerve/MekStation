@@ -19,7 +19,6 @@ import { hasAvailableTurret, isPrimaryTurretLocked } from './vehicleFiringArc';
 /**
  * Record a primary turret pivot before firing. Only the secondary facing
  * changes. The current turn's log owns the pivot, even after turning back.
- * @spec openspec/specs/firing-arc-calculation/spec.md
  */
 export function pivotVehicleTurret(
   session: IGameSession,

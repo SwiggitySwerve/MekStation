@@ -2,8 +2,6 @@
  * The local vault, campaign, checkpoint and receipt share one SQLite commit.
  * An interrupted write rolls them all back. A retry after acknowledgement
  * loss returns the original receipt, even after a later battle has settled.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';

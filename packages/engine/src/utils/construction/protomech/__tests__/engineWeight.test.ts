@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import {

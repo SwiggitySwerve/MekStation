@@ -1,8 +1,6 @@
 /**
  * Streak Weapons
  * Streak missile detection and attack resolution.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 import { FiringArc } from '@/types/gameplay';

@@ -2,8 +2,6 @@
  * Force Components
  *
  * Components for force management and building.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 export { ForceBuilder } from './ForceBuilder';

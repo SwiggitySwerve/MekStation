@@ -5,9 +5,6 @@
  * `add-ai-terrain-aware-movement` — scenarios "Every tier resolves to a
  * parameter record", "Unknown tier name throws", "Default tier is Regular",
  * and the registry shape from design D3.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: AI Difficulty Tier Registry
  */
 
 import type { AITierName } from '../ai/AITierRegistry';

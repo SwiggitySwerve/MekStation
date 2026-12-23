@@ -3,8 +3,6 @@
  *
  * Normalizes location names from MegaMekLab format to MechLocation enum.
  * Handles abbreviated formats (LA, RA) and full names (Left Arm, Right Arm).
- *
- * @spec unit-json.plan.md
  */
 
 import { IArmorAllocation } from '@/types/construction/ComponentInterfaces';

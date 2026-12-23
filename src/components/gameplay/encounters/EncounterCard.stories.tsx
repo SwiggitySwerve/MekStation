@@ -11,9 +11,6 @@
  *   - `opponent-missing`  — broken opponent (yellow "Opponent force missing")
  *   - `both-missing`      — both sides broken (the worst-case row a
  *                           user might land on after a force purge)
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State)
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

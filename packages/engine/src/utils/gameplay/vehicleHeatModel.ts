@@ -7,8 +7,6 @@
  *     shutdown cap at 6+ (much lower than mechs).
  *
  * This module returns a policy descriptor the combat engine consults.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/tasks.md §10
  */
 
 import { EngineType } from '@/types/construction/EngineType';

@@ -41,8 +41,6 @@
  * them a second time is exactly the second audience policy rule 1
  * refuses. A surface that wants both composes the two feeds; it does
  * not ask this module to grow an audit opinion.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { CampaignScopeAdmits } from '@/lib/campaign/sync/campaignViewerProjection';

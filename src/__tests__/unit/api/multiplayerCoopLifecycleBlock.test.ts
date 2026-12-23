@@ -6,8 +6,6 @@
  * the contract with the legacy rules, so the start itself fails closed. The
  * check reads the stored campaign (the co-op `state` is a roster projection and
  * carries no contracts) and runs before any match, seat or host is created.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

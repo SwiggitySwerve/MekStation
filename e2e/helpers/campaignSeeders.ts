@@ -11,8 +11,6 @@
  *
  * The helpers are intentionally thin — they call `updateCampaign` with
  * the same shape the production code uses. No new store contract.
- *
- * @spec openspec/changes/add-subsystem-validation-specs/specs/e2e-testing/spec.md
  */
 
 import type { Page } from '@playwright/test';

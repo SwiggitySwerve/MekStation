@@ -7,8 +7,6 @@ import type { IGameEvent } from '@/types/gameplay';
  *
  * Business logic layer for encounter management.
  * Provides high-level operations for encounter setup and launch.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 

@@ -2,8 +2,6 @@
  * Quick Game Results Component
  * Displays game results with replay and play again options.
  * Features a tabbed interface for Summary, Units, Damage, and Timeline views.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { useRouter } from 'next/router';

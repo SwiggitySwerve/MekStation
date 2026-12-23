@@ -8,7 +8,6 @@
  * must read the exit from the unit lifecycle and measure armor and structure
  * against the opening's recorded construction maxima, with rear armor, and
  * say "unavailable" rather than 100% when no valid maxima exist.
- * @spec openspec/specs/quick-game-ui/spec.md (Results Verdict Explanation)
  */
 
 import { render, screen, within } from '@testing-library/react';

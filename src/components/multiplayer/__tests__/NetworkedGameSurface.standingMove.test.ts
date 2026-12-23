@@ -8,9 +8,6 @@
  * - `GetUpStep.java:62-63` (normal stand), `MovePathHandler.java:1070,1234-1236`
  *   (failed GET_UP leaves the unit prone in place)
  * - `Entity.java:9083-9089` (destroyed gyro blocks standing)
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import type { IGameSession, IPSRResolvedPayload } from '@/types/gameplay';
 

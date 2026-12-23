@@ -2,7 +2,6 @@
  * The enemy-turn panel says when enemy choices become visible. Legacy turns
  * seal every declaration until its phase closes; a version-4 move shows once
  * its unit locks, and firing orders show once every shooting unit locks.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';

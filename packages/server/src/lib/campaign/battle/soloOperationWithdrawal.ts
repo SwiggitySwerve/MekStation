@@ -5,8 +5,6 @@
  * server-only staging evidence proves it is exactly as staged, and nothing
  * that survives references it. Everything else stays, and closing the review
  * detaches it from the campaign. A review without evidence removes nothing.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

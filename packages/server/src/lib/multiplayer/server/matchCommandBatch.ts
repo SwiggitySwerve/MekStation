@@ -21,9 +21,6 @@
  * distinct answer from `duplicate-command`: the same id carrying
  * different work is not a retry, and treating it as one would let one
  * player's command be silently attributed to another's.
- *
- * @spec openspec/specs/multiplayer-server/spec.md (Combat Command Retry Is Idempotent)
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (3)
  */
 
 import { createHash } from 'node:crypto';

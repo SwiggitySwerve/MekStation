@@ -6,8 +6,6 @@
  *   - Attack preview surfaces the targetUnitId + to-hit when a target
  *     is selected.
  *   - Cancel (passing null command) clears the preview.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import type {

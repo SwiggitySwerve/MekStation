@@ -14,9 +14,6 @@
  * Dependency-free by design: imports only `./UnitIndex` so pure UI components,
  * report parsers, and domain helpers never drag in client/API/Zustand/server
  * runtime initialization.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import {

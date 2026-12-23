@@ -5,8 +5,6 @@
  * They add no linkage the route did not carry.
  *
  * Lives under src/__tests__/pages so Next's route validator ignores it.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

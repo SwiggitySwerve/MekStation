@@ -3,8 +3,6 @@
  *
  * Business logic layer for force management.
  * Provides high-level operations on forces and assignments.
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import {

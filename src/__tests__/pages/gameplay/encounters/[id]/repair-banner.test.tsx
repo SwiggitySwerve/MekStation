@@ -15,9 +15,6 @@
  * store, validation flow, quick-resolve modal, etc). The full-page
  * banner integration is covered by manual smoke + the test below
  * that wires real `useEncounterStore` calls through fetch.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Encounter Detail Page Repair Banner)
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react';

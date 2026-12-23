@@ -3,8 +3,6 @@
  * Container for visualizing cause-effect relationships as a DAG.
  * Horizontal layout with root on left, effects flowing right.
  * Uses CSS transforms for pan/zoom.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, {

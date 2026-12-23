@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { v4 as uuidv4 } from 'uuid';
 
 import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';

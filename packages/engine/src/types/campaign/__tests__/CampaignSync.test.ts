@@ -5,8 +5,6 @@
  * round-trip preserving every campaign event payload — every campaign
  * event must survive `JSON.parse(JSON.stringify(event))` without loss
  * so the WebSocket transport and the persisted log round-trip cleanly.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';

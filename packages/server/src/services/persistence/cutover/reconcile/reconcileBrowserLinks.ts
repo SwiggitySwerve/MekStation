@@ -6,8 +6,7 @@
  * missing, conflicting, unsupported or ambiguous piece of evidence is a
  * blocker; the report is clean only when there are none.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import {
   BrowserInventoryKind as Kind,

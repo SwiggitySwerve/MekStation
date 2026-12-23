@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/to-hit-resolution/spec.md
- */
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 

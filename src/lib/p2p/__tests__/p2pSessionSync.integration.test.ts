@@ -12,8 +12,6 @@
  *   §9.2 guest intent → host-appended events → guest mirror convergence.
  *   §9.3 host disconnect → guest's local match status falls into
  *        `hostPending` (matches Wave 4's reconnect-grace contract).
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 9
  */
 
 import * as Y from 'yjs';

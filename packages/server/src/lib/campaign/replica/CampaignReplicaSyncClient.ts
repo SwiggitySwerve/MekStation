@@ -22,8 +22,6 @@
  *   and continuing to append onto a diverged stream would bury that.
  * - The socket factory is injected, so the client is testable without a
  *   real server and usable with any ws implementation.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

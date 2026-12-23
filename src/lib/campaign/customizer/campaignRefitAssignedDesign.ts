@@ -17,9 +17,6 @@
  * - `assigned`: an editor state built from the unit's design.
  * - `refused`: the design is missing, invalid or of a family the refit editor
  *   cannot open. Nothing is built and nothing is written.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
- * @spec openspec/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { UnitState } from '@/stores/unitState';

@@ -9,8 +9,6 @@
  * resolved from the same database the journal is on, which is the only
  * way to prove the SHIPPED route (which builds `{ journal, authority }`
  * and nothing else) is gated too.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

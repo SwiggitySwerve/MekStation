@@ -4,8 +4,6 @@
  * Maps validation categories to customizer tabs and provides navigation helpers.
  * Enables users to click on validation errors and navigate directly to the
  * tab that can resolve the issue.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { IUnitValidationResult } from '@/types/validation/UnitValidationInterfaces';

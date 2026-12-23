@@ -13,7 +13,6 @@ import {
 } from '@/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import {
   getEquipmentEntry,
   normalizeEquipmentId,

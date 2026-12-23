@@ -3,8 +3,6 @@
  *
  * Executes validation rules against units with support for
  * filtering by category, unit type, and options.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';

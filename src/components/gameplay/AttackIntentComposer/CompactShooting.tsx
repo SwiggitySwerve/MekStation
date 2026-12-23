@@ -1,7 +1,6 @@
 /**
  * Keep the map live while composing a volley. The temporary selection before
  * the first target is UI state. Once aimed, only the attack intent owns shots.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useRef, useState } from 'react';
 

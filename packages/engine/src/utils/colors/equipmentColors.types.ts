@@ -9,8 +9,6 @@
  *
  * Do not import from `./equipmentColors`, `./equipmentColors.ammo`,
  * or `./equipmentColors.legacy` from this file — it must remain a leaf.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment';

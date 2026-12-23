@@ -15,8 +15,6 @@
  * (archived `add-battlearmor-combat-behavior` § 8) was NOT MegaMek parity —
  * it coincidentally matched at 4 troopers under average rolls. The living
  * `battle-armor-combat` spec's cluster-table requirement is canonical.
- *
- * @spec openspec/specs/battle-armor-combat/spec.md (Requirement: Vibroclaw Attack)
  */
 
 import type {

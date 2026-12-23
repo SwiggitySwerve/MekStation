@@ -8,8 +8,6 @@
  *   Stuka STU-K5    — 100t ASF, Fusion, thrust 4
  *   Sparrowhawk SPR-H5 — 30t Conventional Fighter, ICE, thrust 7
  *   Seeker (shuttle) — 100t Small Craft, Fusion, crew 3
- *
- * @spec openspec/specs/aerospace-unit-system/spec.md
  */
 
 import {

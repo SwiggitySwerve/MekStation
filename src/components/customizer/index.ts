@@ -2,8 +2,6 @@
  * Customizer Components Barrel Export
  *
  * UI components for the BattleMech customizer.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 // Armor diagram components

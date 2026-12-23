@@ -2,7 +2,6 @@
  * Shareable summary of a browser inventory. It carries counts, versions and
  * issue codes only: no storage keys, record ids, campaign ids or values, so
  * it can be posted without exposing player data or credentials.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type {

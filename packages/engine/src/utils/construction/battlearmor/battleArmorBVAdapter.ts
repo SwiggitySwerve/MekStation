@@ -10,8 +10,6 @@
  * `ManipulatorType`) while the construction / BV code uses the
  * construction-facing enums (`BAWeightClass`, `BAManipulator`). This adapter
  * owns the mapping.
- *
- * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
  */
 
 import type { BattleArmorState } from '@/stores/battleArmorState';

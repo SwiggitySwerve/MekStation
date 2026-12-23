@@ -4,10 +4,6 @@
  * session is adopted, so weapons destroyed or jammed during play, and heat
  * sinks lost to critical hits, must be read from live unit state through the
  * shared owners (`getLiveWeaponLegality`, `workingHeatSinkCapacity`).
- *
- * @spec openspec/specs/critical-hit-resolution/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/heat-management-system/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

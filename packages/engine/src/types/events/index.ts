@@ -1,8 +1,6 @@
 /**
  * Events Types Index
  * Re-exports all event-related types.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 // Base event types

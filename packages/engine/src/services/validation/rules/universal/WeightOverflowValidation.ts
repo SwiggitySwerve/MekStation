@@ -1,8 +1,6 @@
 /**
  * VAL-UNIV-014: Weight Overflow Validation
  * ERROR: Total allocated weight exceeds maximum tonnage
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

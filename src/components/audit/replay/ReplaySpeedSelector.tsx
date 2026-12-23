@@ -1,8 +1,6 @@
 /**
  * ReplaySpeedSelector Component
  * Speed selection control for replay playback.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';

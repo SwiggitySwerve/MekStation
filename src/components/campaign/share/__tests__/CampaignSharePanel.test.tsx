@@ -9,8 +9,6 @@
  * - A replica renders no share controls, and says why. The server
  *   refuses a replica's share anyway, so offering a control that always
  *   fails would be its own lie.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

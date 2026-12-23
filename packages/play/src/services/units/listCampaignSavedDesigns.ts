@@ -14,8 +14,6 @@ export interface ICampaignSavedDesign {
 /**
  * Server records win identity collisions; local-only designs remain visible
  * without gaining combat eligibility.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 export async function listCampaignSavedDesigns(): Promise<
   readonly ICampaignSavedDesign[]

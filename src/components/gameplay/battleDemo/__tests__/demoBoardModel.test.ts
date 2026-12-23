@@ -1,5 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
 import { durationForPath } from '@/components/gameplay/animation/useMovementTween';
 import { Facing, MovementType } from '@/types/gameplay';
 

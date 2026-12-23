@@ -3,8 +3,6 @@
  *
  * Creates and manages P2P sync rooms using Yjs, y-webrtc, and y-indexeddb.
  * Handles WebRTC connections, CRDT sync, and offline persistence.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 import { IndexeddbPersistence } from 'y-indexeddb';

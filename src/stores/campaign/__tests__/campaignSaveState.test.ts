@@ -1,7 +1,6 @@
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 
-/** @spec openspec/changes/extract-campaign-save-reducer/specs/campaign-persistence/spec.md */
 import type {
   CampaignSaveSnapshot,
   CampaignSaveEvent,

@@ -4,8 +4,6 @@
  * reads that side through the authenticated match route and hands it to
  * the surface, which must use it rather than reading an empty seat list
  * as "spectator".
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import '@testing-library/jest-dom';

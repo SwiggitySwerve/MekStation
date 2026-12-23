@@ -4,9 +4,6 @@
  * Verifies the verbatim reproduction of MegaMek
  * `Infantry.getDamagePerTrooper()` — including the 0.6 primary-weapon
  * damage cap — and the `DAMAGE+j` row generator.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry Damage-Per-Trooper Formula)
  */
 
 import {

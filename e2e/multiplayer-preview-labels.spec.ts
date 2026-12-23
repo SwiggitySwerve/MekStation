@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { expect, test } from '@playwright/test';
 
 import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessibility';

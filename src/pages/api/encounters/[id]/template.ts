@@ -2,8 +2,6 @@
  * Encounters API - Template
  *
  * PUT /api/encounters/[id]/template - Apply a scenario template
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

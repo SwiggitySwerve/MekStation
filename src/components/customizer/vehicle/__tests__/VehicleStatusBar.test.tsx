@@ -105,7 +105,6 @@ function weightFree(): number {
   return parseFloat(item('Weight Free')[0]);
 }
 
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
   it('shows every reason, offers the matching section and clears corrected errors', () => {
     const onNavigate = jest.fn();

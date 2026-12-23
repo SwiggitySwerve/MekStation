@@ -5,9 +5,6 @@
  * `add-ai-advanced-systems` — scenarios "Bot avoids a hostile ECM bubble",
  * "ECM carrier is rewarded for covering the lance", and "Awareness does not
  * touch combat resolution".
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Electronic-Warfare Awareness
  */
 
 import { readFileSync } from 'fs';

@@ -27,8 +27,6 @@
  * so states are deduplicated by it; hidden store state that two traces could
  * reach differently is outside the proof. The 50-entry cap, compound
  * transactions and storage failures are covered in unitEditHistory.test.ts.
- *
- * @spec openspec/specs/customizer-edit-recovery/spec.md
  */
 import type { TabInfo } from '@/stores/useTabManagerStore';
 

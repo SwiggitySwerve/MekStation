@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';

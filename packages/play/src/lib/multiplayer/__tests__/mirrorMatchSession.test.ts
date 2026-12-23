@@ -5,8 +5,6 @@
  * built from a fixed event log matches the authoritative session, and
  * a replay-then-live event ordering produces the same mirror as a
  * live-only ordering.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {
@@ -142,7 +140,6 @@ describe('orderGameEvents', () => {
 // =============================================================================
 
 describe('buildMirrorSession', () => {
-  /** @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md */
   it('keeps the next mover active when the previous route arrives after its lock', () => {
     const opening = createGameSession(createConfig(), createUnits(), {
       sequencedTurns: true,
@@ -203,7 +200,6 @@ describe('buildMirrorSession', () => {
     );
   });
 
-  /** @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md */
   it('keeps the next phase open when the last route arrives after the phase change', () => {
     const opening = createGameSession(createConfig(), createUnits(), {
       sequencedTurns: true,

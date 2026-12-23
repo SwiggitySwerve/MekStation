@@ -21,8 +21,6 @@
  * initialized service means no lease table, which means no correction
  * can be in progress. `getSQLiteService()` constructs the service
  * without opening a file, so asking costs nothing.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';

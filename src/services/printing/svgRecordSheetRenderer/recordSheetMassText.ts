@@ -25,7 +25,6 @@ import {
 } from '@/utils/physical/unitMassFormatting';
 
 /** Only the vehicle and aerospace payloads can select small-support kilograms.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function recordSheetMassContext(
   data: IVehicleRecordSheetData | IAerospaceRecordSheetData,

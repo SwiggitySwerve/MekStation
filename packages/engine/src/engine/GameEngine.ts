@@ -1,7 +1,6 @@
 /**
  * Game Engine
  * Orchestrates battles with auto-resolve and interactive modes.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';

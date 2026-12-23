@@ -41,7 +41,6 @@
  * whole acceptance exists to catch, per design D7's anti-tautology framing.
  *
  * @module __tests__/integration/fastForwardLiveEquivalent
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';

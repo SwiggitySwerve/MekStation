@@ -1,8 +1,6 @@
 /**
  * One authenticated read of the campaign desk. No private save, raw command,
  * opponent record, credential, or draft selection is part of the response.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type {

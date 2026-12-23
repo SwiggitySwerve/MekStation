@@ -7,8 +7,6 @@
  *   9-14:  −1 thrust (speed penalty this and next turn)
  *   15+:   shutdown check (TN 10 + (heat − 15))
  *   25+:   automatic shutdown
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 10)
  */
 
 import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';

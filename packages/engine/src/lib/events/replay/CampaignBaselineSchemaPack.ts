@@ -13,8 +13,6 @@
  * Not wired to campaign authority or recovery: per the change law, packs
  * stay unwired from production replay until the task-11
  * exhaustive-composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

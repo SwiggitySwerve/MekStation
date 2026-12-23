@@ -15,7 +15,6 @@
  * `IRedactedInspectorView` shape carries ONLY opaque, non-numeric
  * descriptors — no raw heat, armor, or pilot values.
  *
- * @spec openspec/changes/add-tactical-unit-inspector-drawers/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md §1.1
  */
 

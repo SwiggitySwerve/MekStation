@@ -1,9 +1,6 @@
 /**
  * Tests: a +2 hill that blocks line of sight paints both its elevation
  * tab and its LOS blocker badge, and the two rectangles must not overlap.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/terrain-rendering/spec.md
  */
 
 import { render } from '@testing-library/react';

@@ -13,8 +13,6 @@
  *   onto a diverged stream would bury that;
  * - it never writes anything but its own replica stream, so a fault
  *   here cannot travel upstream.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
 import {

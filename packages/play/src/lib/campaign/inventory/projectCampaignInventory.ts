@@ -10,7 +10,6 @@
  * independently-mutated store. A campaign with no battles fought
  * produces an empty inventory with a zeroed summary.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/inventory/projectCampaignInventory
  */
 

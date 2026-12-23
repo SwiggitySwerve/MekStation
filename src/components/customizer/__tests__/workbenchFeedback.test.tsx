@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/unit-info-banner/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
- */
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';

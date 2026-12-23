@@ -2,7 +2,6 @@
  * Drag the edge up or down like a wheel, or slide left onto a visible
  * choice. A mouse may also scroll over the wheel and rest on a mount to
  * preview it. Browsing stays local. Only a completed pick starts aiming.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type React from 'react';
 

@@ -6,8 +6,6 @@
  * invokes existing acceptance logic + marks dirty, decline hides the
  * offer), and 5.1 (every command action marks the campaign dirty so the
  * persistence store auto-saves).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

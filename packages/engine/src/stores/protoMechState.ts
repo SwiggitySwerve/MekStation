@@ -4,9 +4,6 @@ import type { StoreEquipmentActions } from '@/stores/equipmentStoreActions';
  *
  * Defines the complete state for ProtoMech units.
  * ProtoMechs are small, Clan-tech combat walkers operating in points.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.3
- * @spec openspec/changes/add-protomech-construction/tasks.md §1
  */
 import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
@@ -275,9 +272,6 @@ export interface ProtoMechState
    * Refreshed on every BV-affecting mutation via `recomputeBV` from the
    * store actions. Optional because legacy persisted state may predate this
    * field; the first mutation (or an explicit `recomputeBV()` call) fills it.
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: ProtoMech BV Breakdown on Unit State
    */
   bvBreakdown?: IProtoMechBVBreakdown;
 }
@@ -358,9 +352,6 @@ export interface ProtoMechStoreActions
    * `state.bvBreakdown`. Called automatically by every BV-affecting setter;
    * exposed on the store so callers can force a refresh after bulk updates
    * (e.g. after importing a serialized unit).
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: ProtoMech BV Breakdown on Unit State
    */
   recomputeBV: () => void;
 }
@@ -563,9 +554,6 @@ function toProtoMechUnit(state: ProtoMechState): IProtoMechUnit {
  * mutate the state. Used by the store's `recomputeBV` action and exported so
  * tests, selectors, and the parity harness can derive a breakdown from a raw
  * state snapshot.
- *
- * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
- *       — Requirement: ProtoMech BV Breakdown on Unit State
  */
 export function computeProtoMechBVFromState(
   state: ProtoMechState,

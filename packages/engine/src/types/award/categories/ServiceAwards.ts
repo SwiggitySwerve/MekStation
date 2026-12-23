@@ -2,8 +2,6 @@
  * Service Awards
  *
  * Awards for long-term service and games played.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import {

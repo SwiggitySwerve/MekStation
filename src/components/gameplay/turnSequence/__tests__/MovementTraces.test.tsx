@@ -13,7 +13,6 @@ import {
   createMovementLockedEvent,
 } from '@/utils/gameplay/gameEvents';
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import { buildBoard3D } from '../../BattleView3D/battleView3d.model';
 import { traceVertices } from '../../BattleView3D/traceVertices';
 import { visibleMovementTraces } from '../movementTraceModel';

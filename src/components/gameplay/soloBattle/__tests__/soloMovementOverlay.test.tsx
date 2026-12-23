@@ -2,7 +2,6 @@
  * Solo Operations shows the active local mover's walk and run bands, evasion
  * contours from its origin and its pending route in the chosen gait, only
  * while that player can act.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';

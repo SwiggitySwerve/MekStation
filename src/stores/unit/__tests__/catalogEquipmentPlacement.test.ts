@@ -12,7 +12,6 @@ import { previewCatalogEquipmentPlacement } from '../catalogEquipmentPlacement';
 import { getUnitEditHistory } from '../unitEditHistory';
 import { createNewUnitStore, createUnitStore } from '../useUnitStore';
 
-/** @spec openspec/specs/equipment-browser/spec.md */
 const laser: IEquipmentItem = {
   id: 'medium-laser',
   name: 'Medium Laser',

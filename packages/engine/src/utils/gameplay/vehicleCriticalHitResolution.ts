@@ -16,10 +16,6 @@
  * The legacy `vehicleCritFromRoll` generic table remains for direct callers;
  * committed session attacks pass a location context to `rollVehicleCrit` so
  * Tank / VTOL critical results follow the struck location table.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-critical-hit-table
- * @spec openspec/changes/align-vehicle-critical-location-tables/specs/combat-resolution/spec.md
  */
 
 import { EngineType } from '@/types/construction/EngineType';

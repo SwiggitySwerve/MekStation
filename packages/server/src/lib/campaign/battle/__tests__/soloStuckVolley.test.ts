@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- */
 import {
   GameEventType,
   GamePhase,

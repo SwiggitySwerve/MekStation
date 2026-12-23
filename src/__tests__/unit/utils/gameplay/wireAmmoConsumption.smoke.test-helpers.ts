@@ -9,8 +9,6 @@
  * - Session-start bin init from `IGameUnit.ammoConstruction` seeds state
  * - `AttackResolved.ammoBinId` carries the bin for ammo weapons, null for
  *   energy weapons
- *
- * @spec openspec/specs/ammo-tracking/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

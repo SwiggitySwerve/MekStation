@@ -3,8 +3,6 @@
  *
  * The per-tab status markers rendered inside a CustomizerTabs button: the
  * unsaved-changes dot, the failing-rule dot and the error/warning count badge.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

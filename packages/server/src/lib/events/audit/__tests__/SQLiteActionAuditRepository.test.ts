@@ -6,8 +6,6 @@
  * idempotent; conflicting digest/state is typed and does not overwrite;
  * published stamps once; rejected/vetoed/timed-out writes leave a live
  * SQLiteEventJournal's event tables and receipts untouched.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/audit-timeline/spec.md
  */
 
 import type Database from 'better-sqlite3';

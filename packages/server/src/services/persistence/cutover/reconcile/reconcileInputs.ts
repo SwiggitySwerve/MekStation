@@ -3,7 +3,6 @@
  * the SQLite inventory must hash to its own `inventoryHash`; the campaign
  * handle must hold exactly the rows the inventory read from the tables
  * this join reads; a file report is used only when it is clean.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

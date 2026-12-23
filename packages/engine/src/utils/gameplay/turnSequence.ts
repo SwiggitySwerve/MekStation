@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- */
 import {
   GamePhase,
   GameSide,

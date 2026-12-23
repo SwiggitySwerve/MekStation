@@ -1,8 +1,5 @@
 /**
  * The runner's GameCreated opening and the state it plays from.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type {
   IGameCreatedPayload,

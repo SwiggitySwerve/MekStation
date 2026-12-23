@@ -70,7 +70,6 @@ export function getEquipmentPlacementOption(
   };
 }
 
-/** @spec openspec/specs/equipment-browser/spec.md */
 export interface ISingleLocationLayout {
   readonly configuration: MechConfiguration;
   readonly engineType: EngineType;

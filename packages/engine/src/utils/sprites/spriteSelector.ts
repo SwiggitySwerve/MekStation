@@ -14,9 +14,6 @@
  * so threading a full construction-domain `Unit` through would pull unrelated
  * types into the presentation layer. This keeps the sprite selector dependency
  * set tiny.
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
- *        §Homemade Silhouette Sprite Catalog
  */
 
 import type { IMechToken } from '@/types/gameplay';

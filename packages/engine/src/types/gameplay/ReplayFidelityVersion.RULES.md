@@ -1,9 +1,5 @@
 # Replay producer-rules versions
 
-@spec openspec/specs/replay-library/spec.md
-@spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
-@spec openspec/specs/game-session-management/spec.md
-
 [`ReplayFidelityVersion.ts`](ReplayFidelityVersion.ts) owns the writer version, the reader maximum and the immutable rule registry. The newest producer and current reader maximum are both **4**. Campaign revisions, preset versions, event schemas, projectors and source revisions are independent.
 
 - New playable battles opt into producer 4. Callers that keep the six-phase rules, including standalone simulations, still write producer 3. Import and recovery retain the original opening. Absent metadata stays absent and reads as 1. Versions 1 and 2 have no named rules.

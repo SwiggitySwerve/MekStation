@@ -7,8 +7,6 @@
  * includes cluster statistics", "non-cluster zero cluster variance",
  * "crit probability on full-armor target", and "preview determinism"
  * scenarios.
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/to-hit-resolution/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

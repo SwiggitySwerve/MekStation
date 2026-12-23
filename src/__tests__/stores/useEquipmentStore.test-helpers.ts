@@ -1,7 +1,5 @@
 /**
  * Tests for useEquipmentStore
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import { act, renderHook } from '@testing-library/react';

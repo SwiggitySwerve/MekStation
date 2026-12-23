@@ -7,8 +7,6 @@
  *
  * The hook never moves focus after a pointer Lock In, a declined order, or
  * once focus has moved to another element or the pointer is used.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type React from 'react';

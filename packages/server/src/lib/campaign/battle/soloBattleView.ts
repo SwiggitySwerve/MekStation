@@ -2,8 +2,6 @@
  * Only a completed match gets a review cursor. Its initial state is the
  * server fold of the verified opening. The client can apply subsequent
  * visible events without a seed or an alternative opening validator.
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';

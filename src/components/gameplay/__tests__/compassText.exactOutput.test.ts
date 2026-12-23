@@ -1,8 +1,6 @@
 /**
  * Exact text for every hex6 compass surface, including invalid facings, so
  * the six abbreviations can have one owner without changing any output.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IUnitToken } from '@/types/gameplay';
 

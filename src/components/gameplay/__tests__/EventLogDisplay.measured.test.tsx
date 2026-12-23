@@ -204,7 +204,6 @@ describe('jumps land in view once the target rows are measured', () => {
   });
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 describe('reading search results in context', () => {
   it('brings a last-line match toward the middle and lets the reader take over', () => {
     // The first turn-ten move is fully visible at the very bottom.

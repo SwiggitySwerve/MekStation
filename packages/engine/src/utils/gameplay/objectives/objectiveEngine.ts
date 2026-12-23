@@ -4,8 +4,6 @@
  * Control detection and victory evaluation for hex-based scenario
  * objectives. The engine is a set of pure functions consumed by the
  * game-over check and the per-turn control-detection pass.
- *
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
@@ -79,8 +77,6 @@ function occupantsByHex(
  *
  * Returns the NEW marker (control may be unchanged). `holdProgress` is
  * NOT advanced here — see `advanceObjectiveControl`.
- *
- * @spec scenario-objectives — Objective Control Detection
  */
 export function detectObjectiveControl(
   marker: IObjectiveMarker,
@@ -121,8 +117,6 @@ export interface IObjectiveControlChange {
  * resolves the new controller, then advances `holdProgress` (increment
  * while held by the same side, reset to 0 on any loss of control or
  * contest).
- *
- * @spec scenario-objectives — Objective Control Detection
  */
 export function advanceObjectiveControl(
   marker: IObjectiveMarker,
@@ -336,8 +330,6 @@ function evaluateBreakthrough(
  *
  * Without objective markers a side wins by destruction, or by the Cripple
  * condition when the opening names it.
- *
- * @spec scenario-objectives — Objective-Based Victory Evaluation
  */
 export function evaluateObjectiveOutcome(
   state: IGameState,

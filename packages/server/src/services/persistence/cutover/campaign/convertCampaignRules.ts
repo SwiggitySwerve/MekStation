@@ -1,8 +1,6 @@
 /**
  * Conversion on the staging database only. Authority is established before
  * interpreting any evidence. Existing selections and replica records stay put.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

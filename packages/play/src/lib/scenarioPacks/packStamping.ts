@@ -33,9 +33,6 @@
  * a single campaign row and never collide across rows, so they MAY keep
  * their minted values (design D4.1) — this implementation exercises
  * that allowance rather than remapping them.
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D4, D11)
  */
 
 import type { CampaignPackPayload, EncounterPackPayload } from './packSchemas';

@@ -2,8 +2,6 @@
  * Auto-Grant Scenario Awards (Extended Tiers)
  *
  * Campaign mission completion awards automatically granted based on mission count.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

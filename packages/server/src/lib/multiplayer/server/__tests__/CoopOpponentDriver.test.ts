@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import '@/lib/p2p/localBattleHost';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -411,7 +410,6 @@ const isOpponentEvent = (event: IGameEvent, type: GameEventType) =>
  * its own movement lock. Once committed, the live and replay streams both
  * deliver the visible move before that lock, in fold order. A declaration
  * without its matching lock would reveal a pending order.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 function assertHidden(frames: readonly IServerMessage[], turn?: number) {
   const live = frames.flatMap((frame) =>
@@ -2262,8 +2260,6 @@ describe.each([
 /**
  * Release 4 only: the order choice that precedes every activation, the
  * refusal of an unfinished decision, and fogged reveal at a unit's lock.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 describe.each([false, true])(
   'release 4 co-op opponent turn order authority=%s',
@@ -2453,7 +2449,6 @@ describe.each([false, true])(
       const [lock] = opponentLocks(await store.getEvents(MATCH));
       expect(hostSocket.moveLocksAtDelivery).toEqual([[lock.id]]);
       expect(guestSocket.moveLocksAtDelivery).toEqual([[lock.id]]);
-      // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
       expect(declarations(hostSocket.frames)).toHaveLength(1);
       expect(declarations(guestSocket.frames)).toHaveLength(1);
       assertHidden(hostSocket.frames);

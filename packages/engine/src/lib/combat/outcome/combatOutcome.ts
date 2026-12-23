@@ -12,8 +12,6 @@
  * field). Callers needing byte-equal repeats should override
  * `capturedAt` via the helper signature or freeze the clock at the
  * test boundary.
- *
- * @spec openspec/specs/after-combat-report/spec.md
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';

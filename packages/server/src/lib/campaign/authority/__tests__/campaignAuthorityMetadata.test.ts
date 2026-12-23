@@ -7,8 +7,6 @@
  * that fact could silently degrade: a pre-D2 record quietly loading
  * without one, a corrupt role quietly reading as source, and a replica
  * quietly accepting a mutation.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import Database from 'better-sqlite3';

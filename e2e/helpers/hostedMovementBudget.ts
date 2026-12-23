@@ -1,7 +1,5 @@
 /** Hosted movement planning on the active seat: mode list, a real map
  * destination and the commit check's MP budget per mode, without ordering.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 

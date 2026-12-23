@@ -9,7 +9,6 @@
  * Pure presentational. Caller passes the resolved contract metadata —
  * the panel doesn't reach into stores.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 6 (Contract Status Panel)
  * @module components/gameplay/post-battle/ContractPanel
  */
 

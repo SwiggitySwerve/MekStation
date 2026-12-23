@@ -33,7 +33,6 @@
  * engine-side roll.
  *
  * @module lib/campaign/fastForward/deriveBattleSeed
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { identitySeed } from '@/utils/gameplay/identitySeed';

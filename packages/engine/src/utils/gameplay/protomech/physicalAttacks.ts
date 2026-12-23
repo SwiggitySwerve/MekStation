@@ -8,8 +8,6 @@
  *   - Punch: damage = floor(tonnage / 5). Max 3 for a 15-ton Ultraheavy.
  *   - No main-gun melee (the main gun is fixed fire only).
  *   - Quad protos cannot punch (no arms).
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §6
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

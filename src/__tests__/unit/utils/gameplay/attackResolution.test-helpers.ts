@@ -2,8 +2,6 @@
  * Attack Resolution Tests
  * Tests for attack declaration and resolution flow.
  *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
- *
  * Note on `damage: 5` literals below (task 8.2 of wire-real-weapon-data):
  * these fixtures exercise the attack-flow plumbing (declaration →
  * resolution → damage-applied events), NOT catalog damage values. The

@@ -1,6 +1,5 @@
 /**
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5: rehearse conversion on copies)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5: rehearse conversion on copies)
  */
 import {
   decodeStructuredValue,

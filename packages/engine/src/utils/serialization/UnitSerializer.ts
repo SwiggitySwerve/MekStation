@@ -2,8 +2,6 @@
  * Unit Serialization Utilities
  *
  * Implements JSON save/load for unit data.
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 
 import { createSourceMountLinkWriter } from '@/services/units/unitLoaderService/mountInstanceId';

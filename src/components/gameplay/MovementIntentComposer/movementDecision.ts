@@ -1,7 +1,6 @@
 /**
  * The board action and composer both project the very next decision from the
  * same validated budgets. Only the composer can actually lock an order.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type { IBudgetOption, MovementType } from '@/types/gameplay';
 /** The next decision the compact row is waiting on. */

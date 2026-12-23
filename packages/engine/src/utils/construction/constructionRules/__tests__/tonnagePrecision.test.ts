@@ -4,8 +4,6 @@
  * Local contract: hundredths-of-a-ton (0.01 t) precision at construction
  * decision and presentation boundaries, sharing packages/engine/src/utils/validation/unitWeight.ts
  * (pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestEntity.java:1083).
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

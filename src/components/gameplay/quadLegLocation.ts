@@ -6,9 +6,6 @@
  * `CATALOG_TO_RUNNER_LOC` owns that placement (front legs in the arm slots,
  * rear legs in the leg slots; MegaMek 48fcb2f64 QuadMek.java:66-70,88-96 and
  * 570-578), so this lookup is derived from it rather than restated.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import type { QuadPipLocation } from '@/types/gameplay';

@@ -13,8 +13,6 @@
  * Times come from the caller. This module never reads the system clock.
  * Server-internal only. Share UI is 2.2, replica store is 2.3, and the
  * campaign-sync channel is 3.3.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import type Database from 'better-sqlite3';

@@ -10,7 +10,6 @@ import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 
 import { useEquipmentBrowser } from '../useEquipmentBrowser';
 
-/** @spec openspec/specs/equipment-browser/spec.md */
 const weapon: IEquipmentItem = {
   id: 'ac-10',
   name: 'AC/10',

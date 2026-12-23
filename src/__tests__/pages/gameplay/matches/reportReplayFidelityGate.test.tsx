@@ -3,8 +3,6 @@
  * build's reader maximum, and a 409 reload-required answer reaches the
  * existing error branch, which shows `body.error` verbatim. That branch is
  * unchanged since v2.1.3, so this is also what a v2.1.3 tab shows.
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';

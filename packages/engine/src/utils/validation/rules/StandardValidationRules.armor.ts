@@ -2,8 +2,6 @@
  * Standard Validation Rules
  *
  * Implements the core validation rules for BattleMech construction.
- *
- * @spec openspec/specs/
  */
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 

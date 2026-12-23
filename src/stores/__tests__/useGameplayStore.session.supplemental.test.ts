@@ -13,7 +13,6 @@
  * records `encounterMeta`. Quick game, skirmish, multiplayer and generated
  * scenarios record the unit's own name there, so their sheet and inspector
  * read "Unknown Pilot" rather than the mech name.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
@@ -147,7 +146,6 @@ function adoptedPilotNames(
 }
 
 describe('setInteractiveSessionLogic supplemental display derivation', () => {
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('preserves an explicitly unarmed profile without treating a missing profile as disclosed', () => {
     const loader = { ...adaptedMech('loader', GameSide.Player), weapons: [] };
     const session = new InteractiveSession(

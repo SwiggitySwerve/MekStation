@@ -1,7 +1,5 @@
 /**
  * Validation Rules Barrel Export
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 export * from './ValidationRuleRegistry';

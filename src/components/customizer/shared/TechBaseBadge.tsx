@@ -3,8 +3,6 @@
  *
  * Displays tech base mode with appropriate color coding.
  * Supports IS, Clan, and Mixed tech display.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import React from 'react';

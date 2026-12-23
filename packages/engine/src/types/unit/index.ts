@@ -1,7 +1,5 @@
 /**
  * Unit Types Barrel Export
- *
- * @spec openspec/specs/unit-entity-model/spec.md
  */
 
 // Core unit interfaces

@@ -36,7 +36,6 @@
  * the upstream merged these three into one reference. Commands here
  * bind to `activeUnit` only.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.1, §1.2
  */
 

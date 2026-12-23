@@ -3,8 +3,6 @@
  * encounter, the selected campaign units with their roster pilots, and an
  * equally sized AI opponent with its own pilots. The caller holds the write
  * transaction, so a refusal here or in its final preview leaves no rows.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 

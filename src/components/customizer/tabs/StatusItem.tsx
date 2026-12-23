@@ -22,7 +22,6 @@ const STATUS_COLORS: Record<StatusLevel, string> = {
 /**
  * Keep each statistic within the visible editor, including on phones whose
  * outer workspace clips overflow. Keep a single row when space permits.
- * @spec openspec/specs/customizer-responsive-layout/spec.md
  */
 export function UnitStatusBar({
   children,

@@ -11,8 +11,6 @@
  * and falls back to full replay; and - via the REAL schema registry
  * fingerprint - a target-schema or upcaster change invalidates a prior
  * checkpoint even when the projector version is unchanged.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import {

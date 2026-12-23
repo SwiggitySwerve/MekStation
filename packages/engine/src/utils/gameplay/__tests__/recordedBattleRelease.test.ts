@@ -1,5 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/replay-library/spec.md */
 import { createDemoSession } from '@/__fixtures__/gameplay/demoSession';
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';

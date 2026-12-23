@@ -13,7 +13,6 @@ const arcs = (bv: number[], heat = bv.map(() => 0)) =>
     heat: heat[index],
   }));
 
-/** @spec establish-all-unit-data-parity: Large aerospace offensive fire pool */
 describe('pinned LargeAeroBVCalculator offensive stage', () => {
   it('reproduces Union (2708) offense 2339.75 from valued native arc facts', () => {
     // Native type BVs and ammo ratios; no contract conversion or final-BV claim.

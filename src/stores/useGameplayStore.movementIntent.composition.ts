@@ -6,8 +6,6 @@
  * legs by `jumpLegMpCost`, the price `routeLeg` gives a Jump leg);
  * the reducers and the budget projection in `useGameplayStore.movementIntent`
  * build on them, and that module re-exports the public ones.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import {
@@ -181,9 +179,6 @@ export interface IComposedMovementDeclaration {
  * A drafted same-hex turn declares a zero-hex move at the start hex with the
  * chosen facing under the locked ground mode. It returns `null` under Jump or
  * Stationary, which would otherwise commit the turn free or reject it.
- *
- * @spec openspec/specs/movement-system/spec.md (Stationary unit generates no movement heat)
- * @spec openspec/specs/tactical-movement-intent/spec.md (Budget Resolver and Explicit Lock-In)
  */
 export function intentToMovementDeclaration(
   state: IMovementIntentState,

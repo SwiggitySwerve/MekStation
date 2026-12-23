@@ -14,9 +14,6 @@
  * Reads platoon size from useInfantryStore (squadSize × numberOfSquads).
  * Current trooper count defaults to max (full strength) as combat session state
  * is not yet wired — this will be populated by add-infantry-combat-behavior.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Infantry Platoon Counter
  */
 
 import React from 'react';

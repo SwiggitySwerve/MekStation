@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {

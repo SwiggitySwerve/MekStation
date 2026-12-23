@@ -3,8 +3,6 @@
  *
  * Covers tasks.md 3.6: populated, empty, and error variants of the
  * Finances & Loans surface (CP2b — `add-campaign-command-ui`, design D8).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

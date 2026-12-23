@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';

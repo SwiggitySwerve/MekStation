@@ -9,8 +9,6 @@
  *
  * A campaign with no row is in implicit `legacy` state (the pre-migration
  * world); writers persist the first marker when migration begins.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
 import type Database from 'better-sqlite3';

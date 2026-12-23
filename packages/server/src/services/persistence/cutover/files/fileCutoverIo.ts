@@ -5,8 +5,7 @@
  * Nothing here lists a directory. Writes are exclusive-create only, so an
  * existing destination is never overwritten. See RULES.md §Filesystem.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import { createHash } from 'node:crypto';

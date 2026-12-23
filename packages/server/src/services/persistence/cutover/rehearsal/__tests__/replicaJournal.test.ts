@@ -3,8 +3,6 @@
  * streams. The real replica store writes both of a grant's streams here.
  * The copy is clean while its campaign is present and blocked, naming the
  * campaign, once the campaign row is gone.
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import type Database from 'better-sqlite3';
 

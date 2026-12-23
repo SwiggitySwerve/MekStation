@@ -3,7 +3,6 @@
  * abstract parts (`standard-armor-pt`, `ammo-<bin>`) with no market price
  * owner, so Solo uses these provisional rates instead of upstream parity.
  * Labor is free and stocked parts cost nothing.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
 

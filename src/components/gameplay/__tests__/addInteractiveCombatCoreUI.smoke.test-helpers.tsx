@@ -8,8 +8,6 @@
  *   12.3 Emitting a damage event adds an event log entry.
  *   12.4 Resizing the viewport below 1024px collapses the action
  *        panel into a drawer.
- *
- * @spec openspec/changes/add-interactive-combat-core-ui/tasks.md § 12
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';

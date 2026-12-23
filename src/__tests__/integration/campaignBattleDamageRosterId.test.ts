@@ -28,7 +28,6 @@
  *
  * Expected to FAIL on main until the session-unit-id → roster-unit-id remap
  * exists.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';

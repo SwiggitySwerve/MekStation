@@ -6,8 +6,6 @@
  *   (Walk=+1, Run=+2, Jump=max(3,jumpMP), Stationary=0)
  *   and honors no-heat unit profiles.
  * - HEX_COLORS exposes per-movement-type tile colors (walk/run/jump)
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

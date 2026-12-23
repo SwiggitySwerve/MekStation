@@ -5,7 +5,6 @@
  * Extended by add-aerospace-construction to include construction-time types.
  *
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';

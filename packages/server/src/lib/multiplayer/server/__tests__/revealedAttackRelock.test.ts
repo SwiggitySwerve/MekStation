@@ -75,7 +75,6 @@ function roster(extraIds: readonly string[] = []): IGameUnit[] {
   }));
 }
 
-/** @spec openspec/specs/game-engine-orchestration/spec.md */
 describe.each(['memory', 'sqlite'] as const)(
   'revealed attack locking (%s)',
   (storage) => {

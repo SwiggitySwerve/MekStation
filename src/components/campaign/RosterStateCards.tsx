@@ -9,8 +9,6 @@
  * so unrelated campaign-store writes don't trigger re-renders. The damage
  * figure itself is diffed against the unit's `IUnitMaxState` companion on
  * `campaign.unitMaxStates[unitId]`.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import React, { useMemo } from 'react';
 import { useStore } from 'zustand';

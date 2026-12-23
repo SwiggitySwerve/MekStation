@@ -340,7 +340,6 @@ export function PhysicalControls(
  * declaration until its phase closes. A version-4 move is public once its
  * unit locks, firing orders once every shooting unit locks (they then
  * resolve together), and physical attacks when their window closes.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 export function opponentRevealGuidance(sequencedPhase?: GamePhase): string {
   switch (sequencedPhase) {

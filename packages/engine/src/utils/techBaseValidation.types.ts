@@ -11,9 +11,6 @@
  * This file must not import from `./techBaseValidation`,
  * `./techBaseValidation.helpers`, or `./techBaseValidation.mapping` —
  * it is a leaf.
- *
- * @spec openspec/specs/component-configuration/spec.md
- * @spec openspec/specs/tech-base-integration/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

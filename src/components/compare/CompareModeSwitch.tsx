@@ -1,9 +1,6 @@
 /**
  * Switch between stock catalog comparison and saved-design comparison. Two
  * equal segments with short labels, so both fit side by side at 320px.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import Link from 'next/link';
 

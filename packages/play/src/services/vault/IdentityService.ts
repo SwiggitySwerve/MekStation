@@ -6,8 +6,6 @@
  *
  * Uses Ed25519 for signing (via Web Crypto API / Node crypto).
  * Uses AES-GCM-256 for encrypting private keys at rest.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

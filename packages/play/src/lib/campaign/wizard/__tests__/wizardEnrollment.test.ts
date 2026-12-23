@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';

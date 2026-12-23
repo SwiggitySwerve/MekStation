@@ -14,8 +14,6 @@
  *   caller from the request would let anyone rewind wearing the host.
  * - **A refused caller writes nothing.** The storage census is the
  *   assertion, the same way the commit module test proves it.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

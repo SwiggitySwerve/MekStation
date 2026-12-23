@@ -17,8 +17,6 @@
  * MekStation keeps its user-requested check for a turn that ends the move
  * (MegaMek rolls only when the unit then leaves the hex,
  * `Entity.java:9508`).
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -4,8 +4,6 @@
  * Asserts the to-hit forecast helper builds per-weapon TN +
  * modifier breakdown + 2d6 hit probability, and the expected-hits
  * total matches the per-weapon sum.
- *
- * @spec openspec/changes/add-attack-phase-ui/tasks.md § 6
  */
 
 import type { IAttackerState, ITargetState } from '@/types/gameplay';

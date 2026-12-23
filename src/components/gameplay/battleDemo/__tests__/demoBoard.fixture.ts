@@ -1,5 +1,4 @@
 /** Scripted board fixture for DemoBoard tests: raised hexes, three mechs.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { act } from '@testing-library/react';
 

@@ -10,9 +10,6 @@
  *
  * The links component is presentational; the store read lives in
  * `useIsActiveQuickGameMatch` so callers decide where state is read.
- *
- * @spec openspec/specs/combat-analytics/spec.md
- * @spec openspec/specs/quick-session/spec.md
  */
 
 import Link from 'next/link';

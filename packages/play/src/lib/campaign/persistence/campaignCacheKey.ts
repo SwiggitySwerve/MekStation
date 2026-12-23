@@ -18,9 +18,6 @@
  * against the server would produce a campaign that never existed on
  * either side, assembled from two different points in its history. When
  * they disagree, the source wins whole.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 /** What a cached copy claims to be. */

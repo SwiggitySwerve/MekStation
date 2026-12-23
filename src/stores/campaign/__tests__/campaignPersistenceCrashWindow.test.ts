@@ -13,10 +13,6 @@
  * second drives the same behaviour through the real `pagehide` and
  * `visibilitychange` events the wiring module registers, so the listener
  * install/uninstall pair is covered by the same file.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- *   - Requirement: Pending client mutations are flushed before the document is discarded
  */
 
 import type { StoreApi } from 'zustand';

@@ -4,8 +4,6 @@
  * clear of a measured control rail. They still do after a viewport resize
  * and after the layer group is stowed, and neither change moves a camera
  * the player panned.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

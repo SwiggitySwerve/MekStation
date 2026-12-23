@@ -18,8 +18,6 @@
  *     intents, Wave 4 will add reconnect-resume framing). Adding a new
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';

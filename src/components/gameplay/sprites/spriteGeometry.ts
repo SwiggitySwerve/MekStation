@@ -5,10 +5,6 @@
  * 200-unit sprite viewBox, centred on the sprite. This module owns the single
  * factor that maps those viewBox units to token-local map units, so the two
  * layers cannot drift apart.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Sprite Scaling
- *        §Armor Pip Damage Overlay
  */
 
 import { HEX_HEIGHT, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';

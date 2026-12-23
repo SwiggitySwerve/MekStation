@@ -3,8 +3,6 @@
  *
  * Handles persistence of queued messages for offline peers.
  * Supports store-and-forward pattern for P2P sync.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

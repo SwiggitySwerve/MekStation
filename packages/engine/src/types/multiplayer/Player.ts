@@ -12,8 +12,6 @@
  *     `?token=<base64>`).
  *   - `publicKey` and `signature` are themselves base64 strings inside
  *     the JSON so the outer base64 envelope contains plain ASCII.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import { z } from 'zod';

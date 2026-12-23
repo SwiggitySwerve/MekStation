@@ -5,10 +5,6 @@
  * All heat-related thresholds across the codebase MUST reference these constants.
  *
  * Based on TotalWarfare / TechManual heat effects table + MegaMek canonical values.
- *
- * @spec openspec/changes/full-combat-parity/specs/heat-overflow-effects/spec.md
- * @spec openspec/changes/full-combat-parity/specs/shutdown-startup-system/spec.md
- * @spec openspec/changes/full-combat-parity/specs/heat-management-system/spec.md
  */
 
 // Standard Mek engine, MegaMek 48fcb2f64 Engine.java:699-755 and

@@ -3,8 +3,6 @@
  * never heard of it. Only a copy the browser REHYDRATED from storage is a
  * legacy copy. A campaign created this session that has simply not been
  * saved yet is new, and belongs on the ordinary create path.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8, D10)
  */
 
 /**

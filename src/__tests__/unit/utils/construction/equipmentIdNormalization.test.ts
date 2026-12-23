@@ -3,8 +3,6 @@
  *
  * Comprehensive test suite for the normalizeEquipmentId function in equipmentBVResolver.ts.
  * Tests the 6-stage normalization pipeline and known problematic IDs from EC findings.
- *
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import {

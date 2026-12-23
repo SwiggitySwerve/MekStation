@@ -9,8 +9,6 @@
  *      eliminates modulo bias; the 3% tolerance is wide enough to be
  *      effectively flake-free in CI while still catching a broken
  *      sampler (which would skew at least one face by 16%+).
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';

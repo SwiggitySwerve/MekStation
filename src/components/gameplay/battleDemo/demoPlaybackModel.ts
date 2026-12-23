@@ -1,5 +1,4 @@
 /** Pure playback rules for the scripted battle demo.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IDemoClock, IDemoStep } from './types';
 

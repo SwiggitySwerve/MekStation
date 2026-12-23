@@ -2,8 +2,6 @@
  * Data Integrity Validation Utilities
  *
  * Implements validation and repair for unit data.
- *
- * @spec openspec/specs/data-integrity-validation/spec.md
  */
 
 import {

@@ -3,8 +3,6 @@
  *
  * Zustand store for vault identity state management.
  * Handles identity initialization, unlocking, and state.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { create } from 'zustand';

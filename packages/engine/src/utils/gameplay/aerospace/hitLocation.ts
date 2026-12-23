@@ -14,8 +14,6 @@
  *
  * Rolls of 2 and 12 are `TAC` (Threshold to Advance Crit) — they always trigger
  * an aerospace critical-hit roll in addition to the hit.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 2)
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';

@@ -13,9 +13,6 @@
  * `battlearmor/vibroClawDispatch.ts`, resolver at `battlearmor/vibroClaw.ts`,
  * per `wire-vibroclaw-attack-dispatch`) have shipped; §8 brush-off /
  * dislodge resolution remains resolver-level.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- * @spec openspec/changes/add-battle-armor-combat/specs/combat-resolution/spec.md
  */
 
 import type {
@@ -321,9 +318,6 @@ export interface IBASwarmFireSquadDef {
  *   - +2 vibroclaws                                          → 14
  *   - +myomer booster active                                 → 22
  *   - 2 of 4 troopers dead (only SmallLaser, no claws/myomer)→ 6
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Swarm Fire While Attached)
  */
 export function calculateSwarmDamage(
   squad: IBASquadCombatState,
@@ -408,9 +402,6 @@ export interface IBALegAttackSquadDef {
  *   - +myomer booster active, 4 troopers           → 12  (4 + 0 + 8)
  *   - +4 vibroclaws + myomer + 4 troopers          → 16  (4 + 4 + 8)
  *   - 0 active troopers                            → 0
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 export function calculateLegAttackDamage(
   squad: IBASquadCombatState,

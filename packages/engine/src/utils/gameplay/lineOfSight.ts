@@ -1,8 +1,6 @@
 /**
  * Line of Sight Calculation Module
  * Implements BattleTech LOS rules with terrain blocking.
- *
- * @spec openspec/specs/terrain-system/spec.md
  */
 
 import type {

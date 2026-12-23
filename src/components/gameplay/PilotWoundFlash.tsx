@@ -16,8 +16,6 @@
  * The component is fully driven by props: parent decides which state
  * to show. Animation is internal (the yellow flash auto-clears after
  * 800ms; the badge / banner persist until props change).
- *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 5, § 6, § 9.3
  */
 
 import React, { useEffect, useRef, useState } from 'react';

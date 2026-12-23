@@ -6,8 +6,6 @@
  * baseline, event or replay byte, with the fixed fog-projection-unavailable
  * reason and WS 1008. Membership is verified first; fog-off delivery,
  * including two same-side players plus a non-playing GM, is unchanged.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 
 import { readdirSync, readFileSync } from 'node:fs';

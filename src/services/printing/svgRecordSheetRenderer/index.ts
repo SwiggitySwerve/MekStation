@@ -1,8 +1,6 @@
 /**
  * SVG Record Sheet Renderer
  * Barrel export for all renderer modules
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 // Main renderer class

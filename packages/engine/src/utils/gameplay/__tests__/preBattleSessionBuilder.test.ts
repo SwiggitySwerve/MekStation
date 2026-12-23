@@ -1,7 +1,5 @@
 /**
  * Tests for the skirmish pre-battle session builder.
- *
- * @spec openspec/changes/add-skirmish-setup-ui/specs/game-session-management/spec.md
  */
 
 import {

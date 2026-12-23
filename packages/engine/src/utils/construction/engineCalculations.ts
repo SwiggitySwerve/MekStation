@@ -2,8 +2,6 @@
  * Engine Calculations
  *
  * Functions for calculating engine weight, slots, and related properties.
- *
- * @spec openspec/specs/engine-system/spec.md
  */
 
 import {

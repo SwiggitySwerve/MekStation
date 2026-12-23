@@ -1,7 +1,6 @@
 /**
  * One pending phase transition can wait for the board's animations.
  * A queue reset cancels it, and reduced motion never waits.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
 

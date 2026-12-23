@@ -4,9 +4,6 @@
  * Covers the `AI Jump-Jet Tactics` requirement of `add-ai-advanced-systems`
  * — scenarios "Bot jumps to clear costly terrain", "Heat-unsafe jump is
  * rejected", and "Bot jumps to escape a charge" (the `evaluateJump` side).
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Jump-Jet Tactics
  */
 
 import type {

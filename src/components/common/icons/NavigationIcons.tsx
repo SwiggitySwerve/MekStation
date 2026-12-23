@@ -15,7 +15,6 @@ import { SvgIcon, type IconSize } from '@/components/ui/SvgIcon';
 // Brand Icons
 // =============================================================================
 
-/** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
 export function MekStationIcon({
   className = '',
   size = 20,

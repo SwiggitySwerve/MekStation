@@ -4,7 +4,6 @@
  * (InteractiveSession.actions.attackProjection) and the solo battle board
  * forecasts each weapon from it before the player proposes the attack, so the
  * preview and the record have this one owner.
- * @spec openspec/specs/to-hit-resolution/spec.md
  */
 import type {
   ICombatRangeHex,

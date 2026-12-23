@@ -27,8 +27,6 @@
  * withheld the snapshot that committed them (`campaignGrantPageView`). A
  * cut below the head never carries a commit made after the grant's next
  * delivered item; the tail's reader applies the page's rules after it.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {

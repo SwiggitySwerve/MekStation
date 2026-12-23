@@ -16,8 +16,6 @@
  *   - Seats are flat (one array on the meta) rather than nested by side
  *     so producers/consumers don't have to walk a 2-level tree to find
  *     a slot by id.
- *
- * @spec openspec/changes/add-multiplayer-lobby-and-matchmaking-2-8/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';

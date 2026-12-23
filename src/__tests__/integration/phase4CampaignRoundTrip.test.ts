@@ -34,8 +34,6 @@
  * Synthetic outcomes are used in place of full bot-vs-bot match runs so
  * the assertions stay deterministic — the wiring itself is what's under
  * test, not the combat math.
- *
- * @spec openspec/changes/wire-encounter-to-campaign-round-trip/specs/game-session-management/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

@@ -12,8 +12,6 @@
  * This helper centralizes that translation and makes a missing-weapon lookup
  * observable (console warning) while keeping combat execution resilient
  * (returns null → caller skips the weapon). The hardcoded fallback is gone.
- *
- * @spec openspec/changes/wire-real-weapon-data/proposal.md
  */
 
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';

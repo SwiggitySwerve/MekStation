@@ -1,4 +1,3 @@
-/* @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
 .wheel {
   --blade: clamp(114px, 32cqw, 126px);
   --grip: 47px;

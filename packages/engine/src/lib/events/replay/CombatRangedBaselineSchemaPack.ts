@@ -21,8 +21,6 @@
  * RNG lookup (task 6.3; the contract test pins the import surface).
  *
  * Not wired to production replay until the task-11 composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

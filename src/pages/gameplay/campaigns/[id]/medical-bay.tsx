@@ -3,8 +3,6 @@
  *
  * The read-only injured-pilot list (CP2a, design D4). Recovery is driven
  * by the day-advancement healing processor, not by this page.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import React from 'react';

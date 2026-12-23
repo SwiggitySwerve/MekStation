@@ -4,8 +4,6 @@
  * Covers design D5: the spectator surface renders the read-only mirror
  * session and exposes NO movement, attack, phase, or concede controls,
  * plus a visible spectator indicator (task 7.2).
- *
- * @spec openspec/specs/multiplayer-matchmaking/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -137,7 +135,6 @@ describe('NetworkedGameSurface — spectator mode', () => {
     ).not.toBeInTheDocument();
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('keeps the exit usable while the board and menu are inert', () => {
     renderSpectator(
       {

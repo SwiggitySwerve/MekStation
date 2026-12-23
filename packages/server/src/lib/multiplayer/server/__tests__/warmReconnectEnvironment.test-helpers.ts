@@ -11,7 +11,6 @@
  * restores real timers and the journal authority default, then closes and
  * deletes the case's files. `untilHostIdle` waits for the host's own
  * serialized command queue instead of counting microtask turns.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import '@/lib/p2p/localBattleHost';

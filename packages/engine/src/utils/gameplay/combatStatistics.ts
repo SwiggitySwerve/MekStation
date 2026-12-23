@@ -1,8 +1,6 @@
 /**
  * Combat Statistics Projection Functions
  * Aggregate combat statistics from game events.
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import type { ITransferDamagePayload } from '@/types/gameplay/GameSessionStatusEvents';
@@ -26,15 +24,11 @@ import {
  * Matrix key for damage with no attributable source. The key is kept for
  * compatibility with existing consumers; the UI labels it "Unattributed"
  * because a missing source does not prove self or environment damage.
- *
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
  */
 export const UNATTRIBUTED_DAMAGE_SOURCE = 'Self/Environment';
 
 /**
  * How a DamageApplied event's source was determined.
- *
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
  */
 export enum DamageCreditBasis {
   /** The event named its source (`sourceUnitId`). Always wins. */
@@ -47,8 +41,6 @@ export enum DamageCreditBasis {
 
 /**
  * Source credit for one DamageApplied event.
- *
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
  */
 export interface IDamageCredit {
   readonly targetId: string;
@@ -211,9 +203,6 @@ interface ICombatCredits {
  *
  * Damage that carries into the next location is counted there, not twice, and
  * a unit is destroyed once however often an old log repeats it.
- *
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
- * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
 function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
   const damage: IDamageCredit[] = [];

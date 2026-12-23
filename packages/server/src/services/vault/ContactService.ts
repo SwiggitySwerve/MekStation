@@ -3,8 +3,6 @@
  *
  * Handles contact management including adding, updating, and removing contacts.
  * Provides validation and lookup by friend code.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -1,7 +1,5 @@
 import type { IWeapon } from '@/simulation/ai/types';
 /**
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Finding 5 parity suite: interactive (`resolveAttack` / `InteractiveSession`)
  * vs simulated (`SimulationRunner` `resolveWeaponHit`) hit-location handling
  * for covered and hull-down BattleMechs.

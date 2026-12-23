@@ -1,4 +1,3 @@
-// @spec openspec/specs/multiplayer-game-surface/spec.md
 import React from 'react';
 
 import {

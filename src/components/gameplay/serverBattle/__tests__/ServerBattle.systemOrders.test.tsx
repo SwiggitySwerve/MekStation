@@ -1,7 +1,6 @@
 /**
  * Clear Turret Jam and Stealth Armor beside the unit in a campaign battle and
  * in an online one: shown only while allowed, asked about, then proposed.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';

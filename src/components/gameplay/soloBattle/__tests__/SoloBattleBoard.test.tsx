@@ -2,8 +2,6 @@
  * The solo battle board only proposes campaign actions. Sessions come from
  * the real campaign command path so every phase and activation is one the
  * server can produce.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -127,7 +125,6 @@ beforeAll(() => {
   );
 });
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 // These tests press each step themselves.
 beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
 afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
@@ -264,7 +261,6 @@ describe('SoloBattleBoard', () => {
     );
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('opens on the terrain and lets the player add firing arcs independently', () => {
     renderBoard(initial);
     const arcs = screen.getByRole('button', { name: 'Firing arcs' });
@@ -527,7 +523,6 @@ describe('SoloBattleBoard', () => {
     expect(screen.getAllByText('Out of range')).toHaveLength(outOfRange.length);
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   it('explains Evade and passes the activation with no declaration', () => {
     const session = adjacentPhysicalSession(playerPhysical);
     const state = session.currentState;

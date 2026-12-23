@@ -77,7 +77,6 @@ function readCanonicalVehicle(fileName: string): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 it('reopens a saved railcar from the current chassis facts despite an older cached hull flag', () => {
   const vehicle = mapToVehicleState(
     readCanonicalVehicle('Flatbed Railcar.json'),

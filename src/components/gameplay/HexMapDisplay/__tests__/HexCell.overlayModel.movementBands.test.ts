@@ -1,4 +1,3 @@
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import { HEX_COLORS } from '@/constants/hexMap';
 import { MAP_FILL_STRENGTHS } from '@/constants/mapOverlays';
 import { MovementType, type IMovementRangeHex } from '@/types/gameplay';

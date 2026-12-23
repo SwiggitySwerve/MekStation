@@ -7,9 +7,6 @@
  *   - `battlevalue/BVCalculator.java:103-120` (`getBVCalculator` family dispatch)
  *   - `battlevalue/BVCalculator.java:190-194` (`calculateBaseBV` base unit BV)
  *   - `battlevalue/BVCalculator.java:232-242` (`processBaseBV` legitimate zero BV)
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'fs';

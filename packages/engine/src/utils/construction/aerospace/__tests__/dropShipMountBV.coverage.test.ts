@@ -3,7 +3,6 @@ import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 import { resolveDropShipMountBV } from '../dropShipMountBV';
 import { calculateLargeAerospaceFirePool } from '../largeAerospaceFirePool';
 
-/** @spec establish-all-unit-data-parity: DropShip mount valuation */
 describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
   const mounts = (ids: string[], location = 'NOSE') =>
     ids.map((equipmentId) => ({ equipmentId, location }));

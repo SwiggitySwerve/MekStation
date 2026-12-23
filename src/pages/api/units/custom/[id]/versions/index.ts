@@ -2,8 +2,6 @@
  * Unit Versions API - List Versions
  *
  * GET /api/units/custom/:id/versions - List version history for a unit
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -21,8 +21,6 @@
  *   - PR-A (this file): types + register/unregister/getOwner/listSlots/subscribe
  *   - PR-B: wraps GameplayLayout with the shell; calls register at slot mount
  *   - PR-C: wires shellMode flag into the registry to filter per-mode owners
- *
- * @spec openspec/changes/add-tactical-command-shell/tasks.md §1.2
  */
 
 import { useMemo, useRef } from 'react';

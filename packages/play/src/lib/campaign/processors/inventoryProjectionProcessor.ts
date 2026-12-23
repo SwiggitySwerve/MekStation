@@ -15,7 +15,6 @@
  * independently-mutated store. A campaign with no battles produces an
  * empty `ICampaignInventory` with a zeroed summary.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/processors/inventoryProjectionProcessor
  */
 

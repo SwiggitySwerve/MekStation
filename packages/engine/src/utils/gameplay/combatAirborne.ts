@@ -58,7 +58,6 @@ export function isRepresentedAirborneVTOLOrWiGE(
  * Native Entity airborne disjunction, not the caller's represented flag.
  * MegaMek 48fcb2f64 Entity.java:14126-14148,15944-15948;
  * IAero.java:945-979. See combatAirborne.RULES.md for lifecycle mapping.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/quirk-combat-integration/spec.md
  */
 export function deriveTargetIsAirborne(
   unit: Pick<IUnitGameState, 'combatState' | 'destroyed'>,

@@ -4,9 +4,6 @@
  * The saved design, per-slot critical layout, mounted weapon locations and
  * ammo bin layout reach only the unit's owner. Everything else on the unit,
  * including its public `unitRef`, reaches every audience unchanged.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Replay Reflects Fog History)
  */
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import {

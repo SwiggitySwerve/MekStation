@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { createHash } from 'node:crypto';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';

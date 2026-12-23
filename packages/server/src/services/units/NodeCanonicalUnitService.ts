@@ -15,8 +15,6 @@
  *   wire this service at its entry point — no global swap needed.
  *
  * Loader pattern lifted from `scripts/validate-bv.ts:4648-5193`.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';

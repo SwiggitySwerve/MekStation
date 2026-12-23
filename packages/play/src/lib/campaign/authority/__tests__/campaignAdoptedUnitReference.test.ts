@@ -10,9 +10,6 @@
  * every named field back out of adoption one at a time - a `toEqual`
  * against a fixture the test also wrote would prove only that the test
  * agrees with itself.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Customized Units Adopt Canonically")
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

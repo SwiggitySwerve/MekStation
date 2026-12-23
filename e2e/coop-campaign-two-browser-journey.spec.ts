@@ -16,8 +16,6 @@
  * participation and post-battle reconciliation contract tests.
  *
  * @tags @game @smoke @playtest @coop @multiplayer
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import {

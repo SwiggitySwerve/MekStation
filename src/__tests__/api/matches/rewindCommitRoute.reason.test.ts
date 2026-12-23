@@ -4,7 +4,6 @@
  * rewindCommitRoute.test.ts (events committed at combat journal mode
  * `enabled`, so the S1 mirror writes the history the commit reads,
  * U21); private reads use the shipped GM gate.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import type Database from 'better-sqlite3';

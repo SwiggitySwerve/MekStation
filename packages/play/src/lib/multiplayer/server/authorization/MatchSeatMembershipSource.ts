@@ -20,8 +20,6 @@
  * roster), so ANY seat change - join, leave, swap, revocation -
  * changes the epoch without needing a separate counter column, and an
  * unchanged lobby keeps a stable epoch across restarts.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/authority-history/spec.md
  */
 
 import { sha256 } from 'js-sha256';

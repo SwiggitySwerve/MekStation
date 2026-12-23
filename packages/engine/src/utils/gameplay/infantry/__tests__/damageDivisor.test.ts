@@ -1,8 +1,5 @@
 /**
  * Infantry damage-divisor table tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Damage Divisor
  */
 
 import {

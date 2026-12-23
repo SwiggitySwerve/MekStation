@@ -1,7 +1,6 @@
 /**
  * The launcher's "Open full Quick Sim page" link: a supplied href wins,
  * otherwise the link is built from the encounter id.
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import '@testing-library/jest-dom';

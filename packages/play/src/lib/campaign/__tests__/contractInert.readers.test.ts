@@ -2,8 +2,6 @@
  * S1b inert contracts (matrix row K): a contract this build cannot process
  * (rules above the READER level, or an unreadable version) is carried, shown,
  * and never acted on. Every reader asks ONE predicate, `isContractInert`.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import * as fs from 'fs';
 import * as path from 'path';

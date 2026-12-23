@@ -7,7 +7,6 @@ import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 
-/** @spec openspec/changes/fix-campaign-creation-recovery/specs/campaign-persistence/spec.md */
 describe('campaign creation persistence isolation', () => {
   beforeEach(() => {
     jest.useFakeTimers();

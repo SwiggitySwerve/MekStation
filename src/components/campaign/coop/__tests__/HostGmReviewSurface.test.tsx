@@ -4,8 +4,6 @@
  * Covers: the review surface lists pending proposals with campaign
  * context (balance, standing, roster effect); approve and veto controls
  * forward the host's decision.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

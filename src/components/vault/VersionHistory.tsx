@@ -4,8 +4,6 @@
  * Components for viewing and managing version history of shared vault items.
  * Re-exports sub-components: VersionList, VersionDiffView, VersionPreviewModal,
  * and VersionRollbackDialog.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 export type {

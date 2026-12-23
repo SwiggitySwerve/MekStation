@@ -3,8 +3,6 @@
  *
  * Covers tasks.md 8.5 and the spec scenarios "The surface shows morale and
  * prestige" and "The surface exposes no mutation controls".
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

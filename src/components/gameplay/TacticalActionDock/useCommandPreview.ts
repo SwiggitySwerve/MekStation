@@ -33,7 +33,6 @@
  * That scoping lives at the call site (the dock + map host) since
  * this hook is a pure projection, not a stateful store.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §3.1, §3.2
  */
 

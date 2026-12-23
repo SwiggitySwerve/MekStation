@@ -1,6 +1,5 @@
 /** Positions the static shooting-lock indicators in the map's upright
  * projection. Individual reviews still use the actual muzzle and contact.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
 import type { DemoMiniatures, IPoint } from './demoFigureAnchors';

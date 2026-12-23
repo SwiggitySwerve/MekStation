@@ -1,6 +1,4 @@
 /**
- * @spec openspec/specs/multiplayer-game-surface/spec.md
- *
  * Presentational contract for the authority strip, the player-safe result
  * feed and the rejected-intent toast: plain-language role and path labels
  * over raw contract tokens (which stay on data attributes), a bounded feed,

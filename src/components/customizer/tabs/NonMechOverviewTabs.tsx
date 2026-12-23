@@ -13,8 +13,6 @@
  *
  * Every wrapper keeps the store's `name` field in sync with `chassis` + `model`
  * so the persisted unit name tracks identity edits.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useCallback } from 'react';

@@ -11,12 +11,6 @@
  *
  * The campaign date is pinned at enrollment, and the seed is the first whose
  * battle damages the custom 'Mech and spends ammunition.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/unit-entity-model/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/pilot-system/spec.md
  */
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';

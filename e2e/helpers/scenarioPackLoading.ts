@@ -20,9 +20,6 @@
  * immediately naming the store's own message — never a bare Playwright
  * selector-timeout message (spec: "A client-side load failure surfaces loud
  * and named").
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D3, D4)
  */
 
 import {

@@ -1,5 +1,4 @@
 /** Shared focus, hover and selection for native ground and wall hits.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 

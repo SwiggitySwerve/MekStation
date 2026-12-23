@@ -3,8 +3,6 @@
  *
  * Displays capacity utilization at the bottom of the customizer,
  * visible across all tabs.
- *
- * @spec openspec/changes/unify-equipment-tab/specs/equipment-tray/spec.md
  */
 
 import React from 'react';

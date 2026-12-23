@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for the PilotService business logic layer.
  * Tests cover CRUD operations, skill advancement, XP operations, wounds, and validation.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import {

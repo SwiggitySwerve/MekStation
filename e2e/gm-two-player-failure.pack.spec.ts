@@ -87,8 +87,6 @@
  * arm below names the match it belongs to, so these rows can arm several
  * faults across several tests without one landing on another's session.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @failure @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
  */
 

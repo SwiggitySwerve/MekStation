@@ -4,7 +4,6 @@
  * processed outcomes, the pending-write marker and the campaign roster.
  * Readers take the value the lifecycle owner resolved (`IEffective`), so a
  * nested item points at the exact entry its bytes came from.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';

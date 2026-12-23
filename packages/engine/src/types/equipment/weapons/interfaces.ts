@@ -3,8 +3,6 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  * Weapon Type Interfaces and Enumerations
  *
  * Core types shared across all weapon categories.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 
 import { EquipmentFlag } from '../../enums/EquipmentFlag';

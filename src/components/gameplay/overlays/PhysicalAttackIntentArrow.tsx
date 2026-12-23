@@ -19,8 +19,6 @@
  * and target hex coordinates and the variant to render. In the tabletop
  * camera endpoints sit on the lifted cell centres, and the DFA arc is
  * drawn screen-aligned so it always bows upward on screen.
- *
- * @spec openspec/changes/add-physical-attack-phase-ui/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

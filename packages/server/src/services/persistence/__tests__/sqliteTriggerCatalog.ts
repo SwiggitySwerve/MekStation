@@ -1,5 +1,4 @@
 /** Independent schema expectation for a freshly migrated campaign store.
- * @spec openspec/specs/persistence-services/spec.md
  */
 export const EXPECTED_SQLITE_TRIGGERS = [
   'action_audit_insert_not_published',

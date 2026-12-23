@@ -12,11 +12,6 @@
  * the electronic-warfare and fog-of-war modules do not import the AI.
  *
  * Covers `add-ai-advanced-systems` tasks 6.1–6.5.
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Jump-Jet Tactics
- *   Requirement: AI Electronic-Warfare Awareness
- *   Requirement: AI Spotting and Vision Awareness
  */
 
 import { readFileSync } from 'fs';

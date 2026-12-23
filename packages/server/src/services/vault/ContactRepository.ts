@@ -6,8 +6,6 @@
  * EXCLUDED REPOSITORIES (Not Pure CRUD):
  * - PilotRepository: Has domain-specific methods (addAbility, recordKill, gainExperience)
  * - UnitRepository: Has versioning and snapshot logic (not standard CRUD)
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IContact, IStoredContact } from '@/types/vault';

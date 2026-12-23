@@ -301,7 +301,6 @@ function takeTechTwinSlots(
 
 /** Configuration mounts have their own definitions even when the general
  * equipment lookup has no row for an editor-saved heat sink.
- * @spec openspec/specs/unit-services/spec.md
  */
 export function serializedHeatSinkType(
   sourceId: string,

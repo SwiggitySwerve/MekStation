@@ -5,8 +5,6 @@
  * for Updates... to update MekStation, then open this campaign again." instead. The server cannot tell the two
  * apart, so it writes the browser form and the client picks by the existing
  * `isElectron()` detection.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';

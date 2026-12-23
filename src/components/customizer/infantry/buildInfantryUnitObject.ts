@@ -5,9 +5,6 @@
  * `IInfantryRecordSheetUnitInput` shape consumed by
  * `RecordSheetService.extractData`. The `unitType` hint resolves via
  * `dispatchTargetFromUnit` to the `'infantry'` dispatch kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import type { IInfantryRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';

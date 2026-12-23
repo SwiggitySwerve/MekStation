@@ -15,8 +15,6 @@
  *  - `handleBackspace` — Backspace pop (bound to `window` while active).
  *
  * All routing / MP comes from phase-1/2 (`movement-system`) — no UI-local math.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';

@@ -8,8 +8,6 @@
  * joins the roster and, for existing campaigns, on campaign load when the
  * entry is missing. A missing or deleted design leaves the entry absent;
  * nothing is ever substituted.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { render, screen } from '@testing-library/react';
 

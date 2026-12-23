@@ -1,5 +1,4 @@
 /** Exercise the controls shared by local, campaign and hosted battles.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 

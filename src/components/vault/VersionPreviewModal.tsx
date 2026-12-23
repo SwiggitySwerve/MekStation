@@ -3,8 +3,6 @@
  *
  * Full-screen modal displaying formatted version content with metadata,
  * copy-to-clipboard action, and optional rollback trigger.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback } from 'react';

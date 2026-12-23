@@ -1,8 +1,6 @@
 /**
  * A co-op player who loses connection does not lose the mission for the
  * team: a teammate takes over their units and hands them back later.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 

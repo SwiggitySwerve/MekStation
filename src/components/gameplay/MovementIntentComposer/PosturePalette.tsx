@@ -12,8 +12,6 @@
  *
  * Adding a posture calls `onAddPosture(action, mpCost)` — the store reducer
  * takes the rules-derived cost from the caller; the palette never derives cost.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import React from 'react';

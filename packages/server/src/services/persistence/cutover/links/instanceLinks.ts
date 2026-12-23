@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-persistence/spec.md */
 import { type ICampaignIndex } from './campaignLinks';
 /**
  * Campaign unit and pilot instances. Each unit instance keeps its own

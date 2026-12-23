@@ -17,8 +17,6 @@
  * panel area. The block respects MAX_PRINTABLE_SPA_ENTRIES — additional
  * abilities are abbreviated with a "+N more" footer rather than
  * overflowing into the equipment table.
- *
- * @spec openspec/changes/add-spa-display-on-pilot-sheet-and-unit-card
  */
 
 import {

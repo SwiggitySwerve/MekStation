@@ -1,5 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
-// @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
 import type { IGameEvent, IPhaseChangedPayload } from '@/types/gameplay';
 
 import { phaseEntryStage } from '@/components/gameplay/turnSequence/turnPresentation';

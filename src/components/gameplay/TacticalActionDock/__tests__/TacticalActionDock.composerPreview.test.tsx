@@ -8,8 +8,6 @@
  * and moves its buttons under the cursor. The dock therefore leaves the
  * movement preview out while the composer is active. Weapon, physical and
  * no-composer previews are unchanged.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type { IMovementComposerContext } from '../../MovementIntentComposer';

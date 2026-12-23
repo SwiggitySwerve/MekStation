@@ -41,7 +41,6 @@ import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
-/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 import {
   CAMPAIGN_ROSTER_STORE_NAME,
   CAMPAIGN_ROSTER_STORE_VERSION,

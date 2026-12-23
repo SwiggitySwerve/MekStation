@@ -67,7 +67,6 @@ export function ReplayFooter({
  * Status line under the controls: the cursor's own turn and stage from the
  * displayed prefix, plus playback state. A stopped replay asks for Play only
  * while the cursor sits at the start.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 function ReplayProgress({
   replay,

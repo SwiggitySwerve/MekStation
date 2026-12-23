@@ -3,8 +3,6 @@
  *
  * Focused hook for unit metadata required for validation.
  * Provides basic unit identification and configuration data.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo } from 'react';

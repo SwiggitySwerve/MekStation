@@ -19,8 +19,6 @@
  * Rollback (design Migration Plan): force `getDefaultMatchStore()` back
  * to the in-memory store by setting `MULTIPLAYER_STORE=memory` — the
  * durable code paths go dormant.
- *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

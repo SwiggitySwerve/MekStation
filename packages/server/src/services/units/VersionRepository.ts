@@ -3,8 +3,6 @@
  *
  * Data access layer for unit version history stored in SQLite.
  * Handles version listing, retrieval, and revert operations.
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type Database from 'better-sqlite3';

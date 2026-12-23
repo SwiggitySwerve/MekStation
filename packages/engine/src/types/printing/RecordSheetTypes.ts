@@ -2,8 +2,6 @@
  * Record Sheet Types
  *
  * Interfaces for PDF record sheet generation and preview rendering.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import type { MechCrewRole, MechCrewType } from '../pilot/MechCrewType';

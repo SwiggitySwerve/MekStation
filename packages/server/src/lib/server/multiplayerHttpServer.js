@@ -19,8 +19,6 @@
  *     in the query string is refused rather than accepted.
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 const { createServer, get: httpGet } = require('node:http');

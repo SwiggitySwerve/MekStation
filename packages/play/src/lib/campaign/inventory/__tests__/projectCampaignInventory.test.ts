@@ -4,8 +4,6 @@
  * Per `add-campaign-combat-loop` task 5.3: projection from a populated
  * post-battle campaign yields the expected `ICampaignInventory`; an
  * empty campaign yields an empty inventory with zeroed summary.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

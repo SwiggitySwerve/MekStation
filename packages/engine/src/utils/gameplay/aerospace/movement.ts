@@ -8,8 +8,6 @@
  * Reaching the board edge exits the unit into off-map state for a configurable
  * number of turns, after which it may re-enter from any edge hex with its
  * original facing restored.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md
  */
 
 import { hexDistance as axialHexDistance } from '@/utils/gameplay/hexMath';

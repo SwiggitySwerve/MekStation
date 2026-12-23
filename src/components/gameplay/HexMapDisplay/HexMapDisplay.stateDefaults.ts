@@ -27,7 +27,6 @@ export const EMPTY_HIGHLIGHT_PATH: NonNullable<
   HexMapDisplayProps['highlightPath']
 > = [];
 
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 export function buildEffectiveHexTerrainFromProjectionFrame(
   hexTerrain: readonly IHexTerrain[],
   tacticalProjectionFrame: ITacticalMapProjectionFrame | undefined,

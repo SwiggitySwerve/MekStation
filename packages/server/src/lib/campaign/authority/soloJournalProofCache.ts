@@ -21,8 +21,6 @@
  *
  * Stores ONLY frozen immutable proof metadata — never campaign state or
  * payload objects. Auxiliary filters store keys and integer epochs only.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

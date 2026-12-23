@@ -1,8 +1,6 @@
 /**
  * Presentation helpers shared by the battle-rule editor and summary. Rule
  * definitions, validation and the default comparison stay in their owners.
- *
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import {
   houseRuleKeys,

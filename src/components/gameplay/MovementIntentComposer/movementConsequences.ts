@@ -3,8 +3,6 @@
  * evasion, heat, own-attack cost and any piloting roll the route forecasts.
  * Every number is read from `IBudgetOption` as supplied by the movement
  * selectors; this module only formats and computes no rule values.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 
 import type { IBudgetOption } from '@/types/gameplay';

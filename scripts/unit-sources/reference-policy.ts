@@ -2,7 +2,6 @@
  * Generates the expectations for every pinned source without reading an oracle
  * or comparator.
  *
- * @spec mtf-parity-validation: Reproducible loaded-entity references
  * The generated proposal needs Root approval; generating does not approve it.
  */
 import { execFileSync } from 'node:child_process';

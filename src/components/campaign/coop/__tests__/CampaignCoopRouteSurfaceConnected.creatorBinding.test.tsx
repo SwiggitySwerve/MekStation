@@ -6,8 +6,6 @@
  * campaign on the same match is never adopted (CF-H16), and a bound host
  * against a legacy server keeps one healthy socket across a remount
  * (CF-H6). Connections are real transports over in-file sockets.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
  */
 
 import { act, cleanup, render } from '@testing-library/react';

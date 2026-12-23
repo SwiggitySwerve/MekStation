@@ -1,7 +1,5 @@
 /**
  * Quick Sim Result Page - deep-linkable result surface for an encounter.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import Head from 'next/head';

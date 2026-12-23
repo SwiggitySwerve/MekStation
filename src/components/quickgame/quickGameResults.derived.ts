@@ -30,7 +30,6 @@ export interface QuickGameUnitRow {
  * the field, left the battle (retreat or ejection) or was destroyed; the
  * damage bucket never overrides it. `damage` is null when no valid
  * construction maxima reached the results, so nothing reads as 100%.
- * @spec openspec/specs/quick-game-ui/spec.md (Results Verdict Explanation)
  */
 export interface IQuickGameUnitCondition {
   readonly standing: UnitStanding;

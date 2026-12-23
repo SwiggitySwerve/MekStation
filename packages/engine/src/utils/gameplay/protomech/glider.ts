@@ -7,9 +7,6 @@
  * ProtoMek.java:278-286) and checks for forced landings
  * (TWGameManager.java:18348-18357,19091-19096). Those effects are outside
  * the represented combat state.
- *
- * @spec openspec/specs/combat-resolution/spec.md
- *   #requirement glider-protomech-fall-rule
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

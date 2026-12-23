@@ -1,7 +1,5 @@
 /**
  * Co-op campaign components — barrel (CO2).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 export { GuestProposalSurface } from './GuestProposalSurface';

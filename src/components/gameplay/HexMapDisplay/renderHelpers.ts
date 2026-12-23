@@ -70,7 +70,6 @@ export function formatSvgCoordinate(value: number): string {
  * Generate the tile perimeter, or its three complete viewer-facing sides.
  * The parent rotates the ground before projecting it, so start the half
  * outline at the corner that will be rightmost on screen.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function hexPath(
   cx: number,

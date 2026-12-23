@@ -4,9 +4,6 @@
  * Each trooper fires independently — the squad's effective shot count and
  * total raw damage scale with the number of surviving troopers. BA has no
  * heat track so `heatGenerated` is always zero.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 4: Squad Fire Resolution)
  */
 
 import type {

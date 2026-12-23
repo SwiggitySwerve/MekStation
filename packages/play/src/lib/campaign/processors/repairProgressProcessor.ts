@@ -26,7 +26,6 @@ const DEFAULT_DAILY_REPAIR_HOURS = 8;
 /** Subtracting tenths of an hour can leave a fraction of a machine unit at
  * the end of a shift. For example 1.4 + 2.6 + 4 hours must finish today.
  * Bound the subtraction error by the shift and the number of tickets.
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 function hoursLeft(hours: number, work: number, ticketCount: number): number {
   const remaining = hours - work;

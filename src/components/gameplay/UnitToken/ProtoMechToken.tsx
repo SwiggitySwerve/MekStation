@@ -9,9 +9,6 @@
  *   - Glider mode: extended triangular wing overlays replace the standard body
  *   - Main gun: small weapon-circle symbol overlay
  *   - 6-hex facing arrow (ProtoMechs use the same facing rules as mechs)
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — ProtoMech point clusters in one hex
  */
 
 import React from 'react';

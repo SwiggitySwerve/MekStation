@@ -13,9 +13,6 @@
  * These rows read the durable stores directly after the create call
  * returns, so they can only pass if the commit happened BEFORE the
  * acknowledgement.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

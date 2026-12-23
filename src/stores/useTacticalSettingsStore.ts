@@ -18,9 +18,6 @@
  *   - `panelDensity` can be passed as the `densityOverride` arg so the
  *     viewport hook uses the user's explicit preference instead of the
  *     breakpoint default.
- *
- * @spec openspec/changes/add-responsive-tactical-hud-accessibility/specs/mobile-interaction-patterns/spec.md
- *   "Tactical UI Settings" ADDED requirement — §2.2
  */
 
 import { create } from 'zustand';

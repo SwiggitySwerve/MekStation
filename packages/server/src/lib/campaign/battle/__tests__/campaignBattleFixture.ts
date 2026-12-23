@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-engine-orchestration/spec.md */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameSide } from '@/types/gameplay';
 

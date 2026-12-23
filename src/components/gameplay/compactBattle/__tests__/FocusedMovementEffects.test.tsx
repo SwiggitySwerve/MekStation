@@ -3,9 +3,6 @@
  * the local actor's real draft (picked or only legal mode), or another
  * visible ally's applied move from this turn. Nothing is invented, and no
  * enemy, hidden unit or other unit's draft leaks into the readout.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- *   "Camera focus is independent of orders"
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';

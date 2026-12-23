@@ -17,8 +17,6 @@
  * ignored (stale sequence, unparseable snapshot) returns `null` so the
  * caller can distinguish "rejected" from "accepted with an identical
  * value".
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D9)
  */
 
 import type {

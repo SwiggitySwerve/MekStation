@@ -362,7 +362,6 @@ function hasStackingViolation(
     }
     // Sequenced matches deliberately disallow the mixed-unit stops permitted
     // by Compute.java:686-727 (48fcb2f64). Overflight and transit are separate.
-    // @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
     if (rules?.sequencedTurns) return true;
     if (mover.isStackingMek && other.isStackingMek) {
       const grappledExempt =

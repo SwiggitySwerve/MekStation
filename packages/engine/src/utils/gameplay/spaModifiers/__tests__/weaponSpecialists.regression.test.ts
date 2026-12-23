@@ -8,8 +8,6 @@
  *   rule halves (floor) ALL positive range modifiers.
  *
  * Both fixes are in place; this suite guards against silent re-regression.
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/spa-combat-integration/spec.md
  */
 
 import { RangeBracket } from '@/types/gameplay';

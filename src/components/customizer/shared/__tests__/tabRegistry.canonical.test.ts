@@ -14,8 +14,6 @@
  *     – Scenario: BattleArmor unit shows BA tab set
  *     – Scenario: Infantry unit shows infantry tab set
  *     – Scenario: ProtoMech unit shows ProtoMech tab set
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 // PreviewTab transitively imports jspdf (ESM-only module). Stub it so the

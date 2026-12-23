@@ -1,7 +1,5 @@
 /**
  * Vehicle combat event factories.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import {

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/terrain-system/spec.md */
 import '@/lib/p2p/localBattleHost';
 import * as fs from 'fs';
 import * as path from 'path';

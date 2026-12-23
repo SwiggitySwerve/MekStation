@@ -2,8 +2,6 @@
  * Game Resolution Services
  * Shared logic for game outcomes, XP calculation, and damage assessment.
  * Used by both quick games and campaign games.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 // Game Outcome Calculator

@@ -1,5 +1,4 @@
 /** Version and persisted-state contract for staged completion. Writer stays dark.
- * @spec openspec/changes/add-contract-lifecycle-s1/specs/mission-contracts/spec.md
  */
 import { z } from 'zod';
 

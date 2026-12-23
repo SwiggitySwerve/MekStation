@@ -4,8 +4,6 @@
  * `projectMapPoint`, so the outline, map-north tick and arrow show the same
  * camera step and foreshortening as the board instead of a rotated icon.
  * Without a tabletop projection the hex is drawn flat and unrotated.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { projectMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 

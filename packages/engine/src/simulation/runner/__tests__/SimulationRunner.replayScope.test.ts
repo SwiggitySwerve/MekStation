@@ -1,8 +1,5 @@
 /**
  * D-8: deterministic playback is narrower than runner-private state equality.
- *
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/game-state-management/spec.md
  */
 import type { AIPlayerFactory } from '@/simulation/ai/IAIPlayer';
 import type {

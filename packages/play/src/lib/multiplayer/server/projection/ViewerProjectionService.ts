@@ -11,8 +11,6 @@
  * no cursor, epoch, or delivery sequence. projectWithIdentities pairs
  * each visible fact with eventDigest for PR 7; those identities stay
  * off the viewer-safe fact objects.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import {

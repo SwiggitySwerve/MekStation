@@ -8,8 +8,6 @@
  *   10.4 Full happy-path wires a valid config through the builder
  *        (checked at the unit level in preBattleSessionBuilder.test.ts;
  *        here we exercise the UI surface that produces the config).
- *
- * @spec openspec/changes/add-skirmish-setup-ui/tasks.md § 10
  */
 
 import '@testing-library/jest-dom';

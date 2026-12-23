@@ -7,8 +7,6 @@
  * wing control for it, and Partial Wing is equipment that MML disables for a glider
  * (`PMChassisView.java:230-234`). A glider's jump spinner is fixed at 0
  * (`MovementView.java:265-268`). This pins what the Structure tab offers instead.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/multi-unit-tabs/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

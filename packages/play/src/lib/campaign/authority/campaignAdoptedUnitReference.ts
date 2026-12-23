@@ -32,9 +32,6 @@
  * stored bytes, so library edits, pruning and deletion cannot reach it;
  * a bound canonical reference adopts only once its assignment verifies;
  * a refusal is final. Only an unbound unit reads the library as before.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Customized Units Adopt Canonically")
  */
 
 import type {

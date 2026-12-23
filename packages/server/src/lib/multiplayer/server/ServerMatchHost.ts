@@ -36,9 +36,6 @@
  * Out of scope for this wave:
  *   - Lobby intents (Wave 3b)
  *   - Outcome bus passthrough (Wave 5 wires it).
- *
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 export type { WebSocket as WsWebSocket } from 'ws';

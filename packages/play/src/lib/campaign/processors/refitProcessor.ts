@@ -25,7 +25,6 @@
  * (`DEFAULT_DAILY_REFIT_HOURS`) — the simplest policy that keeps refits
  * progressing without starving repairs.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/processors/refitProcessor
  */
 

@@ -22,9 +22,6 @@ import { rateOfFireHitDamage } from '@/utils/gameplay/damage/expectedDamage';
  * attack so the combat engine resolves the chosen mode.
  *
  * Pure and deterministic — never consumes `SeededRandom` (design D6).
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Multi-Mode Weapon Selection
  */
 
 import type { IAIStructureState, IWeapon, IWeaponFiringMode } from './types';

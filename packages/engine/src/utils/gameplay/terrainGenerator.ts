@@ -285,8 +285,6 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
  * `width`/`height`/`biome`/`seed` are supplied by the caller because the
  * preset's own `radius`/`biome` describe a hex-radius scenario map, whereas
  * `generateTerrain` works on a rectangular `width × height` grid.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 export function generateTerrainMap(
   preset: { readonly id: string; readonly features: readonly IPresetFeature[] },

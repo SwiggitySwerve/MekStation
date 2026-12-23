@@ -1,9 +1,5 @@
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import {
   readSoloSource,
   soloDatabase,

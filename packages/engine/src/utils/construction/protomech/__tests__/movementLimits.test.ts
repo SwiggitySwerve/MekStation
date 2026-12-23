@@ -7,8 +7,6 @@
  *   - jump maximum TestProtoMek.maxJumpMP (MovementView.java:233), and 0 for a glider,
  *     whose spinner is disabled (MovementView.java:265-268, :354). Nothing locks an
  *     ultraheavy.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

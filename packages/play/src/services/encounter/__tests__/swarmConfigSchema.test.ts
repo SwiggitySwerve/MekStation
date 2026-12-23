@@ -4,7 +4,6 @@
  * Verifies that the Zod schema correctly accepts valid configs, applies
  * defaults, and rejects invalid inputs with descriptive errors.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  * @design D9 — JSON config is primary input; Zod validates at parse time
  */
 

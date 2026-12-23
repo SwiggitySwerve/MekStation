@@ -2,8 +2,6 @@
  * Validation Badge Component
  *
  * Displays validation status with appropriate color coding.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import React from 'react';

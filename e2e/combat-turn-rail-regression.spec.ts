@@ -213,7 +213,6 @@ async function expectOverlayControlsReachable(page: Page): Promise<void> {
  * The phase pill carries the round and the stage without clipping either.
  * The camera turns, zoom and reset stay on the map, and the optional
  * overview stays small and clear of every unit label.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 async function expectNarrowRailAndOverview(page: Page): Promise<void> {
   const pill = battlePhase(page);
@@ -701,10 +700,6 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
   });
 });
 
-/** @spec openspec/specs/app-navigation/spec.md
- * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 test('turn order and wordmark stay on screen at every width @game', async ({
   page,
 }, info) => {
@@ -964,7 +959,6 @@ test.describe('touch battle header', () => {
  * Keyboard: Tab walks every allied cell in order. Focus scrolling inside the
  * panel brings each one fully into view with a visible ring that stays inside
  * the panel, and moving focus selects nothing. Expects the turn order open.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 async function expectTabRevealsWithoutSelecting(page: Page): Promise<void> {
   const cells = railCells(page, 'allied');

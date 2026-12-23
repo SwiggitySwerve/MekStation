@@ -4,8 +4,6 @@
  * that could name a hidden occupant's hex show the safe display copy, in the
  * rows and in search; harmless reasons keep their text. Inputs are never
  * mutated.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -133,7 +131,6 @@ describe('NetworkedBattleHistory', () => {
     expect(trigger()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('makes distinct morale shifts and the final result searchable from delivered data', () => {
     const session = startSession(true);
     const shift = {

@@ -146,7 +146,6 @@ test('selection clears when the active unit changes even if the instance id is s
   expect(result.current.selectedEquipmentId).toBeNull();
 });
 
-// @spec openspec/specs/equipment-browser/spec.md
 describe('the catalog and the loadout agree on each single-location choice', () => {
   const arm = MechLocation.LEFT_ARM;
   function fixture() {

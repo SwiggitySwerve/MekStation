@@ -7,9 +7,6 @@
  * overlay (`MatchPaused`), a terminal panel (`Close`) — plus the
  * turn-ownership "waiting for opponent" indicator (D4) and the loading
  * state shown until the join replay drains (task 3.3).
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import Link from 'next/link';

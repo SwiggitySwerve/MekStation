@@ -5,8 +5,6 @@
  * per hex jumped; `TurnStep.java:77-79`, turning free while jumping), so the
  * composer's Jump budget, its remaining MP and hover must price the route the
  * same way instead of charging the ground price.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

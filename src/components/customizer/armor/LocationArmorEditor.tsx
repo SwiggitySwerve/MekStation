@@ -6,8 +6,6 @@
  * location uses one header pattern: plain "Front" / "Rear" labels (the value
  * sits in the input beside each slider) and the location maximum once, on the
  * Total line. Front and rear share that maximum, so no per-side max is shown.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React, { useCallback, useMemo } from 'react';

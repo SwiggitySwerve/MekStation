@@ -1,8 +1,5 @@
 # Rehearse a campaign cutover on copies
 
-@spec openspec/specs/campaign-persistence/spec.md
-@spec openspec/specs/campaign-authority/spec.md
-
 Use [the offline command](../../../../../../../scripts/phase5/rehearse.ts) to check a fixed collection of copied stores. It writes a backup, a staged conversion, a separate restoration and a report under an explicit output directory. It cannot stop writers, discover omitted stores, switch the application to a new database, grant access or remove originals.
 
 ## Prepare the inputs

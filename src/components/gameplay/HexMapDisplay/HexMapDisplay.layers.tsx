@@ -173,8 +173,6 @@ interface ObjectiveMarkersLayerProps {
  *
  * The layer NEVER mutates game state — it only reads markers + token
  * positions.
- *
- * @spec scenario-objectives — Objective Marker Rendering
  */
 export function ObjectiveMarkersLayer({
   objectives,

@@ -3,8 +3,6 @@
  * tactical-map-interface delta ADDED "Waypoint Composition Interaction", task
  * 3.4). Proves per-leg cost chips, pivot indicators with facing-change MP, and
  * the pop affordance limited to the last waypoint.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -208,7 +206,6 @@ describe('WaypointLayer (3.4)', () => {
       },
     );
 
-    // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
     it('avoids an actual third-ring cost chip at a small camera scale', () => {
       const scale = 0.6;
       const moving = leg(0, 0, 12, 0, 2, -1);
@@ -268,7 +265,6 @@ describe('WaypointLayer (3.4)', () => {
       ).toBe(false);
     });
 
-    // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
     it.each([0, 2, 5] as const)(
       'shows arrival facing at camera step %i without covering the turn price',
       (step) => {
@@ -432,7 +428,6 @@ describe('WaypointLayer (3.4)', () => {
       expect(total).toHaveAttribute('pointer-events', 'none');
     });
 
-    // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
     it.each([0.32, 0.62, 1, 2.4])(
       'keeps the route badge legible at screen scale %s',
       (scale) => {
@@ -501,7 +496,6 @@ describe('WaypointLayer (3.4)', () => {
     });
   });
 
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   describe('jump prices a ground-routed dogleg by hex distance', () => {
     // Ground A* routes each leg around terrain and charges turns. A jump flies
     // straight from anchor to anchor with no facing-change charge, so each leg

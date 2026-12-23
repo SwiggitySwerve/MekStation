@@ -1,7 +1,6 @@
 // The gallery part of the miniature model tests is too slow for PR Checks, so
 // Nightly Validation runs it in shards (scripts/ci/miniature-model-tests.mjs
 // owns the split). This pins the job that keeps those files tested.
-// @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';

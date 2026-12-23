@@ -255,7 +255,6 @@ it('cannot use a detached view to bypass fog visibility checks', () => {
   });
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 describe('compact firing preview uses the composing actor and the focused target', () => {
   const session = encounter();
   const actor = 'attacker';

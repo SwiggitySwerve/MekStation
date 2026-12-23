@@ -1,7 +1,6 @@
 /**
  * Clear Turret Jam and Stealth Armor, from the dock and from the live board:
  * offered only while allowed, asked about first, and given to the battle.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, render, screen, within } from '@testing-library/react';

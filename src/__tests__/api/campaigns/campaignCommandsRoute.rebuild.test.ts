@@ -2,8 +2,6 @@
  * The commands route's PROJECTION_REBUILDING 409 carries the active head
  * (umbrella 16.3 clause A). A reason-only body left the client unable to
  * name the branch the rebuild is replacing.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

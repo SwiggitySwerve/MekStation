@@ -1,5 +1,4 @@
 /** Chronological step list and effect picker for the guided battle inspector.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 

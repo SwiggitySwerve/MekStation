@@ -10,8 +10,6 @@
  * - scoreRetreatMove rewards progress toward edge + facing alignment
  * - heatBudgetBeforeSinks drops by 2 when retreating
  * - retreatMovementType prefers Run, falls back to Walk, never Jump
- *
- * @spec openspec/changes/add-bot-retreat-behavior/tasks.md § 2-6
  */
 
 import { describe, it, expect } from '@jest/globals';

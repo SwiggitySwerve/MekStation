@@ -17,7 +17,6 @@ import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import type { CampaignRosterState } from './campaignRosterStore.types';
 
 /** A save and a fast-forward pack must carry the same campaign's roster.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 export function snapshotCampaignRoster(
   campaignId: string,

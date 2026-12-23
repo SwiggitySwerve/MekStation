@@ -4,8 +4,6 @@
  * Implements BattleTech defensive weapon systems:
  * - AMS: Reduce incoming missile cluster hits
  * - TAG: Designate target for semi-guided LRM
- *
- * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
  */
 
 import { countClusterHits, rollClusterParts } from '../clusterWeapons';

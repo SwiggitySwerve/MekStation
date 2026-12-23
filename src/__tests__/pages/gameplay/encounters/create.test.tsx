@@ -1,7 +1,6 @@
 /**
  * Create Encounter page: after a successful create, the page opens the
  * new encounter's detail page; Cancel returns to the encounter list.
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react';

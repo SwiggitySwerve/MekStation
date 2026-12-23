@@ -3,9 +3,6 @@
  * final facing that differs from the last travel direction, the route draws a
  * directional heading glyph on the terminal hex itself, not only inside the
  * route-total badge. The glyph tracks every tabletop camera step.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

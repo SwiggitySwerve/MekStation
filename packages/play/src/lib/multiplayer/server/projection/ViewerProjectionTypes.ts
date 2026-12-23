@@ -10,8 +10,6 @@
  * previousStreamEventDigest are server-only authority facts. Delivery
  * sequencing is PR 7's durable-epoch job, so `sequenceHint` is a local
  * ordinal for this response and is explicitly non-durable.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { ViewerRole } from '../authorization/AuthorizedViewer';

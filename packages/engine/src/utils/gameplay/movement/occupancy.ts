@@ -43,7 +43,6 @@ function entry(
  * that clearance before spending dice. Other occupants keep their actual
  * posture, and standing in place is still handled by the posture command.
  * MegaMek 48fcb2f64, MoveStep.java:2441-2446,3180-3182.
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 function travellingActor(
   mover: IUnitGameState,
@@ -64,7 +63,6 @@ function footprintAt(
 }
 
 /** The board's live footprint index, shared with forced movement and the declaration boundary.
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 function groundOccupantsByHex(
   units: UnitCollection,

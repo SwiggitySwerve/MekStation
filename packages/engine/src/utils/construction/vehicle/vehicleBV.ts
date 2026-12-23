@@ -14,9 +14,6 @@
  *    multiplied by the vehicle speed factor.
  *  - Final BV = (defensive + offensive) × pilot-skill multiplier.
  *  - Support vehicles with BAR < 10 scale armor BV by BAR / 10.
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
  */
 
 /** Public compatibility facade; implementations are split by responsibility. */

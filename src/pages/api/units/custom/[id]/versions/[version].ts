@@ -2,8 +2,6 @@
  * Unit Version API - Get Specific Version
  *
  * GET /api/units/custom/:id/versions/:version - Get a specific version of a unit
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

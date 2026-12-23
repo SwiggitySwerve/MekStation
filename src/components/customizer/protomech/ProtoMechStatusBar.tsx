@@ -15,9 +15,6 @@
  *   - Single-unit BV 2.0 from {@link calculateProtoMechBV}
  *   - Point BV from {@link calculateProtoPointBV} using live `pointSize` (1–5),
  *     never fabricating a count when missing or invalid
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
- * @spec openspec/specs/protomech-unit-system/spec.md
  */
 
 import React, { useMemo } from 'react';

@@ -1,6 +1,5 @@
 /** A seat can propose one physical attack for the active unit. Keep the
  * target and hover local to that activation until the server accepts it.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useState } from 'react';
 

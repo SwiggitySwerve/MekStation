@@ -125,7 +125,6 @@ function targets(payload: IAttackDeclaredPayload) {
   );
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/spa-combat-integration/spec.md */
 describe('declared Gunnery Specialist modifiers belong to each weapon', () => {
   it.each(['energy', 'missile', 'ballistic', 'none'])(
     'preserves isolated results in both mixed orders for %s',

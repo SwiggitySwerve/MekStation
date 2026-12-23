@@ -40,7 +40,6 @@ async function expectFullyInViewAndHittable(
   expect(hitsCentre, name + ' centre is hittable').toBe(true);
 }
 
-/** @spec openspec/specs/multiplayer-game-surface/spec.md */
 test.describe('Networked command browser proof', () => {
   test('keeps host GM intervention, guest intent, redacted result, reconnect, and replay consistent', async ({
     page,

@@ -16,8 +16,6 @@
  *
  * Runtime imports stay inside the replay boundary (`zod`, `@/types`).
  * Field alignment with the producer types is held by the contract test.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

@@ -16,9 +16,6 @@
  *   - Field-gun ammo bins are synthesized from `ammoRounds` via a conventional
  *     id pattern; concrete projects wire real ammo ids via the field-gun
  *     catalog as they expand coverage.
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
  */
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -279,8 +276,6 @@ function mapSquadMotionToInfantryMotive(
  *
  * Source facts retain actual weapon and ammo mounts. Older records keep
  * the editor-compatible one-bin-per-gun projection.
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
  */
 export function calculateInfantryBVFromUnit(
   unit: IInfantry,

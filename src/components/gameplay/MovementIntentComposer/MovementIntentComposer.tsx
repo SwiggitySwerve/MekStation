@@ -16,8 +16,6 @@
  * The map supplies the checked options for this draft. Lock In commits the
  * chosen mode, clearing the draft only when the session accepts the order.
  * This panel owns posture shortcuts. The map owns waypoints and Backspace.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';

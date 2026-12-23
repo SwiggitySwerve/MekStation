@@ -1,7 +1,6 @@
 /**
  * The stable public identity of one hosted mission. Readiness and gameplay
  * settings are bound by the server's separate request fingerprint.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { sha256Sync } from '@/utils/events/hashUtils';
 

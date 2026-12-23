@@ -7,8 +7,6 @@
  * - derivePostBattleReport produces a versioned schema with per-unit
  *   damage totals + MVP nomination + full event log
  * - victoryReasonLabel produces human-readable labels for each reason
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 1, § 4, § 7, § 8
  */
 
 import { describe, it, expect } from '@jest/globals';

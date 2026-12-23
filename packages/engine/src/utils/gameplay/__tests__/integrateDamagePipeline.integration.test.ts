@@ -17,9 +17,6 @@
  * touching `gameSessionAttackResolution.ts` (whose own suite covers the
  * session-shape wiring) to keep the test footprint small and parallel
  * to the safe scope the PR advertises.
- *
- * @spec openspec/changes/integrate-damage-pipeline/specs/damage-system/spec.md
- * @spec openspec/changes/integrate-damage-pipeline/specs/critical-hit-resolution/spec.md
  */
 
 import type { CombatLocation } from '@/types/gameplay';

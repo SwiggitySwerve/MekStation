@@ -35,7 +35,6 @@
  * fix takes effect.
  *
  * @module lib/campaign/fastForward/fastForwardCombatRunner
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import fs from 'node:fs';

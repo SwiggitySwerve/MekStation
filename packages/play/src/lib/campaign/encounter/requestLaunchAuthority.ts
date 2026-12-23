@@ -12,8 +12,6 @@
  * `unavailable`, and the caller refuses the launch rather than falling
  * back to an ungated one - a silent fallback would turn every outage
  * into an ungated launch, which is the opposite of what the gate is for.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import type {

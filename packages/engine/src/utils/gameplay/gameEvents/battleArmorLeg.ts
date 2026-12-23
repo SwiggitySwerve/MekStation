@@ -89,9 +89,6 @@ export function createLegAttackEvent(
  * Distinct from `createLegAttackEvent` (which serves the older
  * `add-battlearmor-combat-behavior` 2d6-vs-TN flow) so both event streams
  * co-exist during the IBASquadCombatState migration.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 export interface ICreateLegAttackResolvedEventInput extends IBattleArmorEventContext {
   readonly targetUnitId: string;

@@ -49,8 +49,6 @@
  * added in a W3 review-fix pass so this deviation is not just a doc
  * comment (per that requirement's own "never silently" narrowing
  * discipline, mirroring how R9 is handled).
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

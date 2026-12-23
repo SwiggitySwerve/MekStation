@@ -1,8 +1,6 @@
 /**
  * Audit Query Components
  * Barrel export for query builder components.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 // Query builder form

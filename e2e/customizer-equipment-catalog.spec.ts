@@ -201,7 +201,6 @@ async function expectInitialScrollBoundary(page: Page) {
   expect(cutRows, 'last visible row is whole').toBe(0);
 }
 
-// @spec openspec/specs/equipment-browser/spec.md
 test('each open unit keeps its catalog page, search and inspected row @customizer', async ({
   page,
 }) => {

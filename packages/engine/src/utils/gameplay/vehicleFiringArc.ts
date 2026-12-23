@@ -6,8 +6,6 @@
  * intervals. Turret weapons are currently represented as 360-degree coverage
  * unless locked. Sponson turrets are represented as a 180-degree front-side
  * hemisphere.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/firing-arc-calculation/spec.md
  */
 
 import {

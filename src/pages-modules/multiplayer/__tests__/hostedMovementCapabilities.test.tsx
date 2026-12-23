@@ -2,8 +2,6 @@
  * Hosted movement capabilities for the networked planner: derived on the
  * client from the opening roster the viewer already holds, with the same
  * adaptation and projection the host uses, one unit at a time.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
 

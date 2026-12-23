@@ -8,8 +8,6 @@
  *     preselects the right-clicked enemy via onTargetEnemy callback.
  *   - Dispatch goes through the same onAction the dock uses (no
  *     parallel dispatch path).
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

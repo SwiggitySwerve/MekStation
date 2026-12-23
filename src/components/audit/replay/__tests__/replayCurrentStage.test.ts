@@ -1,5 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import {
   GameEventType,
   GamePhase,

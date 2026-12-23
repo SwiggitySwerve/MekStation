@@ -2,8 +2,6 @@
  * Validation Orchestrator
  *
  * Coordinates execution of validation rules.
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 import {

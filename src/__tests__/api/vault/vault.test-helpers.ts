@@ -8,8 +8,6 @@
  * - Version history (create, list, diff, rollback)
  * - Permissions (bulk operations)
  * - Signing (bundle creation)
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

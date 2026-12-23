@@ -4,9 +4,6 @@
  * field, so a save must keep the exact stock id or the exact saved revision a
  * copy came from, and never record the design's own library identity as its
  * original.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { resolveDesignLineage } from '@/pages-modules/compare/designCompareRoute';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';

@@ -19,8 +19,6 @@
  *   - Task 8.2: immobilized retreating unit doesn't emit UnitRetreated
  *   - Task 8.3: dual-trigger one-time latch
  *   - Task 8.4: single-turn retreat valid
- *
- * @spec openspec/changes/add-bot-retreat-behavior/specs/simulation-system/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

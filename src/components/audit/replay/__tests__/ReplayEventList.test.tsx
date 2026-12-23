@@ -1,4 +1,3 @@
-/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import {

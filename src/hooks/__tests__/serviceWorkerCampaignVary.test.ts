@@ -11,8 +11,6 @@
  * older worker stored. This runs the REAL worker source against a Cache API
  * fake that honours Vary the way browsers do; the browser half is the
  * Playwright spec `e2e/campaign-lifecycle-sw-vary.spec.ts`.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

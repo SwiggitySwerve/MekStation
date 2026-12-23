@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

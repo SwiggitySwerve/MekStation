@@ -2,8 +2,6 @@
  * AwardEarnedToast Component
  * Toast notification displayed when an award is earned.
  * Features animated entrance and rarity-based glow effects.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useEffect, useState } from 'react';
 

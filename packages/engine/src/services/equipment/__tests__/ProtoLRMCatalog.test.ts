@@ -9,7 +9,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import lrmCatalog from '../../../../../../public/data/equipment/official/weapons/missile-lrm.json';
 import {
   EquipmentLoaderService,

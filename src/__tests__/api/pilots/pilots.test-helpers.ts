@@ -7,8 +7,6 @@
  * - POST /api/pilots/[id]/improve-gunnery - Skill improvement
  * - POST /api/pilots/[id]/improve-piloting - Skill improvement
  * - POST /api/pilots/[id]/purchase-ability - Special abilities
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import { NextApiRequest, NextApiResponse } from 'next';

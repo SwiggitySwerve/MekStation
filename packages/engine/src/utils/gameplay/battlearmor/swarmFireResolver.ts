@@ -25,9 +25,6 @@
  *     stamped on the emitted event.  Production callers route this through
  *     the PR-L mounted-trooper adapter (CT-front/back, LT, RT — first
  *     attached trooper's slot).  The integration test stubs a fixed label.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Swarm Fire While Attached)
  */
 
 import type {

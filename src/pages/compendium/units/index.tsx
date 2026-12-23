@@ -1,6 +1,5 @@
 /**
  * Canonical Units Browser Page (Compendium Section)
- * @spec openspec/specs/compendium-browser/spec.md (Unit Browser Filtering)
  * Browse and search the canonical unit database with filtering and sorting.
  */
 import { useRouter } from 'next/router';

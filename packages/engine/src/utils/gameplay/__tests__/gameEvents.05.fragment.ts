@@ -2,8 +2,6 @@
  * Game Events Tests
  *
  * Comprehensive tests for game event factory functions and serialization utilities.
- *
- * @spec openspec/changes/add-game-session-core/specs/game-session-core/spec.md
  */
 
 import {

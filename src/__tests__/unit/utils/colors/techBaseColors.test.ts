@@ -1,7 +1,5 @@
 /**
  * Tests for Tech Base Color System
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';

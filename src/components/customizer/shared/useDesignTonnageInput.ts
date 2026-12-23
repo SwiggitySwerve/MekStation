@@ -1,4 +1,3 @@
-/** @spec openspec/specs/customizer-tabs/spec.md */
 import { useState, type InputHTMLAttributes } from 'react';
 
 /**

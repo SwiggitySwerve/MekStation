@@ -26,8 +26,6 @@
  * The actor is the branded principal, never a body field.
  *
  * `nowIso` is created HERE. The history module must not touch the clock.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

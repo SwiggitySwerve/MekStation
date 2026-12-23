@@ -6,8 +6,6 @@
  * summed into the daily cost debited by `processDailyCosts`, the loan's
  * `remainingBalance` decreases accordingly, and the loan settles to
  * `repaid` once its balance is exhausted (design D4).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

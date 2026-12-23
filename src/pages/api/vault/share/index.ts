@@ -3,8 +3,6 @@
  *
  * GET - List all share links
  * POST - Create a new share link
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

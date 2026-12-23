@@ -3,8 +3,6 @@
  *
  * Configuration of vehicle armor type, tonnage, and per-location allocation.
  * Vehicles have simpler armor distribution: Front, Left, Right, Rear, Turret (optional), Rotor (VTOL).
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.2
  */
 
 import React, { useCallback, useId, useMemo } from 'react';

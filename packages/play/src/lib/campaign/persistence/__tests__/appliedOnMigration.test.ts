@@ -8,8 +8,6 @@
  * campaign dated 3025-07-04 holding two applied outcomes whose `capturedAt` is
  * a wall-clock instant in 2026. Only whitespace was changed (oxfmt). Do not
  * regenerate them: they are the "old shape" these tests pin.
- *
- * @spec openspec/changes/fix-captured-at-time-domain/specs/campaign-refit-and-prestige/spec.md
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';

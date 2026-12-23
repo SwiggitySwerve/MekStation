@@ -11,8 +11,6 @@
  * - Category filtering (Energy, Ballistic, Missile, etc.)
  * - Only shows removable equipment (filters structural items)
  * - Touch-friendly 44px row heights
- *
- * @spec c:\Users\wroll\.cursor\plans\mobile_loadout_full-screen_redesign_00a59d27.plan.md
  */
 
 import React, { useMemo, useCallback, useEffect } from 'react';

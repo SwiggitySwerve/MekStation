@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-system/spec.md */
 import type { IForce } from '@/types/campaign/Force';
 
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';

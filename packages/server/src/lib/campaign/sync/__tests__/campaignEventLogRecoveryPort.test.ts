@@ -16,8 +16,6 @@
  * refused and the reference state comes back instead; and a blocked
  * verdict throws rather than returning a state, so neither live caller
  * can publish a partial rebuild.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

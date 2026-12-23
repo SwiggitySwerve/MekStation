@@ -419,7 +419,6 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     );
   });
 
-  /** @spec openspec/changes/explain-coop-personnel-market/specs/coop-campaign-sync/spec.md */
   it('explains that hiring needs an enabled personnel market for the Standard co-op preset', () => {
     expect(
       presetService.applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY)

@@ -2,7 +2,6 @@
  * Resizing across the wide/small battle breakpoints keeps the board, the
  * player's pending movement choice and a single commit control. Both sizes
  * use the same compact-* edge controls; only the root name changes.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, render, screen, within } from '@testing-library/react';

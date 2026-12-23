@@ -2,8 +2,6 @@
  * Version History Dialog Component
  *
  * Dialog for viewing unit version history and restoring a version into the draft.
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import React from 'react';

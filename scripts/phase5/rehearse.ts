@@ -1,7 +1,6 @@
 /**
  * Offline campaign cutover. Read one request from stdin so credentials
  * stay out of command lines, receipts and the public proof.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

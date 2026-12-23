@@ -5,8 +5,6 @@
  * persists its status", "Declining a salvage item excludes it from the
  * total", "Value total is a pure projection", "Salvage Acceptance empty
  * state".
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

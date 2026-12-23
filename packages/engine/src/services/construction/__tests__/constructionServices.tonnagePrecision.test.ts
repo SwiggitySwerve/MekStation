@@ -7,8 +7,6 @@
  * 48fcb2f64a1b3f2d575707ce5653dad64927b587 (TestEntity.java:1083,
  * TestXMLOption.java:54-55,148-150, UnitVerifierOptions.xml:34-36 -> 0 t for
  * BattleMechs).
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

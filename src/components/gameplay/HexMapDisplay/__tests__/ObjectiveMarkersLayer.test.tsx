@@ -4,8 +4,6 @@
  * Covers `scenario-objectives` delta-spec scenarios for Objective
  * Marker Rendering (control-state styling, contested distinctness,
  * Capture hold-progress display).
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import { render } from '@testing-library/react';

@@ -7,9 +7,6 @@
  *   - Basic Stealth: +1 at any range.
  *   - Improved Stealth: +2 short/medium, +3 long.
  *   - Prototype Stealth: +1 (per TW).
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 7: Mimetic / Stealth Armor)
  */
 
 import type {

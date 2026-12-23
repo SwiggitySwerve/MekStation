@@ -4,8 +4,6 @@
  * Per `complete-multiplayer-game-surface` task 4.3: controls are
  * disabled during the opponent's phase and enabled during the local
  * side's phase.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';

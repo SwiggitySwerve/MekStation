@@ -3,8 +3,6 @@
  *
  * Manages all active ProtoMech store instances.
  * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- *
- * @spec openspec/changes/add-personnel-customizer/tasks.md
  */
 
 import { StoreApi } from 'zustand';

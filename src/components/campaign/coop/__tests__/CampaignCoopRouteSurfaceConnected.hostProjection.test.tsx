@@ -12,9 +12,6 @@
  * "GM view is a grant property, not a hosting property ... same
  * mechanism, no special path" — is why the fix is the projection every
  * viewer already shares, not a second host-flavoured pipeline.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D9)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';

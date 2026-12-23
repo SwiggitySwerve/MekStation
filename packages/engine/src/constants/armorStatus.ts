@@ -7,8 +7,6 @@
  * This is the single owner of the four armor health colours (green, yellow,
  * orange, red). Diagrams, legends, gradients and the utils/armor helpers all
  * read from here; keep the hues clearly distinct from one another.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 /**

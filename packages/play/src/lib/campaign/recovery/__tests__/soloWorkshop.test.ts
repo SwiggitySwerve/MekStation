@@ -1,8 +1,6 @@
 /**
  * Solo workshop orders quote real repair tickets: full service, single jobs,
  * stock use and flat supply purchases, completed by the repair processor.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';

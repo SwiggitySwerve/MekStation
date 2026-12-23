@@ -12,10 +12,6 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
  * (`sealedChoiceDelivery`), so the rejoined seat's history must not carry
  * the committed move until finalization, then carry it once. The
  * version-4 counterpart is `ServerMatchHost.sequencedRejoin`.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-server/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import {

@@ -2,8 +2,6 @@
  * BattleMech Unit Interfaces
  *
  * Defines the complete BattleMech unit model with all component references.
- *
- * @spec openspec/specs/unit-entity-model/spec.md
  */
 
 import type { IArmorAllocation } from '../construction/ComponentInterfaces';

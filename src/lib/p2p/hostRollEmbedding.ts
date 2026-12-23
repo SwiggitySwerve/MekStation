@@ -17,8 +17,6 @@
  * capture / stamp dance in a single seam means the engine itself stays
  * agnostic. The seam is also what the guest replay code installs
  * (`extractRollsFromEvent`) for symmetric consumption.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 3
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

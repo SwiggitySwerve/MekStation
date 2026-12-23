@@ -4,8 +4,6 @@
  *
  * Closes the verifier PARTIAL on archived `wire-heat-generation-and-effects`
  * task 7.2 by exercising the three canonical combined-state cases.
- *
- * @spec openspec/changes/tier5-audit-cleanup/specs/heat-management-system/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

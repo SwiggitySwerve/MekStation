@@ -17,8 +17,6 @@
  *   that branch is effective.
  *
  * Reads only. A store read may throw; callers decide what that means.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type { IEventHistorySupersession } from '@/lib/events/journal/EventHistoryBranchContract';

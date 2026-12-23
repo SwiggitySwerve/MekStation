@@ -3,8 +3,6 @@
  * task 1.2.2): a roster unit whose library design was deleted, or whose
  * canonical ref left the catalog, stays ready through its verified stored
  * copy - and only that exact instance.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type {

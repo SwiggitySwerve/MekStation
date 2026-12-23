@@ -5,9 +5,6 @@
  * resolves a hit with the rules in `hitLocation`, `damage` and
  * `criticalHits`; callers gate it with `isSupportedProtoMechDamageState`
  * (`structure`).
- *
- * @spec openspec/specs/protomech-unit-system/spec.md
- * @spec openspec/specs/combat-resolution/spec.md
  */
 
 export * from './state';

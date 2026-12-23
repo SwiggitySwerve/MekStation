@@ -1,8 +1,6 @@
 /**
  * State Diff Hook
  * Computes differences between states at two sequence numbers.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import { useState, useCallback, useMemo, useEffect } from 'react';

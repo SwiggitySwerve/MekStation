@@ -1,7 +1,6 @@
 /**
  * The committed attack projection has one owner. The engine's projection
  * export reads it, and the solo battle board forecasts from it.
- * @spec openspec/specs/to-hit-resolution/spec.md
  */
 import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import {

@@ -1,5 +1,4 @@
 /** Text counterpart of the current action, updated at the same boundary as the map.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useLayoutEffect, useRef } from 'react';
 

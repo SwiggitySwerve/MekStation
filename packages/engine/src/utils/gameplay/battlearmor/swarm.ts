@@ -9,9 +9,6 @@
  *     ejects the squad and deals 2d6 damage to it.
  *   - Attached mech may also shoot its own attacker-location at -1 penalty
  *     (caller-handled).
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 6: Anti-Mech Swarm Attack)
  */
 
 import type {

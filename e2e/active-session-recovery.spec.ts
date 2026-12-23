@@ -27,8 +27,6 @@
  * legacy version 1. The fourth test saves a real Quick Game, which writes
  * producer 4 (`sequencedTurns`), and refreshes it mid-activation.
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  * @tags @game @recovery
  */
 

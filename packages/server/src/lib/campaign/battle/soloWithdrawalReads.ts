@@ -1,7 +1,6 @@
 /**
  * Narrow reads for withdrawing a staged solo operation. The force and pilot
  * repositories have no lookup from a pilot to whatever still names it.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type Database from 'better-sqlite3';
 

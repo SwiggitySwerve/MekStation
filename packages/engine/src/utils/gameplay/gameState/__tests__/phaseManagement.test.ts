@@ -10,9 +10,6 @@
  * Implementation site: packages/engine/src/utils/gameplay/gameState/phaseManagement.ts
  *   - applyTurnStarted: line 60 sets pendingPSRs = [] for every unit
  *   - applyPhaseChanged: deliberately does NOT touch pendingPSRs
- *
- * @spec openspec/changes/tier5-audit-cleanup/specs/piloting-skill-rolls/spec.md
- *   Requirement: Pending PSR Queue Cleared At Turn Boundary (Regression Protection)
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -6,8 +6,6 @@
  * with a schema version, ids, save timestamp, origin device, and a
  * monotonic write `version` used for optimistic-concurrency conflict
  * detection.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { BattleResult } from '@/types/gameplay/BattleResult';

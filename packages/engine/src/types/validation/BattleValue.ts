@@ -2,8 +2,6 @@
  * Battle Value System Types
  *
  * Defines BV calculation types and interfaces.
- *
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import { getTMMByUpperBound } from '@/constants/movement';
@@ -76,8 +74,6 @@ export const STRUCTURE_BV_MULTIPLIERS: Record<string, number> = {
  * Gyro type BV multipliers
  * Per MegaMek Mek.java:5589-5597
  * Formula: tonnage × gyro_multiplier
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export const GYRO_BV_MULTIPLIERS: Record<string, number> = {
   standard: 0.5,
@@ -116,8 +112,6 @@ export const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
  *   Clan XL: 2 → 1 crit  → 0.75 → 1.0
  *   Light:   2 → 1 crit  → 0.75 → 1.0
  *   IS XXL:  6 → 3 crits → 0.25 → 0.5
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
   [EngineType.STANDARD]: 1.0,
@@ -200,8 +194,6 @@ export function getStructureBVMultiplier(structureType: string): number {
  * Normalizes input key: lowercases and replaces underscores with hyphens
  * to handle both "HEAVY_DUTY" (JSON format) and "heavy-duty" (lookup key).
  * Returns 0.5 (standard) if type not found.
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function getGyroBVMultiplier(gyroType: string): number {
   const normalized = gyroType.toLowerCase().replace(/_/g, '-');
@@ -212,8 +204,6 @@ export function getGyroBVMultiplier(gyroType: string): number {
  * Get engine BV multiplier by type.
  * For superheavy mechs, uses the reduced side-torso crit multipliers.
  * Returns 1.0 (standard) if type not found.
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function getEngineBVMultiplier(
   engineType: EngineType,

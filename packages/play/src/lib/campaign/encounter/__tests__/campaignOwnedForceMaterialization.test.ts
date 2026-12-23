@@ -8,9 +8,6 @@
  * effective head are all built through the shipped paths against a real
  * temp-file SQLite, and ownership comes from the same claim rows the
  * creation checkpoint writes.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

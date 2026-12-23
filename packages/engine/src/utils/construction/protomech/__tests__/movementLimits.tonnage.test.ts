@@ -3,8 +3,6 @@
  * MegaMekLab 62bf193: PMStructureTab.tonnageChanged recalculates the engine for the new
  * tonnage and refuses the change if it exceeds the maximum (PMStructureTab.java:446-456;
  * recalculateEngineRating :264-276). The refusal carries a reason; walk is never rewritten.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

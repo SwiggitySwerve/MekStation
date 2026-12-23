@@ -13,7 +13,6 @@
  * `src/components/gameplay/TacticalCommandShell/useShellSlotRegistry.ts`
  * and PR-B wraps `GameplayLayout` with the shell itself.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-command-shell/tasks.md §1.1
  */
 

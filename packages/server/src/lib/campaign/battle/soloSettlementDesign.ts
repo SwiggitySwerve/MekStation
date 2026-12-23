@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import type Database from 'better-sqlite3';
 
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';

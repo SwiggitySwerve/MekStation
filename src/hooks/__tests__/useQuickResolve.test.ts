@@ -1,8 +1,6 @@
 /**
  * Tests for `useQuickResolve` — covers the React hook lifecycle plus
  * the spec contracts forwarded from `QuickResolveService`.
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

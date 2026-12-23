@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 

@@ -10,8 +10,6 @@
  * Original structure comes from ProtoMek.autoSetInternal (structure.ts).
  *
  * MegaMekLab 62bf193 BAProtoArmorView / ArmorAllocationView supply the fields.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';

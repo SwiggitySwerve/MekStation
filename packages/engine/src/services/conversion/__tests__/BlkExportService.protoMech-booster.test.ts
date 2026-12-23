@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/unit-services/spec.md */
 import type { ProtoMechState } from '@/stores/protoMechState';
 
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';

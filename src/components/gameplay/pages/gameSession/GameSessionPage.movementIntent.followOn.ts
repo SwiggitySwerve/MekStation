@@ -13,9 +13,6 @@
  * uses to price turns, MegaMek 48fcb2f64 `MovePathFinder.java:55`), and
  * `routeLeg` itself for Jump, whose legs cost hex distance and clear
  * terrain with the unit's full jump MP (`MoveStep.java:3293,3382-3384`).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
 import {
   IAttackerState,

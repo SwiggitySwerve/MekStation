@@ -8,8 +8,6 @@
  * - Pilot status reflected in delta
  * - Destroyed unit produces destroyed: true delta
  * - Empty session returns empty unitDeltas
- *
- * @spec openspec/changes/add-combat-outcome-model/specs/after-combat-report/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

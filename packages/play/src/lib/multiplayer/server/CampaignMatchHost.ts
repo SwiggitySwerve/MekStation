@@ -30,8 +30,6 @@
  * one `commitEvents` path, so the log is always totally ordered with no
  * gaps — the `IMatchStore` transactional-append guarantee, reused for
  * the campaign tier (design D2 / risk mitigation).
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type {

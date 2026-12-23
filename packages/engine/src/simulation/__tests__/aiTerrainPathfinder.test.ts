@@ -5,9 +5,6 @@
  * `add-ai-terrain-aware-movement` — scenarios "Pathfinder routes around
  * costly terrain", "Pathfinding is deterministic", "Unreachable destination
  * is flagged", and "findAllPaths agrees with per-destination findPath".
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: AI Terrain-Cost Pathfinder
  */
 
 import type {

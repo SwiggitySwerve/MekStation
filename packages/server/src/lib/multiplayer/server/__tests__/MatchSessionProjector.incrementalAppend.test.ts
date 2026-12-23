@@ -6,8 +6,6 @@
  * a recovered host's first append folds only the new event. A session
  * parsed back from JSON (a checkpoint row, transport) is not owned, and its
  * append is still reported and refolds the full log.
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/multiplayer-sync/spec.md
  */
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 

@@ -5,8 +5,6 @@
  * or an exact saved revision, never inferred from names, and a saved design is
  * never its own original. Lineage is metadata only: no draft or library
  * fingerprint includes it.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 

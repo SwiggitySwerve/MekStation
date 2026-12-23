@@ -10,9 +10,6 @@
  *   QuadMek.java:570-578), a tripod adds its center leg, and families whose
  *   armor lives in `combatState` get an explicit unavailable state instead of
  *   eight invented 0/0 BattleMech rows.
- *
- * @spec openspec/specs/heat-management-system/spec.md
- * @spec openspec/specs/armor-diagram/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';

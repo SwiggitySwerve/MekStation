@@ -24,14 +24,6 @@
  *
  * Schedules are enumerated shortest first, so the first failure reported is a
  * minimal counterexample.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
- *   - Requirement: Unsaved campaign edits are claimed by a pending-write marker
- *   - Requirement: A reloaded document never presents newer local edits as saved
- *   - Requirement: The save indicator never claims saved with unsaved edits
- *   - Requirement: Pending-write conflict edits cannot start a write
- * @spec openspec/specs/campaign-authority/spec.md
- *   - Requirement: Pending client mutations are flushed before the document is discarded
  */
 
 import type { StoreApi } from 'zustand';

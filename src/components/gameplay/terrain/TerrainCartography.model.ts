@@ -8,8 +8,6 @@
  * visible because the art cannot show it.
  *
  * None of these rules read or change game state; they only choose art.
- *
- * @spec openspec/specs/terrain-rendering/spec.md
  */
 
 import type {

@@ -6,8 +6,6 @@
  * inside its own store context and assert (a) the panel renders the store's
  * values and (b) edits write back through the store's setters, including the
  * `name` sync that keeps the persisted name tracking `chassis` + `model`.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import type { StoreApi } from 'zustand';

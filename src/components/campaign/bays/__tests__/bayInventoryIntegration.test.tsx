@@ -6,8 +6,6 @@
  * the real `projectCampaignInventory` → `attachCampaignInventory` →
  * bay-selector → bay-component path so the contract between CP1's
  * projection and CP2a's surfaces is verified, not mocked.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

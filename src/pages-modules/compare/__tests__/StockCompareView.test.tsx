@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
- */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';

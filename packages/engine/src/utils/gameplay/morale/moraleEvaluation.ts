@@ -7,9 +7,6 @@
  * pass is fully idempotent — running it twice appends nothing the
  * second time, and replaying the log reconstructs morale exactly
  * (per `add-combat-morale-and-withdrawal` design D2).
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
- *   — Requirement: Morale Shift Rules
  */
 
 import {

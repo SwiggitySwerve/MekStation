@@ -6,8 +6,6 @@
  * target number is picked, a Supercharger on a tie (L3217-L3236); both when
  * the MP exceeds the single-boost figure (L3238-L3250); a booster already
  * used this turn is not checked again (L2329-L2335, L3222, L3240).
- *
- * @spec openspec/changes/close-combat-psr-parity-gaps/specs/piloting-skill-rolls/spec.md
  */
 
 import { MovementType } from '@/types/gameplay';

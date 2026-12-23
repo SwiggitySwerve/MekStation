@@ -1,7 +1,5 @@
 /**
  * Battle Armor damage distribution tests.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import type { D6Roller } from '../../diceTypes';

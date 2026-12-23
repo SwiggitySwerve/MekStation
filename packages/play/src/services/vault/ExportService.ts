@@ -2,8 +2,6 @@
  * Export Service
  *
  * Handles exporting units, pilots, and forces as signed bundles.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -2,7 +2,6 @@
  * Clean low-poly tactical markers for the 3D battle view when a unit has no
  * artist miniature sculpt. Never renders a blocky multi-box BattleMech robot.
  * Every part is a unit box scaled and offset; forward is -z.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 
 import type { TokenShape3D } from './battleView3d.model';

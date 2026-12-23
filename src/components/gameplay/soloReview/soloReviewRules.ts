@@ -5,9 +5,6 @@
  * only, a development opening shows its recorded rules record as written
  * (BattleRulesSummary still schema-checks it) and anything else goes through
  * the shared replay reader unchanged. Nothing is ever filled in.
- *
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 

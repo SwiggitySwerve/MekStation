@@ -18,8 +18,6 @@
  *   - 'silhouette' tier: projection name and chassis MUST be null.
  *   - 'gm' tier: only allowed when shellMode is 'gm' — enforced externally;
  *     this guard confirms the projection kind matches the tier.
- *
- * @spec openspec/changes/add-configurable-opponent-intel-ui/specs/fog-of-war/spec.md §3.1
  */
 
 import type { IInspectorProjection } from '@/types/gameplay/TacticalInspectorInterfaces';

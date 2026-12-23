@@ -12,9 +12,6 @@
  *    handler responds 500 with the error message.
  *  - DB init failure cleanly returns 500 instead of crashing the
  *    Next.js worker.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Empty-State Seed Samples)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

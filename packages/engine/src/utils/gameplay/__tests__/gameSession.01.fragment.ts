@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * Game Session Tests
  *
  * Comprehensive tests for the game session management module.

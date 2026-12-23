@@ -1,4 +1,3 @@
-/** @spec openspec/specs/terrain-system/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {

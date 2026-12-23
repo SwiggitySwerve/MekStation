@@ -12,8 +12,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  * Zero side effects, no dice rolls, no state mutation. Same input →
  * same output. The helpers are designed to be called O(N_weapons) per
  * UI render and never block on async work.
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/damage-system/spec.md
  */
 
 import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
@@ -120,8 +118,6 @@ for (const size of CLUSTER_SIZES) {
 /**
  * Public read-only view of the cached expected-cluster-hits table.
  * `expectedClusterHits[10] ≈ 6.14` for the standard TechManual table.
- *
- * @spec § 6 — cluster hit table expectations cached as module constant
  */
 export const expectedClusterHits: Readonly<Record<number, number>> =
   EXPECTED_CLUSTER_HITS_INTERNAL;
@@ -290,8 +286,6 @@ export interface IExpectedDamageOptions {
 /**
  * Mean damage for a single firing of `weapon` weighted by
  * `hitProbability`.
- *
- * @spec § 3 (single-shot, cluster, Streak, one-shot variants)
  */
 export function expectedDamage(
   weapon: IWeapon,
@@ -349,8 +343,6 @@ export function expectedDamage(
  * The first term is the cluster variance conditional on a hit; the
  * second is the Bernoulli factor on the conditional mean. Streak +
  * single-shot reduce to the simple `sqrt(p(1-p)) × totalDamage` case.
- *
- * @spec § 4 (single-shot Bernoulli, cluster combined, clamps at p∈{0,1})
  */
 export function damageVariance(
   weapon: IWeapon,

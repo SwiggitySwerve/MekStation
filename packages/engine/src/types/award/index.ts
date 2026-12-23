@@ -2,8 +2,6 @@
  * Award System Types
  *
  * Export barrel for award-related type definitions and utilities.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 // Core interfaces and enums

@@ -11,7 +11,6 @@
  * Mirrors `campaignCommandActions` — campaign mutation through the live
  * store, dirty-mark for the debounced auto-save, graceful failure.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module stores/campaign/campaignRefitActions
  */
 

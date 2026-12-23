@@ -1,8 +1,5 @@
 /**
  * Tests for the facing helpers.
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Facing Rules
  */
 
 import {

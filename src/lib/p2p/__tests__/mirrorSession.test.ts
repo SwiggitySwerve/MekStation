@@ -1,7 +1,5 @@
 /**
  * Unit tests for the guest mirror-session helpers.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 4
  */
 
 import {

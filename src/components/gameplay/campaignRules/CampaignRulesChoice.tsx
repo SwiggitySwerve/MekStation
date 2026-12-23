@@ -6,9 +6,6 @@
  * It stays mounted across the save, so the confirmation survives the refresh.
  * A refresh that re-reads the same head keeps a held command, so a retry after
  * a lost reply sends the same command id.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 

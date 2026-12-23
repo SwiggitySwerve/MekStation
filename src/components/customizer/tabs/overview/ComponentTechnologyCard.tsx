@@ -5,8 +5,6 @@
  * the full tech base editor (including mixed-tech per-component toggles)
  * one disclosure away. The selections themselves are set elsewhere, so each
  * value links to the tab that changes it.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useCallback, useMemo, useState } from 'react';

@@ -1,5 +1,4 @@
 /** Put reversible effects into the same upright world space as the miniatures.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { WeaponEffectDescriptor } from '@/utils/effects/weaponEffectMap';
 

@@ -3,8 +3,6 @@
  *
  * Zustand store for managing encounter state in the UI.
  * Uses API routes for persistence to avoid bundling SQLite in the browser.
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import { create } from 'zustand';

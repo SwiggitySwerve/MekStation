@@ -2,8 +2,6 @@
  * Demo Session Fixtures
  * Factory functions for creating demo game session data.
  * Used for testing and development UI previews.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {

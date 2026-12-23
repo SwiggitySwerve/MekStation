@@ -2,8 +2,6 @@
  * The composer offers only the budgets Lock In accepts for the composed route,
  * checked on the live session's movement grid (WVR-6R jump-only repro: a
  * 5-hex jump over obstacles used to offer Walk 5 and Run 8 as well).
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

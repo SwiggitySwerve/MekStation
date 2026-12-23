@@ -19,7 +19,6 @@
  * injury state (`ICampaignRosterEntry`).
  * ─────────────────────────────────────────────────────────────────────
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module types/campaign/CampaignInventory
  */
 

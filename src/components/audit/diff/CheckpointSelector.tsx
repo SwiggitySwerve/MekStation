@@ -2,8 +2,6 @@
  * CheckpointSelector Component
  * Two inputs to select "from" and "to" sequence numbers for state comparison.
  * Includes swap and compare buttons with min/max validation.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useCallback, useEffect } from 'react';

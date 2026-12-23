@@ -2,8 +2,6 @@
  * Orbit sculpt batch: every placed sculpt merged into one buffer per
  * material bucket plus one contact-shadow buffer, and the choice of which
  * tokens draw as sculpts. Pure and three-free.
- *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import type { IMechPart } from '../tabletop/mechKit';

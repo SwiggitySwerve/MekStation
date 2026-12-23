@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/unit-comparison/spec.md
- */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { DesignComparisonResult } from '@/pages-modules/compare/designCompareLoader';

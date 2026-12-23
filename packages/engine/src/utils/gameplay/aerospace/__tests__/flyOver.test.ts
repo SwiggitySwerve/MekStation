@@ -1,7 +1,5 @@
 /**
  * Fly-over / strafe resolution tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md (Fly-Over)
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

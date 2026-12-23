@@ -4,9 +4,7 @@
  * links, fail-closed path, alias, link, missing and shape rules, verified
  * backup and repeatable restore.
  *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';

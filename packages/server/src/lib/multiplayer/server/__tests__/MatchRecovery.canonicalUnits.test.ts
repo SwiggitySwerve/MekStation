@@ -4,8 +4,6 @@
  * this same server) cannot answer and every canonical unit was skipped.
  * A restarted active match must still hold adapted catalog units and
  * accept a real unit action, with no HTTP catalog request at all.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

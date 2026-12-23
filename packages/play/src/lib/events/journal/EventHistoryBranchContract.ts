@@ -24,8 +24,6 @@
  *   production seam refuses. This is a capability, not a boolean flag read
  *   from ambient state: a caller cannot create a branch without visibly
  *   holding the thing that permits it.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';

@@ -4,8 +4,6 @@
  * and Space each pop the final leg exactly once, and focus returns to the
  * board svg so the popped marker never strands it. Nonterminal waypoints stay
  * out of the tab order, and a passive layer (no pop handler) offers no control.
- *
- * @spec openspec/changes/add-playable-tabletop-battlefield/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

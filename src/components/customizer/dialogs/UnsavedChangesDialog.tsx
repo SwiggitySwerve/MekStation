@@ -3,8 +3,6 @@
  *
  * Confirmation dialog for closing tabs with unsaved changes.
  * Matches MegaMekLab's "Save Unit Before Proceeding?" dialog style.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import React from 'react';

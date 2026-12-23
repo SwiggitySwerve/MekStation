@@ -2,8 +2,6 @@
  * Import Dialog Component
  *
  * Dialog for importing bundles with preview, conflict resolution, and results.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useCallback, useRef } from 'react';

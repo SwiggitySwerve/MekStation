@@ -2,8 +2,6 @@
  * Encounters API - Validation
  *
  * GET /api/encounters/[id]/validate - Validate an encounter
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

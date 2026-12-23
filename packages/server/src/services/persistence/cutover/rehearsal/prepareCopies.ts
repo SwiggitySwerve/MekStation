@@ -2,7 +2,6 @@
  * A verified backup may be reused. Every attempt gets fresh staging and
  * rollback copies, and no attempt is treated as a completed rehearsal until
  * it has a verified report.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import path from 'node:path';

@@ -1,9 +1,6 @@
 /**
  * A quoted service changes this campaign only. The old deployment, a replayed
  * command and the next open operation must never charge it again.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';

@@ -12,7 +12,6 @@
  * combat / replay / gm; `SpectatorView` for spectator) owns the visible
  * flex tree; the shell provides the registry + state for slot owners.
  *
- * @spec openspec/changes/add-tactical-command-shell/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-command-shell/tasks.md §2.3, §3.1, §3.2
  */
 

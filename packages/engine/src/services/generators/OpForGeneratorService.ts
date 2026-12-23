@@ -1,8 +1,6 @@
 /**
  * OpFor Generator Service
  * Generates enemy forces based on player BV, difficulty, and faction.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { logger } from '@/utils/logger';

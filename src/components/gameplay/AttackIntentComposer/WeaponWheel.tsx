@@ -2,7 +2,6 @@
  * The selected mount stays on the right rim. Its grip fans the neighbouring
  * mounts along an arc, leaving the field usable between the buttons. The
  * same control serves touch and a desktop mouse and keyboard.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useLayoutEffect } from 'react';
 

@@ -1,7 +1,6 @@
 /**
  * Units panel volley summary: one replay button per settled shot, and no
  * outcome leaks before the shooting lock shows its result.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

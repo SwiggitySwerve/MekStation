@@ -11,8 +11,6 @@
  * Extracting the framing as a function lets unit tests assert envelope
  * sequence + chunk boundaries independently of the host's broadcast
  * machinery.
- *
- * @spec openspec/changes/add-reconnection-and-session-rehydration/proposal.md
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

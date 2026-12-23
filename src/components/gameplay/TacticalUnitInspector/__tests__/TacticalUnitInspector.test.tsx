@@ -20,7 +20,6 @@
  * checks, per the spec requirement "exact hidden fields SHALL not be
  * recoverable from labels, tooltips, DOM text, ARIA text, or test ids".
  *
- * @spec openspec/changes/add-tactical-unit-inspector-drawers/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md §4.1
  */
 

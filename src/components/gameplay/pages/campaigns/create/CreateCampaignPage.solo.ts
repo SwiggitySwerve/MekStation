@@ -2,8 +2,6 @@
  * State and submit for the solo campaign path. The submit
  * sends one enrollment to the server and writes no browser campaign, pilot
  * or roster store.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { NextRouter } from 'next/router';
 

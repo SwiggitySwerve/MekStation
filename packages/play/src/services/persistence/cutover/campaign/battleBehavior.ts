@@ -2,8 +2,6 @@
  * Offline comparison for future battles. Evidence comes from an independently
  * verified archive, never a campaign body, participant, or submitted replay.
  * The producer stamp alone cannot distinguish the builds which wrote version 2.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/to-hit-resolution/spec.md
  */
 import { z } from 'zod';
 

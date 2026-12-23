@@ -216,7 +216,6 @@ export function adaptUnitFromData(
   const ammo = ammoFromWeapons(weapons, ammoState);
   // Real critical layout (catalog or saved custom unit), not the legacy
   // XL-shaped default manifest (L0-06).
-  // @spec openspec/specs/critical-hit-resolution/spec.md (Critical Slot Selection)
   const criticalSlotManifest = vehicle
     ? undefined
     : hydrateCriticalSlotManifestFromFullUnit(fullUnit, weapons);

@@ -1,8 +1,6 @@
 /**
  * Scenario objective lifecycle event builders + the per-turn control-
  * detection pass that emits them.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type {
@@ -203,8 +201,6 @@ export interface IObjectiveControlPassResult {
  * Designed to be a pure function of `state` (unit positions) so
  * replaying the event log reconstructs objective state exactly
  * (design.md D7).
- *
- * @spec scenario-objectives — Objective Lifecycle Events
  */
 export function runObjectiveControlPass(
   gameId: string,

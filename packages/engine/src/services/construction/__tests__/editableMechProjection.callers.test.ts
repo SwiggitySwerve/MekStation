@@ -21,8 +21,6 @@
  *       - a re-export of an owner module (it would hide the callers from this scan);
  *       - the input types named outside the owner, its hooks and the sheet's unit-state type.
  * Planted callers below must be caught.
- *
- * @spec openspec/specs/battle-value-system/spec.md
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -4,8 +4,6 @@
  * Asserts the `useSelectedUnit` derived selector projects the full
  * unit + state record for the currently selected id and returns null
  * for the no-selection / no-session / unknown-id cases.
- *
- * @spec openspec/changes/add-interactive-combat-core-ui/tasks.md § 2.4
  */
 
 import { renderHook, act } from '@testing-library/react';

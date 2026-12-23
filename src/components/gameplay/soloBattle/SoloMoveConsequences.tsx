@@ -3,7 +3,6 @@
  * heat, own-fire penalty and each piloting roll with its target number and
  * hex. Figures come from `forecastAcceptedMove`; wording reuses the
  * Movement Intent Composer's consequence formatting.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import React, { useId } from 'react';
 

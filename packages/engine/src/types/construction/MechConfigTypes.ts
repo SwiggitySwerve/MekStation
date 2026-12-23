@@ -2,8 +2,6 @@
  * Mech Configuration System - Shared Types
  *
  * Type definitions and enums shared across all mech configuration modules.
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 
 import { MechConfiguration } from '../unit/BattleMechInterfaces';

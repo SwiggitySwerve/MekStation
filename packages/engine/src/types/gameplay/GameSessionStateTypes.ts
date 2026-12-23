@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * Derived game session state types
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */

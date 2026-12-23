@@ -7,8 +7,6 @@
  * 2. Color test — marker color matches event type
  * 3. Click test — onSeek called with expected position
  * 4. Empty-log test — no badges render
- *
- * @spec openspec/changes/add-replay-timeline-markers/specs/combat-analytics/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

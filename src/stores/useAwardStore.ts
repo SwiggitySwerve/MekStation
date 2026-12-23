@@ -7,8 +7,6 @@
  * `usePilotStore`, persisted through `/api/pilots`) is the one award record.
  * Neither are pilot stats: they derive from the vault's battle records
  * (`derivePilotStats` over `IPilot.battleRecords`).
- *
- * @spec openspec/specs/awards/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

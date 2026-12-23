@@ -6,9 +6,6 @@
  * proves one of the three answers the launch can act on: proceed with
  * owned forces, proceed ungated, or refuse with the current head and a
  * recovery action.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

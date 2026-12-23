@@ -2,8 +2,6 @@
  * The local turn bar explains the early melee window (pass, or spend the
  * turn's one melee) and stays quiet in the ordinary melee window, while the
  * phase action the layout shows keeps the matching label.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

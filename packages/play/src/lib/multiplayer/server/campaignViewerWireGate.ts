@@ -10,8 +10,6 @@
  * the raw state the join baseline withholds. This gate applies the same law
  * the join baseline and the grant arm apply
  * (`campaignBaselineReachesViewer`), with the same latch.
- *
- * @spec openspec/specs/gm-authority-redaction/spec.md (Authorized Viewer Projection Precedes Serialization)
  */
 
 import type {

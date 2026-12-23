@@ -15,8 +15,6 @@
  *       commits nothing;
  *   9.4 in auto-approve mode a valid guest proposal commits with no host
  *       step; an over-balance proposal is still rejected.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';

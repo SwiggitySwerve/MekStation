@@ -2,8 +2,6 @@
  * Gyro Type Definitions
  *
  * Defines all standard BattleTech gyro types with their characteristics.
- *
- * @spec openspec/specs/gyro-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

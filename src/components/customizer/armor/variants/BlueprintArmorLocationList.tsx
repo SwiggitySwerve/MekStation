@@ -5,8 +5,6 @@
  * location and shares the plates' hover and selected states; a location
  * validation flags for low or critical armor carries the same icon as its
  * plates.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

@@ -6,8 +6,6 @@
  * the server settles shots, criticals, heat and ammo, so a fogged client
  * plays on without them. `unitRef` stays public, so a catalog unit's design
  * can still be looked up; only a custom design is unreadable.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
  */
 import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';

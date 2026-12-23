@@ -2,9 +2,6 @@
  * Derives the exact solo creation intent from the wizard's own state. The
  * server owns enrollment; this only refuses what it would refuse, in words
  * the player can act on, before anything is sent.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import type { CampaignType } from '@/types/campaign/CampaignType';

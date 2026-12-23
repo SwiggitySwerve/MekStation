@@ -5,7 +5,6 @@
  * Provides visual feedback for user actions and system events.
  *
  * @module components/shared/Toast
- * @spec openspec/specs/toast-notifications/spec.md
  */
 
 import React, {

@@ -2,7 +2,6 @@
  * Engine destruction in the default 1v1 duel, examined on a rotated tabletop:
  * seeking backwards and forwards across the impact boundary keeps the board
  * token, the Units inspector card and the narration on the same side of it.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

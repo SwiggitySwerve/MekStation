@@ -5,8 +5,6 @@
  * walk MP, jump MP, myomer booster and gliding wings. Armor type, totals,
  * allocation and the armor diagram live in the Armor tab (ProtoMechArmorTab);
  * the Main Gun mount lives in the Main Gun tab (ProtoMechMainGunTab).
- *
- * @spec openspec/changes/add-protomech-construction/tasks.md §10.2
  */
 
 import React from 'react';

@@ -2,8 +2,6 @@
  * Survival Awards
  *
  * Awards for surviving missions and enduring hardship.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import {

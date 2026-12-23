@@ -1,6 +1,5 @@
 /**
  * The assignment control passes axe when open and when locked.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render } from '@testing-library/react';
 import { axe } from 'jest-axe';

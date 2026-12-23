@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- */
 import { z } from 'zod';
 
 import type { ICampaignOptionMeta } from '@/types/campaign/options/campaignOptionMeta';

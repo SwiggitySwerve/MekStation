@@ -2,8 +2,6 @@
  * Availability Utils Tests
  *
  * Tests for temporal availability filtering.
- *
- * @spec openspec/specs/era-temporal-system/spec.md
  */
 
 import { Era } from '@/types/temporal/Era';

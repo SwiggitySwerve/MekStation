@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-state-management/spec.md */
 import {
   IAttackDeclaredPayload,
   IAttacksRevealedPayload,

@@ -3,8 +3,6 @@
  * preview and solo mode options all show the same full mode names, and the
  * heat preview falls back to "Move" for an unknown mode. Pins the output of
  * the shared label owner through every UI caller.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

@@ -6,8 +6,6 @@
  * split pattern). The runner in `SQLiteService.runMigration` applies each
  * entry inside a single transaction together with its migrations-table
  * record (audit 2026-06-09 W5.2).
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import Database from 'better-sqlite3';

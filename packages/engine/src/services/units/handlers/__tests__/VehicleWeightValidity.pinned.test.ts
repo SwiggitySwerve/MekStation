@@ -13,7 +13,6 @@ import {
 import { computeNativeTankWeight } from '../vehicleHandlerWeight';
 import { VehicleUnitHandler } from '../VehicleUnitHandler';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 // MegaMek48fcb2f64a1b3f2d575707ce5653dad64927b587 / mm-data50f7efef0c9f775b0258f8283525ed4f906e1985.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>

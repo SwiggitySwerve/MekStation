@@ -1,8 +1,6 @@
 /**
  * Read-only summary of the rules recorded for a battle. It shows the record
  * exactly and never substitutes today's defaults for a missing or bad record.
- *
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useId, useState, type ReactElement } from 'react';
 

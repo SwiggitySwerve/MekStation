@@ -6,8 +6,6 @@
  * a real InMemoryEventJournal; raw IStoredEvent fields never serialize;
  * projector throw / missing decision fail closed with no partial facts;
  * projectorVersion is stamped; two stream-type versions coexist.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type {

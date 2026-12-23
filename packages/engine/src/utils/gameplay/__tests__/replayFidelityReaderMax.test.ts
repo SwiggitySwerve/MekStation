@@ -1,8 +1,6 @@
 /**
  * Row 2.1.7: the stored-log reader capability. The GET twin of
  * `SessionJoin.replayFidelityReaderMaxVersion`: absent or invalid means 1.
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 import {
   isReplayLogAboveReaderMax,

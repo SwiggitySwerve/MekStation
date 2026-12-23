@@ -1,8 +1,6 @@
 /**
  * Causality Chain Hook
  * Traverses causedBy links to build cause-effect relationships.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import { useState, useCallback, useMemo } from 'react';

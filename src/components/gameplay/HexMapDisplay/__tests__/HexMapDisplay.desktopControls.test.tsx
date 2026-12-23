@@ -5,9 +5,6 @@
  * row. Every PlayableBattle, compact or full desktop, uses the round battle
  * controls instead: fullscreen and zoom at the left, turns at the bottom and
  * the View, Terrain and Targeting groups in the shared Map flyout.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import {
   act,

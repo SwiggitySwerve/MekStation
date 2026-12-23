@@ -1,7 +1,6 @@
 /**
  * One live board stays mounted as the space for controls changes. Only the
  * HUD and the floating controls adapt to the available width and height.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useState } from 'react';
 

@@ -5,8 +5,6 @@
  * PUT /api/units/custom/:id - Update a custom unit; an optional `baseVersion`
  *   makes it a compare-and-swap that answers 409 when the unit moved on
  * DELETE /api/units/custom/:id - Delete a custom unit
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

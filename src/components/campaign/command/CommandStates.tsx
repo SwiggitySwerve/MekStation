@@ -7,7 +7,6 @@
  * these components keep that pattern in one place so all three surfaces
  * stay consistent. Mirrors `bays/BayStates` for the CP2a parallel.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module components/campaign/command/CommandStates
  */
 

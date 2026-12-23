@@ -1,7 +1,5 @@
 /**
  * ProtoMech physical attack tests.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §6
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

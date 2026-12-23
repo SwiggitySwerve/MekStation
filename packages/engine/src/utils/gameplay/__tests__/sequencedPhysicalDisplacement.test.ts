@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
- *
  * Sequenced physical displacement reads occupancy from the live unit
  * positions at each resolution. The stored terrain grid carries stale or
  * null occupant ids. Domino chains follow MegaMek 48fcb2f64
@@ -316,7 +314,6 @@ describe('sequenced physical displacement reads live occupancy', () => {
     expectNoSharedHexes(s);
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it.each([
     ['dfa', Move.Jump],
     ['charge', Move.Run],
@@ -355,7 +352,6 @@ describe('sequenced physical displacement reads live occupancy', () => {
     },
   );
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it('voids a charge whose attacker the first charge displaced, and spends its melee slot for the turn', () => {
     // p acts first and charges o north to (0,-2). o's own charge on p2 at
     // (1,-1) is then two hexes away. o2 gives the ordinary window an

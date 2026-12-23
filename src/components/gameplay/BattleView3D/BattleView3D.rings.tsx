@@ -6,7 +6,6 @@
  * circle for a secondary target. Untargeted units get no ring; their body
  * colour carries the side. One instanced mesh per ring kind. The current
  * actor has a directional chevron even when a different unit is selected.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 
 import { useFrame, useThree } from '@react-three/fiber';

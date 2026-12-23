@@ -12,7 +12,6 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
 
 /** Shared projection coefficients for the SVG board and its camera.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 export const TABLETOP_DEPTH = 0.76;
 export const TABLETOP_VERTICAL = Math.sqrt(1 - TABLETOP_DEPTH ** 2);

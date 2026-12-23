@@ -3,8 +3,6 @@
  *
  * Modal dialog for selecting a pilot to assign to a force slot.
  * Displays available pilots with filtering and search.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import React, { useState, useMemo } from 'react';

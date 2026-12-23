@@ -20,8 +20,6 @@ import {
  * The snapshot is generated here from genuine records: the real IndexedDB
  * owner writes into a fake-indexeddb factory, an in-memory Storage holds real
  * persist envelopes, and the existing capture owner reads both.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import {

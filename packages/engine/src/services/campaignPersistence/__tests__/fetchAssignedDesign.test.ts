@@ -3,8 +3,6 @@
  * `unbound` answer lets a caller fall back to legacy resolution; every
  * other failure, including a payload this client does not understand,
  * is a refusal.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';

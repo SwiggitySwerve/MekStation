@@ -3,8 +3,6 @@
  *
  * Covers every variant of `ISPADesignation` plus the deferred-target +
  * non-designated-target predicates.
- *
- * @spec openspec/changes/add-spa-designation-persistence/tasks.md
  */
 
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';

@@ -3,7 +3,6 @@
  * adapted unit carries into play. This is the one owner: the engine's
  * session-start unit maps (InteractiveSession.setup) and the solo battle
  * board's roster both read it, so a view never derives these a second way.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 

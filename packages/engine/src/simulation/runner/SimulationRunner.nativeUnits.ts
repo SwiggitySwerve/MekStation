@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 /** Construction and hit transport between the runner and existing family owners. */
 import {
   adaptUnitFromData,

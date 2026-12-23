@@ -26,7 +26,6 @@ jest.mock(
   },
 );
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech native offensive-misc diagnostics', () => {
   const clamp = { 'equipment.native.2.ProtoMagneticClamp': 1 };
   // Actual pinned48fcb2f6 trace values. The numeric component is LOCATION.
@@ -271,7 +270,6 @@ describe('ProtoMech native offensive-misc diagnostics', () => {
   });
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech resolved-zero misc diagnostics', () => {
   const sourceMount = (equipmentId: string, blockKey = 'Body') => ({
     ...mount(equipmentId, ProtoLocation.TORSO),

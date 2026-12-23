@@ -10,9 +10,6 @@
  * These cases are informational. A hosted link whose encounter no longer names its
  * match, or a completed encounter whose match is still running, is one
  * its owner would refuse, so it is a conflict.
- *
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/changes/complete-encounters-without-page/tasks.md (section 4)
  */
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 

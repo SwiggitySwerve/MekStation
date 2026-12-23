@@ -1,7 +1,6 @@
 /**
  * Outline only edges between the requested cells and the other cells on
  * the same board. The shared edge is lifted from the included tile.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type { IHexCoordinate } from '@/types/gameplay';
 

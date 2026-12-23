@@ -9,10 +9,6 @@
  *   - Zero native ProtoMech explosive-equipment penalty
  *   - Point BV aggregation (sum of 5 proto BVs)
  *   - Five canonical proto fixtures (Minotaur, Satyr, Sprite, Ares, Siren)
- *
- * @spec openspec/changes/add-protomech-battle-value/tasks.md §9.2
- * @spec openspec/changes/add-protomech-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

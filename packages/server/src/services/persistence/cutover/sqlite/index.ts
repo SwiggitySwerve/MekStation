@@ -2,8 +2,7 @@
  * Offline SQLite copy, staging and restore boundary for the Phase 5
  * cutover. See README.md in this folder for the operating requirements.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 export { createSqliteCopyRun } from './createSqliteCopyRun';
 export {

@@ -12,10 +12,6 @@
  *
  * The damaged cases keep the owner ruling that ambiguity blocks: the
  * reserved id alone proves nothing.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 import Database from 'better-sqlite3';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';

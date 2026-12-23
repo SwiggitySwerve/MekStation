@@ -2,8 +2,6 @@
  * Rules Level Utilities
  *
  * Functions for comparing and filtering by rules level.
- *
- * @spec openspec/specs/rules-level-system/spec.md
  */
 
 import { RulesLevel } from '../../types/enums/RulesLevel';

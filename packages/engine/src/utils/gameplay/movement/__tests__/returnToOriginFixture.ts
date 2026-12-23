@@ -2,7 +2,6 @@
  * A recovered match can open a movement phase with two units sharing a hex.
  * Reproduce that recorded placement through the event fold. A new ground
  * order cannot put the second Mek there.
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import { GameSide, MovementType, type IGameSession } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';

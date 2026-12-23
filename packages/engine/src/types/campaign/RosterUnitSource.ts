@@ -1,7 +1,5 @@
 /**
  * Fail-closed persisted roster unit source.
- *
- * @spec openspec/changes/add-campaign-roster-source-readiness/specs/mission-contracts/spec.md
  */
 
 export type RosterUnitSource = 'canonical' | 'custom';

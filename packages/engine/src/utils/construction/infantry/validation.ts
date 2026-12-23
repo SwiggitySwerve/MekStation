@@ -11,8 +11,6 @@
  *   VAL-INF-WEAPON    — primary weapon × motive legality
  *   VAL-INF-FIELD-GUN — field gun crew vs. platoon size
  *   VAL-INF-ANTI-MECH — anti-mech training × motive legality
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import { STANDARD_ARTILLERY } from '@/types/equipment/ArtilleryTypes';

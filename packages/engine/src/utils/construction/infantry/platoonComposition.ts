@@ -3,8 +3,6 @@
  *
  * Derives default compositions, movement points, and effective trooper
  * counts from motive type per TechManual tables.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';

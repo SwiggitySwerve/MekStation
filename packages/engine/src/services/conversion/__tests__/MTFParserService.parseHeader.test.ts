@@ -2,8 +2,6 @@
  * MTF Parser Service Tests
  *
  * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 import {

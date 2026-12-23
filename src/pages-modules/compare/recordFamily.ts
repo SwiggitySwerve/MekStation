@@ -6,8 +6,6 @@
  * agree, read through the family table owner (`getFamilyForUnitType`).
  *
  * Browser-safe and pure.
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';

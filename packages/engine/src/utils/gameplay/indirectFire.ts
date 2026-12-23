@@ -7,8 +7,6 @@
  * - Indirect fire to-hit penalties: +1 base, plus represented spotter movement
  * - Semi-guided LRM with TAG designation
  * - Indirect fire LOS validation (spotter→target, not attacker→target)
- *
- * @spec openspec/changes/full-combat-parity/specs/indirect-fire-system/spec.md
  */
 
 import {
@@ -153,16 +151,12 @@ export interface IIndirectFireRequest {
    * Whether the target has been NARC-marked by the attacker's team.
    * Optional for backward compatibility — existing call sites without NARC
    * data leave this undefined and receive no NARC override.
-   *
-   * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md §3
    */
   readonly targetNarcMarkedByTeam?: boolean;
   /**
    * Whether the target has been iNarc-marked by the attacker's team.
    * Optional for backward compatibility — existing call sites without iNarc
    * data leave this undefined and receive no iNarc override.
-   *
-   * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md §3
    */
   readonly targetINarcMarkedByTeam?: boolean;
 }
@@ -205,8 +199,6 @@ export interface IIndirectFireResult {
    * - `'inarc'`           — iNarc beacon on target by attacker's team
    * - `'semi-guided-tag'` — semi-guided LRM with active TAG on target
    * Absent when isIndirect=false or permitted=false.
-   *
-   * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md §3
    */
   readonly basis?: IndirectFireBasis;
 }

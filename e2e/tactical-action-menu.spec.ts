@@ -16,8 +16,6 @@
  *   - Slot identity preserved (Wave 7.0 gate)
  *   - Confirm-gated commands carry the irreversible-action class
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @smoke @game @wave-7-2
  */
 

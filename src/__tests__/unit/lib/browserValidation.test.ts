@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/desktop-experience/spec.md
- */
 import '@/instrumentation-client';
 import { z } from 'zod';
 

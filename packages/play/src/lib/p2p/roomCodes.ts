@@ -3,8 +3,6 @@
  *
  * Generates and parses memorable room codes for P2P sync.
  * Uses 6-character alphanumeric codes (excluding confusing chars like I/O/0/1).
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 // =============================================================================

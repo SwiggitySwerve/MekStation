@@ -6,8 +6,6 @@
  * cannot re-enter this scenario.
  *
  * Fuel depletion is also fired as an event so the UI / replay log can react.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md (Fuel Consumption)
  */
 
 import {

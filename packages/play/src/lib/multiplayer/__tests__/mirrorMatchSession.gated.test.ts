@@ -10,8 +10,6 @@
  * typed evidence and publishes NO partial session or event list while
  * a second (control) match's mirror keeps building; and the legacy
  * builder returns null (never a partial session) for a blocked stream.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';

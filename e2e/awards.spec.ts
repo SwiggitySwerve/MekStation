@@ -6,7 +6,6 @@
  * stores them, through the pilot API, and check the pilot page shows them.
  * One entry per awardId; `timesEarned` counts repeats.
  *
- * @spec openspec/changes/add-comprehensive-e2e-tests/tasks.md - Section 12
  * @tags @awards @gameplay
  */
 

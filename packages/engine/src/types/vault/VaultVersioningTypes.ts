@@ -2,8 +2,6 @@
  * Vault Versioning Types
  *
  * Version history and offline queue type definitions.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ShareableContentType } from './VaultCoreTypes';

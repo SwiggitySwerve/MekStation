@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import React from 'react';
 
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
@@ -135,7 +134,6 @@ it('shows a near miss, then the building that absorbed the next shot', () => {
   expect(screen.getByRole('button', { name: 'Previous shot' })).toHaveFocus();
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('anchors the selected result at the visible target or the recorded cover, with no origin for a hidden attacker', () => {
   const [miss, stopped] = visibleVolley(state, events);
   const target = {
@@ -202,7 +200,6 @@ it('leaves the playing attack effect unobstructed', () => {
     act(() => queue.complete('effect'));
   }
 });
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('uses the compact board’s shared shot and adjacent pager without a results window', () => {
   const shots = visibleVolley(state, events);
   const select = jest.fn();

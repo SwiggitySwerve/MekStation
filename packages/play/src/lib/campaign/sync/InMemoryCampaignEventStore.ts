@@ -10,9 +10,6 @@
  *
  * Why a class even though state is just a Map: lets multiple instances
  * coexist in tests so cross-test bleed is structurally impossible.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D2)
  */
 
 import type { IBranchCreationSeam } from '@/lib/events/journal/EventHistoryBranchContract';

@@ -13,8 +13,6 @@
  * plates and list row: the drawing's only status colour. Beside the views, a
  * compact list gives Front, Rear and Total per location; the unit totals live
  * in the tab's summary bar.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React, { useId, useRef, useState } from 'react';

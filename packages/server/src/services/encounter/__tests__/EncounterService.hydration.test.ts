@@ -15,8 +15,6 @@
  *
  * Uses jest module mocks so the hydration logic runs against an in-memory
  * encounter row + a stub force repo that returns null for the deleted ids.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
  */
 
 import {

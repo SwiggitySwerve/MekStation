@@ -6,9 +6,6 @@
  * 9.63M: no equipment cost, flat 1.25 multiplier, simplified engine/gyro terms),
  * so the sheet must carry no cost (absent = not calculated) until the MegaMek
  * cost calculators are ported.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import { readFileSync } from 'node:fs';

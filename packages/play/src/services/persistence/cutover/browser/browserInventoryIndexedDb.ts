@@ -4,7 +4,6 @@
  * set also yields one item per quarantined record). Values are decoded with
  * the snapshot codec and checked with their owners' validators; nothing is
  * repaired or dropped.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { outcomePublicationRecordSchema } from '@/engine/combatOutcomeJournal';

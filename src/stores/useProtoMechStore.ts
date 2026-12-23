@@ -57,9 +57,6 @@ export type { ProtoMechStore } from '@/stores/protoMechState';
  * `state.bvBreakdown` whenever a BV-affecting field changes. The recompute
  * is intentionally synchronous so the breakdown is always consistent with
  * the latest state — force-level tools and the parity harness depend on it.
- *
- * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
- *       — Requirement: ProtoMech BV Breakdown on Unit State
  */
 /**
  * One tonnage range, 2–15 t, for every motive: MegaMekLab's spinner is

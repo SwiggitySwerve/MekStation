@@ -6,8 +6,6 @@
  *
  * - Canonical unit conflicts are BLOCKED (cannot save)
  * - Custom unit conflicts offer overwrite option
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';

@@ -16,10 +16,6 @@
  * Tests live under src/__tests__/pages/gameplay/encounters/ rather
  * than co-located under src/pages/ so Next.js's TypeScript route
  * validator doesn't treat them as broken API routes.
- *
- * @spec openspec/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State,
- *        Requirement: Empty-State Seed Samples)
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react';

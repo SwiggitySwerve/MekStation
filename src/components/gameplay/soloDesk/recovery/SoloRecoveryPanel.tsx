@@ -3,7 +3,6 @@
  * server quote, reviews it and confirms it; only the quote id leaves this
  * panel. Skipping it never blocks deployment, and a choice the fresh desk no
  * longer offers is dropped instead of being sent.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import {
   useEffect,

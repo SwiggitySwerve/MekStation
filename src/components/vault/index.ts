@@ -1,7 +1,5 @@
 /**
  * Vault Components Index
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 export { ExportDialog } from './ExportDialog';

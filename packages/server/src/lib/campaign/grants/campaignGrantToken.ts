@@ -17,8 +17,6 @@
  * never reads the system clock.
  *
  * Transport/route/UI wiring is owned by tasks 2.2 and 3.3.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import type {

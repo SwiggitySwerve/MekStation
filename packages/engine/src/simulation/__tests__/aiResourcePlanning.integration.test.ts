@@ -5,10 +5,6 @@
  * strike across turns) and 6.2 (Veteran rations a low-ammo autocannon a
  * Regular bot empties early), and the spec scenario "Veteran bot throttles
  * before shutdown".
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Multi-Turn Heat Projection
- *   Requirement: Ammo-Runway Projection
  */
 
 import { Facing, MovementType } from '@/types/gameplay';

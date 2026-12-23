@@ -1,7 +1,5 @@
 /**
  * MP-RECOVERY-UNITS-2: real activated-branch boot and legacy custom definitions.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';

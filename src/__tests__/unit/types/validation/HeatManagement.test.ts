@@ -5,9 +5,6 @@
  * thresholds in `packages/engine/src/constants/heat.ts`. After the `fix-combat-rule-accuracy`
  * consolidation, all to-hit penalties, shutdown TNs, and movement penalties
  * SHALL come from the canonical source — no divergent tables.
- *
- * @spec openspec/specs/heat-overflow-effects/spec.md
- * @spec openspec/changes/fix-combat-rule-accuracy/proposal.md (Bug #3)
  */
 
 import { HEAT_THRESHOLDS } from '@/constants/heat';

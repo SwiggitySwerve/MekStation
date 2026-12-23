@@ -18,8 +18,6 @@
  * arc wins at the rear/side boundary (±120°). This is deterministic — the
  * same `(attackerPos, targetPos, targetFacing)` triple always returns the
  * same `FiringArc`. See `firingArcs.ts: determineArc` for the boundary math.
- *
- * @spec openspec/changes/wire-firing-arc-resolution/specs/firing-arc-calculation/spec.md
  */
 
 import { IHexCoordinate, Facing, FiringArc } from '@/types/gameplay';

@@ -3,8 +3,6 @@
  * between its anchors (MegaMek 48fcb2f64 `MoveStep.java:3293`, `mp = 1`, and
  * `MoveStep.java:3382-3384`, jumping adds nothing). `routeLeg` charges a Jump
  * leg exactly that.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

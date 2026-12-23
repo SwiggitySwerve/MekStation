@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-008: Weight Non-Negative
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

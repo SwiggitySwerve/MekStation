@@ -2,8 +2,6 @@
  * Pilots API - Improve Piloting
  *
  * POST /api/pilots/[id]/improve-piloting - Improve piloting skill (enforces XP cost)
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

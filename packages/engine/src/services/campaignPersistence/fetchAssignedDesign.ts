@@ -11,8 +11,6 @@
  * is not JSON, or any payload this client does not fully understand is a
  * refusal: a design it cannot vouch for must not stand in for the
  * assigned one.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';

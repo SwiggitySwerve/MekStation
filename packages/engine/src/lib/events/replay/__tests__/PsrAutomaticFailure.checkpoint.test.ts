@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/piloting-skill-rolls/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
 import { createHash } from 'node:crypto';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';

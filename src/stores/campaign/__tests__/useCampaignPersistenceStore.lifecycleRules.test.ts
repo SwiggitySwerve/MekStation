@@ -3,8 +3,6 @@
  * that serves or accepts a body declares this build's reader level, and a
  * refusal (426, or 422 for an unreadable version) is shown with the server's
  * sentence, keeps the unsaved changes, and does not retry.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 
 import type { StoreApi } from 'zustand';

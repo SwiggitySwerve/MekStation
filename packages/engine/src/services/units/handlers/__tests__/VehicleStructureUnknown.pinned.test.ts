@@ -10,7 +10,6 @@ import { computeNativeTankWeight } from '../vehicleHandlerWeight';
 import { VehicleUnitHandler } from '../VehicleUnitHandler';
 import reference from './fixtures/native-tank-unavailable-totals.reference.json';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 / mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Fifty-six Tank sources carry `<internal_type>-1</internal_type>`, MegaMek's
 // T_STRUCTURE_UNKNOWN (EquipmentType.java:138). BLKTankFile.java:169-172 stores it

@@ -2,8 +2,6 @@
  * Standard Validation Rules Tests
  *
  * Tests for BattleMech construction validation rules.
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 import { EngineType } from '@/types/construction/EngineType';

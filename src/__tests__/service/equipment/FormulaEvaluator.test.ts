@@ -3,8 +3,6 @@
  *
  * Tests for the formula evaluation engine.
  * This is a pure service with no external dependencies.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import {

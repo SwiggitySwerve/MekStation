@@ -13,7 +13,6 @@
  * (`scenarioGenerationProcessor` builds it from contract/team/date), so
  * a re-run of the same day produces an identical encounter.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/encounter/buildEncounterFromScenario
  */
 

@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Both windows use the existing physical event types. The incoming phase
  * edge identifies the window, even when recovering between declarations.
  */

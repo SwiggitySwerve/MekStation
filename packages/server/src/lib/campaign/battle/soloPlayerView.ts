@@ -8,8 +8,6 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
  * declaration cannot surface through positions, locks or turnEvents.
  * The seed, the accepted dice records, the command history and the
  * opponent's combat profiles stay on the server.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { ISoloPlayerView } from '@/lib/campaign/battle/soloBattleContract';
 import type { IGameEvent } from '@/types/gameplay';

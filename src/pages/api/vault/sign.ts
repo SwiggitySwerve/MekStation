@@ -5,8 +5,6 @@
  *
  * NOTE: For Phase 1, all signing happens server-side.
  * The private key never leaves the server.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

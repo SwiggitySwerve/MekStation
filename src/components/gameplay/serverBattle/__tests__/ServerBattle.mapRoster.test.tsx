@@ -1,6 +1,5 @@
 /**
  * The map receives the same disclosure decision with and without the live HUD.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { render, screen } from '@testing-library/react';
 

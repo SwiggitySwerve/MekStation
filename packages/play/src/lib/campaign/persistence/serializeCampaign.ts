@@ -7,9 +7,6 @@
  * (`deserializeCampaignBody(serializeCampaign(c))`) reproduces the
  * original campaign — `Map`s restored as `Map`s, `Date`s restored as
  * `Date`s, `Money` restored as `Money`.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D2, D3)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

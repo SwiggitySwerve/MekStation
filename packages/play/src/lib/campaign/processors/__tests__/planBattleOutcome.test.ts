@@ -4,8 +4,6 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
  * vault, clock and vault-write inputs, with no store read and no commit. The
  * browser wrapper (`applyPostBattle`, the day pipeline) commits its effects;
  * the solo server can call it directly.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';

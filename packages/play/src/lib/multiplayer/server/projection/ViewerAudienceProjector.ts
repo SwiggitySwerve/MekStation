@@ -16,8 +16,6 @@
  * - hidden: never projected to anyone through this service (not even gm).
  * - sealed-to-actor-until-revealed: the actor and GM receive the fact until
  *   the authoritative phase-finalization boundary makes it public.
- *
- * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';

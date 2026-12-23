@@ -3,8 +3,6 @@
  *
  * Covers all VAL-BA-* rule IDs from the construction pipeline.
  * Each describe block maps to one area of the spec delta.
- *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';

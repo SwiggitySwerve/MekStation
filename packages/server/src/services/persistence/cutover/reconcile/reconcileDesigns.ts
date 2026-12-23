@@ -3,7 +3,6 @@
  * the same id. Content is compared only through the browser owner's
  * canonical content hash (`computeDesignContentHash`), applied to the
  * browser value and to the SQLite current row and every saved version.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {
   BrowserInventoryKind,

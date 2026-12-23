@@ -14,8 +14,6 @@ import type { IContract } from '@/types/campaign/Mission';
  *
  * So morale changes the scenario mix only at ROUTED (none), and every other level
  * draws from the same tables with the same roll as STALEMATE.
- *
- * @spec openspec/changes/fix-contract-morale-readers/specs/scenario-generation/spec.md
  */
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';

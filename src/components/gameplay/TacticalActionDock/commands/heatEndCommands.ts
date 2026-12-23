@@ -9,7 +9,6 @@
  * knows nothing of unresolved units, so where it offers End Phase itself
  * `requiresConfirmation: true` makes it ask first.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 

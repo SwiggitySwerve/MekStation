@@ -3,8 +3,6 @@
  *
  * GET /api/vault/contacts - List contacts
  * POST /api/vault/contacts - Add a contact by friend code
- *
- * @spec openspec/specs/contacts-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

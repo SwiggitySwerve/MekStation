@@ -4,9 +4,6 @@
  * including it; no decision, roll or rule is run again. The player's
  * seedless copy starts instead from the server's fold of the seeded opening,
  * once soloReplaySource has checked it against this session.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import { useId, useMemo, type ReactElement } from 'react';
 

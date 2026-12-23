@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 import {
   computeProtoMechBVFromState,
   createDefaultProtoMechState,

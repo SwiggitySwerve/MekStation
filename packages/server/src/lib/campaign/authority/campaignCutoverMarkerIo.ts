@@ -22,8 +22,6 @@
  * (`marker-unreadable`), so nothing that consults this io reaches it
  * holding journal authority — and a reader that threw would turn a
  * corrupt row into a crash on a path that has already been refused.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

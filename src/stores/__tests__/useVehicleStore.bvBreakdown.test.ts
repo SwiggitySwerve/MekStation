@@ -5,10 +5,6 @@
  * truth used by `VehicleStatusBar`'s `useMemo` derivation; verifying that
  * `bvBreakdown` recomputes when construction inputs change exercises the same
  * code path the live customizer uses.
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
- *       Requirement: Vehicle BV Breakdown on Unit State —
- *       Scenario: Breakdown recomputed on construction edit
  */
 
 import { StoreApi } from 'zustand';

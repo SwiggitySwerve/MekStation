@@ -5,7 +5,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import type { InteractiveSession } from './InteractiveSession';
 
 /** Finish a bounded recording through the same AI commands as a watched turn.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 export function finishSpectatorBattle(
   session: InteractiveSession,

@@ -3,9 +3,6 @@
  * mission seats a player only from the server's metadata for its public
  * match id, read with that player's stored co-op bearer; anything it
  * cannot verify ends in a refusal that names the way back in.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';

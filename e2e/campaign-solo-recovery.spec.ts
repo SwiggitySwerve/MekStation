@@ -3,9 +3,6 @@
  * confirmation commits on the server but its reply is dropped; the same
  * choice is retried unchanged and the campaign moves exactly once. The pilot
  * completes a course, then spends the earned XP in a separate order.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import {
   test,

@@ -6,8 +6,6 @@
  * - Message sending and receiving
  * - Message builders (handshake, sync, change, ping/pong)
  * - Connection state handling
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IChangeLogEntry, P2PConnectionState } from '@/types/vault';

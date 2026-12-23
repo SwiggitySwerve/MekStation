@@ -12,8 +12,6 @@
  *   MUST produce a deeply equal `IBatchResult`. Each run gets its own
  *   `createLiveBattleEngine({ seed: baseSeed + i })` — never share an engine
  *   across runs, and never short-circuit per-run PRNG consumption.
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md
  */
 
 import type { IGameEngineConfig, IAdaptedUnit } from '@/engine/types';

@@ -161,8 +161,6 @@
  * token. Every other row keeps radius 4, where the hosted packs already
  * measure both units in weapon range.
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- *
  * @tags @privacy-pack @tactical @E2E-19 @E2E-20 @E2E-21 @E2E-22 @E2E-23
  * @tags @E2E-24 @E2E-25 @E2E-26 @E2E-27 @E2E-28
  */

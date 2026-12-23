@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-authority/spec.md */
 import { z } from 'zod';
 
 import {

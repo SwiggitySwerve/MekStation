@@ -27,9 +27,6 @@
  * SAME representative refs the fast-forward fixture deploys — so real
  * armor/structure data flows through the real engine, same as it does
  * live.
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
- * @spec openspec/specs/unit-entity-model/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -464,7 +461,6 @@ describe('runFastForwardBattle', () => {
   }
 
   describe('campaign battle rules', () => {
-    // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
     it('records the pinned campaign rules on the opening with the same derived seed', async () => {
       const { scenarioId, bridgedEncounter, campaignMeta, campaign, rules } =
         await bridgeOneScenario();

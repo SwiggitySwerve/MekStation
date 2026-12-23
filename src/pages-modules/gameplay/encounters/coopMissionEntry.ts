@@ -5,8 +5,6 @@
  * learns its seat and side only from the server's metadata for that id,
  * read with the player's own co-op bearer; the route's campaign and
  * mission are expectations checked against it, never a source of role.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { z } from 'zod';
 

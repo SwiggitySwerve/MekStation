@@ -8,8 +8,6 @@
  * checkpoints are disposable caches; and - the authority proof -
  * checkpoint inserts, deletes, and tampering never touch journal
  * authority rows, whose own immutability triggers keep firing.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

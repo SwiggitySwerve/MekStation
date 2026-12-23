@@ -4,7 +4,6 @@ import type { StoreApi } from 'zustand';
  * Real component/store/SQLite regression through jsdom and fixture HTTP.
  * This is not browser or server-route acceptance. Equipment-ID drift on reopen
  * has separate ownership; selection fields and component contexts are asserted.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/tech-base-integration/spec.md
  */
 import {
   act,

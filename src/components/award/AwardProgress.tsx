@@ -2,8 +2,6 @@
  * AwardProgress Component
  * Displays progress toward earning awards with progress bars
  * and remaining requirements.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useMemo } from 'react';
 

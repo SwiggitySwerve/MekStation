@@ -6,8 +6,6 @@
  * reach for SQLite from every test that binds a socket, and those tests
  * have no database. Absence stays meaningful — a session without this
  * port behaves exactly as it did before durable force ownership existed.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
 import { claimCampaignSessionForce } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';

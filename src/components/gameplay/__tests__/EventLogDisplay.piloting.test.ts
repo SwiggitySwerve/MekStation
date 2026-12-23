@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/fog-of-war/spec.md
- */
 import {
   Facing,
   GameEventType,

@@ -11,7 +11,6 @@
  * These tests use the minimal catalog stub so they do not require the real
  * unit catalog on disk and run in CI without filesystem access.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  * @design D12 — SideKeyedAIPlayer; D10 — sequential; D7 — participants payload
  */
 

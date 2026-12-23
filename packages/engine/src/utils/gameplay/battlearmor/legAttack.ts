@@ -6,9 +6,6 @@
  *   - Roll 2d6 + BA piloting vs Mech piloting + 4 (TW).
  *   - Success: damage to target leg = 4 × surviving troopers.
  *   - Failure: BA squad takes 1d6 damage distributed across troopers.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 5: Anti-Mech Leg Attack)
  */
 
 import type {

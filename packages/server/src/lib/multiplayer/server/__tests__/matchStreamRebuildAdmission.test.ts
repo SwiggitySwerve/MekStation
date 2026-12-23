@@ -21,8 +21,6 @@
  *   a correction into an outage.
  * - **The lease is read per STREAM.** Another match's rebuild is another
  *   match's business.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

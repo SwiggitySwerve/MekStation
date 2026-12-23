@@ -17,7 +17,6 @@
  *    Market page renders (design D5), plus the ids of offers the player
  *    has declined this market cycle so the page can hide them.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module campaign/CampaignCommandExtensions
  */
 

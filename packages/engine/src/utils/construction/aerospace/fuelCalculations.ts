@@ -4,7 +4,6 @@
  * Fuel tonnage minimums by sub-type, fuel points per ton by engine type,
  * and burn-rate constants for future combat use.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Fuel Tonnage Minimum
  */
 

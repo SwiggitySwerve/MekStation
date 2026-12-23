@@ -11,8 +11,6 @@
  * A local reload is `createCampaignStore()` (the zustand rehydrate of the
  * `campaign-store` blob), which `campaignDayCrashWindows.test.ts` covers at
  * every write boundary.
- *
- * @spec openspec/changes/remove-local-load-campaign/specs/campaign-persistence/spec.md
  */
 import type { CampaignStore } from '../useCampaignStore.types';
 

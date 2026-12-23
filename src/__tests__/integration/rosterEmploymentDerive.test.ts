@@ -9,8 +9,6 @@
  * This replaces the old shim-based test that passed a derived `personnel` Map
  * through a campaign-shaped first argument. After the wire-iperson-hard-cutover
  * PR2 migration, helpers no longer accept `ICampaign` as the entry source.
- *
- * @spec openspec/changes/wire-iperson-hard-cutover/specs/personnel-management/spec.md
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

@@ -1,7 +1,6 @@
 /**
  * Shared verdicts over a recorded battle opening. Both delegate to the
  * opening owner; neither restates its rules.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 

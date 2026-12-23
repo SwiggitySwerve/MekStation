@@ -4,8 +4,6 @@
  * Covers spectator registration: an authenticated request on an active
  * match appends a spectator seat; a lobby/completed match is rejected;
  * an unauthenticated request is `401`.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

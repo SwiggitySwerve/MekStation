@@ -15,8 +15,6 @@
  * - minTonnage: Minimum tonnage
  * - maxTonnage: Maximum tonnage
  * - includeBV=true: Return index entries enriched with live Battle Value
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

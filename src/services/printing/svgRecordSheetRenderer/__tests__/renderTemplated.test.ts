@@ -4,9 +4,6 @@
  * Covers `renderTemplated` routing the three Wave-1 families through
  * the canonical template path, the `try/catch` skeleton fallback on
  * asset-load failure, and the `isTemplatedUnit` dispatch predicate.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Template-Primary Rendering With Skeleton Fallback)
  */
 
 import type {

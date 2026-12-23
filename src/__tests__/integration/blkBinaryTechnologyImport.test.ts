@@ -14,7 +14,6 @@ afterEach(() => {
   resetSQLiteService();
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 it.each(fixtures.fixtures)(
   'retains binary import facts through SQLite and definition reopen: $path',
   async (source) => {

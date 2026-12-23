@@ -16,9 +16,6 @@
  * between them would be an invention. The client re-reads the source
  * record through the one existing load path and adopts what the server
  * actually holds.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
- *   - Requirement: Client storage is a cache, never a source
  */
 
 import type { StoreApi } from 'zustand';

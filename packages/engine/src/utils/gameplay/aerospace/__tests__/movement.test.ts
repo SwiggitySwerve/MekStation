@@ -1,7 +1,5 @@
 /**
  * Aerospace movement tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md
  */
 
 import { AerospaceEventType } from '../events';

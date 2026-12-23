@@ -328,7 +328,6 @@ it('opens an invalid ship and displays its construction diagnostics without edit
   expectNoEditControls(container);
 });
 
-/** @spec openspec/specs/record-sheet-export/spec.md */
 it('reads a ship without generating paper and keeps it readable if paper fails', async () => {
   const media = window.matchMedia;
   const pages = jest

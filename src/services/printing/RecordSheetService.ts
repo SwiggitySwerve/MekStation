@@ -4,8 +4,6 @@
  * Orchestrates record sheet generation, preview rendering, and PDF export.
  * Dispatches on `unit.type` / `data.unitType` to per-type extractors and
  * renderers for all six supported unit classes.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import type { IPilotAbilityRef } from '@/types/pilot';

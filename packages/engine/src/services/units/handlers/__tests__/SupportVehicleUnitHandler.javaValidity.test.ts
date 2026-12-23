@@ -4,7 +4,6 @@
  * sub-1 t support minimum, and armor arrays MegaMek refuses to load. Fixtures
  * are pinned mm-data sources; `javaValid` is TestSupportVehicle's own verdict
  * (UL-16 oracle).
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';

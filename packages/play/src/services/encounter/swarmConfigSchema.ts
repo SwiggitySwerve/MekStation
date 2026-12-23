@@ -6,8 +6,6 @@
  *
  * D9: JSON config file is the primary input; CLI flags override individual
  * keys. D10: sequential execution only — no worker_threads.
- *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  */
 
 import { z } from 'zod';

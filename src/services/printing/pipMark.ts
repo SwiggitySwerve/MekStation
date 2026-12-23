@@ -1,7 +1,6 @@
 /**
  * Paint one ring using the center in the template's local coordinates.
  * MegaMekLab 62bf1936, PrintRecordSheet.java:116,1187-1195,1249-1250.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export const DEFAULT_PIP_STROKE = 0.5;
 export const FILL_WHITE = '#FFFFFF';

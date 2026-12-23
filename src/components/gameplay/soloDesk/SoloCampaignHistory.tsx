@@ -5,8 +5,6 @@
  * from older reports that this view does not know stay readable as raw text.
  * The saved turn is the report's turn number, so it reads as the turn the
  * battle ended on, matching the battle review, not as a count of turns.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { ReactElement } from 'react';
 

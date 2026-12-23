@@ -399,7 +399,6 @@ describe('edge cases', () => {
 });
 // ===========================================================================
 // Procedural Map Variety — preset feature overlay
-// @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
 // ===========================================================================
 
 const typeCounts = (grid: readonly IHexTerrain[]): Map<TerrainType, number> => {

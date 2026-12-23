@@ -4,8 +4,7 @@
  * shape and every replay-index link; reconciliation compares two
  * inventories by path. See RULES.md §Inventory and §Reconciliation.
  *
- * @spec openspec/specs/replay-library/spec.md
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import type {

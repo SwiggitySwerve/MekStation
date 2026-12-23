@@ -18,8 +18,6 @@
  *
  * Live socket and route wiring is owned by PR 8. This module never
  * imports the private-record storage class.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';

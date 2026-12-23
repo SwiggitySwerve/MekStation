@@ -19,9 +19,6 @@
  *         with `unauthorized-slot`).
  *   §10.4 third peer joining the room cannot claim a 1v1 lobby slot
  *         (`lobby-full` rejection).
- *
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/multiplayer-sync/spec.md
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/game-session-management/spec.md
  */
 
 import * as Y from 'yjs';

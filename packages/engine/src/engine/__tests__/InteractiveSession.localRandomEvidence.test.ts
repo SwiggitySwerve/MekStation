@@ -2,7 +2,6 @@
  * Local battle random evidence: what a local GameEngine battle records, what
  * recoverLocalBattleRandom accepts and refuses, and that both recorded
  * streams are needed to continue the battle.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import 'fake-indexeddb/auto';

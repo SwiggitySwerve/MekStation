@@ -3,8 +3,6 @@
  * the owners the converter uses: envelope hydration, the rule decision store,
  * the receipt reader, the launch head and the stored campaign claim. Only
  * rows they fully explain pass.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

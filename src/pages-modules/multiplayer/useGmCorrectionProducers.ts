@@ -25,8 +25,6 @@
  * to the GM private record. The history commit itself still carries the
  * route's `REWIND_COMMIT_REASON` constant as its reason; the GM's text is
  * stored only in that private record.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';

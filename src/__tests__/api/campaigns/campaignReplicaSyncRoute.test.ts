@@ -23,8 +23,6 @@
  * issuer key lives in the source's grant row and a consuming device
  * holds no copy - see the route's own note for the fields redeem would
  * have to keep for that to become checkable.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

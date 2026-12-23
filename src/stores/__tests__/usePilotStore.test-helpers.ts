@@ -895,7 +895,6 @@ describe('useFilteredPilots', () => {
   });
 });
 
-/** @spec openspec/changes/fix-store-mutation-reload-failures/specs/pilot-system/spec.md */
 describe('pilot mutation refresh outcomes', () => {
   type MutationResult = boolean | string | null;
   const mutations: ReadonlyArray<{

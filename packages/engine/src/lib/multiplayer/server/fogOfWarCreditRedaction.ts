@@ -3,9 +3,6 @@
  * viewer does not know: credit ids, hidden shooters and hidden target state.
  * `fogOfWar.ts` owns the visibility model and passes `isKnown(unitId)` (owned
  * or visible).
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
 import {

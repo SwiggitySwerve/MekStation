@@ -1,4 +1,3 @@
-/** @spec openspec/changes/validate-combat-omni-turret-mechanisms/specs/vehicle-unit-system/spec.md */
 import { TurretType as T } from '@/types/unit/VehicleInterfaces';
 
 import {

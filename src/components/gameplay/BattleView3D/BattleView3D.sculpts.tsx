@@ -5,8 +5,6 @@
  * units it draws. Sculpts never raycast: the pick cylinders in
  * `BattleView3D.units` keep every click and hover target, and the E2E
  * `pickHex` probe still reaches the ground. Nothing here runs per frame.
- *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import { useThree } from '@react-three/fiber';

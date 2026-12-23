@@ -1,6 +1,5 @@
 /**
  * Installed combat-vehicle engine weights.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  * Independent arithmetic: MegaMek 48fcb2f64a1b Engine.java:396-460.
  * These fixtures are combat vehicles, not support vehicles.
  */

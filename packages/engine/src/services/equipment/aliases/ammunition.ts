@@ -5,7 +5,6 @@
  * Handles techbase prefixes and slug-style IDs for ammunition.
  *
  * @module services/equipment/aliases/ammunition
- * @spec openspec/changes/customizer-ammunition-and-era-availability/specs/equipment-services/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';

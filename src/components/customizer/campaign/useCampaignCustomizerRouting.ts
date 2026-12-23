@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { NextRouter } from 'next/router';
 import type { ParsedUrlQuery } from 'querystring';
 

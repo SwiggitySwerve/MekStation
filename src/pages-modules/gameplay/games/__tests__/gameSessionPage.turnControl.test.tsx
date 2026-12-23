@@ -309,7 +309,6 @@ it('retains the legacy hit-chance card using the authoritative target projection
   expect(screen.getByTestId('hit-chance-panel')).toHaveTextContent('72%');
 });
 
-/** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
 it('hands the active mover the map automatically, previews the chosen gait and retains its locked route', async () => {
   const battle = await createBattle(true);
   useGameplayStore.getState().setInteractiveSession(battle);

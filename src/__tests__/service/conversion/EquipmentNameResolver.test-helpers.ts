@@ -2,8 +2,6 @@
  * Equipment Name Resolver Tests
  *
  * Tests for resolving MegaMekLab equipment names to internal IDs.
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 // Enums used in mock data but not directly in test assertions

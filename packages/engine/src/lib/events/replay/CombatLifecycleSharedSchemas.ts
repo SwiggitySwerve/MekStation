@@ -15,8 +15,6 @@
  * `z.enum` literals (alignment held by the pack contract test and the
  * PR-4 independent schema review), so validating a payload needs no
  * catalog, clock, or RNG access (task 4.3).
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

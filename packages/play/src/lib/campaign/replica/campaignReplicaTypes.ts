@@ -6,8 +6,6 @@
  * source `campaign` stream, never import a source-side campaign event
  * store, and never mutate a grant store. UI wiring is task 3.6;
  * transport is 3.3.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ApplyCampaignGrantDeliveryResult } from '@/lib/campaign/delivery/applyCampaignGrantDelivery';

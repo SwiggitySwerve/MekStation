@@ -81,7 +81,6 @@ describe('insetFitViewport', () => {
   });
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('reserves the painted parts of a grouped order instead of the empty corner of its grid', () => {
   const root = document.createElement('div');
   root.innerHTML =

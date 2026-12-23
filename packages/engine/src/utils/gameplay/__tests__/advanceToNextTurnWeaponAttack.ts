@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import { GameSide, type IGameSession } from '@/types/gameplay';
 
 import { advancePhase, rollInitiative } from '../gameSession';

@@ -17,7 +17,6 @@
  * 15.2 checkpoint law is unchanged: an old-head checkpoint is already
  * unattested by digest against the activated prefix. Read superseded
  * bytes from the sibling table, never from the live log.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';

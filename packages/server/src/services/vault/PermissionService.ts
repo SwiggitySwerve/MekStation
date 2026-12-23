@@ -3,8 +3,6 @@
  *
  * Business logic layer for managing vault permissions.
  * Handles permission grants, checks, and inheritance.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

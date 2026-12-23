@@ -31,8 +31,6 @@
  * it is still acting on no longer exists - and the candidate it was
  * building is left exactly where it stands, `building` and inert, never
  * silently promoted and never deleted.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

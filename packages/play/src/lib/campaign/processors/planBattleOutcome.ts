@@ -8,7 +8,6 @@
  *
  * A failing outcome throws before anything is planned for commit (T3), so a
  * caller that catches keeps the outcome queued with zero side effects.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 
 import type { AutoAwardTrigger } from '@/types/campaign/awards/autoAwardTypes';

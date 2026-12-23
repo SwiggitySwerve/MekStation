@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Scenario "Both sides declare lethal shots" through the live
  * InteractiveSession commands: each shooter commits in its activation,
  * nothing resolves or ends early, the phase advance applies both shots,

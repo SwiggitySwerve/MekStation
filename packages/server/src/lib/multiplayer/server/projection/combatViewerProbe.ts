@@ -25,8 +25,6 @@
  * available this becomes a config flip rather than a signature change,
  * and a `{} as IGameState` cast today is exactly how an unused parameter
  * becomes a lie tomorrow.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';

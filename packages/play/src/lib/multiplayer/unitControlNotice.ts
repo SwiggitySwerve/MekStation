@@ -3,8 +3,6 @@
  *
  * Built from the battle's own state and events, so a reload or a late join
  * shows the same sentence as the moment it happened.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import type {
   IGameSession,

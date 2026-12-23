@@ -12,8 +12,6 @@
  * map selection (`selectedUnitId` / `selectedHex` / `targetUnitId`) and
  * passes it down, so the single-source-of-truth for selection stays in
  * the surface and the bar stays a thin, testable presentational unit.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import React from 'react';

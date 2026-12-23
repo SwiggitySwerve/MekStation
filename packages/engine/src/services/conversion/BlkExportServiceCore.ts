@@ -6,7 +6,6 @@
  * VTOLs, support vehicles, aerospace fighters, conventional fighters,
  * fixed-wing support, small craft, battle armor, infantry, and protomechs.
  *
- * @spec openspec/changes/add-unit-export-integration/tasks.md
  * @see BlkParserService for the corresponding import/parser
  */
 

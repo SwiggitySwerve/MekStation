@@ -2,8 +2,6 @@
  * Full player-facing names for each movement mode, shared by the movement
  * composer, heat preview and solo board. Compact map badges keep their own
  * short labels (`HexCell.movementOptionSummaries.ts`).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { MovementType } from '@/types/gameplay';

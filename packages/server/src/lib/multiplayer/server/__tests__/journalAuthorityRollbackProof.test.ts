@@ -2,7 +2,6 @@
  * End-to-end rollback authority proof (adopt-combat-event-journal-authority
  * task 4.4). These rows use the production SQLite store and recovery entry;
  * corruption is deliberately written through a second SQLite connection.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';

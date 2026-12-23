@@ -6,7 +6,6 @@
  * when the connection returns.
  *
  * @module hooks/useOfflineIndicator
- * @spec openspec/specs/pwa-offline-system/spec.md
  */
 
 import { useEffect } from 'react';

@@ -3,8 +3,6 @@
  *
  * Tests for version history management including
  * tracking, diffing, and rollback functionality.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import {

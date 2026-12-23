@@ -29,8 +29,6 @@
  * the census is a single sweep. In production they are separate
  * databases; nothing here depends on them being one, only the counting
  * does.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import type Database from 'better-sqlite3';

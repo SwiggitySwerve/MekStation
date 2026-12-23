@@ -36,9 +36,6 @@
  *     intent explicit at every call site so a future contributor can't
  *     accidentally route a UI commit straight into the guest's
  *     `appendEvent` and silently desync the two peers.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 1
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 4
  */
 
 import {

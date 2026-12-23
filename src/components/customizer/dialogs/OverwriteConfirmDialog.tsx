@@ -3,8 +3,6 @@
  *
  * Confirms whether the user wants to overwrite an existing custom unit
  * or save with a new name instead.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import React from 'react';

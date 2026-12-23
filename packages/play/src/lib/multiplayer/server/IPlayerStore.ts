@@ -15,8 +15,6 @@
  *   - `recordMatchParticipation` is called once per player per match,
  *     when lobby-ready transitions to launch. Idempotent (calling it
  *     twice with the same `matchId` is a no-op).
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import type { IPlayerProfile } from '@/types/multiplayer/Player';

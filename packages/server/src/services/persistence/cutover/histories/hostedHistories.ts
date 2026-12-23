@@ -8,9 +8,6 @@
  * An effective head off that live path is a GM rewind, proved from the
  * copied journal by `proveHostedRewind`. Superseded rows are never read as
  * live history; they are compared only with the cut tails.
- *
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 import { z } from 'zod';
 

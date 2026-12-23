@@ -2,8 +2,6 @@
  * Environmental Modifiers Module
  * Implements BattleTech environmental combat modifiers for light, weather,
  * wind, gravity, and atmosphere conditions.
- *
- * @spec openspec/changes/full-combat-parity/specs/environmental-combat-modifiers/spec.md
  */
 
 import type { IToHitModifierDetail } from '@/types/gameplay/CombatInterfaces';

@@ -2,8 +2,6 @@
  * Section pieces of the friendly gameplay record sheet: the accent
  * section heading, the armor/structure location table and the Special
  * Pilot Abilities list.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

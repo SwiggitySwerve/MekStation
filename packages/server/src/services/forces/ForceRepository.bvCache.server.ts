@@ -1,4 +1,3 @@
-/** @spec openspec/specs/force-management/spec.md */
 import type { IUnitIndexEntry } from '@/services/common/types';
 import type { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import type { UnitFamily } from '@/types/unit/UnitIndex';

@@ -3,8 +3,6 @@
  *
  * GET /api/vault/versions?itemId=X&contentType=Y - Get version history
  * POST /api/vault/versions - Create a new version snapshot
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

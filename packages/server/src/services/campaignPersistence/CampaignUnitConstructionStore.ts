@@ -17,8 +17,6 @@
  *
  * The caller supplies the SQLite handle (its own transaction included);
  * this module never opens or looks up another.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type Database from 'better-sqlite3';

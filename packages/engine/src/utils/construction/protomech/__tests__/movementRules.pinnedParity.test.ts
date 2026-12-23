@@ -9,8 +9,6 @@
  * Canonical units: every one of the 86 pinned ProtoMeks goes through the production
  * mapper, the BLK exporter, the BLK parser and the handler, and none is given a
  * movement finding (Java's `correctMovement` passes all 86).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import fs from 'node:fs';

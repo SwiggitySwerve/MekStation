@@ -3,8 +3,6 @@
  *
  * Page objects for the unit customizer, including aerospace, vehicle,
  * and BattleMech customization pages.
- *
- * @spec openspec/changes/add-comprehensive-e2e-tests/specs/e2e-testing/spec.md
  */
 
 import { BasePage } from './base.page';

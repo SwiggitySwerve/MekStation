@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/tactical-map-interface/spec.md
- *   "Phase Progression Controls": Turn rail hosts the single primary advance action
- */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -78,7 +74,6 @@ describe('sequenced lock action styling', () => {
   });
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
 describe('one press to advance', () => {
   it.each(['click', 'Enter'])(
     'advances on the first %s, asking nothing',

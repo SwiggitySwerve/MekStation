@@ -4,8 +4,6 @@
  * Covers the `spectator` seat kind (design D4): a spectator seat owns
  * no game units, is excluded from the readiness gate, and does not
  * count toward a layout's player-seat budget.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

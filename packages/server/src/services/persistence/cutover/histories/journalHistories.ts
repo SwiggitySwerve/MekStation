@@ -6,8 +6,6 @@
  * branch owner, which proves contiguous revisions and that every child is
  * anchored to the event its parent actually holds. A failed verification
  * makes every stream unreviewable: nothing is read past a refusal.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';

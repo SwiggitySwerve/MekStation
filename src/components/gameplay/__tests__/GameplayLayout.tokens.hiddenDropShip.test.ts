@@ -10,8 +10,6 @@
  * `TWGameManager.java:25996-26045` (a blind-game client only receives the
  * entities it can see), `LosEffects.java:1536-1541` (only attacker and target
  * are excluded), `Dropship.java:581-589` (seven-hex footprint at altitude 0).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IGameSession,

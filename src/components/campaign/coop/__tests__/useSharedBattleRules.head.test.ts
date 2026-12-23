@@ -2,9 +2,6 @@
  * A re-read of the shared rules keeps the GM's edit head identity while the
  * head is the same campaign head, so a held review stays valid; any moved
  * head arrives as the new value.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
 

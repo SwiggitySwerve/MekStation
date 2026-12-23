@@ -4,8 +4,6 @@
  * Maps a scenario's objective type + victory condition onto a concrete
  * placement config, and places objective hexes deterministically from
  * the scenario seed.
- *
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';
@@ -176,8 +174,6 @@ export interface IObjectiveZoneConfig {
  *   - Defend — hex(es) inside the defender (opponent) deployment zone.
  *   - Breakthrough — exit hexes on the map edge opposite the attacker
  *     (player deploys south → exits are on the north edge).
- *
- * @spec openspec/specs/scenario-objectives/spec.md — Objective Placement During Scenario Generation
  */
 export function placeObjectives(
   config: IObjectivePlacementConfig,

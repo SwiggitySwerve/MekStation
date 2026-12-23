@@ -9,8 +9,6 @@
  * are removed. The Movement Intent Composer's click-is-a-waypoint interaction is
  * the sole hex-driven movement surface now, so the hex context menu no longer
  * offers movement commands and renders its empty state during Movement.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

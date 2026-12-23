@@ -19,8 +19,6 @@
  * through the host's authoritative path (design D8 / spec scenario
  * "Combat and campaign logs stay separate").
  *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D8)
  * @module lib/campaign/coop/reconcileCoopBattle
  */
 

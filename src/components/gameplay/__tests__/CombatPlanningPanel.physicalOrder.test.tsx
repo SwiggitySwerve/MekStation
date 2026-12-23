@@ -1,8 +1,6 @@
 /**
  * Physical Attack planning layout: usable physical actions come before the
  * locked weapon list, and the empty state gives one direction only.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

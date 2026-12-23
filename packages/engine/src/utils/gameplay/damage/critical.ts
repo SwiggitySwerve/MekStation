@@ -15,9 +15,6 @@ import { roll2d6 } from '../hitLocation';
  * exact crit sequences. When omitted, the function falls back to
  * `defaultD6Roller` (= `Math.random`) so existing production callsites
  * keep their current behaviour.
- *
- * @spec openspec/changes/add-combat-fidelity-suite/specs/simulation-system/spec.md
- *       (Requirement: Deterministic D6 Roller Adapter for Test Pyramid)
  */
 export function checkCriticalHitTrigger(
   structureDamage: number,

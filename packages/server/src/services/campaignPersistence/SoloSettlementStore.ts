@@ -1,7 +1,6 @@
 /**
  * One receipt per immutable local battle. The save stays available even
  * when the encounter is later removed. No receipt is authoritative by itself.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type Database from 'better-sqlite3';
 

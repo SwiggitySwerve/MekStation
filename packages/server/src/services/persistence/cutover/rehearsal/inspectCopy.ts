@@ -1,7 +1,6 @@
 /**
  * Read the working and rollback copies through the same gameplay readers.
  * Only counts, ids, verdicts and evidence hashes may leave this boundary.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';
 

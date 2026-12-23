@@ -3,8 +3,6 @@
  *
  * Components for managing vault folders with sharing capabilities.
  * Includes folder list, create/edit dialogs, and sharing/items panels.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 export type {

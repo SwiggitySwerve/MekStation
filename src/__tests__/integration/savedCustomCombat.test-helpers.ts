@@ -2,8 +2,6 @@
  * Shared steps for the saved custom unit combat journeys: a restartable
  * production library on disk, a library save, the server's pinned-revision
  * adaptation, a duel against a catalog Locust, and one player-commanded turn.
- *
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

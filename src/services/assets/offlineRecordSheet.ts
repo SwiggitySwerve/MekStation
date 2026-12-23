@@ -1,4 +1,3 @@
-/** @spec openspec/specs/mm-data-asset-integration/spec.md */
 const cacheNames = new WeakMap<ServiceWorker, Promise<string | null>>();
 
 /** Older workers do not understand this request. Never wait for them indefinitely. */

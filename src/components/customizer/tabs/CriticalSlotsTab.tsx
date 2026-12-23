@@ -4,9 +4,6 @@
  * Displays the critical slots grid for assigning equipment to locations.
  * Layout matches MegaMekLab's diagram style with proper humanoid mech positioning.
  * Equipment selection is managed via the global loadout tray.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
- * @spec openspec/specs/critical-slot-allocation/spec.md
  */
 
 import React, { useContext } from 'react';
