@@ -5,7 +5,6 @@ const {
   Facing,
   FacingPicker,
   MovementType,
-  MovementTypeSwitcher,
   React,
   WeaponSelector,
   ac20,
