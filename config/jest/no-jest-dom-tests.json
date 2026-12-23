@@ -2371,7 +2371,6 @@
   "scripts/__tests__/build-validation-gates.test.ts",
   "scripts/__tests__/campaign-authority-cutover.test.ts",
   "scripts/__tests__/check-domain-ownership.test.ts",
-  "scripts/__tests__/cleanup-broken-encounters.test.ts",
   "scripts/__tests__/combat-determinism-audit.test.ts",
   "scripts/__tests__/committed-catalog-parity.test.ts",
   "scripts/__tests__/committed-catalog-sources.test.ts",

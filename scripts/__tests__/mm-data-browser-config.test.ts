@@ -171,8 +171,6 @@ describe('mm-data browser manifest synchronization', () => {
         ],
       },
       'build:analyze': { afterSync: ['ANALYZE=true next build --webpack'] },
-      'build:profile': { afterSync: ['next build --webpack --profile'] },
-      'build:debug': { afterSync: ['next build --webpack --debug'] },
     };
 
     for (const [name, contract] of Object.entries(entrypoints)) {

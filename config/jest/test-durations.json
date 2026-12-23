@@ -6,7 +6,6 @@
   "scripts/__tests__/campaign-flow.test.ts": 1340,
   "scripts/__tests__/check-domain-ownership.test.ts": 9990,
   "scripts/__tests__/ci-workflow-contracts.test.ts": 7600,
-  "scripts/__tests__/cleanup-broken-encounters.test.ts": 1650,
   "scripts/__tests__/combat-determinism-audit.test.ts": 910,
   "scripts/__tests__/committed-catalog-parity.test.ts": 1810,
   "scripts/__tests__/committed-catalog-sources.test.ts": 9090,
