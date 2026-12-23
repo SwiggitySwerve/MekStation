@@ -106,51 +106,6 @@ describe('resolveAttack vehicle target dispatch', () => {
     expect(diceRoller).toHaveBeenCalledTimes(1);
   });
 
-  it('emits VTOL crash checks when a rotor hit damages the rotor', () => {
-    const session = createGameSession(config(), [
-      mechUnit('attacker'),
-      {
-        ...vehicleUnit({
-          motionType: GroundMotionType.VTOL,
-          altitude: 3,
-          armor: vehicleArmor({
-            [VTOLLocation.FRONT]: 10,
-            [VTOLLocation.ROTOR]: 0,
-          }),
-          structure: vehicleArmor({
-            [VTOLLocation.FRONT]: 5,
-            [VTOLLocation.ROTOR]: 1,
-          }),
-        }),
-        unitType: UnitType.VTOL,
-      },
-    ]);
-    const diceRoller = diceRollerFor([
-      [6, 6],
-      [6, 6],
-    ]);
-    // One critical for the 12, one for the structure.
-    const d6Roller = d6RollerFor([1, 1, 1, 1]);
-
-    const resolved = resolveAttack(
-      session,
-      attackEvent(session.id),
-      diceRoller,
-      d6Roller,
-    );
-
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.VTOLCrashCheck,
-      ),
-    ).toBe(true);
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.VehicleImmobilized,
-      ),
-    ).toBe(true);
-  });
-
   it('dispatches vehicle TAC critical effects into replay-visible state', () => {
     const session = createGameSession(config(), [
       mechUnit('attacker'),

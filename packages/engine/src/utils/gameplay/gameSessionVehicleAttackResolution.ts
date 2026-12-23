@@ -1,11 +1,19 @@
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
-  IUnitGameState,
+  type IGameUnit,
+  type IMotiveDamageResult,
+  type IMotiveDamageState,
+  type IUnitGameState,
   type IVehicleCombatState,
+  type IVehicleHitLocationResult,
+  type IVehicleLocationDamage,
+  type VehicleAttackDirection,
+  type VehicleCritKind,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import type { DiceRoller } from './diceTypes';
+import type { D6Roller, DiceRoller } from './diceTypes';
 import type {
   INativeAttackHit,
   INativeHitEventWriter,
@@ -23,41 +31,57 @@ import {
 import { resolveVehicleCriticalIfTriggered } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
+  type IStruckVehicle,
+  resolveAirborneConsequences,
+  sinkStoppedHovercraft,
+} from './vehicleAirborneCrash';
+import { isFusionVehicle } from './vehicleCriticalTables';
+import {
   vehicleHitLocationToArmorKey,
   vehicleResolveDamage,
 } from './vehicleDamage';
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import {
+  determineVehicleHitLocation,
   determineVehicleHitLocationFromRoll,
   hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
 } from './vehicleHitLocation';
+
+/** One blow at one location of a vehicle. */
+interface IVehicleBlow {
+  readonly params: INativeAttackHit;
+  readonly definition: IGameUnit | undefined;
+  readonly hitLocation: IVehicleHitLocationResult;
+  readonly damage: number;
+  readonly physical: boolean;
+}
+
+interface IBlowResult extends IStruckVehicle {
+  readonly criticals: readonly VehicleCritKind[];
+}
 
 export function emitVehicleAttackHit(
   params: INativeAttackHit,
   vehicleState: IVehicleCombatState,
   output: INativeHitEventWriter,
 ): ReturnType<typeof mapVehicleDestructionCause> | undefined {
-  const targetDefinition = params.roster?.find(
-    (unit) => unit.id === params.targetId,
-  );
+  const { attackDirection, targetState } = params;
+  const definition = params.roster?.find((unit) => unit.id === params.targetId);
+  const physical = params.physical === true;
   const hitOptions = buildVehicleHitLocationOptions(
-    params.targetState,
+    targetState,
     vehicleState.motionType,
   );
-  const locationDice = hullDownFixesVehicleHit(
-    params.attackDirection,
-    hitOptions,
-  )
+  const locationDice = hullDownFixesVehicleHit(attackDirection, hitOptions)
     ? ([0, 0] as const)
     : rollLocationDice(params.diceRoller);
   const hitLocation = determineVehicleHitLocationFromRoll(
-    params.attackDirection,
+    attackDirection,
     locationDice,
     hitOptions,
     params.d6Roller,
   );
-  const armorLocation = vehicleHitLocationToArmorKey(hitLocation.location);
 
   output.emit(
     createAttackResolvedEvent(
@@ -70,33 +94,146 @@ export function emitVehicleAttackHit(
       params.attackRollTotal,
       params.toHitNumber,
       true,
-      armorLocation,
+      vehicleHitLocationToArmorKey(hitLocation.location),
       params.weaponData.damage,
       params.weaponData.heat,
-      params.attackDirection,
+      attackDirection,
       params.ammoBinId,
     ),
   );
 
-  const damageResult = vehicleResolveDamage(
-    vehicleState,
-    hitLocation,
-    params.weaponData.damage,
+  const struck = strikeVehicle(
     {
-      diceRoller: params.d6Roller,
-      armorTypeByLocation: params.targetState.armorTypeByLocation,
-      armoredMotiveSystem: targetDefinition?.vehicleInit?.armoredMotiveSystem,
+      params,
+      definition,
+      hitLocation,
+      damage: params.weaponData.damage,
+      physical,
     },
+    { vehicle: vehicleState, unit: targetState },
+    output,
   );
+  const engineType =
+    vehicleState.engineType ?? definition?.vehicleInit?.engineType;
+  const landed = resolveAirborneConsequences({
+    before: vehicleState,
+    after: struck,
+    criticals: struck.criticals,
+    grid: params.grid,
+    tonnage: vehicleTonnage(targetState, definition),
+    fusionEngine: engineType === undefined || isFusionVehicle(engineType),
+    d6: params.d6Roller,
+    report: (payload) =>
+      output.emit(
+        createVTOLCrashCheckEvent(
+          {
+            gameId: output.gameId,
+            sequence: output.nextSequence,
+            turn: output.turn,
+            phase: GamePhase.WeaponAttack,
+          },
+          payload,
+        ),
+      ),
+    strike: (fallen, side, damage, rerollRotor) =>
+      strikeVehicle(
+        {
+          params,
+          definition,
+          hitLocation: rollFallLocation(
+            side,
+            hitOptions,
+            params.d6Roller,
+            rerollRotor,
+          ),
+          damage,
+          physical: true,
+        },
+        fallen,
+        output,
+      ),
+  });
+  const { vehicle } = sinkStoppedHovercraft(landed, params.grid);
+  return vehicle.destroyed
+    ? mapVehicleDestructionCause(vehicle.destructionCause)
+    : undefined;
+}
 
-  for (const locationDamage of damageResult.locationDamages) {
+/** Where falling damage lands; a rotor that is gone already is rolled again. */
+function rollFallLocation(
+  side: VehicleAttackDirection,
+  options: IVehicleHitLocationOptions,
+  d6: D6Roller,
+  rerollRotor: boolean,
+): IVehicleHitLocationResult {
+  const roll = () =>
+    determineVehicleHitLocation(side, d6, { ...options, hullDown: undefined });
+  let hit = roll();
+  while (rerollRotor && hit.location === 'rotor') hit = roll();
+  return hit;
+}
+
+/** The vehicle's mass; its structure is a tenth of it where none is recorded. */
+function vehicleTonnage(
+  target: IUnitGameState,
+  definition: IGameUnit | undefined,
+): number {
+  const structure: Partial<Record<string, number>> | undefined =
+    definition?.vehicleInit?.structure;
+  return (
+    target.tonnage ??
+    definition?.tonnage ??
+    (structure?.[VehicleLocation.FRONT] ?? 0) * 10
+  );
+}
+
+/** Damage, motive damage and criticals of one blow, with their events. */
+function strikeVehicle(
+  { params, definition, hitLocation, damage, physical }: IVehicleBlow,
+  { vehicle, unit }: IStruckVehicle,
+  output: INativeHitEventWriter,
+): IBlowResult {
+  const damageResult = vehicleResolveDamage(vehicle, hitLocation, damage, {
+    diceRoller: params.d6Roller,
+    armorTypeByLocation: unit.armorTypeByLocation,
+    armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
+    physical,
+  });
+  emitLocationDamage(params, damageResult.locationDamages, output);
+  if (damageResult.motiveRoll) {
+    emitMotiveDamage(
+      params.targetId,
+      damageResult.motiveRoll,
+      vehicle.motive,
+      damageResult.state.motive,
+      output,
+    );
+  }
+  return resolveVehicleCriticalIfTriggered({
+    output,
+    targetDefinition: definition,
+    targetId: params.targetId,
+    location: vehicleHitLocationToArmorKey(hitLocation.location),
+    hitLocation,
+    damageResult,
+    targetState: unit,
+    d6Roller: params.d6Roller,
+  });
+}
+
+function emitLocationDamage(
+  { attackerId, targetId }: INativeAttackHit,
+  damages: readonly IVehicleLocationDamage[],
+  output: INativeHitEventWriter,
+): void {
+  for (const locationDamage of damages) {
     output.emit(
       createDamageAppliedEvent({
         gameId: output.gameId,
         sequence: output.nextSequence,
         turn: output.turn,
-        unitId: params.targetId,
-        sourceUnitId: params.attackerId,
+        unitId: targetId,
+        sourceUnitId: attackerId,
         location: locationDamage.location,
         damage: locationDamage.damage,
         phaseDamage: locationDamage.phaseDamage,
@@ -112,99 +249,65 @@ export function emitVehicleAttackHit(
           output.gameId,
           output.nextSequence,
           output.turn,
-          params.targetId,
+          targetId,
           locationDamage.location,
         ),
       );
     }
   }
+}
 
-  if (damageResult.motiveRoll) {
-    const previousMP = computeEffectiveMP(vehicleState.motive);
-    const nextMP = computeEffectiveMP(damageResult.state.motive);
-    const motiveRoll = damageResult.motiveRoll;
+function emitMotiveDamage(
+  targetId: string,
+  { dice, mpPenalty, severity }: IMotiveDamageResult,
+  before: IMotiveDamageState,
+  after: IMotiveDamageState,
+  output: INativeHitEventWriter,
+): void {
+  const previousMP = computeEffectiveMP(before);
+  const nextMP = computeEffectiveMP(after);
+  output.emit(
+    createMotiveDamagedEvent(
+      output.gameId,
+      output.nextSequence,
+      output.turn,
+      GamePhase.WeaponAttack,
+      targetId,
+      severity,
+      mpPenalty,
+      dice,
+    ),
+  );
 
+  if (
+    previousMP.cruiseMP !== nextMP.cruiseMP ||
+    previousMP.flankMP !== nextMP.flankMP
+  ) {
     output.emit(
-      createMotiveDamagedEvent(
+      createMotivePenaltyAppliedEvent(
         output.gameId,
         output.nextSequence,
         output.turn,
         GamePhase.WeaponAttack,
-        params.targetId,
-        motiveRoll.severity,
-        motiveRoll.mpPenalty,
-        motiveRoll.dice,
+        targetId,
+        previousMP.cruiseMP,
+        nextMP.cruiseMP,
+        nextMP.flankMP,
       ),
     );
-
-    if (
-      previousMP.cruiseMP !== nextMP.cruiseMP ||
-      previousMP.flankMP !== nextMP.flankMP
-    ) {
-      output.emit(
-        createMotivePenaltyAppliedEvent(
-          output.gameId,
-          output.nextSequence,
-          output.turn,
-          GamePhase.WeaponAttack,
-          params.targetId,
-          previousMP.cruiseMP,
-          nextMP.cruiseMP,
-          nextMP.flankMP,
-        ),
-      );
-    }
   }
-
-  const wasImmobilized = vehicleState.motive.immobilized;
-  const nowImmobilized = damageResult.state.motive.immobilized;
-  if (!wasImmobilized && nowImmobilized) {
+  if (!before.immobilized && after.immobilized) {
     output.emit(
       createVehicleImmobilizedEvent(
         output.gameId,
         output.nextSequence,
         output.turn,
         GamePhase.WeaponAttack,
-        params.targetId,
-        damageResult.crashCheckTriggered
-          ? 'rotor_destroyed'
-          : motiveImmobilizationCause(damageResult.motiveRoll),
+        targetId,
+        dice ? 'motive_roll' : 'rotor_destroyed',
       ),
     );
   }
-
-  if (damageResult.crashCheckTriggered) {
-    const altitude = vehicleState.altitude ?? 0;
-    output.emit(
-      createVTOLCrashCheckEvent(
-        output.gameId,
-        output.nextSequence,
-        output.turn,
-        GamePhase.WeaponAttack,
-        params.targetId,
-        altitude,
-        altitude * 10,
-      ),
-    );
-  }
-
-  const critical = resolveVehicleCriticalIfTriggered({
-    output,
-    targetDefinition,
-    targetId: params.targetId,
-    location: armorLocation,
-    hitLocation,
-    damageResult,
-    targetState: params.targetState,
-    d6Roller: params.d6Roller,
-  });
-
-  if (damageResult.unitDestroyed || critical.unitDestroyed) {
-    return mapVehicleDestructionCause(
-      critical.destructionCause ?? damageResult.destructionCause,
-    );
-  }
-  return undefined;
 }
 
 function buildVehicleHitLocationOptions(
@@ -225,12 +328,6 @@ function buildVehicleHitLocationOptions(
 function rollLocationDice(diceRoller: DiceRoller): readonly [number, number] {
   const { dice } = diceRoller();
   return [dice[0] ?? 0, dice[1] ?? 0];
-}
-
-function motiveImmobilizationCause(
-  motiveRoll: { readonly roll: number } | undefined,
-): 'motive_roll' | 'aggravation' {
-  return motiveRoll && motiveRoll.roll < 12 ? 'aggravation' : 'motive_roll';
 }
 
 function mapVehicleDestructionCause(

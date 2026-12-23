@@ -76,17 +76,20 @@ export type MotiveDamageSeverity =
   | 'immobilized';
 
 /**
- * Result of a single 2d6 motive-damage table roll.
+ * What a hit did to the motive system: a roll on its table, or the cruise MP
+ * a VTOL loses without a roll.
  */
-export interface IMotiveDamageRollResult {
-  readonly dice: readonly [number, number];
-  readonly roll: number;
+export interface IMotiveDamageResult {
+  readonly dice?: readonly [number, number];
+  readonly roll?: number;
   readonly severity: MotiveDamageSeverity;
   /** How much cruise MP this roll deducts (positive number). */
   readonly mpPenalty: number;
   /** Whether this roll should also mark the vehicle as immobilized outright. */
   readonly immobilized: boolean;
 }
+
+export type IMotiveDamageRollResult = Required<IMotiveDamageResult>;
 
 // =============================================================================
 // Vehicle Critical Hit
@@ -249,9 +252,7 @@ export interface IVehicleLocationDamage {
 export interface IVehicleResolveDamageResult {
   readonly state: IVehicleCombatState;
   readonly locationDamages: readonly IVehicleLocationDamage[];
-  readonly motiveRoll?: IMotiveDamageRollResult;
-  readonly critRoll?: IVehicleCritRollResult;
-  readonly crashCheckTriggered: boolean;
+  readonly motiveRoll?: IMotiveDamageResult;
   readonly unitDestroyed: boolean;
   readonly destructionCause?: IVehicleCombatState['destructionCause'];
 }

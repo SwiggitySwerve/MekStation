@@ -145,6 +145,15 @@ function engineOrFuelTankCrit(
   return engineCrit(context);
 }
 
+/** Whether a vehicle's engine, by its catalog or editor name, is a fusion one. */
+export function isFusionVehicle(
+  engineType: EngineType | string | number,
+): boolean {
+  return !/^(ice|internal combustion|fuel[ _]cell|fission|battery|steam|none)$/i.test(
+    String(engineType),
+  );
+}
+
 function engineHasFuelTankType(
   engineType: EngineType | string | number,
 ): boolean {

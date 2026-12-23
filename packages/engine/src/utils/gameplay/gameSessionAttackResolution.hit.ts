@@ -48,6 +48,7 @@ import {
   getPrototypeCriticalHitModifier,
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponTypeText } from './weaponTypeText';
@@ -257,6 +258,7 @@ function applyHitGroup(
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,
+    grid: effectiveSessionGrid(currentSession, input.grid),
     diceRoller: input.diceRoller,
     // Preserve the draw sequence of established vehicle and aircraft paths.
     d6Roller:

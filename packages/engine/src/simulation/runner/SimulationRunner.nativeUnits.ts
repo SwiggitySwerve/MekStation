@@ -175,6 +175,7 @@ export function tryResolveNativeRunnerHit(
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
     attackDirection: options.firingArc,
+    grid: options.grid,
     diceRoller,
     d6Roller,
   });

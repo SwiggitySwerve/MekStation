@@ -30,7 +30,6 @@ import {
   createTurretLockedEvent,
   createVehicleCrewStunnedEvent,
   createVehicleImmobilizedEvent,
-  createVTOLCrashCheckEvent,
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
@@ -51,8 +50,10 @@ interface IVehicleCriticalDispatchInput {
 }
 
 interface IVehicleCriticalDispatchResult {
-  readonly unitDestroyed: boolean;
-  readonly destructionCause?: IVehicleResolveDamageResult['destructionCause'];
+  readonly vehicle: IVehicleCombatState;
+  readonly unit: IUnitGameState;
+  /** What the rolls hit, in order. */
+  readonly criticals: readonly VehicleCritKind[];
 }
 
 /**
@@ -73,30 +74,31 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number {
 export function resolveVehicleCriticalIfTriggered(
   input: IVehicleCriticalDispatchInput,
 ): IVehicleCriticalDispatchResult {
-  let state = input.damageResult.state;
+  let vehicle = input.damageResult.state;
   let unit = input.targetState;
+  const criticals: VehicleCritKind[] = [];
   for (
     let left = criticalRolls(input);
-    left > 0 && !state.destroyed;
+    left > 0 && !vehicle.destroyed;
     left -= 1
   ) {
-    const applied = resolveOneVehicleCritical(input, state, unit);
-    state = applied.state;
+    const applied = resolveOneVehicleCritical(input, vehicle, unit);
+    vehicle = applied.vehicle;
     unit = applied.unit;
+    criticals.push(applied.kind);
   }
-  const destroyedByCritical =
-    state.destroyed && !input.damageResult.state.destroyed;
-  return {
-    unitDestroyed: destroyedByCritical,
-    destructionCause: destroyedByCritical ? state.destructionCause : undefined,
-  };
+  return { vehicle, unit, criticals };
 }
 
 function resolveOneVehicleCritical(
   input: IVehicleCriticalDispatchInput,
   state: IVehicleCombatState,
   unit: IUnitGameState,
-): { readonly state: IVehicleCombatState; readonly unit: IUnitGameState } {
+): {
+  readonly vehicle: IVehicleCombatState;
+  readonly unit: IUnitGameState;
+  readonly kind: VehicleCritKind;
+} {
   const [hit] = input.damageResult.locationDamages;
   const engineType = state.engineType ?? EngineType.STANDARD;
   const hasAmmo = hasExplosiveAmmoForVehicle(unit.ammoState);
@@ -130,7 +132,6 @@ function resolveOneVehicleCritical(
     input.location,
     critResult.applied,
     critResult.state.destroyed,
-    state.altitude ?? 0,
   );
 
   if (critResult.ammoExplosion) {
@@ -143,7 +144,8 @@ function resolveOneVehicleCritical(
   }
 
   return {
-    state: critResult.state,
+    vehicle: critResult.state,
+    kind: critResult.applied.kind,
     unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
   };
 }
@@ -162,7 +164,6 @@ function emitVehicleCriticalEvents(
   location: VehicleLocation | VTOLLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
-  altitude: number,
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -237,18 +238,6 @@ function emitVehicleCriticalEvents(
         GamePhase.WeaponAttack,
         targetId,
         'rotor_destroyed',
-      ),
-    );
-
-    output.emit(
-      createVTOLCrashCheckEvent(
-        output.gameId,
-        output.nextSequence,
-        output.turn,
-        GamePhase.WeaponAttack,
-        targetId,
-        altitude,
-        altitude * 10,
       ),
     );
   }

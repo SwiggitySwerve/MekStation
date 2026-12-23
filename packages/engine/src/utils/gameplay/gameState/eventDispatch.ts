@@ -23,6 +23,7 @@ import {
   type IMinefieldChangedPayload,
   type IMoraleShiftedPayload,
   type IMotiveDamagedPayload,
+  type IVTOLCrashCheckPayload,
   type IMovementDeclaredPayload,
   type IMovementEnhancementActivatedPayload,
   type INeuralInterfaceStateChangedPayload,
@@ -116,7 +117,10 @@ import {
 } from './phaseManagement';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
-import { applyVehicleMotiveDamaged } from './vehicleCombatStateUpdates';
+import {
+  applyVehicleMotiveDamaged,
+  applyVTOLCrashCheck,
+} from './vehicleCombatStateUpdates';
 
 type EventHandler = (state: IGameState, event: IGameEvent) => IGameState;
 type PayloadHandler<TPayload> = (
@@ -226,6 +230,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.MotiveDamaged]: withPayload<IMotiveDamagedPayload>(
     applyVehicleMotiveDamaged,
   ),
+  [GameEventType.VTOLCrashCheck]:
+    withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),

@@ -42,7 +42,7 @@ const ON_NINE: typeof STRUCK_SIDE = {
 };
 
 export interface IVehicleHitLocationOptions {
-  /** True when the target is a VTOL (roll-of-12 from Front/Rear → Rotor). */
+  /** A VTOL has a table of its own. */
   readonly isVTOL?: boolean;
   /** Without a turret, its rolls hit the struck side. */
   readonly hasTurret?: boolean;
@@ -68,20 +68,37 @@ function rollTurret(
   return d6() + modifier <= 3 ? 'turret_2' : 'turret';
 }
 
+/** The VTOL column (`VTOL.java:208-277`); a rear shot strays as a front one. */
+function vtolLocation(
+  roll: number,
+  direction: VehicleAttackDirection,
+  { hasTurret }: IVehicleHitLocationOptions,
+): VehicleHitLocation {
+  const fromSide = direction === 'left' || direction === 'right';
+  switch (roll) {
+    case 3:
+    case 10:
+    case 11:
+    case 12:
+      return 'rotor';
+    case 4:
+      return hasTurret ? 'turret' : 'rotor';
+    case 5:
+      return fromSide ? 'front' : 'right_side';
+    case 9:
+      return fromSide ? 'rear' : 'left_side';
+    default:
+      return STRUCK_SIDE[direction];
+  }
+}
+
 function tableLocation(
   roll: number,
   direction: VehicleAttackDirection,
   options: IVehicleHitLocationOptions,
   d6: D6Roller,
 ): VehicleHitLocation {
-  // VTOL: roll of 12 on a Front or Rear attack lands on the Rotor.
-  if (
-    options.isVTOL &&
-    roll === 12 &&
-    (direction === 'front' || direction === 'rear')
-  ) {
-    return 'rotor';
-  }
+  if (options.isVTOL) return vtolLocation(roll, direction, options);
   if (roll === 5) return ON_FIVE[direction];
   if (roll === 9) return ON_NINE[direction];
   if (roll >= 10 && options.hasTurret) {
@@ -104,13 +121,18 @@ const MOTIVE_SIDE_MODIFIER: Readonly<Record<VehicleAttackDirection, number>> = {
   rear: 1,
 };
 
-/** A 3, 4, 5 or 9 damages the motive system (`Tank.java:1378-1420`). */
+/**
+ * A 3, 4, 5 or 9 damages the motive system (`Tank.java:1378-1420`), and so does
+ * every hit on a VTOL's rotor (`VTOL.java:236-272`).
+ */
 function motiveModifier(
   roll: number,
   direction: VehicleAttackDirection,
+  location: VehicleHitLocation,
   { isVTOL }: IVehicleHitLocationOptions,
 ): Pick<IVehicleHitLocationResult, 'motiveModifier'> {
-  return !isVTOL && [3, 4, 5, 9].includes(roll)
+  if (isVTOL) return location === 'rotor' ? { motiveModifier: 0 } : {};
+  return [3, 4, 5, 9].includes(roll)
     ? { motiveModifier: MOTIVE_SIDE_MODIFIER[direction] }
     : {};
 }
@@ -193,12 +215,13 @@ export function determineVehicleHitLocationFromRoll(
 
   const [d1, d2] = dice;
   const roll = d1 + d2;
+  const location = tableLocation(roll, direction, options, d6);
   return {
     dice: [d1, d2],
     roll,
     direction,
-    location: tableLocation(roll, direction, options, d6),
+    location,
     isTAC: isThroughArmor(roll, direction),
-    ...motiveModifier(roll, direction, options),
+    ...motiveModifier(roll, direction, location, options),
   };
 }

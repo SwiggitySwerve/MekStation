@@ -6,6 +6,7 @@ import type {
   IVehicleCombatState,
   IGameState,
   IMotiveDamagedPayload,
+  IVTOLCrashCheckPayload,
 } from '@/types/gameplay';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -36,6 +37,26 @@ export function applyVehicleMotiveDamaged(
       },
     };
   });
+}
+
+/** Bring a flying vehicle down. Older crash events carry no new altitude. */
+export function applyVTOLCrashCheck(
+  state: IGameState,
+  { altitudeAfter, facing, unitId }: IVTOLCrashCheckPayload,
+): IGameState {
+  if (altitudeAfter === undefined) return state;
+  return updateUnitState(state, unitId, (unit) =>
+    unit.combatState?.kind !== 'vehicle'
+      ? unit
+      : {
+          ...unit,
+          facing: facing ?? unit.facing,
+          combatState: {
+            kind: 'vehicle',
+            state: { ...unit.combatState.state, altitude: altitudeAfter },
+          },
+        },
+  );
 }
 
 type VehicleCombatEnvelope = IUnitGameState['combatState'];

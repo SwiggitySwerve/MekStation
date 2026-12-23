@@ -90,6 +90,7 @@ function applyTargetPhysicalDamage(
       : [options.result.targetDamage];
   return applyPhysicalDamageClusters({
     state: options.state,
+    grid: options.grid,
     events: options.events,
     gameId: options.gameId,
     unitId: options.target.id,
@@ -176,6 +177,7 @@ function applyBrushOffMissAttackerDamage(
   }
   return applyPhysicalDamageClusters({
     state: options.state,
+    grid: options.grid,
     events: options.events,
     gameId: options.gameId,
     unitId: options.unitId,
@@ -201,6 +203,7 @@ function applyChargeAttackerDamage(
   }
   return applyPhysicalDamageClusters({
     state: options.state,
+    grid: options.grid,
     events: options.events,
     gameId: options.gameId,
     unitId: options.unitId,

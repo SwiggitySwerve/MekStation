@@ -59,6 +59,37 @@ describe('vehicleHitLocation', () => {
     expect(column(direction, { hasTurret: true })).toBe(expected);
   });
 
+  it('strikes the hull where a tank has no turret', () => {
+    expect(column('front', {})).toBe(
+      'front* front front right_side front front front left_side front front front*',
+    );
+    expect(column('left', {})).toBe(
+      'left_side* left_side left_side front left_side left_side left_side* rear left_side left_side left_side*',
+    );
+  });
+
+  // VTOL.java:208-277.
+  it.each([
+    [
+      'front',
+      'front* rotor rotor right_side front front front left_side rotor rotor rotor*',
+    ],
+    [
+      'rear',
+      'rear* rotor rotor right_side rear rear rear left_side rotor rotor rotor*',
+    ],
+    [
+      'left',
+      'left_side* rotor rotor front left_side left_side left_side* rear rotor rotor rotor*',
+    ],
+  ] as const)('reads the VTOL %s column', (direction, expected) => {
+    expect(column(direction, { isVTOL: true })).toBe(expected);
+    // Only the 4 finds a turret.
+    expect(column(direction, { isVTOL: true, hasTurret: true })).toBe(
+      expected.replace('rotor rotor', 'rotor turret'),
+    );
+  });
+
   it('hits one of two turrets on another die', () => {
     const hit = (die: number, direction: 'front' | 'left' | 'rear') =>
       determineVehicleHitLocationFromRoll(

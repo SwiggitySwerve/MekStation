@@ -117,40 +117,58 @@ describe('vehicleDamage', () => {
       expect(result.destructionCause).toBe('damage');
     });
 
-    it('turret destruction does NOT destroy the vehicle', () => {
-      const state = mkState();
-      const result = vehicleResolveDamage(
-        state,
-        mkHit('turret', 'front', 10),
-        100,
-      );
-      const locDmg = result.locationDamages[0];
-      expect(locDmg.location).toBe(VehicleLocation.TURRET);
-      expect(locDmg.destroyed).toBe(true);
-      expect(result.unitDestroyed).toBe(false);
-    });
+    it.each(['turret', 'left_side'] as const)(
+      'losing the %s destroys the vehicle',
+      (location) => {
+        const result = vehicleResolveDamage(mkState(), mkHit(location), 100);
+        expect(result.locationDamages[0].destroyed).toBe(true);
+        expect(result.unitDestroyed).toBe(true);
+      },
+    );
   });
 
-  describe('VTOL rotor (task 7.2)', () => {
-    it('rotor damage triggers crash check and immobilizes the VTOL', () => {
+  describe('VTOL rotor', () => {
+    const vtol = (cruise: number, penaltyMP = 0) => {
       const state = createVehicleCombatState({
         unitId: 'vtol-1',
         motionType: GroundMotionType.VTOL,
-        originalCruiseMP: 8,
+        originalCruiseMP: cruise,
         altitude: 3,
-        armor: {
-          [VTOLLocation.ROTOR]: 2,
-          [VTOLLocation.FRONT]: 6,
-        } as Partial<Record<VehicleLocation | VTOLLocation, number>>,
-        structure: {
-          [VTOLLocation.ROTOR]: 2,
-          [VTOLLocation.FRONT]: 5,
-        } as Partial<Record<VehicleLocation | VTOLLocation, number>>,
+        armor: { [VTOLLocation.ROTOR]: 2 },
+        structure: { [VTOLLocation.ROTOR]: 2 },
       });
+      return { ...state, motive: { ...state.motive, penaltyMP } };
+    };
+    const rotorHit = determineVehicleHitLocationFromRoll('front', [5, 5], {
+      isVTOL: true,
+    });
 
-      const result = vehicleResolveDamage(state, mkHit('rotor'), 5);
-      expect(result.crashCheckTriggered).toBe(true);
-      expect(result.state.motive.immobilized).toBe(true);
+    it.each([
+      [1, 1],
+      [10, 1],
+      [11, 2],
+      [20, 2],
+    ])('takes a tenth of %i damage, rounded up', (damage, taken) => {
+      const { locationDamages } = vehicleResolveDamage(
+        vtol(8),
+        rotorHit,
+        damage,
+      );
+      expect(locationDamages[0].damage).toBe(taken);
+    });
+
+    it('takes a physical attack in full', () => {
+      const { locationDamages } = vehicleResolveDamage(vtol(8), rotorHit, 3, {
+        physical: true,
+      });
+      expect(locationDamages[0].damage).toBe(3);
+    });
+
+    it('loses 1 cruise MP for each hit and stops at none', () => {
+      const first = vehicleResolveDamage(vtol(2), rotorHit, 5).state.motive;
+      expect(first).toMatchObject({ penaltyMP: 1, immobilized: false });
+      const last = vehicleResolveDamage(vtol(2, 1), rotorHit, 5).state.motive;
+      expect(last.immobilized).toBe(true);
     });
   });
 
