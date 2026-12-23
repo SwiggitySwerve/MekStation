@@ -180,7 +180,7 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     );
   });
 
-  it('offers only the factions that have a unit list', () => {
+  it('offers only the factions that have a unit list for the era', () => {
     render(<ScenarioConfigStep />);
 
     const select = screen.getByRole('combobox', { name: 'Enemy Faction' });
@@ -188,13 +188,7 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual([
-      'Lyran Commonwealth',
-      'Federated Suns',
-      'Draconis Combine',
-      'Clan Wolf',
-      'Pirates',
-    ]);
+    ).toEqual(['Lyran Commonwealth', 'Draconis Combine', 'Pirates']);
   });
 
   it('shows a stored faction without a unit list as the Pirates it is played as', () => {

@@ -19,7 +19,6 @@ import type {
 import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
 import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackResolution';
 
-import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
   type GameSide,
@@ -45,11 +44,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
-import {
-  applyForcedWithdrawalCheck,
-  applyMoralePass,
-  applyWithdrawalEdgeExits,
-} from '@/utils/gameplay/morale';
+import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -101,39 +96,6 @@ export interface IInteractiveSessionPhaseContext {
    * emitted event.
    */
   readonly swarmFireOptions?: IResolveSwarmFireOptions;
-}
-
-/**
- * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
- * and the withdrawal-processing chain at the end of a phase. Order
- * matters:
- *
- *   1. `applyMoralePass` folds new combat events into `MoraleShifted`
- *      events so `battleMorale` is current before the next step reads
- *      it.
- *   2. `applyForcedWithdrawalCheck` withdraws eligible units when the
- *      scenario rule is on (no-op otherwise).
- *   3. `applyWithdrawalEdgeExits` emits `UnitRetreated` for any unit
- *      (player-withdrawing or bot-retreating) that has reached its
- *      target edge.
- *
- * The forced-withdrawal edge resolver heads each unit toward its
- * nearest map edge via the existing `RetreatAI.resolveEdge` 'nearest'
- * logic — the same edge resolution the bot uses (design D6).
- */
-function runMoraleAndWithdrawalPass(session: IGameSession): IGameSession {
-  let next = applyMoralePass(session);
-  next = applyForcedWithdrawalCheck(next, (unitId) => {
-    const unit = next.currentState.units[unitId];
-    if (!unit) return null;
-    return resolveEdge(
-      { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
-      unit.position,
-      next.config.mapRadius,
-    );
-  });
-  next = applyWithdrawalEdgeExits(next);
-  return next;
 }
 
 /**

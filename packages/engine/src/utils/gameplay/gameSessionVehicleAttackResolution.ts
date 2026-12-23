@@ -262,7 +262,7 @@ function emitLocationDamage(
   }
 }
 
-function emitMotiveDamage(
+export function emitMotiveDamage(
   targetId: string,
   { dice, mpPenalty, severity }: IMotiveDamageResult,
   before: IMotiveDamageState,

@@ -39,7 +39,9 @@ function determineGameEndedReason(options: {
     state.objectives !== undefined && Object.keys(state.objectives).length > 0;
   if (
     objectiveOutcome !== null &&
-    (hasScenarioObjectives || objectiveOutcome.objectiveType === 'cripple')
+    (hasScenarioObjectives ||
+      objectiveOutcome.objectiveType === 'cripple' ||
+      objectiveOutcome.objectiveType === 'retreat')
   )
     return 'objective';
 
@@ -70,7 +72,7 @@ export function appendRunnerGameEndedEvent(options: {
   const payload: IGameEndedPayload = {
     winner:
       reason === 'turn_limit'
-        ? resolveTurnLimitWinner()
+        ? resolveTurnLimitWinner(state)
         : toGameEndedWinner(winner),
     reason,
     turns: state.turn,

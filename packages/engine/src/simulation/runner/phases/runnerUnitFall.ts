@@ -89,9 +89,9 @@ function onTorsoSlots(event: IGameEvent): IGameEvent {
 /**
  * The runner's log and state in the shape the shared fall owner appends to.
  * The runner keeps the two in step itself, so the state is stamped as the
- * outcome of this copy of the log. The copy is dropped with the fall.
+ * outcome of this copy of the log. The copy is dropped with the rule.
  */
-function runnerCombatLog(
+export function runnerCombatLog(
   state: IGameState,
   context: IRunnerFallContext,
 ): ICombatLog {

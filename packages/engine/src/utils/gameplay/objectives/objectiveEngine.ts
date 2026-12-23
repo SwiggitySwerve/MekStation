@@ -20,6 +20,7 @@ import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { evaluateCrippleVictory } from './crippleVictory';
+import { evaluateRetreatVictory } from './retreatVictory';
 
 /**
  * Maps a `GameSide` enum value onto the `ObjectiveSide` string used by
@@ -329,7 +330,7 @@ function evaluateBreakthrough(
  * takes precedence over a turn-limit draw.
  *
  * Without objective markers a side wins by destruction, or by the Cripple
- * condition when the opening names it.
+ * or Force Enemy Retreat condition when the opening names it.
  */
 export function evaluateObjectiveOutcome(
   state: IGameState,
@@ -338,7 +339,11 @@ export function evaluateObjectiveOutcome(
   const markers = Object.values(state.objectives ?? {});
 
   if (markers.length === 0) {
-    return evaluateDestroy(state) ?? evaluateCrippleVictory(state);
+    return (
+      evaluateDestroy(state) ??
+      evaluateCrippleVictory(state) ??
+      evaluateRetreatVictory(state)
+    );
   }
 
   // Single-objective model: every marker shares one objective type.

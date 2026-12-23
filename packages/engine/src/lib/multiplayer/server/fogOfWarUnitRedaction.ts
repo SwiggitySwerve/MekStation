@@ -108,6 +108,7 @@ const UNIT_FIELDS = {
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
+  weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',
 } as const satisfies Record<keyof IGameUnit, Audience>;

@@ -185,9 +185,9 @@ function rotorHit({ motive }: IVehicleCombatState): IMotiveDamageResult {
 }
 
 /** Roll for the motive system when the hit location roll damaged it. */
-function motiveRollFor(
+export function motiveRollFor(
   state: IVehicleCombatState,
-  hit: IVehicleHitLocationResult,
+  hit: Pick<IVehicleHitLocationResult, 'motiveModifier'>,
   { armoredMotiveSystem, diceRoller }: IVehicleResolveDamageOptions,
 ): IMotiveDamageResult | undefined {
   if (hit.motiveModifier === undefined) return undefined;

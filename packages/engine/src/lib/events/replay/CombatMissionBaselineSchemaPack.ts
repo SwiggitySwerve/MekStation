@@ -206,6 +206,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         .optional(),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),
+      externalHeat: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.EmpMinefieldEffectApplied]: z

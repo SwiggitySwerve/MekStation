@@ -11,6 +11,7 @@ import {
   SkeletonText,
 } from '@/components/common/SkeletonLoader';
 import { Card, PageLayout } from '@/components/ui';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
 
 function getVictoryConditionLabel(type: VictoryConditionType): string {
@@ -299,6 +300,12 @@ export function EncounterBattleSettingsCard({
           data-testid="map-terrain"
         >
           Terrain: {encounter.mapConfig.terrain}
+        </div>
+        <div
+          className="text-text-theme-muted text-sm"
+          data-testid="map-conditions"
+        >
+          Conditions: {describeBattleConditions(encounter.mapConfig.conditions)}
         </div>
         <div
           className="text-text-theme-muted text-sm"

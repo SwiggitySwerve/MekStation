@@ -120,9 +120,9 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'tm_nightwalker',
-    missingSystem: 'weather_light',
     displayName: 'Terrain Master: Nightwalker',
-    description: 'Ignore darkness movement and gunnery penalties.',
+    description:
+      'Darkness costs no extra MP, but the pilot cannot run by moonlight or darker.',
     pipelines: ['movement', 'to-hit'],
   }),
   piloting({

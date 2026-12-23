@@ -22,6 +22,7 @@ import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
@@ -368,6 +369,7 @@ export function isGameOver(state: IGameState, turnLimit = 0): boolean {
 export function determineWinner(
   state: IGameState,
   turnLimit = 0,
+  halted = false,
 ): 'player' | 'opponent' | 'draw' | null {
   // Per `add-scenario-objective-engine` (task 5): an objective outcome
   // takes precedence over the destruction comparison below.
@@ -386,5 +388,9 @@ export function determineWinner(
   if (!playerAlive && !opponentAlive) return 'draw';
   if (!playerAlive) return 'opponent';
   if (!opponentAlive) return 'player';
-  return null;
+  // Both still standing: the turn limit, unless the run was halted. Where the
+  // opening lets damage decide it, the result names the GameEnded winner.
+  return !halted && state.pointsAtOpening
+    ? `${resolveTurnLimitWinner(state)}`
+    : null;
 }

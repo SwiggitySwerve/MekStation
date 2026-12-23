@@ -34,6 +34,7 @@ import {
   runPSRPhase,
 } from './phases';
 import { createGameEvent, createRunnerTurnStartedEvent } from './phases/utils';
+import { runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
   runnerConstruction,
@@ -301,6 +302,8 @@ export class SimulationRunner {
         manifestsByUnit,
       });
 
+      currentState = runWithdrawalPhase(currentState, fallContext, settings);
+
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
@@ -373,6 +376,7 @@ export class SimulationRunner {
         gameId,
         random,
       });
+      currentState = runWithdrawalPhase(currentState, fallContext, settings);
       violations.push(...this.invariantRunner.runAll(currentState));
 
       // Per `add-scenario-objective-engine` (D7 / task 7.2): run the
@@ -433,7 +437,11 @@ export class SimulationRunner {
     }
 
     const durationMs = Date.now() - startTime;
-    const winner = determineWinner(currentState, settings.turnLimit);
+    const winner = determineWinner(
+      currentState,
+      settings.turnLimit,
+      haltedByCriticalAnomaly,
+    );
 
     // Phase 0.5 — engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by
