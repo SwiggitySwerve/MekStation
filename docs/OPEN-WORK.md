@@ -49,7 +49,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Weekly contract battles.** A contract never produces a battle, because the option is never on. The battles it would make are on no screen and are not saved, enemy strength is a placeholder, and every force counts as front line, never scout or reserve. _Where:_ `scenarioGenerationProcessor.ts`, `scenarioEncounterBridgeProcessor.ts`.
 - **Ordering parts.** The chance of finding a part ignores the planet and every other modifier, and stores never restock themselves. _Where:_ `acquisitionProcessor.ts`, `autoLogistics.ts` and `planetaryModifiers.ts` in `packages/play/src/lib/campaign/acquisition/`.
 - **The other medical systems.** Only the standard medical rules can be used. The advanced and alternate ones are unfinished (every doctor counts as Medicine 70, nobody has a Body score), so the Options page does not offer them. Doctors also never improve. _Where:_ `advancedMedical.ts` and `alternateMedical.ts` in `packages/play/src/lib/campaign/medical/`.
-- **Promotions and ranks.** Nobody can be promoted or demoted, rank names are not shown and officers get no profit shares. _Where:_ `packages/engine/src/lib/campaign/ranks/`.
 - **Abilities and experience from service.** Pilots never gain an ability from experience or age, and tasks and office work earn nothing. _Where:_ `packages/play/src/lib/campaign/progression/spaAcquisition.ts`, `xpAwards.ts`.
 - **Turnover ignores most of its reasons.** Ten of nineteen modifiers count for nothing, and a payout assumes a salary of 1,000 C-bills. _Where:_ `packages/play/src/lib/campaign/turnover/modifiers/stubModifiers.ts`, `turnoverCheck.ts`.
 - **Contract events.** The monthly events of a contract are written but never happen. _Where:_ `packages/play/src/lib/campaign/contracts/contractEvents.ts`.
@@ -177,7 +176,7 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.
   - Needs a prepared campaign: medical bay (an injured pilot), salvage (candidates), repair (tickets), refit (a unit in the mech bay), contract morale.
   - Needs test hooks: the force tree and the turnover part of the day report.
-  - Has no screen yet: contract negotiation, faction reputation, random events, aging, rank and pay, and maintenance.
+  - Has no screen yet: contract negotiation, faction reputation, random events and maintenance.
 
 ## Not checked yet
 

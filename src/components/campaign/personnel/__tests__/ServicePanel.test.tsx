@@ -1,0 +1,128 @@
+/** Changing someone's rank in the side panel, over the live campaign roster. */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+
+import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
+import { changeRank } from '@/stores/campaign/campaignRankActions';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+
+import { PersonnelSidePanel } from '../PersonnelSidePanel';
+
+const roster = () => useCampaignRosterStore.getState();
+const person = (id: string) =>
+  roster().pilots.find(({ pilotId }) => pilotId === id)!;
+const campaign = () => campaignStore().getState().campaign!;
+const salary = (id: string) =>
+  calculateTotalMonthlySalary(roster().pilots, new Map(), {
+    ...campaign().options,
+    payForSalaries: true,
+  }).entries.get(id)!.amount;
+
+function addPerson(
+  pilotId: string,
+  overrides: Partial<ICampaignRosterEntry> = {},
+) {
+  roster().addPilot({
+    pilotId,
+    pilotName: pilotId,
+    status: CampaignPilotStatus.Active,
+    wounds: 0,
+    recoveryTime: 0,
+    xp: 0,
+    campaignXpEarned: 0,
+    campaignKills: 0,
+    campaignMissions: 0,
+    primaryRole: CampaignPersonnelRole.PILOT,
+    rankIndex: 0,
+    hireDate: new Date('3024-01-01T00:00:00Z'),
+    ...overrides,
+  });
+}
+
+function openService(pilotId: string) {
+  render(<PersonnelSidePanel pilotId={pilotId} isOpen onClose={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Service' }));
+}
+
+const choose = (rank: string) => {
+  const select = screen.getByLabelText<HTMLSelectElement>('Rank');
+  const option = Array.from(select.options).find(
+    ({ text }) => text.replace(' (Officer)', '') === rank,
+  )!;
+  fireEvent.change(select, { target: { value: option.value } });
+};
+
+beforeEach(() => {
+  resetCampaignStore();
+  roster().reset();
+  useCampaignPersistenceStore.getState().reset();
+  campaignStore().getState().createCampaign('Ranks', 'mercenary');
+  roster().initRoster(campaign().id);
+});
+
+describe('service record', () => {
+  it.each([
+    ['Ann', CampaignPersonnelRole.PILOT, 'Private'],
+    ['Bo', CampaignPersonnelRole.DOCTOR, 'Orderly'],
+  ])('promotes and demotes %s, and pays by rank', (id, role, first) => {
+    addPerson(id, {
+      primaryRole: role,
+      experienceLevel: MarketExperienceLevel.VETERAN,
+    });
+    openService(id);
+    expect(screen.getByRole('heading', { name: id })).toBeVisible();
+    const before = salary(id);
+
+    choose('Lieutenant');
+    expect(screen.getByLabelText('Rank')).toHaveDisplayValue(
+      'Lieutenant (Officer)',
+    );
+    expect(person(id).rankIndex).toBe(31);
+    expect(person(id).lastPromotionDate).toEqual(campaign().currentDate);
+    expect(screen.getByTestId('time-in-rank')).toHaveTextContent('0 days');
+    expect(salary(id)).toBeCloseTo(before * 1.4);
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+
+    const promoted = person(id).lastPromotionDate;
+    choose(first);
+    expect(person(id).rankIndex).toBe(1);
+    expect(person(id).lastPromotionDate).toBe(promoted);
+    expect(salary(id)).toBeCloseTo(before);
+  });
+
+  it('refuses the same rank, a rank without a name and the dead', () => {
+    addPerson('Ann');
+    addPerson('Bo', { status: CampaignPilotStatus.KIA });
+    expect(changeRank('Ann', 0).applied).toBe(false);
+    expect(changeRank('Ann', 2).applied).toBe(false);
+    expect(changeRank('Bo', 1).applied).toBe(false);
+    expect(person('Ann').rankIndex).toBe(0);
+    expect(person('Bo').rankIndex).toBe(0);
+  });
+
+  it("lets a co-op guest read but not change the host's ranks", () => {
+    addPerson('Ann', { rankIndex: 5 });
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        coopSession: createGuestCoopSession('match', 'ABCDEF'),
+      });
+    openService('Ann');
+    expect(screen.getByLabelText('Rank')).toHaveDisplayValue('Sergeant');
+    expect(screen.getByLabelText('Rank')).toBeDisabled();
+    expect(changeRank('Ann', 31)).toMatchObject({ applied: false });
+    expect(person('Ann').rankIndex).toBe(5);
+  });
+});

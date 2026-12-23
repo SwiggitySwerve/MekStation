@@ -2,15 +2,16 @@
  * Personnel Side Panel — campaign roster pilot drilldown.
  *
  * Mounts within the campaign personnel page when a pilot row is clicked.
- * Surfaces three tabs:
+ * Surfaces four tabs:
  *   - Progression — wraps the existing PilotProgressionPanel
- *   - Abilities   — wraps the existing PilotAbilitiesPanel
+ *   - Abilities   — wraps the existing PilotAbilitiesPanel, then ImplantShop
  *   - Assignment  — CrewAssignmentPanel, over this campaign's roster
+ *   - Service     — ServicePanel: rank, time in rank and shares
  *
  * Resolves the vault `IPilot` via the existing `usePilotById` selector hook.
- * If the pilot does not exist in vault (e.g., stale campaign reference), the
+ * Without a vault pilot (support staff, or a stale reference), the
  * Progression and Abilities tabs render an explanatory message; Assignment
- * still renders since it operates on the pilotId directly.
+ * and Service still render since they work from the roster entry.
  */
 
 import React, { useState } from 'react';
@@ -20,15 +21,17 @@ import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillU
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { Button, Card } from '@/components/ui';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
+import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
 // Types
 // =============================================================================
 
-type Tab = 'progression' | 'abilities' | 'assignment';
+type Tab = 'progression' | 'abilities' | 'assignment' | 'service';
 
 interface PersonnelSidePanelProps {
   /** Vault pilot id (from ICampaignRosterEntry.pilotId) */
@@ -56,6 +59,10 @@ export function PersonnelSidePanel({
 }: PersonnelSidePanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<Tab>('progression');
   const pilot = usePilotById(pilotId);
+  const rosterName = useCampaignRosterStore(
+    (state) =>
+      state.pilots.find((entry) => entry.pilotId === pilotId)?.pilotName,
+  );
 
   if (!isOpen) {
     return null;
@@ -101,7 +108,7 @@ export function PersonnelSidePanel({
       {/* Header with close button */}
       <div className="flex items-center justify-between">
         <h2 className="text-text-theme-primary text-lg font-semibold">
-          {pilot?.name ?? 'Pilot'}
+          {pilot?.name ?? rosterName ?? 'Pilot'}
         </h2>
         <Button
           variant="secondary"
@@ -133,6 +140,11 @@ export function PersonnelSidePanel({
           isActive={activeTab === 'assignment'}
           onClick={() => setActiveTab('assignment')}
         />
+        <TabButton
+          label="Service"
+          isActive={activeTab === 'service'}
+          onClick={() => setActiveTab('service')}
+        />
       </div>
 
       {/* Tab body */}
@@ -142,6 +154,7 @@ export function PersonnelSidePanel({
         {activeTab === 'assignment' && (
           <CrewAssignmentPanel pilotId={pilotId} />
         )}
+        {activeTab === 'service' && <ServicePanel pilotId={pilotId} />}
       </div>
     </Card>
   );

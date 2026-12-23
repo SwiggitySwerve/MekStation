@@ -29,10 +29,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 
 import { getRankPayMultiplier } from '../campaign/ranks/rankPay';
-import {
-  getDefaultRankSystem,
-  getRankSystem,
-} from '../campaign/ranks/rankSystems';
+import { campaignRankSystem } from '../campaign/ranks/rankSystems';
 
 // =============================================================================
 // Experience Level Types
@@ -310,9 +307,10 @@ export function calculatePersonSalary(
   const baseSalary = getBaseSalaryForRole(entry.primaryRole);
   const xpLevel = getExperienceLevel(entry, pilot);
   const xpMult = XP_SALARY_MULTIPLIER[xpLevel] ?? 1.0;
-  const rankSystem =
-    getRankSystem(options.rankSystemCode ?? '') ?? getDefaultRankSystem();
-  const rankMult = getRankPayMultiplier(entry, pilot, rankSystem);
+  const rankMult = getRankPayMultiplier(
+    entry,
+    campaignRankSystem(options.rankSystemCode),
+  );
 
   // ICampaignRosterEntry has no secondaryRole field — secondary role bonus is
   // not applicable at this layer. If secondaryRole support is added to the

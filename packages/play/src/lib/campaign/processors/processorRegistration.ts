@@ -18,6 +18,7 @@ import {
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
+import { createProfitShareProcessor } from './profitShareProcessor';
 import { createRandomEventsProcessor } from './randomEventsProcessor';
 import { refitProcessor } from './refitProcessor';
 import { repairProgressProcessor } from './repairProgressProcessor';
@@ -80,6 +81,7 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager
   // .java:1264-1271 (e7adc2c).
   pipeline.register(contractMoraleProcessor);
+  pipeline.register(createProfitShareProcessor(stores));
   pipeline.register(createDailyCostsProcessor(stores));
   // Per audit finding D-2 (2026-06-09): the role-based financial
   // processor (phase FINANCES, same as dailyCosts) was shipped and

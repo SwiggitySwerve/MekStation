@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useStore } from 'zustand';
 /**
  * Campaign Personnel Page
  * Manage pilot roster for the campaign.
@@ -26,6 +27,11 @@ import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker
 import { Button, Card, EmptyState, PageLayout } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
+import {
+  getRankName,
+  namedRankIndexes,
+} from '@/lib/campaign/ranks/rankService';
+import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   getLoadedCampaign,
@@ -37,6 +43,7 @@ import {
   useSpendableXp,
 } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
@@ -59,6 +66,23 @@ interface PilotRosterRowProps {
   onClick: () => void;
 }
 
+/** The rank name before a name, for a rank above 0 that has one. */
+function RankPrefix({
+  entry,
+}: {
+  readonly entry: ICampaignRosterEntry;
+}): React.ReactElement | null {
+  const code = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.options.rankSystemCode,
+  );
+  const rankSystem = campaignRankSystem(code);
+  const named = namedRankIndexes(entry.primaryRole, rankSystem);
+  return entry.rankIndex > 0 && named.includes(entry.rankIndex) ? (
+    <>{getRankName(entry, rankSystem)} </>
+  ) : null;
+}
+
 function PilotRosterRow({
   pilot,
   age,
@@ -78,6 +102,7 @@ function PilotRosterRow({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-text-theme-primary text-base font-semibold">
+            <RankPrefix entry={pilot} />
             {pilot.pilotName}
           </h3>
           <p className="text-text-theme-secondary mt-1 text-xs">
