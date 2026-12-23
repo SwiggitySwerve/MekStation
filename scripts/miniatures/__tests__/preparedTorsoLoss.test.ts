@@ -1,10 +1,9 @@
 /**
  * Side-torso loss on every released Panther. The game cuts the original print,
  * which a player sees by default, and each weapon mount with the same planes.
- * An unbounded plane is capped by matching outline points exactly. Where two
- * faces compute one point with different last digits, the cutter drops the whole
- * outline, so the torso stays open and its hollow inside shows. That is a fault
- * of the cutter. The Panther's planes sit where no such mismatch occurs.
+ * Without a repair, a plane is capped by matching outline points exactly, and
+ * one mismatch in the last digits leaves the torso open. The game repairs that,
+ * but these planes sit where no mismatch occurs, so they need no repair.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
