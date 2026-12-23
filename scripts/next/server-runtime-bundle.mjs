@@ -51,7 +51,8 @@ export async function bundleServerRuntime(
       bundle: true,
       platform: 'node',
       format: 'cjs',
-      // CI, the Docker image and Electron 43 all run Node 24 (.nvmrc).
+      // Electron 43 runs Node 24, the oldest that runs this bundle; CI and the
+      // Docker image run the newer Node of .nvmrc.
       target: 'node24',
       packages: 'external',
       tsconfig: path.join(sourceDir, 'tsconfig.json'),
