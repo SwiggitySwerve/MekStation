@@ -12,6 +12,12 @@ successful approvals.
 - Preparation rejects missing or stale freshness before calling a domain
   implementer. Legacy time-correction base checks remain enforced. UI action
   tokens separately prevent duplicate or obsolete control actions.
+- A record is written only after the change was applied. If the campaign store, the
+  co-op host or the live engine refuses or throws, nothing is recorded. An
+  intervention id already in the ledger is refused, so one preview applies once.
+- A preview keeps what players may see (the net effect) apart from the GM's reason,
+  hidden notes and default outcome. A preview that needs manual takeover cannot be
+  approved the normal way, and a domain without an implementer changes nothing.
 - Freshness belongs only to previews. Approved records, persisted campaign
   effects, serialized saves and co-op host intents never carry it.
 - Canonical intervention statuses are `approved` and `manual`. Preview and
@@ -31,7 +37,7 @@ successful approvals.
   Attack correction, unit reload and resource grants retain their existing
   unsupported/deferred boundaries. Pure domain projection previews remain
   available to their owning modules; they do not authorize live state edits.
-- Re-enable the six controls only after [D-8 R10 correction events](../../../../../openspec/changes/disable-gm-non-event-corrections/proposal.md#d-8-r10-follow-up)
+- Re-enable the six controls only after correction events
   preserve approved effects through subsequent actions and replay, with the
   schema and privacy contracts approved separately.
 
@@ -39,6 +45,3 @@ These invariants are exercised by the intervention, campaign control-plane,
 campaign page, tactical surface and GM ledger E2E suites. No database migration,
 replay schema change or rewrite of stored history is required: repository writers
 already reject the removed record statuses and do not persist preview objects.
-
-Specification: `openspec/specs/gm-cascade-preview/spec.md`, with the active delta in
-`openspec/changes/fix-gm-cascade-preview-freshness/`.

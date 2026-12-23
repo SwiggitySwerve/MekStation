@@ -34,4 +34,7 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   arguments given to the owner (TypeScript AST, import aliases resolved).
 - Tests cover the unlisted Clan synthetic, the legacy listed Clan default,
   all 43 source-IS counterexamples, caller refresh, and explicit save/reopen.
-  The pinned rules remain in `openspec/specs/battle-value-system/spec.md`.
+  The Battle Value rules stand beside the calculator, in the `battleValue*.RULES.md`
+  files and `mechBV/` under `packages/engine/src/utils/construction/`. The accuracy
+  gates (95% of Mechs within 1% of the reference value, 99.5% within 3%) are in
+  `scripts/validate-bv-reporting.ts`.

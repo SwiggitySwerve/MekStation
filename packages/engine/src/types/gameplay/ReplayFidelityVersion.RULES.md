@@ -31,4 +31,6 @@ An explicit continuation with [externally verified provenance](../../utils/gamep
 
 Legacy compatibility paths still exist. Successful playback alone cannot guarantee a historical next shot. The [offline rehearsal](../../../../server/src/services/persistence/cutover/rehearsal/README.md) allows review of a completed log with missing provenance and blocks an active battle whose continuation it cannot prove.
 
-See [the published writer change](../../../../../openspec/changes/activate-replay-fidelity-writer/proposal.md) and the lock proofs (`git show 718d1917c:docs/audits/2026-12-11-r11a-fidelity-writer.md`).
+A stamp never rewrites a stored history: import, storage, recovery and the live mirror keep an absent or explicit stamp as it is. A stored log above the requester's reader maximum is refused, whatever other stamps surround it. People who play or watch together therefore need the same version of the app, and release notes for a new writer version must say so.
+
+The lock proofs are in the old audit (`git show 718d1917c:docs/audits/2026-12-11-r11a-fidelity-writer.md`).

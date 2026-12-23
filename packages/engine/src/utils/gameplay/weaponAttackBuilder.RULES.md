@@ -120,8 +120,7 @@ secondary facing of the active vehicle before it fires. A locked, destroyed
 or unchanged turret cannot pivot. [Recorded firing facts](recordedFiringFacts.ts)
 detect any such change in the current attack phase, including a pivot
 followed by a return to the starting facing. Recovery reads the same events.
-Under the [MekStation rule](../../../../../openspec/specs/firing-arc-calculation/spec.md#requirement-vehicle-chin-turret-pivot-penalty),
-the chin-turret mount alone takes +1 once during that turn. Only fixtures
+Under the MekStation rule, the chin-turret mount alone takes +1 once during that turn. Only fixtures
 set the explicit state flag. The session API records a facing event and
 recovery reads it from the log. The UI, host intents and AI do not yet
 request a pivot. Before exposing the command, decide how its active-unit
