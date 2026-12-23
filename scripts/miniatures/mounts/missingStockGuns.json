@@ -575,14 +575,6 @@
     ],
     "centurion-cn9-ylw3-yen-lo-wang": ["withheld: Hatchet (Left Arm)"]
   },
-  "clint-clnt-2-3t": {
-    "clint-clnt-2-4t": ["missing: AC/2 (Right Arm)"],
-    "clint-clnt-5u": ["missing: ER Medium Laser (Left Torso)"],
-    "clint-clnt-6s": [
-      "missing: ER Medium Laser (Left Torso)",
-      "missing: ER Large Laser (Right Arm)"
-    ]
-  },
   "cossack-standing": {
     "cossack-c-1fc": ["blocked: Rocket Launcher 10 (Left Torso)"]
   },

@@ -2805,6 +2805,7 @@
   "scripts/miniatures/__tests__/galleryClaw.test.ts",
   "scripts/miniatures/__tests__/galleryClawArms.test.ts",
   "scripts/miniatures/__tests__/galleryClintCenterCap.test.ts",
+  "scripts/miniatures/__tests__/galleryClintGuns.test.ts",
   "scripts/miniatures/__tests__/galleryClintHipCrownCuts.test.ts",
   "scripts/miniatures/__tests__/galleryClintOutlets.test.ts",
   "scripts/miniatures/__tests__/galleryClosedDoors.test.ts",

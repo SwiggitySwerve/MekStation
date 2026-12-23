@@ -211,6 +211,29 @@ describe('an extra point which names the side a gun lies on', () => {
       });
   });
 
+  it('takes a launcher before a plain plate, but not before a printed bay', () => {
+    const plate = seat('ra-front', 18);
+    const bay = seat('ra-front', 18, {
+      podFace: { width: 6, height: 5, front: 1 },
+    });
+    expect(placed([plate, above], [rack('a')])).toEqual({ a: 'ra-top' });
+    expect(placed([bay, above], [rack('a')])).toEqual({ a: 'ra-front' });
+    expect(placed([plate, above], [laser('a')])).toEqual({ a: 'ra-front' });
+  });
+
+  it('lays the taller of two launchers on the only point of the armor', () => {
+    const tall = mount('tall', 'mrm-40', 'MRM 40');
+    for (const front of [wrist, seat('ra-front', 18)])
+      for (const loadout of [
+        [tall, rack('low')],
+        [rack('low'), tall],
+      ])
+        expect(placed([front, above], loadout)).toEqual({
+          tall: 'ra-top',
+          low: 'ra-front',
+        });
+  });
+
   it('leaves a launcher on its bore where the point is too small or plain', () => {
     const small = seat('ra-side', 20, {
       extraPoint: { width: 1, height: 1, length: 1, side: GunSide.Left },
