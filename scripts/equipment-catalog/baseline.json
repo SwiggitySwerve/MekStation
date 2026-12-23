@@ -16837,7 +16837,7 @@
     "file": "weapons/physical.json",
     "index": 4,
     "id": "lance",
-    "sha256": "dc2476a3ec66ce6cf90a69ac26d6937922ba1df8c49235571b715ce227abad11",
+    "sha256": "59135506b98d814004932ce51fbe20557961721d5469e5d6a4d39f2e9c511019",
     "item": {
       "id": "lance",
       "type": "Lance",
@@ -16854,7 +16854,7 @@
         "supportVehicle": null
       },
       "requiresLowerArm": true,
-      "requiresHand": true,
+      "requiresHand": false,
       "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 3064,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
@@ -16919,7 +16919,7 @@
     "file": "weapons/physical.json",
     "index": 7,
     "id": "flail",
-    "sha256": "071a5e09c7c49f1932b5f7c9d69e42e3dc656bdd7a4756c851b606ff7f29322a",
+    "sha256": "13ebfcd109398b8f73a1ca63cdd472f99c6482c535fc590c8ca9acdd28dea560",
     "item": {
       "id": "flail",
       "type": "Flail",
@@ -16936,7 +16936,7 @@
         "supportVehicle": 4
       },
       "requiresLowerArm": true,
-      "requiresHand": true,
+      "requiresHand": false,
       "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 3057,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
@@ -16946,7 +16946,7 @@
     "file": "weapons/physical.json",
     "index": 8,
     "id": "wrecking-ball",
-    "sha256": "d27cec36027f1b763f36d2d19a6a2d9c1b370fa6d2fe2ea02dbced351889e79f",
+    "sha256": "a5a9fd478c948aaaa3a40033e4d41a6d091c2c76d503ecd4e23154d7adcc333c",
     "item": {
       "id": "wrecking-ball",
       "type": "Wrecking Ball",
@@ -16966,9 +16966,9 @@
         "incompatibleCombat": ["VTOL"],
         "incompatibleSupport": ["VTOL"]
       },
-      "requiresLowerArm": false,
+      "requiresLowerArm": true,
       "requiresHand": false,
-      "validLocations": ["Left Torso", "Right Torso"],
+      "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 1950,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }

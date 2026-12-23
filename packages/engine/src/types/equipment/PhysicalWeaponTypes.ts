@@ -223,7 +223,7 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     criticalSlots: 0,
     requiresLowerArm: ARM_ACTUATOR_NEEDS['wrecking-ball']!.requiresLowerArm,
     requiresHand: ARM_ACTUATOR_NEEDS['wrecking-ball']!.requiresHand,
-    validLocations: ['Left Torso', 'Right Torso'],
+    validLocations: ['Left Arm', 'Right Arm'],
     introductionYear: 3054,
   },
 ] as const;
