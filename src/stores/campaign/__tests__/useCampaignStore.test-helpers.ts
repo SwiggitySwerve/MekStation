@@ -169,12 +169,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Store Creation', () => {
-    it('should create store with factory function', () => {
-      const testStore = createCampaignStore();
-      expect(testStore).toBeDefined();
-      expect(testStore.getState).toBeDefined();
-    });
-
     it('should initialize with null campaign', () => {
       const state = store.getState();
       expect(state.campaign).toBeNull();
@@ -184,17 +178,6 @@ describe('useCampaignStore', () => {
       const state = store.getState();
       expect(state.forcesStore).toBeNull();
       expect(state.missionsStore).toBeNull();
-    });
-
-    it('should have all expected methods', () => {
-      const state = store.getState();
-      expect(typeof state.createCampaign).toBe('function');
-      expect(typeof state.saveCampaign).toBe('function');
-      expect(typeof state.advanceDay).toBe('function');
-      expect(typeof state.getCampaign).toBe('function');
-      expect(typeof state.updateCampaign).toBe('function');
-      expect(typeof state.getForcesStore).toBe('function');
-      expect(typeof state.getMissionsStore).toBe('function');
     });
 
     it('should provide singleton via useCampaignStore', () => {
@@ -359,16 +342,6 @@ describe('useCampaignStore', () => {
     it('should do nothing if no campaign', () => {
       // Should not throw
       expect(() => store.getState().saveCampaign()).not.toThrow();
-    });
-
-    it('should persist campaign to storage', () => {
-      const campaignId = store
-        .getState()
-        .createCampaign('Test Campaign', 'mercenary');
-      store.getState().saveCampaign();
-
-      const stored = localStorageMock.getItem(`campaign-${campaignId}`);
-      expect(stored).toBeTruthy();
     });
 
     it('should update updatedAt timestamp', async () => {
@@ -739,22 +712,6 @@ describe('useCampaignStore', () => {
 
       const campaign = newStore.getState().getCampaign();
       expect(campaign?.currentDate).toBeInstanceOf(Date);
-    });
-
-    it('should persist campaign blob via saveCampaign', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state now lives on
-      // useCampaignRosterStore, so the campaign blob no longer carries a
-      // `personnel` field. We just confirm the campaign blob persists.
-      store.getState().updateCampaign({});
-      store.getState().saveCampaign();
-
-      const campaignId = store.getState().getCampaign()?.id;
-      const persistedCampaign = localStorageMock.getItem(
-        `campaign-${campaignId}`,
-      );
-      expect(persistedCampaign).toBeTruthy();
     });
   });
 

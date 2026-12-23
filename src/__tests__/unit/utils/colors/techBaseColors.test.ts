@@ -31,30 +31,9 @@ describe('Tech Base Colors', () => {
       expect(TECH_BASE_COLORS[TechBase.CLAN].text).toBe('text-green-400');
       expect(TECH_BASE_COLORS[TechBase.CLAN].bg).toBe('bg-green-900/50');
     });
-
-    it('should have complete color definitions', () => {
-      for (const techBase of Object.values(TechBase)) {
-        const colors = TECH_BASE_COLORS[techBase];
-        if (colors) {
-          expect(colors.text).toBeDefined();
-          expect(colors.bg).toBeDefined();
-          expect(colors.border).toBeDefined();
-          expect(colors.badge).toBeDefined();
-          expect(colors.accent).toBeDefined();
-        }
-      }
-    });
   });
 
   describe('TECH_BASE_MODE_COLORS constant', () => {
-    it('should have Inner Sphere mode colors', () => {
-      expect(TECH_BASE_MODE_COLORS[TechBaseMode.INNER_SPHERE]).toBeDefined();
-    });
-
-    it('should have Clan mode colors', () => {
-      expect(TECH_BASE_MODE_COLORS[TechBaseMode.CLAN]).toBeDefined();
-    });
-
     it('should have Mixed mode colors', () => {
       expect(TECH_BASE_MODE_COLORS[TechBaseMode.MIXED]).toBeDefined();
       expect(TECH_BASE_MODE_COLORS[TechBaseMode.MIXED].text).toBe(

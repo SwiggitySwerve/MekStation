@@ -35,13 +35,10 @@ const tripodFiles = [
   "standard/'Harvester Tripod' R-H3L-3X.json",
 ].map((file) => tripodDir + file);
 
-test('#3305 replay selects crew-roster directly and through its fixture, plus audit-capture', () => {
+test('#3305 replay selects crew-roster directly and through its fixture', () => {
   assert.equal(tripodFiles.length, 11);
   const report = refsForFiles(root, tripodFiles);
-  assert.deepEqual(report.specs, [
-    'e2e/audit-capture.spec.ts',
-    'e2e/customizer-mech-crew-roster.spec.ts',
-  ]);
+  assert.deepEqual(report.specs, ['e2e/customizer-mech-crew-roster.spec.ts']);
   const poseidon = report.units.find(({ id }) => id === 'poseidon-psd-v2');
   for (const file of [
     'e2e/customizer-mech-crew-roster.spec.ts',
@@ -154,17 +151,24 @@ test('fixed PR specs are excluded from the generated list and the dynamic suite'
   const fixed = CI_SUITES.flatMap(({ files }) =>
     files.map((file) => `e2e/${file}`),
   );
-  assert.deepEqual(refsForFiles(root, tripodFiles, { exclude: fixed }).specs, [
-    'e2e/audit-capture.spec.ts',
-  ]);
+  const atlas = [
+    'public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json',
+  ];
+  const named = refsForFiles(root, atlas).specs;
+  assert.ok(named.includes('e2e/active-session-recovery.spec.ts'));
+  assert.ok(named.includes('e2e/battle-view-3d.spec.ts'));
   assert.deepEqual(
-    suitesForDataSpecs([...fixed, 'e2e/audit-capture.spec.ts']).at(-1).files,
-    ['audit-capture.spec.ts'],
+    refsForFiles(root, atlas, { exclude: fixed }).specs,
+    named.filter((spec) => !fixed.includes(spec)),
+  );
+  assert.deepEqual(
+    suitesForDataSpecs([...fixed, 'e2e/battle-view-3d.spec.ts']).at(-1).files,
+    ['battle-view-3d.spec.ts'],
   );
 });
 
 test('data invocation pins its shard, workers, output and configured retry policy', () => {
-  const data = ['e2e/audit-capture.spec.ts'];
+  const data = ['e2e/battle-view-3d.spec.ts'];
   const argv = [
     'test',
     '--data-specs',
@@ -225,7 +229,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   const runners = jobs.e2e.steps.filter(({ run }) =>
     run?.includes('scripts/playwright/run-ci-e2e.mjs test'),
   );
-  const specs = ['e2e/audit-capture.spec.ts'];
+  const specs = ['e2e/battle-view-3d.spec.ts'];
   const suites = suitesForDataSpecs(specs);
   for (const shard of shards) {
     const names = runners.map(({ run }) => {
@@ -249,7 +253,7 @@ test('each PR shard uploads distinct artifacts and scans every suite for retry-p
   const { jobs } = parse(
     fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
   );
-  const suites = suitesForDataSpecs(['e2e/audit-capture.spec.ts']);
+  const suites = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
   const uploads = jobs.e2e.steps.filter(({ uses }) =>
     uses?.startsWith('actions/upload-artifact@'),
   );
@@ -279,16 +283,16 @@ test('data files are allocated by measured file weight; unmeasured tests retain 
   const fixed = CI_SUITES.flatMap(({ files }) =>
     files.map((file) => ({ file, project: 'chromium', key: file })),
   );
-  const data = ['e2e/audit-capture.spec.ts', 'e2e/unknown.spec.ts'];
+  const data = ['e2e/battle-view-3d.spec.ts', 'e2e/unknown.spec.ts'];
   const added = [
-    'audit-capture.spec.ts',
-    'audit-capture.spec.ts',
+    'battle-view-3d.spec.ts',
+    'battle-view-3d.spec.ts',
     'unknown.spec.ts',
   ].map((file, i) => ({ file, project: 'chromium', key: `data ${i}` }));
   const timing = {
     version: 1,
     milliseconds: Object.fromEntries(fixed.map(({ key }) => [key, 100])),
-    fileMilliseconds: { 'audit-capture.spec.ts': 153118 },
+    fileMilliseconds: { 'battle-view-3d.spec.ts': 153118 },
   };
   const plan = planShards([...fixed, ...added], timing, 2, data);
   const tasks = plan.shards
@@ -305,7 +309,7 @@ test('data files are allocated by measured file weight; unmeasured tests retain 
     () =>
       planShards(
         [...fixed, ...added],
-        { ...timing, fileMilliseconds: { 'audit-capture.spec.ts': -1 } },
+        { ...timing, fileMilliseconds: { 'battle-view-3d.spec.ts': -1 } },
         2,
         data,
       ),

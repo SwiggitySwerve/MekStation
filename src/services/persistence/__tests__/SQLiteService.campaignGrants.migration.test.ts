@@ -7,7 +7,6 @@
  * changes scopes or un-revokes ABORTS); no-delete; trigger-catalog
  * additions.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

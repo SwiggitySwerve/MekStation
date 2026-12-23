@@ -5,11 +5,12 @@ import type { ValidationResult } from './validate-bv-types';
 
 export interface BattleMechIndexEntry {
   id: string;
-  path?: string;
+  path: string;
   bv?: number;
   mulBV?: number;
   chassis?: string;
   model?: string;
+  techBase?: string;
 }
 
 export interface BattleMechIndex {
@@ -31,6 +32,10 @@ export type BvBreakdown = NonNullable<ValidationResult['breakdown']>;
 
 export interface BvValidationResult {
   unitId: string;
+  chassis: string;
+  model: string;
+  tonnage: number;
+  rootCause?: string;
   status?: string;
   percentDiff: number | null;
   difference: number;

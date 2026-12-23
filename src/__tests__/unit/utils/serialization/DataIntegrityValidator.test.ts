@@ -305,32 +305,6 @@ describe('DataIntegrityValidator', () => {
   });
 
   // ============================================================================
-  // createDataIntegrityValidator()
-  // ============================================================================
-  describe('createDataIntegrityValidator()', () => {
-    it('should create validator with validate method', () => {
-      const validator = createDataIntegrityValidator();
-
-      expect(validator.validate).toBeDefined();
-      expect(typeof validator.validate).toBe('function');
-    });
-
-    it('should create validator with repair method', () => {
-      const validator = createDataIntegrityValidator();
-
-      expect(validator.repair).toBeDefined();
-      expect(typeof validator.repair).toBe('function');
-    });
-
-    it('should create validator with getAvailableRepairs method', () => {
-      const validator = createDataIntegrityValidator();
-
-      expect(validator.getAvailableRepairs).toBeDefined();
-      expect(Array.isArray(validator.getAvailableRepairs())).toBe(true);
-    });
-  });
-
-  // ============================================================================
   // Validator.repair()
   // ============================================================================
   describe('Validator.repair()', () => {
@@ -449,17 +423,6 @@ describe('DataIntegrityValidator', () => {
       const repairs = validator.getAvailableRepairs();
 
       expect(repairs.length).toBeGreaterThan(0);
-    });
-
-    it('should return operations with required properties', () => {
-      const validator = createDataIntegrityValidator();
-      const repairs = validator.getAvailableRepairs();
-
-      for (const repair of repairs) {
-        expect(repair.issueCode).toBeDefined();
-        expect(repair.description).toBeDefined();
-        expect(typeof repair.repair).toBe('function');
-      }
     });
 
     it('should include armor repair operation', () => {

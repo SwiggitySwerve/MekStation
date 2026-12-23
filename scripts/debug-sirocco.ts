@@ -1,4 +1,3 @@
-import { calculateOffensiveBVWithHeatTracking } from '../src/utils/construction/battleValueCalculations';
 import { resolveEquipmentBV } from '../src/utils/construction/equipmentBVResolver';
 
 // Check resolved values

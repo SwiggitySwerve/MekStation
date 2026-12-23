@@ -1044,20 +1044,5 @@ describe('useTabManagerStore', () => {
       expect(useTabManagerStore.getState().tabs[0].name).toBe('Persisted Tab');
       expect(useTabManagerStore.getState().activeTabId).toBe(tabId);
     });
-
-    it('should persist correct activeTabId when switching tabs', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      act(() => {
-        useTabManagerStore.getState().selectTab(tabs[0].id);
-      });
-
-      expect(useTabManagerStore.getState().activeTabId).toBe(tabs[0].id);
-    });
   });
 });

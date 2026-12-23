@@ -401,8 +401,7 @@ describe('Phase 2.1 movement: every submission path gives the hand-worked MP, di
 });
 
 /**
- * Phase 0 direction (docs/audits/2026-12-12-mekstation-direction.md,
- * "Movement and replay"): preserve old recordings and require explicit
+ * Movement and replay: preserve old recordings and require explicit
  * distance on new events. Old events without the field still fold to
  * `mpUsed`, so the field, not the state, carries the fact through replay.
  */

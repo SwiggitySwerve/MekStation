@@ -15,13 +15,7 @@ import type {
   ChangeType,
 } from '@/types/vault';
 
-import {
-  SyncEngine,
-  getSyncEngine,
-  resetSyncEngine,
-  type ContentHashFn,
-  type ContentDataFn,
-} from '../SyncEngine';
+import { SyncEngine, resetSyncEngine, type ContentHashFn } from '../SyncEngine';
 
 // =============================================================================
 // Mock Setup
@@ -171,32 +165,6 @@ describe('SyncEngine', () => {
 
       expect(hashFn1).not.toHaveBeenCalled();
       expect(hashFn2).toHaveBeenCalled();
-    });
-  });
-
-  // ===========================================================================
-  // setContentDataFn
-  // ===========================================================================
-
-  describe('setContentDataFn', () => {
-    it('should set the content data function', () => {
-      const dataFn: ContentDataFn = jest
-        .fn()
-        .mockResolvedValue('{"data":"test"}');
-      syncEngine.setContentDataFn(dataFn);
-      // The function is stored - verified by internal behavior
-      expect(true).toBe(true);
-    });
-
-    it('should allow changing the data function', () => {
-      const dataFn1: ContentDataFn = jest.fn();
-      const dataFn2: ContentDataFn = jest.fn();
-
-      syncEngine.setContentDataFn(dataFn1);
-      syncEngine.setContentDataFn(dataFn2);
-
-      // No error thrown - functions can be replaced
-      expect(true).toBe(true);
     });
   });
 

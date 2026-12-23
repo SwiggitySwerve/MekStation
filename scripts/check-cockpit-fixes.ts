@@ -13,7 +13,9 @@ const outside1 = valid.filter((x) => Math.abs(x.percentDiff) > 1);
 
 // Find overcalculated units fixed by 0.95 cockpit
 console.log('=== OVERCALCULATED UNITS FIXED BY 0.95 COCKPIT ===\n');
-const fixableUnits: any[] = [];
+const fixableUnits: Array<
+  bvAnalysis.BvResultWithPercentDiff & { recalcBV: number; recalcPct: number }
+> = [];
 for (const u of outside1) {
   const b = u.breakdown;
   if (!b || b.cockpitModifier !== 1.0) continue;

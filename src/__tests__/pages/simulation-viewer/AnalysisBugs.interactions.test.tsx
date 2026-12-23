@@ -70,12 +70,6 @@ describe('AnalysisBugs', () => {
       jest.useRealTimers();
     });
 
-    it('dismissed anomalies are hidden by default', () => {
-      renderPage();
-      const cards = screen.getAllByTestId('anomaly-alert-card');
-      expect(cards).toHaveLength(4);
-    });
-
     it('toggle shows dismissed anomalies', () => {
       renderPage();
       const toggle = screen.getByTestId('toggle-dismissed');

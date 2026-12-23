@@ -2,7 +2,7 @@
  * Phase 5 host binding: `ServerMatchHost.create(matchId, …)` is the trusted
  * source of the opening's match id, and a recovered recorded session never
  * rolls private dice from the public `config.seed`.
- * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md
+ * @spec docs/CAMPAIGN-HOUSE-RULES.md
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';

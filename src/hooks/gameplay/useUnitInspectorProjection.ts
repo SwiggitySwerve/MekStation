@@ -7,7 +7,6 @@
  * the shape contains no exact values, not even the unit name.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @see openspec/changes/archive/2026-05-21-add-tactical-unit-inspector-drawers/tasks.md section 1.2
  */
 
 import type {

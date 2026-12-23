@@ -20,7 +20,7 @@ import type { IWeapon } from '@/simulation/ai/types';
  *   (covered leg hits are absorbed by partial cover and resolve as misses)
  *
  * MekStation v1 house-rule & hit-location owner contracts:
- * - `openspec/planning/CAMPAIGN-HOUSE-RULES.md:21-22` (`hullDownCover = 'replace'`)
+ * - `docs/CAMPAIGN-HOUSE-RULES.md:21-22` (`hullDownCover = 'replace'`)
  * - `openspec/specs/hull-down-position/spec.md:32-73`
  * - `openspec/specs/to-hit-resolution/spec.md:197-213`
  * - `src/utils/gameplay/hitLocation.ts:230-238,308-314`

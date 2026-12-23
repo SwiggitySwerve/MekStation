@@ -74,22 +74,6 @@ describe('MetricsCollector', () => {
 
       expect(metrics[0].violations).toEqual([]);
     });
-
-    it('should compute unit counts from events', () => {
-      const result: ISimulationResult = {
-        seed: 200,
-        winner: 'player',
-        turns: 12,
-        durationMs: 6000,
-        events: [],
-      };
-
-      collector.recordGame(result);
-      const metrics = collector.getMetrics();
-
-      expect(metrics[0].playerUnitsStart).toBeGreaterThanOrEqual(0);
-      expect(metrics[0].opponentUnitsStart).toBeGreaterThanOrEqual(0);
-    });
   });
 
   describe('getMetrics', () => {

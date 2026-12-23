@@ -245,5 +245,10 @@ export function selectReplayRecoveryBase(
  * insertion order.
  */
 export function digestReplayCheckpointState(state: unknown): string {
-  return sha256(new TextEncoder().encode(canonicalizeJsonV1(state)));
+  return digestCanonicalText(canonicalizeJsonV1(state));
+}
+
+/** `digestReplayCheckpointState` for a state whose canonical text is at hand. */
+export function digestCanonicalText(canonicalText: string): string {
+  return sha256(new TextEncoder().encode(canonicalText));
 }

@@ -17,7 +17,11 @@ import {
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { applyEvent } from './eventDispatch';
-import { stampFoldRevision } from './foldRevision';
+import {
+  foldRevisionMatches,
+  readFoldRevision,
+  stampFoldRevision,
+} from './foldRevision';
 import {
   createInitialGameState,
   createInitialUnitState,
@@ -38,17 +42,63 @@ export function deriveState(
   return state;
 }
 
+/** A log and the state a caller holds for it; a game session is one. */
+export interface IHeldFold {
+  readonly events: readonly IGameEvent[];
+  readonly currentState: IGameState;
+}
+
+/**
+ * The fold of `events` continued from `held`, or null when `held` is not
+ * proven to be the fold of a prefix of them: its state must carry the stamp of
+ * its own log, and that log must be the very same event objects. Rules that
+ * came from an archive's provenance are attached after a full fold, so a
+ * state carrying them is never continued.
+ */
+function foldFromHeld(
+  held: IHeldFold,
+  gameId: string,
+  events: readonly IGameEvent[],
+  continuationRules: IGameState['rangedRules'],
+): IGameState | null {
+  const { events: prefix, currentState } = held;
+  const revision = readFoldRevision(currentState);
+  if (
+    revision === undefined ||
+    !foldRevisionMatches(revision, prefix) ||
+    prefix.length === 0 ||
+    prefix.length > events.length ||
+    currentState.gameId !== gameId ||
+    currentState.rangedRules !== continuationRules ||
+    continuationRules === HISTORICAL_RANGED_RULES ||
+    prefix.some((event, index) => event !== events[index])
+  ) {
+    return null;
+  }
+  let state = currentState;
+  for (let index = prefix.length; index < events.length; index++) {
+    state = applyEvent(state, events[index]);
+  }
+  // The held state keeps its own stamp.
+  return state === currentState ? { ...state } : state;
+}
+
 /**
  * deriveState, stamped with the events array it was folded from (and that
  * array's last event), for a session's `currentState`: appendEvent then folds
  * onto it incrementally, and refuses it once it is out of step with its log.
+ * `held` may offer a session whose log is a prefix of `events`: only the rest
+ * is then folded, onto its state (`foldFromHeld`). The result is the same.
  */
 export function deriveFoldedState(
   gameId: string,
   events: readonly IGameEvent[],
   continuationRules?: IGameState['rangedRules'],
+  held?: IHeldFold,
 ): IGameState {
-  const folded = deriveState(gameId, events);
+  const folded =
+    (held && foldFromHeld(held, gameId, events, continuationRules)) ??
+    deriveState(gameId, events);
   // Archive provenance can supply historical behavior without writing
   // those inferred values into the opening or changing recorded results.
   // Only the in-process reference survives a refold. Serialized lookalikes

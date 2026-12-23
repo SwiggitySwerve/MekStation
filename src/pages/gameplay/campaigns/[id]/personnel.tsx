@@ -15,7 +15,6 @@ import React, { useState } from 'react';
  * routes.
  *
  * @spec openspec/changes/add-pilot-xp-spend-from-campaign/specs/campaign-ui/spec.md
- * @spec openspec/council-decisions/2026-05-01-personnel-architecture-path.md
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

@@ -120,27 +120,6 @@ describe('useDebounce', () => {
     });
   });
 
-  it('should cleanup timers on unmount', () => {
-    const { rerender, unmount } = renderHook(
-      ({ value }) => useDebounce(value, 300),
-      {
-        initialProps: { value: 'initial' },
-      },
-    );
-
-    rerender({ value: 'updated' });
-
-    // Unmount before timer fires
-    unmount();
-
-    // Fast-forward time
-    act(() => {
-      jest.advanceTimersByTime(300);
-    });
-
-    // No errors should occur
-  });
-
   it('should handle delay changes', async () => {
     const { result, rerender } = renderHook(
       ({ value, delay }) => useDebounce(value, delay),
@@ -300,32 +279,6 @@ describe('useDebouncedCallback', () => {
     });
 
     expect(callback).toHaveBeenCalledWith(42, 'test', true);
-  });
-
-  it('should cleanup on unmount', () => {
-    const callback = jest.fn();
-    const { result, unmount } = renderHook(() =>
-      useDebouncedCallback(callback, 300),
-    );
-
-    act(() => {
-      result.current('test');
-    });
-
-    // Unmount before timer fires - this should cancel the pending timer
-    act(() => {
-      unmount();
-    });
-
-    // Fast-forward time
-    act(() => {
-      jest.advanceTimersByTime(300);
-    });
-
-    // Note: The callback may still be called if the debounce utility doesn't support
-    // proper cancellation. The key behavior is that no errors occur on unmount.
-    // If your debounce utility properly cancels, callback won't be called.
-    // This test mainly verifies no memory leaks or errors occur.
   });
 
   it('should work with different delay values', () => {

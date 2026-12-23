@@ -4,7 +4,7 @@
  * and `DurableMatchStore` logs), each negative case changing one copied
  * row. Legitimate journal-authority, baseline, marker and assigned-copy
  * rows are written with the production writers and digests.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/game-session-management/spec.md
  */
 import Database from 'better-sqlite3';

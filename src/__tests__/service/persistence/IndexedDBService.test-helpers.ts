@@ -235,15 +235,12 @@ describe('IndexedDBService', () => {
   });
 
   describe('initialize', () => {
-    it('should initialize database successfully', async () => {
-      await service.initialize();
-      // Should not throw
-    });
-
     it('should return immediately if already initialized', async () => {
+      const open = jest.spyOn(mockIndexedDBWithTransactions, 'open');
       await service.initialize();
-      await service.initialize(); // Second call should return immediately
-      // Should not throw
+      await service.initialize();
+      expect(open).toHaveBeenCalledTimes(1);
+      open.mockRestore();
     });
 
     it('should return same promise if initialization in progress', async () => {
@@ -400,15 +397,6 @@ describe('IndexedDBService', () => {
   });
 
   describe('close', () => {
-    it('should close database connection', async () => {
-      await service.initialize();
-
-      service.close();
-
-      // Should be able to initialize again after close
-      await service.initialize();
-    });
-
     it('should reset initialization promise', async () => {
       await service.initialize();
       service.close();

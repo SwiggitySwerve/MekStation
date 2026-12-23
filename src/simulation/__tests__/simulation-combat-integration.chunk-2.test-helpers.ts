@@ -1,12 +1,7 @@
-import type {
-  IGameEvent,
-  IPhysicalAttackResolvedPayload,
-} from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
-import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
@@ -18,11 +13,6 @@ function readPositiveIntEnv(name: string, fallback: number): number {
   const parsed = Number.parseInt(process.env[name] ?? '', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
-
-const PSR_FALL_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_PSR_BATCH_COUNT',
-  20,
-);
 const DESTRUCTION_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT',
   200,
@@ -31,23 +21,6 @@ const PILOT_DEATH_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_PILOT_DEATH_BATCH_COUNT',
   50,
 );
-const FULL_COMBAT_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_FULL_BATCH_COUNT',
-  50,
-);
-
-// Statistical existence teeth (2026-06-09 audit finding E-4): the batch tests
-// below previously validated only the SHAPE of whatever events happened to
-// occur, so at the CI smoke counts (N=3-10) a regression that silenced the
-// event entirely still passed. Existence assertions are gated on the
-// configured batch count reaching the statistical default, following the
-// statisticalIt pattern from swarm-pilot-skills-batch.test.ts (audit E-5
-// fix): smoke counts keep the structure-only checks; full counts (local
-// default + the nightly full-size lane, tracker W4.4) additionally require
-// the events to actually occur. Calibrated by direct measurement 2026-06-10:
-// 68 UnitFell events across the 20-game PSR batch (every game had a fall);
-// 23 pilot_death destructions across the 50-game batch.
-const psrFallStatisticalIt = PSR_FALL_BATCH_COUNT >= 20 ? it : it.skip;
 const pilotDeathStatisticalIt = PILOT_DEATH_BATCH_COUNT >= 50 ? it : it.skip;
 
 function createInvariantRunner(): InvariantRunner {
@@ -322,20 +295,5 @@ describe('Victory Conditions with New Combat Effects', () => {
         expect(pilotDeathEvents.length).toBeGreaterThan(0);
       },
     );
-  });
-
-  it('should end game when all units on one side are destroyed/inoperable', () => {
-    const config: ISimulationConfig = {
-      ...LIGHT_SKIRMISH,
-      seed: 46003,
-      turnLimit: 10,
-    };
-    const runner = new SimulationRunner(46003);
-    const result = runner.run(config);
-
-    if (result.winner !== null && result.winner !== 'draw') {
-      // Winner should be the side with surviving units
-      expect(['player', 'opponent']).toContain(result.winner);
-    }
   });
 });

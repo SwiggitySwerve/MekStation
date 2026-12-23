@@ -2,7 +2,7 @@
  * Path validation, standalone database sidecar checks, and single-call work
  * bounds for the offline SQLite copy boundary.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import fs, {

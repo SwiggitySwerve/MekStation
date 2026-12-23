@@ -120,7 +120,9 @@ describe('ValueMappings', () => {
 
     it('should estimate year from era names', () => {
       expect(extractYear('Clan Invasion')).toBe(3050);
+      expect(extractYear('Age of War')).toBe(2400);
       expect(extractYear('Star League')).toBe(2700);
+      expect(extractYear('Succession Wars')).toBe(2900);
       expect(extractYear('Dark Age')).toBe(3100);
     });
 

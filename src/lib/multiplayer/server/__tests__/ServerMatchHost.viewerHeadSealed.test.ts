@@ -1,9 +1,8 @@
 /**
  * Viewer-head admission while one viewer holds withheld history.
  *
- * Covers fixes 1 and 3 of the 2026-12-18 TLA-ts audit
- * (docs/audits/2026-12-18-tla-ts.md) on a projection that really withholds
- * events. Production refuses hosted fog until each viewer has a reveal
+ * Covers viewer-head admission and stale-history refusal on a projection
+ * that really withholds events. Production refuses hosted fog until each viewer has a reveal
  * projection (B14). Version 4 already withholds a sealed weapon order
  * on an admitted, fog-off host. The first shooter's
  * `AttackDeclared` stays sealed from the other seat until the final firing

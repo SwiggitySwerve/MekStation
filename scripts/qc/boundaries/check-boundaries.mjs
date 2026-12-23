@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The package boundary gate (step 4 of
- * openspec/council-decisions/2026-12-22-repository-split.md).
+ * docs/repository-split/2026-12-22-repository-split.md).
  *
  * packages.json maps folders and files to engine, play, server and web (the
  * longest matching path wins), says what each may import, and lists the
@@ -15,6 +15,13 @@
  * a `src/` path in the map that no longer exists; a module path that exists in two of src and packages/<name>/src. Only warns
  * on an exception whose import is gone. Imports that leave src/ and packages/
  * (scripts/, public/, config/) are not checked.
+ *
+ * Changing packages.json itself could hide a wrong-way import, so it is
+ * compared with main's copy too: the package each path gets, what each package
+ * may import, and the finished list. Every difference is printed, and the gate
+ * fails unless "changes" in packages.json lists exactly those lines, so that a
+ * reviewer reads them next to the edit. Replace the list with each new change;
+ * once merged it matches nothing and is ignored.
  *
  *   node scripts/qc/boundaries/check-boundaries.mjs [--write] [--root <repo>]
  *
@@ -121,11 +128,40 @@ function duplicates(files) {
   return found;
 }
 
-/** Main's history is missing, so the list cannot be compared. */
+/**
+ * What `here`'s map changes against `main`'s, one line each. Comparing every
+ * path either map names covers every file: a file takes its package from the
+ * longest of those that holds it.
+ */
+function mapChanges(main, here) {
+  const changes = [];
+  const compare = (what, before, after) => {
+    if (before !== after) changes.push(`${what}: ${before} -> ${after}`);
+  };
+  const list = (names = []) => [...names].sort().join(', ') || '(nothing)';
+  const keys = (of) =>
+    new Set([...Object.keys(main[of]), ...Object.keys(here[of])]);
+  for (const name of keys('mayImport'))
+    compare(
+      `mayImport ${name}`,
+      list(main.mayImport[name]),
+      list(here.mayImport[name]),
+    );
+  compare('finished', list(main.finished), list(here.finished));
+  for (const key of keys('paths'))
+    compare(
+      `paths ${key}`,
+      packageOf(main.paths, key) ?? '(none)',
+      packageOf(here.paths, key) ?? '(none)',
+    );
+  return changes.sort();
+}
+
+/** Main's history is missing, so nothing can be compared with it. */
 class UnreadableMain extends Error {}
 
-/** The exception list on main, or null before main has one. */
-function mainExceptions(root) {
+/** Returns a reader of main's JSON files: null for one main does not have. */
+function mainReader(root) {
   const git = (...args) =>
     execFileSync('git', ['-C', root, ...args], {
       encoding: 'utf8',
@@ -136,12 +172,14 @@ function mainExceptions(root) {
     base = git('merge-base', 'HEAD', 'origin/main').trim();
   } catch {
     throw new UnreadableMain(
-      `Cannot compare ${EXCEPTIONS} with main: \`git merge-base HEAD origin/main\` failed. ` +
+      'Cannot compare the boundary files with main: `git merge-base HEAD origin/main` failed. ' +
         'Run `git fetch origin main:refs/remotes/origin/main`, with `--unshallow` in a shallow clone.',
     );
   }
-  if (!git('ls-tree', base, '--', EXCEPTIONS).trim()) return null;
-  return new Set(JSON.parse(git('show', `${base}:${EXCEPTIONS}`)));
+  return (file) =>
+    git('ls-tree', base, '--', file).trim()
+      ? JSON.parse(git('show', `${base}:${file}`))
+      : null;
 }
 
 /** The sentence that tells a failing importer what it may import. */
@@ -223,7 +261,18 @@ export async function checkBoundaries(root, { write = false } = {}) {
     }
   }
 
-  const onMain = mainExceptions(root);
+  const readMain = mainReader(root);
+  const mainMap = readMain(MAP);
+  const changes = mainMap ? mapChanges(mainMap, map) : [];
+  const stated = [...(map.changes ?? [])].sort();
+  if (changes.length > 0 && JSON.stringify(stated) !== JSON.stringify(changes))
+    errors.push(
+      `${MAP}: the map differs from main. If that is intended, set this in the same file:\n` +
+        `  "changes": ${JSON.stringify(changes)}`,
+    );
+
+  const list = readMain(EXCEPTIONS);
+  const onMain = list && new Set(list);
   const allowed = (key) => onMain === null || onMain.has(key);
   if (write) {
     const keys = violations
@@ -278,6 +327,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
   return {
     errors,
     warnings,
+    changes,
     files: checked,
     sites: violations.length,
     listed: listed.size,
@@ -294,6 +344,7 @@ async function main(argv) {
     else throw new Error(`Unknown argument ${argv[i]}`);
   }
   const result = await checkBoundaries(path.resolve(root), { write });
+  for (const change of result.changes) console.log(`map change: ${change}`);
   for (const warning of result.warnings) console.warn(`warning: ${warning}`);
   for (const error of result.errors) console.error(error);
   const summary =
