@@ -58,7 +58,7 @@ function adapted(
   return { ...unit, id };
 }
 
-const pilot = (id: string, side: GameSide): IGameUnit =>
+export const pilot = (id: string, side: GameSide): IGameUnit =>
   ({
     id,
     name: id,

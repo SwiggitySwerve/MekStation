@@ -1,11 +1,15 @@
 /** A knocked-out pilot can come to in the end phase of a later turn
  * (TWGameManager.java:19171-19222, MegaMek 48fcb2f64a1b). */
-import type { IPilotHitPayload } from '@/types/gameplay';
+import type {
+  IPilotHitPayload,
+  IPilotWakeUpRolledPayload,
+} from '@/types/gameplay';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
 
-import { catalogBattle } from './catalogBattle';
+import { GameEngine } from '../GameEngine';
+import { catalogBattle, pilot as pilotOf } from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const HIT = [6, 6];
@@ -91,6 +95,28 @@ it('makes no roll to stay awake when hit while out, and needs 5 afterwards', () 
   expect(pilot.endTurn([2, 3])).toEqual([
     { unitId: 'target', targetNumber: 5, roll: 5, awake: true },
   ]);
+});
+
+it('gives every knocked-out pilot a roll in a battle that plays itself', () => {
+  const rolls: IPilotWakeUpRolledPayload[] = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const { attacker, target } = catalogBattle(ATLAS, 3);
+    const { events } = new GameEngine({ seed, turnLimit: 12 }).runToCompletion(
+      [attacker],
+      [target],
+      [
+        pilotOf(attacker.id, GameSide.Player),
+        pilotOf(target.id, GameSide.Opponent),
+      ],
+    );
+    rolls.push(
+      ...events
+        .filter((e) => e.type === GameEventType.PilotWakeUpRolled)
+        .map((e) => e.payload as IPilotWakeUpRolledPayload),
+    );
+  }
+  expect(rolls.length).toBeGreaterThan(0);
+  expect(rolls.every((r) => r.awake === r.roll >= r.targetNumber)).toBe(true);
 });
 
 it.each([
