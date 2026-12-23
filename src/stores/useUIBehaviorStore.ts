@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 import { UIBehaviorPersistedSchema } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
@@ -52,6 +52,7 @@ export const useUIBehaviorStore = create<UIBehaviorState>()(
     }),
     {
       name: 'mekstation-ui-behavior',
+      storage: createJSONStorage(() => window.localStorage),
       // Validate the rehydrated `localStorage` payload against a Zod schema;
       // a corrupt payload is discarded and the store keeps its default state.
       merge: createZodPersistMerge<UIBehaviorState>(
