@@ -1,8 +1,8 @@
 {
   "alternating": {
     "pausedAfter": 14,
-    "pausedDigest": "a31cd885ab406957b5dc9e67ec0bd805d5537df722e75a4b84d7fb69269e5ae3",
-    "finishedDigest": "889e6a1f00f5c892111112dd3a7e60d08d3db708dfc63b63066ed7e496e60d5b",
+    "pausedDigest": "32f7a72de384253ac6f5430862e7ea30048e260d0077c16e7f8150ee301bf90f",
+    "finishedDigest": "e5ccd26b578692979545deb5c45a01f10638d7a4eeb13f097b038e50e7da4d2b",
     "commands": [
       { "kind": "AdvancePhase" },
       { "kind": "AdvancePhase", "firstMover": "player" },
@@ -140,8 +140,8 @@
   },
   "simultaneous": {
     "pausedAfter": 14,
-    "pausedDigest": "238dce991a073141aad8fed0175207b5cfa3300984aea21dd35dabc2dca526a0",
-    "finishedDigest": "a7a5321d8b5da5cf50f24c86053e1dc35c1e6c2f14469ed037da3f3fd908e92b",
+    "pausedDigest": "a9ab71a208f810e9627b5b2e3b778303a2c560bd03a60f9eb00846ec8eaf7138",
+    "finishedDigest": "eaac8c524e100bd644d35764b301253ede5b25cf7660f59b03a5bce9028ea657",
     "commands": [
       { "kind": "AdvancePhase" },
       {
