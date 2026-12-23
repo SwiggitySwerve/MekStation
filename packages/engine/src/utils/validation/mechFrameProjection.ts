@@ -1,14 +1,42 @@
-/** Leg gear counted from the editor's mounts and unmodelled source cells. */
+/** The editor's leg gear and arms, as the frame rules read them. */
 import type { IMechFrameFacts } from '@/types/validation/UnitValidationInterfaces';
 import type { UnitState } from '@/unit-editor/unitState';
+import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
-import { isLegLocation } from '@/types/construction/mechConfigHelpers';
+import {
+  isArmLocation,
+  isLegLocation,
+} from '@/types/construction/mechConfigHelpers';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 const TRACK_IDS: ReadonlySet<string> = new Set(['tracks', 'quadvee-wheels']);
 const TRACK_NAMES: ReadonlySet<string> = new Set(['tracks', 'quadveewheels']);
+
+/**
+ * List each arm's actuators and gear. An arm the design says nothing about
+ * has both actuators, as the critical grid shows it (getFixedLimbSlotNames).
+ */
+function projectArms(
+  state: Pick<UnitState, 'configuration' | 'equipment' | 'armActuators'>,
+): IMechFrameFacts['arms'] {
+  return configurationRegistry
+    .getValidLocations(state.configuration)
+    .filter(isArmLocation)
+    .map((location) => {
+      const actuators =
+        state.armActuators?.[location as keyof ArmActuatorConfig];
+      return {
+        location,
+        lowerArm: actuators?.lowerArm ?? true,
+        hand: actuators?.hand ?? true,
+        mounts: state.equipment
+          .filter((mount) => mount.location === location)
+          .map(({ equipmentId, name }) => ({ equipmentId, name })),
+      };
+    });
+}
 
 /**
  * Count track and talon cells per leg. Talons are mounts; the editor does not
@@ -18,7 +46,11 @@ const TRACK_NAMES: ReadonlySet<string> = new Set(['tracks', 'quadveewheels']);
 export function projectMechFrame(
   state: Pick<
     UnitState,
-    'configuration' | 'equipment' | 'bvContext' | 'unrecoveredCriticalSlots'
+    | 'configuration'
+    | 'equipment'
+    | 'armActuators'
+    | 'bvContext'
+    | 'unrecoveredCriticalSlots'
   >,
 ): IMechFrameFacts {
   const cells = [
@@ -35,6 +67,7 @@ export function projectMechFrame(
   );
   return {
     configuration: state.configuration,
+    arms: projectArms(state),
     legs: configurationRegistry
       .getValidLocations(state.configuration)
       .filter(isLegLocation)

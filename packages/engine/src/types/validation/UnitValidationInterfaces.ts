@@ -120,6 +120,19 @@ export interface IMechFrameFacts {
   readonly configuration: MechConfiguration;
   /** One entry per leg of the configuration. */
   readonly legs: readonly ILegGear[];
+  /** The two arms; empty for a configuration without arms. */
+  readonly arms: readonly IArmGear[];
+}
+
+/** One arm's optional actuators and the gear mounted in it. */
+export interface IArmGear {
+  readonly location: MechLocation;
+  readonly lowerArm: boolean;
+  readonly hand: boolean;
+  readonly mounts: readonly {
+    readonly equipmentId: string;
+    readonly name: string;
+  }[];
 }
 
 /**

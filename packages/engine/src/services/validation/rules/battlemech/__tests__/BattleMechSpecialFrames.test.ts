@@ -14,9 +14,11 @@ import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -162,5 +164,81 @@ describe('superheavy gyro', () => {
     expect(
       messages({ ...stinger(), gyroType: GyroType.SUPERHEAVY }, 'VAL-BM-016'),
     ).toEqual(["Only a 'Mech over 100 tons can use a superheavy gyro."]);
+  });
+});
+
+describe('arm actuators for melee weapons and arm tools', () => {
+  const axman = '3-succession-wars/advanced/Axman AXM-1N.json';
+  /** The Axman with its right arm's lower arm and hand kept or removed. */
+  const armed = (
+    equipmentId: string,
+    actuators: { lowerArm: boolean; hand: boolean },
+  ): UnitState => {
+    const state = load(axman);
+    return {
+      ...state,
+      armActuators: {
+        ...state.armActuators,
+        [MechLocation.RIGHT_ARM]: actuators,
+      },
+      equipment: state.equipment.map((mount) =>
+        mount.equipmentId === 'hatchet' ? { ...mount, equipmentId } : mount,
+      ),
+    };
+  };
+  const full = { lowerArm: true, hand: true };
+  const noHand = { lowerArm: true, hand: false };
+  const bare = { lowerArm: false, hand: false };
+
+  it.each([
+    ['hatchet', full],
+    ['sword', full],
+    ['lance', noHand],
+    ['retractable-blade', noHand],
+    ['claws', noHand],
+    ['flail', noHand],
+    ['wrecking-ball', noHand],
+    ['heavy-duty-pile-driver', bare],
+    ['medium-laser', bare],
+  ])('accepts %s on an arm with %j', (id, actuators) => {
+    expect(messages(armed(id, actuators), 'VAL-BM-007')).toEqual([]);
+  });
+
+  it.each([
+    ['hatchet', noHand, 'needs a hand actuator in the Right Arm.'],
+    ['lance', bare, 'needs a lower arm actuator in the Right Arm.'],
+    ['retractable-blade', bare, 'needs a lower arm actuator in the Right Arm.'],
+    ['chainsaw', bare, 'needs a lower arm actuator in the Right Arm.'],
+    [
+      'claws',
+      full,
+      'takes the place of the hand, so the Right Arm cannot have a hand actuator.',
+    ],
+    [
+      'heavy-duty-pile-driver',
+      noHand,
+      'takes the place of the lower arm, so the Right Arm cannot have a lower arm actuator.',
+    ],
+  ])('refuses %s on an arm with %j', (id, actuators, reason) => {
+    expect(messages(armed(id, actuators), 'VAL-BM-007')).toEqual([
+      `Hatchet ${reason}`,
+    ]);
+  });
+
+  it('reads the hand a stored design lacks', () => {
+    const state = load(axman, (stored) => {
+      stored.criticalSlots.RIGHT_ARM![3] = null;
+    });
+    expect(messages(state, 'VAL-BM-007')).toEqual([
+      'Hatchet needs a hand actuator in the Right Arm.',
+    ]);
+  });
+
+  it('does not check a quad', () => {
+    const state: UnitState = {
+      ...armed('hatchet', noHand),
+      configuration: MechConfiguration.QUAD,
+    };
+    expect(messages(state, 'VAL-BM-007')).toEqual([]);
   });
 });

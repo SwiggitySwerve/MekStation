@@ -15,6 +15,8 @@ import {
 } from '@/services/construction/constructionConstants';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
+import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
+import { ARM_ACTUATOR_NEEDS } from '@/types/equipment/PhysicalWeaponTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
@@ -248,21 +250,54 @@ export const BattleMechMaximumWalkMP: IUnitValidationRuleDefinition = {
 
 /**
  * VAL-BM-007: Arm Actuator Requirements
- * Lower arm actuators require upper arm; hand actuators require lower arm
+ * Arm gear needs, or takes the place of, a lower arm or hand actuator
+ * (TestMek.java:945-967). Quads are not checked there (TestMek.java:945).
+ * ARM_ACTUATOR_NEEDS owns which gear asks what.
  */
 export const BattleMechArmActuators: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-007',
   name: 'Arm Actuator Requirements',
   description:
-    'Arm actuators must follow hierarchy (shoulder → upper → lower → hand)',
+    'Melee weapons and arm tools need the right lower arm and hand actuators',
   category: BATTLE_MECH_RULES_CONSTRUCTION_CATEGORY,
   priority: 16,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
 
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Actuator data not in IValidatableUnit yet
-    // Will be enhanced when critical slots are added
-    return createEmptyRuleResult(this);
+  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
+    const errors: IUnitValidationError[] = [];
+    const frame = context.unit.mechFrame;
+    if (
+      !frame ||
+      configurationRegistry.isQuadConfiguration(frame.configuration)
+    )
+      return createRuleResult(this, { errors });
+    for (const arm of frame.arms) {
+      for (const { equipmentId, name } of arm.mounts) {
+        const needs = ARM_ACTUATOR_NEEDS[equipmentId];
+        if (!needs) continue;
+        const where = arm.location;
+        const message =
+          needs.replacesHand && arm.hand
+            ? `${name} takes the place of the hand, so the ${where} cannot have a hand actuator.`
+            : needs.replacesLowerArm && arm.lowerArm
+              ? `${name} takes the place of the lower arm, so the ${where} cannot have a lower arm actuator.`
+              : needs.requiresHand && !arm.hand
+                ? `${name} needs a hand actuator in the ${where}.`
+                : needs.requiresLowerArm && !arm.lowerArm
+                  ? `${name} needs a lower arm actuator in the ${where}.`
+                  : undefined;
+        if (message) {
+          addRuleDiagnostic(
+            errors,
+            this,
+            UnitValidationSeverity.ERROR,
+            message,
+            { field: 'equipment' },
+          );
+        }
+      }
+    }
+    return createRuleResult(this, { errors });
   },
 };
 
