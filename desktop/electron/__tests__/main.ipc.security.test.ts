@@ -18,6 +18,8 @@ jest.mock('electron', () => ({
   },
 }));
 
+import { LocalStorageService } from '../../services/local/LocalStorageService';
+import { SettingsService } from '../../services/local/SettingsService';
 import { setupIpcHandlers } from '../main.ipc';
 
 type Handler = (
@@ -27,13 +29,10 @@ type Handler = (
 
 const handlers = new Map<string, Handler>();
 
-function settingsService(backupDirectory: string) {
-  return {
-    getAll: () => ({ backupDirectory }),
-  };
-}
-
-function setupHandlers(userDataPath: string, backupDirectory: string): void {
+function setupHandlers(
+  userDataPath: string,
+  overrides: Partial<Parameters<typeof setupIpcHandlers>[0]> = {},
+): void {
   handlers.clear();
   mockIpcHandle.mockImplementation((channel: string, handler: Handler) => {
     handlers.set(channel, handler);
@@ -41,16 +40,14 @@ function setupHandlers(userDataPath: string, backupDirectory: string): void {
 
   setupIpcHandlers({
     checkForUpdates: jest.fn(),
-    createBackup: jest.fn(async () => true),
     developmentMode: false,
+    exportData: jest.fn(async () => ({ status: 'cancelled' as const })),
     getMainWindow: jest.fn(() => null),
     getMenuManager: jest.fn(() => null),
     getRecentFilesService: jest.fn(() => null),
-    getSettingsService: jest.fn(
-      () => settingsService(backupDirectory) as never,
-    ),
-    restoreBackup: jest.fn(async () => true),
+    getSettingsService: jest.fn(() => null),
     userDataPath,
+    ...overrides,
   });
 }
 
@@ -64,20 +61,18 @@ describe('desktop IPC file sandbox', () => {
   let tempRoot: string;
   let userDataPath: string;
   let dataRoot: string;
-  let backupRoot: string;
   let outsideRoot: string;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
     userDataPath = path.join(tempRoot, 'userData');
     dataRoot = path.join(userDataPath, 'data');
-    backupRoot = path.join(userDataPath, 'backups');
     outsideRoot = path.join(tempRoot, 'outside');
     await fs.mkdir(dataRoot, { recursive: true });
-    await fs.mkdir(backupRoot, { recursive: true });
     await fs.mkdir(outsideRoot, { recursive: true });
-    setupHandlers(userDataPath, backupRoot);
+    setupHandlers(userDataPath);
   });
 
   afterEach(async () => {
@@ -166,12 +161,81 @@ describe('desktop IPC file sandbox', () => {
     });
   });
 
-  it('rejects restore-backup calls outside the backup sandbox', async () => {
-    const outsideBackup = path.join(outsideRoot, 'backup.zip');
-    await fs.writeFile(outsideBackup, 'zip', 'utf-8');
+  it('refuses to write through a dangling symlink', async () => {
+    const outsideFile = path.join(outsideRoot, 'created.txt');
+    const link = path.join(dataRoot, 'dangling.txt');
+    await fs.symlink(outsideFile, link);
 
-    const result = await handlerFor('restore-backup')(null, outsideBackup);
+    const result = await handlerFor('write-file')(null, link, 'outside');
 
-    expect(result).toBe(false);
+    expect(result).toEqual({
+      success: false,
+      error: 'Path outside sandbox root',
+    });
+    await expect(fs.access(outsideFile)).rejects.toThrow();
+  });
+
+  it('refuses a path below a dangling symlink', async () => {
+    const link = path.join(dataRoot, 'dangling-dir');
+    await fs.symlink(path.join(outsideRoot, 'missing'), link, 'junction');
+
+    const result = await handlerFor('write-file')(
+      null,
+      path.join(link, 'file.txt'),
+      'outside',
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Path outside sandbox root',
+    });
+  });
+
+  it.each([
+    ['bytes', new Uint8Array([31, 139, 8, 0])],
+    ['an array', ['{"ok":true}']],
+  ])('writes text only, not %s', async (_label, data) => {
+    const settingsFile = path.join(dataRoot, 'desktop-settings.json');
+    await fs.writeFile(settingsFile, 'saved');
+
+    const result = await handlerFor('write-file')(null, settingsFile, data);
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Only text can be written',
+    });
+    await expect(fs.readFile(settingsFile, 'utf-8')).resolves.toBe('saved');
+  });
+
+  it.each(['backupDirectory', 'defaultSaveDirectory', 'dataDirectory'])(
+    'gives no access to a folder named by the %s setting',
+    async (key) => {
+      const localStorage = new LocalStorageService({ dataPath: dataRoot });
+      await localStorage.initialize();
+      const settings = new SettingsService({ localStorage });
+      await settings.initialize();
+      setupHandlers(userDataPath, { getSettingsService: () => settings });
+      const file = path.join(outsideRoot, 'secret.txt');
+      await fs.writeFile(file, 'outside');
+
+      await handlerFor('settings:set')(null, { [key]: outsideRoot });
+
+      const refused = { success: false, error: 'Path outside sandbox root' };
+      expect(await handlerFor('read-file')(null, file)).toEqual(refused);
+      expect(await handlerFor('write-file')(null, file, 'x')).toEqual(refused);
+      await localStorage.cleanup();
+    },
+  );
+
+  it('has no backup calls left, and hands page data to the export', async () => {
+    const exportData = jest.fn(async () => ({ status: 'cancelled' as const }));
+    setupHandlers(userDataPath, { exportData });
+
+    expect(handlers.has('create-backup')).toBe(false);
+    expect(handlers.has('restore-backup')).toBe(false);
+    await expect(handlerFor('export-data')(null, '{}')).resolves.toEqual({
+      status: 'cancelled',
+    });
+    expect(exportData).toHaveBeenCalledWith('{}');
   });
 });

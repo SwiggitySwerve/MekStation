@@ -2,9 +2,9 @@
  * Complete domain registry composition contract (replay-safety PR 11).
  *
  * Pins: the composed campaign + combat registration set covers EXACTLY
- * the canonical discriminant sets (9 campaign + 81 combat = 90, per the
+ * the canonical discriminant sets (9 campaign + 82 combat = 91, per the
  * amended schema-pack-inventory); the composed fixture index covers the
- * same 90 keys; EVERY discriminant round-trips its valid fixture at
+ * same 91 keys; EVERY discriminant round-trips its valid fixture at
  * baseline v1 and reaches exactly one current target; EVERY
  * discriminant fails typed on an unsupported version and unknown types
  * fail typed - full iteration, no representative sampling; and the
@@ -27,7 +27,7 @@ import { UnsupportedReplayHistoryError } from '../ReplaySchemaRegistry';
 // Pinned to the CURRENT union heads - a new discriminant rewrites a
 // number here, not a title (the migration-head retitle law).
 const CAMPAIGN_COUNT = 9;
-const COMBAT_COUNT = 81;
+const COMBAT_COUNT = 82;
 
 describe('complete replay baseline domain registry', () => {
   const registry = createReplayBaselineDomainRegistry();

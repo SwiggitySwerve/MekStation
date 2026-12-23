@@ -249,11 +249,8 @@ describe('A2 — live attacker operability and on-field targets', () => {
       let session = makeStandardCombatSession(onTurn1 ? mutate : undefined);
       if (!onTurn1) session = mutate(session);
 
-      const playAttackPhase = jest.fn(
-        (attacker: {
-          unitId: string;
-          weapons: readonly IWeapon[];
-        }): IAttackEvent => ({
+      const playAttackPhase = jest.fn<BotPlayer['playAttackPhase']>(
+        (attacker) => ({
           type: GameEventType.AttackDeclared,
           payload: {
             attackerId: attacker.unitId,
@@ -328,7 +325,7 @@ describe('A2 — live attacker operability and on-field targets', () => {
     ).toBe(false);
 
     // Interactive AI enemy list excludes retreated e1 and keeps live sibling e2.
-    const playAttackPhase = jest.fn(() => null);
+    const playAttackPhase = jest.fn<BotPlayer['playAttackPhase']>(() => null);
     let aiSession = session;
     runInteractiveSessionAITurn(
       makeAIContext({

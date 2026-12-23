@@ -157,7 +157,6 @@ export async function copyApplicationFiles(installPath: string): Promise<void> {
 export async function setupDataDirectory(dataPath: string): Promise<void> {
   await fs.mkdir(dataPath, { recursive: true });
   await fs.mkdir(path.join(dataPath, 'units'), { recursive: true });
-  await fs.mkdir(path.join(dataPath, 'backups'), { recursive: true });
   await fs.mkdir(path.join(dataPath, 'logs'), { recursive: true });
 
   console.log(`Data directory setup complete: ${dataPath}`);

@@ -156,7 +156,18 @@ export function MatchPauseOverlay({
     notice.current?.focus({ preventScroll: true });
   }, []);
   const seatsPending = info.pendingSlots.length > 0;
-  const slotLabel = seatsPending ? info.pendingSlots.join(', ') : 'an opponent';
+  // A mission has no seats; its slot ids are raw player ids, not names.
+  const teammates = info.pendingSlots.filter((slot) =>
+    slot.startsWith('coop:'),
+  ).length;
+  const slotLabel = !seatsPending
+    ? 'an opponent'
+    : teammates === 0
+      ? info.pendingSlots.join(', ')
+      : teammates === 1
+        ? 'a teammate'
+        : `${teammates} teammates`;
+  const counting = seatsPending && info.graceRemainingMs > 0;
   return (
     <div
       ref={notice}
@@ -183,12 +194,18 @@ export function MatchPauseOverlay({
           reconnect.
         </p>
       )}
-      {seatsPending && (
+      {counting && (
         <p
           data-testid="match-pause-countdown"
           className="mt-3 font-mono text-2xl text-amber-100"
         >
           {seconds}s
+        </p>
+      )}
+      {counting && teammates > 0 && (
+        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
+          If they are not back by then, a connected teammate commands their
+          units until they return.
         </p>
       )}
       <p className="text-text-theme-muted mt-2 text-xs">

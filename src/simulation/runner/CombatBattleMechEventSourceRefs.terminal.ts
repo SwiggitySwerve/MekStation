@@ -40,7 +40,7 @@ export const BATTLEMECH_NEURAL_INTERFACE_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation event dispatch routes NeuralInterfaceStateChanged events into the neural-interface replay helper.',
     'src/utils/gameplay/gameState/eventDispatch.ts',
-    'L271-L274',
+    'L272-L275',
   ),
   mekstationDeviationSourceRef(
     'MekStation unit-state extension coverage proves VDNI, Buffered VDNI, Prototype DNI, and unknown-unit NeuralInterfaceStateChanged replay behavior.',
@@ -82,5 +82,18 @@ export const BATTLEMECH_MORALE_WITHDRAWAL_EVENT_SOURCE_REFS = [
     'MekStation withdrawal processing tests assert ForcedWithdrawalTriggered event behavior.',
     'src/utils/gameplay/morale/__tests__/withdrawalProcessing.test.ts',
     'L254-L290',
+  ),
+] satisfies readonly ICombatFeatureSourceReference[];
+
+export const BATTLEMECH_UNIT_CONTROL_EVENT_SOURCE_REFS = [
+  mekstationDeviationSourceRef(
+    'MekStation unit-control factory creates UnitControlChanged payloads for co-op missions.',
+    'src/utils/gameplay/gameEvents/unitControl.ts',
+    'L18-L34',
+  ),
+  mekstationDeviationSourceRef(
+    'MekStation unit-control reducer records the commanding player on the unit.',
+    'src/utils/gameplay/gameState/unitControlState.ts',
+    'L10-L20',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];

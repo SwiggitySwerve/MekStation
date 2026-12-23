@@ -361,7 +361,8 @@ export type IMarkSeatAiIntent = z.infer<typeof MarkSeatAiIntentSchema>;
  * side to concede based on the host's own side assignment (host
  * forfeits the OPPOSITE side — i.e., declares the host's opponent the
  * winner). For Wave 4 we keep the resolution simple: concede the side
- * that is NOT the host's side.
+ * that is NOT the host's side. In a co-op mission that side is the
+ * server's, so the host gives up their own side instead.
  */
 export const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),

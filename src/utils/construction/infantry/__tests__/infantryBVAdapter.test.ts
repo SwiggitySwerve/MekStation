@@ -32,7 +32,8 @@ function weaponRef(id: string): InfantryWeaponRef {
   }
   return {
     id: weapon.id,
-    damageDivisor: weapon.damageDivisor,
+    // Catalog weapon BV is already per shooter.
+    damageDivisor: 1,
   };
 }
 
