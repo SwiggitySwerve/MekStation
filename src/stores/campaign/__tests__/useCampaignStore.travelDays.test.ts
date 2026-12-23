@@ -4,16 +4,21 @@
  * Advance Day does; the preview is an estimate and writes nothing.
  */
 
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { createLoan } from '@/lib/finances/loanService';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
+import { type IRefitOrder, RefitClass } from '@/types/campaign/Refit';
 
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
@@ -24,6 +29,33 @@ jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 const DEPARTURE = new Date('3025-01-25T00:00:00.000Z');
 const DESTINATION = 'outreach';
 const CAMPAIGN_ID = 'campaign-travel-days';
+
+// Twenty hours at eight a day: the third day of the journey finishes it.
+const REFIT: IRefitOrder = {
+  id: 'refit-1',
+  unitId: 'unit-1',
+  targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+  targetDesign: {
+    unitRef: 'custom-atlas',
+    sourceVersion: 1,
+    chassis: 'Atlas',
+    variant: 'Refit',
+    limits: {
+      unitId: 'unit-1',
+      maxArmorPerLocation: { left_arm: 30 },
+      maxStructurePerLocation: { left_arm: 17 },
+      maxAmmoPerBin: {},
+    },
+  },
+  refitClass: RefitClass.VariantUpgrade,
+  estimatedCost: 1,
+  estimatedHours: 20,
+  hoursCompleted: 0,
+  status: 'in-progress',
+  createdAt: DEPARTURE.toISOString(),
+};
+
+const BANK_LOAN = createLoan(new Money(120_000), 0.05, 12, DEPARTURE);
 
 const pilot = (
   overrides: Partial<ICampaignRosterEntry>,
@@ -43,7 +75,10 @@ const pilot = (
   ...overrides,
 });
 
-/** A paid company with one wounded pilot and a part on order. */
+/**
+ * A paid company with one wounded pilot, a part on order, a refit that takes
+ * three days, and both kinds of loan.
+ */
 function company() {
   const store = createCampaignStore();
   store.getState().createCampaign('Travel Days Co.', 'mercenary', {
@@ -54,33 +89,63 @@ function company() {
     useAcquisitionSystem: true,
   });
   const campaign = store.getState().campaign!;
-  store.setState({
-    campaign: {
-      ...campaign,
-      id: CAMPAIGN_ID,
-      currentDate: DEPARTURE,
-      currentSystemId: 'terra',
-      // Four million above the starting capital is a taxable profit.
-      options: { ...campaign.options, startingFunds: 1_000_000 },
-      shoppingList: {
-        items: [
-          {
-            id: 'req-1',
-            partId: 'medium-laser',
-            partName: 'Medium Laser',
-            quantity: 1,
-            availability: AvailabilityRating.C,
-            isConsumable: false,
-            status: 'in_transit',
-            orderedDate: '3025-01-20T00:00:00.000Z',
-            deliveryDate: '3025-01-28T00:00:00.000Z',
-            attempts: 1,
-          },
-        ],
-      },
+  const ready: ICampaignWithCommand = {
+    ...campaign,
+    id: CAMPAIGN_ID,
+    currentDate: DEPARTURE,
+    currentSystemId: 'terra',
+    // Four million above the starting capital is a taxable profit.
+    options: {
+      ...campaign.options,
+      startingFunds: 1_000_000,
+      taxFrequency: 'monthly',
+      useLoanSystem: true,
+      useFoodAndHousing: true,
     },
-  });
+    finances: {
+      ...campaign.finances,
+      loans: [BANK_LOAN],
+    },
+    loans: [
+      {
+        id: 'daily',
+        principal: 100_000,
+        interestRate: 0.1,
+        termDays: 110,
+        takenOnDate: DEPARTURE.toISOString(),
+        remainingBalance: 110_000,
+        dailyRepayment: 1_000,
+        status: 'active',
+      },
+    ],
+    refitOrders: [REFIT],
+    shoppingList: {
+      items: [
+        {
+          id: 'req-1',
+          partId: 'medium-laser',
+          partName: 'Medium Laser',
+          quantity: 1,
+          availability: AvailabilityRating.C,
+          isConsumable: false,
+          status: 'in_transit',
+          orderedDate: '3025-01-20T00:00:00.000Z',
+          deliveryDate: '3025-01-28T00:00:00.000Z',
+          attempts: 1,
+        },
+      ],
+    },
+  };
+  store.setState({ campaign: ready });
   useCampaignRosterStore.getState().initRoster(CAMPAIGN_ID);
+  useCampaignRosterStore.getState().addUnit({
+    unitId: 'unit-1',
+    unitRef: 'atlas-as7-d',
+    unitSource: 'canonical',
+    unitName: 'Atlas AS7-D',
+    chassisVariant: 'AS7-D',
+    readiness: 'Ready',
+  });
   useCampaignRosterStore.getState().addPilot(pilot({}));
   useCampaignRosterStore.getState().addPilot(
     pilot({
@@ -95,7 +160,7 @@ function company() {
 }
 
 function result(store: ReturnType<typeof company>) {
-  const campaign = store.getState().campaign!;
+  const campaign: ICampaignWithCommand = store.getState().campaign!;
   return {
     date: campaign.currentDate.toISOString(),
     balance: campaign.finances.balance.amount,
@@ -105,6 +170,10 @@ function result(store: ReturnType<typeof company>) {
     deliveries: campaign.shoppingList?.items,
     inventory: campaign.partsInventory,
     roster: useCampaignRosterStore.getState().pilots,
+    units: useCampaignRosterStore.getState().units,
+    refits: campaign.refitOrders,
+    dailyLoan: campaign.loans?.[0].remainingBalance,
+    bankLoan: campaign.finances.loans,
   };
 }
 
@@ -141,14 +210,38 @@ describe('travel days are campaign days', () => {
     expect(untaxed(afterTravel.paid)).toEqual(untaxed(afterWaiting.paid));
     expect(afterTravel.roster).toEqual(afterWaiting.roster);
     expect(afterTravel.deliveries).toEqual(afterWaiting.deliveries);
+    expect(afterTravel.units).toEqual(afterWaiting.units);
+    expect(afterTravel.refits).toEqual(afterWaiting.refits);
+    expect(afterTravel.dailyLoan).toBe(afterWaiting.dailyLoan);
+    expect(afterTravel.bankLoan).toEqual(afterWaiting.bankLoan);
 
     // And those days did the things the old journey skipped.
-    expect(
-      afterTravel.paid.filter(([, type]) => type === TransactionType.Salary),
-    ).toHaveLength(1);
-    expect(
-      afterTravel.paid.filter(([, type]) => type === TransactionType.Tax),
-    ).toHaveLength(1);
+    // One pay day: each monthly bill once. The daily loan is paid every day
+    // and the bank loan on pay day.
+    const times = (wanted: TransactionType) =>
+      afterTravel.paid.filter(([, type]) => type === wanted).length;
+    expect({
+      salary: times(TransactionType.Salary),
+      food: times(TransactionType.FoodAndHousing),
+      tax: times(TransactionType.Tax),
+      loans: times(TransactionType.LoanPayment),
+    }).toEqual({
+      salary: 1,
+      food: 1,
+      tax: 1,
+      loans: preview.elapsedDays + 1,
+    });
+    expect(afterTravel.dailyLoan).toBe(110_000 - 1_000 * preview.elapsedDays);
+    expect(afterTravel.refits).toEqual([
+      expect.objectContaining({ status: 'completed', hoursCompleted: 20 }),
+    ]);
+    expect(afterTravel.units).toEqual([
+      expect.objectContaining({
+        unitRef: 'custom-atlas',
+        unitSource: 'custom',
+        unitName: 'Atlas Refit',
+      }),
+    ]);
     expect(
       afterTravel.roster.find((p) => p.pilotId === 'pilot-2'),
     ).toMatchObject({ recoveryTime: 0, status: CampaignPilotStatus.Active });

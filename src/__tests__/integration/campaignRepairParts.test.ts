@@ -20,6 +20,8 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 
 const UNIT = 'roster-1';
 const NOW = '3025-06-01T00:00:00.000Z';
+/** The longest delivery of an available part is three months. */
+const DELIVERY_DAYS = 100;
 
 /** The names a battle records are the critical-slot texts of the unit file. */
 function componentTicket(name: string): IRepairTicket {
@@ -108,7 +110,7 @@ describe('ordered parts', () => {
       availability: AvailabilityRating.A,
       isConsumable: false,
     });
-    const after = runDays(live(), 60);
+    const after = runDays(live(), DELIVERY_DAYS);
     expect(after.shoppingList?.items[0].status).toBe('delivered');
     expect(after.repairQueue?.[0]?.status ?? 'completed').toBe('completed');
     expect(after.partsInventory).toEqual([]);
@@ -149,7 +151,7 @@ it('names every part a damaged unit needs so each can be ordered', () => {
     addAcquisitionRequest({ ...need, availability: AvailabilityRating.A });
   expect(partsNeeded(repairQueue, [], live().shoppingList)).toEqual([]);
 
-  const after = runDays(live(), 60);
+  const after = runDays(live(), DELIVERY_DAYS);
   expect(
     (after.repairQueue ?? []).filter((t) => t.status !== 'completed'),
   ).toEqual([]);
