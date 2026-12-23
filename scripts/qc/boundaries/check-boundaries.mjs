@@ -12,7 +12,7 @@
  * Fails on: a wrong-way import that is not excepted; an exception that
  * `git merge-base HEAD origin/main` does not list; any exception from a
  * finished package; a production file, or an import target, with no package;
- * a module path that exists in two of src and packages/<name>/src. Only warns
+ * a `src/` path in the map that no longer exists; a module path that exists in two of src and packages/<name>/src. Only warns
  * on an exception whose import is gone. Imports that leave src/ and packages/
  * (scripts/, public/, config/) are not checked.
  *
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 const MAP = 'scripts/qc/boundaries/packages.json';
 const EXCEPTIONS = 'scripts/qc/boundaries/exceptions.json';
 
-const CODE = /\.(tsx?|jsx?|mjs|cjs)$/;
+const CODE = /\.([cm]?tsx?|jsx?|mjs|cjs)$/;
 const TEST =
   /(^|\/)(__tests__|__fixtures__|__mocks__|__snapshots__|test-utils)\/|\.(test|spec|stories)\.[a-z]+$/;
 const ROOT_PREFIX = /^(src|packages\/[^/]+\/src)\//;
@@ -48,6 +48,11 @@ const SUFFIXES = [
   '/index.js',
   '/index.jsx',
 ];
+
+/** Whether `file` is code that ships, and not a test, fixture or story. */
+export function isProductionFile(file) {
+  return CODE.test(file) && !TEST.test(file);
+}
 
 /** The package of the longest mapped path that is `file` or a folder of it. */
 export function packageOf(paths, file) {
@@ -116,6 +121,9 @@ function duplicates(files) {
   return found;
 }
 
+/** Main's history is missing, so the list cannot be compared. */
+class UnreadableMain extends Error {}
+
 /** The exception list on main, or null before main has one. */
 function mainExceptions(root) {
   const git = (...args) =>
@@ -127,8 +135,9 @@ function mainExceptions(root) {
   try {
     base = git('merge-base', 'HEAD', 'origin/main').trim();
   } catch {
-    throw new Error(
-      `Cannot compare ${EXCEPTIONS} with main: \`git merge-base HEAD origin/main\` failed. Run \`git fetch origin main\`.`,
+    throw new UnreadableMain(
+      `Cannot compare ${EXCEPTIONS} with main: \`git merge-base HEAD origin/main\` failed. ` +
+        'Run `git fetch origin main:refs/remotes/origin/main`, with `--unshallow` in a shallow clone.',
     );
   }
   if (!git('ls-tree', base, '--', EXCEPTIONS).trim()) return null;
@@ -163,6 +172,16 @@ export async function checkBoundaries(root, { write = false } = {}) {
     if (!Object.hasOwn(map.mayImport, name))
       errors.push(`${MAP}: "${name}" is not a package in "mayImport".`);
 
+  // A stale entry would silently give a renamed file the package of its folder.
+  for (const mapped of Object.keys(map.paths))
+    if (
+      mapped.startsWith('src/') &&
+      !files.some((file) => file === mapped || file.startsWith(`${mapped}/`))
+    )
+      errors.push(
+        `${MAP}: "${mapped}" (${map.paths[mapped]}) no longer exists. If it was renamed, rename the entry; if it was deleted or moved to packages/, delete the entry.`,
+      );
+
   for (const [first, second, key] of duplicates(files))
     errors.push(
       `${second}:1: "@/${key}" exists twice: ${second} (${packageOf(map.paths, second)}) and ${first} (${packageOf(map.paths, first)}). ` +
@@ -172,8 +191,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
   const violations = [];
   let checked = 0;
   for (const file of files) {
-    if (!CODE.test(file) || !ROOT_PREFIX.test(file) || TEST.test(file))
-      continue;
+    if (!isProductionFile(file) || !ROOT_PREFIX.test(file)) continue;
     checked += 1;
     const from = packageOf(map.paths, file);
     if (!from)
@@ -295,4 +313,8 @@ if (
   fs.realpathSync(process.argv[1]) ===
     fs.realpathSync(fileURLToPath(import.meta.url))
 )
-  await main(process.argv.slice(2));
+  await main(process.argv.slice(2)).catch((error) => {
+    if (!(error instanceof UnreadableMain)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  });

@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  isProductionFile,
   packageOf as lookupPackage,
   resolveImport,
 } from '../../../scripts/qc/boundaries/check-boundaries.mjs';
@@ -59,15 +60,8 @@ const tracked = new Set(
     .split('\0')
     .filter(Boolean),
 );
-const isTest = (file) =>
-  /(^|\/)(__tests__|__fixtures__|__mocks__|__snapshots__|test-utils)\//.test(
-    file,
-  ) || /\.(test|spec|stories)\.[a-z]+$/.test(file);
 const sources = [...tracked].filter(
-  (file) =>
-    file.startsWith('src/') &&
-    /\.(tsx?|jsx?|mjs|cjs)$/.test(file) &&
-    !isTest(file),
+  (file) => file.startsWith('src/') && isProductionFile(file),
 );
 
 for (const file of [...options.cut, ...options['cut-to']])

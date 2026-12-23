@@ -187,7 +187,9 @@ test('ignores test files and imports that leave the source roots', () => {
 });
 
 test('follows `@/` through the fallback roots, after a move', () => {
+  const { 'src/engine': _moved, ...paths } = map.paths;
   const moved = {
+    [MAP]: JSON.stringify({ ...map, paths }),
     'src/engine/rules.ts': null,
     'packages/engine/src/engine/rules.ts': 'export const rules = 1;\n',
   };
@@ -222,6 +224,30 @@ test('fails on an import of a file with no package', () => {
     [
       /src\/engine\/bad\.ts:1: engine imports packages\/engine\/loose\.ts, which has no package\./,
     ],
+  );
+});
+
+test('fails when a mapped file is renamed, so it cannot change package unseen', () => {
+  const mapped = JSON.stringify({
+    ...map,
+    paths: { ...map.paths, 'src/lib/store.ts': 'server' },
+  });
+  const importer = "export * from '@/lib/store';\n";
+  const main = { [MAP]: mapped, 'src/lib/store.ts': 'export const s = 1;\n' };
+  passes({}, main);
+  fails(
+    { 'src/components/bad.ts': importer },
+    [/web -> server import of src\/lib\/store\.ts/],
+    main,
+  );
+  fails(
+    {
+      'src/lib/store.ts': null,
+      'src/lib/renamed.ts': 'export const s = 1;\n',
+      'src/components/bad.ts': importer.replace('store', 'renamed'),
+    },
+    [/packages\.json: "src\/lib\/store\.ts" \(server\) no longer exists/],
+    main,
   );
 });
 
@@ -333,7 +359,11 @@ test('refuses to pass when it cannot read main', () => {
   git(root, 'update-ref', '-d', 'refs/remotes/origin/main');
   const result = run(root);
   assert.notEqual(result.status, 0);
-  assert.match(result.output, /Run `git fetch origin main`/);
+  assert.match(
+    result.output,
+    /^Cannot compare .* Run `git fetch origin main:refs\/remotes\/origin\/main`/,
+  );
+  assert.doesNotMatch(result.output, /\n\s+at /);
 });
 
 test('counts every route file in src/pages/api as server', () => {
