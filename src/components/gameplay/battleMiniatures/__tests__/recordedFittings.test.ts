@@ -83,6 +83,28 @@ const roster: IBattleRoster = {
 function project(change: Partial<IBattleRoster> = {}, t: IMechToken = token) {
   return displayModels([t], { ...roster, ...change })[0];
 }
+it('shows a TAG that the battle fires as a weapon', () => {
+  const tag = { id: 'one-tag-1', name: 'TAG', location: 'head' };
+  const { request } = project({
+    units: [
+      {
+        ...unit,
+        criticalSlotManifest: {
+          ...manifest,
+          head: [
+            cell(0, 'ISTAG', { componentType: 'weapon', weaponId: tag.id }),
+          ],
+        },
+      },
+    ],
+    weapons: { one: [weapon, { ...weapon, ...tag }] },
+  });
+  expect(request.fittings).toContainEqual({
+    location: MechLocation.HEAD,
+    slotIndex: 0,
+    name: 'ISTAG',
+  });
+});
 it('keeps only the exterior equipment cells after matching every weapon id and location', () => {
   const { request, key } = project();
   expect(request.fittings).toEqual([
