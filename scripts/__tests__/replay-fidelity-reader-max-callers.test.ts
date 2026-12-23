@@ -16,6 +16,8 @@ import { locateAll } from '../lib/package-roots.cjs';
 const ROOT = path.resolve(__dirname, '../..');
 const SCANNED_DIRS = [...locateAll(ROOT, 'src'), 'e2e', 'scripts'];
 const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+/** Asks two servers the same raw requests and compares their answers. */
+const SERVER_COMPARISON = /^scripts\/server\/compare-servers/;
 const JEST_TEST_FILE = /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/;
 const CONSTANT_USE = '${REPLAY_FIDELITY_READER_MAX_QUERY}';
 const LITERAL_QUERY = /replayFidelityReaderMax=\d/;
@@ -38,7 +40,10 @@ function codeFiles(dir: string): string[] {
         .join('/'),
     )
     .filter(
-      (file) => !file.includes('/node_modules/') && !JEST_TEST_FILE.test(file),
+      (file) =>
+        !file.includes('/node_modules/') &&
+        !JEST_TEST_FILE.test(file) &&
+        !SERVER_COMPARISON.test(file),
     );
 }
 
