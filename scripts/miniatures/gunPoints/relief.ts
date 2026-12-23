@@ -4,7 +4,8 @@
  * muzzle of a flush lens a little further out, and measure where seats are
  * crowded, so that further extra points take a gun which leaves such a seat.
  * A gun without a seat comes first: it is not drawn at all, and the time of a
- * run is limited.
+ * run is limited. The lens step runs even when that time is spent: it is short
+ * and ends by itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -106,7 +107,6 @@ const blockedOn = (
 function liftLenses(state: ISearchState, mech: IMech): void {
   const committed = customMountSeats(mech.tables.studio);
   for (const seat of committed) {
-    if (state.late()) return;
     const fit = seat.barrelFit;
     if (seat.extraPoint || !fit || !isShallow(fit)) continue;
     const affected = state.having(new Set([seat.location]));
