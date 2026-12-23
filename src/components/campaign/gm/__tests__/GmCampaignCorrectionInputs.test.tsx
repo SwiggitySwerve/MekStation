@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { rootForceForCampaign } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
@@ -202,6 +203,36 @@ describe('GM ledger corrections chosen by the GM', () => {
     expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
       'Campaign time corrected by 5 days.',
     );
+  });
+
+  it('lists the upkeep a jump charges before it is approved', async () => {
+    const campaign = campaignWithEntries();
+    const root = rootForceForCampaign(campaign);
+    const applied: GmCampaignUpdate[] = [];
+    renderLedger(
+      {
+        ...campaign,
+        forces: new Map([
+          [root.id, { ...root, unitIds: ['unit-1', 'unit-2'] }],
+        ]),
+      },
+      (updates) => applied.push(updates),
+    );
+
+    type('gm-ledger-correction-type', 'time');
+    type('gm-ledger-days', '3');
+    type('gm-ledger-reason', 'Waiting on parts');
+    preview();
+    const costs = screen.getByTestId('gm-ledger-preview-costs').textContent;
+    const net = screen.getByTestId('gm-ledger-preview-net-effect').textContent;
+    await approve();
+
+    const charged =
+      1_000_000 - (applied[0].finances?.balance.amount ?? Number.NaN);
+    expect(charged).toBeGreaterThan(0);
+    const amount = `-${charged.toLocaleString('en-US', { minimumFractionDigits: 2 })} C-bills`;
+    expect(costs).toContain(amount);
+    expect(net).toContain(`(${amount})`);
   });
 
   it('clears a preview when an input changes', () => {

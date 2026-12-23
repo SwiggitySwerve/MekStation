@@ -1,5 +1,7 @@
 import React from 'react';
 
+import type { Transaction } from '@/types/campaign/Transaction';
+
 import { Badge } from '@/components/ui';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
@@ -10,11 +12,19 @@ import {
   formatCents,
   formatDate,
   formatSignedCents,
+  newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
 
 export interface ManualTakeoverState {
   readonly reason: string;
   readonly conflicts: readonly string[];
+}
+
+/** The campaign facts the preview was computed from. */
+export interface IGmPreviewBase {
+  readonly balanceCents: number;
+  readonly date: string;
+  readonly transactions: readonly Transaction[];
 }
 
 export function GmPreviewPanel({
@@ -24,8 +34,7 @@ export function GmPreviewPanel({
   approvedApplied = false,
 }: {
   readonly preview: GmLedgerPreview;
-  /** Campaign balance and date the preview was computed from. */
-  readonly base: { readonly balanceCents: number; readonly date: string };
+  readonly base: IGmPreviewBase;
   // The approval-blocked reason folds into the live preview because it is only
   // meaningful while a preview is on screen — it never stands on its own card.
   readonly approvalReason?: string | null;
@@ -42,6 +51,12 @@ export function GmPreviewPanel({
   const afterBalanceCents =
     fundsEffect?.after.balanceCents ??
     timeEffect?.afterCampaign.finances.balance.centsValue;
+  const jumpCosts = timeEffect
+    ? newEntryTotals(
+        base.transactions,
+        timeEffect.afterCampaign.finances.transactions,
+      )
+    : [];
   const beforeBalanceCents =
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
@@ -121,8 +136,24 @@ export function GmPreviewPanel({
             data-testid="gm-ledger-preview-time-effect"
           >
             {formatDate(timeEffect.before.currentDate)} -&gt;{' '}
-            {formatDate(timeEffect.after.currentDate)} ({timeEffect.days} days)
+            {formatDate(timeEffect.after.currentDate)} ({timeEffect.days}{' '}
+            {timeEffect.days === 1 ? 'day' : 'days'})
           </p>
+          {jumpCosts.length > 0 ? (
+            <ul
+              className="text-text-theme-secondary mt-2 list-disc space-y-1 pl-5 text-sm"
+              data-testid="gm-ledger-preview-costs"
+            >
+              {jumpCosts.map(({ label, cents }) => (
+                <li
+                  key={label}
+                  className={cents < 0 ? 'text-red-300' : 'text-emerald-300'}
+                >
+                  {label}: {formatSignedCents(cents)}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {timeEffect.externalEffects.length > 0 ? (
             <ul
               className="text-text-theme-secondary mt-2 list-disc space-y-1 pl-5 text-sm"

@@ -19,6 +19,7 @@ import type {
   IPlayerVisibleActionLedgerRecord,
 } from '@/types/interventions';
 
+import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
 import { projectRosterRecoveryExternalEffects } from '@/lib/interventions/GmRosterRecoveryProjection';
 import { Money } from '@/types/campaign/Money';
 import {
@@ -64,6 +65,34 @@ export type GmLedgerRow = IGmVisibleActionLedgerRecord<
   IGmPrivateMetadata,
   GmLedgerDomainPayload
 >;
+
+/** What the entry did to the balance, in signed cents. */
+export function entryEffectCents(entry: Transaction): number {
+  return signFor(entry.type) * entry.amount.centsValue;
+}
+
+/** What the entries in `after` but not in `before` cost or paid, by type. */
+export function newEntryTotals(
+  before: readonly Transaction[],
+  after: readonly Transaction[],
+): readonly { readonly label: string; readonly cents: number }[] {
+  const known = new Set(before.map((entry) => entry.id));
+  const totals = new Map<TransactionType, number>();
+  for (const entry of after) {
+    if (known.has(entry.id)) continue;
+    totals.set(
+      entry.type,
+      (totals.get(entry.type) ?? 0) + entryEffectCents(entry),
+    );
+  }
+  return Array.from(totals, ([type, cents]) => ({
+    label: type
+      .split('_')
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' '),
+    cents,
+  })).filter(({ cents }) => cents !== 0);
+}
 
 /** A suffix that keeps two approvals of the same correction apart. */
 export function uniqueSuffix(): string {

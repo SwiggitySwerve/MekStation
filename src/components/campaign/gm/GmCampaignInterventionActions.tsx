@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { Button, Input, Select } from '@/components/ui';
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
 
 import type {
   GmRecordFixType,
@@ -11,6 +10,7 @@ import type {
 } from './GmCampaignBaseFixCommands';
 
 import {
+  entryEffectCents,
   formatCents,
   formatDate,
   formatSignedCents,
@@ -70,11 +70,6 @@ const FIX_EFFECTS: Readonly<
  * The page works out a jump day by day, so a very long one would freeze it.
  */
 const MAX_DAYS = 365;
-
-/** What the entry did to the balance, in signed cents. */
-function entryEffectCents(entry: Transaction): number {
-  return signFor(entry.type) * entry.amount.centsValue;
-}
 
 interface GmCampaignInterventionActionsProps {
   /** The campaign's finance entries, oldest first. */

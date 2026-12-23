@@ -62,7 +62,11 @@ import {
   LedgerProjection,
 } from './GmCampaignLedgerProjection';
 import { GmCampaignLedgerStatusCards } from './GmCampaignLedgerStatusCards';
-import { GmPreviewPanel, ManualTakeoverPanel } from './GmCampaignPreviewPanels';
+import {
+  GmPreviewPanel,
+  ManualTakeoverPanel,
+  type IGmPreviewBase,
+} from './GmCampaignPreviewPanels';
 import { useGmControlPlane, viewGmControl } from './gmControlPlaneState';
 
 interface GmCampaignInterventionControlPlaneProps {
@@ -140,9 +144,10 @@ export function GmCampaignInterventionControlPlane({
 
   // Balance and date the current preview was computed from; the panel shows
   // them as "before", also after the campaign has moved on.
-  const [previewBase, setPreviewBase] = useState({
+  const [previewBase, setPreviewBase] = useState<IGmPreviewBase>({
     balanceCents: 0,
     date: '',
+    transactions: [],
   });
 
   const handlePreview = (request: GmCorrectionRequest): void => {
@@ -222,6 +227,7 @@ export function GmCampaignInterventionControlPlane({
     setPreviewBase({
       balanceCents: campaign.finances.balance.centsValue,
       date: campaign.currentDate.toISOString(),
+      transactions: campaign.finances.transactions,
     });
     dispatch({ type: 'preview-generated', preview: build() });
   };
