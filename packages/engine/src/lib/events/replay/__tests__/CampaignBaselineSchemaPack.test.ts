@@ -8,42 +8,15 @@
  * contract, salvage, and whole-snapshot payloads — that fails validation
  * rather than establishing support; unknown discriminants fail closed.
  *
- * U35j pins: the roster unit each production producer writes (the genesis
- * snapshot, the co-op host's baseline snapshot, the combat outcome's
- * RosterUnitChanged), carrying `sourceVersion`, parses; an unknown extra
- * field and an ill-typed or out-of-range `sourceVersion` are still refused;
- * and the pipeline fingerprint changes for, and only for, histories that
- * hold a payload nesting the roster unit.
+ * U35j pins: an unknown extra field and an ill-typed or out-of-range
+ * `sourceVersion` on a roster unit are refused; and the pipeline fingerprint
+ * changes for, and only for, histories that hold a payload nesting the roster
+ * unit.
+ * What the producers write is parsed in the server's
+ * JournalCampaignEventStore.campaignSchemaPack.test.ts.
  */
 
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { ZodError } from 'zod';
-
-import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  CampaignEventType,
-  ICampaignEvent,
-} from '@/types/campaign/CampaignSync';
-import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-
-import { appendCampaignGenesis } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
-import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import {
-  JournalCampaignEventStore,
-  type ICampaignJournalEnvelope,
-} from '@/lib/campaign/sync/JournalCampaignEventStore';
-import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
+import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 
 import {
   INVALID_ROSTER_UNIT_SOURCE_VERSIONS,
@@ -57,6 +30,7 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
+import { refusal } from './CampaignBaselineSchemaPack.test-helpers';
 
 /** The frozen task/PR-3 inventory row (schema-pack-inventory.md). */
 const INVENTORY_CAMPAIGN_DISCRIMINANTS = [
@@ -249,42 +223,6 @@ const ROSTER_UNIT_PATHS: Readonly<
   CampaignSnapshotPublished: ['state', 'rosterUnits', 'unit-atlas-1'],
 };
 
-/** The library version pin the producer rows put on every roster unit. */
-const SOURCE_VERSION = 3;
-const NOW = '3025-01-03T00:00:00.000Z';
-
-interface IZodRefusal {
-  readonly code: string;
-  readonly path: readonly PropertyKey[];
-  readonly keys?: readonly string[];
-}
-
-/**
- * Runs `payload` through the parse the pack registers for `eventType` and
- * returns each zod issue's code, path and (for unknown keys) keys, or null
- * when the payload parses.
- */
-function refusal(
-  eventType: CampaignEventType,
-  payload: unknown,
-): readonly IZodRefusal[] | null {
-  const parse = CAMPAIGN_BASELINE_SCHEMA_PACK.find(
-    (registration) => registration.eventType === eventType,
-  )?.schemas[0]?.parse;
-  if (!parse) throw new Error(`No registered parse for ${eventType}`);
-  try {
-    parse(payload);
-    return null;
-  } catch (error) {
-    if (!(error instanceof ZodError)) throw error;
-    return error.issues.map((issue) => ({
-      code: issue.code,
-      path: issue.path,
-      ...('keys' in issue ? { keys: issue.keys } : {}),
-    }));
-  }
-}
-
 /**
  * A deep copy of `eventType`'s valid fixture whose pinned roster unit has
  * `sourceVersion` set to `value`.
@@ -302,165 +240,10 @@ function withSourceVersion(
   return payload;
 }
 
-/**
- * The shared populated campaign with each force re-mapped to its own unit,
- * because both roster builders refuse a unit claimed by two forces.
- */
-function disjointCampaign(): ICampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = new Map(
-    Array.from(campaign.forces.values()).map((force, index) => [
-      force.id,
-      { ...force, unitIds: [`unit-${index}`] },
-    ]),
-  );
-  return { ...campaign, forces };
-}
-
-/** One canonical roster unit per force unit, each pinned at SOURCE_VERSION. */
-function pinnedRosterUnits(
-  campaign: ICampaign,
-): readonly IRosterUnitProjection[] {
-  return Array.from(campaign.forces.values())
-    .flatMap((force) => force.unitIds)
-    .map(
-      (unitId, index): IRosterUnitProjection => ({
-        unitId,
-        unitRef: 'atlas-as7-d',
-        unitSource: 'canonical',
-        sourceVersion: SOURCE_VERSION,
-        unitName: `Unit ${index}`,
-        chassisVariant: 'AS7-D',
-        readiness: 'Ready',
-      }),
-    );
-}
-
-/** The sourceVersion of each roster unit in a snapshot event's state. */
-function snapshotSourceVersions(
-  event: ICampaignEvent | undefined,
-): readonly (number | undefined)[] {
-  if (event?.type !== 'CampaignSnapshotPublished') {
-    throw new Error('Expected a CampaignSnapshotPublished event');
-  }
-  return Object.values(event.payload.state.rosterUnits).map(
-    (unit) => unit.sourceVersion,
-  );
-}
-
 describe('campaign baseline schema pack: roster units production writes', () => {
   const registry = new ReplaySchemaRegistry({
     events: CAMPAIGN_BASELINE_SCHEMA_PACK,
   });
-  let dir: string;
-
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'campaign-pack-roster-unit-'));
-    resetSQLiteService();
-  });
-
-  afterEach(async () => {
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  /**
-   * Opens a co-op host over the SQLite journal store, seeded with the co-op
-   * builder's state for a campaign whose roster units carry sourceVersion;
-   * `open` commits the host's baseline snapshot.
-   */
-  async function openCoopHost(): Promise<{
-    readonly campaign: ICampaign;
-    readonly host: CampaignMatchHost;
-    readonly store: JournalCampaignEventStore;
-  }> {
-    const campaign = disjointCampaign();
-    getSQLiteService({ path: path.join(dir, 'campaign.db') }).initialize();
-    const store = new JournalCampaignEventStore(
-      new SQLiteEventJournal<ICampaignJournalEnvelope>(
-        getSQLiteService().getDatabase(),
-        () => NOW,
-      ),
-    );
-    const host = new CampaignMatchHost({
-      campaignId: campaign.id,
-      hostPlayerId: 'host-roster-unit',
-      eventStore: store,
-      initialState: buildCampaignAuthoritativeState(
-        campaign,
-        pinnedRosterUnits(campaign),
-      ),
-    });
-    await host.open();
-    return { campaign, host, store };
-  }
-
-  it('parses the genesis snapshot the campaign source journals', async () => {
-    const campaign = disjointCampaign();
-    const journal = new InMemoryEventJournal<ICampaignJournalEnvelope>(
-      () => NOW,
-    );
-    const genesis = await appendCampaignGenesis(journal, () => undefined, {
-      envelope: buildSerializedCampaign(campaign, 'device-roster-unit', 1, {
-        campaignId: campaign.id,
-        units: pinnedRosterUnits(campaign),
-        pilots: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      }),
-      occurredAt: NOW,
-    });
-    expect(genesis.kind).toBe('genesis-appended');
-
-    const [snapshot] = await new JournalCampaignEventStore(journal).getEvents(
-      campaign.id,
-    );
-    expect(snapshotSourceVersions(snapshot)).toEqual([
-      SOURCE_VERSION,
-      SOURCE_VERSION,
-    ]);
-    expect(refusal('CampaignSnapshotPublished', snapshot?.payload)).toBeNull();
-  });
-
-  it('parses the baseline snapshot the co-op host commits on open', async () => {
-    const { campaign, store } = await openCoopHost();
-
-    const [snapshot] = await store.getEvents(campaign.id);
-    expect(snapshotSourceVersions(snapshot)).toEqual([
-      SOURCE_VERSION,
-      SOURCE_VERSION,
-    ]);
-    expect(refusal('CampaignSnapshotPublished', snapshot?.payload)).toBeNull();
-  });
-
-  it('parses the RosterUnitChanged events a combat outcome commits', async () => {
-    const { campaign, host } = await openCoopHost();
-
-    const outcome = await reconcileCoopBattle(host, {
-      campaignId: campaign.id,
-      matchId: 'match-roster-unit',
-      fundsDelta: 0,
-      fundsReason: 'No payout',
-      salvageValue: 0,
-      rosterChanges: [
-        { unitId: 'unit-0', designation: 'Unit 0', status: 'destroyed' },
-        { unitId: 'unit-1', designation: 'Unit 1', status: 'damaged' },
-      ],
-    });
-    expect(outcome.ok).toBe(true);
-    const changes = outcome.events.flatMap((event) =>
-      event.type === 'RosterUnitChanged' ? [event.payload] : [],
-    );
-    expect(changes.map((change) => change.unit.sourceVersion)).toEqual([
-      SOURCE_VERSION,
-      SOURCE_VERSION,
-    ]);
-    expect(
-      changes.map((change) => refusal('RosterUnitChanged', change)),
-    ).toEqual([null, null]);
-  });
-
   it('still refuses an unknown extra field on a roster unit', () => {
     const payload = clone(VALID_CAMPAIGN_EVENT_PAYLOADS['RosterUnitChanged']);
     (payload['unit'] as MutablePayload)['tonnage'] = 100;

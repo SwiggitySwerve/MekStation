@@ -15,7 +15,7 @@ import {
 } from '../ci/committed-catalog-sources';
 import { sha256 } from '../ci/parity-scoreboard-io.cjs';
 import folders from '../unit-conversion/strict-families.json';
-import { sourceHash } from '../vehicle-aero-bv-delta';
+import { sourceHash } from '../unit-parity/vehicle-aero-bv-delta';
 
 const text =
   '<UnitType>FixedWingSupport</UnitType>\r\n<Name>Plane</Name>\r\n<Model>A</Model>\r\n';

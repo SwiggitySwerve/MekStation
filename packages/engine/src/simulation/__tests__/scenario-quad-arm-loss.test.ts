@@ -34,7 +34,7 @@
 import type { CombatLocation } from '@/types/gameplay';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { applyDamageWithTransfer } from '@/utils/gameplay/damage/location';
 
 import { hydrateArmorFromFullUnit } from '../runner/UnitHydration';
@@ -47,8 +47,7 @@ jest.setTimeout(30_000);
 
 describe('Scenario: Quad arm-loss / leg-destruction (P6b — task 6.12)', () => {
   it('Goliath GOL-1H quad armor maps catalog FLL/FRL/RLL/RRL → runner left_arm / right_arm / left_leg / right_leg', async () => {
-    const service = getNodeCanonicalUnitService();
-    const goliath = await service.getById('goliath-gol-1h');
+    const goliath = catalogUnitById('goliath-gol-1h');
     expect(goliath).not.toBeNull();
     if (!goliath) return;
 

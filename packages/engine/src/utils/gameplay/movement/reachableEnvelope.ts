@@ -20,6 +20,7 @@ import {
   movementCostContextForCapability,
 } from './calculations';
 import { pendingConversionMovementCost } from './conversionAccounting';
+import { pilotMovementFacts } from './costContext';
 import { GroundSearchCache } from './groundSearchCache';
 import { movementModeForRange } from './mode';
 import { compareRangeHexes } from './rangeHexProjection';
@@ -100,7 +101,7 @@ function reachableCandidateRange(input: {
     {
       environmentalConditions: input.ruleOptions.environmentalConditions,
       optionalRules: input.ruleOptions.optionalRules,
-      pilotAbilities: input.unit.abilities,
+      ...pilotMovementFacts(input.unit),
     },
   );
   const { standingCost } = resolveStandingPostureAccounting({

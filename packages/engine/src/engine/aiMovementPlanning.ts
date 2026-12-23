@@ -24,6 +24,7 @@ import {
 } from '@/utils/gameplay/movement/commitValidationContext';
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { movementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
+import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import {
   buildMovementEventPath,
   maxMovementCostForCapability,
@@ -168,7 +169,7 @@ function proposalCostContext(
     moveEvent.payload.movementType,
     effectiveCapability,
     {
-      pilotAbilities: unit.abilities,
+      ...pilotMovementFacts(unit),
       environmentalConditions: session.config.environmentalConditions,
       optionalRules: session.config.optionalRules,
       lateralShiftUnit: lateralShiftUnitContextForUnit(

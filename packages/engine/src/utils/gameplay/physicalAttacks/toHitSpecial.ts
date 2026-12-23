@@ -30,7 +30,7 @@ import {
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
   appendMeleeArmActuatorModifiers,
-  appendMeleeSpecialist,
+  appendPilotAdvantageModifiers,
   appendZweihanderOffArmActuatorModifiers,
   attackerHasActiveTsm,
   attackerIsMekForGrapple,
@@ -94,7 +94,7 @@ export function calculateBrushOffToHit(
     };
   }
 
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -151,7 +151,7 @@ export function calculateGrappleToHit(
   );
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -221,7 +221,7 @@ export function calculateBreakGrappleToHit(
   );
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -287,7 +287,7 @@ export function calculateMeleeWeaponToHit(
   ];
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
   appendMeleeArmActuatorModifiers(modifiers, input);

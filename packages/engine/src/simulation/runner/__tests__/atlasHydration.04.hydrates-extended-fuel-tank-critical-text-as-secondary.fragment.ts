@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -76,9 +76,8 @@ it('hydrates Extended Fuel Tank critical text as secondary-effect-gated explosiv
 });
 
 it('hydrates pinned Extended Fuel Tank slots with their multiplicity and explosive metadata', async () => {
-  const service = getNodeCanonicalUnitService();
-  const carbine = await service.getById('carbine-con-8h-haulermech');
-  const vampyr = await service.getById('vampyr-sc-v-1-salvagemech');
+  const carbine = catalogUnitById('carbine-con-8h-haulermech');
+  const vampyr = catalogUnitById('vampyr-sc-v-1-salvagemech');
   expect(carbine).not.toBeNull();
   expect(vampyr).not.toBeNull();
   if (!carbine || !vampyr) return;
@@ -107,8 +106,7 @@ it('hydrates pinned Extended Fuel Tank slots with their multiplicity and explosi
 });
 
 it('hydrates official Blue Shield Particle Field Damper critical text as represented explosive equipment', async () => {
-  const service = getNodeCanonicalUnitService();
-  const spatha = await service.getById('spatha-sp2-x-warlord');
+  const spatha = catalogUnitById('spatha-sp2-x-warlord');
   expect(spatha).not.toBeNull();
   if (!spatha) return;
 

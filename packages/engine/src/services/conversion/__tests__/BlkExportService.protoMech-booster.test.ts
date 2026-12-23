@@ -1,117 +1,14 @@
-import type { ProtoMechState } from '@/unit-editor/protoMechState';
-
-import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+
 import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/unit-editor/protoMechState';
-import { computeRunMP } from '@/utils/construction/protomech';
-
-import { BlkExportService } from '../BlkExportService';
-import { BlkParserService } from '../BlkParserService';
-
-const exporter = new BlkExportService();
-const parser = new BlkParserService();
-const handler = new ProtoMechUnitHandler();
-
-function mount(
-  name: string,
-  location = 'Torso',
-  id = name,
-): ProtoMechState['equipment'][number] {
-  // Exercise malformed or legacy persisted locations at the public boundary.
-  return {
-    id,
-    equipmentId: name,
-    name,
-    location: location as ProtoMechLocation,
-  };
-}
-
-function state(overrides: Partial<ProtoMechState> = {}): ProtoMechState {
-  return {
-    ...createDefaultProtoMechState({ id: 'booster-export-test', tonnage: 5 }),
-    ...overrides,
-  };
-}
-
-function assertRejected(unit: ProtoMechState, message: RegExp) {
-  const before = JSON.stringify(unit);
-  const bv = computeProtoMechBVFromState(unit);
-  const result = exporter.export(unit);
-  expect(result.success).toBe(false);
-  expect(result.content).toBeUndefined();
-  expect(result.errors.join(' ')).toMatch(message);
-  expect(JSON.stringify(unit)).toBe(before);
-  expect(computeProtoMechBVFromState(unit)).toEqual(bv);
-}
-
-function assertReloads(unit: ProtoMechState) {
-  const before = JSON.stringify(unit);
-  const exported = exporter.export(unit);
-  expect(exported.success).toBe(true);
-  if (!exported.content) throw new Error(exported.errors.join('; '));
-  const parsed = parser.parse(exported.content);
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
-  expect(loaded.data.unit.hasMyomerBooster).toBe(unit.hasMyomerBooster);
-  expect(loaded.data.unit.cruiseMP).toBe(unit.cruiseMP);
-  expect(
-    computeRunMP(loaded.data.unit.cruiseMP, loaded.data.unit.hasMyomerBooster),
-  ).toBe(computeRunMP(unit.cruiseMP, unit.hasMyomerBooster));
-  expect(JSON.stringify(unit)).toBe(before);
-  return exported.content;
-}
+  mount,
+  state,
+  assertRejected,
+  assertReloads,
+} from './BlkExportService.protoMech-booster.test-helpers';
 
 describe('ProtoMek booster export integrity', () => {
   beforeEach(() => localStorage.clear());
-
-  it('retains and removes the edited magnetic clamps across native export and reload', () => {
-    const store = createProtoMechStore(state());
-    for (const enabled of [true, false]) {
-      store.getState().setMagneticClamps(enabled);
-      const parsed = parser.parse(assertReloads(store.getState()));
-      if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-      const loaded = handler.parse(parsed.data.document);
-      if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
-      expect(loaded.data.unit.hasMagneticClamps).toBe(enabled);
-    }
-  });
-
-  it('synchronizes the booster and still rejects mismatched legacy flags', () => {
-    const store = createProtoMechStore(state());
-    store.getState().setWalkMP(5);
-    store.getState().setMyomerBooster(true);
-    expect(store.getState().flankMP).toBe(10);
-    assertReloads(store.getState());
-    assertRejected(
-      { ...store.getState(), equipment: [] },
-      /booster.*equipment/i,
-    );
-    const mounted = store.getState().equipment;
-    store.getState().setMyomerBooster(false);
-    expect(store.getState().flankMP).toBe(8);
-    assertReloads(store.getState());
-    assertRejected(
-      { ...store.getState(), equipment: mounted },
-      /booster.*equipment/i,
-    );
-  });
-
-  it('removes a pre-existing booster when the store disables it', () => {
-    const store = createProtoMechStore(
-      state({ hasMyomerBooster: true, equipment: [mount('CLMyomerBooster')] }),
-    );
-    store.getState().setWalkMP(5);
-    assertReloads(store.getState());
-    store.getState().setMyomerBooster(false);
-    expect(store.getState().flankMP).toBe(8);
-    expect(store.getState().equipment).toEqual([]);
-    assertReloads(store.getState());
-  });
 
   it.each([
     'CLMyomerBooster',

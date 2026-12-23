@@ -285,6 +285,7 @@ export function buildDamageStateFromUnit(
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
     pilotAbilities: unit.abilities,
+    neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
     unitId: unit.id,
     destroyed: unit.destroyed,

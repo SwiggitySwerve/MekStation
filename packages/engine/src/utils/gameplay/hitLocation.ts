@@ -3,6 +3,8 @@
  * Implements BattleTech hit location tables and damage location determination.
  */
 
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
 import { FiringArc } from '@/types/gameplay';
 import {
   CombatLocation,
@@ -296,6 +298,40 @@ function applyHitLocationEdgeReroll(
     edgePointsRemaining: edgeResolution.edgePointsRemaining,
     supersededRoll: result.roll,
     supersededLocation: result.location,
+  };
+}
+
+/**
+ * A melee hit on the head is rolled again once with `edge_when_headhit`
+ * (Mek.java:2768-2776). Melee makes no through-armor critical here, so a roll
+ * of 2 spends nothing.
+ */
+export function rerollHeadHitWithEdge(
+  location: CombatLocation,
+  reroll: () => CombatLocation,
+  edge: Omit<IHitLocationEdgeOptions, 'reroll'>,
+): {
+  readonly location: CombatLocation;
+  readonly edge?: IHitLocationEdgeSpend;
+} {
+  const points = edge.edgePointsRemaining ?? 0;
+  const resolution = resolveEdgeBattleMechTrigger({
+    trigger: 'edge_when_headhit',
+    edgeState: points > 0 ? createEdgeState(points) : undefined,
+    pilotAbilities: edge.pilotAbilities ?? [],
+    shouldTrigger: location === 'head',
+    turn: edge.turn ?? 0,
+    unitId: edge.unitId ?? 'unknown-unit',
+    description: 'BattleMech head-hit location reroll',
+  });
+  if (!resolution.used) return { location };
+  return {
+    location: reroll(),
+    edge: {
+      edgeTrigger: resolution.trigger,
+      edgePointsRemaining: resolution.edgePointsRemaining,
+      edgeSupersededLocation: location,
+    },
   };
 }
 

@@ -2,20 +2,10 @@
  * Producer 3 on isolated simulation runs: the runner records the full
  * opening it actually plays, and the snapshot reader restores that opening.
  */
-import * as fs from 'fs';
-import { tmpdir } from 'os';
-import * as path from 'path';
 
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type {
-  IGameCreatedPayload,
-  IGameEvent,
-  IGameState,
-} from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
 import { DENSE_FOREST } from '@/constants/scenario/mapPresets';
-import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
-import { GamePhase, GameSide } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
@@ -24,65 +14,15 @@ import { deriveState } from '@/utils/gameplay/gameState';
 
 import type { ISimulationConfig } from '../core/types';
 
-import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { BotPlayer } from '../ai/BotPlayer';
-import { InvariantRunner } from '../invariants/InvariantRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
-
-const fullUnit = atlas as unknown as IFullUnit;
-const FLAGS = ['tacops_grappling'];
-
-function config(seed: number): ISimulationConfig {
-  return {
-    seed,
-    turnLimit: 6,
-    unitCount: { player: 2, opponent: 2 },
-    mapRadius: 7,
-    optionalRules: FLAGS,
-  };
-}
-
-function hydration(): ReadonlyMap<string, IHydratedUnitData> {
-  const out = new Map<string, IHydratedUnitData>();
-  for (const side of [GameSide.Player, GameSide.Opponent]) {
-    for (let index = 1; index <= 2; index++) {
-      const runnerUnitId = `${side}-${index}`;
-      out.set(runnerUnitId, {
-        runnerUnitId,
-        side,
-        position: { q: 0, r: 0 },
-        fullUnit,
-        gunnery: 4,
-        piloting: 5,
-      });
-    }
-  }
-  return out;
-}
-
-function run(seed: number, input: ISimulationConfig = config(seed)) {
-  let endState: IGameState | undefined;
-  const invariants = new InvariantRunner();
-  invariants.register({
-    name: 'observe-recorded-opening-state',
-    description: 'Observe the runner state without changing the run',
-    severity: 'warning',
-    check: (state) => {
-      if (state.phase === GamePhase.End) endState = state;
-      return [];
-    },
-  });
-  const result = new SimulationRunner(
-    seed,
-    invariants,
-    undefined,
-    undefined,
-    undefined,
-    hydration(),
-  ).run(input);
-  return { result, endState };
-}
+import {
+  config,
+  run,
+  opening,
+  hydration,
+  FLAGS,
+} from './simulationDevelopmentOpening.test-helpers';
 
 // Timestamps are wall-clock and some phase events take random UUIDs.
 // Every other field, including runner-numbered ids, must match exactly.
@@ -95,8 +35,6 @@ const comparable = (events: readonly IGameEvent[]) =>
       timestamp: '',
     })),
   );
-const opening = (events: readonly IGameEvent[]) =>
-  events[0].payload as IGameCreatedPayload;
 const SEEDS = [3, 8] as const;
 
 describe('simulation runner recorded opening', () => {
@@ -296,82 +234,5 @@ describe('simulation runner recorded opening', () => {
     } finally {
       env.NODE_ENV = previous;
     }
-  });
-});
-
-describe('simulation snapshot recorded opening', () => {
-  let dir: string;
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(tmpdir(), 'mekstation-sim-dev-opening-'));
-  });
-  afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('restores the exact recorded opening, flags, seed and state from a producer-3 snapshot', () => {
-    const { result, endState } = run(8);
-    const manager = new SnapshotManager(dir);
-    const file = manager.saveFailedScenario(result, config(8));
-    const loaded = manager.loadSnapshot(file);
-    const gameId = result.events[0].gameId;
-    expect(loaded.id).toBe(gameId);
-    expect(loaded.config).toEqual(opening(result.events).config);
-    expect(loaded.currentState).toEqual(deriveState(gameId, result.events));
-    expect(loaded.currentState.rangedRules).toEqual(endState?.rangedRules);
-    expect(JSON.stringify(loaded.events)).toBe(JSON.stringify(result.events));
-    expect(loaded).toEqual(
-      hydrateGameSessionFromEvents(
-        gameId,
-        JSON.parse(JSON.stringify(result.events)),
-      ),
-    );
-  });
-
-  type Payload = Record<string, unknown> & {
-    config: Record<string, unknown>;
-  };
-  it.each([
-    ['the recorded seed', (payload: Payload) => delete payload.config.seed],
-    ['the rules block', (payload: Payload) => delete payload.config.houseRules],
-    [
-      'a flag change to a battle choice',
-      (payload: Payload) => {
-        payload.config.optionalRules = ['hull_down_cover=stack'];
-      },
-    ],
-    // The legacy reader would show this as an empty review snapshot.
-    [
-      'the rules block and the roster',
-      (payload: Payload) => {
-        delete payload.config.houseRules;
-        delete payload.units;
-      },
-    ],
-  ])(
-    'refuses a producer-3 snapshot missing or changing %s',
-    (_label, tamper) => {
-      const { result } = run(8);
-      const manager = new SnapshotManager(dir);
-      const file = manager.saveFailedScenario(result, config(8));
-      const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
-      tamper(saved.events[0].payload);
-      fs.writeFileSync(file, JSON.stringify(saved));
-      expect(() => manager.loadSnapshot(file)).toThrow();
-    },
-  );
-
-  it('refuses a producer-2 snapshot that claims recorded rules', () => {
-    const { result } = run(8);
-    const manager = new SnapshotManager(dir);
-    const file = manager.saveFailedScenario(result, config(8));
-    const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    saved.events[0].payload.replayFidelityVersion = 2;
-    saved.events[0].payload.config.houseRules = STANDALONE_HOUSE_RULES;
-    // Without a roster the legacy reader would return an empty review.
-    delete saved.events[0].payload.units;
-    fs.writeFileSync(file, JSON.stringify(saved));
-    expect(() => manager.loadSnapshot(file)).toThrow(
-      'houseRules, campaignCondition and turnSequence require a recorded battle opening',
-    );
   });
 });

@@ -11,19 +11,21 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   piloting({
     id: 'animal_mimic',
     displayName: 'Animal Mimicry',
-    description: 'Specialized movement and PSR in chosen terrain type.',
+    description:
+      'Four-legged Meks, or two-legged ones with the Animalistic quirk, spend 1 MP less to enter woods; four-legged Meks get -1 on piloting rolls.',
     pipelines: ['psr', 'movement'],
-    requiresDesignation: true,
-    designationType: 'terrain',
   }),
   piloting({
     id: 'cross_country',
+    missingSystem: 'vehicle_terrain',
     displayName: 'Cross-Country',
-    description: 'Reduces movement penalties across rough terrain.',
+    description:
+      'Combat vehicles may enter terrain normally barred to them, usually at double cost.',
     pipelines: ['movement'],
   }),
   piloting({
     id: 'dodge_maneuver',
+    missingSystem: 'dodge_order',
     displayName: 'Dodge',
     description:
       'Forfeit attack to impose +2 to-hit on physical attacks against this unit.',
@@ -33,6 +35,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'hvy_lifter',
+    missingSystem: 'lifting',
     displayName: 'Heavy Lifter',
     description: '+50% cargo/lift capacity for physical attacks and carries.',
     pipelines: ['special'],
@@ -99,7 +102,8 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   piloting({
     id: 'tm_forest_ranger',
     displayName: 'Terrain Master: Forest Ranger',
-    description: 'Woods/jungle movement + gunnery bonuses.',
+    description:
+      'Spend 1 MP less to enter woods; shots at the unit get +1 while it walks in them.',
     pipelines: ['movement', 'to-hit', 'psr'],
   }),
   piloting({
@@ -111,11 +115,13 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   piloting({
     id: 'tm_mountaineer',
     displayName: 'Terrain Master: Mountaineer',
-    description: 'Rubble/rough/elevation movement bonuses.',
+    description:
+      'Spend 1 MP less to enter rough or rubble and to change levels; -1 on rolls when entering rubble.',
     pipelines: ['movement', 'psr'],
   }),
   piloting({
     id: 'tm_nightwalker',
+    missingSystem: 'weather_light',
     displayName: 'Terrain Master: Nightwalker',
     description: 'Ignore darkness movement and gunnery penalties.',
     pipelines: ['movement', 'to-hit'],
@@ -123,7 +129,8 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   piloting({
     id: 'tm_swamp_beast',
     displayName: 'Terrain Master: Swamp Beast',
-    description: 'Mud/swamp movement + gunnery bonuses.',
+    description:
+      'Mud costs no extra MP and swamp 1 less; shots at the unit get +1 while it runs there; -1 on rolls against bogging down.',
     pipelines: ['movement', 'to-hit'],
   }),
   piloting({
@@ -135,6 +142,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'atow_g_tolerance',
+    missingSystem: 'aircraft_maneuvers',
     displayName: 'G-Tolerance',
     description: '+1 aerospace/VTOL control rolls under high-G maneuvers.',
     source: 'ATOW',

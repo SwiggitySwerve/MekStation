@@ -18,6 +18,7 @@ import {
   movementCostContextForStep,
   type IMovementCostContext,
 } from './costContext';
+import { pilotMovementFacts } from './costContext';
 import {
   decomposeMovementSteps,
   resolveDecompositionMpUsedForLateralShift,
@@ -282,7 +283,7 @@ function buildDecompositionMovementContext(
   const stepDefaults = {
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
-    pilotAbilities: mover.abilities,
+    ...pilotMovementFacts(mover),
     lateralShiftUnit,
   };
   const baseContext: IMovementCostContext = effectiveCapability
@@ -301,6 +302,9 @@ function buildDecompositionMovementContext(
           : {}),
         ...(stepDefaults.pilotAbilities !== undefined
           ? { pilotAbilities: stepDefaults.pilotAbilities }
+          : {}),
+        ...(stepDefaults.animalMimicGait !== undefined
+          ? { animalMimicGait: stepDefaults.animalMimicGait }
           : {}),
         ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
       };

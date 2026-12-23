@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { UnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -20,7 +20,7 @@ describe('vehicle linked PPC capacitor BV', () => {
     ['kamisori-light-tank-a', 599],
     ['zephyr-hovertank-omnidrone-prime', 694],
   ])('%s matches pinned Java', (id, expected) => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(`vehicles:${id}`);
+    const unit = catalogUnitById(`vehicles:${id}`);
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(expected);
   });
@@ -59,9 +59,7 @@ describe('vehicle linked PPC capacitor BV', () => {
 
 it('uses domain metadata year for the native Clan PPC capacitor gate', () => {
   const source = UnitContract.parse(
-    getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:schrek-ii-x-ppc-carrier',
-    ),
+    catalogUnitById('vehicles:schrek-ii-x-ppc-carrier'),
   );
   if (source.unitType !== UnitType.VEHICLE)
     throw new Error('Expected a vehicle source fixture');

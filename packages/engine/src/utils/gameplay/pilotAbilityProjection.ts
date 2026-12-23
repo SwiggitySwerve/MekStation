@@ -1,9 +1,9 @@
 /**
  * Pure assigned-pilot SPA projection for new encounter and skirmish launches.
  *
- * Reuses the canonical SPA registry (`@/lib/spa`), legacy pilot SPA table
+ * Reuses the canonical SPA registry (`@/lib/spa`), the removed-ability ids
  * (`@/types/pilot/SpecialAbilities`), and typed designation bridge
- * (`populateAttackerDesignations`) without dragging in services, API clients,
+ * (`collectAttackerDesignations`) without dragging in services, API clients,
  * Zustand stores, or SQLite.
  *
  * Preserves recognized stored SPA ids rather than collapsing legacy aliases
@@ -16,14 +16,11 @@
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
-import {
-  MovementType,
-  RangeBracket,
-  type IAttackerState,
-  type IGameUnit,
-} from '@/types/gameplay';
-import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
-import { populateAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
+import { RangeBracket, type IGameUnit } from '@/types/gameplay';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
+import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
 export type PilotAbilityProjection = Pick<
   IGameUnit,
@@ -33,18 +30,14 @@ export type PilotAbilityProjection = Pick<
   | 'designatedTargetId'
   | 'designatedRangeBracket'
   | 'designatedEnvironment'
+  | 'designatedClusterWeaponType'
+  | 'designatedUnitType'
+  | 'edgePointsRemaining'
 >;
 
 const VALID_RANGE_BRACKETS: ReadonlySet<string> = new Set(
   Object.values(RangeBracket),
 );
-
-const EMPTY_ATTACKER_BASE: IAttackerState = {
-  gunnery: 4,
-  movementType: MovementType.Stationary,
-  heat: 0,
-  damageModifiers: [],
-};
 
 function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0
@@ -58,9 +51,37 @@ function validRangeBracket(value: unknown): RangeBracket | undefined {
     : undefined;
 }
 
+/** The choices made for a pilot's abilities, without blank or unknown values. */
+function checkedChoices(
+  from: Omit<
+    PilotAbilityProjection,
+    'abilities' | 'designatedRangeBracket' | 'edgePointsRemaining'
+  > & {
+    readonly designatedRangeBracket?: string;
+  },
+): Omit<PilotAbilityProjection, 'abilities' | 'edgePointsRemaining'> {
+  const choices = {
+    designatedWeaponType: nonEmptyString(from.designatedWeaponType),
+    designatedWeaponCategory: nonEmptyString(from.designatedWeaponCategory),
+    designatedTargetId: nonEmptyString(from.designatedTargetId),
+    designatedRangeBracket: validRangeBracket(from.designatedRangeBracket),
+    designatedEnvironment: nonEmptyString(from.designatedEnvironment),
+    designatedClusterWeaponType: nonEmptyString(
+      from.designatedClusterWeaponType,
+    ),
+    designatedUnitType: SPA_UNIT_TYPES.find(
+      (type) => type === from.designatedUnitType,
+    ),
+  };
+  return Object.fromEntries(
+    Object.entries(choices).filter(([, value]) => value !== undefined),
+  );
+}
+
 /**
  * True when `rawId` is a recognized SPA id in either the canonical SPA catalog
- * (including registered compatibility aliases) or the pilot-system SPA table.
+ * (including registered compatibility aliases) or a removed ability a saved
+ * pilot may still own.
  * Rejects blank strings, unknown ids, and `Object.prototype` keys.
  */
 export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
@@ -70,7 +91,7 @@ export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
   if (Object.hasOwn(CANONICAL_SPA_CATALOG, rawId)) {
     return true;
   }
-  if (Object.hasOwn(SPECIAL_ABILITIES, rawId)) {
+  if (Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
     return true;
   }
   return (
@@ -100,6 +121,14 @@ export function projectTrustedPilotAbilityIds(
     out.push(rawId);
   }
   return out.length > 0 ? out : undefined;
+}
+
+/** The Edge points these abilities give for the battle being set up. */
+function newBattleEdge(
+  abilities: readonly string[],
+): Pick<PilotAbilityProjection, 'edgePointsRemaining'> {
+  const points = deriveEdgePointCountFromPilotAbilities(abilities);
+  return points === undefined ? {} : { edgePointsRemaining: points };
 }
 
 /**
@@ -133,29 +162,10 @@ export function projectAssignedPilotAbilities(
     return {};
   }
 
-  const populated = populateAttackerDesignations(
-    { abilities: trustedRefs },
-    EMPTY_ATTACKER_BASE,
-  );
-  const designatedWeaponType = nonEmptyString(populated.designatedWeaponType);
-  const designatedWeaponCategory = nonEmptyString(
-    populated.designatedWeaponCategory,
-  );
-  const designatedTargetId = nonEmptyString(populated.designatedTargetId);
-  const designatedRangeBracket = validRangeBracket(
-    populated.designatedRangeBracket,
-  );
-  const designatedEnvironment = nonEmptyString(populated.designatedEnvironment);
-
   return {
     abilities,
-    ...(designatedWeaponType !== undefined ? { designatedWeaponType } : {}),
-    ...(designatedWeaponCategory !== undefined
-      ? { designatedWeaponCategory }
-      : {}),
-    ...(designatedTargetId !== undefined ? { designatedTargetId } : {}),
-    ...(designatedRangeBracket !== undefined ? { designatedRangeBracket } : {}),
-    ...(designatedEnvironment !== undefined ? { designatedEnvironment } : {}),
+    ...newBattleEdge(abilities),
+    ...checkedChoices(collectAttackerDesignations(trustedRefs)),
   };
 }
 
@@ -173,24 +183,5 @@ export function projectSkirmishPilotAbilities(
   if (!abilities) {
     return {};
   }
-  const designatedWeaponType = nonEmptyString(pilot.designatedWeaponType);
-  const designatedWeaponCategory = nonEmptyString(
-    pilot.designatedWeaponCategory,
-  );
-  const designatedTargetId = nonEmptyString(pilot.designatedTargetId);
-  const designatedRangeBracket = validRangeBracket(
-    pilot.designatedRangeBracket,
-  );
-  const designatedEnvironment = nonEmptyString(pilot.designatedEnvironment);
-
-  return {
-    abilities,
-    ...(designatedWeaponType !== undefined ? { designatedWeaponType } : {}),
-    ...(designatedWeaponCategory !== undefined
-      ? { designatedWeaponCategory }
-      : {}),
-    ...(designatedTargetId !== undefined ? { designatedTargetId } : {}),
-    ...(designatedRangeBracket !== undefined ? { designatedRangeBracket } : {}),
-    ...(designatedEnvironment !== undefined ? { designatedEnvironment } : {}),
-  };
+  return { abilities, ...newBattleEdge(abilities), ...checkedChoices(pilot) };
 }

@@ -23,7 +23,7 @@ import {
 import {
   lowProfileClusterModifier,
   missileClusterModifier,
-  sandblasterClusterModifier,
+  pilotClusterModifier,
   type IMissileClusterModifierContext,
 } from './weaponAttackClusterModifiers';
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
@@ -81,7 +81,7 @@ export function resolveClusterModeHit(options: {
 
   const clusterRoll = d6Roller() + d6Roller();
   const clusterModifier =
-    sandblasterClusterModifier(baseWeapon, clusterContext) +
+    pilotClusterModifier(baseWeapon, clusterContext) +
     lowProfileClusterModifier(clusterContext);
   const projectileCount = lookupClusterHits(
     clusterRoll + clusterModifier,
@@ -116,7 +116,7 @@ export function rateOfFireHits(options: {
   return lookupClusterHits(
     d6Roller() +
       d6Roller() +
-      sandblasterClusterModifier(weapon, clusterContext) +
+      pilotClusterModifier(weapon, clusterContext) +
       lowProfileClusterModifier(clusterContext),
     shotsFired,
   );

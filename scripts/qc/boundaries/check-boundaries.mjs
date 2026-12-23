@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * The package boundary gate (step 4 of
- * docs/repository-split/2026-12-22-repository-split.md).
+ * The package boundary gate; packages/README.md describes the packages.
  *
  * packages.json maps folders and files to engine, play, server and web (the
  * longest matching path wins), says what each may import, and lists the
@@ -16,12 +15,17 @@
  * on an exception whose import is gone. Imports that leave src/ and packages/
  * (scripts/, public/, config/) are not checked.
  *
+ * Tests, fixtures and stories are checked only in the packages that
+ * "testsChecked" in packages.json lists, by the same table, and there a
+ * jest.mock or jest.requireActual of a path counts as an import of it. A test
+ * never gets an exception: move it to the highest package it imports.
+ *
  * Changing packages.json itself could hide a wrong-way import, so it is
  * compared with main's copy too: the package each path gets, what each package
- * may import, and the finished list. Every difference is printed, and the gate
- * fails unless "changes" in packages.json lists exactly those lines, so that a
- * reviewer reads them next to the edit. Replace the list with each new change;
- * once merged it matches nothing and is ignored.
+ * may import, the finished list and the testsChecked list. Every difference is
+ * printed, and the gate fails unless "changes" in packages.json lists exactly
+ * those lines, so that a reviewer reads them next to the edit. Replace the list
+ * with each new change; once merged it matches nothing and is ignored.
  *
  *   node scripts/qc/boundaries/check-boundaries.mjs [--write] [--root <repo>]
  *
@@ -60,6 +64,9 @@ const SUFFIXES = [
 export function isProductionFile(file) {
   return CODE.test(file) && !TEST.test(file);
 }
+
+/** Whether `file` is code that only tests and stories use. */
+const isTestFile = (file) => CODE.test(file) && TEST.test(file);
 
 /** The package of the longest mapped path that is `file` or a folder of it. */
 export function packageOf(paths, file) {
@@ -159,6 +166,7 @@ function mapChanges(main, here, files) {
       list(here.mayImport[name]),
     );
   compare('finished', list(main.finished), list(here.finished));
+  compare('testsChecked', list(main.testsChecked), list(here.testsChecked));
   for (const key of keys('paths'))
     compare(
       `paths ${key}`,
@@ -217,7 +225,7 @@ function mayImportText(map, name) {
 
 /** Runs every check on `root`; with `write`, first rewrites the exception list. */
 export async function checkBoundaries(root, { write = false } = {}) {
-  // Loaded here so that survey.mjs can import the two helpers above without
+  // Loaded here so that the helpers above can be imported without
   // this repository's TypeScript.
   const { collectAstSignals } = await import('../agent-invariant-helpers.mjs');
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -231,7 +239,12 @@ export async function checkBoundaries(root, { write = false } = {}) {
   const errors = [];
   const warnings = [];
 
-  for (const name of new Set([...Object.values(map.paths), ...map.finished]))
+  const testsChecked = map.testsChecked ?? [];
+  for (const name of new Set([
+    ...Object.values(map.paths),
+    ...map.finished,
+    ...testsChecked,
+  ]))
     if (!Object.hasOwn(map.mayImport, name))
       errors.push(`${MAP}: "${name}" is not a package in "mayImport".`);
 
@@ -253,10 +266,15 @@ export async function checkBoundaries(root, { write = false } = {}) {
 
   const violations = [];
   let checked = 0;
+  let tests = 0;
   for (const file of files) {
-    if (!isProductionFile(file) || !ROOT_PREFIX.test(file)) continue;
-    checked += 1;
+    if (!ROOT_PREFIX.test(file)) continue;
     const from = packageOf(map.paths, file);
+    const isTest = isTestFile(file);
+    if (isTest ? !testsChecked.includes(from) : !isProductionFile(file))
+      continue;
+    if (isTest) tests += 1;
+    else checked += 1;
     if (!from)
       errors.push(
         `${file}:1: no package. Move it into engine, play, server or web, or map its folder in ${MAP}.`,
@@ -266,6 +284,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
       ...signals.imports,
       ...signals.dynamicImports,
       ...signals.typeImports,
+      ...signals.jestPaths,
     ]) {
       const target = resolveImport(file, specifier, isFile, aliasRoots);
       if (!target) continue;
@@ -274,7 +293,13 @@ export async function checkBoundaries(root, { write = false } = {}) {
         errors.push(
           `${file}:${line}: ${from ?? 'no package'} imports ${target}, which has no package. Move it into a package, or map its folder in ${MAP}.`,
         );
-      else if (from && from !== to && !map.mayImport[from]?.includes(to))
+      else if (!from || from === to || map.mayImport[from]?.includes(to))
+        continue;
+      else if (isTest)
+        errors.push(
+          `${file}:${line}: ${from} -> ${to} import of ${target} in a test. ${mayImportText(map, from)}. Move the test to ${to}, or use what ${from} has; a test gets no exception.`,
+        );
+      else
         violations.push({
           file,
           line,
@@ -354,6 +379,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
     warnings,
     changes,
     files: checked,
+    tests,
     sites: violations.length,
     listed: listed.size,
   };
@@ -373,7 +399,8 @@ async function main(argv) {
   for (const warning of result.warnings) console.warn(`warning: ${warning}`);
   for (const error of result.errors) console.error(error);
   const summary =
-    `${result.files} production files, ${result.sites} wrong-way imports, ` +
+    `${result.files} production files, ${result.tests} test files, ` +
+    `${result.sites} wrong-way imports, ` +
     `${result.listed} exceptions listed`;
   if (result.errors.length > 0) {
     console.error(

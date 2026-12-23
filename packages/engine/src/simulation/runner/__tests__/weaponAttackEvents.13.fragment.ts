@@ -46,7 +46,7 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
     attackerWeapons: [weapon],
     attackerStateOverride: {
       abilities: ['sandblaster'],
-      designatedWeaponType: 'Rotary AC/2',
+      designatedClusterWeaponType: 'Rotary AC/2',
       gunnery: 0,
       ammoState: { [ammoBin.binId]: ammoBin },
     },
@@ -108,7 +108,7 @@ it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapi
     attackerWeapons: [weapon],
     attackerStateOverride: {
       abilities: ['sandblaster'],
-      designatedWeaponType: 'AC/20',
+      designatedClusterWeaponType: 'AC/20',
       gunnery: 0,
       ammoState: { [ammoBin.binId]: ammoBin },
     },

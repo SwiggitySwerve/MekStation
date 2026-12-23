@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { expandUnitTypeRequirements } from '../expand-unit-type-requirements.mjs';
+import { expandUnitTypeRequirements } from '../schema/expand-unit-type-requirements.mjs';
 
 function schema(maximum = 10) {
   return {

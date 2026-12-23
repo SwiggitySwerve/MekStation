@@ -120,9 +120,9 @@ describe('Range Master SPA — zeroes one bracket (spot-check)', () => {
   it('returns null when bracket does not match designation', () => {
     const mod = calculateRangeMasterModifier(
       ['range_master'],
-      RangeBracket.Short,
+      RangeBracket.Medium,
       RangeBracket.Long,
-      4,
+      2,
     );
     expect(mod).toBeNull();
   });

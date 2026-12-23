@@ -27,7 +27,7 @@
  * behavior, not a determinism violation.
  */
 
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   GameEventType,
   GameSide,
@@ -50,8 +50,7 @@ jest.setTimeout(60_000);
 async function buildAtlasMirrorHydration(): Promise<
   ReadonlyMap<string, IHydratedUnitData>
 > {
-  const service = getNodeCanonicalUnitService();
-  const atlas = await service.getById('atlas-as7-d');
+  const atlas = catalogUnitById('atlas-as7-d');
   if (!atlas) throw new Error('Atlas catalog miss');
 
   const map = new Map<string, IHydratedUnitData>();

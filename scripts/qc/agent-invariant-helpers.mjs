@@ -181,6 +181,19 @@ function lineOfNode(sourceFile, node) {
   );
 }
 
+/** The Jest calls whose first argument names a module. */
+const JEST_PATH_CALLS = new Set([
+  'mock',
+  'doMock',
+  'unmock',
+  'dontMock',
+  'setMock',
+  'requireActual',
+  'requireMock',
+  'createMockFromModule',
+  'unstable_mockModule',
+]);
+
 function recordCallNode(node, line, out) {
   const expr = node.expression;
   if (expr.kind === ts.SyntaxKind.ImportKeyword) {
@@ -200,6 +213,17 @@ function recordCallNode(node, line, out) {
         line,
       });
     }
+    return;
+  }
+  if (
+    ts.isPropertyAccessExpression(expr) &&
+    ts.isIdentifier(expr.expression) &&
+    expr.expression.text === 'jest' &&
+    JEST_PATH_CALLS.has(expr.name.text)
+  ) {
+    const arg = node.arguments[0];
+    if (arg && ts.isStringLiteralLike(arg))
+      out.jestPaths.push({ specifier: arg.text, line });
     return;
   }
   if (
@@ -235,6 +259,7 @@ export function collectAstSignals(relPath, content) {
     imports: [],
     dynamicImports: [],
     typeImports: [],
+    jestPaths: [],
     mathRandomLines: [],
     classNames: [],
     identifierCalls: [],

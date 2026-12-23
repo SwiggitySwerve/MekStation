@@ -15,6 +15,7 @@ import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
+import { hasGunneryAptitude } from '../naturalAptitude';
 import {
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
@@ -452,14 +453,17 @@ function collectSourceBackedModifiers({
 
 export function calculateToHit(...args: CalculateToHitArgs): IToHitCalculation {
   const input = normalizeCalculateToHitInput(args);
-  return aggregateModifiers([
-    ...collectBaseAndRangeModifiers(input),
-    ...collectMovementModifiers(input),
-    ...collectHeatAndTargetDefenseModifiers(input),
-    ...collectAttackerConditionModifiers(input),
-    ...collectAttackContextModifiers(input),
-    ...collectSourceBackedModifiers(input),
-  ]);
+  return aggregateModifiers(
+    [
+      ...collectBaseAndRangeModifiers(input),
+      ...collectMovementModifiers(input),
+      ...collectHeatAndTargetDefenseModifiers(input),
+      ...collectAttackerConditionModifiers(input),
+      ...collectAttackContextModifiers(input),
+      ...collectSourceBackedModifiers(input),
+    ],
+    hasGunneryAptitude(input.attacker.abilities),
+  );
 }
 
 export function calculateToHitFromContext(

@@ -7,91 +7,36 @@
  *   (ResolveScenarioTracker.java:568-608);
  * - a pilot is dead at 6 hits (ResolveScenarioTracker.java:2615-2645,
  *   Crew.java:1201-1215, 1252-1258); unconsciousness is not a status.
+ *
+ * Which exited units become salvage is tested in play, in
+ * `salvageEngine.combatOutcomeExits.test.ts`.
  */
 
 import { describe, expect, it } from '@jest/globals';
 
-import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
-import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import {
   PilotFinalStatus,
-  UnitFinalStatus,
   type ICombatOutcome,
   type IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-import {
-  GameSide,
-  type IGameConfig,
-  type IGameEvent,
-  type IGameSession,
-  type IGameUnit,
-  type IUnitDestroyedPayload,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { type IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import {
   createPilotHitEvent,
   createUnitDestroyedEvent,
-  createUnitEjectedEvent,
   createUnitRetreatedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
-import { appendEvent, endGame } from '@/utils/gameplay/gameSessionCore';
 
-import { deriveCombatOutcome } from '../combatOutcome';
 import { readDeltaExitReason } from '../deltaExitReason';
-
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
-
-const PLAYER = 'player-1';
-const ENEMY = 'enemy-1';
-const STAYER = 'enemy-2';
-
-const units: IGameUnit[] = [
-  {
-    id: PLAYER,
-    name: 'Hunchback',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'p1',
-    gunnery: 4,
-    piloting: 5,
-  },
-  {
-    id: ENEMY,
-    name: 'Marauder',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'p2',
-    gunnery: 4,
-    piloting: 5,
-  },
-  {
-    id: STAYER,
-    name: 'Wasp',
-    side: GameSide.Opponent,
-    unitRef: 'wsp-1a',
-    pilotRef: 'p3',
-    gunnery: 4,
-    piloting: 5,
-  },
-];
-
-type Step = (session: IGameSession) => IGameEvent;
-const at = (s: IGameSession) =>
-  [s.id, s.events.length, s.currentState.turn, s.currentState.phase] as const;
-
-const eject =
-  (unitId: string): Step =>
-  (s) =>
-    createUnitEjectedEvent(...at(s), unitId, 'player_declared');
-const retreat =
-  (unitId: string): Step =>
-  (s) =>
-    createUnitRetreatedEvent(...at(s), unitId, 'north');
+import {
+  ENEMY,
+  STAYER,
+  eject,
+  retreat,
+  outcomeAfter,
+  Step,
+  PLAYER,
+  at,
+} from './combatOutcomeExits.test-helpers';
 const destroy =
   (
     unitId: string,
@@ -115,13 +60,6 @@ const pilotHit =
       true,
       consciousnessCheckPassed,
     );
-
-function outcomeAfter(...steps: Step[]): ICombatOutcome {
-  let session = startGame(createGameSession(config, units), GameSide.Player);
-  for (const step of steps) session = appendEvent(session, step(session));
-  session = endGame(session, GameSide.Player, 'destruction');
-  return deriveCombatOutcome(session, { capturedAt: '3025-01-01T00:00:00Z' });
-}
 
 function deltaOf(outcome: ICombatOutcome, unitId: string): IUnitCombatDelta {
   const delta = outcome.unitDeltas.find((d) => d.unitId === unitId);
@@ -235,60 +173,5 @@ describe('readDeltaExitReason: field, then report.log, then null', () => {
     expect(readDeltaExitReason(legacy, deltaOf(legacy, STAYER))).toBeNull();
     const noLog = { ...legacy, report: { ...legacy.report, log: [] } };
     expect(readDeltaExitReason(noLog, deltaOf(noLog, STAYER))).toBeNull();
-  });
-});
-
-describe('salvage eligibility follows the exit', () => {
-  /** Mark a delta damaged so the stayed-unit rule would salvage it. */
-  const damaged = (
-    outcome: ICombatOutcome,
-    unitId: string,
-  ): ICombatOutcome => ({
-    ...outcome,
-    unitDeltas: outcome.unitDeltas.map((d) =>
-      d.unitId === unitId ? { ...d, finalStatus: UnitFinalStatus.Damaged } : d,
-    ),
-  });
-  const candidateIds = (outcome: ICombatOutcome) =>
-    aggregateSalvageCandidates(outcome)
-      .candidates.filter((c) => c.source === 'unit')
-      .map((c) => [c.unitId, c.finalStatus]);
-
-  it('a damaged enemy that retreated is not salvage; a damaged stayer is', () => {
-    const outcome = damaged(
-      damaged(outcomeAfter(retreat(ENEMY)), ENEMY),
-      STAYER,
-    );
-    expect(candidateIds(outcome)).toEqual([[STAYER, 'damaged']]);
-  });
-
-  it('an undamaged enemy whose pilot ejected is salvage', () => {
-    expect(candidateIds(outcomeAfter(eject(ENEMY)))).toEqual([
-      [ENEMY, 'ejected'],
-    ]);
-  });
-
-  it('an older outcome without the field is read through report.log', () => {
-    const outcome = damaged(outcomeAfter(retreat(ENEMY)), ENEMY);
-    const legacy = {
-      ...outcome,
-      unitDeltas: outcome.unitDeltas.map(
-        ({ exitReason: _drop, ...rest }) => rest,
-      ),
-    };
-    expect(candidateIds(legacy)).toEqual([]);
-  });
-
-  it('co-op salvage credits an ejected enemy wreck and not a retreated one', () => {
-    const consequences = (outcome: ICombatOutcome) =>
-      deriveCoopBattleConsequences({
-        outcome,
-        campaignId: 'c',
-        playerSide: GameSide.Player,
-        missionPayout: 0,
-        designations: {},
-      }).salvageValue;
-    expect(consequences(outcomeAfter(eject(ENEMY)))).toBeGreaterThan(0);
-    expect(consequences(outcomeAfter(retreat(ENEMY)))).toBe(0);
   });
 });

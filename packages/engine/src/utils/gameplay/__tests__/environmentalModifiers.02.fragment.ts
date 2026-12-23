@@ -265,12 +265,13 @@ describe('calculateEnvironmentalModifiers', () => {
         },
       ),
     ).toBeNull();
+    // A target nothing lights leaves the state unset.
     expect(
       calculateEnvironmentalSpecialistRangedToHitModifier(moonless, {
         pilotAbilities: ['env_specialist'],
         designatedEnvironment: 'light',
       }),
-    ).toBeNull();
+    ).toMatchObject({ value: -1 });
     expect(
       calculateEnvironmentalSpecialistRangedToHitModifier(
         createEnvironmentalConditions({ light: 'glare' }),

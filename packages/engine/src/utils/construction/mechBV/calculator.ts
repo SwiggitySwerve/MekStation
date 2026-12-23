@@ -13,21 +13,21 @@ import {
   getArmorBVMultiplier,
   GYRO_BV_MULTIPLIERS,
 } from '../../../types/validation/BattleValue';
+import { normalizeMechBVSourceName } from '../battleValueAmmo';
 import {
   calculateDefensiveBV,
   calculateOffensiveBVWithHeatTracking,
   calculateExplosivePenalties,
   getCockpitModifier,
   type MechLocation,
-} from '../../../utils/construction/battleValueCalculations';
-import { resolveEquipmentBV } from '../../../utils/construction/equipmentBVResolver';
-import { normalizeMechBVSourceName } from '../battleValueAmmo';
+} from '../battleValueCalculations';
 import {
   getModularArmorBVPoints,
   getNativeArmorBVMultiplier,
   getAmsBVWeaponKind,
 } from '../battleValueDefensive';
 import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
+import { resolveEquipmentBV } from '../equipmentBVResolver';
 import { deriveUnitBvCalculatorSetup } from '../validate-bv-calculator-setup';
 import { hasClanChassis } from '../validate-bv-chassis';
 import { scanCrits } from '../validate-bv-crit-scan';

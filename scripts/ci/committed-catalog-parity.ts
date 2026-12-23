@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 
-import { sourceKey } from '../unit-bv-parity';
+import { sourceKey } from '../unit-parity/unit-bv-parity';
 import { CatalogUnit, type ICatalogEntry } from './committed-catalog-inputs';
 import { compareText as compare } from './parity-scoreboard-io.cjs';
 

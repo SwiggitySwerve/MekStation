@@ -14,6 +14,7 @@ import type {
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -62,7 +63,10 @@ export function PhysicalAttackPreview({
   const toHit = calculatePhysicalToHit(attackInput);
   const damage = calculatePhysicalDamage(attackInput);
   const probability = toHit.allowed
-    ? getTwoD6HitProbability(toHit.finalToHit)
+    ? getTwoD6HitProbability(
+        toHit.finalToHit,
+        hasPhysicalAptitude(attackInput.attackType, attackInput.pilotAbilities),
+      )
     : 0;
   const label = attackTypeLabel(attackInput.attackType, attackInput.limb);
 

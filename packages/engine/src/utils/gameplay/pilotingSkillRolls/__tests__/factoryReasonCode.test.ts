@@ -51,8 +51,8 @@ import {
   createSuperchargerFailurePSR,
   getMASCOrSuperchargerFailureTargetNumber,
   PSRTrigger,
-} from '../../pilotingSkillRolls';
-import { createStandUpAttempt } from '../../pilotingSkillRolls';
+} from '..';
+import { createStandUpAttempt } from '..';
 
 describe('PSR factory reasonCode population (PR E)', () => {
   const ENTITY = 'unit-1';

@@ -1,10 +1,9 @@
-import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 
 import axman from '../../../../../../../public/data/units/battlemechs/5-civil-war/advanced/Axman AXM-5R.json';
 import zeus from '../../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';
@@ -30,15 +29,13 @@ beforeAll(async () => {
 
 function controls(unit: Parameters<UnitLoaderService['mapToUnitState']>[0]) {
   const state = new UnitLoaderService().mapToUnitState(unit, true);
-  const { result } = renderHook(() =>
-    useUnitCalculations(
-      state.tonnage,
-      state,
-      state.armorTonnage,
-      state.configuration,
-    ),
+  const { weights } = getEditorMechWeightBreakdown(
+    state.tonnage,
+    state,
+    state.armorTonnage,
+    state.configuration,
   );
-  return result.current;
+  return weights;
 }
 
 // MegaMek 48fcb2f64 TestMek.java:249-264: heavy-duty and superheavy gyros

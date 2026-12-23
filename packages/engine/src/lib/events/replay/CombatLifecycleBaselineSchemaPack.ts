@@ -128,6 +128,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       playerTotal: finiteNumber.optional(),
       opponentTotal: finiteNumber.optional(),
       tacticalGeniusRerollSide: gameSideSchema.optional(),
+      tacticalGeniusSecondRerollSide: gameSideSchema.optional(),
       playerOriginalRoll: finiteNumber.optional(),
       opponentOriginalRoll: finiteNumber.optional(),
       winner: gameSideSchema,

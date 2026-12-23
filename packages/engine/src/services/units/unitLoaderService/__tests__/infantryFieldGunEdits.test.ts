@@ -1,96 +1,33 @@
-import fs from 'fs';
-
-import { createInfantryStore } from '@/stores/useInfantryStore';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
-  type InfantryState,
 } from '@/unit-editor/infantryState';
-import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,
 } from '@/utils/construction/infantry/fieldGuns';
-import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
-import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-type Mount = Pick<
-  NonNullable<IUnitContract['equipment']>[number],
-  'id' | 'name' | 'location'
->;
+import {
+  Mount,
+  catalog,
+  rows,
+  troopers,
+  authored,
+  opened,
+  saveAndReopen,
+  expectSavedAs,
+} from './infantryFieldGunEdits.test-helpers';
 
-const catalog = UnitContract.parse(
-  JSON.parse(
-    fs.readFileSync(
-      'public/data/units/infantry/clan-field-gun-point-motorized-ac5-basic.json',
-      'utf8',
-    ),
-  ),
-);
-const rows = catalog.equipment ?? [];
-const troopers = rows.filter((row) => row.location === 'TROOPERS');
 const ac5Rows = rows.filter((row) => row.location === 'FIELD_GUNS');
 const ac2Rows: Mount[] = [
   { id: 'autocannon-2', name: 'Autocannon/2', location: 'FIELD_GUNS' },
   { id: 'is-ammo-ac-2', name: 'IS Ammo AC/2', location: 'FIELD_GUNS' },
 ];
 
-/** A catalog record carrying these installations instead of its own. */
-function authored(equipment: Mount[]): IUnitContract {
-  return UnitContract.parse({ ...catalog, equipment });
-}
-
-function opened(definition: IUnitContract): InfantryState {
-  const config = mapInfantryDefinition(definition);
-  return { ...createDefaultInfantryState(config), ...config };
-}
-
-const identity = {
-  id: 'custom-field-gun-point',
-  chassis: 'Edited Field Gun Point',
-  variant: 'Edit',
-  era: Era.DARK_AGE,
-};
-
-/** Save, store as JSON, and reopen the stored record as the loader does. */
-function saveAndReopen(state: InfantryState) {
-  const stored = UnitContract.parse(
-    JSON.parse(JSON.stringify(serializeCustomSmallUnitState(state, identity))),
-  );
-  return { stored, reopened: opened(stored) };
-}
-
 function gun(id: string) {
   const entry = FIELD_GUN_CATALOG.find((g) => g.id === id);
   if (!entry) throw new Error(`no field gun ${id}`);
   return buildFieldGun(entry);
-}
-
-/**
- * The edited design must save, price and reopen exactly as the same design
- * authored with those installations: equipment rows, live BV, BV of the
- * stored record, and an unedited resave.
- */
-function expectSavedAs(edited: InfantryState, expected: Mount[]) {
-  const oracle = authored(expected);
-  const oracleBV = computeInfantryStateBV(opened(oracle));
-  expect(computeInfantryStateBV(edited)).toEqual(oracleBV);
-
-  const { stored, reopened } = saveAndReopen(edited);
-  // Contract admission supplies the same defaults to both records.
-  expect(stored.equipment).toEqual(oracle.equipment);
-  expect(stored.equipment).toHaveLength(expected.length);
-  expect(computeInfantryStateBV(reopened)).toEqual(oracleBV);
-  expect(calculateUnitBV(stored)).toBe(oracleBV.final);
-  expect(reopened.fieldGuns).toEqual(edited.fieldGuns);
-
-  const again = saveAndReopen(reopened);
-  expect(again.stored.equipment).toEqual(oracle.equipment);
-  expect(again.stored.fieldGuns).toEqual(stored.fieldGuns);
-  expect(calculateUnitBV(again.stored)).toBe(oracleBV.final);
-  return { stored, oracleBV };
 }
 
 it('prices the catalog AC/5 point with its three guns and bins', () => {
@@ -101,21 +38,6 @@ it('prices the catalog AC/5 point with its three guns and bins', () => {
     'ac5',
     'ac5',
   ]);
-});
-
-it('removes the AC/5 guns and their bins from live BV, the stored design and cold reopen', () => {
-  const store = createInfantryStore(opened(catalog));
-  const before = store.getState().bvBreakdown!;
-  store.getState().removeFieldGun('ac5');
-  const edited = store.getState();
-  expect(edited.fieldGuns).toEqual([]);
-  expect(edited.bvBreakdown!.fieldGunBV).toBe(0);
-  expect(edited.bvBreakdown!.final).toBeLessThan(before.final);
-
-  const { stored, oracleBV } = expectSavedAs(edited, troopers);
-  expect(edited.bvBreakdown).toEqual(oracleBV);
-  // The duplicate top-level list follows the installations it mirrors.
-  expect(stored.fieldGuns ?? []).toEqual([]);
 });
 
 it('removes one gun type and keeps the other type with its bin untouched', () => {

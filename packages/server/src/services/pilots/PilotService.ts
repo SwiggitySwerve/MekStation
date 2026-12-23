@@ -4,6 +4,7 @@ import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
+import { spaOfferRefusal } from '@/lib/spa';
 import { pickRandomSPA } from '@/lib/spa/random';
 import {
   createSingleton,
@@ -314,6 +315,10 @@ export class PilotService implements IPilotService {
     const errors: string[] = [];
     if (!options.identity.name || options.identity.name.trim().length === 0) {
       errors.push('Pilot name is required');
+    }
+    for (const abilityId of options.abilityIds ?? []) {
+      const refusal = spaOfferRefusal(abilityId);
+      if (refusal) errors.push(refusal);
     }
     if (options.skills) {
       if (!isValidSkillValue(options.skills.gunnery)) {

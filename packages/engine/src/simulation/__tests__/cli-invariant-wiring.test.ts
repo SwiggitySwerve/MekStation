@@ -1,7 +1,7 @@
 /**
  * CLI wiring guard - audit 2026-06-09 E-7 / E-8 regression lock.
  *
- * `scripts/run-simulation.ts` executes `main()` at module load, so these
+ * `scripts/simulation/run-simulation.ts` executes `main()` at module load, so these
  * checks source-scan the entrypoint and extracted runner modules instead of
  * importing them into Jest.
  *
@@ -18,15 +18,15 @@ import * as path from 'path';
 
 const ENTRYPOINT_PATH = path.resolve(
   process.cwd(),
-  'scripts/run-simulation.ts',
+  'scripts/simulation/run-simulation.ts',
 );
 const PRESET_PATH = path.resolve(
   process.cwd(),
-  'scripts/run-simulation-preset.ts',
+  'scripts/simulation/run-simulation-preset.ts',
 );
 const SWARM_PATH = path.resolve(
   process.cwd(),
-  'scripts/run-simulation-swarm.ts',
+  'scripts/simulation/run-simulation-swarm.ts',
 );
 
 function readSource(filePath: string): string {

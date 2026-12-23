@@ -1,128 +1,25 @@
-import type { IAttackComposerContext } from '@/components/gameplay/AttackIntentComposer/composer.types';
-import type {
-  IGameSession,
-  IHex,
-  IHexGrid,
-  IUnitGameState,
-  IWeaponStatus,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { forecastByWeaponId } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.forecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
-import {
-  focusTargetReducer,
-  INITIAL_ATTACK_INTENT_STATE,
-  setComposedTwistReducer,
-  toggleWeaponAssignmentReducer,
-} from '@/stores/useGameplayStore.attackIntent';
-import {
-  deriveSecondaryTargetContext,
-  deriveWeaponLegalityForTarget,
-} from '@/stores/useGameplayStore.attackIntent.derive';
-import {
-  Facing,
-  FiringArc,
-  GameSide,
-  LockState,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { deriveRangeArcState } from '@/utils/gameplay/combatProjection.rangeArc';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
-function makeGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -4; q <= 4; q++) {
-    for (let r = -4; r <= 4; r++) {
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 4 }, hexes };
-}
-
-function makeUnitState(
-  id: string,
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    prone: false,
-    gunnery: 4,
-    lockState: LockState.Planning,
-    ...overrides,
-  };
-}
-
-function makeWeapon(
-  id: string,
-  location: string,
-  overrides: Partial<IWeaponStatus> = {},
-): IWeaponStatus {
-  return {
-    id,
-    name: id,
-    location,
-    mountingArc: FiringArc.Front,
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 3, medium: 6, long: 9 },
-    ...overrides,
-  };
-}
+import {
+  leftArm,
+  leftLeg,
+  makeGrid,
+  makeUnitState,
+  rightArm,
+  rightLeg,
+  torsoFront,
+  torsoRear,
+} from './weaponMountFiringArc.integration.test-helpers';
 
 describe('A3 mount-aware torso twist projection & composer integration', () => {
-  // Geometry from (0,0) with leg facing North (0°) and torso secondaryFacing Northeast (60°):
-  // - (2,-1) is 90°: Right relative to legs (North), Front relative to torso (Northeast).
-  // - (-2,0) is 300°: Front relative to legs (North), Left relative to torso (Northeast).
-  // - (0,2) is 180°: Rear relative to legs (North), Right relative to torso (Northeast).
-  // - (-2,2) is 240°: Left relative to legs (North), Rear relative to torso (Northeast).
-  // - (1,1) is 150°: Rear relative to legs (North), Right relative to torso (Northeast),
-  //   but WOULD be Front if a +1 twist were erroneously applied twice (to Southeast 120°).
-  const torsoFront = makeWeapon('ct-ml', 'center_torso', {
-    mountingArc: FiringArc.Front,
-  });
-  const torsoRear = makeWeapon('ct-rear-ml', 'center_torso', {
-    mountingArc: FiringArc.Rear,
-  });
-  const rightArm = makeWeapon('ra-ml', 'right_arm', {
-    mountingArc: undefined,
-    mountingArcs: [FiringArc.Front, FiringArc.Right],
-  });
-  const leftArm = makeWeapon('la-ml', 'left_arm', {
-    mountingArc: undefined,
-    mountingArcs: [FiringArc.Front, FiringArc.Left],
-  });
-  const leftLeg = makeWeapon('ll-ml', 'left_leg', {
-    mountingArc: FiringArc.Front,
-  });
-  const rightLeg = makeWeapon('rl-ml', 'RL', {
-    mountingArc: FiringArc.Front,
-  });
-
   it('unitStateToToken keeps body facing intact and projects secondaryFacing without leaking when hidden/prone/non-Mech', () => {
     const twistedMech = unitStateToToken(
       'm1',
@@ -312,150 +209,5 @@ describe('A3 mount-aware torso twist projection & composer integration', () => {
       ['ct-ml', true, true],
       ['ll-ml', false, false],
     ]);
-  });
-
-  it('composer legality and forecast keep leg weapons untwisted while unlocking torso/arm weapons and respecting prone', () => {
-    const grid = makeGrid();
-    const attacker = makeUnitState('p1', {
-      facing: Facing.North,
-      secondaryFacing: Facing.North,
-    });
-    const enemyRightOfLegs = makeUnitState('e1', {
-      side: GameSide.Opponent,
-      position: { q: 2, r: -1 },
-      facing: Facing.South,
-    });
-    const enemySecondary = makeUnitState('e2', {
-      side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-      facing: Facing.South,
-    });
-
-    // Under composedTwist = Northeast, torso & left arm unlock at (2,-1), but left leg stays blocked!
-    const legality = deriveWeaponLegalityForTarget({
-      weapons: [torsoFront, leftArm, leftLeg],
-      attacker: {
-        position: attacker.position,
-        facing: attacker.facing,
-      },
-      composedTwist: Facing.Northeast,
-      targetPosition: enemyRightOfLegs.position,
-      grid,
-      minimumRangeApplies: true,
-    });
-    expect(
-      legality.map((o) => ({ id: o.weaponId, avail: o.available })),
-    ).toEqual([
-      { id: 'ct-ml', avail: true },
-      { id: 'la-ml', avail: true },
-      { id: 'll-ml', avail: false },
-    ]);
-    expect(legality[2].blockedReason).toBe('out of right-side arc');
-
-    // Prone attacker cannot unlock torso weapon via composedTwist.
-    const proneLegality = deriveWeaponLegalityForTarget({
-      weapons: [torsoFront],
-      attacker: {
-        position: attacker.position,
-        facing: attacker.facing,
-        prone: true,
-      },
-      composedTwist: Facing.Northeast,
-      targetPosition: enemyRightOfLegs.position,
-      grid,
-      minimumRangeApplies: true,
-    });
-    expect(proneLegality[0].available).toBe(false);
-
-    // Forecast for primary target at (2,-1) under composedTwist forecasts torso weapon only, not leg weapon!
-    let intent = focusTargetReducer(INITIAL_ATTACK_INTENT_STATE, 'e1');
-    intent = setComposedTwistReducer(intent, Facing.Northeast);
-    intent = toggleWeaponAssignmentReducer(intent, 'ct-ml');
-    intent = toggleWeaponAssignmentReducer(intent, 'll-ml');
-
-    const session = {
-      units: [
-        { id: 'p1', name: 'Attacker', side: GameSide.Player },
-        { id: 'e1', name: 'Enemy 1', side: GameSide.Opponent },
-        { id: 'e2', name: 'Enemy 2', side: GameSide.Opponent },
-      ],
-      currentState: {
-        units: {
-          p1: attacker,
-          e1: enemyRightOfLegs,
-          e2: enemySecondary,
-        },
-      },
-      config: {},
-    } as unknown as IGameSession;
-
-    const composerContext: IAttackComposerContext = {
-      active: true,
-      attackerId: 'p1',
-      unit: attacker,
-      weapons: [torsoFront, leftLeg],
-      session,
-      grid,
-      gunnery: 4,
-      heatDissipation: 10,
-      movementHeat: 0,
-    };
-
-    const forecasts = forecastByWeaponId(intent, composerContext);
-    expect(forecasts.has('ct-ml')).toBe(true);
-    expect(forecasts.has('ll-ml')).toBe(false);
-
-    // Secondary target context respects committed secondaryFacing when composedTwist is null.
-    const committedTwistedIntent = toggleWeaponAssignmentReducer(
-      focusTargetReducer(INITIAL_ATTACK_INTENT_STATE, 'e1'),
-      'ct-ml',
-    );
-    const secondary = deriveSecondaryTargetContext(
-      committedTwistedIntent,
-      'e2',
-      {
-        position: attacker.position,
-        facing: Facing.North,
-        secondaryFacing: Facing.Northeast,
-      },
-      enemySecondary.position,
-    );
-    expect(secondary).toEqual({ isSecondary: true, inFrontArc: true });
-
-    // Rear-mounted torso weapon shifts with composedTwist (unlocks SW (-2,2), blocks S (0,2)).
-    const rearAtSw = deriveWeaponLegalityForTarget({
-      weapons: [torsoRear],
-      attacker: { position: attacker.position, facing: Facing.North },
-      composedTwist: Facing.Northeast,
-      targetPosition: { q: -2, r: 2 },
-      grid,
-      minimumRangeApplies: true,
-    })[0];
-    expect(rearAtSw.available).toBe(true);
-    const rearAtSouth = deriveWeaponLegalityForTarget({
-      weapons: [torsoRear],
-      attacker: { position: attacker.position, facing: Facing.North },
-      composedTwist: Facing.Northeast,
-      targetPosition: { q: 0, r: 2 },
-      grid,
-      minimumRangeApplies: true,
-    })[0];
-    expect(rearAtSouth.available).toBe(false);
-
-    // Secondary-target forecast path (forecastWithSecondaryOrNoGrid) filters out untwisted leg weapon
-    // while forecasting twisted torso weapon with +1 secondary front-arc penalty.
-    let splitIntent = focusTargetReducer(INITIAL_ATTACK_INTENT_STATE, 'e2');
-    splitIntent = setComposedTwistReducer(splitIntent, Facing.Northeast);
-    splitIntent = toggleWeaponAssignmentReducer(splitIntent, 'ra-ml');
-    splitIntent = focusTargetReducer(splitIntent, 'e1');
-    splitIntent = toggleWeaponAssignmentReducer(splitIntent, 'ct-ml');
-    splitIntent = toggleWeaponAssignmentReducer(splitIntent, 'll-ml');
-    const splitForecasts = forecastByWeaponId(splitIntent, {
-      ...composerContext,
-      weapons: [torsoFront, rightArm, leftLeg],
-    });
-    expect(splitForecasts.has('ra-ml')).toBe(true);
-    expect(splitForecasts.get('ct-ml')?.finalToHit).toBe(5); // Gunnery 4 + Secondary front-arc +1
-    expect(splitForecasts.has('ll-ml')).toBe(false);
   });
 });

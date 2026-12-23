@@ -30,7 +30,7 @@
 
 import { create } from 'zustand';
 
-import type { MatchLogPrefixVerdict } from './matchLogPrefix';
+import type { MatchLogPrefixVerdict } from '@/lib/p2p/matchLogPrefix';
 
 /** What the gate needs to know: which shape, and where it broke. */
 export interface IP2PMirrorDivergence {

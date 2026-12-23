@@ -47,6 +47,7 @@ const packagedSecurityScript = path.join(
 const packagedSocketScript = path.join(
   rootDir,
   'scripts',
+  'server',
   'validate-multiplayer-packaged-socket.mjs',
 );
 

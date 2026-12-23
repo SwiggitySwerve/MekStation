@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 
 import { calculateUnitBV } from '../../bvAdapter';
 import { hasNativeWeaponBVFlag } from '../../equipmentBV/nativeWeaponFlags';
@@ -8,7 +8,7 @@ import { baseInput } from './vehicleBV.test.helpers';
 // MegaMek 48fcb2f6 BVCalculator.java:883-887 excludes F_INFANTRY from FCS;
 // InfantryWeapon.java:83-87 sets the inherited flag. Source pins in RULES.md.
 it('native Outrider keeps Java 17 BV without a caller-supplied infantry flag', () => {
-  const unit = getNodeCanonicalUnitService().getByIdSync('vehicles:outrider');
+  const unit = catalogUnitById('vehicles:outrider');
   expect(unit).not.toBeNull();
   expect(calculateUnitBV(unit)).toBe(17);
 });

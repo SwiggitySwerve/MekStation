@@ -3,7 +3,7 @@
  * for specs that write it to the server and check who may read it back (S1b).
  *
  * The serialized shape of `stagedContract()` in
- * `packages/play/src/lib/campaign/contracts/__tests__/contractCompletion.fixtures.ts`; e2e
+ * `packages/engine/src/lib/campaign/contracts/__tests__/contractCompletion.fixtures.ts`; e2e
  * modules may not import app modules, so the stored form is written out here.
  */
 export function storedContractRulesV2(): Record<string, unknown> {

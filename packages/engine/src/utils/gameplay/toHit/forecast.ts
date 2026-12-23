@@ -23,6 +23,10 @@ import type { IC3TargetingResult } from '../c3Network';
 import type { IWeaponRangeProfile } from '../range';
 import type { ISemiGuidedTagToHitContext } from './semiGuidedTagModifiers';
 
+import {
+  bestTwoOfThreeProbability,
+  hasGunneryAptitude,
+} from '../naturalAptitude';
 import { protoSensorRangeBlocked } from '../protomech/sensorRestrictions';
 import { getWeaponRangeBracket, weaponRangeProfile } from '../range';
 import { calculateToHitWithC3Result } from './c3';
@@ -114,7 +118,12 @@ function semiGuidedTagContextForWeapon(
  * Get the 2d6 hit probability (percentage 0-100) for a target number.
  * Out-of-bounds TNs cap at the limits.
  */
-export function getTwoD6HitProbability(targetNumber: number): number {
+export function getTwoD6HitProbability(
+  targetNumber: number,
+  aptitude = false,
+): number {
+  if (aptitude)
+    return Math.round(bestTwoOfThreeProbability(targetNumber) * 100);
   if (targetNumber <= 2) return 100;
   if (targetNumber >= 13) return 0;
   return TWO_D6_HIT_PROBABILITY[targetNumber] ?? 0;
@@ -202,7 +211,10 @@ export function buildToHitForecast(
       weaponName: weapon.weaponName,
       finalToHit: calc.finalToHit,
       modifiers: calc.modifiers,
-      hitProbability: getTwoD6HitProbability(calc.finalToHit),
+      hitProbability: getTwoD6HitProbability(
+        calc.finalToHit,
+        hasGunneryAptitude(shooter.abilities),
+      ),
       outOfRange: false,
     };
   });

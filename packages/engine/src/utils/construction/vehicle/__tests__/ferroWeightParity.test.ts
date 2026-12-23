@@ -1,12 +1,10 @@
 import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
-import { applyArmorTypeChange } from '@/stores/unit/useUnitStructureStore.helpers';
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
 import {
   ArmorTypeEnum as A,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import {
   calculateArmorWeight,
@@ -33,18 +31,3 @@ it.each([
     expect(calculateArmorTonnage(allocation, type)).toBe(10);
   },
 );
-
-it.each([
-  [75, 12],
-  [100, 15.5],
-])('caps a %s-ton biped at %s tons of heavy ferro', (tonnage, expected) => {
-  expect(
-    applyArmorTypeChange(
-      [],
-      tonnage,
-      MechConfiguration.BIPED,
-      19.5,
-      A.HEAVY_FERRO,
-    ).armorTonnage,
-  ).toBe(expected);
-});

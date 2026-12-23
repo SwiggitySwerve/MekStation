@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
-import { buildEditableMech } from '@/components/customizer/tabs/PreviewTab.builders';
 import { normalizeUnitConfiguration } from '@/services/units/unitLoaderService/normalizeUnitConfiguration';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
@@ -303,7 +302,7 @@ it('carries only chassis evidence into Preview without adding a full source-BV c
     bvContext: undefined,
     chassisSource: source,
   };
-  const mech = buildEditableMech(state, 4);
+  const mech = projectEditableMech(buildEditableMechProjectionInput(state), 4);
   expect(mech.bvContext).toBeUndefined();
   const input = buildEditableMechBVInput(mech);
   expect(input.techBase).toBe('MIXED');

@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -15,9 +15,7 @@ import { baseInput } from './vehicleBV.test.helpers';
 // MegaMek 48fcb2f64 BVCalculator.java:807-816; MekFileParser.java:928-944.
 it('retains the linked 13.4 BV addition on native Puma PAT-007', () => {
   const unit = UnitContract.parse(
-    getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:puma-assault-tank-pat-007',
-    ),
+    catalogUnitById('vehicles:puma-assault-tank-pat-007'),
   );
   if (
     unit.unitType !== UnitType.VEHICLE ||

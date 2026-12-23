@@ -16,6 +16,7 @@ interface IInitiativeModifiersInput {
 
 interface ITacticalGeniusRerollInput {
   readonly side: GameSide;
+  readonly secondSide?: GameSide;
   readonly originalPlayerRoll: number;
   readonly originalOpponentRoll: number;
 }
@@ -58,6 +59,12 @@ export function createInitiativeRolledEvent(
           tacticalGeniusRerollSide: input.tacticalGeniusReroll.side,
           playerOriginalRoll: input.tacticalGeniusReroll.originalPlayerRoll,
           opponentOriginalRoll: input.tacticalGeniusReroll.originalOpponentRoll,
+          ...(input.tacticalGeniusReroll.secondSide
+            ? {
+                tacticalGeniusSecondRerollSide:
+                  input.tacticalGeniusReroll.secondSide,
+              }
+            : {}),
         }
       : {}),
     ...(input.initiativeModifiers &&
