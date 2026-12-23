@@ -19,8 +19,7 @@ function avoidReservedPort(port) {
   return Number(port) === T3_MCP_PORT ? T3_MCP_PORT + 1 : port;
 }
 
-module.exports = {
-  T3_MCP_PORT,
-  assertPortNotReserved,
-  avoidReservedPort,
-};
+// Not `module.exports`: the prebuilt bundles refuse `module` as a value.
+exports.T3_MCP_PORT = T3_MCP_PORT;
+exports.assertPortNotReserved = assertPortNotReserved;
+exports.avoidReservedPort = avoidReservedPort;

@@ -114,7 +114,9 @@ describe('every entry point that lets the caller choose a port refuses 3773', ()
 // Every file that reads a port variable or asks the OS for a port, with its
 // disposition. A new reader fails here until it is guarded or explained.
 const GUARDED: Record<string, RegExp> = {
-  'server.js': /assertPortNotReserved\(\s*port,\s*'PORT',?\s*\)/,
+  // Both servers: server.js and startApiServer.ts listen through it.
+  'packages/server/src/lib/server/multiplayerHttpServer.js':
+    /assertPortNotReserved\(\s*port,\s*'PORT',?\s*\)/,
   'playwright.config.ts':
     /assertPortNotReserved\(e2ePort, 'MEKSTATION_E2E_PORT'\)/,
   'scripts/next/run-dev.mjs': /resolveDevPort\(process\.env\.PORT\)/,
@@ -151,6 +153,7 @@ it('every port reader is guarded or has a recorded exemption', () => {
     [
       'ls-files',
       'server.js',
+      'packages/server/src/lib/server',
       'playwright*.config.ts',
       'scripts',
       'e2e',

@@ -14,6 +14,7 @@
     "build": "npm run sync:mm-data-config && node scripts/next/set-aside-previous-build.mjs && node scripts/next/run-next.mjs build --turbopack && node scripts/hydrate-next-standalone-multiplayer-server.mjs",
     "build:analyze": "npm run sync:mm-data-config && ANALYZE=true next build --webpack",
     "start": "node .next/standalone/server.js",
+    "start:server": "node scripts/server/build-api-server.mjs && node --enable-source-maps packages/server/out/server-runtime/api-server.cjs",
     "cutover:rehearse": "node --import tsx scripts/phase5/rehearse.ts",
     "miniatures:build": "node --import tsx scripts/miniatures/build.ts",
     "miniatures:fetch": "node --import tsx scripts/miniatures/fetch.ts",
