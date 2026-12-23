@@ -21,12 +21,16 @@
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
 
 import type { IGroundTurnRules } from './groundTurnRules';
-import type { IFindPathOptions, IPathSearchSpace } from './pathfinding';
+import type {
+  IFindPathOptions,
+  IOpenNode,
+  IPathSearchSpace,
+  ISearchHex,
+} from './pathfinding';
 
-import { coordToKey, hexEquals, hexNeighbors } from '../hexMath';
 import { groundTurnMpCost } from './eventPath';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
-import { classifyNeighbourEntry } from './pathfinding';
+import { OpenNodeHeap } from './pathfinding';
 
 export interface ITurnAwareGroundSearchRequest {
   readonly space: IPathSearchSpace;
@@ -45,14 +49,12 @@ export interface ITurnAwareGroundSearchRequest {
   readonly startsAfterStanding?: boolean;
 }
 
-interface IStateNode {
-  readonly key: string;
-  readonly coord: IHexCoordinate;
+/** One way to stand in `hex`; `f` is the MP spent to get there. */
+interface IStateNode extends IOpenNode {
+  readonly hex: ISearchHex;
   readonly facing: Facing;
-  readonly g: number;
   readonly parent: IStateNode | null;
   readonly endOnly: boolean;
-  readonly seq: number;
 }
 
 /**
@@ -61,7 +63,8 @@ interface IStateNode {
  * step's direction (`groundTurnMpCost`). Dijkstra: prices are non-negative.
  */
 export class TurnAwareGroundSearch {
-  private readonly settled = new Map<string, IStateNode>();
+  /** The cheapest state per hex, by facing. */
+  private readonly states = new Map<ISearchHex, (IStateNode | undefined)[]>();
 
   constructor(private readonly request: ITurnAwareGroundSearchRequest) {
     this.flood();
@@ -83,11 +86,13 @@ export class TurnAwareGroundSearch {
       return null;
     let best: IStateNode | null = null;
     let bestCost = Infinity;
+    const states = this.states.get(this.request.space.hexAt(end));
+    if (!states) return null;
     for (let facing = 0; facing < 6; facing++) {
-      const node = this.settled.get(stateKey(coordToKey(end), facing));
+      const node = states[facing];
       if (!node || node.parent === null) continue;
       const cost =
-        node.g +
+        node.f +
         (toFacing === undefined
           ? 0
           : groundTurnMpCost(node.facing, toFacing, this.request.turnRules));
@@ -102,9 +107,9 @@ export class TurnAwareGroundSearch {
     if (!best || bestCost > this.request.maxCost) return null;
     const path: IHexCoordinate[] = [];
     for (let node: IStateNode | null = best; node; node = node.parent) {
-      path.unshift(node.coord);
+      path.push(node.hex.coord);
     }
-    return { path, mpCost: bestCost };
+    return { path: path.reverse(), mpCost: bestCost };
   }
 
   private flood(): void {
@@ -118,71 +123,56 @@ export class TurnAwareGroundSearch {
     } = this.request;
     if (!canLeaveMovementHex(space.grid, space.start, space.movementType))
       return;
-    const best = new Map<string, IStateNode>();
-    const open: IStateNode[] = [];
+    const open = new OpenNodeHeap<IStateNode>();
     let nextSeq = 0;
-    const start: IStateNode = {
-      key: stateKey(coordToKey(space.start), fromFacing),
-      coord: space.start,
+    const put = (node: IStateNode): void => {
+      let states = this.states.get(node.hex);
+      if (!states) this.states.set(node.hex, (states = new Array(6)));
+      states[node.facing] = node;
+      open.push(node);
+    };
+    put({
+      hex: space.startHex,
       facing: fromFacing,
-      g: 0,
+      f: 0,
       parent: null,
       endOnly: false,
       seq: nextSeq++,
-    };
-    best.set(start.key, start);
-    open.push(start);
+    });
 
-    while (open.length > 0) {
-      const current = popCheapest(open);
-      if (best.get(current.key) !== current || this.settled.has(current.key)) {
-        continue;
-      }
-      this.settled.set(current.key, current);
+    while (open.size > 0) {
+      const current = open.pop();
+      const { hex, facing } = current;
+      // A cheaper route replaced this entry.
+      if (this.states.get(hex)?.[facing] !== current) continue;
       if (current.endOnly) continue;
 
-      const fromKey = coordToKey(current.coord);
-      const neighbors = hexNeighbors(current.coord);
-      for (let direction = 0; direction < neighbors.length; direction++) {
-        const neighbor = neighbors[direction];
-        if (hexEquals(neighbor, space.start)) continue;
-        const entry = classifyNeighbourEntry(
-          space.grid,
-          neighbor,
-          space.movementType,
-          options,
-        );
+      const isFirstStep = current.parent === null;
+      const neighbours = space.neighboursOf(hex);
+      for (let direction = 0; direction < neighbours.length; direction++) {
+        const neighbour = neighbours[direction];
+        if (neighbour === space.startHex) continue;
+        const entry = space.entryOf(neighbour, options);
         if (entry === 'blocked') continue;
-        const isFirstStep = current.parent === null;
-        const stepCost = space.stepCost(
-          current.coord,
-          fromKey,
-          direction,
-          neighbor,
-          isFirstStep,
-        );
+        const stepCost = space.stepCost(hex, direction, isFirstStep);
         if (!Number.isFinite(stepCost)) continue;
+        const stepFacing = direction as Facing;
         const turnCost =
           isFirstStep && startsAfterStanding === true
             ? 0
-            : groundTurnMpCost(current.facing, direction as Facing, turnRules);
-        const g = current.g + stepCost + turnCost;
-        if (g > maxCost) continue;
-        const key = stateKey(coordToKey(neighbor), direction);
-        if (this.settled.has(key)) continue;
-        const existing = best.get(key);
-        if (existing && existing.g <= g) continue;
-        const node: IStateNode = {
-          key,
-          coord: neighbor,
-          facing: direction as Facing,
-          g,
+            : groundTurnMpCost(facing, stepFacing, turnRules);
+        const f = current.f + stepCost + turnCost;
+        if (f > maxCost) continue;
+        const existing = this.states.get(neighbour)?.[direction];
+        if (existing && existing.f <= f) continue;
+        put({
+          hex: neighbour,
+          facing: stepFacing,
+          f,
           parent: current,
           endOnly: entry === 'endOnly',
           seq: existing ? existing.seq : nextSeq++,
-        };
-        best.set(key, node);
-        open.push(node);
+        });
       }
     }
   }
@@ -203,25 +193,4 @@ export function findCheaperTurnAwareGroundPath(input: {
   const route = input.search.routeTo(input.end, input.toFacing);
   if (!route || route.mpCost >= input.currentCost) return null;
   return input.price(route.path) < input.currentCost ? route.path : null;
-}
-
-function stateKey(hexKey: string, facing: number): string {
-  return `${hexKey}|${facing}`;
-}
-
-/** Removes and returns the lowest (g, seq) node; open sets here stay small. */
-function popCheapest(open: IStateNode[]): IStateNode {
-  let index = 0;
-  for (let i = 1; i < open.length; i++) {
-    const node = open[i];
-    const cheapest = open[index];
-    if (
-      node.g < cheapest.g ||
-      (node.g === cheapest.g && node.seq < cheapest.seq)
-    ) {
-      index = i;
-    }
-  }
-  const [node] = open.splice(index, 1);
-  return node;
 }
