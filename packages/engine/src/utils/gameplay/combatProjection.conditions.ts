@@ -45,7 +45,10 @@ export function buildEnvironmentalAttackModifiers({
   readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
   readonly attackerUnit: Pick<
     IGameState['units'][string],
-    'abilities' | 'pilotSpas' | 'designatedEnvironment'
+    | 'abilities'
+    | 'pilotSpas'
+    | 'designatedEnvironment'
+    | 'neuralInterfaceActive'
   >;
   readonly targetUnit: Pick<IGameState['units'][string], 'isIlluminated'>;
 }): readonly IToHitModifierDetail[] {
@@ -59,6 +62,7 @@ export function buildEnvironmentalAttackModifiers({
     pilotAbilities: unitAbilityIds(attackerUnit),
     designatedEnvironment: attackerUnit.designatedEnvironment,
     targetIlluminated: targetUnit.isIlluminated,
+    neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
   });
 }
 

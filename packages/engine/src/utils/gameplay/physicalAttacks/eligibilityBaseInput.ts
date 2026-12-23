@@ -154,6 +154,7 @@ function pilotTraitFields(
 ): Partial<EligibilityBaseInput> {
   return {
     pilotAbilities: context.pilotAbilities ?? attacker.abilities,
+    neuralInterfaceActive: attacker.neuralInterfaceActive,
     unitQuirks: context.unitQuirks ?? attacker.unitQuirks,
   };
 }

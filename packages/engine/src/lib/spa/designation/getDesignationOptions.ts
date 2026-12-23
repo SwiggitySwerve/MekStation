@@ -6,8 +6,8 @@
  * replaces that stub with a typed registry that returns the right option
  * shape per designation kind:
  *   - weapon_type     → curated weapon list (cross-tech canonical names)
- *   - weapon_category → energy / ballistic / missile / physical
- *   - range_bracket   → short / medium / long / extreme
+ *   - weapon_category → energy / ballistic / missile
+ *   - range_bracket   → medium / long / extreme
  *   - target          → empty list (assigned post-purchase from unit-card UI)
  *   - terrain         → curated terrain list (woods, jungle, vacuum, etc.)
  *   - skill           → gunnery / piloting (placeholder for ATOW SPAs)
@@ -113,11 +113,9 @@ const WEAPON_CATEGORIES: readonly IDesignationOption[] = [
   { value: 'energy', label: 'Energy' },
   { value: 'ballistic', label: 'Ballistic' },
   { value: 'missile', label: 'Missile' },
-  { value: 'physical', label: 'Physical' },
 ];
 
 const RANGE_BRACKETS: readonly IDesignationOption[] = [
-  { value: 'short', label: 'Short' },
   { value: 'medium', label: 'Medium' },
   { value: 'long', label: 'Long' },
   { value: 'extreme', label: 'Extreme' },
@@ -149,11 +147,11 @@ const SKILLS: readonly IDesignationOption[] = [
   { value: 'piloting', label: 'Piloting' },
 ];
 
+// MegaMek also lists aircraft and battle armor, but their critical hits never
+// read the ability (TWGameManager.checkAeroCrits), so they are no choice here.
 const UNIT_TYPES: readonly IDesignationOption[] = [
   { value: 'mek', label: 'BattleMech' },
-  { value: 'aero', label: 'Aerospace' },
   { value: 'vehicle', label: 'Vehicle' },
-  { value: 'battle_armor', label: 'Battle Armor' },
 ];
 
 // =============================================================================

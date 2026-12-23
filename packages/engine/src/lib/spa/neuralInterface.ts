@@ -40,3 +40,18 @@ export function hasRepresentedActiveDNI(
 ): boolean {
   return neuralInterfaceActive && hasDNIImplant(abilities);
 }
+
+/**
+ * Enhanced imaging under the same represented flag as DNI. MegaMek
+ * Entity.hasActiveEiCockpit also tracks cockpit hardware and head sensor hits,
+ * which are not represented here.
+ */
+export function hasRepresentedActiveEI(
+  abilities: readonly string[],
+  neuralInterfaceActive = true,
+): boolean {
+  return (
+    neuralInterfaceActive &&
+    canonicalizeSPAIds(abilities).includes('ei_implant')
+  );
+}

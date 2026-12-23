@@ -52,9 +52,11 @@ import { calculateDodgeManeuverModifier } from './abilityModifiers';
 import { calculateShakyStickModifier } from './abilityModifiers';
 import { calculateTerrainMasterDefensiveToHitModifier } from './abilityModifiers';
 import { calculateVdniRangedToHitModifier } from './abilityModifiers';
+import { calculateSensoryImplantModifier } from './abilityModifiers';
 import { hasSPA } from './canonicalize';
 import { calculateWeaponSpecialistModifier } from './weaponSpecialists';
 import { calculateGunnerySpecialistModifier } from './weaponSpecialists';
+import { calculateGunneryClassModifier } from './weaponSpecialists';
 import { calculateRangeMasterModifier } from './weaponSpecialists';
 import { calculateSniperModifier } from './weaponSpecialists';
 
@@ -91,13 +93,22 @@ export function calculateAttackerSPAModifiers(
   );
   if (weaponSpecMod) modifiers.push(weaponSpecMod);
 
-  // Gunnery Specialist
-  const gunnSpecMod = calculateGunnerySpecialistModifier(
+  // Gunnery Specialist, unless Weapon Specialist supersedes it on this shot
+  // (ComputeAbilityMods.java:124-127).
+  const gunnSpecMod = weaponSpecMod
+    ? null
+    : calculateGunnerySpecialistModifier(
+        attackerAbilities,
+        attacker.weaponCategory,
+        attacker.designatedWeaponCategory,
+      );
+  if (gunnSpecMod) modifiers.push(gunnSpecMod);
+
+  const gunnClassMod = calculateGunneryClassModifier(
     attackerAbilities,
     attacker.weaponCategory,
-    attacker.designatedWeaponCategory,
   );
-  if (gunnSpecMod) modifiers.push(gunnSpecMod);
+  if (gunnClassMod) modifiers.push(gunnClassMod);
 
   // Blood Stalker
   const bloodMod = calculateBloodStalkerModifier(
@@ -107,23 +118,25 @@ export function calculateAttackerSPAModifiers(
   );
   if (bloodMod) modifiers.push(bloodMod);
 
-  // Range Master
-  const rangeMasterMod = calculateRangeMasterModifier(
+  // Range Master. A platoon's weapons use their own range table, which no
+  // range ability changes (Compute.java:1679-1686).
+  const rangeMasterMod =
+    infantryKind(attacker) === 'platoon'
+      ? null
+      : calculateRangeMasterModifier(
+          attackerAbilities,
+          rangeBracket,
+          attacker.designatedRangeBracket,
+          currentRangeModifier,
+        );
+  if (rangeMasterMod) modifiers.push(rangeMasterMod);
+
+  // Sniper halves what Range Master leaves.
+  const sniperMod = calculateSniperModifier(
     attackerAbilities,
-    rangeBracket,
-    attacker.designatedRangeBracket,
-    currentRangeModifier,
+    currentRangeModifier + (rangeMasterMod?.value ?? 0),
   );
-  if (rangeMasterMod) {
-    modifiers.push(rangeMasterMod);
-  } else {
-    // Sniper (only if Range Master didn't fire)
-    const sniperMod = calculateSniperModifier(
-      attackerAbilities,
-      currentRangeModifier,
-    );
-    if (sniperMod) modifiers.push(sniperMod);
-  }
+  if (sniperMod) modifiers.push(sniperMod);
 
   // Multi-Tasker
   if (attacker.secondaryTarget?.isSecondary) {
@@ -167,6 +180,13 @@ export function calculateAttackerSPAModifiers(
     attacker.neuralInterfaceActive ?? true,
   );
   if (vdniMod) modifiers.push(vdniMod);
+
+  const sensoryMod = calculateSensoryImplantModifier(
+    attackerAbilities,
+    infantryKind(attacker) === 'platoon',
+    attacker.neuralInterfaceActive,
+  );
+  if (sensoryMod) modifiers.push(sensoryMod);
 
   return modifiers;
 }

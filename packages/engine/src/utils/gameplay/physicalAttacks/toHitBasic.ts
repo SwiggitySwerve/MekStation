@@ -32,7 +32,7 @@ import {
   appendDfaTargetClassModifier,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
-  appendMeleeSpecialist,
+  appendPilotAdvantageModifiers,
   appendZweihanderOffArmActuatorModifiers,
   gunEmplacementAutomaticSuccess,
   hasPlaytest3Rule,
@@ -98,7 +98,7 @@ export function calculatePunchToHit(
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendBattleFistModifier(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -164,7 +164,7 @@ export function calculateKickToHit(
   }
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -203,7 +203,7 @@ export function calculateChargeToHit(
     input.pilotingSkill,
     input.targetPilotingSkill,
   );
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -245,7 +245,7 @@ export function calculateDFAToHit(
     input.pilotingSkill,
     input.targetPilotingSkill,
   );
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
@@ -278,7 +278,7 @@ export function calculatePushToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -343,7 +343,7 @@ export function calculateTripToHit(
   }
 
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
