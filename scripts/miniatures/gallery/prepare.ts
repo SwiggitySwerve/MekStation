@@ -122,7 +122,10 @@ async function measureLevels(
     withContext(`${input.asset.id} ${level}`, async () => {
       const passed = { ...input, lensless: Array.from(lensless) };
       const found = await measureLevel(passed, level, print[level], studio);
-      for (const id of found.hovering) lensless.add(id);
+      for (const id of found.hovering) {
+        if (lensless.has(id)) throw Error(id + ' hovers without a lens');
+        lensless.add(id);
+      }
       return found;
     });
   for (;;) {

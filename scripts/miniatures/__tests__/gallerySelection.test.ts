@@ -13,18 +13,28 @@ import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
 import { prepareBody } from '../gallery/prepare';
 import { pairedRemovals } from '../gallery/registration';
-import { readGalleryRoster } from '../gallery/rosters';
+import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import {
   completeRemoval,
   preferPrint,
   selectGalleryPrint,
 } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { fitVariantAttachment } from '../gallery/variantAttachment';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 jest.mock('../gallery/measure', () => ({ measureLevel: jest.fn() }));
+jest.mock('../gallery/variantAttachment', () => {
+  const real = jest.requireActual<
+    typeof import('../gallery/variantAttachment')
+  >('../gallery/variantAttachment');
+  return {
+    ...real,
+    fitVariantAttachment: jest.fn(real.fitVariantAttachment),
+  };
+});
 jest.mock('../gallery/inputs', () => {
   const real =
     jest.requireActual<typeof import('../gallery/inputs')>('../gallery/inputs');
@@ -369,6 +379,49 @@ describe('fitting the available artist appearances', () => {
       expect(passes.slice(-2)).toEqual([['chest'], ['chest']]);
     },
   );
+  it('stops where a gun hovers although it passed over the lens', async () => {
+    const plain = fit.getMockImplementation()!;
+    fit.mockImplementation(async (...args) => ({
+      ...(await plain(...args)),
+      hovering: ['chest'],
+    }));
+    await expect(run()).rejects.toThrow('chest hovers without a lens');
+    expect(fit).toHaveBeenCalledTimes(2);
+  });
+  it('records the hanging guns of each level, but for those a fitting holds', async () => {
+    const hangs = (level: MountLevel) =>
+      ['chest', 'pod', 'arm'].map((seat, i) => ({
+        gun: ['laser', 'rack', 'blade'][i],
+        seat,
+        gap: level === MountLevel.Studio ? 1 : 2,
+        open: false,
+      }));
+    const plain = fit.getMockImplementation()!;
+    fit.mockImplementation(async (input, level, ...rest) => ({
+      ...(await plain(input, level, ...rest)),
+      stockBacks: input.loadouts.map(() => hangs(level)),
+    }));
+    // The second variant's fitting holds one of them by seat, one by gun.
+    const status = rosterStatus(roster, false);
+    jest
+      .mocked(fitVariantAttachment)
+      .mockReturnValueOnce(undefined)
+      .mockReturnValueOnce({
+        roster,
+        status,
+        studio: [],
+        board: [],
+        own: ['pod', 'blade'],
+        evidence: {},
+      });
+    const { variants } = (await run()).record;
+    const [studio, board] = [MountLevel.Studio, MountLevel.Board].map(hangs);
+    expect(variants.map((v) => v.hanging)).toEqual([
+      { studio, board },
+      { studio: studio.slice(0, 1), board: board.slice(0, 1) },
+    ]);
+    expect(variants.every((v) => v.clear)).toBe(true);
+  });
   it('stops at a passing default and skips retries for unresolved equipment alone', async () => {
     expect((await run()).record.checks.geometry).toBe(true);
     expect(read).toHaveBeenCalledTimes(2);

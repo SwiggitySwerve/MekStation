@@ -150,14 +150,12 @@ function nearest(
 ): number {
   if (node.box.distanceToPoint(at) >= limit) return limit;
   if (node.items)
-    return node.items.reduce(
-      (near, { pts }) =>
-        Math.min(
-          near,
-          new Triangle(...pts).closestPointToPoint(at, scratch).distanceTo(at),
-        ),
-      limit,
-    );
+    return node.items.reduce((near, { pts }) => {
+      const to = new Triangle(...pts).closestPointToPoint(at, scratch);
+      const distance = to.distanceTo(at);
+      // A triangle without area has no nearest point: the distance is NaN.
+      return distance < near ? distance : near;
+    }, limit);
   return nearest(node.r!, at, nearest(node.l!, at, limit, scratch), scratch);
 }
 

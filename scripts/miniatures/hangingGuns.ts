@@ -96,6 +96,11 @@ export function hangingReport(
           failures.add(`${body} ${variant}: hanging ${id} is no stock gun`);
           continue;
         }
+        // JSON writes a distance which is no number as null.
+        if (!Number.isFinite(gap)) {
+          failures.add(`${body} ${variant}: ${gun} on ${seat} has no distance`);
+          continue;
+        }
         const key = hangKey({ body, seat, gun });
         const before = found.get(key);
         found.set(key, {

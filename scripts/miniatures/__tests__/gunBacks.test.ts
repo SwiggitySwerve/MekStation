@@ -195,6 +195,29 @@ describe.each(LEVELS)('the back of a gun at %s detail', (level) => {
     expect(aside.gap).toBeCloseTo(hi[0], 3);
   });
 
+  it('hangs on nothing however near the armor beside it is', () => {
+    const { hi } = outline(level);
+    const at = scene(level, ledge(hi[0] - 0.2));
+    const [[found]] = hangingBacks(tableOf(seat()), [[medium]], at);
+    expect(found.open).toBe(true);
+    expect(found.gap).toBeCloseTo(0.2, 3);
+  });
+
+  // As on the Kheper, whose armor has two triangles with equal corners.
+  it('is measured past a triangle without area', () => {
+    // A line in front of the ledge: nearer than it, but no armor.
+    const line: IMiniatureSurface = {
+      ...ledge(),
+      positions: new Float32Array([0.5, 0, -5, 0.5, 0, 30]),
+      normals: new Float32Array(6),
+      indices: new Uint32Array([0, 0, 1]),
+    };
+    const gap = (...body: IMiniatureSurface[]) =>
+      hangingBacks(tableOf(seat()), [[medium]], scene(level, ...body))[0][0]
+        .gap;
+    expect(gap(ledge(), line)).toBeCloseTo(gap(ledge()), 6);
+  });
+
   it('rests where armor holds it, however the shells are built', () => {
     const around = armor([-20, 20], [-4, 0.5], [-5, 30]);
     const second = armor([-19, 19], [-3, 0.6], [-4, 29]);

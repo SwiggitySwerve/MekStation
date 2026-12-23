@@ -587,6 +587,9 @@ function handFitted(variant: IGalleryVariant): string[] {
 export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
   record.variants.map((variant) => {
     const { stockId, studio, board, hanging, unresolved, warnings } = variant;
+    // Taken for a released body, an old record would pass unmeasured.
+    if (!hanging)
+      throw Error(`${record.modelId} was prepared before backs were measured`);
     return {
       variant: `${record.modelId} ${stockId}`,
       stockId,

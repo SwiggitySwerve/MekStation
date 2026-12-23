@@ -732,13 +732,14 @@ describe('the run over the released bodies', () => {
   });
 
   it('holds the hanging guns of a gallery run to their own list', async () => {
-    const other = '3.00: far lt-front, PPC';
-    writeFileSync(hanging, JSON.stringify([other]));
-    // The released bodies were never measured: their lines stay.
+    // The bodies which this run does not measure keep their lines.
+    const others = ['3.00: far lt-front, PPC', '2.00: wasp-wsp-1l ra, SRM 4'];
+    const lines = () => JSON.parse(readFileSync(hanging, 'utf8'));
+    writeFileSync(hanging, JSON.stringify(others));
     expect(await run('--write-missing')).toBe(0);
-    expect(JSON.parse(readFileSync(hanging, 'utf8'))).toEqual([other]);
+    expect(lines()).toEqual(others);
     const candidates = mkdtempSync(join(directory, 'candidates-'));
-    const record = (gap: number) =>
+    const record = (gap: number, hangs?: object) =>
       writeFileSync(
         join(candidates, 'probe.json'),
         JSON.stringify({
@@ -753,10 +754,14 @@ describe('the run over the released bodies', () => {
               warnings: [],
               studio: [],
               board: [],
-              hanging: {
-                studio: [],
-                board: [{ gun: 'a', seat: 'arm', gap, open: false }],
-              },
+              hanging:
+                hangs ??
+                (gap
+                  ? {
+                      studio: [],
+                      board: [{ gun: 'a', seat: 'arm', gap, open: false }],
+                    }
+                  : undefined),
             },
           ],
         }),
@@ -773,13 +778,23 @@ describe('the run over the released bodies', () => {
       'probe probe-1: Medium Laser on arm hangs 0.80 and is not listed',
     );
     expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
-    expect(JSON.parse(readFileSync(hanging, 'utf8'))).toEqual([
-      other,
-      '0.80: probe arm, Medium Laser',
-    ]);
+    expect(lines()).toEqual([...others, '0.80: probe arm, Medium Laser']);
     expect(await run('--candidates', candidates)).toBe(0);
     record(0.9);
     expect(await run('--candidates', candidates)).toBe(1);
     expect(output).toContain('farther than the listed 0.80');
+    // A better gun passes, and writing the list again lowers its line.
+    record(0.6);
+    expect(await run('--candidates', candidates)).toBe(0);
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(lines()).toEqual([...others, '0.60: probe arm, Medium Laser']);
+    record(0, { studio: [], board: [] });
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(lines()).toEqual(others);
+    // A record from before the backs were measured is no proof of anything.
+    record(0);
+    await expect(run('--candidates', candidates)).rejects.toThrow(
+      'probe was prepared before backs were measured',
+    );
   });
 });

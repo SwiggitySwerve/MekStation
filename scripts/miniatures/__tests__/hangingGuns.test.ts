@@ -113,6 +113,13 @@ describe('the guns of a run against the list', () => {
     ]);
   });
 
+  it('names a gun without a measured distance', () => {
+    for (const gap of [NaN, Infinity, null as unknown as number])
+      expect(failures([row([hang(gap)])], [listed(0.9)])).toEqual([
+        'probe probe-1: Medium Laser on lt-front has no distance',
+      ]);
+  });
+
   it('skips a body whose backs were never measured', () => {
     const { hanging: _, ...released } = row([hang(0.8)]);
     expect(hangingReport([released], [])).toEqual({ failures: [], found: [] });
