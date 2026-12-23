@@ -1,20 +1,15 @@
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IRandomEvent,
   RandomFn,
 } from '@/types/campaign/events/randomEventTypes';
 
-import {
-  rollForEvent,
-  selectRandomEvent,
-  isMonday,
-  isFirstOfMonth,
-} from '@/lib/campaign/events/eventProbability';
+import { selectRandomEvent } from '@/lib/campaign/events/eventProbability';
 import {
   RandomEventCategory,
   RandomEventSeverity,
   MINOR_PRISONER_EVENTS,
   MAJOR_PRISONER_EVENTS,
+  type PrisonerEventType,
 } from '@/types/campaign/events/randomEventTypes';
 
 import type { IPrisonerEventDefinition } from './minorEventDefinitions';
@@ -22,29 +17,13 @@ import type { IPrisonerEventDefinition } from './minorEventDefinitions';
 import { MAJOR_EVENT_DEFINITIONS } from './majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from './minorEventDefinitions';
 
+/** Below this many, and within capacity, nothing happens (PrisonerEventManager.java:76). */
+const MINIMUM_PRISONER_COUNT = 25;
+
 export interface IPrisonerCapacity {
   readonly maxCapacity: number;
   readonly currentPrisoners: number;
   readonly overflowPercentage: number;
-}
-
-/**
- * Counts prisoners of war in the active roster.
- *
- * NPC behavior: PROCESS — status lives on the roster entry so NPCs and PCs
- * are treated identically.
- *
- * NOTE: `CampaignPilotStatus` does not yet have a POW variant. This function
- * always returns 0 until `CampaignPilotStatus.POW` is added to the enum.
- * Tracked under Deferred(campaign-pilot-status-pow).
- */
-export function countPrisoners(
-  entries: ReadonlyArray<ICampaignRosterEntry>,
-): number {
-  // Deferred(campaign-pilot-status-pow): replace with POW status check once
-  // CampaignPilotStatus.POW is added. For now returns 0 for all entries.
-  void entries;
-  return 0;
 }
 
 export function calculatePrisonerCapacity(
@@ -89,66 +68,62 @@ function createPrisonerEvent(
   };
 }
 
-export function createRansomEvent(
-  timestamp: string,
-  random: RandomFn,
-): IRandomEvent {
-  const amount = 5000 + Math.floor(random() * 15000);
-  return {
-    id: generateEventId(),
-    category: RandomEventCategory.PRISONER,
-    severity: RandomEventSeverity.MINOR,
-    title: 'Prisoner Ransom',
-    description: `A faction has offered ransom for the return of a prisoner. Payment: ${amount} C-Bills.`,
-    effects: [
-      {
-        type: 'financial',
-        amount,
-        description: 'Prisoner ransom payment received',
-      },
-    ],
-    timestamp,
-  };
+/** Every other Monday. MekHQ uses even calendar weeks (PrisonerEventManager.java:121). */
+function isEventDay(date: Date): boolean {
+  return (
+    date.getUTCDay() === 1 &&
+    Math.floor(date.getTime() / (7 * 86_400_000)) % 2 === 0
+  );
 }
 
+/** Only events that change something are drawn; a notice alone is left out. */
+const withEffects = <T extends PrisonerEventType>(
+  types: readonly T[],
+  definitions: ReadonlyMap<PrisonerEventType, IPrisonerEventDefinition>,
+): IPrisonerEventDefinition[] =>
+  types.flatMap((type) => {
+    const def = definitions.get(type);
+    return def?.effects.some(({ type: kind }) => kind !== 'notification')
+      ? [def]
+      : [];
+  });
+
+/**
+ * The fortnightly check (PrisonerEventManager.java:520-563, e7adc2c): nothing
+ * under 25 prisoners and within capacity; otherwise a d50 under the overflow
+ * percentage (or a 0) brings an event, and a second such roll with more than
+ * 25 makes it a major one. Our rule: capacity is 100 guards' worth, as there
+ * are no security forces to count.
+ */
 export function processPrisonerEvents(
   prisonerCount: number,
-  currentDate: string,
+  date: Date,
   random: RandomFn,
   baseCapacity: number = 100,
 ): IRandomEvent[] {
-  if (prisonerCount === 0) return [];
-
-  const events: IRandomEvent[] = [];
-  const capacity = calculatePrisonerCapacity(prisonerCount, baseCapacity);
-
-  if (isFirstOfMonth(currentDate)) {
-    if (rollForEvent(0.1, random)) {
-      events.push(createRansomEvent(currentDate, random));
-    }
-  }
-
-  if (isMonday(currentDate)) {
-    const eventChance = Math.min(0.5, 0.2 + capacity.overflowPercentage * 0.3);
-    if (rollForEvent(eventChance, random)) {
-      const isMajor = rollForEvent(0.2, random);
-      if (isMajor) {
-        const eventType = selectRandomEvent(MAJOR_PRISONER_EVENTS, random);
-        const def = MAJOR_EVENT_DEFINITIONS.get(eventType);
-        if (def)
-          events.push(
-            createPrisonerEvent(def, RandomEventSeverity.MAJOR, currentDate),
-          );
-      } else {
-        const eventType = selectRandomEvent(MINOR_PRISONER_EVENTS, random);
-        const def = MINOR_EVENT_DEFINITIONS.get(eventType);
-        if (def)
-          events.push(
-            createPrisonerEvent(def, RandomEventSeverity.MINOR, currentDate),
-          );
-      }
-    }
-  }
-
-  return events;
+  if (prisonerCount === 0 || !isEventDay(date)) return [];
+  const overflow = Math.round(
+    calculatePrisonerCapacity(prisonerCount, baseCapacity).overflowPercentage *
+      100,
+  );
+  if (overflow <= 0 && prisonerCount < MINIMUM_PRISONER_COUNT) return [];
+  const hits = () => {
+    const roll = Math.floor(random() * 50);
+    return roll === 0 || roll < overflow;
+  };
+  if (!hits()) return [];
+  const major = prisonerCount > MINIMUM_PRISONER_COUNT && hits();
+  const def = selectRandomEvent(
+    major
+      ? withEffects(MAJOR_PRISONER_EVENTS, MAJOR_EVENT_DEFINITIONS)
+      : withEffects(MINOR_PRISONER_EVENTS, MINOR_EVENT_DEFINITIONS),
+    random,
+  );
+  return [
+    createPrisonerEvent(
+      def,
+      major ? RandomEventSeverity.MAJOR : RandomEventSeverity.MINOR,
+      date.toISOString(),
+    ),
+  ];
 }

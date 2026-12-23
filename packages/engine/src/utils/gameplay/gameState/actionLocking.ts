@@ -27,6 +27,19 @@ import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
 
+/**
+ * A declaration leaves a unit planning until its lock. The automatic runner has
+ * no lock protocol (its AttackLocked only records a jam cleared), so in its log
+ * the unit's lock state stays as it was.
+ */
+export function lockStateAfter(
+  state: IGameState,
+  unit: IUnitGameState,
+  next: LockState,
+): LockState {
+  return state.directResolution ? unit.lockState : next;
+}
+
 export function applyMovementDeclared(
   state: IGameState,
   payload: IMovementDeclaredPayload,
@@ -73,12 +86,18 @@ export function applyMovementDeclared(
     clearPendingConversionMovementCost({
       ...applyJumpUnstick(unit, payload.movementType),
       ...declaredMovementState(payload, unit),
-      heat: unit.heat + payload.heatGenerated,
+      // MegaMek builds movement heat up and adds it in the Heat phase
+      // (Entity.java:6125, HeatResolver.java:503). The runner does the same and
+      // its HeatGenerated event carries the total; a player's battle shows it
+      // at once.
+      heat: state.directResolution
+        ? unit.heat
+        : unit.heat + payload.heatGenerated,
       prone,
       hullDown,
       hullDownEnteredBackwards,
       ...(goProneMovement ? { infernoBurning: false } : {}),
-      lockState: LockState.Planning,
+      lockState: lockStateAfter(state, unit, LockState.Planning),
     }),
   );
 
@@ -341,7 +360,7 @@ export function applyAttackDeclared(
       ...state.units,
       [payload.attackerId]: {
         ...unit,
-        lockState: LockState.Planning,
+        lockState: lockStateAfter(state, unit, LockState.Planning),
       },
     },
   };
@@ -376,7 +395,7 @@ export function applyAttackLocked(
       ...state.units,
       [unitId]: {
         ...unitAfterActivation(unit, event.payload as IAttackLockedPayload),
-        lockState: LockState.Locked,
+        lockState: lockStateAfter(state, unit, LockState.Locked),
       },
     },
     activationIndex: state.activationIndex + 1,

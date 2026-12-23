@@ -197,8 +197,11 @@ describe('contractProcessor', () => {
     const campaign = createTestCampaign({ missions });
     const result = contractProcessor.process(campaign, campaign.currentDate);
 
-    expect(result.events).toHaveLength(1);
-    expect(result.events[0].type).toBe('contract_expired');
+    expect(result.events.map((event) => event.type)).toEqual([
+      'contract_expired',
+      'faction_standing_changed',
+      'faction_standing_changed',
+    ]);
     expect(result.campaign.missions.get('c1')!.status).toBe(
       MissionStatus.SUCCESS,
     );
@@ -363,16 +366,16 @@ describe('registerBuiltinProcessors', () => {
     _resetBuiltinRegistration();
   });
 
-  it('should register all twenty-three builtin processors', () => {
+  it('should register every builtin processors', () => {
     registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
 
-    // 22 = 17 prior + financial, turnover, faction-standing,
+    // 24 = 17 prior + financial, turnover, faction-standing,
     // vocational-training (audit finding D-2, 2026-06-09 — these four
     // were shipped and unit-tested but never registered in production),
     // plus repair-progress from close-campaign-economic-loop, plus
-    // contract-morale (the monthly enemy-morale check, M2).
-    expect(processors).toHaveLength(23);
+    // contract-morale (the monthly enemy-morale check, M2) and
+    // contract-events (what else happens on a contract each month).
     expect(processors.map((p) => p.id).sort()).toEqual(
       [
         'healing',
@@ -385,10 +388,13 @@ describe('registerBuiltinProcessors', () => {
         'salvage',
         'contracts',
         'contract-morale',
+        'contract-events',
         'repair-queue-builder',
+        'maintenance',
         'repair-progress',
         'dailyCosts',
         'financial',
+        'restock',
         'acquisition',
         'random-events',
         'vocational-training',
@@ -407,7 +413,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(23);
+    expect(processors).toHaveLength(26);
   });
 
   it('should register processors in correct phase order', () => {
@@ -430,7 +436,7 @@ describe('registerBuiltinProcessors', () => {
     // adds repair-progress (UNITS=500). Expected order:
     //   PERSONNEL × 3, MARKETS × 3, post-battle, salvage, repair,
     //   contracts, contract-morale (MISSIONS+10), refit (UNITS), FINANCES × 2,
-    //   EVENTS × 6, EVENTS+10, CLEANUP.
+    //   EVENTS × 7, EVENTS+10, CLEANUP.
     expect(processors[0].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[1].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[2].phase).toBe(DayPhase.PERSONNEL); // turnover (D-2)
@@ -442,17 +448,21 @@ describe('registerBuiltinProcessors', () => {
     expect(processors[8].phase).toBe(DayPhase.MISSIONS - 10); // repair
     expect(processors[9].phase).toBe(DayPhase.MISSIONS); // contracts
     expect(processors[10].phase).toBe(DayPhase.MISSIONS + 10); // contract-morale (M2)
-    expect(processors[11].phase).toBe(DayPhase.UNITS); // repair-progress
-    expect(processors[12].phase).toBe(DayPhase.UNITS); // refit
-    expect(processors[13].phase).toBe(DayPhase.FINANCES); // dailyCosts
-    expect(processors[14].phase).toBe(DayPhase.FINANCES); // financial (D-2)
-    expect(processors[15].phase).toBe(DayPhase.EVENTS);
-    expect(processors[16].phase).toBe(DayPhase.EVENTS);
-    expect(processors[17].phase).toBe(DayPhase.EVENTS); // vocational (D-2)
+    expect(processors[11].id).toBe('contract-events');
+    // Maintenance takes its hours before repairs use the rest.
+    expect(processors[12].id).toBe('maintenance');
+    expect(processors[13].id).toBe('repair-progress');
+    expect(processors[14].phase).toBe(DayPhase.UNITS); // refit
+    expect(processors[15].phase).toBe(DayPhase.FINANCES); // dailyCosts
+    expect(processors[16].phase).toBe(DayPhase.FINANCES); // financial (D-2)
+    expect(processors[17].phase).toBe(DayPhase.EVENTS);
     expect(processors[18].phase).toBe(DayPhase.EVENTS);
-    expect(processors[19].phase).toBe(DayPhase.EVENTS);
-    expect(processors[20].phase).toBe(DayPhase.EVENTS); // faction-standing (D-2)
-    expect(processors[21].phase).toBe(DayPhase.EVENTS + 10); // bridge
-    expect(processors[22].phase).toBe(DayPhase.CLEANUP); // inventory
+    expect(processors[19].phase).toBe(DayPhase.EVENTS); // vocational (D-2)
+    expect(processors[20].phase).toBe(DayPhase.EVENTS);
+    expect(processors[21].phase).toBe(DayPhase.EVENTS);
+    expect(processors[22].phase).toBe(DayPhase.EVENTS);
+    expect(processors[23].phase).toBe(DayPhase.EVENTS); // faction-standing (D-2)
+    expect(processors[24].phase).toBe(DayPhase.EVENTS + 10); // bridge
+    expect(processors[25].phase).toBe(DayPhase.CLEANUP); // inventory
   });
 });

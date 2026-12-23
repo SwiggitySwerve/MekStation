@@ -11,12 +11,14 @@ import * as os from 'os';
 import * as path from 'path';
 import React from 'react';
 
+import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildMechBayUnitLoadoutMaps } from '@/pages/gameplay/campaigns/[id]/mech-bay';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import {
   SAMPLE_REPAIR_BAY,
@@ -137,6 +139,44 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId('mech-bay-ticket-count-unit-warhammer'),
     ).toHaveTextContent('0 tickets');
+  });
+
+  it('shows quality and the last maintenance check while checks are on', () => {
+    const [first, second] = SAMPLE_ROSTER_UNITS;
+    const bay = (maintenance?: Record<string, IUnitMaintenance>) => (
+      <MechBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={[]}
+        campaignId="c1"
+        maintenanceByUnitId={maintenance}
+      />
+    );
+    const { rerender } = render(
+      bay({
+        [first.unitId]: {
+          quality: PartQuality.C,
+          cycleDays: 0,
+          lastCheck: {
+            date: '3025-01-08',
+            maintained: false,
+            shiftHours: 0,
+            roll: 4,
+            targetNumber: 9,
+            qualityBefore: PartQuality.D,
+          },
+        },
+      }),
+    );
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent(
+      'Quality: C (Below Average) | Last Check: 3025-01-08, rolled 4 against 9, was D, no technician had time',
+    );
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
+    ).toHaveTextContent('Quality: D (Standard) | Not checked yet');
+    rerender(bay());
+    expect(screen.queryByText(/Quality:/)).not.toBeInTheDocument();
   });
 
   it('provides a Repair Bay drill-down link per row', () => {

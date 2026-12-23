@@ -54,7 +54,10 @@ export interface ForceRepositoryOptions {
 
 export interface IForceRepository {
   initialize(): void;
-  createForce(request: ICreateForceRequest): IForceOperationResult;
+  createForce(
+    request: ICreateForceRequest,
+    slotCount?: number,
+  ): IForceOperationResult;
   updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
   deleteForce(id: string): IForceOperationResult;
   getForceById(id: string): ForceEntity | null;
@@ -156,9 +159,12 @@ export class ForceRepository implements IForceRepository {
   // Force CRUD Operations
   // ===========================================================================
 
-  createForce = (request: ICreateForceRequest): IForceOperationResult => {
+  createForce = (
+    request: ICreateForceRequest,
+    slotCount?: number,
+  ): IForceOperationResult => {
     this.initialize();
-    return createForceOperation(request);
+    return createForceOperation(request, slotCount);
   };
 
   /**

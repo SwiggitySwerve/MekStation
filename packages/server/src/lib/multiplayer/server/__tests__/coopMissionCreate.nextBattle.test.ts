@@ -4,6 +4,9 @@
  */
 import assert from 'node:assert/strict';
 
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+
+import { Faction, getRAT } from '@/constants/scenario/rats';
 import {
   newContractRules,
   recordContractResult,
@@ -13,6 +16,9 @@ import {
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { GameSide } from '@/types/gameplay';
+import { Era } from '@/types/temporal/Era';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { missionRequest } from './coopMissionCreate.fixture';
@@ -86,4 +92,74 @@ it('starts a new match once the contract counts the last one', async () => {
   expect(second).not.toBe(first);
   expect(await launch(next)).toBe(second);
   expect((await launchedUnits(store, second)).size).toBe(4);
+});
+
+it('sizes the enemy of a contract battle to the units both players send', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-host', unitRef: 'atlas-as7-d' }],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+  const { campaignId, host, request, store } = fixture;
+  const stored = readCampaign(campaignId);
+  assert.ok(stored.kind === 'ok');
+  const contract = createContract({
+    id: 'mission-1',
+    name: 'Raid',
+    employerId: 'Davion',
+    targetId: 'Kurita',
+    startDate: '3025-07-01T12:00:00.000Z',
+    endDate: '3025-10-01T12:00:00.000Z',
+  });
+  const battle: IContractBattle = {
+    id: 'scn-1',
+    forceId: 'force-host',
+    role: CombatRole.FRONTLINE,
+    enemy: 'Kurita',
+    scenarioType: 'standup',
+    conditions: {},
+    strengthPercent: 50,
+    offeredOn: '3025-07-04',
+    dueOn: '3025-07-10',
+  };
+  const saved = saveCampaign(
+    {
+      ...stored.record,
+      body: {
+        ...stored.record.body,
+        missions: stored.record.body.missions.map(([id, mission]) => [
+          id,
+          id === 'mission-1'
+            ? {
+                ...contract,
+                ...newContractRules(contract, { useAtBScenarios: true }),
+                battles: [battle],
+              }
+            : mission,
+        ]),
+      },
+    },
+    stored.record.version,
+  );
+  assert.equal(saved.kind, 'ok', JSON.stringify(saved));
+  const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
+  assert.ok(entry);
+  const body = missionRequest(entry);
+  const response = await post(
+    { ...body, config: { ...body.config, scenarioId: battle.id } },
+    host,
+  );
+  assert.ok(response.status < 300, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const enemies = [...(await launchedUnits(store, matchId)).values()].filter(
+    ({ side }) => side === GameSide.Opponent,
+  );
+  const table = getRAT(Faction.DRACONIS_COMBINE, Era.CLAN_INVASION).entries;
+  const enemyBV = enemies.reduce((sum, { unitRef }) => {
+    const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
+    assert.ok(entry, `${unitRef} is not a Kurita unit`);
+    return sum + entry.bv;
+  }, 0);
+  // Atlas AS7-D 1,897 and Marauder MAD-3R 1,363, at half strength.
+  expect(enemyBV / 1630).toBeGreaterThan(0.85);
+  expect(enemyBV / 1630).toBeLessThan(1.15);
 });

@@ -5,6 +5,7 @@ import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
  * quote. The service re-derives the order from the current source at commit.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
   SerializedCampaignBody,
   SerializedCampaignRosterState,
@@ -18,11 +19,17 @@ import type { IPilot, IPilotSkills } from '@/types/pilot';
 import { isWithinOutcomeRetention } from '@/lib/campaign/appliedOutcomes';
 import { hasForeignCareer } from '@/lib/campaign/authority/soloRoster';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
-import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import {
+  addCampaignDays,
+  nextCampaignDay,
+} from '@/lib/campaign/campaignCalendar';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
   serializeFinances,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsProcessor';
+import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
   recoverPilotOverTime,
@@ -89,6 +96,60 @@ function restOrders(
       cost: 0,
       stock: [],
     }));
+}
+
+/**
+ * The company's finances and loans after a number of days, by the same
+ * processors any other campaign day runs. Each day is charged once and kept,
+ * because every order on the desk asks about the same coming days.
+ */
+function companyDays(
+  campaign: ICampaign,
+  roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
+): (days: number) => ICampaign {
+  if (!campaign.options.soloDailyCosts) return () => campaign;
+  const pilots = roster.pilots.map(deserializeRosterEntry);
+  const stores = {
+    roster: {
+      getState: () => ({
+        pilots,
+        applyPilotPatches: notWritten,
+      }),
+    },
+    vault: {
+      getState: () => ({
+        pilots: [...vault.values()],
+        vaultLoaded: true,
+        loadPilots: notWritten,
+        savePilotAwards: notWritten,
+      }),
+      setState: notWritten,
+    },
+    markUnsavedPilotAwards: notWritten,
+    quarantineUnappliedDeltas: notWritten,
+  };
+  const steps = [
+    createDailyCostsProcessor(stores),
+    createFinancialProcessor(stores),
+  ];
+  const after = [campaign];
+  return (days) => {
+    while (after.length <= days) {
+      const today = after[after.length - 1];
+      const paid = steps.reduce(
+        (current, step) => step.process(current, today.currentDate).campaign,
+        today,
+      );
+      after.push({ ...paid, currentDate: nextCampaignDay(today.currentDate) });
+    }
+    return after[days];
+  };
+}
+
+/** Pay and upkeep only read the roster and the vault. */
+function notWritten(): never {
+  throw new Error('Daily costs must not write to the roster or the vault');
 }
 
 function projectElapsedDays(
@@ -182,6 +243,7 @@ function projectOrder(
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
   work: ISoloRecoveryWork,
+  afterDays: (days: number) => ICampaign,
 ): ISoloRecoveryPlan {
   const { body } = source.record;
   const { pilot: _pilot, skills, workshop, ...order } = work;
@@ -203,6 +265,7 @@ function projectOrder(
           'The price or completion date could not be verified.',
         days: 0,
         cost: 0,
+        upkeep: 0,
         stock: [],
         endsOn: body.currentDate,
         balanceAfter: body.finances.balance,
@@ -217,7 +280,10 @@ function projectOrder(
     work,
     endsOn,
   );
-  const balance = campaign.finances.balance.subtract(amount);
+  const company: ICampaignWithCommand = afterDays(order.days);
+  const { finances } = company;
+  const upkeep = campaign.finances.balance.subtract(finances.balance);
+  const balance = finances.balance.subtract(amount);
   const blocked =
     order.blocked ??
     (balance.isNegative() && amount.isPositive()
@@ -228,6 +294,7 @@ function projectOrder(
     details,
     endsOn,
     readiness,
+    upkeep: upkeep.amount,
     balanceAfter: balance.amount,
     ...(blocked && { blocked }),
   };
@@ -251,9 +318,10 @@ function projectOrder(
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
+      ...(company.loans && { loans: company.loans }),
       finances: serializeFinances({
-        ...campaign.finances,
-        ...recordTransaction(campaign.finances, transaction),
+        ...finances,
+        ...recordTransaction(finances, transaction),
       }),
     };
   };
@@ -278,5 +346,8 @@ export function planSoloRecovery(
         : [];
     }),
   ];
-  return orders.map((work) => projectOrder(source, campaign, roster, work));
+  const afterDays = companyDays(campaign, roster, vault);
+  return orders.map((work) =>
+    projectOrder(source, campaign, roster, work, afterDays),
+  );
 }

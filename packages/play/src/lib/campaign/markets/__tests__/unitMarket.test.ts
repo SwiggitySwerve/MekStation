@@ -21,13 +21,18 @@ import {
   createHostCoopSession,
   createGuestCoopSession,
 } from '@/types/campaign/CoopSession';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
+import {
+  ForceRole,
+  FormationLevel,
+  MissionStatus,
+} from '@/types/campaign/enums';
 import { IFinances } from '@/types/campaign/IFinances';
 import {
   UnitMarketRarity,
   UnitMarketType,
   MARKET_TYPE_QUALITY,
 } from '@/types/campaign/markets/marketTypes';
+import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import {
@@ -360,8 +365,10 @@ describe('Unit Market', () => {
         expect(typeof offer.quality).toBe('string');
         expect(offer.quality).toMatch(/^[A-F]$/);
         expect(typeof offer.pricePercent).toBe('number');
-        expect(offer.pricePercent).toBeGreaterThanOrEqual(85);
-        expect(offer.pricePercent).toBeLessThanOrEqual(115);
+        // The market's own modifier moves the rolled 85-115 by five a point.
+        const market = offer.marketType === UnitMarketType.OPEN ? 5 : -5;
+        expect(offer.pricePercent).toBeGreaterThanOrEqual(85 + market);
+        expect(offer.pricePercent).toBeLessThanOrEqual(115 + market);
         expect(typeof offer.baseCost).toBe('number');
         expect(offer.baseCost).toBeGreaterThan(0);
         expect(typeof offer.expirationDate).toBe('string');
@@ -377,18 +384,57 @@ describe('Unit Market', () => {
       }
     });
 
-    it('should generate offers for multiple market types', () => {
-      const campaign = createTestCampaign();
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const marketTypes = new Set(offers.map((o) => o.marketType));
-      expect(marketTypes.size).toBeGreaterThan(1);
+    it('sells what the employer has only during a contract', () => {
+      const markets = (campaign: ICampaign) =>
+        Array.from(
+          new Set(
+            Array.from({ length: 40 }, (_, seed) =>
+              generateUnitOffers(campaign, createSeededRandom(seed + 1)),
+            )
+              .flat()
+              .map(({ marketType }) => marketType),
+          ),
+        ).sort();
+      const idle = createTestCampaign();
+      expect(markets(idle)).toEqual([
+        UnitMarketType.MERCENARY,
+        UnitMarketType.OPEN,
+      ]);
+      const contract = createContract({
+        id: 'contract-1',
+        name: 'Raid',
+        employerId: 'davion',
+        targetId: 'liao',
+        status: MissionStatus.ACTIVE,
+        endDate: '3025-12-31',
+      });
+      expect(
+        markets({ ...idle, missions: new Map([[contract.id, contract]]) }),
+      ).toEqual([
+        UnitMarketType.EMPLOYER,
+        UnitMarketType.MERCENARY,
+        UnitMarketType.OPEN,
+      ]);
+      expect(markets({ ...idle, campaignType: CampaignType.CLAN })).toEqual([
+        UnitMarketType.OPEN,
+      ]);
     });
 
-    it('should generate offers for multiple rarities', () => {
-      const campaign = createTestCampaign();
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const rarities = new Set(offers.map((o) => o.rarity));
-      expect(rarities.size).toBeGreaterThan(1);
+    it('counts a single offer as none', () => {
+      // Every die shows two, so an uncommon market rolls 2 + 2 - 3 = 1.
+      expect(generateUnitOffers(createTestCampaign(), () => 0.2)).toEqual([]);
+    });
+
+    it('sells no design before its year', () => {
+      const early = createTestCampaign('2480-06-15T00:00:00Z');
+      const names = Array.from({ length: 40 }, (_, seed) =>
+        generateUnitOffers(early, createSeededRandom(seed + 1)),
+      )
+        .flat()
+        .map(({ unitId }) => unitId);
+      expect(new Set(names)).toEqual(
+        new Set(['wasp-wsp-1a', 'stinger-stg-3r', 'archer-arc-2r']),
+      );
     });
 
     it('should produce deterministic results with same seed', () => {
@@ -398,6 +444,7 @@ describe('Unit Market', () => {
 
       expect(offers1.length).toBe(offers2.length);
       for (let i = 0; i < offers1.length; i++) {
+        expect(offers1[i].id).toBe(offers2[i].id);
         expect(offers1[i].unitId).toBe(offers2[i].unitId);
         expect(offers1[i].unitName).toBe(offers2[i].unitName);
         expect(offers1[i].rarity).toBe(offers2[i].rarity);
@@ -537,7 +584,7 @@ describe('Unit Market', () => {
       };
       const offer = {
         id: 'offer-locust',
-        unitId: 'unit-locust-lct1v',
+        unitId: 'locust-lct-1v',
         unitName: 'Locust LCT-1V',
         rarity: UnitMarketRarity.COMMON,
         marketType: UnitMarketType.OPEN,
@@ -552,8 +599,11 @@ describe('Unit Market', () => {
       expect(result.success).toBe(true);
       expect(result.campaign?.finances.balance.amount).toBe(488_000);
       expect(result.campaign?.forces.get('force-root')?.unitIds).toContain(
-        'unit-locust-lct1v',
+        'bought-offer-locust',
       );
+      expect(result.campaign?.unitMaintenance).toEqual({
+        'bought-offer-locust': { quality: 'C', cycleDays: 0 },
+      });
     });
 
     it('should reject purchases that exceed the campaign balance', () => {

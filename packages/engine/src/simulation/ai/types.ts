@@ -153,6 +153,8 @@ export interface IAIUnitState {
     Record<string, import('@/types/gameplay').IAmmoSlotState>
   >;
   readonly iNarcHomingTeams?: readonly string[];
+  /** Its Blue Shield is up, which halves PPC hits. */
+  readonly blueShieldActive?: boolean;
 
   /** Current position */
   readonly position: IHexCoordinate;

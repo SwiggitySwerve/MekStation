@@ -1,10 +1,8 @@
 import type { StateCreator } from 'zustand';
 
-import type {
-  ICreateForceRequest,
-  IUpdateForceRequest,
-  ForcePosition,
-} from '@/types/force';
+import type { ICreateForceRequest, IUpdateForceRequest } from '@/types/force';
+
+import { ForcePosition } from '@/types/force';
 
 import type {
   AssignmentResponse,
@@ -152,6 +150,19 @@ function assignmentAction(
   );
 }
 
+/** One change to a slot, through the assignment route. */
+function updateAssignmentRequest(
+  assignmentId: string,
+  change: { pilotId?: string; unitId?: string; position?: ForcePosition },
+): () => Promise<Response> {
+  return () =>
+    fetch(`/api/forces/assignments/${assignmentId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+    });
+}
+
 function assignPilotAction(
   set: ForceSet,
   get: ForceGet,
@@ -160,12 +171,7 @@ function assignPilotAction(
     assignmentAction(
       set,
       get,
-      () =>
-        fetch(`/api/forces/assignments/${assignmentId}/pilot`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pilotId }),
-        }),
+      updateAssignmentRequest(assignmentId, { pilotId }),
       'Failed to assign pilot',
     );
 }
@@ -178,12 +184,7 @@ function assignUnitAction(
     assignmentAction(
       set,
       get,
-      () =>
-        fetch(`/api/forces/assignments/${assignmentId}/unit`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ unitId }),
-        }),
+      updateAssignmentRequest(assignmentId, { unitId }),
       'Failed to assign unit',
     );
 }
@@ -248,12 +249,7 @@ function setAssignmentPositionAction(
     assignmentAction(
       set,
       get,
-      () =>
-        fetch(`/api/forces/assignments/${assignmentId}/position`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ position }),
-        }),
+      updateAssignmentRequest(assignmentId, { position }),
       'Failed to set position',
     );
 }
@@ -266,11 +262,8 @@ function promoteToLeadAction(
     assignmentAction(
       set,
       get,
-      () =>
-        fetch(`/api/forces/assignments/${assignmentId}/promote`, {
-          method: 'POST',
-        }),
-      'Failed to promote',
+      updateAssignmentRequest(assignmentId, { position: ForcePosition.Lead }),
+      'Failed to make lead',
     );
 }
 

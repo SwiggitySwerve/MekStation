@@ -1,5 +1,6 @@
 export { createHealingProcessor } from './healingProcessor';
 export { contractProcessor } from './contractProcessor';
+export { contractEventsProcessor } from './contractEventsProcessor';
 export { contractMoraleProcessor } from './contractMoraleProcessor';
 export {
   createPostBattleProcessor,

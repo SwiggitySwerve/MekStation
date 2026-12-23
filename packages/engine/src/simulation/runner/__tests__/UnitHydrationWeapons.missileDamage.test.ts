@@ -169,10 +169,11 @@ describe('catalog missile launcher hydration', () => {
 
   // Follow-up 93: Clan LRT/SRT carry Java's per-missile damage (CLLRT10: 1 x 10,
   // MissileWeaponHandler.java:308-318; CLSRT4: 2 x 4, SRMHandler.java:66-78).
-  it('gives Clan LRT/SRT torpedoes Java damage; leaves srmt1os unchanged', () => {
+  it('gives Clan LRT/SRT torpedoes Java damage, one-shot launchers too', () => {
     expect(hydrate('lrtorpedo10').damage).toBe(10);
     expect(hydrate('srt4').damage).toBe(8);
-    expect(hydrate('srmt1os').damage).toBe(0);
+    expect(hydrate('srmt1os').damage).toBe(2);
+    expect(hydrate('srt2-os').damage).toBe(4);
   });
 
   it('keeps MML at the SRM figure per missile (mode question, not fixed here)', () => {

@@ -17,6 +17,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 import type {
   IEncounter,
@@ -283,9 +284,24 @@ export function buildEncounterFromScenario(
  * Turn an AtB scenario-type slug into a human-readable label
  * (`base_attack` → `Base Attack`).
  */
-function formatScenarioType(scenarioType: string): string {
+export function formatScenarioType(scenarioType: string): string {
   return scenarioType
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+/** The map and the goal of a contract battle. */
+export function battleSetup({
+  scenarioType,
+  conditions,
+}: Pick<IContractBattle, 'scenarioType' | 'conditions'>): Pick<
+  IEncounter,
+  'mapConfig' | 'victoryConditions'
+> {
+  return {
+    // Four to six units a side play on the middle board size.
+    mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
+    victoryConditions: deriveVictoryConditions(scenarioType),
+  };
 }

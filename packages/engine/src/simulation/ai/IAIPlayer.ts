@@ -50,6 +50,8 @@ export type {
 export interface IPhysicalAttackOrder {
   readonly attackType: PhysicalAttackType;
   readonly limb?: PhysicalAttackLimb;
+  /** Swing with both hands (Zweihander). */
+  readonly twoHandedZweihander?: boolean;
 }
 
 export interface IPhysicalAttackChoice {

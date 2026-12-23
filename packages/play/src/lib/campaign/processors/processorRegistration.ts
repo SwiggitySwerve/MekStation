@@ -1,8 +1,11 @@
 import type { ICampaignDayStores } from '../campaignDayStores';
 
+import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline } from '../dayPipeline';
+import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
+import { contractEventsProcessor } from './contractEventsProcessor';
 import { contractMoraleProcessor } from './contractMoraleProcessor';
 import { contractProcessor } from './contractProcessor';
 import { createDailyCostsProcessor } from './dailyCostsProcessor';
@@ -42,6 +45,7 @@ let registered = false;
  *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390) [Wave 5]
  *   4. contractProcessor         (phase = MISSIONS = 400)
  *      contractMoraleProcessor   (phase = MISSIONS + 10 = 410, monthly)
+ *      contractEventsProcessor   (phase = MISSIONS + 20 = 420, monthly)
  *   5. healingProcessor          (phase = PERSONNEL = 100, runs earlier
  *      because it doesn't depend on combat outcomes — pre-Wave-5 order
  *      preserved)
@@ -71,6 +75,8 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   pipeline.register(createPostBattleProcessor(stores));
   pipeline.register(salvageProcessor);
   pipeline.register(repairQueueBuilderProcessor);
+  // Maintenance takes its hours from the shift before repairs use the rest.
+  pipeline.register(createMaintenanceProcessor(stores));
   pipeline.register(repairProgressProcessor);
   pipeline.register(createHealingProcessor(stores));
   pipeline.register(contractProcessor);
@@ -78,6 +84,7 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager
   // .java:1264-1271 (e7adc2c).
   pipeline.register(contractMoraleProcessor);
+  pipeline.register(contractEventsProcessor);
   pipeline.register(createDailyCostsProcessor(stores));
   // Per audit finding D-2 (2026-06-09): the role-based financial
   // processor (phase FINANCES, same as dailyCosts) was shipped and
@@ -95,6 +102,8 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   // work, and turnover payouts must debit the balance before the
   // FINANCES phase settles the day's books.
   pipeline.register(createTurnoverProcessor(stores));
+  // Orders for stores are placed before the day's orders are looked for.
+  pipeline.register(restockProcessor);
   registerAcquisitionProcessor();
   // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
   // processor runs in DayPhase.UNITS (alongside maintenance/repair work);

@@ -35,13 +35,16 @@
  *    evidence — included for the map's completeness per design R4
  *    ("fails on unknown types" requires every declared type to have a
  *    definitive sign, not just the ones current processors emit).
+ *  - `Miscellaneous` — additive. Its one producer is a game master's funds
+ *    correction, whose amount is signed and added as it is
+ *    (`GmCampaignInterventionPreview.ts`, `buildFundsTransactionEffect`).
  *  - Every other type — subtractive. Confirmed by call-site evidence for
  *    `Expense` (`dailyCostsProcessing.ts:124-132`, salary-via-Expense;
  *    `turnoverProcessor.ts:83-97`, retirement payout), `Maintenance`
  *    (`dailyCostsProcessing.ts:151-159`, `financialProcessor.ts:297-330`),
  *    `Salary`/`Overhead`/`FoodAndHousing`/`LoanPayment`/`Tax`
  *    (`financialProcessor.ts`, all `.subtract(...)`). `Repair`,
- *    `Miscellaneous`, `UnitPurchase`, `PartPurchase`, `TurnoverPayout`
+ *    `UnitPurchase`, `PartPurchase`, `TurnoverPayout`
  *    have no current producer in `campaign.finances.transactions` (some
  *    are reserved/unused enum values today) — classified subtractive by
  *    the established codebase default (`FinanceService.ts`'s own
@@ -76,7 +79,7 @@ export const TRANSACTION_TYPE_SIGN: Readonly<Record<TransactionType, 1 | -1>> =
     [TransactionType.Expense]: -1,
     [TransactionType.Repair]: -1,
     [TransactionType.Maintenance]: -1,
-    [TransactionType.Miscellaneous]: -1,
+    [TransactionType.Miscellaneous]: 1,
     [TransactionType.Salary]: -1,
     [TransactionType.LoanPayment]: -1,
     [TransactionType.Tax]: -1,

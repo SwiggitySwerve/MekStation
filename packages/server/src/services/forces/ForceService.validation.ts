@@ -5,9 +5,15 @@ import type {
   IForceValidationWarning,
 } from '@/types/force';
 
+import {
+  ForceType,
+  getDefaultSlotCount,
+  getForceTypeName,
+} from '@/types/force';
 import { PilotStatus } from '@/types/pilot';
 
 import { getPilotRepository } from '../pilots/PilotRepository';
+import { mixesTechBases } from './ForceService.techBase';
 
 export function validatePilotAvailability(status: PilotStatus): {
   available: boolean;
@@ -53,6 +59,22 @@ export function validateForce(force: IForce): IForceValidation {
     warnings.push({
       code: 'EMPTY_SLOTS',
       message: `Force has ${emptySlots.length} empty slot(s)`,
+    });
+  }
+
+  const filled = force.assignments.length - emptySlots.length;
+  const normalSize = getDefaultSlotCount(force.forceType);
+  if (force.forceType !== ForceType.Custom && filled > normalSize) {
+    warnings.push({
+      code: 'OVER_SIZE',
+      message: `Force fills ${filled} slots. The usual size of a ${getForceTypeName(force.forceType)} is ${normalSize}.`,
+    });
+  }
+
+  if (mixesTechBases(force.assignments)) {
+    warnings.push({
+      code: 'MIXED_TECH',
+      message: 'Force mixes Inner Sphere and Clan technology.',
     });
   }
 

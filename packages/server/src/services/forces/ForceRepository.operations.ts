@@ -25,6 +25,7 @@ import {
 
 export function createForceOperation(
   request: ICreateForceRequest,
+  slotCount: number = getDefaultSlotCount(request.forceType),
 ): IForceOperationResult {
   const db = getSQLiteService().getDatabase();
   const id = `force-${uuidv4()}`;
@@ -48,7 +49,6 @@ export function createForceOperation(
       now,
     );
 
-    const slotCount = getDefaultSlotCount(request.forceType);
     const insertAssignment = db.prepare(`
       INSERT INTO force_assignments (id, force_id, pilot_id, unit_id, position, slot, notes)
       VALUES (?, ?, ?, ?, ?, ?, ?)

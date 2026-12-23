@@ -33,12 +33,10 @@
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
-import {
-  lowProfileClusterModifier,
-  missileClusterModifier,
-} from '@/simulation/runner/phases/weaponAttackClusterModifiers';
+import { missileClusterModifier } from '@/simulation/runner/phases/weaponAttackClusterModifiers';
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
 
+import { lowProfileClusterModifier } from '../clusterWeapons/autocannonFire';
 import { resolveMissileClusterDamage } from '../gameSessionAttackResolution.ams';
 import { calculateClusterModifiers } from '../specialWeaponMechanics';
 

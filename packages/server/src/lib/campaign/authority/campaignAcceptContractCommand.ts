@@ -377,7 +377,10 @@ function nextSourceRecordAfterAccept(
         contractId,
         {
           ...acceptedOffer,
-          ...newContractRules(acceptedOffer),
+          ...newContractRules(
+            acceptedOffer,
+            asRecord(source.storedBody.options) ?? undefined,
+          ),
           status: MissionStatus.ACTIVE,
         },
       ],

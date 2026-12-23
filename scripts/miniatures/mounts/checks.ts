@@ -37,6 +37,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 
 import type { IPlacedSeat, IPreparedLevel } from './assemble';
 
@@ -437,11 +438,14 @@ export async function stockRoster(
     );
   }
   return {
-    weapons: weapons.map((w) => ({
-      id: w.id,
-      name: w.name,
-      location: String(w.location),
-    })),
+    // A TAG or C3 master is a fitting on the figure, not a gun to account for.
+    weapons: weapons
+      .filter((w) => !isTagDesignatorWeapon(w))
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        location: String(w.location),
+      })),
     rosterHash,
     fittings: recordedFittings(adapted.criticalSlotManifest, weapons),
   };

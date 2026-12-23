@@ -27,6 +27,7 @@ import { determineMatchTerminalState } from './matchTerminalState';
 import {
   runAttackPhase,
   runControlRollPhase,
+  runEarlyPhysicalAttackPhase,
   runHeatPhase,
   runMovementPhase,
   runPhysicalAttackPhase,
@@ -255,6 +256,14 @@ export class SimulationRunner {
       manifestsByUnit,
     };
     const botPlayer: IAIPlayer = this.aiPlayerFactory(random, DEFAULT_BEHAVIOR);
+    const meleeContext = {
+      ...fallContext,
+      botPlayer,
+      invariantRunner: this.invariantRunner,
+      violations,
+      random,
+      movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
+    };
 
     let currentState = state;
     let turn = 1;
@@ -295,6 +304,11 @@ export class SimulationRunner {
 
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
 
+      currentState = runEarlyPhysicalAttackPhase({
+        ...meleeContext,
+        state: currentState,
+      });
+
       currentState = runAttackPhase({
         state: currentState,
         botPlayer,
@@ -321,18 +335,8 @@ export class SimulationRunner {
       }
 
       currentState = runPhysicalAttackPhase({
+        ...meleeContext,
         state: currentState,
-        botPlayer,
-        invariantRunner: this.invariantRunner,
-        violations,
-        events,
-        gameId,
-        grid,
-        random,
-        movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
-        optionalRules: settings.optionalRules,
-        manifestsByUnit,
-        environmentalConditions: settings.environmentalConditions,
       });
 
       currentState = runPSRPhase({

@@ -600,7 +600,7 @@ export class BotPlayer implements IAIPlayer {
     const attack = firstLegalAttack(
       target,
       meleeTargets,
-      openAttacks(bestAttack, options, tonnage, piloting),
+      openAttacks(bestAttack, options, tonnage, piloting, attacker.abilities),
       options.toHitFor,
     );
     if (!attack) return null;
@@ -610,8 +610,7 @@ export class BotPlayer implements IAIPlayer {
       payload: {
         attackerId: attacker.unitId,
         targetId: attack.target.unitId,
-        attackType: attack.attackType,
-        ...(attack.limb ? { limb: attack.limb } : {}),
+        ...attack.order,
       },
     };
   }

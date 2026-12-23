@@ -1,4 +1,5 @@
 /** Pure staged completion rules. Callers: battle results, the day step. */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type {
   ContractLifecyclePolicy,
   IContractLifecycleState,
@@ -22,6 +23,7 @@ import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import { missionTransitionRefusal } from '../missionStatusMachine';
+import { refusedBattles } from './contractBattles';
 import { contractLengthToDays } from './contractLength';
 
 export type ContractVerdict =
@@ -39,7 +41,10 @@ export type RecommendedVerdict =
   | { readonly kind: 'insufficient-history' }
   | {
       readonly kind: 'recommended';
-      readonly verdict: MissionStatus.SUCCESS | MissionStatus.FAILED;
+      readonly verdict:
+        | MissionStatus.SUCCESS
+        | MissionStatus.PARTIAL
+        | MissionStatus.FAILED;
       readonly score: number;
       readonly unscored: number;
     };
@@ -99,13 +104,15 @@ function dateOf(value: string | undefined): Date {
  */
 export function newContractRules(
   offer: Pick<IContract, 'startDate' | 'endDate'>,
-): Pick<IContract, 'lifecycleRulesVersion' | 'lifecycle'> {
+  options?: Pick<ICampaignOptions, 'useAtBScenarios'>,
+): Pick<IContract, 'lifecycleRulesVersion' | 'lifecycle' | 'battles'> {
   const termDays = Math.round(
     (Date.parse(offer.endDate ?? '') - Date.parse(offer.startDate ?? '')) /
       86_400_000,
   );
   if (!(termDays > 0)) return {};
   return {
+    ...(options?.useAtBScenarios ? { battles: [] } : {}),
     lifecycleRulesVersion: CURRENT_LIFECYCLE_RULES_WRITER,
     lifecycle: {
       termDays,
@@ -150,9 +157,9 @@ export function completionReadiness(
   } as const;
 }
 
-/** A routed enemy is a success. Otherwise a negative score fails. The pin's
- * PARTIAL/early BREACH arms are unreachable without victory-point targets or a
- * manual early-end policy. */
+/** A routed enemy is a success. Otherwise a negative score fails, and a
+ * refused battle scores as a lost one. Where the contract offers battles,
+ * ending it without having fought any is only a partial success. */
 export function recommendedVerdict(
   contract: IContract,
   historyComplete = true,
@@ -165,14 +172,19 @@ export function recommendedVerdict(
     (sum, entry) =>
       sum +
       (entry.result === 'victory' ? 2 : entry.result === 'defeat' ? -2 : 0),
-    0,
+    0 - 2 * refusedBattles(contract).length,
   );
+  const unfought = contract.battles !== undefined && !state.results.length;
   return {
     kind: 'recommended',
     verdict:
-      score >= 0 || contract.moraleLevel === AtBMoraleLevel.ROUTED
+      contract.moraleLevel === AtBMoraleLevel.ROUTED
         ? MissionStatus.SUCCESS
-        : MissionStatus.FAILED,
+        : score < 0
+          ? MissionStatus.FAILED
+          : unfought
+            ? MissionStatus.PARTIAL
+            : MissionStatus.SUCCESS,
     score,
     unscored: state.results.filter((entry) => entry.result === 'unscored')
       .length,
