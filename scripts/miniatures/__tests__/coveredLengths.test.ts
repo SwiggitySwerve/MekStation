@@ -109,7 +109,14 @@ const ridge =
     length <= height && anchor.rest.origin[0] === PLACES[id as Place][2]
       ? `blocked:${id}[0]`
       : undefined;
-const verifier = (faults: Partial<Record<Place, Fault>>) => ({
+/** The seats which pass over no length. */
+const uncovered = ({ hardpoints }: GalleryTable) =>
+  hardpoints.filter((s) => !s.coveredLengths).map((s) => s.id);
+
+const verifier = (
+  faults: Partial<Record<Place, Fault>>,
+  sections = uncovered,
+) => ({
   checkLoadout: (row: Loadout, t: GalleryTable) => {
     const drawn = lengths(row, t);
     return t.hardpoints.flatMap(
@@ -117,10 +124,7 @@ const verifier = (faults: Partial<Record<Place, Fault>>) => ({
         (s.id in drawn && faults[s.id as Place]?.(drawn[s.id], s, drawn)) || [],
     );
   },
-  checkSections: ({ hardpoints }: GalleryTable) =>
-    hardpoints.flatMap(
-      (s) => s.coveredLengths?.map((id) => `${s.id}<${id}`) ?? [],
-    ),
+  checkSections: sections,
 });
 
 function settle(
@@ -128,18 +132,24 @@ function settle(
   faults: Partial<Record<Place, Fault>>,
   rows: Loadout[],
   studio?: readonly ISeatHardpoint[],
+  sections?: (t: GalleryTable) => string[],
 ) {
-  const real = verifier(faults);
+  const real = verifier(faults, sections);
   const placer = tableLengths(real);
   const placed: ISeatFit = {
     table: start,
     issues: rows.map((row) => placer.checkLoadout(row, start)),
     moved: [],
   };
-  const got = settleLengths({ ...placed, sectionIssues: [] }, rows, real, {
-    placements,
-    studio,
-  });
+  const got = settleLengths(
+    { ...placed, sectionIssues: ['placed'] },
+    rows,
+    real,
+    {
+      placements,
+      studio,
+    },
+  );
   const at = (id: Place) =>
     got.table.hardpoints.find((s) => s.id === id)!.coveredLengths;
   return { ...got, at, drawn: rows.map((row) => lengths(row, got.table)) };
@@ -182,7 +192,7 @@ describe('the length of a barrel where it covers the muzzle', () => {
     expect(got.at('la')).toEqual(['la']);
     expect(got.drawn).toEqual([{ la: TABLE }]);
     // The sections are checked again on the settled table.
-    expect(got.sectionIssues).toEqual(['la<la']);
+    expect(got.sectionIssues).toEqual([]);
   });
 
   it('is left out for two estimates which would lead each other', () => {
@@ -250,9 +260,17 @@ describe('the length of a barrel where it covers the muzzle', () => {
       );
       expect(got.at('ct')).toBeUndefined();
       expect(got.issues).toEqual([['blocked:ct[0]']]);
-      expect(got.sectionIssues).toEqual([]);
+      expect(got.sectionIssues).toEqual(['ct', 'la', 'ra']);
     },
   );
+
+  it('stays when another length would break a cut', () => {
+    const cut = ({ hardpoints }: GalleryTable) =>
+      hardpoints.some((s) => s.coveredLengths) ? ['cut-support:ct'] : [];
+    const got = settle(chest(), { ct: ridge(2) }, all, undefined, cut);
+    expect(got.at('ct')).toBeUndefined();
+    expect(got.sectionIssues).toEqual([]);
+  });
 
   it('is the same on the board, which follows the studio', () => {
     const studio = settle(chest(), { ct: ridge(2) }, all).table.hardpoints;
@@ -283,6 +301,28 @@ describe('the length of a barrel where it covers the muzzle', () => {
         .hardpoints[0].anchor.rest.origin[0];
     expect(x(real)).toBe(4.4);
     expect(x(tableLengths(real))).toBe(0);
+  });
+
+  it('shows the checks the same seat again while the seats are placed', () => {
+    const real = verifier({});
+    const seen: ISeatHardpoint[] = [];
+    const placer = tableLengths({
+      ...real,
+      checkLoadout: (row, t) => {
+        seen.push(...t.hardpoints);
+        return real.checkLoadout(row, t);
+      },
+    });
+    const first = chest();
+    const [ct, ...arms] = first.hardpoints;
+    placer.checkLoadout(all[0], first);
+    placer.checkLoadout(all[0], table({ ...ct }, ...arms));
+    expect(seen[3]).not.toBe(seen[0]);
+    expect(seen[4]).toBe(seen[1]);
+    expect(seen[5]).toBe(seen[2]);
+    // Another table has other seats to take no length from.
+    placer.checkLoadout(all[0], table(arms[0]));
+    expect(seen[6].coveredLengths).toEqual([arms[0].id]);
   });
 
   it('keeps a flush lens while the seats are placed', () => {

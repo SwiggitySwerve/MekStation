@@ -230,6 +230,24 @@ describe('a gun as long as its twin', () => {
     for (const failure of failures)
       expect(failure).toMatch(/on arm at .*: length .* instead of/);
   });
+
+  it.each([undefined, 15])(
+    'is named when the assembler asks for the wrong length (%s)',
+    (twinReach) => {
+      const { assembleCustomMount: real } = jest.requireActual<
+        typeof assembler
+      >('@/components/gameplay/miniatureAssets/assembleCustomMount');
+      jest
+        .mocked(assembler.assembleCustomMount)
+        .mockImplementation((input, draw = hardware.seatHardware) =>
+          real(input, (at, styles, level, size) =>
+            draw(at, styles, level, { ...size, twinReach }),
+          ),
+        );
+      const failures = weaponSizeFailures(row(guns, [seat, left]));
+      expect(failures.filter((f) => f.includes(' on arm at '))).toHaveLength(2);
+    },
+  );
 });
 
 describe('a gun the assembler loses', () => {

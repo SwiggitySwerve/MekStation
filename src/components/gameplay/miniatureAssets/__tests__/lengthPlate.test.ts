@@ -102,10 +102,10 @@ describe('length', () => {
     (front) => {
       const estimated = { ...barrel(front), estimated: true as const };
       const got = drawn(seat({ barrelFit: estimated }), 'laser.s2');
-      const table = gunExtents('laser.s2', LEVELS[0], sizing);
       expect(got.muzzle).toBeCloseTo(front * 2, 2);
-      expect(got.width / table.width).toBeCloseTo(1, 2);
-      expect(got.height / table.height).toBeCloseTo(1, 2);
+      // Everything but the length is as on a seat without a barrel.
+      const { width, height } = drawn(seat(), 'laser.s2');
+      expect(got).toEqual({ width, height, muzzle: got.muzzle });
     },
   );
 

@@ -5,6 +5,8 @@
  * at last the table's. No length ever moves a gun from its place.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { lengthGiver } from '@/components/gameplay/miniatureAssets/loadoutSizing';
@@ -33,12 +35,19 @@ const withSeats = (
 /** Checks with the lengths which belong to a place alone: a measured barrel,
  * a flush lens and the table, but no estimate and no twin. */
 export function tableLengths(verifier: ISupportVerifier): ISupportVerifier {
+  // The checks remember a seat by its object: one copy for each seat.
+  const copies = new WeakMap<ISeatHardpoint, ISeatHardpoint>();
   const plain = (table: GalleryTable) => {
     const ids = table.hardpoints.map((s) => s.id);
     return withSeats(table, (seat) => {
       const lens = seat.barrelFit && isShallow(seat.barrelFit);
       const coveredLengths = lens ? ids.filter((id) => id !== seat.id) : ids;
-      return { ...seat, coveredLengths };
+      const known = copies.get(seat);
+      if (known && isDeepStrictEqual(known.coveredLengths, coveredLengths))
+        return known;
+      const copy = { ...seat, coveredLengths };
+      copies.set(seat, copy);
+      return copy;
     });
   };
   return {
@@ -117,7 +126,11 @@ export function settleLengths(
     if (
       trial !== fit &&
       covered(trial) < 0 &&
-      trial.issues.every((row, i) => noNewIssues(before[i], row))
+      trial.issues.every((row, i) => noNewIssues(before[i], row)) &&
+      noNewIssues(
+        verifier.checkSections(fit.table),
+        verifier.checkSections(trial.table),
+      )
     )
       fit = trial;
   }

@@ -30,6 +30,7 @@ import type {
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   seatHardware,
   takesOnlyPose,
@@ -153,18 +154,20 @@ function straight(seat: ISeatHardpoint): ISeatHardpoint {
   return { ...seat, podFace: { ...podFace, profile } };
 }
 
-/** What is wrong with the guns on one seat as drawn, in their own axes. */
+/** What is wrong with the guns on one seat as drawn, in their own axes. The
+ * size to expect comes from the rule, never from the caller who drew them. */
 function wrongSizes(
   seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
   level: MountLevel,
+  drawnWith: IGunSizing,
   sizing: IGunSizing,
 ): { style: ModuleStyle; text: string }[] {
   const single = styles.length === 1;
   const bracket = takesOnlyPose(seat, styles)
     ? undefined
     : weaponLayout(seat.weaponLayouts, styles);
-  const hardware = seatHardware(straight(seat), styles, level, sizing);
+  const hardware = seatHardware(straight(seat), styles, level, drawnWith);
   return hardware.weapons.flatMap((weapon, i) => {
     const style = styles[i];
     const frame = hardware.slotFrames?.[i] ?? seat.anchor.rest;
@@ -338,6 +341,11 @@ function inspect({
         `${kind} of ${gun} (${at.join(', ')})`,
       );
     }
+    const seats = Array.from(drawn.values(), ([seat]) => seat);
+    const sizingAt = placedSizing(seats, placements, {
+      tonnage,
+      chassisId: table.chassisId,
+    });
     for (const [seatId, [seat, styles, size]] of drawn) {
       if (styles.length > 1) {
         const ids = onSeat(seatId);
@@ -353,7 +361,9 @@ function inspect({
         );
       }
       if (!styles.length) continue;
-      for (const { style, text } of wrongSizes(seat, styles, level, size))
+      const wanted = sizingAt(seat);
+      const off = wrongSizes(seat, styles, level, size, wanted);
+      for (const { style, text } of off)
         wrong.add(
           `${variant}: size of ${style} on ${seatId} at ${level}: ${text}`,
         );
