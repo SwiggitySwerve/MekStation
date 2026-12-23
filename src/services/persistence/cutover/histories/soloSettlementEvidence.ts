@@ -98,4 +98,5 @@ export function checkSoloSettlement(
   } catch {
     return SqliteHistoryIssueCode.DeploymentMismatch;
   }
+  return undefined;
 }

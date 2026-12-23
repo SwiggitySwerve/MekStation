@@ -124,4 +124,5 @@ export function battlePatchError(input: unknown): string | undefined {
   } catch (error) {
     return error instanceof Error ? error.message : 'Invalid scenario flags';
   }
+  return undefined;
 }

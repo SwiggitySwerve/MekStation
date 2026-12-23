@@ -219,6 +219,7 @@ export function demoAttack(step: IDemoStep): IDemoAttack | undefined {
       target: declaration.targetId,
       action: declaration.weapons.join(' · '),
     };
+  return undefined;
 }
 
 export function demoVolleyResult(volley: readonly IDemoShot[]): string {

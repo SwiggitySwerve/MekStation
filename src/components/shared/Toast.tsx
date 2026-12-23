@@ -257,6 +257,7 @@ function Toast({
       }, duration);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [config, handleDismiss]);
 
   return (
