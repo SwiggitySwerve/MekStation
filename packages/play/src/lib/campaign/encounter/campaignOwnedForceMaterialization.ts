@@ -49,9 +49,9 @@ import type {
   IExpectedBranchHead,
   ExpectedHeadVerdict,
 } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
 import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { ICampaignSessionForceClaim } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
-import type { ICampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,

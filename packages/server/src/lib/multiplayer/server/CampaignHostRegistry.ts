@@ -25,16 +25,16 @@ function sqliteReady(): boolean {
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  CampaignGmArbiter,
+  PRODUCTION_PROPOSAL_TIMEOUT_MS,
+} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { participationIsFresh } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
-import {
-  CampaignGmArbiter,
-  PRODUCTION_PROPOSAL_TIMEOUT_MS,
-} from './CampaignGmArbiter';
-import { CampaignMatchHost } from './CampaignMatchHost';
 import {
   createDurableCampaignLaunchView,
   createDurableCampaignProgressionReaders,

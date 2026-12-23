@@ -24,10 +24,8 @@
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type {
-  AuthorityRecoveryBlockedReason,
-  IBranchCheckpointPipeline,
-} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import type { AuthorityRecoveryBlockedReason } from '@/lib/events/checkpoints/AuthorityRecovery';
+import type { IBranchCheckpointPipeline } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import type { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import type {
   IMatchMeta,
@@ -40,10 +38,12 @@ import type {
 
 import { quarantineAuthorityCorruption } from '@/lib/events/checkpoints/AuthorityQuarantine';
 import {
-  BranchCheckpointCache,
   AuthorityRecoveryBlockedError,
-  checkpointRecoveryPort,
   referenceRecoveryPort,
+} from '@/lib/events/checkpoints/AuthorityRecovery';
+import {
+  BranchCheckpointCache,
+  checkpointRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { gateReplaySurfaceHistory } from '@/lib/events/replay/ReplaySurfaceGate';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';

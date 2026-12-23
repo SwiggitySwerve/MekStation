@@ -22,7 +22,7 @@
  * @spec openspec/changes/add-shared-campaign-state/tasks.md (tasks 2.1-2.3)
  */
 
-import type { AuthorityRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import type { AuthorityRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -35,7 +35,7 @@ import {
 import {
   AuthorityRecoveryBlockedError,
   referenceRecoveryPort,
-} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+} from '@/lib/events/checkpoints/AuthorityRecovery';
 
 import type { ICampaignEventStore } from './ICampaignEventStore';
 

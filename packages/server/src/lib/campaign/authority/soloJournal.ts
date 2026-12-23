@@ -8,6 +8,7 @@ import type Database from 'better-sqlite3';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
   CURRENT_EVENT_CANONICALIZER_VERSION,
   EVENT_JOURNAL_MAX_PAGE_SIZE,
@@ -25,10 +26,7 @@ import {
   SOLO_CAMPAIGN_SNAPSHOT_VERSION,
 } from '@/types/campaign/CampaignSync';
 
-import {
-  computeCampaignStateDigest,
-  type ICampaignJournalEnvelope,
-} from '../sync/JournalCampaignEventStore';
+import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import {
   createJournalNativeMarker,
   type ICampaignCutoverMarker,

@@ -15,7 +15,7 @@
  * vacuously.
  */
 
-import type { IParticipantDeliveryCursor } from '../participantDeliveryCursor';
+import type { IParticipantDeliveryCursor } from '@/lib/events/storeCapabilityPorts';
 
 import {
   readParticipantDeliveryCursor,

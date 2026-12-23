@@ -12,7 +12,7 @@ import type Database from 'better-sqlite3';
 
 import type { IRetainedSourceEvent } from '@/lib/campaign/rebuild/CampaignReplacementReplay';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 

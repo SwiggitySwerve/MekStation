@@ -14,8 +14,8 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useRef } from 'react';
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
-import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import {
   GmRewindPreviewDialog,

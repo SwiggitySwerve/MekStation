@@ -26,11 +26,11 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
-import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type {
   CampaignSeat,
   ICampaignSessionMembership,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+} from '@/lib/events/storeCapabilityPorts';
+import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';

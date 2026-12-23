@@ -10,7 +10,6 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import type { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { ICandidateVerificationOptions } from '@/lib/events/journal/EventHistoryCandidateVerification';
@@ -24,66 +23,19 @@ import { GENERATION_EXHAUSTED } from '@/lib/events/journal/EventHistoryActivatio
 import { EventHistoryArtifactManifestError } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EventHistoryCorrectionLeaseError } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
+import {
+  GM_COMBAT_REWIND_COMMIT_REFUSALS,
+  type GmCombatRewindCommitRefusal,
+  type GmCombatRewindCommitResult,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import type { IRewindMatchReaders } from './CombatRewindBoundary';
-import type {
-  GmCombatRewindPreviewRefusal,
-  IGmCombatRewindPreviewRequest,
-} from './GmCombatRewindPreview';
-
-export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
-  'gm-role-required',
-  'actor-mismatch',
-  'state-not-owned',
-  'replacement-events-unsupported',
-  'PROJECTION_REBUILDING',
-  'campaign-receipt-delivered',
-  'match-completed',
-  'no-authoritative-history',
-  'fog-preview-unsupported',
-  'STALE_BRANCH',
-  'STALE_REVISION',
-  'STALE_GENERATION',
-  'rewind-target-above-head',
-  'rewind-target-below-branch-base',
-  'candidate-verification-failed',
-  'generation-exhausted',
-  'correction-lease-held',
-] as const satisfies readonly (
-  | GmCombatRewindPreviewRefusal
-  | 'candidate-verification-failed'
-  | 'generation-exhausted'
-  | 'correction-lease-held'
-)[];
-
-export type GmCombatRewindCommitRefusal =
-  (typeof GM_COMBAT_REWIND_COMMIT_REFUSALS)[number];
+import type { IGmCombatRewindPreviewRequest } from './GmCombatRewindPreview';
 
 export interface IGmCombatRewindCommitRequest extends IGmCombatRewindPreviewRequest {
   readonly actor: string;
   readonly reason: string;
 }
-
-export type GmCombatRewindCommitResult =
-  | {
-      readonly kind: 'committed';
-      readonly matchId: string;
-      readonly activatedBranchId: string;
-      readonly priorBranchId: string;
-      readonly effectiveGeneration: number;
-      readonly invalidations: readonly IAffectedArtifact[];
-      /**
-       * Set only by the commit route (M-H4): the rewind is committed, but
-       * the live host still serves the superseded session. It retries on
-       * its next command or join; a restart folds the branch on boot.
-       */
-      readonly rebuildPending?: true;
-    }
-  | {
-      readonly kind: 'refused';
-      readonly reason: GmCombatRewindCommitRefusal;
-      readonly detail: string;
-    };
 
 export interface IGmCombatRewindCommitDeps<
   TState = unknown,

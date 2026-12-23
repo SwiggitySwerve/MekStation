@@ -1,3 +1,4 @@
+import type { ICampaignCommandBatchInput } from '@/lib/campaign/sync/ICampaignEventStore';
 /**
  * Derive a command batch from the verified source projection and compare
  * the post-append projection before a caller can acknowledge the command.
@@ -9,11 +10,9 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 
-import type { ICampaignCommandBatchInput } from '../sync/ICampaignEventStore';
 import type { CampaignCommandResult } from './campaignCommandPipeline';
-
-import { computeCampaignStateDigest } from '../sync/JournalCampaignEventStore';
 
 export function prepareCampaignCommand(
   prior: ICampaignAuthoritativeState,

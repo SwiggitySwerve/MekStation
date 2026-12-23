@@ -30,6 +30,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -66,10 +67,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
-import {
-  commitGmCombatRewind,
-  type GmCombatRewindCommitResult,
-} from '../GmCombatRewindCommit';
+import { commitGmCombatRewind } from '../GmCombatRewindCommit';
 import { matchStreamRef } from '../GmCombatRewindPreview';
 
 const MATCH_ID = 'match-journal-reader';

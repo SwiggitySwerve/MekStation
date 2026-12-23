@@ -8,6 +8,7 @@ import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 
 import type { ICampaignLaunchHead } from '@/lib/campaign/authority/campaignLaunchHead';
+import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
 import type {
   BattleRulesRequest,
   SharedRulesView,
@@ -16,8 +17,6 @@ import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { campaignViewerAuthorityFingerprint } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { hashState } from '@/utils/events/hashUtils';
-
-import type { ICampaignSessionMembership } from './CampaignSessionParticipantStore';
 
 interface IReviewRow {
   readonly participantId: string;

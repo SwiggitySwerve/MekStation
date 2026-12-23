@@ -32,6 +32,7 @@
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IHeldCorrectionLease } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
@@ -51,15 +52,11 @@ import {
   refuseCommit,
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
-  type GmCombatRewindCommitResult,
 } from './GmCombatRewindCommitTypes';
 import { matchStreamRef } from './GmCombatRewindPreview';
 
 export {
-  GM_COMBAT_REWIND_COMMIT_REFUSALS,
   refuseCommit,
-  type GmCombatRewindCommitRefusal,
-  type GmCombatRewindCommitResult,
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';

@@ -14,7 +14,7 @@ import path from 'node:path';
 
 import type { IRetainedSourceEvent } from '@/lib/campaign/rebuild/CampaignReplacementReplay';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 

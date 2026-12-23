@@ -54,14 +54,14 @@ import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   dismissOutdatedTabNotice,
   getOutdatedTabNotices,
   subscribeOutdatedTabNotices,
-} from '@/stores/utils/lifecycleAwareStorage';
+} from '@/lib/campaign/persistence/lifecycleStorage';
+import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 

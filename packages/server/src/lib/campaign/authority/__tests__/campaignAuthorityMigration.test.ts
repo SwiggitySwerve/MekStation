@@ -13,11 +13,11 @@
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 
 import {
   appendCampaignCommandBatch,
-  computeCampaignStateDigest,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../../sync/JournalCampaignEventStore';

@@ -21,9 +21,8 @@
  * Cutover flag: `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED` is `true` (U35d, owner
  * decision OD-mvp-hard-cutover). `isCampaignJournalAuthorityEnabled`
  * answers it, so a campaign create or adoption appends its genesis and
- * journal-native marker, and `createDefaultCampaignEventStore` returns this
- * store to a caller that passes a journal factory. Explicit test/dev
- * adapters remain available either way.
+ * journal-native marker. Explicit test/dev adapters remain available
+ * either way.
  *
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D1, D10)
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
@@ -32,8 +31,6 @@
 
 import type Database from 'better-sqlite3';
 
-import { sha256 } from 'js-sha256';
-
 import type { ICampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type {
@@ -41,14 +38,21 @@ import type {
   IEventHistoryBranchPort,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
-import type {
-  ICampaignAuthoritativeState,
-  ICampaignEvent,
-} from '@/types/campaign/CampaignSync';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { resolveCampaignBranchId } from '@/lib/campaign/sync/campaignBranchRule';
 import { campaignEventEntityRefs } from '@/lib/campaign/sync/campaignEventEntityRefs';
-import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import {
+  CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
+  CampaignEventSequenceCollisionError,
+  type CampaignCombatOutcomeInboxResult,
+  type ICampaignAppendControls,
+  type ICampaignAppendRefusal,
+  type ICampaignCommandBatchInput,
+  type ICampaignCommandReceipt,
+  type ICampaignCommittedBatch,
+  type ICampaignEventStore,
+} from '@/lib/campaign/sync/ICampaignEventStore';
 import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
@@ -73,18 +77,6 @@ import {
   readCampaignJournalHead,
   type ICampaignJournalHead,
 } from './campaignJournalReads';
-import {
-  CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  CampaignEventSequenceCollisionError,
-  type CampaignCombatOutcomeInboxResult,
-  type ICampaignAppendControls,
-  type ICampaignAppendRefusal,
-  type ICampaignCommandBatchInput,
-  type ICampaignCommandReceipt,
-  type ICampaignCommittedBatch,
-  type ICampaignEventStore,
-} from './ICampaignEventStore';
-import { InMemoryCampaignEventStore } from './InMemoryCampaignEventStore';
 
 /** The journal stream type every campaign stream lives under (design D1). */
 export const CAMPAIGN_STREAM_TYPE = 'campaign' as const;
@@ -92,9 +84,7 @@ export const CAMPAIGN_STREAM_TYPE = 'campaign' as const;
 /**
  * Cutover flag, on in production with no override (U35d): the campaign
  * routes read it through `isCampaignJournalAuthorityEnabled`, so every
- * create and adoption appends its genesis and journal-native marker, and
- * `createDefaultCampaignEventStore` returns the journal store to a caller
- * that passes a journal factory.
+ * create and adoption appends its genesis and journal-native marker.
  */
 export const CAMPAIGN_JOURNAL_AUTHORITY_ENABLED = true;
 
@@ -145,18 +135,6 @@ export type CampaignBatchAppendResult =
       readonly receipt: ICampaignCommandReceipt;
     }
   | CampaignBatchAppendFailure;
-
-/**
- * Deterministic digest of a campaign state projection — the digest the
- * source derives BEFORE commit and re-derives AFTER applying the committed
- * batch; inequality means the projection is quarantined, never fanned out
- * (D10).
- */
-export function computeCampaignStateDigest(
-  state: ICampaignAuthoritativeState,
-): string {
-  return sha256(new TextEncoder().encode(canonicalizeJsonV1(state)));
-}
 
 function campaignPrincipal(
   campaignId: string,
@@ -660,28 +638,4 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
     this.heads.set(campaignId, head);
     return head.sequence;
   };
-}
-
-/**
- * Production factory (the cutover flag point). With
- * `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED` on, a caller that passes a journal
- * factory gets a `JournalCampaignEventStore` over the journal it opens; a
- * caller that passes none gets the in-memory store. Its one production
- * caller, coopRuntimeSession, passes none.
- */
-export function createDefaultCampaignEventStore(deps?: {
-  /**
-   * A FACTORY, not a handle: it is called once, only on the journal
-   * branch, so the flag stays the one switch and nothing opens the
-   * database for the in-memory branch.
-   */
-  readonly journal?: () => IEventJournal<ICampaignJournalEnvelope>;
-}): ICampaignEventStore {
-  if (CAMPAIGN_JOURNAL_AUTHORITY_ENABLED && deps?.journal) {
-    // No capabilityPorts: this factory is imported by client-reachable
-    // coopRuntimeSession. Ports are server capabilities and would pull
-    // journalCapabilityPorts (SQLite / node:crypto) into the client bundle.
-    return new JournalCampaignEventStore(deps.journal());
-  }
-  return new InMemoryCampaignEventStore();
 }

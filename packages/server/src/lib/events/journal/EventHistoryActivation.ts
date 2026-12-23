@@ -58,6 +58,7 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   IEventHistoryStreamRef,
   IEventHistoryBranch,
@@ -65,7 +66,6 @@ import type {
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 
-import type { IAffectedArtifact } from './EventHistoryArtifactManifest';
 import type { SQLiteEventHistoryArtifactManifestStore } from './EventHistoryArtifactManifest';
 import type { IHeldCorrectionLease } from './EventHistoryCorrectionLeaseContract';
 import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';

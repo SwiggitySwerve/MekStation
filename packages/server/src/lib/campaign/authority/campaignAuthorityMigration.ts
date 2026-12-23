@@ -29,6 +29,7 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '@/lib/campaign/sync/campaignViewerProjection';
 import {
   CAMPAIGN_BASELINE_EVENT_TYPES,
@@ -38,7 +39,6 @@ import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 
 import {
   appendCampaignCommandBatch,
-  computeCampaignStateDigest,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 

@@ -12,8 +12,8 @@
  */
 
 import type { ActionAuditActorRole } from '@/lib/events/audit/IActionAuditRepository';
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   IEventHistoryBranch,
   IEventHistoryEffectiveHead,

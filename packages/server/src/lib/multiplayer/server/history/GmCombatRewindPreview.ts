@@ -41,14 +41,16 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
-import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import type {
+  GmCombatRewindPreviewRefusal,
+  GmCombatRewindPreviewResult,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
 import {
@@ -67,7 +69,6 @@ import {
 import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmInterventionAuthority';
 
 import {
-  type IRewindBoundaryRefusal,
   type IRewindMatchReaders,
   readRewindBoundary,
   rewindBoundaryRefusal,
@@ -78,38 +79,6 @@ export function matchStreamRef(matchId: string): IEventHistoryStreamRef {
   return { streamType: 'match', streamId: matchId };
 }
 
-/**
- * Every way a preview can be refused. A closed set, so a caller can
- * branch on it and a surface can phrase each one for the GM.
- */
-export type GmCombatRewindPreviewRefusal =
-  /** The caller is not the owning GM (from the shared authority rule). */
-  | 'gm-role-required'
-  | 'actor-mismatch'
-  | 'state-not-owned'
-  /** The request carried replacement events; this rewind truncates only. */
-  | 'replacement-events-unsupported'
-  /** Another correction holds the lease; the history is moving. */
-  | 'PROJECTION_REBUILDING'
-  | IRewindBoundaryRefusal['reason']
-  /** The branch machinery has no effective head for this match at all. */
-  | 'no-authoritative-history'
-  /**
-   * The match runs with fog of war, whose projection depends on engine
-   * state a preview caller does not hold. Emitted by the ROUTE, never by
-   * this module - the module cannot see the match config. In the union
-   * anyway so callers branch on ONE closed vocabulary, the same way
-   * `actor-mismatch` is named here but unproducible by this caller.
-   */
-  | 'fog-preview-unsupported'
-  /** The head the GM named is not the one the authority holds. */
-  | 'STALE_BRANCH'
-  | 'STALE_REVISION'
-  | 'STALE_GENERATION'
-  /** The target sits outside the branch it would truncate. */
-  | 'rewind-target-above-head'
-  | 'rewind-target-below-branch-base';
-
 export interface IGmCombatRewindPreviewRequest {
   readonly matchId: string;
   readonly targetRevision: number;
@@ -118,22 +87,6 @@ export interface IGmCombatRewindPreviewRequest {
   readonly expectedDigest: string;
   readonly expectedGeneration: number;
 }
-
-export type GmCombatRewindPreviewResult =
-  | {
-      readonly kind: 'preview';
-      readonly matchId: string;
-      readonly targetRevision: number;
-      /** The head the truncation would replace. */
-      readonly priorHead: IActiveBranchHead;
-      readonly changedViewerIds: readonly string[];
-      readonly entries: readonly IAffectedArtifact[];
-    }
-  | {
-      readonly kind: 'refused';
-      readonly reason: GmCombatRewindPreviewRefusal;
-      readonly detail: string;
-    };
 
 export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   /** `SQLiteService`'s database: branches, leases, checkpoints, inbox. */

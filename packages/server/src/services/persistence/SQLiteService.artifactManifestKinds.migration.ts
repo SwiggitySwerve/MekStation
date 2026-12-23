@@ -14,6 +14,8 @@
 
 import type Database from 'better-sqlite3';
 
+import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
+
 const TABLE = 'event_history_artifact_manifest_entries';
 
 const OLD_KIND_IN =
@@ -33,7 +35,7 @@ export const EVENT_HISTORY_ARTIFACT_KINDS = [
   'salvage',
   'contract',
   'external-effect',
-] as const;
+] as const satisfies readonly EventHistoryArtifactKind[];
 
 export type EventHistoryArtifactKindName =
   (typeof EVENT_HISTORY_ARTIFACT_KINDS)[number];
@@ -56,7 +58,7 @@ export const EVENT_HISTORY_ARTIFACT_KIND_PIN: Record<
   salvage: true,
   contract: true,
   'external-effect': true,
-};
+} satisfies Record<EventHistoryArtifactKind, true>;
 
 const NEW_KIND_IN = `artifact_kind IN (${EVENT_HISTORY_ARTIFACT_KINDS.map(
   (kind) => `'${kind}'`,

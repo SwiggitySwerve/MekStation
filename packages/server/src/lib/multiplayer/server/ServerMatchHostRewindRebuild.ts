@@ -29,7 +29,7 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { AuthorityRecoveryBlockedError } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import { AuthorityRecoveryBlockedError } from '@/lib/events/checkpoints/AuthorityRecovery';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
