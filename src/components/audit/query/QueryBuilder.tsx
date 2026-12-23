@@ -44,6 +44,8 @@ export interface QueryBuilderProps {
   onSearch: () => void;
   /** Loading state */
   isLoading?: boolean;
+  /** Types of the events being browsed; the full catalogue when omitted. */
+  eventTypes?: ReadonlyMap<string, EventCategory>;
   /** Optional additional class names */
   className?: string;
 }
@@ -57,6 +59,7 @@ export function QueryBuilder({
   onChange,
   onSearch,
   isLoading = false,
+  eventTypes,
   className = '',
 }: QueryBuilderProps): React.ReactElement {
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
@@ -65,9 +68,23 @@ export function QueryBuilder({
   ]);
 
   const availableTypes = useMemo(
-    () => getAvailableEventTypes(filters.category),
-    [filters.category],
+    () =>
+      eventTypes
+        ? Array.from(eventTypes)
+            .filter(
+              ([, category]) =>
+                !filters.category || category === filters.category,
+            )
+            .map(([type]) => type)
+        : getAvailableEventTypes(filters.category),
+    [eventTypes, filters.category],
   );
+  const categoryOptions = useMemo(() => {
+    const present = eventTypes && new Set<string>(eventTypes.values());
+    return CATEGORY_OPTIONS.filter(
+      (option) => !present || !option.value || present.has(option.value),
+    );
+  }, [eventTypes]);
 
   // Handle category change
   const handleCategoryChange = useCallback(
@@ -157,7 +174,7 @@ export function QueryBuilder({
         {/* Category Select */}
         <Select
           label="Category"
-          options={CATEGORY_OPTIONS}
+          options={categoryOptions}
           value={filters.category || ''}
           onChange={handleCategoryChange}
           placeholder="All Categories"

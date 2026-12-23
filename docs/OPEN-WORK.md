@@ -55,7 +55,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Turnover ignores most of its reasons.** Ten of nineteen modifiers count for nothing, and a payout assumes a salary of 1,000 C-bills. _Where:_ `packages/play/src/lib/campaign/turnover/modifiers/stubModifiers.ts`, `turnoverCheck.ts`.
 - **Contract events.** The monthly events of a contract are written but never happen. _Where:_ `packages/play/src/lib/campaign/contracts/contractEvents.ts`.
 - **Award messages.** Earning an award shows no message, and eleven automatic award categories never award anything. _Where:_ `src/components/award/AwardEarnedToast.tsx`, `packages/play/src/lib/campaign/awards/categoryCheckers.ts`.
-- **The Timeline page is almost empty.** Its list is kept in memory, and the one thing added to it is that a battle result is waiting. _Where:_ `src/pages/audit/timeline.tsx`, `packages/play/src/lib/events/EventStoreService.ts`.
+- **Timeline details.** The Timeline page shows what happened in the campaign, but some lines name a unit or person by its internal id, the date filter uses real dates instead of campaign dates, and an export holds only the rows on screen. _Where:_ `src/stores/campaign/dayEventActivity.ts`, `src/pages/audit/timeline.tsx`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
 - **Warn before the day advances.** The dashboard lists what needs attention, but advancing the day asks nothing. _Where:_ `src/lib/campaign/hooks/useCampaignDashboardSummary.ts`.
 - **Second jobs.** A second job is never paid. _Where:_ `packages/engine/src/lib/finances/salaryService.ts`.
