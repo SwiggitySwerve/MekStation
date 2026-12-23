@@ -20,7 +20,7 @@ export function numbers(seed: number): () => number {
   };
 }
 
-type Block = readonly [
+export type Block = readonly [
   x: number,
   y: number,
   z: number,
@@ -39,7 +39,7 @@ const SIDES = [
   [1, 3, 7, 5],
 ];
 
-function surface(
+export function surface(
   group: G,
   material: M,
   blocks: readonly Block[],

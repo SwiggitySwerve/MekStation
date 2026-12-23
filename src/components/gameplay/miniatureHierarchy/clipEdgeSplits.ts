@@ -6,7 +6,7 @@
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';
 
-import { PointWeld } from './pointWeld';
+import { edgeKey, PointWeld } from './pointWeld';
 
 export interface ILiveEdges {
   readonly edges: readonly (readonly [number, number])[];
@@ -20,9 +20,6 @@ export interface IContourOptions {
 
 export type SplitEdge = (a: FrameVec3, b: FrameVec3, point: FrameVec3) => void;
 
-/** One number per directed edge; node ids stay far below this. */
-const EDGE = 0x4000000;
-
 export function liveEdges(
   boundary: readonly (readonly [number, number])[],
   options?: IContourOptions,
@@ -33,13 +30,13 @@ export function liveEdges(
   const live: (readonly [number, number] | undefined)[] = [];
   for (const [a, b] of boundary) {
     if (a === b) continue;
-    const fwd = a * EDGE + b;
+    const fwd = edgeKey(a, b);
     const forward = alive.get(fwd);
     if (forward) {
       duplicate++;
       if (!options?.preserveMultiplicity) continue;
     }
-    const rev = b * EDGE + a;
+    const rev = edgeKey(b, a);
     const back = alive.get(rev);
     if (back) {
       live[back.pop()!] = undefined;
@@ -58,7 +55,8 @@ export function liveEdges(
   };
 }
 
-/** Formatting a float is the dear part, so keep each point's text. */
+/** Formatting a float is the dear part, so keep each point's text until the
+ * body is cut. */
 const CACHED_POINTS = 50_000;
 let cached = new PointWeld(1024);
 let texts: string[] = [];
@@ -70,13 +68,16 @@ export const pointKey = (x: number, y: number, z: number): string => {
   if (text === undefined) {
     text = `${fround(x) || 0},${fround(y) || 0},${fround(z) || 0}`;
     texts.push(text);
-    if (texts.length >= CACHED_POINTS) {
-      cached = new PointWeld(1024);
-      texts = [];
-    }
+    if (texts.length >= CACHED_POINTS) forgetPoints();
   }
   return text;
 };
+
+/** Let go of the texts kept so far. */
+export function forgetPoints(): void {
+  cached = new PointWeld(1024);
+  texts = [];
+}
 
 export function unitNormal(
   nx: number,

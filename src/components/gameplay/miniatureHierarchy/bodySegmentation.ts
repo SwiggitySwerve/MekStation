@@ -13,6 +13,7 @@ import { groupBounds } from '../miniatureAssets/surfaces';
 import {
   applyClipAndCapCut,
   inBounds,
+  releaseCutMemory,
   signedDist,
 } from './bodySegmentationClip';
 import {
@@ -326,5 +327,6 @@ export function segmentBodySurfaces(
     removedTriangles += step.removedTriangles;
     capTriangles += step.capTriangles;
   }
+  releaseCutMemory();
   return { surfaces: current, removedTriangles, capTriangles };
 }

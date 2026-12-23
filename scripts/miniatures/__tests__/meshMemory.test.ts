@@ -19,7 +19,10 @@ import {
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import {
@@ -126,6 +129,28 @@ it('names a mesh by every one of its words', () => {
     expect([seen.size, faces.size]).toEqual([length + 1, length + 1]);
     expect(seen.has(meshKey([own]))).toBe(true);
   }
+  // The other two lists count just as much. Only `meshKey` reads normals.
+  const own = {
+    ...surface,
+    normals: surface.normals.slice(),
+    indices: surface.indices.slice(),
+  };
+  const [mesh, painted] = [meshKey([own]), facesKey([own])];
+  for (let i = 0; i < own.normals.length; i++) {
+    const was = own.normals[i];
+    own.normals[i] = was === 0 ? (Object.is(was, 0) ? -0 : 0) : 0;
+    expect(meshKey([own])).not.toBe(mesh);
+    expect(facesKey([own])).toBe(painted);
+    own.normals[i] = was;
+  }
+  for (let i = 0; i < own.indices.length; i++) {
+    own.indices[i] ^= 1;
+    expect(meshKey([own])).not.toBe(mesh);
+    expect(facesKey([own])).not.toBe(painted);
+    own.indices[i] ^= 1;
+  }
+  expect([meshKey([own]), facesKey([own])]).toEqual([mesh, painted]);
+  expect(facesKey([{ ...own, material: M.Eye }])).not.toBe(painted);
   const twin = { ...surface, positions: surface.positions.slice() };
   expect(meshKey([twin])).not.toBe(meshKey([surface]));
 });

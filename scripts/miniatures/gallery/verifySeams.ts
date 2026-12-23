@@ -14,7 +14,10 @@ import {
   type IPlaneFrame,
   planeFrame,
 } from '@/components/gameplay/miniatureHierarchy/planarClip';
-import { PointWeld } from '@/components/gameplay/miniatureHierarchy/pointWeld';
+import {
+  edgeKey,
+  PointWeld,
+} from '@/components/gameplay/miniatureHierarchy/pointWeld';
 
 type Mesh = readonly IMiniatureSurface[];
 
@@ -103,7 +106,7 @@ function seam(
         const a = keys[from],
           b = keys[to];
         if (a === b) return;
-        const key = a < b ? a * 0x4000000 + b : b * 0x4000000 + a;
+        const key = a < b ? edgeKey(a, b) : edgeKey(b, a);
         // Two co-oriented layers cannot close each other's opening.
         const balance = (open.get(key) ?? 0) + (a < b ? 1 : -1);
         if (balance) open.set(key, balance);

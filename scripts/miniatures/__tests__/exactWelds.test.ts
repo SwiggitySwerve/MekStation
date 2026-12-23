@@ -8,7 +8,9 @@ import { Vector3 } from 'three';
 import {
   awkwardSurfaces,
   bits,
+  type Block,
   numbers,
+  surface,
 } from '@/components/gameplay/miniatureHierarchy/__tests__/awkwardSurfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
@@ -159,6 +161,43 @@ it('finds what an attachment touches as face by face', () => {
     expect(attached(tree, G.Lower, hull)).toBe(touches);
 });
 
+it.each([
+  ['x', 0, 1],
+  ['x', 0, -1],
+  ['y', 1, 1],
+  ['y', 1, -1],
+  ['z', 2, 1],
+  ['z', 2, -1],
+])(
+  'tells a touch from a near miss along %s (axis %d, side %d)',
+  (_, d, side) => {
+    const attachment = meshTree([
+      surface(G.Upper, M.Armor, [[0, 0, 0, 1, 1, 1]]),
+    ]);
+    // One rod pointing at the middle of a side, reaching in by `depth`.
+    const rod = (depth: number) => {
+      const block: [number, number, number, number, number, number] = [
+        0.4, 0.4, 0.4, 0.2, 0.2, 0.2,
+      ];
+      block[d] = side > 0 ? 1 - depth : -2 + depth;
+      block[d + 3] = 2;
+      return [surface(G.Lower, M.Armor, [block satisfies Block])];
+    };
+    const found = [0.04, 0.001, 0, -0.001, -0.04].map((depth) => {
+      const hull = rod(depth);
+      const touches = attached(attachment, G.Lower, hull);
+      expect(touches).toBe(crosses(attachment, meshTree(hull)));
+      return touches;
+    });
+    expect([found[0], found[1], found[3], found[4]]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  },
+);
+
 it('measures the section of a barrel as it did before', () => {
   const next = numbers(41);
   const corner = () => new Vector3(next() * 4 - 2, next() * 4 - 2, next());
@@ -211,5 +250,50 @@ describe('open seams', () => {
       countOpenSeams(body, surfaces, [own]),
       countOpenSeams(body, holed, [own]),
     ]).toEqual([capped, opened]);
+  });
+
+  // Two blocks that end in the plane of `cut({})`, each open there on demand.
+  const pair = (...open: readonly [boolean, boolean]) =>
+    open.map((gap, i) => {
+      const block = surface(G.Upper, M.Armor, [[-0.5, 3 * i, 0, 1, 1, 1]]);
+      const { positions, indices } = block;
+      return {
+        ...block,
+        indices: indices.filter((_index, at) => {
+          const face = indices.subarray(at - (at % 3), at - (at % 3) + 3);
+          return !gap || face.some((v) => positions[3 * v] !== 0.5);
+        }),
+      };
+    });
+
+  it('are excused only where the body was open before', () => {
+    const count = (
+      before: readonly [boolean, boolean],
+      after: readonly [boolean, boolean],
+    ) => {
+      // The order of the pieces is no part of the answer.
+      const [body, damaged] = [pair(...before), pair(...after)];
+      const open = countOpenSeams(body, damaged, [cut({})]);
+      expect(countOpenSeams(body, damaged.toReversed(), [cut({})])).toBe(open);
+      return open;
+    };
+    expect(count([false, false], [true, true])).toBe(8);
+    expect(count([true, true], [true, true])).toBe(0);
+    expect(count([true, false], [true, true])).toBe(4);
+    expect(count([true, false], [false, true])).toBe(4);
+    expect(count([false, true], [true, false])).toBe(4);
+  });
+
+  it('are counted in the last of many planes too', () => {
+    const elsewhere = Array.from({ length: 70 }, (_, i) =>
+      cut({ plane: { point: [20 + i, 0, 0], normal: [1, 0, 0] } }),
+    );
+    for (const others of [0, 31, 32, 63, 64, 70])
+      expect(
+        countOpenSeams(pair(false, false), pair(true, false), [
+          ...elsewhere.slice(0, others),
+          cut({}),
+        ]),
+      ).toBe(4);
   });
 });

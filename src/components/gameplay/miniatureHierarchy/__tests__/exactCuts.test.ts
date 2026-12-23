@@ -5,7 +5,10 @@
  */
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
 
 import { segmentBodySurfaces } from '../bodySegmentation';
 import {
@@ -17,7 +20,13 @@ import {
 import { SectionCutMode, type ISectionCut } from '../hardpoints';
 import { capLoops2D, type Uv2 } from '../planarClip';
 import { SectionId } from '../sectionHierarchy';
-import { awkwardSurfaces, bits, numbers } from './awkwardSurfaces';
+import {
+  awkwardSurfaces,
+  bits,
+  type Block,
+  numbers,
+  surface,
+} from './awkwardSurfaces';
 
 const section = SectionId.LEFT_FOREARM;
 const cut = (own: Partial<ISectionCut>): ISectionCut => ({
@@ -72,6 +81,119 @@ it.each<[string, ISectionCut, string, number, number]>([
     result.removedTriangles,
     result.capTriangles,
   ]).toEqual([mark, removed, caps]);
+});
+
+describe('a surface that no cut reaches', () => {
+  const [tidy] = [surface(G.Upper, M.Armor, [[-3, 0, 0, 1, 1, 1]])];
+  const { positions, normals, indices } = tidy;
+  /** Only the drawn vertices, in the order the triangles name them. */
+  const written = (own: typeof tidy) => {
+    const order = [...new Set(own.indices)];
+    const pick = (list: Float32Array) =>
+      Float32Array.from(
+        order.flatMap((v) => [...list.slice(3 * v, 3 * v + 3)]),
+      );
+    return {
+      ...own,
+      positions: pick(own.positions),
+      normals: pick(own.normals),
+      indices: own.indices.map((v) => order.indexOf(v)),
+    };
+  };
+
+  it.each([
+    ['is tidy', tidy, true],
+    [
+      'starts at its last triangle',
+      { ...tidy, indices: indices.toReversed() },
+      false,
+    ],
+    [
+      'leaves out its first side',
+      { ...tidy, indices: indices.slice(6) },
+      false,
+    ],
+    [
+      'leaves out its last side',
+      { ...tidy, indices: indices.slice(0, -6) },
+      false,
+    ],
+    [
+      'skips one vertex',
+      { ...tidy, indices: indices.filter((_, i) => i < 9 || i > 11) },
+      false,
+    ],
+    [
+      'has one vertex too many',
+      {
+        ...tidy,
+        positions: Float32Array.from([...positions, -9, 0, 0]),
+        normals: Float32Array.from([...normals, 0, 0, 1]),
+      },
+      false,
+    ],
+  ])('is written in the order it is drawn when it %s', (_, own, same) => {
+    const { surfaces } = segmentBodySurfaces([own], [section], [cut({})]);
+    expect(bits(surfaces)).toBe(bits([written(own)]));
+    expect(bits(surfaces) === bits([own])).toBe(same);
+  });
+});
+
+describe('a panel beside a box', () => {
+  // The cut takes a slice out of the hull. The panel sits on the hull, outside
+  // the box but in the way of the cut's plane.
+  const hull = surface(G.Upper, M.Armor, [[-1, -1, -1, 2, 2, 2]]);
+  const own = cut({
+    plane: { point: [0, 0, 0], normal: [1, 0, 0] },
+    bounds: { lo: [-2, -0.5, -2], hi: [2, 0.5, 2] },
+    clipBounds: true,
+  });
+  const after = (block: Block) => {
+    const panel = surface(G.Upper, M.Trim, [block]);
+    const { surfaces } = segmentBodySurfaces([hull, panel], [section], [own]);
+    return [surfaces.find((s) => s.material === M.Trim), panel].map(bits);
+  };
+
+  it.each<[string, Block]>([
+    ['a side', [-1, 1, -0.5, 2, 1, 1]],
+    ['the line of an edge', [-1, 1, -1.5, 2, 1, 3]],
+    ['no more than its box', [-0.5, 1, -0.5, 1, 1, 1]],
+  ])('stays whole when it shares %s but no corner', (_, block) => {
+    const [found, whole] = after(block);
+    expect(found).toBe(whole);
+  });
+
+  it.each<[string, Block]>([
+    ['its first corner', [-1, 1, -1, 3, 1, 1.5]],
+    ['its last corner', [-1, -2, -0.5, 3, 1, 1.5]],
+    ['a whole side', [-1, 1, -1, 2, 1, 2]],
+  ])('is cut along when it shares %s', (_, block) => {
+    const [found, whole] = after(block);
+    expect(found).not.toBe(whole);
+  });
+});
+
+it('caps a rim that two pieces share in the plane of the cut', () => {
+  // Two blocks end to end, both open where they meet: the near one lacks its
+  // last side, and the far one the side before that.
+  const [near, far] = [-0.5, 0.5].map((x) =>
+    surface(G.Upper, M.Armor, [[x, 0, 0, 1, 1, 1]]),
+  );
+  const ends = [
+    {
+      ...near,
+      positions: near.positions.slice(0, -12),
+      normals: near.normals.slice(0, -12),
+      indices: near.indices.slice(0, -6),
+    },
+    { ...far, indices: far.indices.filter((_, i) => i < 24 || i > 29) },
+  ];
+  const { removedTriangles, capTriangles } = segmentBodySurfaces(
+    ends,
+    [section],
+    [cut({})],
+  );
+  expect([removedTriangles, capTriangles]).toEqual([10, 2]);
 });
 
 it('joins and centres awkward surfaces', () => {

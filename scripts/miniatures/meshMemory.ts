@@ -1,7 +1,9 @@
 /**
  * The tools cut the same body and draw the same gun hundreds of times while
  * they fit one mech. Keep those results for the length of one run, up to a
- * fixed size. The game never loads this file, so it keeps no mesh alive there.
+ * fixed size of mesh arrays. Shell lists and the search trees that other tools
+ * hang on a kept strip come on top and are not counted. The game never loads
+ * this file, so it keeps no mesh alive there.
  *
  * A result is reused only while its input and the result itself still hold
  * the bits they had. Anything written to since is worked out again.
@@ -21,6 +23,7 @@ import {
 
 type Words = Float32Array | Uint32Array;
 
+/** Bytes of mesh arrays, not of the whole process. */
 const LIMIT = 256 * 2 ** 20;
 const PRIME = 0x9e3779b1;
 

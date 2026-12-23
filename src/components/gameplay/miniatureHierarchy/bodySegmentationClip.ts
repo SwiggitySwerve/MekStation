@@ -18,7 +18,7 @@ import {
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
-import { pointKey, unitNormal } from './clipEdgeSplits';
+import { forgetPoints, pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
   capLoops2D,
@@ -28,7 +28,7 @@ import {
   type IPlaneFrame,
   type Uv2,
 } from './planarClip';
-import { PointWeld } from './pointWeld';
+import { edgeKey, PointWeld } from './pointWeld';
 
 export { pointKey };
 
@@ -37,14 +37,20 @@ const abs = Math.abs,
   max = Math.max,
   min = Math.min;
 
-/** One number per directed edge; node ids stay far below this. */
-const EDGE = 0x4000000;
-
-// Output buffers, reused by every surface of every cut and copied out at
+// Output buffers, reused by every surface of one body and copied out at
 // their used length. `clipPlane` is never re-entered while they are in use.
 let posOut = new Float32Array(0);
 let normOut = new Float32Array(0);
 let idxOut = new Uint32Array(0);
+
+/** Let go of what cuts keep for each other. A game cuts a body now and then,
+ * so nothing of it should stay in memory between two bodies. */
+export function releaseCutMemory(): void {
+  posOut = new Float32Array(0);
+  normOut = new Float32Array(0);
+  idxOut = new Uint32Array(0);
+  forgetPoints();
+}
 
 export const inBounds = (
   x: number,
@@ -352,7 +358,7 @@ function clipPlane(
           if (ds[e] === 0 && ds[(e + 1) % 3] === 0) {
             const pa = regPt(readP(verts[e]));
             const pb = regPt(readP(verts[(e + 1) % 3]));
-            if (pa !== pb) removedOnPlane.add(pa * EDGE + pb);
+            if (pa !== pb) removedOnPlane.add(edgeKey(pa, pb));
           }
         }
         continue;
@@ -438,7 +444,7 @@ function clipPlane(
   }
 
   for (const [pa, pb] of keptOnPlane) {
-    if (removedOnPlane.has(pb * EDGE + pa)) boundary.push([pb, pa]);
+    if (removedOnPlane.has(edgeKey(pb, pa))) boundary.push([pb, pa]);
   }
 
   let capTriangles = 0;

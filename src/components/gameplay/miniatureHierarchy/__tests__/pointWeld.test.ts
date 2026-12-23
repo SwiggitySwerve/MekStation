@@ -4,18 +4,11 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { liveEdges, pointKey } from '../clipEdgeSplits';
-import { PointWeld } from '../pointWeld';
+import { edgeKey, PointWeld } from '../pointWeld';
+import { numbers } from './awkwardSurfaces';
 
 type Point = readonly [number, number, number];
 
-/** Repeatable numbers from 0 to 1. */
-function numbers(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state / 2147483648;
-  };
-}
 const next = numbers(11);
 
 /** The text a point had before its bits were compared. */
@@ -76,6 +69,14 @@ describe.each(Object.entries(cases))('%s', (_, points) => {
     for (const p of [...points, ...points])
       expect(pointKey(...p)).toBe(text(p));
   });
+});
+
+it('gives every directed edge a number of its own', () => {
+  const powers = Array.from({ length: 26 }, (_, n) => 2 ** n);
+  const ids = [0, 3, ...powers, 2 ** 26 - 1];
+  const keys = ids.flatMap((a) => ids.map((b) => edgeKey(a, b)));
+  expect(new Set(keys).size).toBe(ids.length ** 2);
+  expect(keys.every(Number.isSafeInteger)).toBe(true);
 });
 
 /** The same rule with a text for each directed edge. */

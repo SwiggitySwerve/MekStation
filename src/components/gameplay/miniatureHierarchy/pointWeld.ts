@@ -8,6 +8,19 @@ const value = new Float32Array(3);
 const word = new Int32Array(value.buffer);
 const imul = Math.imul;
 
+/** Where the search for a point's bits starts, before it is cut to the size
+ * of the table. */
+function firstSlot(a: number, b: number, c: number): number {
+  let h = imul(a, 0x9e3779b1) ^ imul(b, 0x85ebca6b) ^ imul(c, 0xc2b2ae35);
+  h = imul(h ^ (h >>> 16), 0x2c1b3c6d);
+  return h ^ (h >>> 15);
+}
+
+/** One number for the directed edge between two ids of one weld, which stay
+ * far below 2 ** 26. */
+export const edgeKey = (from: number, to: number): number =>
+  from * 0x4000000 + to;
+
 export class PointWeld {
   size = 0;
   private mask: number;
@@ -36,9 +49,7 @@ export class PointWeld {
       b = word[1],
       c = word[2];
     const { slots, words, mask } = this;
-    let h = imul(a, 0x9e3779b1) ^ imul(b, 0x85ebca6b) ^ imul(c, 0xc2b2ae35);
-    h = imul(h ^ (h >>> 16), 0x2c1b3c6d);
-    let slot = (h ^ (h >>> 15)) & mask;
+    let slot = firstSlot(a, b, c) & mask;
     for (;;) {
       const id = slots[slot] - 1;
       if (id < 0) break;
@@ -66,12 +77,8 @@ export class PointWeld {
     const words = new Int32Array((capacity / 2) * 3);
     words.set(this.words.subarray(0, 3 * this.size));
     for (let id = 0; id < this.size; id++) {
-      let h =
-        imul(words[3 * id], 0x9e3779b1) ^
-        imul(words[3 * id + 1], 0x85ebca6b) ^
-        imul(words[3 * id + 2], 0xc2b2ae35);
-      h = imul(h ^ (h >>> 16), 0x2c1b3c6d);
-      let slot = (h ^ (h >>> 15)) & mask;
+      let slot =
+        firstSlot(words[3 * id], words[3 * id + 1], words[3 * id + 2]) & mask;
       while (slots[slot]) slot = (slot + 1) & mask;
       slots[slot] = id + 1;
     }
