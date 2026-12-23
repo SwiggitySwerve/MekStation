@@ -76,7 +76,7 @@ export const ARMOR_CODES: Readonly<Record<string, number>> =
   buildCapitalArmorCodes();
 
 /** Pinned 6-arc capital BLK `<armor>` order (`Jumpship.java:99-104`, `BLKJumpshipFile.java:229-235`). */
-const CAPITAL_ARMOR_ARCS: readonly string[] = [
+export const CAPITAL_ARMOR_ARCS: readonly string[] = [
   'NOSE',
   'FRONT_LEFT_SIDE',
   'FRONT_RIGHT_SIDE',
@@ -86,7 +86,7 @@ const CAPITAL_ARMOR_ARCS: readonly string[] = [
 ];
 
 /** Contract equipment arc enum -> MegaMek BLK `<Location> Equipment` prefix. */
-const CONTRACT_ARC_TO_BLK_LOCATION: Readonly<Record<string, string>> = {
+export const CONTRACT_ARC_TO_BLK_LOCATION: Readonly<Record<string, string>> = {
   NOSE: 'Nose',
   LEFT_SIDE: 'Left Side',
   RIGHT_SIDE: 'Right Side',
