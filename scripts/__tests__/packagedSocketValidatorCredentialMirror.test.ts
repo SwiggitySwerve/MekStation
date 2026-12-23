@@ -10,7 +10,7 @@
  * #1357 moved every first-party caller off the URL carrier and made the
  * URL carrier a hard 400, but missed this file. The validator carried
  * the stale `&token=` carrier for 21 days and every packaged-socket run
- * — camp-00 receipts and the desktop packaged-Electron smoke alike —
+ * — the desktop packaged-Electron smoke included —
  * died on `Unexpected server response: 400`. Nothing read this file, so
  * nothing caught it.
  *
@@ -25,6 +25,7 @@ import {
   WS_PROTOCOL_VERSION,
   toBase64Url,
 } from '@/lib/multiplayer/socketCredentialProtocol';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const validatorPath = path.join(
@@ -66,6 +67,22 @@ describe('packaged-socket validator credential mirror', () => {
     );
     expect(validatorSource).toContain(
       `const WS_CREDENTIAL_PREFIX = '${WS_CREDENTIAL_PREFIX}';`,
+    );
+  });
+
+  it('joins as a reader of the newest recordings', () => {
+    // Without this the server refuses the join with "reload-required", which
+    // is how this validator stayed broken after the reader version was added.
+    expect(
+      fs.readFileSync(
+        path.join(repoRoot, 'scripts/lib/replay-reader-version.mjs'),
+        'utf8',
+      ),
+    ).toContain(
+      `export const REPLAY_READER_VERSION = ${REPLAY_FIDELITY_READER_MAX_VERSION};`,
+    );
+    expect(validatorSource).toContain(
+      'replayFidelityReaderMaxVersion: REPLAY_READER_VERSION',
     );
   });
 
