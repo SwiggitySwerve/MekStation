@@ -7,7 +7,6 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -24,6 +23,7 @@ import {
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { mirroredChestWall } from './chestBanks';
 import { registerHelmetBrim } from './cutsBrim';
 import { selectsExactly } from './cutsShell';

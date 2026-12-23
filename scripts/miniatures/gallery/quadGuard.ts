@@ -5,7 +5,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -16,6 +15,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { legContacts } from './cutsLegSeams';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { createSectionGeometryCheck } from './verifySections';

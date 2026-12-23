@@ -14,7 +14,6 @@ import type {
   IMiniatureBody,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
   groupBounds,
   surfaceDigest,
@@ -55,6 +54,7 @@ import type { registerPreviewContacts } from './previewRegistration';
 import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 
+import { assembleCustomMount } from '../meshMemory';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { rayHits } from './rayHits';
 import { fitsCarrier } from './stockHash';

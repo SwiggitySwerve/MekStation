@@ -10,7 +10,6 @@ import type {
   ISectionCutBounds,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
@@ -19,6 +18,7 @@ import {
 
 import type { IFragmentRepair, touches } from './repairFragments';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { openSeamOnly } from './cutsSeams';
 import { galleryEyes, stripMesh } from './stripMesh';
 import { span } from './stripShellGeometry';

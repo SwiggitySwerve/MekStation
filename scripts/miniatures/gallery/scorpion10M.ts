@@ -28,7 +28,6 @@ import {
   sculptModule,
 } from '@/components/gameplay/miniatureAssets/weapons';
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
@@ -52,6 +51,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryGeometry, IRemoval } from './types';
 
 import { connectedVertices } from '../articulation';
+import { segmentBodySurfaces } from '../meshMemory';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { galleryCutPlan } from './cuts';

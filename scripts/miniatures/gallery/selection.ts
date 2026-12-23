@@ -13,6 +13,7 @@ import type { IPairedPrint } from './pairedPrint';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryGeometry } from './types';
 
+import { memory, meshKey, valueKey } from '../meshMemory';
 import {
   checkedGalleryUnit,
   physicalSectionsForBody,
@@ -139,7 +140,12 @@ export function* galleryPrints(
   function measure(asset: IMiniatureAsset): IGalleryPrint {
     const input = readPrint(asset);
     const { source, stockId, geometry, identified, status } = input;
-    const paired = pairToolPrint(input) ?? pairPrint(input);
+    // Choosing a print and preparing its body both pair the same print.
+    const { studio: high, board: low, ...plain } = input;
+    const paired = memory.recall(
+      ['print', valueKey(plain), meshKey(high), meshKey(low)].join(':'),
+      () => pairToolPrint(input) ?? pairPrint(input),
+    );
     const { studio, board, previewRoster } =
       pairObservedSword(input, paired) ?? paired;
     const held = studio.heldTool;

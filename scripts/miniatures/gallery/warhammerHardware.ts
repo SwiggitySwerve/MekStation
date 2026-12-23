@@ -7,7 +7,6 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   MountLevel,
   sculpt,
@@ -52,6 +51,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IStockAdjustmentInput } from './stockAdjustment';
 import type { IArtistStock, IMeasuredMouth } from './stockPieces';
 
+import { seatHardware } from '../meshMemory';
 import { matchesStockWeapons } from './stockWeapons';
 
 const donor = 'warhammer-whm-6r',

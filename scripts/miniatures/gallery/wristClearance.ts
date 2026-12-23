@@ -9,7 +9,6 @@ import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSiz
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { IWeaponLayout } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   MODULE_STYLES,
   type ModuleStyle,
@@ -26,6 +25,7 @@ import {
 
 import type { IStripMesh } from './stripMesh';
 
+import { seatHardware } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { frontFace } from './stripCandidates';
 import { createClearanceCheck } from './verifyClearance';

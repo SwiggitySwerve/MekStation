@@ -9,8 +9,6 @@ import { Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -31,6 +29,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 import type { IRemoval } from './types';
 
+import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { matchesBarrel, pairedBarrel } from './barrels';
 import { seatContact } from './seats';

@@ -9,7 +9,6 @@ import { Box3, Plane, Vector3 } from 'three';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointFacing,
@@ -30,6 +29,7 @@ import type { rosterStatus } from './rosters';
 import type { IWellGraph, IWellPlane, IWellPatch } from './stripWellsPatch';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
+import { seatHardware } from '../meshMemory';
 import { trimProtrusion } from '../mounts/trim';
 import { isTrimError } from '../mounts/trimTypes';
 import { barrelAxis } from './barrelAxis';

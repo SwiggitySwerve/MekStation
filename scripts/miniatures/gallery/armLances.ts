@@ -7,7 +7,6 @@ import { Box3, Vector3 } from 'three';
 
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
@@ -16,6 +15,7 @@ import type { IArmToolSource, IArmTools } from './armTools';
 import type { galleryCutPlan } from './cuts';
 import type { IGalleryGeometry } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { armShellCut } from './clawArms';
 import { selectsExactly } from './cutsShell';

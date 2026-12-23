@@ -6,7 +6,6 @@
 import { Vector3 } from 'three';
 
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   SectionCutMode,
@@ -20,6 +19,7 @@ import type { IBarrelAxis } from './barrelAxis';
 import type { IRemoval, IStripResult } from './types';
 
 import { connectedVertices } from '../articulation';
+import { segmentBodySurfaces } from '../meshMemory';
 import { boreProbe, coversCircle, section, type Face } from './barrelSections';
 import { stripMesh, StripEdits, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';

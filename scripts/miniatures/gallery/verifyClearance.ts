@@ -11,13 +11,13 @@ import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSiz
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { rotation } from '@/components/gameplay/miniatureHierarchy/frames';
 import { isFiniteVec3 } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import type { IArtistStock, IMeasuredMouth } from './stockPieces';
 
+import { seatHardware } from '../meshMemory';
 import { crosses, meshTree, sweptSeats } from '../mounts/checks';
 import { heldList, type HeldAssemblies } from './heldAssembly';
 

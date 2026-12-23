@@ -9,8 +9,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -31,6 +29,7 @@ import type { registerPreviewContacts } from './previewRegistration';
 import type { IGalleryPrint } from './selection';
 import type { IRemoval } from './types';
 
+import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { pairedBarrel } from './barrels';
 import { pairedBoardSocket } from './pods';
 import { collarMatches, pairedRemovals } from './registration';

@@ -12,7 +12,6 @@ import type {
   IMiniatureBody,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
   merge,
   surfaceDigest,
@@ -34,6 +33,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryGeometry } from './types';
 
+import { assembleCustomMount } from '../meshMemory';
 import { heldAssembly } from './heldAssembly';
 import { heldToolPlan } from './heldTool';
 import { galleryDir, readGalleryLevel } from './inputs';
