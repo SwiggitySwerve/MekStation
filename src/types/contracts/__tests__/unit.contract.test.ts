@@ -36,8 +36,9 @@ import {
 import { assertUnitShape } from '@/services/units/unitShapeGuard';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import { calculationScopeIssues } from '@/utils/serialization/calculationScope';
 
-// cwd is the repo root under Jest (as unit.tonnage.contract.test.ts relies on).
+// cwd is the repo root under Jest.
 // Climbing out of __dirname with `..` made the cache key cover the whole repo,
 // so this 76 s suite re-ran on every change anywhere; it reads only public/data.
 const REPO_ROOT = process.cwd();
@@ -91,7 +92,8 @@ const isCount = (value: unknown): boolean =>
 /**
  * Rules of `docs/data/portable-unit-contract.md` that the JSON Schema cannot
  * state for every family: family membership, whole movement points, the battle
- * armor trooper count and a non-negative stored BV.
+ * armor trooper count, a non-negative stored BV and a calculation that matches
+ * its scope.
  */
 function portableContractIssues(
   family: UnitFamily,
@@ -114,6 +116,7 @@ function portableContractIssues(
   const { bv } = facts;
   if (bv != null && !(typeof bv === 'number' && bv >= 0))
     issues.push('bv is not a non-negative number');
+  issues.push(...calculationScopeIssues(facts));
   return issues;
 }
 
@@ -229,6 +232,37 @@ describe('UnitContract round-trip', () => {
     expect([...assigned].sort()).toEqual(
       [...schema.properties.unitType.enum].sort(),
     );
+  });
+
+  it.each([
+    [{ calculationScope: 'defensive-only', final: 0 }, /final or offensive/],
+    [
+      { calculationScope: 'defensive-only', offensive: 0 },
+      /final or offensive/,
+    ],
+    [{ calculationScope: 'complete' }, /requires final/],
+    [{ calculationScope: 'complete', final: -1 }, /requires final/],
+    [{ calculationScope: 'partial' }, /calculationScope "partial"/],
+  ])('rejects the BV calculation %j', (calculation, issue) => {
+    const unit = UnitContract.parse({
+      id: 'fake-unit',
+      unitType: 'DropShip',
+      ...calculation,
+    });
+    expect(portableContractIssues('capital', unit).join('; ')).toMatch(issue);
+  });
+
+  it.each([
+    {},
+    { calculationScope: 'defensive-only', defensive: 12 },
+    { calculationScope: 'complete', final: 0 },
+  ])('accepts the BV calculation %j', (calculation) => {
+    const unit = UnitContract.parse({
+      id: 'fake-unit',
+      unitType: 'DropShip',
+      ...calculation,
+    });
+    expect(portableContractIssues('capital', unit)).toEqual([]);
   });
 
   it('rejects a unit with an unknown unitType (negative control)', () => {

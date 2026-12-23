@@ -1,10 +1,10 @@
 /**
  * Armor identity: the one owner is the `armor` section of
- * `mtf-component-vocabulary.json`, which the Python converter reads too
- * (`enum_mapping_tables.py`). One row per unit-contract `armor.type` tag:
+ * `mtf-component-vocabulary.json`, which the catalog converter reads too
+ * (`scripts/unit-conversion/families/battlemech/names.ts`). One row per unit-contract `armor.type` tag:
  * the tag, the `ArmorTypeEnum` member key (null for a tag with no editor type),
- * the export family, and for `MTF:mech` rows the MTF names (`write`, the TS
- * `parse` key, and the exact `spellings` Python accepts).
+ * the export family, and for `MTF:mech` rows the MTF names (`write`, the
+ * `parse` key of the app, and the exact `spellings` the converter accepts).
  *
  * This module only reads the rows; it imports no enum, so the construction
  * types can read it without a cycle. Consumers derive from it or are
@@ -33,9 +33,9 @@ export interface IArmorIdentityRow {
   readonly mtf?: {
     /** The name the pinned writer emits (Mek.java:5385-5403). */
     readonly write: string;
-    /** The normalised key the TypeScript parser accepts; null for a Clan variant reached by rule. */
+    /** The normalised key the parser of the app accepts; null for a Clan variant reached by rule. */
     readonly parse: string | null;
-    /** The exact strings the Python converter accepts. */
+    /** The exact strings the catalog converter accepts. */
     readonly spellings: readonly string[];
   };
 }

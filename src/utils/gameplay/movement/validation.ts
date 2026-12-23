@@ -34,6 +34,7 @@ import {
 } from './calculations';
 import {
   calculateGroundPathTurningMpCost,
+  prepareGroundPathTurningMpCost,
   groundTurnMpCost,
 } from './eventPath';
 import {
@@ -583,7 +584,8 @@ export function calculateGroundPathMpCost(
 /**
  * Price the path's entries once, then apply each requested final facing.
  * Use only while this path, grid and movement context remain unchanged.
- * Every preparation reads fresh costs; nothing is cached across calls.
+ * Without `searchedCost` every preparation reads fresh costs; nothing is
+ * cached across calls.
  */
 export function prepareGroundPathMpCost(
   grid: IHexGrid,
@@ -592,22 +594,19 @@ export function prepareGroundPathMpCost(
   fromFacing: Facing,
   movementContext?: IMovementCostContext,
   turnOptions?: IGroundTurnOptions,
+  /** The path's entry MP when a search over these same inputs priced it. */
+  searchedCost?: number,
 ): (toFacing: Facing) => number {
-  const pathCost = calculatePathMovementCost(
-    grid,
+  const pathCost =
+    searchedCost ??
+    calculatePathMovementCost(grid, path, movementType, movementContext);
+  const turning = prepareGroundPathTurningMpCost({
     path,
-    movementType,
-    movementContext,
-  );
-  return (toFacing) =>
-    pathCost +
-    calculateGroundPathTurningMpCost({
-      path,
-      fromFacing,
-      toFacing,
-      startsAfterStanding: turnOptions?.startsAfterStanding,
-      turnRules: turnOptions?.turnRules,
-    });
+    fromFacing,
+    startsAfterStanding: turnOptions?.startsAfterStanding,
+    turnRules: turnOptions?.turnRules,
+  });
+  return (toFacing) => pathCost + turning(toFacing);
 }
 
 /**

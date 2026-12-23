@@ -9,8 +9,10 @@
  *                 strict and objects: the folder for the NDJSON file
  * --form          catalog (default), strict or objects
  * --check         write nothing; exit 1 when the files in --out differ
- * --generated-at  the time in index.json; default now, with --check the committed one
+ * --generated-at  the time in index.json, an ISO 8601 date or date-time;
+ *                 default now, with --check the committed one
  * --reports       the folder for the parity report and run log
+ * --preserve-ids-from  a folder like --out; BattleMechs that it holds keep their ids
  */
 import {
   existsSync,
@@ -21,6 +23,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { z } from 'zod';
 
 import type { Family, Files } from './catalog';
 
@@ -31,6 +34,12 @@ import { listFiles } from './source';
 import { exportStrict } from './strict-export';
 
 const REPO = path.resolve(__dirname, '../..');
+
+/** The index takes the text as written, so only a real date may reach it. */
+const GeneratedAt = z.union([
+  z.iso.date(),
+  z.iso.datetime({ local: true, offset: true }),
+]);
 
 function warn(message: string): void {
   console.error(`WARNING ${message}`);
@@ -80,6 +89,7 @@ interface CatalogRun {
   readonly out: string;
   readonly reports: string;
   readonly generatedAt: string | undefined;
+  readonly preserveIdsFrom: string | undefined;
   readonly check: boolean;
 }
 
@@ -96,6 +106,8 @@ function runCatalog(families: readonly Family[], run: CatalogRun): string[] {
       mekfiles,
       output,
       generatedAt,
+      preserveIdsFrom:
+        run.preserveIdsFrom && path.join(run.preserveIdsFrom, family.name),
       warn,
     });
     return { family, output, catalog };
@@ -139,6 +151,7 @@ export function main(args: readonly string[]): number {
       form: { type: 'string', default: 'catalog' },
       check: { type: 'boolean', default: false },
       'generated-at': { type: 'string' },
+      'preserve-ids-from': { type: 'string' },
       reports: {
         type: 'string',
         default: path.join(REPO, 'validation-output'),
@@ -148,6 +161,11 @@ export function main(args: readonly string[]): number {
   const families = findFamilies(required(values.family, 'family'));
   const mekfiles = path.normalize(required(values.source, 'source'));
   const out = required(values.out, 'out');
+  const generatedAt = values['generated-at'];
+  if (generatedAt !== undefined && !GeneratedAt.safeParse(generatedAt).success)
+    throw new Error(
+      `--generated-at must be an ISO 8601 date or date-time, not "${generatedAt}"`,
+    );
   const errors: string[] = [];
 
   if (values.form === 'catalog') {
@@ -156,7 +174,8 @@ export function main(args: readonly string[]): number {
         mekfiles,
         out,
         reports: values.reports,
-        generatedAt: values['generated-at'],
+        generatedAt,
+        preserveIdsFrom: values['preserve-ids-from'],
         check: values.check,
       }),
     );

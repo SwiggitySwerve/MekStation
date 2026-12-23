@@ -45,8 +45,8 @@ function loadDurations(
  * `unit/4` follows the pr-checks.yml job layout: shards 1 and 2 also run a corpus
  * shard (46 s and 60 s), shard 3 the Validate Combat Suite (75 s), measured on main
  * pushes 44380502881 to 44389999021 (2026-11-18) and weighed at 4,157 committed ms
- * per second. Shard 4 runs the roadmap tooling tests, the miniature pack fetch and
- * the model tests: 362, 300, 239, 285 and 233 s together, median 285 s, on PR runs
+ * per second. Shard 4 runs the miniature pack fetch and the model
+ * tests, and ran the roadmap tooling tests (removed 2026-12-22) when measured: 362, 300, 239, 285 and 233 s together, median 285 s, on PR runs
  * 51051958824, 51078614140, 51085403974 and main runs 51028797668, 51099997776
  * (2026-12-22). Those runs' planned unit weight per measured unit second was 2,900
  * on main, which runs every file, and 4,700 on PRs, which skip cached passes.

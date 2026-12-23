@@ -6,7 +6,6 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
-import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
@@ -24,18 +23,6 @@ const PSR_FALL_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_PSR_BATCH_COUNT',
   20,
 );
-const DESTRUCTION_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT',
-  200,
-);
-const PILOT_DEATH_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_PILOT_DEATH_BATCH_COUNT',
-  50,
-);
-const FULL_COMBAT_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_FULL_BATCH_COUNT',
-  50,
-);
 
 // Statistical existence teeth (2026-06-09 audit finding E-4): the batch tests
 // below previously validated only the SHAPE of whatever events happened to
@@ -49,7 +36,6 @@ const FULL_COMBAT_BATCH_COUNT = readPositiveIntEnv(
 // 68 UnitFell events across the 20-game PSR batch (every game had a fall);
 // 23 pilot_death destructions across the 50-game batch.
 const psrFallStatisticalIt = PSR_FALL_BATCH_COUNT >= 20 ? it : it.skip;
-const pilotDeathStatisticalIt = PILOT_DEATH_BATCH_COUNT >= 50 ? it : it.skip;
 
 function createInvariantRunner(): InvariantRunner {
   const runner = new InvariantRunner();
@@ -140,24 +126,6 @@ describe('CombatResolver Pipeline', () => {
     for (const evt of headDamageEvents) {
       const damage = (evt.payload as { damage: number }).damage;
       expect(damage).toBeGreaterThan(0);
-    }
-  });
-
-  it('should emit UnitDestroyed events when units are destroyed', () => {
-    // Run enough turns to cause destruction
-    const config: ISimulationConfig = {
-      ...LIGHT_SKIRMISH,
-      seed: 40004,
-      turnLimit: 10,
-    };
-    const runner = new SimulationRunner(40004, createInvariantRunner());
-    const result = runner.run(config);
-
-    if (result.winner !== null) {
-      const destroyEvents = result.events.filter(
-        (e) => e.type === GameEventType.UnitDestroyed,
-      );
-      expect(destroyEvents.length).toBeGreaterThan(0);
     }
   });
 

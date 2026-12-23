@@ -1,8 +1,7 @@
 /**
  * Stream generations across GM rewinds, restarts and second sockets.
  *
- * Follow-up to the warm-reconnect suite for the 2026-12-18 TLA-ts audit
- * (docs/audits/2026-12-18-tla-ts.md, "What to change" items 2 and 5).
+ * Follow-up to the warm-reconnect suite.
  * The client, host, GM rewind commit, restart recovery and both SQLite
  * files are real; only the sockets are in-process. Every case runs with
  * combat journal authority enabled and asserts the desired outcome:

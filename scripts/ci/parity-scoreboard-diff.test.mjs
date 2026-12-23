@@ -16,7 +16,7 @@ const identity = { runId: 7, attempt: 1, head: 'a'.repeat(40) };
 const snapshot = (value = 3) => ({
   schemaVersion: 1,
   identity,
-  pythonVersion: 'Python 3.12.13',
+  nodeVersion: 'v22.23.5',
   families: {
     mek: {
       bv: { rows: 5, exact: value, finite: 2, missing: 1 },
@@ -70,7 +70,7 @@ test('diff contains baseline identity, all family metrics and row changes', () =
   const summary = renderSummary(diff);
   assert.match(summary, /7/);
   assert.match(summary, /W2.*omitted/);
-  assert.match(summary, /3\.12\.13/);
+  assert.match(summary, /Node: v22\.23\.5/);
 });
 
 test('no baseline is explicit and does not invent zero deltas or row changes', () => {
@@ -141,7 +141,7 @@ test('snapshot derives family finite differences and rejects duplicate row ident
   });
   write('run-provenance.json', {
     head: identity.head,
-    pythonVersion: 'Python 3.12.13',
+    node: 'v22.23.5',
     extraSha256: null,
   });
   write('terms/construction-quantity-report.json', {

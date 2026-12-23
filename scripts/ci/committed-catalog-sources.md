@@ -11,7 +11,7 @@ node --require tsx/cjs scripts/ci/committed-catalog-sources.ts \
 ```
 
 This mode needs only repository files and committed catalog Git blobs. It
-requires no mm-data checkout, Python, JVM, network or uncompressed reference.
+requires no mm-data checkout, JVM, network or uncompressed reference.
 The committed reference contains `chassis`, `model`, `concreteFamily`, `path`
 and `sha256` on every row, so the same exact identity join can use it directly.
 The compressed bytes, decompressed payload and provenance sidecar are verified
@@ -19,7 +19,7 @@ by the same `loadReference` owner used by S0a's `prepare` command. Source SHA
 values in this mode are the verified reference's recorded LF-normalized hashes;
 they are not independently recomputed from a source checkout.
 
-For local source-text numerical parity, also supply Python 3.10+ and the pinned
+For local source-text numerical parity, also supply the pinned
 mm-data tree. These explicit inputs are portable to Linux GitHub Actions:
 
 ```sh
@@ -33,12 +33,11 @@ node --require tsx/cjs scripts/ci/committed-catalog-sources.ts \
 ```
 
 `--repo` defaults to the current directory; `--commit` defaults to HEAD.
-`--python` defaults to python. Output directories must be new and outside
+Output directories must be new and outside
 public/data. The command never writes catalog data or changes Git state.
 All input/output paths can be relative to the invocation directory. The tsx
 CommonJS loader is intentional: it matches existing TypeScript census scripts.
-The local mode starts portable `git` and Python commands through Node; the
-reference-only mode starts only `git`. Neither mode needs PowerShell,
+Both modes start only `git`. Neither mode needs PowerShell,
 Git-for-Windows paths, network, a JVM, a `_scratch` directory
 or machine drive path. The example output directory must not already exist.
 
@@ -70,8 +69,8 @@ MTF/BLK helpers parse headers, `familyOf` classifies source families, `sourceHas
 normalizes source line endings, and `writeSourceManifest` creates the standard
 consumer receipt. S0a and this emitter share the readers and SHA verifier in
 `parity-scoreboard-io.cjs`; S0a's ESM artifact API re-exports the same functions.
-`unit-index-rules.json` owns fixture/non-unit membership; the Python index
-generator and Node catalog reader both consume it. Catalog/source
+`unit-index-rules.json` owns fixture/non-unit membership; the unit
+converter and this catalog reader both consume it. Catalog/source
 family spelling differences live in `catalog-families.json`.
 
 Each family is enumerated exclusively from its committed index.json. Catalog
@@ -208,8 +207,8 @@ through the coordinator's census slot. It calls the existing converter owners
 and writes only a scratch comparison artifact:
 
 ```sh
-python -B scripts/megameklab-conversion/export_vehicle_aero_json.py \
-  <pinned-mekfiles> <new-regeneration-scratch> --strict --catalog-objects
+npm run units:convert -- --family all --form objects \
+  --source <pinned-mekfiles> --out <new-regeneration-scratch>
 ```
 
 This mode emits `catalog-objects.ndjson` and an object-only receipt. It includes
@@ -297,7 +296,7 @@ Keep producer labels stable when publishing:
   validity 9,814/9,815. **Javelin JVN-10U** had STANDARD in the catalog and
   INTRODUCTORY in the conversion. Its catalog entry and index now retain
   the source level. The old directory name stays stable. The converter
-  check in `scripts/__tests__/test_mtf_rules_level.py` covers both values.
+  check in `scripts/unit-conversion/__tests__/battlemech-catalog.test.ts` covers both values.
 
 The primary numeric producer must not silently switch between fresh and
 committed mode. A deliberate producer change requires an explicit new label;

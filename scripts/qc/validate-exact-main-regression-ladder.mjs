@@ -45,14 +45,12 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
-const DEFAULT_EVIDENCE_DIR = path.join(
-  repoRoot,
-  'openspec/planning/2026-09-12-roadmap-completion/evidence',
-);
+/** Local run output, not committed. `--evidence-dir` reads receipts elsewhere. */
 const DEFAULT_ARCHIVE_DIR = path.join(
   repoRoot,
-  '.sisyphus/roadmap-completion-20260912/exact-main-ladder',
+  '.sisyphus/evidence/exact-main-ladder',
 );
+const DEFAULT_EVIDENCE_DIR = DEFAULT_ARCHIVE_DIR;
 const LADDER_RUNNER = path.join(
   repoRoot,
   'scripts/qc/run-gm-two-player-campaign.mjs',

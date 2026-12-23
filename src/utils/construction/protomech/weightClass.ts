@@ -19,9 +19,7 @@
  * - `megameklab/src/megameklab/ui/protoMek/PMChassisView.java:205-207`
  *   (`isUltraHeavy(): getTonnage() > TestProtoMek.MAX_STD_TONNAGE`)
  *
- * Python converter mirror:
- * `scripts/megameklab-conversion/blk_protomech_converter.py:get_proto_weight_class`.
- * Cross-language and 86-unit catalog parity test:
+ * The catalog converter calls it too. 86-unit catalog parity test:
  * `src/utils/construction/protomech/__tests__/weightClass.parity.test.tsx`.
  *
  * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
@@ -155,7 +153,7 @@ export function getProtoUnitWeightClass(tonnage: number): WeightClass {
   return getProtoWeightClassBand(tonnage).unitWeightClass;
 }
 
-/** Upper-snake catalog token matching `blk_protomech_converter.py`. */
+/** Upper-snake catalog token of the unit files. */
 export function toProtoCatalogWeightClassToken(
   weightClass: ProtoWeightClass,
 ): string {

@@ -220,16 +220,24 @@ function statedArmorSide(tags: BlkTags): Side | undefined {
   return isClanTechLevel(readInteger(tags, name)) ? 'CLAN' : 'INNER_SPHERE';
 }
 
-/** The armor code the unit's loader uses (BLKSmallCraftFile.java:154-161, BLKFile.java:501-525). */
+/** The tech rating blocks of support units and their fields. */
+export const TECH_RATINGS = [
+  ['structural_tech_rating', 'structuralTechRating'],
+  ['engine_tech_rating', 'engineTechRating'],
+  ['armor_tech_rating', 'armorTechRating'],
+] as const;
+
+/** The armor code after loading: Small Craft read standard armor as aerospace armor (BLKSmallCraftFile.java:154-161). */
+export function loadArmorCode(tags: BlkTags, code: number): number {
+  return code === 0 && getText(tags, 'UnitType') === 'SmallCraft' ? 41 : code;
+}
+
+/** The armor code the unit's loader uses (BLKFile.java:501-525). */
 function loadedArmorCode(tags: BlkTags): number | undefined {
   const unitType = getText(tags, 'UnitType');
   const armor = findTagName(tags, 'armor_type');
-  if (armor !== undefined) {
-    const code = readInteger(tags, armor);
-    return unitType === 'SmallCraft' && code === 0 ? 41 : code;
-  }
-  if (unitType === 'SmallCraft') return 41;
-  if (!SUPPORT_LOADERS.has(unitType)) return 0;
+  if (armor !== undefined) return loadArmorCode(tags, readInteger(tags, armor));
+  if (!SUPPORT_LOADERS.has(unitType)) return loadArmorCode(tags, 0);
   const bar = findTagName(tags, 'barrating');
   if (bar === undefined) return undefined;
   const rating = readInteger(tags, bar);

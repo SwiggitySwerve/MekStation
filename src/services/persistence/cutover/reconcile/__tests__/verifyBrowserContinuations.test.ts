@@ -56,7 +56,7 @@ import {
  * the on-disk catalog; the snapshot is written by the live match-log owner
  * into a fake-indexeddb factory and captured by the browser rehearsal.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { memoryStorage } from '../../browser/__tests__/memoryStorage';

@@ -1507,7 +1507,7 @@ describe('result store', () => {
 });
 
 describe('test result cache key: generated outputs are not inputs', () => {
-  // A test run writes the SQLite database, a validation report, Python bytecode and
+  // A test run writes the SQLite database, a validation report and
   // scenario-pack output into the tree. They are git-ignored, so the index hashed them,
   // and every local run changed the next run's keys (639 of 3,163 unit keys). A fresh
   // checkout, which is what CI keys, has none of them.
@@ -1531,28 +1531,26 @@ describe('test result cache key: generated outputs are not inputs', () => {
 
   it('drops nothing when git cannot say what is tracked', () => {
     const root = makeRepo(files); // no git repository
-    write(root, { 'scripts/__pycache__/tracked.cpython-314.pyc': 'v0' });
+    write(root, { 'data/tracked.db': 'v0' });
     const keys = ['v1', 'v2'].map((text) => {
-      write(root, { 'scripts/__pycache__/tracked.cpython-314.pyc': text });
+      write(root, { 'data/tracked.db': text });
       return keyOf(root, 'src/reader.test.ts').key;
     });
     expect(keys[0]).not.toBe(keys[1]);
   });
 
-  it('ignores the app database, the validation report, bytecode and recapture output', () => {
+  it('ignores the app database, the validation report and recapture output', () => {
     const root = repo();
     const before = keyOf(root, 'src/reader.test.ts');
     write(root, {
       'data/mekstation.db': 'run 1',
       'equipment-validation-report.json': '{"at":1}',
-      'scripts/lib/__pycache__/x.cpython-314.pyc': 'bytes 1',
       '.sisyphus/scenario-pack-recapture/1/results.json': '{}',
     });
     const afterRun1 = keyOf(root, 'src/reader.test.ts');
     write(root, {
       'data/mekstation.db': 'run 2',
       'equipment-validation-report.json': '{"at":2}',
-      'scripts/lib/__pycache__/x.cpython-314.pyc': 'bytes 2',
     });
     const afterRun2 = keyOf(root, 'src/reader.test.ts');
     expect(afterRun1.key).toBe(before.key);
@@ -1567,14 +1565,14 @@ describe('test result cache key: generated outputs are not inputs', () => {
   });
 
   it('keeps a tracked file under those paths, including successive unstaged edits', () => {
-    // the repo tracks a few .pyc files; an edited tracked file has a content hash, not git:<blob>
+    // an edited tracked file has a content hash, not git:<blob>
     const root = repo();
-    write(root, { 'scripts/__pycache__/tracked.cpython-314.pyc': 'v0' });
+    write(root, { 'data/tracked.db': 'v0' });
     gitIn(root, 'add', '-A');
     const staged = keyOf(root, 'src/reader.test.ts');
-    write(root, { 'scripts/__pycache__/tracked.cpython-314.pyc': 'v1' });
+    write(root, { 'data/tracked.db': 'v1' });
     const edit1 = keyOf(root, 'src/reader.test.ts');
-    write(root, { 'scripts/__pycache__/tracked.cpython-314.pyc': 'v2' });
+    write(root, { 'data/tracked.db': 'v2' });
     const edit2 = keyOf(root, 'src/reader.test.ts');
     expect(new Set([staged.key, edit1.key, edit2.key]).size).toBe(3);
   });
@@ -1693,9 +1691,9 @@ describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
   });
 });
 
-// The BV term tests import the library half of the BV pipeline. The Python
-// spawn and the CLI entry live in their own modules so those tests key on their
-// closure, not the whole repo; importing either module back keys them repo-wide.
+// The BV term tests import the library half of the BV pipeline. What starts a
+// process lives in its own module, so those tests key on their closure and not on
+// the whole repo; importing that module back would key them repo-wide.
 describe('BV term tests key narrowly', () => {
   const realRoot = path.resolve(__dirname, '../..');
   const index = lib.buildFileIndex(realRoot);
@@ -1718,12 +1716,9 @@ describe('BV term tests key narrowly', () => {
     });
   });
 
-  it.each([
-    'scripts/unit-bv-source-manifest.ts',
-    'scripts/vehicle-aero-bv-delta-cli.ts',
-  ])('%s holds the child process', (rel) => {
-    expect(keyer.keyFor(rel).why).toContain(
-      'child process in scripts/unit-bv-source-manifest.ts',
+  it('keys the module that starts processes repo-wide', () => {
+    expect(keyer.keyFor('scripts/unit-bv-family-worker.ts').why).toContain(
+      'child process in scripts/unit-bv-family-worker.ts',
     );
   });
 });

@@ -3,7 +3,7 @@
  * copy can continue. A check carries a match id and a fixed refusal code,
  * never an event, opening, seed, unit construction or owner message.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type Database from 'better-sqlite3';

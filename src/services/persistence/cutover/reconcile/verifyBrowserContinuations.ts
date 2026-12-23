@@ -18,7 +18,7 @@
  * refused. Completed records are checked by the gated reader only; their
  * outcomes are never replayed or published.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type Database from 'better-sqlite3';

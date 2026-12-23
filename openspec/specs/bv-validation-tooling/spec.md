@@ -21,7 +21,7 @@ This specification documents the BV (Battle Value) validation tooling infrastruc
 **In Scope:**
 
 - Script categorization and purposes (trace, check, analyze, debug, find, audit, temp)
-- Subdirectory organization (analysis/, data-migration/, megameklab-conversion/, mm-data/, metrics/, performance/)
+- Subdirectory organization (analysis/, data-migration/, unit-conversion/, mm-data/, metrics/, performance/)
 - Validation methodology (trace → identify pattern → fix → verify regression)
 - Common script patterns (data loading, BV comparison, output formatting)
 - Representative script examples from each category
@@ -131,7 +131,7 @@ The validation tooling SHALL organize specialized scripts into subdirectories:
 | ------------------------ | ------------------------------------------------------------------ |
 | `analysis/`              | Detailed analysis scripts (coverage)                               |
 | `data-migration/`        | Scripts for migrating unit data (add BV/cost/rules level to index) |
-| `megameklab-conversion/` | Scripts for converting MegaMekLab unit files to MekStation format  |
+| `unit-conversion/`       | Scripts for converting MegaMekLab unit files to MekStation format  |
 | `mm-data/`               | Scripts for processing MegaMek data files                          |
 | `metrics/`               | Scripts for measuring refactoring and validation metrics           |
 | `performance/`           | Scripts for performance profiling and optimization                 |
@@ -178,7 +178,7 @@ The validation tooling SHALL support a systematic methodology for improving BV a
 
 **GIVEN** validation report shows 50 units undercalculated by 1-2%
 **WHEN** developer runs `npx tsx scripts/trace-1pct-band.ts` to sample units
-**AND** developer runs `npx tsx scripts/analyze-1to5-range.js` to identify common pattern (e.g., missing cockpit modifier)
+**AND** developer runs `node scripts/analyze-1to5-range.mjs` to identify common pattern (e.g., missing cockpit modifier)
 **AND** developer implements the production calculation or dispatch fix in `src/utils/construction/battleValueCalculations.ts` (or the JSON adapter in `src/utils/construction/bvAdapter.ts` when the adapter is the defect)
 **AND** developer runs `npm run validate:bv` to regenerate report
 **THEN** 45 of 50 units move to "exact" or "within 1%" status

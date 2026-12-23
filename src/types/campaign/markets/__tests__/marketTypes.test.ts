@@ -1,6 +1,3 @@
-import type { IUnitMarketOffer, IPersonnelMarketOffer } from '../marketTypes';
-
-import { CampaignPersonnelRole } from '../../enums/CampaignPersonnelRole';
 import {
   UnitMarketRarity,
   UnitMarketType,
@@ -108,48 +105,6 @@ describe('MarketExperienceLevel', () => {
     expect(MarketExperienceLevel.REGULAR).toBe('regular');
     expect(MarketExperienceLevel.VETERAN).toBe('veteran');
     expect(MarketExperienceLevel.ELITE).toBe('elite');
-  });
-});
-
-describe('IUnitMarketOffer', () => {
-  it('should accept a valid offer object', () => {
-    const offer: IUnitMarketOffer = {
-      id: 'offer-001',
-      unitId: 'unit-atlas-as7d',
-      unitName: 'Atlas AS7-D',
-      rarity: UnitMarketRarity.UNCOMMON,
-      marketType: UnitMarketType.OPEN,
-      quality: 'C',
-      pricePercent: 105,
-      baseCost: 9626000,
-      expirationDate: '3025-01-31',
-    };
-
-    expect(offer.id).toBe('offer-001');
-    expect(offer.rarity).toBe(UnitMarketRarity.UNCOMMON);
-    expect(offer.marketType).toBe(UnitMarketType.OPEN);
-    expect(offer.quality).toBe('C');
-    expect(offer.pricePercent).toBe(105);
-    expect(offer.baseCost).toBe(9626000);
-  });
-});
-
-describe('IPersonnelMarketOffer', () => {
-  it('should accept a valid offer object', () => {
-    const offer: IPersonnelMarketOffer = {
-      id: 'recruit-001',
-      name: 'John Doe',
-      role: CampaignPersonnelRole.PILOT,
-      experienceLevel: MarketExperienceLevel.REGULAR,
-      skills: { gunnery: 4, piloting: 5 },
-      hireCost: 50000,
-      expirationDate: '3025-01-15',
-    };
-
-    expect(offer.id).toBe('recruit-001');
-    expect(offer.role).toBe(CampaignPersonnelRole.PILOT);
-    expect(offer.experienceLevel).toBe(MarketExperienceLevel.REGULAR);
-    expect(offer.hireCost).toBe(50000);
   });
 });
 

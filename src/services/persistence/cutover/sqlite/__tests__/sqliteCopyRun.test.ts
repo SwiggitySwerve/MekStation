@@ -5,7 +5,7 @@
  * hashes, keys and edges, repeat to the same run, survive interruption at
  * every stage and refuse a source that changes during the copy.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';

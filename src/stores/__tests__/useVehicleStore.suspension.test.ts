@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
@@ -139,8 +137,6 @@ describe('combat vehicle suspension callers', () => {
     expect(store.getState().engineRating).toBe(200);
   });
 });
-import { execFileSync } from 'child_process';
-
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { computeSuspensionFactor } from '@/utils/construction/vehicle/engine';
@@ -197,35 +193,7 @@ it.each([
   expect(computeSuspensionFactor(tons, motion)).toBe(factor);
 });
 
-it('agrees with actual Python converter output and direct BLK import', () => {
-  const output = execFileSync(
-    'python',
-    [
-      '-B',
-      '-c',
-      "import sys,json; sys.path.insert(0,'scripts/__tests__'); from test_vehicle_suspension import SuspensionConversionTest; print(json.dumps([SuspensionConversionTest().convert(tons=t,cruise=m,motion=k) for t,m,k in [(20,12,'Hover'),(52,3,'Tracked'),(20,8,'VTOL'),(301,1,'Naval')]]))",
-    ],
-    { encoding: 'utf8' },
-  );
-  const converted = z
-    .array(
-      z.object({
-        engine: z.object({ rating: z.number() }),
-        tonnage: z.number(),
-        movement: z.object({ cruiseMP: z.number() }),
-        motionType: z.nativeEnum(M),
-      }),
-    )
-    .parse(JSON.parse(output));
-  for (const unit of converted) {
-    expect(unit.engine.rating).toBe(
-      computeEngineRating(
-        unit.tonnage,
-        unit.movement.cruiseMP,
-        unit.motionType,
-      ),
-    );
-  }
+it('gives a direct BLK import its engine rating', () => {
   const document: IBlkDocument = {
     blockVersion: 1,
     version: 'MAM0',

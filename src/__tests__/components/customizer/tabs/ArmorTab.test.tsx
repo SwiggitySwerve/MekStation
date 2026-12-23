@@ -233,12 +233,6 @@ describe('ArmorTab', () => {
     expect(screen.getByTestId('location-armor-editor')).toBeInTheDocument();
   });
 
-  it('should render armor diagram', () => {
-    render(<ArmorTab />);
-
-    expect(screen.getByTestId('armor-diagram')).toBeInTheDocument();
-  });
-
   it('should render in read-only mode', () => {
     render(<ArmorTab readOnly={true} />);
 

@@ -107,8 +107,7 @@ describe('getVehicleWeightClass support sizes (EntityWeightClass.java:76,80-97)'
     },
   );
 
-  // blk_vehicle_converter.py:get_weight_class raises before the small cut;
-  // Java's default case returns class 0. Neither is a size, so TS refuses too.
+  // Java's default case returns class 0, which is no size.
   it.each([[''], ['Unknown'], ['tracked'], ['toString']])(
     'refuses a support vehicle with motion type %j at any tonnage',
     (motion) => {

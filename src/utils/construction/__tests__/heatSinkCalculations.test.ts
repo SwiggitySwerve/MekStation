@@ -230,3 +230,14 @@ describe('getHeatSinkSummary', () => {
     expect(s.dissipation).toBe(24); // 12 × 2
   });
 });
+
+describe('unknown heat sink type', () => {
+  it('counts one point and one slot per sink, and is refused', () => {
+    const unknown = 'INVALID' as unknown as HeatSinkType;
+    expect(calculateHeatDissipation(unknown, 10)).toBe(10);
+    expect(calculateExternalHeatSinkSlots(5, unknown)).toBe(5);
+    const result = validateHeatSinks(15, unknown, 250, EngineType.STANDARD);
+    expect(result.isValid).toBe(false);
+    expect(result.errors[0]).toContain('Unknown heat sink type');
+  });
+});

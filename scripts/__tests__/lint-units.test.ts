@@ -198,6 +198,24 @@ describe('lint:units config', () => {
     },
   );
 
+  it('can see every script: .gitignore hides no tracked or new one', () => {
+    // oxlint obeys .gitignore, so an ignored script is a script nobody lints.
+    const git = (...args: string[]) =>
+      spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+    const hidden = git(
+      'ls-files',
+      '-ci',
+      '--exclude-standard',
+      '--',
+      'scripts',
+    );
+    expect(hidden.status).toBe(0);
+    expect(hidden.stdout.split('\n').filter(Boolean)).toEqual([]);
+    expect(
+      git('check-ignore', '--no-index', '-q', 'scripts/a-new-tool.ts').status,
+    ).toBe(1);
+  });
+
   it('extends the root config so a new root rule cannot be missed', () => {
     expect(readJson(unitsConfigPath).extends).toEqual(['../../.oxlintrc.json']);
   });

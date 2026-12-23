@@ -1,18 +1,24 @@
+import * as fs from 'fs';
+
 /**
  * Check accuracy for MUL-sourced BV vs non-MUL BV separately.
  */
-import * as fs from 'fs';
+import type {
+  BattleMechIndex,
+  BvResultWithPercentDiff,
+  BvValidationReport,
+} from './bv-analysis-helpers';
 
-const report = JSON.parse(
+import { hasBvPercentDiff } from './bv-analysis-helpers';
+
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf8'),
 );
 
-const valid = report.allResults.filter(
-  (x: any) => x.status !== 'error' && x.percentDiff !== null,
-);
+const valid = report.allResults.filter(hasBvPercentDiff);
 
 let mulExact = 0,
   mulWithin1 = 0,
@@ -24,7 +30,7 @@ let nonMulExact = 0,
   nonMulTotal = 0;
 
 for (const u of valid) {
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   const hasMUL = !!(ie?.mulBV && ie.mulBV > 0);
   const absPct = Math.abs(u.percentDiff);
 
@@ -65,12 +71,12 @@ console.log(
 
 // Also check: 1-2% band by MUL status
 const nearMiss = valid.filter(
-  (x: any) => Math.abs(x.percentDiff) > 1 && Math.abs(x.percentDiff) <= 2,
+  (x) => Math.abs(x.percentDiff) > 1 && Math.abs(x.percentDiff) <= 2,
 );
 let nearMissMul = 0,
   nearMissNonMul = 0;
 for (const u of nearMiss) {
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (ie?.mulBV && ie.mulBV > 0) nearMissMul++;
   else nearMissNonMul++;
 }
@@ -80,26 +86,32 @@ console.log(
 
 // Check all bands by MUL status
 for (const band of [
-  { name: 'exact', fn: (x: any) => x.status === 'exact' },
+  { name: 'exact', fn: (x: BvResultWithPercentDiff) => x.status === 'exact' },
   {
     name: '0-1%',
-    fn: (x: any) => Math.abs(x.percentDiff) > 0 && Math.abs(x.percentDiff) <= 1,
+    fn: (x: BvResultWithPercentDiff) =>
+      Math.abs(x.percentDiff) > 0 && Math.abs(x.percentDiff) <= 1,
   },
   {
     name: '1-2%',
-    fn: (x: any) => Math.abs(x.percentDiff) > 1 && Math.abs(x.percentDiff) <= 2,
+    fn: (x: BvResultWithPercentDiff) =>
+      Math.abs(x.percentDiff) > 1 && Math.abs(x.percentDiff) <= 2,
   },
   {
     name: '2-5%',
-    fn: (x: any) => Math.abs(x.percentDiff) > 2 && Math.abs(x.percentDiff) <= 5,
+    fn: (x: BvResultWithPercentDiff) =>
+      Math.abs(x.percentDiff) > 2 && Math.abs(x.percentDiff) <= 5,
   },
-  { name: '5%+', fn: (x: any) => Math.abs(x.percentDiff) > 5 },
+  {
+    name: '5%+',
+    fn: (x: BvResultWithPercentDiff) => Math.abs(x.percentDiff) > 5,
+  },
 ]) {
   const items = valid.filter(band.fn);
   let mul = 0,
     nonMul = 0;
   for (const u of items) {
-    const ie = idx.units.find((e: any) => e.id === u.unitId);
+    const ie = idx.units.find((e) => e.id === u.unitId);
     if (ie?.mulBV && ie.mulBV > 0) mul++;
     else nonMul++;
   }

@@ -14,7 +14,6 @@
  * control flow is the same: validateCursor before any projection or
  * assignSequences; a stale cursor returns the typed baseline only.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

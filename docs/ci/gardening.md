@@ -2,7 +2,7 @@
 
 **Since 2026-12-22 the Guard uploads no observation and no workflow checks budget
 raises.** The weekly run therefore finds no new evidence and is expected to fail
-until step 3 of `openspec/council-decisions/2026-12-22-repository-split.md`
+until step 3 of `docs/repository-split/2026-12-22-repository-split.md`
 removes it. The Guard-producer and budget-raise rules below describe code that
 stays until then.
 
@@ -200,7 +200,7 @@ node --test scripts/ci/garden-*.test.mjs
 ```
 
 These Node tests cover G3's policies/adapters with G1/G2 ports as boundaries.
-The ZIP boundary also runs Python without extracting paths. They do not claim
+The ZIP reader never extracts paths. They do not claim
 that historical real seven-day observations exist, that workflows are wired,
 or that branch protection requires the status. G1/G2 integration and CI at the
 published PR head are separate required evidence before enabling automation.

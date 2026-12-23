@@ -1,6 +1,6 @@
 # SQLite link inventory
 
-`inventorySqliteLinks({ campaign?, matches? })` reports the links between records that SQLite does not declare, for the Phase 5 staging coordinator ([records to reconcile](../../../../../docs/audits/2026-12-12-mekstation-direction.md#records-to-reconcile-before-cutover)). The [copy owner](../sqlite/README.md) already proves bytes, keys, tables and declared foreign keys.
+`inventorySqliteLinks({ campaign?, matches? })` reports the links between records that SQLite does not declare, for the Phase 5 staging coordinator ([records to reconcile](../RULES.md#records-to-reconcile-before-cutover)). The [copy owner](../sqlite/README.md) already proves bytes, keys, tables and declared foreign keys.
 
 ## Use
 

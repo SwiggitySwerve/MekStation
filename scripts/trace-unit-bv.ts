@@ -1,16 +1,19 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { BattleMechIndex } from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
+
 const unitId = process.argv[2] || 'koshi-a';
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf-8'),
 );
-const entry = idx.units.find((u: any) => u.id === unitId);
+const entry = idx.units.find((u) => u.id === unitId);
 if (!entry) {
   console.log('Not found:', unitId);
   process.exit(1);
 }
-const unit = JSON.parse(
+const unit: UnitData = JSON.parse(
   fs.readFileSync(
     path.resolve('public/data/units/battlemechs', entry.path),
     'utf-8',

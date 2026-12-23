@@ -1,27 +1,32 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
 /**
  * Systematic gap analysis: break down ALL undercalculated units
  * to identify which BV component is responsible for the gap.
  */
-import * as fs from 'fs';
-import * as path from 'path';
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+} from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
 
-const report = JSON.parse(
+import { hasBvPercentDiff } from './bv-analysis-helpers';
+
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf8'),
 );
 
 // ALL wrong units (>1% off)
-const wrong = report.allResults.filter(
-  (r: any) =>
-    r.status !== 'error' &&
-    r.percentDiff !== null &&
-    Math.abs(r.percentDiff) > 1,
-);
+const wrong = report.allResults
+  .filter(hasBvPercentDiff)
+  .filter((r) => Math.abs(r.percentDiff) > 1);
 
-const underc = wrong.filter((x: any) => x.percentDiff < 0);
-const overc = wrong.filter((x: any) => x.percentDiff > 0);
+const underc = wrong.filter((x) => x.percentDiff < 0);
+const overc = wrong.filter((x) => x.percentDiff > 0);
 
 // By tech base
 const byTech: Record<
@@ -29,10 +34,10 @@ const byTech: Record<
   { under: number; over: number; underGap: number; overGap: number }
 > = {};
 for (const u of wrong) {
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (!ie?.path) continue;
   try {
-    const unit = JSON.parse(
+    const unit: UnitData = JSON.parse(
       fs.readFileSync(
         path.join('public/data/units/battlemechs', ie.path),
         'utf8',
@@ -68,11 +73,8 @@ for (const [tb, stats] of Object.entries(byTech).sort(
 console.log('\n=== UNDERCALCULATED UNITS - WHAT COULD FIX THEM ===');
 
 let fixByWeaponBV = 0;
-let fixByAmmo = 0;
 let fixByDefensive = 0;
-let fixBySpeedFactor = 0;
 let fixByOther = 0;
-let fixByCockpit = 0;
 
 // Track units with issues
 const issuePatterns: Record<string, number> = {};
@@ -97,10 +99,10 @@ for (const u of underc) {
   const wBV = b.weaponBV;
   const aBV = b.ammoBV;
 
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (!ie?.path) continue;
   try {
-    const unit = JSON.parse(
+    const unit: UnitData = JSON.parse(
       fs.readFileSync(
         path.join('public/data/units/battlemechs', ie.path),
         'utf8',
@@ -150,10 +152,10 @@ let lowAmmoBV = 0;
 for (const u of underc) {
   const b = u.breakdown;
   if (!b) continue;
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (!ie?.path) continue;
   try {
-    const unit = JSON.parse(
+    const unit: UnitData = JSON.parse(
       fs.readFileSync(
         path.join('public/data/units/battlemechs', ie.path),
         'utf8',
@@ -162,10 +164,10 @@ for (const u of underc) {
     const hasAmmo =
       unit.criticalSlots &&
       Object.values(unit.criticalSlots).some(
-        (slots: any) =>
+        (slots) =>
           Array.isArray(slots) &&
           slots.some(
-            (s: any) =>
+            (s) =>
               s &&
               typeof s === 'string' &&
               s.toLowerCase().includes('ammo') &&
@@ -207,10 +209,10 @@ let clanMixedGap = 0;
 let isUnder = 0;
 let isGap = 0;
 for (const u of underc) {
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (!ie?.path) continue;
   try {
-    const unit = JSON.parse(
+    const unit: UnitData = JSON.parse(
       fs.readFileSync(
         path.join('public/data/units/battlemechs', ie.path),
         'utf8',
@@ -243,10 +245,10 @@ let clanOverc = 0,
   clanOverGap = 0,
   isOverGap = 0;
 for (const u of overc) {
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (!ie?.path) continue;
   try {
-    const unit = JSON.parse(
+    const unit: UnitData = JSON.parse(
       fs.readFileSync(
         path.join('public/data/units/battlemechs', ie.path),
         'utf8',

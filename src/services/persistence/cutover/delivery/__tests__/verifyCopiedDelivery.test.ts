@@ -33,7 +33,7 @@ import {
  * and browser outcome publications against every campaign ledger. Each
  * negative case changes one copied row; valid partial, superseded and
  * legacy states stay clean.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 import { memoryStorage } from '../../browser/__tests__/memoryStorage';

@@ -7,7 +7,7 @@
  * owners stage every sample, in a workspace and headless, in snapshot and
  * journal authority; each corruption changes one copied row, and actual
  * settlement on a separate writable copy agrees with the verdict.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-persistence/spec.md
  */

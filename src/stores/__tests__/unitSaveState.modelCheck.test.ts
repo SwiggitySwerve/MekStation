@@ -1,9 +1,8 @@
 /**
  * Exhaustive interleavings of editor edits, browser-draft writes and one
  * outstanding library save, driven through the pure save-state owner
- * (transitionUnitSaveState). Ported from the TLA-ts audit's save and
- * save-transition models: docs/audits/2026-12-18-tla-ts.md and
- * docs/audits/2026-12-18-tla-ts/observations.json.
+ * (transitionUnitSaveState). Ported from TLA-ts save and save-transition
+ * models.
  *
  * Finite boundary: two draft contents (A, B), at most one library save in
  * flight, and two initial edit-history baselines (none, A). It proves the

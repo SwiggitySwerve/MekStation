@@ -25,6 +25,7 @@ import {
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
+import { digestReplayCheckpointState } from '../ReplayCheckpointCompatibility';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
 
@@ -150,6 +151,53 @@ describe('replay surface gate', () => {
         eventCount: 3,
       });
     }
+  });
+
+  it('reports the digest of the events it returns, on both surfaces', () => {
+    const history = HISTORY.map((event) => ({ ...event, note: 'é"\n', z: -0 }));
+    const gated = gateReplaySurfaceHistory(history, {
+      surfaceId: 'cold-recovery',
+      streamId: STREAM_ID,
+      formatId: 'match-log-idb',
+      formatVersion: 2,
+    });
+    const library = loadReplayLibraryNdjson(
+      history.map((event) => JSON.stringify(event)).join('\n'),
+      STREAM_ID,
+    );
+    if (gated.kind !== 'accepted' || library.kind !== 'loaded')
+      throw new Error('expected both surfaces to accept the history');
+    const digest = digestReplayCheckpointState(gated.events);
+    expect(gated.report.stateDigest).toBe(digest);
+    expect(library.report.stateDigest).toBe(digest);
+  });
+
+  // JSON.parse keeps "__proto__" as an own key; copying it by assignment sets
+  // the prototype, where a schema would still read the fields it needs.
+  it('refuses a payload that hides its fields behind a __proto__ key', () => {
+    const line = JSON.stringify(
+      envelope(3, 'unit_destroyed', {
+        aiDraws: 1,
+        diceDraws: 0,
+        localBatchSize: 1,
+        hidden: { unitId: 'elemental-squad', cause: 'damage' },
+      }),
+    ).replace('"hidden"', '"__proto__"');
+    const gated = gateReplaySurfaceHistory(
+      [...HISTORY, JSON.parse(line) as IGameEvent],
+      {
+        surfaceId: 'cold-recovery',
+        streamId: STREAM_ID,
+        formatId: 'match-log-idb',
+        formatVersion: 2,
+      },
+    );
+    const library = loadReplayLibraryNdjson(
+      [...HISTORY.map((event) => JSON.stringify(event)), line].join('\n'),
+      STREAM_ID,
+    );
+    expect(gated.kind).toBe('blocked');
+    expect(library.kind).toBe('blocked');
   });
 
   it('stored records carrying undefined-valued keys gate via their JSON image', () => {

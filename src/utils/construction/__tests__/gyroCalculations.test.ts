@@ -91,3 +91,14 @@ describe('isGyroCompatibleWithCockpit', () => {
     );
   });
 });
+
+describe('unknown gyro type', () => {
+  it('falls back to the base weight and 4 slots, and is refused', () => {
+    const unknown = 'INVALID' as unknown as GyroType;
+    expect(calculateGyroWeight(250, unknown)).toBe(3);
+    expect(getGyroCriticalSlots(unknown)).toBe(4);
+    const result = validateGyro(unknown, 250);
+    expect(result.isValid).toBe(false);
+    expect(result.errors[0]).toContain('Unknown gyro type');
+  });
+});

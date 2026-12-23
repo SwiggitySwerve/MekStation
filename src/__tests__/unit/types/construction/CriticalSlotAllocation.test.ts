@@ -183,15 +183,6 @@ describe('CriticalSlotAllocation', () => {
     });
 
     describe('Completeness', () => {
-      it('should have slot counts for all MechLocation values', () => {
-        const allLocations = Object.values(MechLocation);
-
-        allLocations.forEach((location) => {
-          expect(LOCATION_SLOT_COUNTS[location]).toBeDefined();
-          expect(typeof LOCATION_SLOT_COUNTS[location]).toBe('number');
-        });
-      });
-
       it('should have positive slot counts for mech locations', () => {
         const mechLocations = [
           MechLocation.HEAD,

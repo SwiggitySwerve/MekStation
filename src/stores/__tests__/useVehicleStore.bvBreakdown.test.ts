@@ -155,9 +155,6 @@ describe('useVehicleStore - bvBreakdown recomputes on construction edit', () => 
     const store = makeStore();
     const before = snapshotBV(store);
 
-    // Sanity — nothing armed yet, offensive contribution should be tiny / zero.
-    expect(before.offensive).toBeGreaterThanOrEqual(0);
-
     // Mutate via the public action — same path the customizer uses.
     // Use a real catalog weapon id so equipmentBVResolver returns a non-zero BV.
     store

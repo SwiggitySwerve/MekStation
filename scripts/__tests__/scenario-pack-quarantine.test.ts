@@ -4,9 +4,9 @@ import path from 'node:path';
 
 import { SCENARIO_PACK_MANIFEST } from '../../e2e/scenario-packs/manifest';
 import {
+  QUARANTINE_OPEN_WORK,
   SCENARIO_PACK_QUARANTINES,
   validateScenarioPackQuarantines,
-  type IQuarantineOwnerUnit,
   type IScenarioPackQuarantine,
 } from '../../e2e/scenario-packs/quarantine';
 import {
@@ -17,19 +17,14 @@ import {
 // Adding a new exception requires an explicit review of this test allowlist.
 const ALLOWED_QUARANTINED_PACKS = ['coop-host-review', 'coop-guest-proposal'];
 const registered = SCENARIO_PACK_MANIFEST.map((entry) => entry.id);
-const ledger = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      process.cwd(),
-      'openspec/planning/2026-09-12-roadmap-completion/units.json',
-    ),
-    'utf8',
-  ),
-) as { units: IQuarantineOwnerUnit[] };
+const openWork = fs.readFileSync(
+  path.join(process.cwd(), QUARANTINE_OPEN_WORK),
+  'utf8',
+);
 
 function assertGuard(
   quarantines: readonly IScenarioPackQuarantine[],
-  units = ledger.units,
+  listed = openWork,
 ) {
   for (const quarantine of quarantines) {
     if (!ALLOWED_QUARANTINED_PACKS.includes(quarantine.packId)) {
@@ -38,39 +33,27 @@ function assertGuard(
       );
     }
   }
-  validateScenarioPackQuarantines(quarantines, units, registered);
+  validateScenarioPackQuarantines(quarantines, listed, registered);
 }
 
 describe('owned scenario-pack quarantine guard', () => {
-  it('validates every live quarantine against the actual ledger and diagnosis document', () => {
+  it('validates every live quarantine against the open-work list', () => {
     expect(() => assertGuard(SCENARIO_PACK_QUARANTINES)).not.toThrow();
     for (const quarantine of SCENARIO_PACK_QUARANTINES) {
       expect(quarantine.reason).toBe(
         'no sanctioned co-op generator/checkpoint contract',
       );
-      expect(
-        fs.existsSync(path.join(process.cwd(), quarantine.diagnosisDoc)),
-      ).toBe(true);
     }
   });
 
-  it.each(['main-verified', 'complete', 'archived'])(
-    'expires when the owner is %s',
-    (state) => {
-      const quarantine = SCENARIO_PACK_QUARANTINES[0];
-      expect(() =>
-        assertGuard([quarantine], [{ id: quarantine.ownerUnit, state }]),
-      ).toThrow(/expired/);
+  it.each(SCENARIO_PACK_QUARANTINES)(
+    'expires when the open-work list stops naming $packId',
+    (quarantine) => {
+      const without = openWork.replaceAll(quarantine.packId, 'removed');
+      expect(without).not.toBe(openWork);
+      expect(() => assertGuard([quarantine], without)).toThrow(/expired/);
     },
   );
-
-  it('rejects an ownerUnit absent from the ledger', () => {
-    expect(() =>
-      assertGuard([
-        { ...SCENARIO_PACK_QUARANTINES[0], ownerUnit: 'NONEXISTENT' },
-      ]),
-    ).toThrow(/does not exist/);
-  });
 
   it('rejects quarantine of a registered pack outside the two co-op exceptions', () => {
     expect(() =>
@@ -155,7 +138,6 @@ describe('owned scenario-pack quarantine guard', () => {
         ok: false,
         freshSizeBytes: null,
         quarantine: {
-          ownerUnit: 'P2J',
           reason: 'no sanctioned co-op generator/checkpoint contract',
         },
       });

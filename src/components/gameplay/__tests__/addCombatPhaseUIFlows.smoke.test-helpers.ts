@@ -2,8 +2,6 @@
  * Per-change smoke test for add-combat-phase-ui-flows.
  *
  * Covers:
- *  - MovementTypeSwitcher: button click flips active type, jump
- *    disabled when jumpMP === 0.
  *  - FacingPicker: clicking each direction calls `onSelect` with the
  *    correct Facing enum.
  *  - CommitMoveButton: disabled until ready, enabled on ready, click
@@ -22,13 +20,8 @@ import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
 import { CommitMoveButton } from '@/components/gameplay/CommitMoveButton';
 import { FacingPicker } from '@/components/gameplay/FacingPicker';
-import { MovementTypeSwitcher } from '@/components/gameplay/MovementTypeSwitcher';
 import { WeaponSelector } from '@/components/gameplay/WeaponSelector';
 import { Facing, MovementType } from '@/types/gameplay';
-
-// ---------------------------------------------------------------------------
-// MovementTypeSwitcher
-// ---------------------------------------------------------------------------
 
 const mediumLaser: IWeapon = {
   id: 'med-laser-1',
@@ -102,7 +95,6 @@ export {
   Facing,
   FacingPicker,
   MovementType,
-  MovementTypeSwitcher,
   React,
   WeaponSelector,
   ac20,

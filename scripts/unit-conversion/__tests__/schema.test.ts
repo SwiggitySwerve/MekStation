@@ -1,7 +1,5 @@
 /**
- * The schema check and its command. Port of
- * test_technology_advancements_schema.py, test_patchwork_tech_base_schema.py and
- * of the schema cases of test_unit_index.py and test_weapon_quirk_conversion.py.
+ * The schema check and its command.
  */
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -322,5 +320,21 @@ describe('Catalog check', () => {
         `unit.engine.type: 'NOT_AN_ENGINE' is not one of`,
       );
     });
+  });
+
+  it.each([
+    ['"calculationScope": "complete", "final": 12.0', 0],
+    ['"calculationScope": "complete"', 1],
+    ['"calculationScope": "defensive-only", "final": 12', 1],
+    ['"calculationScope": "partial"', 1],
+  ])('holds a unit saying %s to the BV scope rules', (fields, exitCode) => {
+    withFiles(
+      { 'units/x.json': `{"id": "x", "unitType": "DropShip", ${fields}}` },
+      (folder) => {
+        expect(run(folder)).toBe(exitCode);
+        const report = readFileSync(path.join(folder, 'report.json'), 'utf8');
+        expect(report.includes('unit.calculationScope: ')).toBe(exitCode === 1);
+      },
+    );
   });
 });

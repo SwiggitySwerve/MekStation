@@ -8,7 +8,7 @@
  * `runner/phases/weaponAttackUnit`) calls it before
  * `BotPlayer.playAttackPhase(shooter, enemies, undefined, grid)`.
  *
- * Known shot from `openspec/planning/CAMPAIGN-HOUSE-RULES.md` "First two
+ * Known shot from `docs/CAMPAIGN-HOUSE-RULES.md` "First two
  * settings": gunnery 4, short range, two pilot wounds, a hull-down
  * BattleMech target in partial cover. Required rolls are 8 (defaults),
  * 6 (wound penalty off), 9 (stacking on) and 7 (both changed).

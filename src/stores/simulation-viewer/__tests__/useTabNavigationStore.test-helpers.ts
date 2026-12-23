@@ -471,42 +471,6 @@ describe('useTabNavigationStore', () => {
       global.window = originalWindow;
     });
 
-    it('should set up effect without dependencies', () => {
-      const { rerender } = renderHook(() => useInitTabFromURL());
-      expect(() => rerender()).not.toThrow();
-    });
-
-    it('should initialize store state correctly', () => {
-      const state = useTabNavigationStore.getState();
-      expect(state.activeTab).toBeDefined();
-      expect(state.history).toBeDefined();
-    });
-
-    it('should handle valid tab values', () => {
-      const validTabs: SimulationViewerTab[] = [
-        'campaign-dashboard',
-        'encounter-history',
-        'analysis-bugs',
-      ];
-
-      validTabs.forEach((tab) => {
-        expect(() => {
-          useTabNavigationStore.setState({
-            activeTab: tab,
-            history: [tab],
-          });
-        }).not.toThrow();
-      });
-    });
-
-    it('should preserve state after hook call', () => {
-      renderHook(() => useInitTabFromURL());
-      const afterState = useTabNavigationStore.getState();
-
-      expect(afterState.activeTab).toBeDefined();
-      expect(afterState.history).toBeDefined();
-    });
-
     it('should read valid tab from URL search params', () => {
       const searchParams = new URLSearchParams('tab=encounter-history');
       const tabParam = searchParams.get('tab');
@@ -564,11 +528,6 @@ describe('useTabNavigationStore', () => {
       }).not.toThrow();
 
       global.window = originalWindow;
-    });
-
-    it('should set up effect without dependencies', () => {
-      const { rerender } = renderHook(() => useSyncTabWithURL());
-      expect(() => rerender()).not.toThrow();
     });
 
     it('should maintain store state during sync', () => {
@@ -679,22 +638,6 @@ describe('useTabNavigationStore', () => {
       expect(state1.history).toEqual(state2.history);
     });
 
-    it('should handle concurrent state updates', () => {
-      const { setActiveTab } = useTabNavigationStore.getState();
-
-      act(() => {
-        setActiveTab('encounter-history');
-        setActiveTab('analysis-bugs');
-      });
-
-      const state = useTabNavigationStore.getState();
-      expect(state.history).toEqual([
-        'campaign-dashboard',
-        'encounter-history',
-        'analysis-bugs',
-      ]);
-    });
-
     it('should validate tab values correctly', () => {
       const { setActiveTab } = useTabNavigationStore.getState();
 
@@ -712,21 +655,6 @@ describe('useTabNavigationStore', () => {
           ),
         ),
       ).toBe(true);
-    });
-
-    it('should handle hook initialization with valid location', () => {
-      (window as any).location = {
-        href: 'http://localhost:3600/simulation-viewer?tab=encounter-history',
-        search: '?tab=encounter-history',
-      };
-
-      const { rerender } = renderHook(() => useInitTabFromURL());
-      expect(() => rerender()).not.toThrow();
-    });
-
-    it('should handle sync hook with popstate event', () => {
-      const { rerender } = renderHook(() => useSyncTabWithURL());
-      expect(() => rerender()).not.toThrow();
     });
 
     it('should maintain history integrity through operations', () => {

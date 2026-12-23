@@ -5,7 +5,7 @@
  * inventories by path. See RULES.md §Inventory and §Reconciliation.
  *
  * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import type {

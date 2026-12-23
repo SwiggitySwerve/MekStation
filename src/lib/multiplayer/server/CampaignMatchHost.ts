@@ -32,7 +32,6 @@
  * the campaign tier (design D2 / risk mitigation).
  *
  * @spec openspec/specs/coop-campaign-sync/spec.md
- * @see openspec/changes/archive/2026-05-19-add-shared-campaign-state/design.md (D1, D2, D4)
  */
 
 import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';

@@ -6,7 +6,7 @@
  *
  * @spec openspec/specs/replay-library/spec.md
  * @spec openspec/specs/vault-sync/spec.md
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';

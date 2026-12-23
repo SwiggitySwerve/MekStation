@@ -36,8 +36,17 @@ function parseArgs() {
   let runs = null; // null = let the config decide
   let seed = null;
   for (const arg of args) {
-    if (arg.startsWith('--runs=')) runs = parseInt(arg.split('=')[1], 10);
-    else if (arg.startsWith('--seed=')) seed = parseInt(arg.split('=')[1], 10);
+    // Anything else is refused: a skipped option would start the full matrix.
+    const match = /^--(runs|seed)=(\d+)$/.exec(arg);
+    if (!match) {
+      console.error(
+        `Unknown or malformed option "${arg}". This driver takes ` +
+          '--runs=N, --seed=N, where N is a whole number.',
+      );
+      process.exit(1);
+    }
+    if (match[1] === 'runs') runs = Number(match[2]);
+    else seed = Number(match[2]);
   }
   return { runs, seed };
 }

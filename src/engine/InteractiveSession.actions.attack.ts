@@ -309,6 +309,7 @@ export function declareInteractiveSessionAttackGroup(
   session = enrichAttackDeclaredEventFromProjection({
     session,
     appendedFromIndex: input.session.events.length,
+    before: input.session,
     attackerId: input.attackerId,
     targetId: input.targetId,
     projection: committedAttackProjection,

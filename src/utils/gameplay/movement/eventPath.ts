@@ -152,8 +152,21 @@ export function calculateGroundPathTurningMpCost(params: {
   readonly startsAfterStanding?: boolean;
   readonly turnRules?: IGroundTurnRules;
 }): number {
-  const { path, fromFacing, toFacing, turnRules } = params;
-  if (path.length === 0) return 0;
+  return prepareGroundPathTurningMpCost(params)(params.toFacing);
+}
+
+/**
+ * `calculateGroundPathTurningMpCost` for one path and any number of final
+ * facings: the path is walked once.
+ */
+export function prepareGroundPathTurningMpCost(params: {
+  readonly path: readonly IHexCoordinate[];
+  readonly fromFacing: Facing;
+  readonly startsAfterStanding?: boolean;
+  readonly turnRules?: IGroundTurnRules;
+}): (toFacing: Facing) => number {
+  const { path, fromFacing, turnRules } = params;
+  if (path.length === 0) return () => 0;
 
   let currentFacing: Facing = fromFacing;
   let currentCoord: IHexCoordinate = path[0];
@@ -179,13 +192,10 @@ export function calculateGroundPathTurningMpCost(params: {
     currentCoord = next;
   }
 
-  if (!turnsAreFree) {
-    turningMpCost += turnRunMpCost(
-      shortestRotation(currentFacing, toFacing),
-      turnRules,
-    );
-  }
-  return turningMpCost;
+  if (turnsAreFree) return () => turningMpCost;
+  return (toFacing) =>
+    turningMpCost +
+    turnRunMpCost(shortestRotation(currentFacing, toFacing), turnRules);
 }
 
 /**
