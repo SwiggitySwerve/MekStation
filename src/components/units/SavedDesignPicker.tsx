@@ -57,11 +57,7 @@ export function SavedDesignPicker({
             : `${options.length} saved designs ready`;
   return (
     <div className="mb-4">
-      <h3
-        className="text-text-theme-primary mb-2 text-sm font-medium"
-        data-camp01-fixture-alias="Saved Designs"
-        data-camp01-fixture-id="camp01-picker-saved-design"
-      >
+      <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
         Saved Designs
       </h3>
       <p className="text-text-theme-muted mb-2 text-xs" role="status">

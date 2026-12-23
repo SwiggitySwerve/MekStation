@@ -6,10 +6,6 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-import {
-  CAMP01_GIT_VERSIONS,
-  resolveVerifiedGit,
-} from '../qc/camp01-git-trust.mjs';
 import { expandJob } from './budget-workflow.mjs';
 import {
   annotationLines,
@@ -33,14 +29,13 @@ const expected = loadExpected();
 const windowsFacts = {
   imageOS: 'win25-vs2026',
   imageVersion: '20261129.326.1',
-  git: CAMP01_GIT_VERSIONS.at(-1),
+  git: '2.56.1.windows.1',
 };
 const compare = (label, facts) =>
   compareRunnerFacts({
     label,
     expected,
     facts,
-    gitAllowList: CAMP01_GIT_VERSIONS,
   });
 
 test('a runner that matches its expectation has no drift', () => {
@@ -48,31 +43,6 @@ test('a runner that matches its expectation has no drift', () => {
   assert.deepEqual(
     compare('macos-15', { imageOS: 'macos15', git: '2.56.1' }),
     [],
-  );
-});
-
-test('a Git build outside the CAMP-01 allow-list is drift, and CAMP-01 still refuses it', async () => {
-  const unknown = '2.57.0.windows.1';
-  assert.deepEqual(
-    compare('windows-latest', { ...windowsFacts, git: unknown }),
-    [
-      `Git ${unknown} is not in CAMP01_GIT_VERSIONS (scripts/qc/camp01-git-trust.mjs); CAMP-01 fails closed on it`,
-    ],
-  );
-  // The sentinel only names the drift: CAMP-01's own check must keep failing.
-  await assert.rejects(
-    resolveVerifiedGit(
-      { cwd: root },
-      {
-        resolveExecutable: () => process.execPath,
-        spawn: () => ({
-          status: 0,
-          stdout: `git version ${unknown}\n`,
-          stderr: '',
-        }),
-      },
-    ),
-    /CAMP01_GIT_INVALID: Git version drift; got 2\.57\.0\.windows\.1/,
   );
 });
 
@@ -85,7 +55,6 @@ test('an image change is drift', () => {
 test('missing facts and unknown labels fail closed as drift', () => {
   assert.deepEqual(compare('windows-latest', { imageOS: null, git: null }), [
     'ImageOS missing, expected win25-vs2026',
-    'Git missing is not in CAMP01_GIT_VERSIONS (scripts/qc/camp01-git-trust.mjs); CAMP-01 fails closed on it',
   ]);
   assert.deepEqual(compare('windows-2022', windowsFacts), [
     'no expectation for runner label windows-2022 in config/ci/runner-drift.json',
@@ -301,7 +270,7 @@ test('drift on a trusted event opens this leg’s issue, or updates it only when
   for (const event of ['push', 'schedule', 'workflow_dispatch']) {
     const { plan, writes } = runIssue({
       label: 'windows-latest',
-      drift: ['Git 2.57.0.windows.1 is not in CAMP01_GIT_VERSIONS'],
+      drift: ['ImageOS win27, expected win25-vs2026'],
       open: [[botIssue(3, 'macos-15', '- other')]],
       event,
     });
@@ -316,10 +285,7 @@ test('drift on a trusted event opens this leg’s issue, or updates it only when
       '--title',
       'Runner image drift: windows-latest',
     ]);
-    assert.match(
-      create.at(-1),
-      /^- Git 2\.57\.0\.windows\.1 is not in CAMP01_GIT_VERSIONS$/m,
-    );
+    assert.match(create.at(-1), /^- ImageOS win27, expected win25-vs2026$/m);
     assert.match(
       create.at(-1),
       /Latest evidence: https:\/\/github\.com\/o\/r\/actions\/runs\/42/,

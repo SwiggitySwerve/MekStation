@@ -217,11 +217,11 @@ describe('GM two-player acceptance gates manifest (U29)', () => {
     }
   });
 
-  it('keeps E2E-80 on the exact-main regression contract file', () => {
+  it('keeps E2E-80 on the workflow that runs every browser test', () => {
     expect(gates.EXACT_MAIN_CONTRACT.id).toBe('E2E-80');
     expect(
       existsSync(path.join(repoRoot, gates.EXACT_MAIN_CONTRACT.path)),
     ).toBe(true);
-    expect(read(gates.EXACT_MAIN_CONTRACT.path)).toContain('E2E-80');
+    expect(read(gates.EXACT_MAIN_CONTRACT.path)).toContain('e2e-full-shard:');
   });
 });

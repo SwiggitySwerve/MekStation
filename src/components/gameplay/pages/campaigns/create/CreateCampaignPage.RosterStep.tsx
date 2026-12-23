@@ -45,11 +45,7 @@ export function RosterStep({
           </h3>
         </div>
 
-        <h3
-          className="text-text-theme-primary mb-2 text-sm font-medium"
-          data-camp01-fixture-alias="Stock Templates"
-          data-camp01-fixture-id="camp01-picker-stock-template"
-        >
+        <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
           Stock Templates
         </h3>
         <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">

@@ -9,9 +9,6 @@
  * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
 import type { ICampaignEncounterLauncherService } from '@/lib/campaign/encounter/launchCampaignEncounter';
 import type { IForce } from '@/types/campaign/Force';
@@ -581,7 +578,7 @@ describe('launchCoopMission — blocked launch', () => {
     expect(launched).toEqual([]);
   });
 
-  it('publishes CAMP-01D wave-result.json when the controller artifact dir is set', async () => {
+  it('launches a canonical selection and blocks custom, foreign and stale ones', async () => {
     const canonicalRun = fakeService();
     const blockedRun = fakeService();
     const canonical = await launchCoopMission(
@@ -621,36 +618,14 @@ describe('launchCoopMission — blocked launch', () => {
         fetchImpl,
       }),
     ).rejects.toThrow('cannot launch yet');
-    const blockedCalls = (fetchImpl as jest.Mock).mock.calls.length;
-    const assertions = {
-      'blockedSelection.createEncounterCount===0': blockedCalls,
-      'blockedSelection.encounterLookupCount===0': blockedCalls,
-      'blockedSelection.launchEncounterCount===0': blockedRun.launched.length,
-      'blockedSelection.reuseResultCount===0': blockedCalls,
-      'canonicalSelection.launchEncounterCount===1':
-        canonicalRun.launched.length,
-      'canonicalSelection.launchSucceeded===true':
-        canonical.ok === true &&
-        custom.ok === false &&
-        foreign.admitted === false &&
-        stale.admitted === false,
-      'catalogReady===true': READY_CATALOG.status === 'ready',
-    };
-    // oxfmt-ignore
-    if (Object.values(assertions).some((value) => value !== true && value !== 0 && value !== 1)) {
-      throw new Error(`wave assertion checks failed: ${JSON.stringify(assertions)}`);
-    }
-    const artifactDir = process.env.CAMP01_ARTIFACT_DIR;
-    const runId = process.env.CAMP01_RUN_ID;
-    const wavePath =
-      artifactDir && runId ? path.join(artifactDir, 'wave-result.json') : null;
-    if (wavePath && !fs.existsSync(wavePath)) {
-      fs.writeFileSync(
-        wavePath,
-        `${JSON.stringify({ schema: 'camp01-wave-result/v1', wave: 'camp-01d', runId, status: 'passed', assertions })}\n`,
-        { flag: 'wx' },
-      );
-    }
+    expect(READY_CATALOG.status).toBe('ready');
+    expect(canonical.ok).toBe(true);
+    expect(canonicalRun.launched).toHaveLength(1);
+    expect(custom.ok).toBe(false);
+    expect(blockedRun.launched).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(foreign.admitted).toBe(false);
+    expect(stale.admitted).toBe(false);
   });
 });
 

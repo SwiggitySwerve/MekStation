@@ -1,4 +1,4 @@
-// Three workflows run on a push to main only when its `paths` say the push can
+// Two workflows run on a push to main only when its `paths` say the push can
 // change their result. Each list must cover the files its job reads, and each
 // workflow must also run daily, because a path list can miss an input.
 import assert from 'node:assert/strict';
@@ -53,7 +53,6 @@ test('every workflow with push paths also runs daily and by hand', () => {
     .readdirSync('.github/workflows')
     .filter((file) => triggers(file)?.push?.paths);
   assert.deepEqual(filtered.sort(), [
-    'camp01-live-adversarial.yml',
     'desktop-packs.yml',
     'parity-scoreboard.yml',
   ]);
@@ -125,15 +124,4 @@ test('the parity scoreboard runs for every file its census imports', () => {
       ),
     /files missed/,
   );
-});
-
-test('the CAMP-01 probes run for every file they import', () => {
-  const { paths } = triggers('camp01-live-adversarial.yml').push;
-  assertCovers(paths, [
-    ...importClosure(root, [
-      'scripts/qc/run-camp01-live-adversarial.mjs',
-      'scripts/qc/camp01-live-signal.mjs',
-    ]),
-    'playwright.config.ts',
-  ]);
 });

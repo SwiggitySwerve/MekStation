@@ -21,7 +21,6 @@ export interface IGameplayUiFlow {
   readonly module: string;
   readonly roleIntent: readonly GameplayUiFlowRole[];
   readonly primaryAction: IGameplayUiFlowAction;
-  readonly qcCommand: string;
   readonly inspectionNotes: readonly string[];
   readonly checkpoints: readonly IGameplayUiFlowCheckpoint[];
 }
@@ -29,8 +28,6 @@ export interface IGameplayUiFlow {
 export interface IGameplayUiFlowShell {
   readonly version: 1;
   readonly title: string;
-  readonly sourceCatalog: string;
-  readonly sourceGraph: string;
   readonly requiredJourneyIds: readonly string[];
   readonly flows: readonly IGameplayUiFlow[];
 }

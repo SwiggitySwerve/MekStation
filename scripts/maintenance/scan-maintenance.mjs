@@ -7,12 +7,10 @@ const root = process.cwd();
 const args = new Set(process.argv.slice(2));
 const json = args.has('--json');
 const failOnHigh = args.has('--fail-on-high');
-const failOnRegression = args.has('--fail-on-regression');
 const limitArg = process.argv.find((arg) => arg.startsWith('--limit='));
 const limit = limitArg ? Number(limitArg.split('=')[1]) : 80;
 const categoryArg = process.argv.find((arg) => arg.startsWith('--category='));
 const categoryFilter = categoryArg?.split('=')[1];
-const baselineArg = process.argv.find((arg) => arg.startsWith('--baseline='));
 const scopeArg = process.argv.find((arg) => arg.startsWith('--scope='));
 const scopeRoots = scopeArg
   ? scopeArg
@@ -59,17 +57,6 @@ const severityRank = {
   info: 5,
 };
 const findings = [];
-
-function loadBaseline() {
-  if (!baselineArg) return undefined;
-  const baselinePath = path.resolve(root, baselineArg.split('=')[1]);
-  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-  return {
-    path: rel(baselinePath),
-    criticalHigh: baseline.criticalHigh ?? 0,
-    summary: baseline.summary ?? {},
-  };
-}
 
 const relPaths = new Map();
 
@@ -1033,48 +1020,8 @@ for (const finding of findings) {
 const criticalHigh = findings.filter((finding) =>
   ['critical', 'high'].includes(finding.severity),
 ).length;
-const baseline = loadBaseline();
-const baselineRegressions = [];
-
-if (baseline) {
-  if (criticalHigh > baseline.criticalHigh) {
-    baselineRegressions.push({
-      category: 'all',
-      severity: 'critical/high',
-      baseline: baseline.criticalHigh,
-      current: criticalHigh,
-      delta: criticalHigh - baseline.criticalHigh,
-    });
-  }
-
-  for (const category of new Set([
-    ...Object.keys(summary),
-    ...Object.keys(baseline.summary),
-  ])) {
-    for (const severity of ['critical', 'high']) {
-      const current = summary[category]?.[severity] ?? 0;
-      const allowed = baseline.summary[category]?.[severity] ?? 0;
-      if (current > allowed) {
-        baselineRegressions.push({
-          category,
-          severity,
-          baseline: allowed,
-          current,
-          delta: current - allowed,
-        });
-      }
-    }
-  }
-}
-
 if (json) {
-  console.log(
-    JSON.stringify(
-      { criticalHigh, summary, baseline, baselineRegressions, findings },
-      null,
-      2,
-    ),
-  );
+  console.log(JSON.stringify({ criticalHigh, summary, findings }, null, 2));
 } else {
   console.log(`Maintenance scanner: ${criticalHigh} critical/high findings`);
   for (const [category, counts] of Object.entries(summary)) {
@@ -1088,20 +1035,6 @@ if (json) {
       `[${finding.severity}] ${finding.category} ${finding.file}:${finding.line} - ${finding.message}`,
     );
   }
-  if (baseline) {
-    console.log(`\nBaseline: ${baseline.path}`);
-    if (baselineRegressions.length === 0) {
-      console.log('Baseline regressions: 0');
-    } else {
-      console.log(`Baseline regressions: ${baselineRegressions.length}`);
-      for (const regression of baselineRegressions) {
-        console.log(
-          `[regression] ${regression.category} ${regression.severity}: ${regression.current} > ${regression.baseline} (+${regression.delta})`,
-        );
-      }
-    }
-  }
 }
 
 if (failOnHigh && criticalHigh > 0) process.exitCode = 1;
-if (failOnRegression && baselineRegressions.length > 0) process.exitCode = 1;

@@ -522,7 +522,7 @@ jobs:
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
-      # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
+      # (docs/ci/tsrs-side-check.md). `compilers` is on outside pull requests,
       # and on a pull request that changes package.json, package-lock.json, a
       # tsconfig*.json or the script itself.
       - name: Compare Microsoft TypeScript and tsrs diagnostics

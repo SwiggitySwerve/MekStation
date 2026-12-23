@@ -6,10 +6,7 @@
  * salvage recovery, co-op session on snapshots); and the identity chain at
  * the journal level — `readEntityHistory` for one campaign-unit id returns
  * exactly the ordered events that touched it, for its saved-design source
- * the adoption-and-recovery chain, and for a pilot its hire. UI-journey
- * resolution of saved custom units remains receipt-proven by CAMP-01G (the
- * 2026-08-12 camp-01g reviewed-head + exact-main receipts) and is cited,
- * not re-proven, here.
+ * the adoption-and-recovery chain, and for a pilot its hire.
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';

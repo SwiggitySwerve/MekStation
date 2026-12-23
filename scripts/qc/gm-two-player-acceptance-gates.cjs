@@ -12,10 +12,10 @@
  * resolved until it does.
  */
 
-// E2E-80 is proven by the exact-main regression ladder, not by a row.
+// E2E-80 asks that the whole suite passes on main; Nightly runs all of it.
 const EXACT_MAIN_CONTRACT = Object.freeze({
   id: 'E2E-80',
-  path: 'scripts/qc/validate-exact-main-regression-ladder.mjs',
+  path: '.github/workflows/nightly-validation.yml',
 });
 
 // Gate tags a strict test.fail may carry, each with the holder whose change

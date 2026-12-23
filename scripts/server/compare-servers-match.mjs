@@ -3,9 +3,9 @@
 
 import WebSocket from 'ws';
 
+import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
+
 const WAIT_MS = 10_000;
-// REPLAY_FIDELITY_READER_MAX_VERSION; an older reader is asked to reload.
-const READER_VERSION = 4;
 
 export async function driveMatch({
   port,
@@ -112,7 +112,7 @@ export async function driveMatch({
       kind: 'SessionJoin',
       token: player.wireToken,
       lastSeq: 0,
-      replayFidelityReaderMaxVersion: READER_VERSION,
+      replayFidelityReaderMaxVersion: REPLAY_READER_VERSION,
     });
     await until('ReplayEnd', (frame) => frame.kind === 'ReplayEnd');
     return { ws, frames, say, until };

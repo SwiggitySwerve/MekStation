@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 
 import { assertPortNotReserved } from '../packages/play/src/lib/server/reservedPorts.js';
+import { REPLAY_READER_VERSION } from './lib/replay-reader-version.mjs';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -236,6 +237,7 @@ async function openAndJoin(wsUrl, wireToken, playerId, matchId, getOutput) {
       playerId,
       token: wireToken,
       lastSeq: 0,
+      replayFidelityReaderMaxVersion: REPLAY_READER_VERSION,
     });
     if (ws.readyState !== WebSocket.OPEN) {
       throw new Error(

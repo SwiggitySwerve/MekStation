@@ -476,8 +476,8 @@ jobs:
   # per tenanted @subsystem: tag, selecting specs by native tag grep.
   # fail-fast disabled so one red lane never hides another. NOT
   # referenced by any PR workflow or required check — nightly-only.
-  # The matrix list is cross-checked against the coverage ledger by
-  # scripts/qc/validate-subsystem-coverage.mjs (both directions).
+  # The matrix must list every tag of FLOW_SUBSYSTEMS
+  # (scripts/__tests__/subsystem-vocabulary.test.ts).
   # ---------------------------------------------------------------
   subsystem-lanes:
     name: Subsystem Lane (${{ matrix.subsystem }})

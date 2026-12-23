@@ -47,7 +47,6 @@ export function GameplayFlowShell(): React.ReactElement {
             <tr>
               <th className="px-4 py-3 font-medium">Flow</th>
               <th className="px-4 py-3 font-medium">Route Sequence</th>
-              <th className="px-4 py-3 font-medium">QC Command</th>
               <th className="px-4 py-3 font-medium">Inspection</th>
             </tr>
           </thead>
@@ -114,11 +113,6 @@ export function GameplayFlowShell(): React.ReactElement {
                       </li>
                     ))}
                   </ol>
-                </td>
-                <td className="w-72 px-4 py-4">
-                  <code className="text-text-theme-secondary bg-surface-raised rounded px-2 py-1 text-xs break-all">
-                    {flow.qcCommand}
-                  </code>
                 </td>
                 <td className="w-80 px-4 py-4">
                   <ul className="text-text-theme-secondary list-disc space-y-1 pl-4 text-sm">
