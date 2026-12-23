@@ -1,3 +1,5 @@
+import type React from 'react';
+
 import { useCallback, useEffect, useState } from 'react';
 
 import type { DayReport } from '@/lib/campaign/dayAdvancement';
@@ -6,6 +8,7 @@ import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -21,6 +24,8 @@ interface UseCampaignDayReportsResult {
   handleAdvanceDay: () => void;
   handleAdvanceWeek: () => void;
   handleAdvanceMonth: () => void;
+  /** The dialog the three handlers ask with; the page renders it. */
+  dayWarningDialog: React.ReactElement;
 }
 
 export function useClientReady(): boolean {
@@ -49,7 +54,9 @@ export function useCampaignDayReports({
     [dayReportNotificationsEnabled],
   );
 
-  const handleAdvanceDay = useCallback(() => {
+  const { guard, dialog } = useDayWarningGate();
+
+  const advanceOne = useCallback(() => {
     const report = onAdvanceDay();
     if (isPromiseLike(report)) {
       void report.then((resolved) => showReports(resolved ? [resolved] : null));
@@ -58,7 +65,7 @@ export function useCampaignDayReports({
     showReports(report ? [report] : null);
   }, [onAdvanceDay, showReports]);
 
-  const handleAdvanceWeek = useCallback(() => {
+  const advanceWeek = useCallback(() => {
     const reports = onAdvanceDays(7);
     if (isPromiseLike(reports)) {
       void reports.then(showReports);
@@ -67,7 +74,7 @@ export function useCampaignDayReports({
     showReports(reports);
   }, [onAdvanceDays, showReports]);
 
-  const handleAdvanceMonth = useCallback(() => {
+  const advanceMonth = useCallback(() => {
     const reports = onAdvanceDays(30);
     if (isPromiseLike(reports)) {
       void reports.then(showReports);
@@ -79,9 +86,10 @@ export function useCampaignDayReports({
   return {
     dayReports,
     setDayReports,
-    handleAdvanceDay,
-    handleAdvanceWeek,
-    handleAdvanceMonth,
+    handleAdvanceDay: () => guard(1, advanceOne),
+    handleAdvanceWeek: () => guard(7, advanceWeek),
+    handleAdvanceMonth: () => guard(30, advanceMonth),
+    dayWarningDialog: dialog,
   };
 }
 

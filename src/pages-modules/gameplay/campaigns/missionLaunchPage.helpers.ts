@@ -5,6 +5,8 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter } from '@/types/encounter';
 
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
@@ -51,6 +53,13 @@ export function missionKeyFromRouter(
     browserMissionRouteId() ??
     missionRouteIdFromPath(router.asPath)
   );
+}
+
+/** The battle a Missions-page link names; it stays through the customizer. */
+export function battleKeyFromRouter(
+  router: Pick<NextRouter, 'query'>,
+): string | null {
+  return routeParam(router.query.battle) ?? browserSearchParam('battle');
 }
 
 export function customizerResultFromRouter(
@@ -106,8 +115,10 @@ export function rootForceForCampaign(campaign: ICampaign): IForce {
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
+  battleId?: string | null,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
+  const battle = battleToFight(mission, battleId);
   const rootForce = rootForceForCampaign(campaign);
   return {
     id: `enc-${missionId}`,
@@ -127,13 +138,14 @@ export function buildLaunchEncounter(
       opponentDeploymentZone: 'north',
     },
     victoryConditions: [],
+    ...(battle ? battleSetup(battle) : {}),
     optionalRules: campaignOptionalRules(campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {
       campaignId: campaign.id,
       contractId: mission?.id ?? missionId,
-      scenarioId: mission?.scenarioIds[0] ?? missionId,
+      scenarioId: battle?.id ?? mission?.scenarioIds[0] ?? missionId,
     },
   };
 }

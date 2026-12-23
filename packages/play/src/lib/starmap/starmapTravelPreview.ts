@@ -4,16 +4,14 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
-import {
-  addCampaignDays,
-  nextCampaignDay,
-} from '@/lib/campaign/campaignCalendar';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import {
   contractProcessor,
   createDailyCostsProcessor,
   repairProgressProcessor,
 } from '@/lib/campaign/processors';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
+import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
 import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -169,11 +167,11 @@ export function buildStarmapTravelPreview(
     travelFees,
     generatedAt,
   });
-  const projection = projectTravelDays(
+  const projection = projectDays(
     campaignWithTravelFee,
     elapsedDays,
+    estimateProcessors(stores),
     generatedAt,
-    stores,
   );
   const deadlineWarnings = buildDeadlineWarnings(
     campaign,
@@ -245,35 +243,6 @@ export function departForSystem(
   };
 }
 
-/** Estimate `days` of travel; the projected campaign is never stored. */
-function projectTravelDays(
-  campaign: ICampaign,
-  days: number,
-  generatedAt: string,
-  stores: ICampaignDayStores,
-): { readonly campaign: ICampaign; readonly events: readonly IDayEvent[] } {
-  let current = campaign;
-  const events: IDayEvent[] = [];
-  const processors = estimateProcessors(stores);
-
-  for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
-    const processedDate = current.currentDate;
-    let working = current;
-    for (const processor of processors) {
-      const result = processor.process(working, processedDate);
-      working = result.campaign;
-      events.push(...result.events);
-    }
-    current = {
-      ...working,
-      currentDate: nextCampaignDay(processedDate),
-      updatedAt: generatedAt,
-    };
-  }
-
-  return { campaign: current, events };
-}
-
 function buildDeadlineWarnings(
   campaign: ICampaign,
   destinationSystem: IStarSystem,
@@ -321,33 +290,6 @@ function buildProgressSummary(
     medicalSummary:
       'Pilots recover during the journey; this estimate does not show it.',
   };
-}
-
-/** Flat daily costs, and the bills financialProcessor posts one by one. */
-function sumDailyCosts(events: readonly IDayEvent[]): Money {
-  return events.reduce((total, event) => {
-    if (event.type === 'daily_costs') {
-      return total.add(moneyFromUnknown(event.data?.total));
-    }
-    return event.type === 'transaction'
-      ? total.add(moneyFromUnknown(event.data?.amount))
-      : total;
-  }, Money.ZERO);
-}
-
-function moneyFromUnknown(value: unknown): Money {
-  if (value instanceof Money) return value;
-  if (typeof value === 'number') return new Money(value);
-  if (value && typeof value === 'object') {
-    const maybe = value as {
-      readonly amount?: unknown;
-      readonly centsValue?: unknown;
-    };
-    if (typeof maybe.amount === 'number') return new Money(maybe.amount);
-    if (typeof maybe.centsValue === 'number')
-      return Money.fromCents(maybe.centsValue);
-  }
-  return Money.ZERO;
 }
 
 function blockedPreview(input: {

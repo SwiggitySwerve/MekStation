@@ -38,7 +38,9 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
   readonly title: string;
@@ -165,6 +167,17 @@ const SECTIONS: readonly {
   {
     title: 'Rules Of Battle',
     options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
+      { key: 'useContractEvents', appliesWhen: weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
+    ],
   },
   {
     title: 'Display',

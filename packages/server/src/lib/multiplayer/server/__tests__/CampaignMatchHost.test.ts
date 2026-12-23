@@ -480,18 +480,23 @@ describe('CampaignMatchHost — rejected intent', () => {
     }
   });
 
-  it('a contract intent is rejected when standing is below the minimum', async () => {
+  it('a contract intent is rejected only by an employer that outlawed the company', async () => {
     // The standing gate judges the employer the MARKET stored. The payload
     // names a caller-supplied employer with no standing record at all.
-    const { host } = makeHost(
-      stateWith({ factionStanding: { kurita: -5 } }),
-      contractMarket({
-        ...AUTHORITATIVE_CONTRACT,
-        employerFactionId: 'kurita',
-      }),
-    );
-    await host.open();
-    const result = await host.handleIntent(acceptContract('contract-1'));
+    const signAt = async (kurita: number) => {
+      const { host } = makeHost(
+        stateWith({ factionStanding: { kurita } }),
+        contractMarket({
+          ...AUTHORITATIVE_CONTRACT,
+          employerFactionId: 'kurita',
+        }),
+      );
+      await host.open();
+      return host.handleIntent(acceptContract('contract-1'));
+    };
+    // One failed contract does not close an employer's door.
+    expect((await signAt(-5)).ok).toBe(true);
+    const result = await signAt(-41);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe('insufficient-standing');

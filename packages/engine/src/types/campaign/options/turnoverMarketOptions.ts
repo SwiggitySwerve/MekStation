@@ -56,16 +56,17 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   trackFactionStanding: {
     key: 'trackFactionStanding',
     group: OptionGroupId.FactionStanding,
-    label: 'Track Faction Standing',
-    description: 'Whether to track faction standing',
+    label: 'Faction Standing',
+    description:
+      'Contract results raise or lower regard with factions, which changes the pay and terms they offer.',
     type: 'boolean',
     defaultValue: defaults.trackFactionStanding,
   },
   regardChangeMultiplier: {
     key: 'regardChangeMultiplier',
     group: OptionGroupId.FactionStanding,
-    label: 'Regard Change Multiplier',
-    description: 'Multiplier for regard changes (1.0 = normal)',
+    label: 'Standing Change Rate',
+    description: 'How fast regard changes. 1 is normal.',
     type: 'number',
     min: 0,
     max: 10,

@@ -77,17 +77,18 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useAtBScenarios: {
     key: 'useAtBScenarios',
     group: OptionGroupId.Combat,
-    label: 'Use AtB Scenarios',
-    description: 'Whether to use AtB dynamic scenario generation',
+    label: 'Weekly Contract Battles',
+    description:
+      'Every Monday the enemy may meet each of your forces. A battle you decline or let pass counts as lost, and a contract ended without any battle pays less.',
     type: 'boolean',
     defaultValue: false,
   },
   difficultyMultiplier: {
     key: 'difficultyMultiplier',
     group: OptionGroupId.Combat,
-    label: 'Difficulty Multiplier',
+    label: 'Enemy Strength',
     description:
-      'Difficulty multiplier for OpFor BV calculation (0.5 easy to 2.0 hard)',
+      'How strong the enemy is next to the units you send, from 0.5 (half) to 2 (double). It varies by 15 to 20 percent from battle to battle.',
     type: 'number',
     min: 0.5,
     max: 2.0,
