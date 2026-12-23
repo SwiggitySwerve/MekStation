@@ -54,6 +54,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
   snapshotRosterPilots,
@@ -349,6 +350,7 @@ export function commitDay(
       toast({ message, variant: 'error' }),
     );
     persistDayAwardGrants(day.events, campaignDayStores);
+    announceAwardGrants(day.events);
     void syncCampaignPilotRecords();
     return result.committed ? day.committedReport : null;
   };

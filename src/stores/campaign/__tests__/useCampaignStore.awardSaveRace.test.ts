@@ -138,6 +138,7 @@ function buildWorld() {
       currentDate: JUNE_1,
       options: {
         ...campaign.options,
+        automaticAwards: true,
         autoAwardConfig: createDefaultAutoAwardConfig(),
       },
     },

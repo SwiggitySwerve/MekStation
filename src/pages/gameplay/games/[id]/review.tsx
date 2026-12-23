@@ -35,6 +35,7 @@ import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { appendContractPaymentActivityEntries } from '@/stores/campaign/contractPaymentActivity';
+import { announceAwardGrants } from '@/stores/campaign/useAwardNoticeStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -315,6 +316,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
         return;
       }
       state.updateCampaign(result.campaign);
+      announceAwardGrants(result.events);
       appendContractPaymentActivityEntries(
         state.appendActivityLogEntry,
         result.campaign,

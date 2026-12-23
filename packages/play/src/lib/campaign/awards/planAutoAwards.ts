@@ -11,6 +11,7 @@ import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { getAutoGrantableAwards } from '@/types/award/AwardCatalog';
 import { IAward, IPilotAward } from '@/types/award/AwardInterfaces';
 import {
+  activeAutoAwardConfig,
   AUTO_AWARD_TRIGGER_CATEGORIES,
   AutoAwardTrigger,
   IAutoAwardConfig,
@@ -114,15 +115,15 @@ export function getEligiblePersonnel(
 /**
  * The grant events `trigger` earns: for each eligible roster pilot, the
  * qualifying awards of every enabled category the trigger covers
- * (AUTO_AWARD_TRIGGER_CATEGORIES), less non-stackable awards the vault
- * pilot already holds, cut to the best per category when `bestAwardOnly`.
+ * (AUTO_AWARD_TRIGGER_CATEGORIES), less awards the vault pilot already
+ * holds, cut to the best per category when `bestAwardOnly`.
  *
  * NPC behavior: SKIP — each category checker short-circuits when pilot===null.
  */
 export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
   const { campaign, trigger, roster, participantPilotIds } = input;
-  const config = campaign.options.autoAwardConfig;
-  if (!config?.enableAutoAwards) return [];
+  const config = activeAutoAwardConfig(campaign.options);
+  if (!config) return [];
 
   // Pre-join vault once per run (O(N) map build, O(1) lookups).
   const participants = participantPilotIds
@@ -135,18 +136,27 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
 
   const allAwards = getAutoGrantableAwards();
   const events: IAwardGrantEvent[] = [];
-  const checkerContext: ICheckerContext = {
-    currentDate:
-      campaign.currentDate instanceof Date
-        ? campaign.currentDate.toISOString()
-        : String(campaign.currentDate),
-  };
+  const currentDate =
+    campaign.currentDate instanceof Date
+      ? campaign.currentDate.toISOString()
+      : String(campaign.currentDate);
 
   for (const { entry, pilot } of getEligiblePersonnel(
     rosterEntries,
     pilotsByPilotId,
     config,
   )) {
+    // Only what they did here and since they were hired counts.
+    const hired = new Date(entry.hireDate).getTime();
+    const checkerContext: ICheckerContext = {
+      currentDate,
+      battles: (pilot?.battleRecords ?? []).filter(
+        (record) =>
+          record.campaignId === campaign.id &&
+          Date.parse(record.appliedOn) >= hired,
+      ),
+    };
+
     for (const category of AUTO_AWARD_TRIGGER_CATEGORIES[trigger]) {
       if (!config.enabledCategories[category]) continue;
 
@@ -162,10 +172,10 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
         checkerContext,
       );
 
-      // Filter out already-earned non-stackable awards via vault pilot
+      // A held award is not granted again, stackable or not: the checkers
+      // read lasting facts and cannot tell a new one from one already paid.
       const newAwards = qualifying.filter(
-        (award) =>
-          award.autoGrantCriteria?.stackable || !pilotHasAward(pilot, award.id),
+        (award) => !pilotHasAward(pilot, award.id),
       );
 
       if (newAwards.length === 0) continue;
@@ -182,7 +192,7 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
           awardName: award.name,
           category,
           trigger,
-          timestamp: checkerContext.currentDate,
+          timestamp: currentDate,
         });
       }
     }

@@ -41,6 +41,8 @@ const POST_BATTLE = [
   AutoAwardCategory.SCENARIO_KILL,
   AutoAwardCategory.COMBAT,
   AutoAwardCategory.SURVIVAL,
+  AutoAwardCategory.SERVICE,
+  AutoAwardCategory.SPECIAL,
 ];
 
 const campaign: ICampaign = {
@@ -55,6 +57,7 @@ const campaign: ICampaign = {
   factionStandings: {},
   options: {
     ...createDefaultCampaignOptions(),
+    automaticAwards: true,
     autoAwardConfig: createDefaultAutoAwardConfig(),
   },
   campaignType: CampaignType.MERCENARY,

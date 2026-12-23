@@ -62,6 +62,7 @@ export function campaignFixture(
     shoppingList: { items: [] },
     options: {
       ...createDefaultCampaignOptions(),
+      automaticAwards: true,
       autoAwardConfig: createDefaultAutoAwardConfig(),
       scenarioXP: 1,
       killsForXP: 1,
