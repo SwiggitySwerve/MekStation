@@ -72,7 +72,8 @@ import { useGuestProposals } from './useGuestProposals';
  * The campaign-detail sub-routes that surface guest proposal controls.
  * Mirrors the 5 mutation-surface sub-routes called out by task 2.2
  * (`personnel`, `mech-bay`, `hiring`, `contract-market`, `finances`),
- * plus the dashboard which is host-side-only.
+ * plus the dashboard which is host-side-only and the starmap, where only the
+ * host can order a jump and needs its connection to do so.
  */
 export type CampaignCoopRouteId =
   | 'dashboard'
@@ -80,7 +81,8 @@ export type CampaignCoopRouteId =
   | 'mech-bay'
   | 'hiring'
   | 'contract-market'
-  | 'finances';
+  | 'finances'
+  | 'starmap';
 
 /**
  * Build the proposal actions for a given campaign sub-route. Each action
@@ -156,6 +158,9 @@ function buildActionsForRoute(
       ];
     case 'dashboard':
       // Dashboard is host-side-only; guests never see action buttons here.
+      return [];
+    case 'starmap':
+      // Only the host moves the company; there is no travel proposal.
       return [];
     default: {
       const exhaustive: never = routeId;
