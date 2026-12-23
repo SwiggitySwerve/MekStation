@@ -10,10 +10,10 @@ import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { matchesFlankPatch } from './flankPatch';
 import { StripEdits, stripMesh, type IStripMesh } from './stripMesh';
 

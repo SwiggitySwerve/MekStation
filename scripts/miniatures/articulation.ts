@@ -11,9 +11,10 @@ import type { IModelTreatment } from './convert';
 export function connectedVertices(
   count: number,
   indices: Uint32Array,
-  include: (index: number) => boolean,
+  include?: (index: number) => boolean,
 ): (index: number) => number {
-  const parent = Uint32Array.from({ length: count }, (_, i) => i);
+  const parent = new Uint32Array(count);
+  for (let i = 0; i < count; i++) parent[i] = i;
   function root(i: number): number {
     while (parent[i] !== i) {
       parent[i] = parent[parent[i]];
@@ -22,6 +23,12 @@ export function connectedVertices(
     return i;
   }
   for (let i = 0; i < indices.length; i += 3) {
+    if (!include) {
+      // The third side joins nothing that these two leave apart.
+      parent[root(indices[i])] = root(indices[i + 1]);
+      parent[root(indices[i + 1])] = root(indices[i + 2]);
+      continue;
+    }
     for (let j = 0; j < 3; j++) {
       const a = indices[i + j],
         b = indices[i + ((j + 1) % 3)];

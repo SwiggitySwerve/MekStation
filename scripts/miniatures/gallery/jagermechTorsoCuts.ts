@@ -11,7 +11,6 @@ import { Triangle, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -19,6 +18,7 @@ import {
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { closedCascade, createSectionGeometryCheck } from './verifySections';
 

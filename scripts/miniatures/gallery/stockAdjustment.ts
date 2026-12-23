@@ -8,12 +8,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
-import {
-  customMountSeats,
-  seatHardware,
-} from '@/components/gameplay/miniatureAssets/seatHardware';
+import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -29,6 +25,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 import type { IArtistStock } from './stockPieces';
 
+import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { fittingGate, keepsOnlyGaps, placedGuns } from './fittingIssues';
 import { MARAUDER_STOCK_IDS, marauderHardware } from './marauderHardware';
 import { rosterStatus, toolCount } from './rosters';

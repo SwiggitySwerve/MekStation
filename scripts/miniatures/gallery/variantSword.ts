@@ -10,7 +10,6 @@ import type {
   IMiniatureBody,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
@@ -29,6 +28,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryPrint } from './selection';
 
+import { assembleCustomMount } from '../meshMemory';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
 import { fittingGate, type IFittingGate } from './fittingIssues';
 import { heldAssembly } from './heldAssembly';

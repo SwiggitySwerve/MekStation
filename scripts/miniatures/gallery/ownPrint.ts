@@ -12,7 +12,6 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { loadoutSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
@@ -28,6 +27,7 @@ import {
 import type { GalleryTable } from './refine';
 import type { readGalleryRoster } from './rosters';
 
+import { assembleCustomMount } from '../meshMemory';
 import { readRecipes, type IRecipe } from '../recipes';
 import { inspectPrint } from './inputs';
 import {

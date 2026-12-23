@@ -11,7 +11,6 @@ import {
   surfaceDigest,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   omitSectionParts,
   sectionSubtree,
@@ -22,6 +21,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import type { IHeldTool } from './heldTool';
 import type { GalleryTable } from './refine';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { candidateLibrary } from './stockPieces';
 import { continuousToolClearance } from './toolClearance';

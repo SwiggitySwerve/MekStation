@@ -16,7 +16,6 @@ import {
   decodePieceLibrary,
   encodePieceLibrary,
 } from '@/components/gameplay/miniatureAssets/pieceLibrary';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   merge,
   surfaceDigest,
@@ -28,6 +27,7 @@ import type { GalleryTable } from './refine';
 import type { IStockShellFit } from './stockShellPairs';
 import type { IRemoval } from './types';
 
+import { seatHardware } from '../meshMemory';
 import { trimProtrusion } from '../mounts/trim';
 import { TrimMode, type ITrimPlane } from '../mounts/trimTypes';
 import { matchesBarrel, matchesBarrelFrame } from './barrels';

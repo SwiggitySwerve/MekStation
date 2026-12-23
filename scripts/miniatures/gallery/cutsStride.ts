@@ -10,7 +10,6 @@ import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode,
   type ISectionCut,
@@ -18,6 +17,7 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { retryArticulatedShoe } from './cutsAnkle';
 import { retryJoinedKnees, retryKnees } from './cutsLegKnee';
 import { nestedLeg, retryLegSeams } from './cutsLegSeams';

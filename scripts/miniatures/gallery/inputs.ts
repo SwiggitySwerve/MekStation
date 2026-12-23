@@ -34,6 +34,7 @@ import {
   MOUNTS_FOLDER,
   parseManifests,
 } from '../fetch/manifests';
+import { memory, valueKey } from '../meshMemory';
 import { assetId, readBodyRecipes } from '../mounts/bodies';
 import { readVerifiedAsset } from '../readAsset';
 import { checkRecipes, readRecipes, type IRecipe } from '../recipes';
@@ -328,7 +329,13 @@ export function readGalleryLevel(
   directory: string,
 ): IMiniatureSurface[] {
   const bytes = readVerifiedAsset(directory, asset, level);
-  const surfaces = decodeSurfaces(bytes, assetIdentity(asset, level));
+  // The bytes are read and checked every time, so their digest names them.
+  const identity = assetIdentity(asset, level);
+  const surfaces = [
+    ...memory.recall('level:' + asset[level].sha256 + valueKey(identity), () =>
+      decodeSurfaces(bytes, identity),
+    ),
+  ];
   const triangles = surfaces.reduce((n, s) => n + s.indices.length / 3, 0);
   if (!triangles || triangles !== asset[level].triangles)
     throw Error(`Wrong triangle count for ${asset.id} ${level}`);

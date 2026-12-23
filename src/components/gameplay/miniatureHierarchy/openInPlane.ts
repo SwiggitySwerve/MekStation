@@ -8,8 +8,8 @@ import type { Uv2 } from './planarClip';
 
 import { planeTolerance, signedDist } from './bodySegmentationClip';
 import { uncappedLength } from './capCoverage';
-import { pointKey } from './clipEdgeSplits';
 import { planeFrame, planeUv } from './planarClip';
+import { PointWeld } from './pointWeld';
 
 /** Length of the edges in the plane of the cut that no other face closes, and
  * that were not open `before` it. */
@@ -20,7 +20,7 @@ export function openInPlane(
 ): number {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
   const tolerance = planeTolerance(before.filter((s) => s.group === cut.group));
-  const nodes = new Map<string, number>();
+  const nodes = new PointWeld(256);
   const uvs: Uv2[] = [];
   const edgesOf = (mesh: readonly IMiniatureSurface[]) => {
     const edges: (readonly [number, number])[] = [];
@@ -29,13 +29,8 @@ export function openInPlane(
       const node = (v: number) => {
         const [x, y, z] = [p[3 * v], p[3 * v + 1], p[3 * v + 2]];
         if (Math.abs(signedDist(x, y, z, frame)) > tolerance) return;
-        const key = pointKey(x, y, z);
-        let id = nodes.get(key);
-        if (id === undefined) {
-          id = uvs.length;
-          nodes.set(key, id);
-          uvs.push(planeUv(frame, [x, y, z]));
-        }
+        const id = nodes.add(x, y, z);
+        if (id === uvs.length) uvs.push(planeUv(frame, [x, y, z]));
         return id;
       };
       for (let i = 0; i < indices.length; i += 3) {

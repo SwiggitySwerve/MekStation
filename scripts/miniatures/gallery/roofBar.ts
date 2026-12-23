@@ -4,7 +4,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
@@ -16,6 +15,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { selectsExactly } from './cutsShell';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { ShellContacts } from './stripSupports';

@@ -64,7 +64,7 @@ function withoutBase(raw: IIndexedMesh, profile: IModelTreatment) {
   const root =
     profile.plinthTop === undefined
       ? undefined
-      : connectedVertices(positions.length / 3, indices, () => true);
+      : connectedVertices(positions.length / 3, indices);
   const body = new Set<number>();
   if (root)
     for (const i of indices) if (positions[i * 3 + 2] > top) body.add(root(i));

@@ -8,7 +8,6 @@ import { Box3, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
@@ -26,6 +25,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { finishRecessedFlanks } from './collarBounds';
 import { retryArmAssembly } from './cutsArmAssembly';
 import { beltArmCuts } from './cutsBeltArms';

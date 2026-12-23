@@ -6,14 +6,10 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
-import {
-  assembleCustomMount,
-  type ICustomWeaponPlacement,
-} from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { type ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { withCoverPlates } from '@/components/gameplay/miniatureAssets/coverPlate';
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   ChassisSource,
   HardpointFacing,
@@ -35,6 +31,7 @@ import type { IGalleryJob } from './inputs';
 import type { IArtistStock } from './stockPieces';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
+import { assembleCustomMount, segmentBodySurfaces } from '../meshMemory';
 import {
   checkPointsSurface,
   mergePoints,

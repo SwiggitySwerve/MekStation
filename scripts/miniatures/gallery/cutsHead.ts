@@ -4,7 +4,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { reachesCut } from '@/components/gameplay/miniatureHierarchy/boundedClip';
 import {
   SectionCutMode,
@@ -20,6 +19,7 @@ import {
   MechPartGroup as G,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { openSeamOnly } from './cutsSeams';
 import { selectsExactly } from './cutsShell';
 import { envelope, touchingShells } from './repairArm';

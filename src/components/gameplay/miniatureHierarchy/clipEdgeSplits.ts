@@ -6,6 +6,8 @@
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';
 
+import { edgeKey, PointWeld } from './pointWeld';
+
 export interface ILiveEdges {
   readonly edges: readonly (readonly [number, number])[];
   readonly duplicate: number;
@@ -22,19 +24,19 @@ export function liveEdges(
   boundary: readonly (readonly [number, number])[],
   options?: IContourOptions,
 ): ILiveEdges {
-  const alive = new Map<string, number[]>();
+  const alive = new Map<number, number[]>();
   let duplicate = 0;
   let cancelled = 0;
   const live: (readonly [number, number] | undefined)[] = [];
   for (const [a, b] of boundary) {
     if (a === b) continue;
-    const fwd = `${a}>${b}`;
+    const fwd = edgeKey(a, b);
     const forward = alive.get(fwd);
     if (forward) {
       duplicate++;
       if (!options?.preserveMultiplicity) continue;
     }
-    const rev = `${b}>${a}`;
+    const rev = edgeKey(b, a);
     const back = alive.get(rev);
     if (back) {
       live[back.pop()!] = undefined;
@@ -53,8 +55,29 @@ export function liveEdges(
   };
 }
 
-export const pointKey = (x: number, y: number, z: number): string =>
-  `${Math.fround(x) || 0},${Math.fround(y) || 0},${Math.fround(z) || 0}`;
+/** Formatting a float is the dear part, so keep each point's text until the
+ * body is cut. */
+const CACHED_POINTS = 50_000;
+let cached = new PointWeld(1024);
+let texts: string[] = [];
+const fround = Math.fround;
+
+export const pointKey = (x: number, y: number, z: number): string => {
+  const id = cached.add(x, y, z);
+  let text = texts[id];
+  if (text === undefined) {
+    text = `${fround(x) || 0},${fround(y) || 0},${fround(z) || 0}`;
+    texts.push(text);
+    if (texts.length >= CACHED_POINTS) forgetPoints();
+  }
+  return text;
+};
+
+/** Let go of the texts kept so far. */
+export function forgetPoints(): void {
+  cached = new PointWeld(1024);
+  texts = [];
+}
 
 export function unitNormal(
   nx: number,

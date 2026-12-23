@@ -9,11 +9,9 @@ import { isDeepStrictEqual } from 'node:util';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { loadoutSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { reachPastPlane } from '@/components/gameplay/miniatureHierarchy/boundedClip';
 import {
   HardpointFacing,
@@ -29,6 +27,7 @@ import {
 
 import type { IClearanceCheck } from './verifyClearance';
 
+import { assembleCustomMount, segmentBodySurfaces } from '../meshMemory';
 import { exerciseLoadout } from './refine';
 import {
   attached,

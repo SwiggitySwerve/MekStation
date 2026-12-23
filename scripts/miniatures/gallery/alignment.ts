@@ -14,7 +14,6 @@ import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/ha
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   isLauncherStyle,
   launcherOpenings,
@@ -35,6 +34,7 @@ import type { IStockAlignment, ISwapAlignment } from './review';
 import type { IArtistStock } from './stockPieces';
 import type { IRemoval } from './types';
 
+import { seatHardware } from '../meshMemory';
 import { matchesBarrelFrame } from './barrels';
 import {
   collarMatches,

@@ -6,7 +6,6 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
  * working mesh arrays out of the candidate sent between workers.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 
 import type { IHeldTool } from './heldTool';
@@ -15,6 +14,7 @@ import type { GalleryTable, Loadout } from './refine';
 import type { IRemoval } from './types';
 import type { IVibroblade } from './vibroblade';
 
+import { assembleCustomMount } from '../meshMemory';
 import {
   attachTools,
   heldAssembly,
