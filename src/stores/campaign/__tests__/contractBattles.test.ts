@@ -29,6 +29,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import {
+  assignForceContract,
   assignForceRole,
   declineContractBattle,
 } from '../contractBattleActions';
@@ -191,6 +192,35 @@ it('lets a declined battle count as lost, once', () => {
     ),
   );
   expect(contract().status).toBe(MissionStatus.FAILED);
+});
+
+it('sends an assigned force only against its own contract', () => {
+  const rootId = state().campaign!.rootForceId;
+  const second = { ...contract(), id: 'contract-2', name: 'Garrison' };
+  state().updateCampaign({
+    missions: new Map(state().campaign!.missions).set(second.id, second),
+  });
+  const offered = () =>
+    [CONTRACT, second.id].map(
+      (id) =>
+        (state().campaign!.missions.get(id) as IContract).battles!.length > 0,
+    );
+  expect(assignForceContract(rootId, second.id)).toEqual({ applied: true });
+  assignForceRole(rootId, CombatRole.PATROL);
+  for (let day = 0; day < 28; day += 1) state().advanceDay();
+  expect(offered()).toEqual([false, true]);
+
+  // When that contract is over the force is free for the others again.
+  const over = state().campaign!.missions.get(second.id) as IContract;
+  state().updateCampaign({
+    missions: new Map(state().campaign!.missions).set(second.id, {
+      ...over,
+      status: MissionStatus.SUCCESS,
+    }),
+  });
+  for (let day = 0; day < 28; day += 1) state().advanceDay();
+  expect(offered()).toEqual([true, true]);
+  expect(assignForceContract(rootId, 'nowhere').applied).toBe(false);
 });
 
 it('refuses a battle that is not fought within its week', () => {

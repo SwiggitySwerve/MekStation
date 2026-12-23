@@ -109,8 +109,9 @@ function deriveCombatTeamsFromForces(
  * Get combat teams for a contract.
  *
  * `campaign.combatTeams` holds the roles the player assigned. Every other
- * standard force with units is on the front line. All teams apply to every
- * contract.
+ * standard force with units is on the front line. A force the player sent to a
+ * contract (`ICombatTeam.contractId`) meets only that contract's enemy until
+ * the contract is over; every other force meets the enemy of every contract.
  *
  * @param campaign - The campaign (contains combat teams / forces)
  * @param contract - The contract to get teams for
@@ -118,8 +119,9 @@ function deriveCombatTeamsFromForces(
  */
 export function getCombatTeamsForContract(
   campaign: ICampaign,
-  _contract: IContract,
+  contract: IContract,
 ): readonly ICombatTeam[] {
+  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
   const assigned = (campaign.combatTeams ?? []).filter(
     ({ forceId }) => campaign.forces.get(forceId)?.unitIds.length !== 0,
   );
@@ -128,7 +130,12 @@ export function getCombatTeamsForContract(
     ...deriveCombatTeamsFromForces(campaign).filter(
       ({ forceId }) => !assigned.some((team) => team.forceId === forceId),
     ),
-  ];
+  ].filter(
+    ({ contractId }) =>
+      contractId === undefined ||
+      contractId === contract.id ||
+      !running.has(contractId),
+  );
 }
 
 /**

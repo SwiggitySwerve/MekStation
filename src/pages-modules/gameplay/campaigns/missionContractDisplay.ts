@@ -2,6 +2,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { refusedBattles } from '@/lib/campaign/contracts/contractBattles';
 import { planInstallments } from '@/lib/campaign/contracts/contractCompletion';
@@ -75,7 +76,7 @@ export function battleFacts(
   battle: IContractBattle,
   forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
 ): readonly { readonly label: string; readonly value: string }[] {
-  const { terrain } = battleSetup(battle).mapConfig;
+  const { terrain, conditions } = battleSetup(battle).mapConfig;
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
@@ -91,6 +92,7 @@ export function battleFacts(
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: TERRAIN_LABEL[terrain] ?? terrain },
+    { label: 'Conditions', value: describeBattleConditions(conditions) },
     {
       label: 'Fight By',
       value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),

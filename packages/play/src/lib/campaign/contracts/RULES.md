@@ -25,7 +25,9 @@ it is and no build that does not know it acts on it.
 - **Weekly battles** are kept in `contract.battles` (`contractBattles.ts`). The
   list exists only on a contract signed while the option was on, or one that was
   offered a battle later; without it nothing below applies. On Mondays
-  `scenarioGenerationProcessor` may offer each force one battle, by its role. A
+  `scenarioGenerationProcessor` may offer each force one battle, by its role; a
+  force sent to one contract meets only that enemy, and none finds a company on
+  the road. A
   battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
   refused engagement: -2, like a defeat, and it counts towards enemy morale. A
   result that arrives later still replaces the refusal. A contract that ends
