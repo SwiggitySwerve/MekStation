@@ -15,6 +15,8 @@
 
 import type Database from 'better-sqlite3';
 
+import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
+
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   POST_BATTLE_REPORT_VERSION,
@@ -35,20 +37,6 @@ export type MatchLogReadResult =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'unversioned' }
   | { readonly kind: 'unsupported_version'; readonly version: number };
-
-/**
- * Lightweight row shape returned by the list endpoint (Phase 2 Quick
- * Sim aggregator). Excludes the heavy `payload` blob so list views
- * stay fast.
- */
-export interface MatchLogSummary {
-  readonly id: string;
-  readonly version: number;
-  readonly winner: string;
-  readonly reason: string;
-  readonly turnCount: number;
-  readonly createdAt: number;
-}
 
 // =============================================================================
 // Service
@@ -139,9 +127,7 @@ export function parseStoredMatchLog(payload: string): MatchLogReadResult {
 /**
  * List recent match logs (newest first). Excludes the `payload`
  * blob so the list endpoint stays fast even with thousands of
- * rows. Phase 1 has no callers yet — this is a forward seam for
- * Phase 2 Quick Sim aggregator + a future "recent matches"
- * drawer.
+ * rows. `GET /api/matches` serves these to the games list.
  */
 export function listMatchLogs(limit = 50): readonly MatchLogSummary[] {
   const db = getMatchLogDatabase();

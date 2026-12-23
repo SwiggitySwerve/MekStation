@@ -27,7 +27,15 @@ jest.mock('@/components/ui', () => ({
 }));
 import GamesListPage from '@/pages/gameplay/games';
 afterEach(() => jest.restoreAllMocks());
+const originalFetch = global.fetch;
+afterAll(() => {
+  global.fetch = originalFetch;
+});
 beforeEach(() => {
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    json: async () => ({ matches: [] }),
+  })) as unknown as typeof fetch;
   mockCreate.mockClear();
   mockJoin.mockClear();
   mockPush.mockClear();
@@ -36,7 +44,8 @@ it.each(['disabled', 'available'] as const)(
   'games create and join callbacks obey %s',
   async (status) => {
     jest.replaceProperty(modeAvailability.p2p, 'status', status);
-    render(<GamesListPage games={[]} />);
+    render(<GamesListPage />);
+    await screen.findByTestId('games-empty-state');
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Networked 1v1 room code' }),
       { target: { value: 'ROOT01' } },

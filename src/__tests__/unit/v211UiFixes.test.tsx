@@ -7,12 +7,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
-import type { MatchLogSummary } from '@/services/matchLog/MatchLogService';
+import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { buildEventActorLookup } from '@/components/gameplay/GameplayLayout.viewModel';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
-import GamesListPage, { getServerSideProps } from '@/pages/gameplay/games';
+import GamesListPage from '@/pages/gameplay/games';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 import {
   GameEventType,
@@ -31,11 +31,6 @@ jest.mock('next/router', () => ({
     query: mockQuery,
     events: { on: jest.fn(), off: jest.fn() },
   }),
-}));
-
-const mockListMatchLogs = jest.fn<readonly MatchLogSummary[], [number?]>();
-jest.mock('@/services/matchLog/MatchLogService', () => ({
-  listMatchLogs: (limit?: number) => mockListMatchLogs(limit),
 }));
 
 // Shape persisted by the customizer (ISerializedUnit), as returned by
@@ -122,26 +117,29 @@ describe('L0-09 custom unit detail page', () => {
 });
 
 describe('L0-10 Games list labels', () => {
-  beforeEach(() => mockListMatchLogs.mockReset());
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
 
   it('labels winner and end reason instead of Player/Opponent', async () => {
-    mockListMatchLogs.mockReturnValue([
-      {
-        id: 'match-1',
-        version: 1,
-        winner: 'opponent',
-        reason: 'destruction',
-        turnCount: 7,
-        createdAt: Date.parse('2026-10-17T12:00:00.000Z'),
-      },
-    ]);
-    const result = (await getServerSideProps({} as never)) as {
-      props: { games: React.ComponentProps<typeof GamesListPage>['games'] };
+    const summary: MatchLogSummary = {
+      id: 'match-1',
+      version: 1,
+      winner: 'opponent',
+      reason: 'destruction',
+      turnCount: 7,
+      createdAt: Date.parse('2026-10-17T12:00:00.000Z'),
     };
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ matches: [summary] }),
+    })) as unknown as typeof fetch;
 
-    render(React.createElement(GamesListPage, result.props));
+    render(React.createElement(GamesListPage));
 
-    const card = screen.getByTestId('game-card-match-1');
+    const card = await screen.findByTestId('game-card-match-1');
     expect(card.textContent).not.toContain('Player:');
     expect(card.textContent).not.toContain('Winner: opponent');
     expect(screen.getByText('Result:').parentElement?.textContent).toContain(

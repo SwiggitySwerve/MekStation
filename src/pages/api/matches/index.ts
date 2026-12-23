@@ -1,6 +1,9 @@
 /**
  * /api/matches collection endpoint
  *
+ * GET /api/matches — answers `{ matches }` with the 50 newest match-log
+ * summaries (no `payload` blob) for the games list.
+ *
  * POST /api/matches — accepts an `IPostBattleReport` body and writes
  * it to the `match_logs` table per design D4 / D10. Validates the
  * report's `version` field BEFORE INSERT so an unversioned or
@@ -10,11 +13,16 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
+
 import {
   initializeApiDatabase,
   sendCaughtApiError,
 } from '@/pages-modules/api/routeHelpers';
-import { persistMatchLog } from '@/services/matchLog/MatchLogService';
+import {
+  listMatchLogs,
+  persistMatchLog,
+} from '@/services/matchLog/MatchLogService';
 import {
   POST_BATTLE_REPORT_VERSION,
   type IPostBattleReport,
@@ -24,6 +32,7 @@ import {
 // Response Types
 // =============================================================================
 
+type ListResponse = { matches: readonly MatchLogSummary[] };
 type CreateResponse = { matchId: string };
 type ErrorResponse = { error: string };
 
@@ -42,13 +51,22 @@ export const config = {
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<CreateResponse | ErrorResponse>,
+  res: NextApiResponse<ListResponse | CreateResponse | ErrorResponse>,
 ): Promise<void> {
   // Initialize database connection (idempotent).
   if (!initializeApiDatabase(res)) return;
 
+  if (req.method === 'GET') {
+    try {
+      res.status(200).json({ matches: listMatchLogs(50) });
+    } catch (error) {
+      sendCaughtApiError(res, error, 'failed to list match logs');
+    }
+    return;
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST');
     res.status(405).json({ error: 'method not allowed' });
     return;
   }
