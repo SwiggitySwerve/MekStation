@@ -32,8 +32,8 @@ does not grant it horizontal cover (`LosEffects.java:1770–1793`).
 For a Low Profile glancing hit, `resolveLowProfileGlancingHit` determines
 damage before the transfer. A five-point laser deals two. A missile count
 already resolved by the cluster, Streak or AMS procedure is used once.
-The local [cluster model](clusterWeapons/RULES.md) assigns the whole salvo
-to one location, so a covered leg can redirect the full salvo. See
+Each [damage group](clusterWeapons/RULES.md) has its own location, so cover
+stops only the groups that would strike a covered leg. See
 `WeaponHandler.java:920,1038,1403,1627–1645,1716,2345–2347,2445–2449`,
 `MissileWeaponHandler.java:308–319` and `StreakHandler.java:80–89`.
 

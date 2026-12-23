@@ -11,3 +11,36 @@ export function damageForProjectiles(
 ): number {
   return (totalDamage / rackSize) * landedProjectiles;
 }
+
+/** ATM damage points per hit location (CoreRulesWeapons.java:62-64). */
+const ATM_GROUP_DAMAGE = 6;
+/** Projectiles of one damage point that hit a location together. */
+const PROJECTILES_PER_GROUP = 5;
+
+/**
+ * Damage of each group of projectiles that strikes its own location. MegaMek
+ * 48fcb2f64: LRM, MRM, rocket, Streak LRM and Hyper-Assault Gauss projectiles
+ * land in fives (MissileWeaponHandler.java:303, HAGWeaponHandler.java,
+ * StreakLRMHandler.java:90); SRMs, which do two points, land one by one
+ * (SRMHandler.java:82, StreakHandler.java:92); an ATM salvo is split by damage
+ * (ATMHandler.java:123-125).
+ */
+export function projectileDamageGroups(input: {
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly perProjectile: number;
+  readonly landedDamage: number;
+}): readonly number[] {
+  const { landedDamage, perProjectile } = input;
+  let groupDamage = perProjectile * PROJECTILES_PER_GROUP;
+  if (/atm/i.test(`${input.weaponId} ${input.weaponName}`)) {
+    groupDamage = ATM_GROUP_DAMAGE;
+  } else if (perProjectile > 1) {
+    groupDamage = perProjectile;
+  }
+  if (!(landedDamage > 0)) return [landedDamage];
+  return Array.from(
+    { length: Math.ceil(landedDamage / groupDamage) },
+    (_, index) => Math.min(groupDamage, landedDamage - index * groupDamage),
+  );
+}

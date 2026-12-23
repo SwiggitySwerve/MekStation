@@ -62,6 +62,24 @@ describe('shot summary roll words', () => {
     expect(text).not.toMatch(/\d+ vs \d+/);
   });
 
+  it('names every location a cluster weapon struck', () => {
+    const groups = [
+      { location: 'left_torso', damage: 5 },
+      { location: 'right_arm', damage: 5 },
+      { damage: 5 },
+      { location: 'left_torso', damage: 1 },
+    ];
+    expect(
+      attackSentence(
+        { ...shot, damage: 11, hitGroups: groups },
+        names,
+        weaponNames,
+      ),
+    ).toContain(
+      ': 11 damage (6 to Left Torso, 5 to Right Arm, 5 stopped by cover)',
+    );
+  });
+
   it('a miss says what was rolled and what was needed', () => {
     const text = attackSentence(
       {

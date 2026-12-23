@@ -92,16 +92,16 @@ launcher previews `p x total` and `sqrt(p(1-p)) x total`. Pinned MegaMek
 explosive, 1 extended range, :78), `StreakHandler.calcHits` (whole rack on a
 lock, :97) and MegaMek's own `DamageProfile.expectedClusterHits` (:457).
 
-Not corrected, measured and left open: UAC/RAC/LB-X previews (legacy name/id
-rack lookup, no firing-mode input), MRM's column modifier (the session and runner apply
--1 under Core; the previews ignore situational cluster modifiers),
-ATM's built-in +2 cluster modifier (`ATMHandler.java:236-250` adds it unless
-ECM or stealth prevents it; neither the runner nor the previews apply it, so ATM
-12 previews 8.14 at p = 0.5 where MegaMek gives 9.64), ATM extended-range and high-explosive munition damage (every ATM hydrates as
-standard 2 per missile; HE ATM 12 at p = 0.5 would be 12.21), MML's LRM/SRM
-mode (hydrated as SRM damage), and `critProbability`'s one location roll per landed
-missile (MegaMek groups LRM/MRM/ATM damage in 5-point clusters; the runner
-rolls one location per salvo).
+The preview also applies the fixed column changes of the weapon: MRM -1, ATM +2
+(`ATMHandler.java:236-252`, lost to ECM or the firer's own stealth), prototype
+rocket launchers -1 (`PrototypeRLHandler`) and the range shift of a
+Hyper-Assault Gauss rifle (+2 to short range, -2 beyond medium,
+`HAGWeaponHandler.calcHits`).
+
+Not corrected, left open: UAC/RAC/LB-X previews (no firing-mode input), Artemis
+and Narc in the preview, ATM extended-range and high-explosive damage (every ATM
+hydrates as standard 2 per missile), MML's LRM/SRM mode (hydrated as SRM
+damage), and `critProbability`'s one location roll per landed missile.
 
 ## Committed (interactive and host) missile attacks
 
@@ -113,13 +113,28 @@ path). `countClusterHits` totals the hits and
 Streak lands every missile on a hit and rolls nothing. Before this the whole
 launcher total landed (LRM 20 = 20).
 
-Not modelled yet, recorded as the next slices: MegaMek rolls a location per
-group (`calculateNumCluster`: LRM/MRM 5 damage points, SRM and Streak 1, ATM 5
-under TW rules and 6 under Core, `MissileWeaponHandler.java:303`,
-`SRMHandler.java:82`, `StreakHandler.java:92`, `ATMHandler.java:124`; ATM
-converts missiles to points first, `ATMHandler.java:118-119`), while the
-session still applies all landed damage at one location. Cluster rolls outside AMS have no separate audit record. LB-X cluster mode and UAC/RAC rates cannot be selected through
-the interactive fire modes.
+## Damage groups
+
+`projectileDamageGroups` splits the landed damage, and every group rolls its
+own location and takes its own cover (`WeaponHandler.java:1126-1236`,
+`:1682-1692`). The session, the host and the runner share it.
+
+| Weapon                                      | Group            | MegaMek                                                     |
+| ------------------------------------------- | ---------------- | ----------------------------------------------------------- |
+| LRM, MRM, rocket launcher, Streak LRM, HAG  | 5 points         | `MissileWeaponHandler.java:303`, `StreakLRMHandler.java:90` |
+| SRM, Streak SRM, MML as SRM                 | 1 missile (2)    | `SRMHandler.java:82`, `StreakHandler.java:92`               |
+| ATM                                         | 6 points         | `ATMHandler.java:123-125`, `CoreRulesWeapons.java:62-64`    |
+| LB-X cluster (runner only)                  | 1 pellet         | `WeaponHandler.java:599`                                    |
+| Thunderbolt and every weapon without a rack | the whole damage | `ThunderBoltWeaponHandler.java`                             |
+
+One shot stays one `AttackResolved` event. With more than one group it carries
+`hitGroups` (a group without a location was stopped by cover); `damage` is what
+landed and `location` the first location struck. A `DamageApplied` follows for
+each group. Events without `hitGroups` landed in one location, as before.
+
+Not modelled: cluster rolls outside AMS have no separate audit record. LB-X
+cluster mode and UAC/RAC rates cannot be selected through the interactive fire
+modes. Mortars have no cluster roll until the catalog carries 2 per shell.
 
 ## Guidance
 

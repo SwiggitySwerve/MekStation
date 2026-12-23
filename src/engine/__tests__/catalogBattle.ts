@@ -108,25 +108,36 @@ export function catalogBattle(
     while (session.getSession().currentState.phase !== phase);
   };
   const nextWeaponPhase = (): void => reach(GamePhase.WeaponAttack);
-  const row = (id: string): number =>
-    session.getSession().currentState.units[id].position.r;
+  const at = (id: string) => session.getSession().currentState.units[id];
+  const gap = (): number =>
+    at(attacker.id).position.r - at(target.id).position.r - distance;
+  const facesHome = (): boolean =>
+    at(attacker.id).facing === Facing.North &&
+    at(target.id).facing === Facing.South;
   // Both deploy in one column, ten hexes apart and facing each other. They
-  // walk forward, or backward, until the gap is `distance`.
-  const walk = (unit: IAdaptedUnit, toward: number, facing: Facing): void => {
-    const gap = row(attacker.id) - row(target.id) - distance;
-    const steps = Math.min(Math.abs(gap), Math.max(1, unit.walkMP));
-    const { position } = session.getSession().currentState.units[unit.id];
+  // walk forward until the gap is `distance`; to widen it they turn round
+  // (three hexsides), walk, and turn back.
+  const walk = (unit: IAdaptedUnit, home: Facing.North | Facing.South) => {
+    const { position, facing } = at(unit.id);
+    const away = home === Facing.North ? Facing.South : Facing.North;
+    const heading = gap() < 0 ? away : home;
+    const turning = facing === heading ? 0 : 3;
+    const steps = Math.min(Math.abs(gap()), Math.max(0, unit.walkMP - turning));
     session.applyMovement(
       unit.id,
-      { q: position.q, r: position.r + toward * Math.sign(gap) * steps },
-      facing,
-      steps === 0 ? MovementType.Stationary : MovementType.Walk,
+      {
+        q: position.q,
+        r: position.r + (heading === Facing.North ? -steps : steps),
+      },
+      heading,
+      steps + turning === 0 ? MovementType.Stationary : MovementType.Walk,
     );
   };
-  while (row(attacker.id) - row(target.id) !== distance) {
+  for (let turn = 1; gap() !== 0 || !facesHome(); turn++) {
+    if (turn > 10) throw new Error(`Never came ${distance} hexes apart`);
     reach(GamePhase.Movement);
-    walk(attacker, -1, Facing.North);
-    walk(target, 1, Facing.South);
+    walk(attacker, Facing.North);
+    walk(target, Facing.South);
   }
   nextWeaponPhase();
   return {

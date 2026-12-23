@@ -228,6 +228,21 @@ export function getMRMClusterModifier(weaponId: string): number {
 }
 
 /**
+ * ATM missiles guide themselves: +2 to the cluster roll without Artemis or
+ * Narc, lost to ECM or to the attacker's own active stealth armor
+ * (ATMHandler.java:236-252, MegaMek 48fcb2f64). Improved ATMs follow their own
+ * handler and are not covered here.
+ */
+export function getATMClusterBonus(
+  weaponId: string,
+  targetStatus: ITargetStatusFlags,
+): number {
+  if (!/(?<!i)atm/i.test(weaponId)) return 0;
+  if (isArtemisSuppressedByECM(targetStatus)) return 0;
+  return targetStatus.attackerStealthActive ? 0 : 2;
+}
+
+/**
  * Low Profile cluster modifier: -4 only on a low-profile glancing blow, i.e.
  * the target has the quirk and the attack roll equals the to-hit number or
  * exceeds it by one (MegaMek 48fcb2f64 WeaponHandler.java:2345-2346,
@@ -353,6 +368,7 @@ export function calculateClusterModifiers(
   const clusterHitterBonus =
     sandblasterBonus > 0 ? 0 : clusterHitterSPA ? 1 : 0;
   const mrmPenalty = getMRMClusterModifier(weaponId);
+  const atmBonus = getATMClusterBonus(weaponId, targetStatus);
 
   return {
     artemisBonus,
@@ -361,13 +377,15 @@ export function calculateClusterModifiers(
     sandblasterBonus,
     clusterHitterBonus,
     mrmPenalty,
+    atmBonus,
     total:
       artemisBonus +
       narcBonus +
       lowProfilePenalty +
       sandblasterBonus +
       clusterHitterBonus +
-      mrmPenalty,
+      mrmPenalty +
+      atmBonus,
   };
 }
 

@@ -117,6 +117,12 @@ export interface IWeaponAttackData {
   readonly modifiers?: readonly IToHitModifier[];
 }
 
+/** Damage of one group of projectiles; no location when cover stopped it. */
+export interface IHitGroup {
+  readonly location?: string;
+  readonly damage: number;
+}
+
 /**
  * Attack resolved event payload.
  */
@@ -176,6 +182,12 @@ export interface IAttackResolvedPayload {
    */
   readonly projectileCount?: number;
   /**
+   * The groups of a cluster weapon that struck separately, in the order they
+   * were resolved. Absent when the shot struck once, and in recordings made
+   * when a cluster hit put all its damage in one location.
+   */
+  readonly hitGroups?: readonly IHitGroup[];
+  /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): every individual
    * d6 the server consumed for this event, in consumption order
    * (typically the to-hit 2d6 + the location 2d6 on hit). OPTIONAL so
@@ -207,6 +219,7 @@ export interface IRedactedAttackResolvedPayload {
   readonly hit: boolean;
   readonly location?: string;
   readonly damage?: number;
+  readonly hitGroups?: readonly IHitGroup[];
   readonly rolls?: readonly number[];
 }
 

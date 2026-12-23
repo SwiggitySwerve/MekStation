@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
@@ -245,29 +246,45 @@ export function runWeaponAttackShots(options: {
       defenderManifest: targetManifest,
     });
 
-    currentState = resolveWeaponHit({
-      currentState,
-      events,
-      gameId,
-      unitId,
-      targetId,
-      weaponId,
-      weapon: resolvedShot.weapon,
-      ammoWeaponType,
-      projectileCount: resolvedShot.projectileCount,
-      attackRoll,
-      toHitNumber: declaredAttack.toHitNumber,
-      firingArc,
-      partialCover: targetPartialCover,
-      damageableCoverProvider: options.damageableCoverProvider,
-      grid,
-      hullDown: targetBeforeShot.hullDown ?? false,
-      d6Roller,
-      optionalRules,
-      getOrSeedManifest,
-      manifestsByUnit,
-      weaponsByUnit,
-    });
+    const { damageGroups = [resolvedShot.weapon.damage] } = resolvedShot;
+    const firstEvent = events.length;
+    for (const [index, damage] of damageGroups.entries()) {
+      const isFirstGroup = index === 0;
+      if (!isFirstGroup && currentState.units[targetId].destroyed) break;
+      currentState = resolveWeaponHit({
+        currentState,
+        events,
+        gameId,
+        unitId,
+        targetId,
+        weaponId,
+        weapon: {
+          ...resolvedShot.weapon,
+          damage,
+          ...(isFirstGroup ? {} : { heat: 0 }),
+        },
+        ammoWeaponType,
+        ammoSpent: !isFirstGroup,
+        projectileCount: resolvedShot.projectileCount,
+        attackRoll,
+        toHitNumber: declaredAttack.toHitNumber,
+        firingArc,
+        partialCover: targetPartialCover,
+        damageableCoverProvider: options.damageableCoverProvider,
+        grid,
+        hullDown: targetBeforeShot.hullDown ?? false,
+        d6Roller,
+        optionalRules,
+        getOrSeedManifest,
+        manifestsByUnit,
+        weaponsByUnit,
+      });
+    }
+    if (damageGroups.length > 1) {
+      const shotEvents = mergeHitGroupEvents(events.splice(firstEvent));
+      for (const { gameId: id, ...event } of shotEvents)
+        events.push(createGameEvent({ gameId: id, ...event }));
+    }
   }
 
   return currentState;
