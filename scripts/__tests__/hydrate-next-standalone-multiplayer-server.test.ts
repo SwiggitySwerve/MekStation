@@ -66,7 +66,7 @@ function addRuntimeImport(root: string, source: string): void {
   writeFile(path.join(root, 'src/runtime.ts'), source);
 }
 
-// Hydration prebuilds these entries (packages/play/src/lib/server/serverRuntimeBundles.js).
+// Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
 function writeServerRuntimeEntries(root: string): void {
   writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
@@ -607,7 +607,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
 
     expect(result.status).toBe(1);
     expect(JSON.parse(result.stderr).error).toBe(
-      'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (packages/play/src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
+      'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (packages/server/src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
     );
     expect(
       fs.existsSync(path.join(root, '.next/standalone/server-runtime')),

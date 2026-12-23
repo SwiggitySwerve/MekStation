@@ -4,7 +4,7 @@ The hydration script owns additions to Next's standalone image. Next owns its
 framework deployment. The custom `server.js` also loads the repository's
 TypeScript server modules. In a standalone image it loads them from two
 CommonJS bundles that hydration writes to `server-runtime/`; the entries and
-file names come from `packages/play/src/lib/server/serverRuntimeBundles.js`. Without those
+file names come from `packages/server/src/lib/server/serverRuntimeBundles.js`. Without those
 bundles, as under `npm run dev`, it compiles the same sources at start through
 `tsx/cjs`. The bundles keep every package external, so the server's CommonJS
 package requirements come from this package discovery either way and must not

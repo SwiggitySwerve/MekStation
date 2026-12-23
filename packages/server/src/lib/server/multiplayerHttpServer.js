@@ -24,9 +24,7 @@
 const { createServer, get: httpGet } = require('node:http');
 const { parse } = require('node:url');
 
-const {
-  assertPortNotReserved,
-} = require('../../../../play/src/lib/server/reservedPorts.js');
+const { assertPortNotReserved } = require('./reservedPorts.js');
 const {
   WS_PROTOCOL_VERSION,
   readCredentialProtocol,

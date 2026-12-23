@@ -12,7 +12,7 @@
  * (no market generated, no transactions, no loans) renders an empty state
  * rather than crashing (design D7).
  *
- * @module stores/campaign/campaignCommandSelectors
+ * @module lib/campaign/campaignCommandSelectors
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

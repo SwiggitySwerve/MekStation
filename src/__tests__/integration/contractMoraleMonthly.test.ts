@@ -28,7 +28,7 @@ import {
   type IMoraleScenario,
 } from '@/lib/campaign/scenario/contractMorale';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { resetEventStore } from '@/services/events';
+import { resetEventStore } from '@/lib/events/EventStoreService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';

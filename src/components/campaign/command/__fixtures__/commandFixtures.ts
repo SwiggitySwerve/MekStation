@@ -8,7 +8,7 @@
  * @module components/campaign/command/__fixtures__/commandFixtures
  */
 
-import type { IDailyCostProjection } from '@/stores/campaign/campaignCommandSelectors';
+import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelectors';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IContract } from '@/types/campaign/Mission';

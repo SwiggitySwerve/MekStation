@@ -1,4 +1,4 @@
-import { getEventStore } from '@/services/events';
+import { getEventStore } from '@/lib/events/EventStoreService';
 import { type IBaseEvent } from '@/types/events';
 import { createCampaignEvent } from '@/utils/events/eventFactory';
 

@@ -56,6 +56,7 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 
 import { normalizeShoppingList } from '@/lib/campaign/acquisition/shoppingList';
 import { stampMissingAppliedOn } from '@/lib/campaign/appliedOutcomes';
+import { emitPendingOutcomeAdded } from '@/lib/campaign/campaignOutcomeEvents';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
 import {
@@ -67,7 +68,6 @@ import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
-import { emitPendingOutcomeAdded } from '@/utils/events/campaignOutcomeEvents';
 
 import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import { useCampaignRosterStore } from './useCampaignRosterStore';

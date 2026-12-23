@@ -22,7 +22,7 @@ import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { resetEventStore } from '@/services/events';
+import { resetEventStore } from '@/lib/events/EventStoreService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';

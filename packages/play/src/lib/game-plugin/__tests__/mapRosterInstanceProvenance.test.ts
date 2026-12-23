@@ -1,4 +1,4 @@
-import type { IInstanceProvenance } from '@/kernel';
+import type { IInstanceProvenance } from '@/lib/game-plugin/InstanceProvenance';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {

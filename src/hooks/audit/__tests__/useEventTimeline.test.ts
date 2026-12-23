@@ -6,7 +6,7 @@
 
 import { renderHook, act, waitFor } from '@testing-library/react';
 
-import { EventStoreService } from '@/services/events';
+import { EventStoreService } from '@/lib/events/EventStoreService';
 import { EventCategory, IBaseEvent } from '@/types/events';
 
 import {

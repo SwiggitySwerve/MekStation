@@ -59,7 +59,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Turnover ignores most of its reasons.** Ten of nineteen modifiers count for nothing, and a payout assumes a salary of 1,000 C-bills. _Where:_ `packages/play/src/lib/campaign/turnover/modifiers/stubModifiers.ts`, `turnoverCheck.ts`.
 - **Contract events.** The monthly events of a contract are written but never happen. _Where:_ `packages/play/src/lib/campaign/contracts/contractEvents.ts`.
 - **Award messages.** Earning an award shows no message, and eleven automatic award categories never award anything. _Where:_ `src/components/award/AwardEarnedToast.tsx`, `packages/play/src/lib/campaign/awards/categoryCheckers.ts`.
-- **The Timeline page is almost empty.** Its list is kept in memory, and the one thing added to it is that a battle result is waiting. _Where:_ `src/pages/audit/timeline.tsx`, `packages/play/src/services/events/EventStoreService.ts`.
+- **The Timeline page is almost empty.** Its list is kept in memory, and the one thing added to it is that a battle result is waiting. _Where:_ `src/pages/audit/timeline.tsx`, `packages/play/src/lib/events/EventStoreService.ts`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
 - **Warn before the day advances.** The dashboard lists what needs attention, but advancing the day asks nothing. _Where:_ `src/lib/campaign/hooks/useCampaignDashboardSummary.ts`.
 - **Finance summary and second jobs.** The Finances page shows no income, costs and net result for a period, and a second job is never paid. _Where:_ `src/components/campaign/command/FinancesPanel.tsx`.

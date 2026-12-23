@@ -1,4 +1,4 @@
-import type { IGamePlugin } from '@/kernel';
+import type { IGamePlugin } from '@/lib/game-plugin/GamePlugin';
 
 /**
  * MekStation is the first GamePlugin. Kernel types stay game-agnostic;

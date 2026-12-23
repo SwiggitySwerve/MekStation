@@ -14,7 +14,7 @@
 
 import React, { useState } from 'react';
 
-import type { IDailyCostProjection } from '@/stores/campaign/campaignCommandSelectors';
+import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelectors';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 

@@ -12,6 +12,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
+import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import {
   coopAcceptRefusalMessage,
@@ -34,7 +35,6 @@ import {
   acceptContractOffer,
   declineContractOffer,
 } from '@/stores/campaign/campaignCommandActions';
-import { selectVisibleContractOffers } from '@/stores/campaign/campaignCommandSelectors';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 const CONTRACT_MARKET_LOADING = {
