@@ -24,6 +24,7 @@ import type {
 } from './mechValidationProjection.types';
 
 import { buildArmorByLocation } from './armorValidationUtils';
+import { projectMechFrame } from './mechFrameProjection';
 import { buildSlotsByLocation } from './slotValidationUtils';
 import { assessUnitWeight } from './unitWeight';
 
@@ -286,6 +287,7 @@ export function projectMechValidation(
       },
       dependencies,
     ),
+    mechFrame: projectMechFrame(state),
     ...(state.failedEquipment && state.failedEquipment.length > 0
       ? { failedEquipment: state.failedEquipment }
       : {}),
