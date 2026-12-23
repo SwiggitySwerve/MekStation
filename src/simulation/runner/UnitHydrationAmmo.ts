@@ -7,6 +7,7 @@ import {
   getNativeAmmoBVGroup,
   resolveNativeAmmoBin,
 } from '@/utils/construction/battleValueAmmo';
+import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
@@ -21,9 +22,25 @@ import { stripCriticalSlotRearMarker } from './UnitHydrationText';
 
 const UNSUPPORTED_AMMO_RUNTIME_IDS = new Set(['rotaryac10', 'rotaryac20']);
 
-function ammoLookupCandidates(slotText: string): readonly string[] {
-  const cleaned = stripCriticalSlotRearMarker(slotText)
+/** The slot's equipment name, without its (OMNIPOD), (ARMORED) and (R) marks. */
+function slotEquipmentName(slotText: string): string {
+  return stripCriticalSlotRearMarker(slotText)
     .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Whether the slot holds ammunition, by its exact name. MegaMek looks the name
+ * up as it stands (MtfFile.java:1052, 48fcb2f64), so `CLStreakSRM6` is only
+ * ever the launcher and `Clan Streak SRM 6 Ammo` only ever its ammunition.
+ */
+export function isAmmunitionCriticalSlot(slotText: string): boolean {
+  return isAmmunitionEquipmentId(slotEquipmentName(slotText));
+}
+
+function ammoLookupCandidates(slotText: string): readonly string[] {
+  const cleaned = slotEquipmentName(slotText)
     .replace(/\b(?:artemis|narc)-capable\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -100,11 +117,15 @@ export function ammoStatsForCriticalSlot(
   slotText: string,
   ammoLookup: AmmoLookup,
 ): ICatalogAmmoStats | null {
+  if (!isAmmunitionCriticalSlot(slotText)) return null;
   for (const candidate of ammoLookupCandidates(slotText)) {
     const stats = ammoLookup(candidate);
     if (stats) return stats;
   }
-  return null;
+  // Munition variants without a record of their own (Artemis V, torpedoes)
+  // use the record construction weighs them with.
+  const bin = resolveNativeAmmoBin(slotEquipmentName(slotText));
+  return bin ? ammoLookup(bin.ammoId) : null;
 }
 
 let cachedCatalogAmmoLookup: AmmoLookup | undefined;
