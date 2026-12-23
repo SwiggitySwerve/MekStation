@@ -6,16 +6,16 @@
  * to verify coverage.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const MISSING_REPORT = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'missing-equipment-report.json',
 );
 const OFFICIAL_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -193,8 +193,8 @@ function validateExtraction() {
 }
 
 // Run validation
-if (require.main === module) {
+if (process.argv[1] === import.meta.filename) {
   validateExtraction();
 }
 
-module.exports = { validateExtraction };
+export { validateExtraction };

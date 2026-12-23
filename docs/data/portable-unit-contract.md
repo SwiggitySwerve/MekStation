@@ -167,3 +167,9 @@ checks what the schema does not state for every family: `unitType` belongs to
 the family folder, ids are unique within a family, movement points are whole
 numbers, battle armor `tonnage` is an integer nominal trooper count equal to
 `squadSize`, and a stored `bv` is not negative.
+
+The calculation-scope rules above live in
+`src/utils/serialization/calculationScope.ts`: `complete` requires a
+non-negative `final`, `defensive-only` has neither `final` nor `offensive`, and
+no other scope exists. The corpus test and `npm run units:validate` both apply
+them.

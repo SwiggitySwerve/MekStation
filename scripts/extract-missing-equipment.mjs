@@ -6,12 +6,12 @@
  * equipment in megamek-web JSON files to identify missing items.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 // Read extracted equipment names from mm-data
 const mmDataNamesPath = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'mm-data-equipment-names.txt',
 );
@@ -23,7 +23,7 @@ const mmDataNames = fs
 
 // Read existing equipment from JSON files
 const equipmentDir = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -295,7 +295,11 @@ console.log(`TOTAL MISSING EQUIPMENT: ${totalMissing} items`);
 console.log('='.repeat(80));
 
 // Write detailed report to file
-const reportPath = path.join(__dirname, '..', 'missing-equipment-report.json');
+const reportPath = path.join(
+  import.meta.dirname,
+  '..',
+  'missing-equipment-report.json',
+);
 const report = {
   generatedAt: new Date().toISOString(),
   totalMmDataEquipment: mmDataNames.length,
