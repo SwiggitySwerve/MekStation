@@ -5,8 +5,8 @@ checkout) into the JSON files of `public/data/units`, and into the rows that the
 BV tools read. It replaces the Python converters in
 `scripts/megameklab-conversion` family by family.
 
-**State: ProtoMechs are ported. No caller uses this folder yet; Python still
-produces everything that is committed.**
+**State: ProtoMechs and BattleMechs are ported. No caller uses this folder yet;
+Python still produces everything that is committed.**
 
 ## Commands
 
@@ -62,6 +62,7 @@ The Python result stays, because the committed files hold it.
 | Equipment id  | `equipmentId` in `tables.ts`                     | `normalizeEquipmentId` in the same file                                                         |
 | Weapon quirks | `appendWeaponQuirk`: an invalid line is an error | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
 | BLK blocks    | `parseBlkTags`: text                             | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
+| MTF names     | `battlemech/names.ts`: unknown is an error       | `src/services/conversion/MTFVocabulary.ts` accepts more spellings                               |
 
 ## Porting a family
 
@@ -125,7 +126,7 @@ Not decided here, because they are not conversion: `mtf_text_regeneration.py`,
 ### Traps by family, hardest first
 
 - **BattleMechs** (4,263): own index without `unitType`; folders by era and rules
-  level; ids kept with `--preserve-ids-from` (also compare `catalog-keep-ids`);
+  level; ids kept with `--preserve-ids-from` (compared as `catalog-keep-ids`);
   a trailing newline that is kept; key order from dataclasses that skip `None`;
   weapons matched against critical slots, with spread mounts and warnings.
 - **Infantry** (1,820): divisors are floats; numbers follow an `isdigit` rule;
@@ -180,8 +181,13 @@ differences today.
 | `test_unit_index.py` (35)                                                                                       | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs |
 | `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
 | `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                       |
+| `test_mtf_component_vocabulary.py`, `test_mtf_armor_types.py`                                                   | `battlemech-names.test.ts`, `battlemech.test.ts`; file and working-directory errors cannot occur with imports                                          |
+| `test_mtf_slot_only_equipment.py`                                                                               | `battlemech-weapons.test.ts`                                                                                                                           |
+| `test_mtf_catalog_regeneration.py`, `test_mtf_risc_heat_sink_override_kit.py`                                   | `battlemech-catalog.test.ts`, `battlemech.test.ts`                                                                                                     |
+| `test_mtf_text_regeneration.py`                                                                                 | none; it is not conversion                                                                                                                             |
+| the other `test_mtf_*.py`                                                                                       | `battlemech.test.ts`                                                                                                                                   |
 | every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |
-| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
+| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | `battlemech-names.test.ts`, `src/types/formats/__tests__/armorIdentity.test.ts`                                                                        |
 
 ## When Python goes
 
