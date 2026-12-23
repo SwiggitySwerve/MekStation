@@ -3,7 +3,7 @@ import { z } from 'zod';
  * Combat damage, heat, and critical baseline schema pack (replay-safety
  * PR 7).
  *
- * Strict concrete v1 payload schemas for the twelve damage/heat/critical
+ * Strict concrete v1 payload schemas for the thirteen damage/heat/critical
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `DamageApplied`, `HeatGenerated`, `HeatDissipated`,
  * `HeatEffectApplied`, `PilotHit`, `UnitDestroyed`, `AmmoExplosion`,
@@ -39,13 +39,14 @@ import {
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The twelve damage/heat/critical discriminants this pack owns. */
+/** The thirteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
   | GameEventType.HeatDissipated
   | GameEventType.HeatEffectApplied
   | GameEventType.PilotHit
+  | GameEventType.PilotWakeUpRolled
   | GameEventType.UnitDestroyed
   | GameEventType.AmmoExplosion
   | GameEventType.CriticalHit
@@ -162,6 +163,14 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       edgeTrigger: z.string().optional(),
       edgePointsRemaining: finiteNumber.optional(),
       rolls: z.array(finiteNumber).optional(),
+    })
+    .strict(),
+  [GameEventType.PilotWakeUpRolled]: z
+    .object({
+      unitId: z.string(),
+      targetNumber: finiteNumber,
+      roll: finiteNumber,
+      awake: z.boolean(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([
@@ -296,7 +305,7 @@ export function isUnrecordedMeleeBlow(
   );
 }
 
-/** The twelve runtime discriminant values this pack registers. */
+/** The thirteen runtime discriminant values this pack registers. */
 export const COMBAT_DAMAGE_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(Object.keys(COMBAT_DAMAGE_PAYLOAD_SCHEMAS) as GameEventType[]);
 

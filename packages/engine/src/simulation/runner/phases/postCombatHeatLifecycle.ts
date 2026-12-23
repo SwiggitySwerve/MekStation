@@ -12,7 +12,8 @@ import {
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolvePilotWakeUpCheck } from '@/utils/gameplay/damage';
+import { createPilotWakeUpRolledEvent } from '@/utils/gameplay/gameEvents';
+import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
 
 import type { IWeapon } from '../../ai/types';
@@ -48,28 +49,24 @@ function getOrSeedCriticalSlotManifest(
 
 export function wakePilotIfConsciousnessReturns(options: {
   readonly unit: IUnitGameState;
+  readonly turn: number;
   readonly emission: IHeatEmissionContext | undefined;
 }): IUnitGameState {
-  const { emission, unit } = options;
-  if (!emission || unit.pilotConscious || unit.destroyed) {
-    return unit;
-  }
-
-  const wakeUpCheck = resolvePilotWakeUpCheck(
-    unit.pilotWounds,
-    unit.pilotConscious,
-    unit.abilities ?? [],
-    emission.d6Roller,
-    unit.pilotToughness,
+  const { emission, turn, unit } = options;
+  if (!emission) return unit;
+  const { d6Roller, events, gameId } = emission;
+  const roll = rollPilotWakeUp(unit, events, turn, d6Roller);
+  if (!roll) return unit;
+  events.push(
+    createPilotWakeUpRolledEvent({
+      gameId,
+      sequence: events.length,
+      turn,
+      phase: GamePhase.Heat,
+      ...roll,
+    }),
   );
-  if (!wakeUpCheck.conscious) {
-    return unit;
-  }
-
-  return {
-    ...unit,
-    pilotConscious: true,
-  };
+  return roll.awake ? { ...unit, pilotConscious: true } : unit;
 }
 
 export function applyHeatStartup(options: {

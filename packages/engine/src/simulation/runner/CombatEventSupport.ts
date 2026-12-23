@@ -217,6 +217,10 @@ export const BATTLEMECH_COMBAT_EVENT_SUPPORT = {
     GameEventType.ShutdownCheck,
     'heat resolution emits ShutdownCheck and applyShutdownCheck mutates shutdown state',
   ),
+  [GameEventType.PilotWakeUpRolled]: integrated(
+    GameEventType.PilotWakeUpRolled,
+    'the end phase of a session and runHeatPhase roll for every knocked-out pilot, except in the turn of the knockout',
+  ),
   [GameEventType.StartupAttempt]: integrated(
     GameEventType.StartupAttempt,
     'runHeatPhase and resolveHeatPhase emit StartupAttempt and mutate restart state',

@@ -139,6 +139,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.HeatDissipated]: NONE,
   [GameEventType.HeatEffectApplied]: NONE,
   [GameEventType.PilotHit]: NONE,
+  [GameEventType.PilotWakeUpRolled]: provenance({
+    randomness: ['roll', 'awake'],
+    catalogRules: ['targetNumber'],
+  }),
   // Union payload - see the header's union-payload notes.
   [GameEventType.UnitDestroyed]: NONE,
   [GameEventType.AmmoExplosion]: provenance({ catalogRules: ['damage'] }),

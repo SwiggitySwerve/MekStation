@@ -6,6 +6,7 @@ import type {
   IGameEvent,
   IHeatPayload,
   IPilotHitPayload,
+  IPilotWakeUpRolledPayload,
   IShutdownCheckPayload,
   IStartupAttemptPayload,
   IUnitDestroyedPayload,
@@ -104,6 +105,11 @@ export function projectEvents(
         } else if (p.consciousnessCheckPassed === false) {
           unconscious = true;
         }
+        break;
+      }
+      case GameEventType.PilotWakeUpRolled: {
+        const p = event.payload as IPilotWakeUpRolledPayload;
+        if (p.unitId === unitId && p.awake) unconscious = false;
         break;
       }
       case GameEventType.UnitDestroyed: {

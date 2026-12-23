@@ -6,6 +6,7 @@ import {
   IGameState,
   IHeatPayload,
   IPilotHitPayload,
+  IPilotWakeUpRolledPayload,
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -225,6 +226,18 @@ export function applyPilotHit(
     },
     payload.unitId,
   );
+}
+
+export function applyPilotWakeUpRolled(
+  state: IGameState,
+  { unitId, awake }: IPilotWakeUpRolledPayload,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit || !awake) return state;
+  return {
+    ...state,
+    units: { ...state.units, [unitId]: { ...unit, pilotConscious: true } },
+  };
 }
 
 export function applyUnitDestroyed(

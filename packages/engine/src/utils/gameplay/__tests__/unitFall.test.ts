@@ -44,8 +44,9 @@ const FALLS = [1, 1, 1];
 const TORSO = [3, 4];
 const PILOT_SAFE = [6, 6];
 
-/** A check rolled 12, landing on the front; an unconscious pilot is hurt. */
-const OUT_COLD = [6, 6, 1, ...TORSO, 6, 6];
+/** A check rolled 12, landing on the front; a pilot who is out already makes
+ * no roll to stay awake. */
+const OUT_COLD = [6, 6, 1, ...TORSO];
 
 function script(values: readonly number[]) {
   let drawn = 0;

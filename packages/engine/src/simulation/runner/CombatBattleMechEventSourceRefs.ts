@@ -90,6 +90,7 @@ export const BATTLEMECH_EVENT_SOURCE_REFS: Readonly<
   [GameEventType.PhysicalAttackDeclared]: BATTLEMECH_PHYSICAL_EVENT_SOURCE_REFS,
   [GameEventType.PhysicalAttackResolved]: BATTLEMECH_PHYSICAL_EVENT_SOURCE_REFS,
   [GameEventType.ShutdownCheck]: BATTLEMECH_HEAT_EVENT_SOURCE_REFS,
+  [GameEventType.PilotWakeUpRolled]: BATTLEMECH_HEAT_EVENT_SOURCE_REFS,
   [GameEventType.StartupAttempt]: BATTLEMECH_HEAT_EVENT_SOURCE_REFS,
   [GameEventType.AmmoConsumed]: BATTLEMECH_HEAT_EVENT_SOURCE_REFS,
   [GameEventType.AMSInterception]:
