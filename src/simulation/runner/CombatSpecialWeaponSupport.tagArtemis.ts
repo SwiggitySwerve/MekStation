@@ -99,27 +99,27 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-ew-mode-authoring': integrated(
     'artemis-ew-mode-authoring',
-    'Source-backed UnitHydration imports ECM suite currentMode/mode/activeMode/modeName authoring as ecm/eccm/off runner state, createInitialState preserves the hydrated ECM mode, and runner Artemis cluster resolution suppresses Artemis IV/prototype IV/V guidance only when the authored mode is ECM while ECCM/off modes do not provide a suppression bubble',
+    'Source-backed UnitHydration imports ECM suite currentMode/mode/activeMode/modeName authoring as ecm/eccm/off runner state, the battle unit keeps the hydrated ECM mode, and runner Artemis cluster resolution suppresses Artemis IV/prototype IV/V guidance only when the authored mode is ECM while ECCM/off modes do not provide a suppression bubble',
     [...MEGAMEK_ECM_SUITE_SOURCE_REFS, ...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS],
   ),
   'artemis-stealth-mode-damage-lifecycle': integrated(
     'artemis-stealth-mode-damage-lifecycle',
-    'Source-backed BattleMech stealth lifecycle for Artemis guidance is represented: UnitHydration hydrates stealth armor and ECM suite mode authoring, createInitialState preserves operational own ECM state, runAttackPhase suppresses Artemis IV/prototype IV/V bonuses only while attacker stealth has active own ECM, and represented ECM equipment critical replay disables that own ECM state so later Artemis guidance is no longer stealth-suppressed',
+    'Source-backed BattleMech stealth lifecycle for Artemis guidance is represented: UnitHydration hydrates stealth armor and ECM suite mode authoring, electronicWarfareFromUnits derives operational own ECM from the unit, runAttackPhase suppresses Artemis IV/prototype IV/V bonuses only while attacker stealth has active own ECM, and represented ECM equipment critical replay disables that own ECM state so later Artemis guidance is no longer stealth-suppressed',
     MEKSTATION_ARTEMIS_STEALTH_LIFECYCLE_SOURCE_REFS,
   ),
   'artemis-ecm-suppression': integrated(
     'artemis-ecm-suppression',
-    'Source-backed calculateClusterModifiers accepts ecmProtected and zeroes Artemis IV/prototype IV/V bonuses, and runAttackPhase derives target ECM coverage plus active-probe countering from runner electronic-warfare state before missile cluster resolution',
+    'Source-backed calculateClusterModifiers accepts ecmProtected and zeroes Artemis IV/prototype IV/V bonuses, and runAttackPhase derives target ECM coverage plus active-probe countering from the electronic warfare derived from the units before missile cluster resolution',
     MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
   ),
   'artemis-ecm-mode-lifecycle': integrated(
     'artemis-ecm-mode-lifecycle',
-    'Source-backed runner electronic-warfare state consumes represented ECM mode during Artemis suppression: target ECM in ecm mode suppresses Artemis IV/prototype IV/V cluster guidance, while the same operational suite in eccm or off mode does not provide an ECM bubble for missile cluster resolution',
+    'Source-backed electronic warfare derived from the units consumes represented ECM mode during Artemis suppression: target ECM in ecm mode suppresses Artemis IV/prototype IV/V cluster guidance, while the same operational suite in eccm or off mode does not provide an ECM bubble for missile cluster resolution',
     [...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS, ...MEGAMEK_ECM_SUITE_SOURCE_REFS],
   ),
   'artemis-ecm-suite-hydration': integrated(
     'artemis-ecm-suite-hydration',
-    'Source-backed UnitHydration maps standard Guardian, Angel, Clan, Watchdog CEWS, and Nova CEWS ECM ids from hydrated BattleMech equipment and critical slots, and createInitialState seeds those suites into IGameState.electronicWarfare',
+    'Source-backed UnitHydration maps standard Guardian, Angel, Clan, Watchdog CEWS, and Nova CEWS ECM ids from hydrated BattleMech equipment and critical slots, the battle unit records them, and electronicWarfareFromUnits places them at the carrier hex while the carrier and the suite still work',
     MEGAMEK_ECM_SUITE_SOURCE_REFS,
   ),
   'active-probe-counter-hydration': integrated(

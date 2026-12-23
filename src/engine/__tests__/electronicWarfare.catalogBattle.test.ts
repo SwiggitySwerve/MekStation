@@ -2,10 +2,95 @@
  * Electronic warfare in a player's battle: catalog units, the compendium
  * adapter, then `InteractiveSession`.
  */
-import { catalogBattle } from './catalogBattle';
+import type { IAttackDeclaredPayload, IUnitGameState } from '@/types/gameplay';
 
+import { SeededRandom } from '@/simulation/core';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+
+import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
+import { createMinimalGrid } from '../GameEngine.helpers';
+import { InteractiveSession } from '../InteractiveSession';
+import { catalogBattle, readCatalogUnit } from './catalogBattle';
+
+/** C3 slave; ER medium laser with ranges 4/8/12. */
+const C3_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Centurion CN9-D5';
+/** C3 master. */
+const C3_SPOTTER = 'battlemechs/4-clan-invasion/advanced/BattleMaster BLR-CM';
 /** Guardian ECM suite and Beagle active probe. */
 const ECM_RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
+const NO_ECM = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+
+/**
+ * Fire the shooter's laser at the target after the target has walked three
+ * hexes forward and the spotter four, over two turns: the shooter is then
+ * seven hexes away and the spotter four.
+ */
+function c3Shot(targetFile: string) {
+  const units = (
+    [
+      [C3_SHOOTER, GameSide.Player, 'shooter'],
+      [C3_SPOTTER, GameSide.Player, 'spotter'],
+      [targetFile, GameSide.Opponent, 'target'],
+    ] as const
+  ).map(([file, side, id]) => ({
+    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
+    id,
+  }));
+  const session = new InteractiveSession(
+    20,
+    0,
+    new SeededRandom(7),
+    createMinimalGrid(20),
+    units.slice(0, 2),
+    units.slice(2),
+    units.map(({ id, side }) => ({
+      id,
+      name: id,
+      side,
+      unitRef: id,
+      pilotRef: id,
+      gunnery: 4,
+      piloting: 5,
+    })),
+    {},
+    () => 3,
+    [],
+    ['elimination'],
+    7,
+  );
+  const state = () => session.getSession().currentState;
+  const reach = (phase: GamePhase): void => {
+    while (state().phase !== phase) session.advancePhase();
+  };
+  const walk = (id: string, step: number, facing: Facing): void => {
+    const { q, r } = state().units[id].position;
+    session.applyMovement(id, { q, r: r + step }, facing, MovementType.Walk);
+  };
+  reach(GamePhase.Movement);
+  walk('spotter', -3, Facing.North);
+  walk('target', 3, Facing.South);
+  session.advancePhase();
+  reach(GamePhase.Movement);
+  walk('spotter', -1, Facing.North);
+  reach(GamePhase.WeaponAttack);
+  session.applyAttack('shooter', 'target', [
+    'centurion-cn9-d5-er-medium-laser-1',
+  ]);
+  const declared = session
+    .getSession()
+    .events.find((event) => event.type === GameEventType.AttackDeclared);
+  return {
+    units: state().units,
+    toHitNumber: (declared?.payload as IAttackDeclaredPayload).toHitNumber,
+  };
+}
 
 describe('ECM in a player battle', () => {
   it('records one mounted suite and probe however many slots they fill', () => {
@@ -26,5 +111,44 @@ describe('ECM in a player battle', () => {
         sourceLocation: 'CENTER_TORSO',
       },
     ]);
+  });
+
+  it('cuts an enemy C3 spotter off once the carrier has walked close to it', () => {
+    expect(c3Shot(NO_ECM).toHitNumber).toBe(3);
+    expect(c3Shot(ECM_RAVEN).toHitNumber).toBe(5);
+  });
+
+  it('follows the carrier and stops when the suite cannot work', () => {
+    const { units } = c3Shot(ECM_RAVEN);
+    const suites = (patch: Partial<IUnitGameState>) =>
+      electronicWarfareFromUnits({
+        ...units,
+        target: { ...units.target, ...patch },
+      }).ecmSuites;
+
+    expect(suites({})).toMatchObject([
+      { teamId: GameSide.Opponent, position: units.target.position },
+    ]);
+    expect(suites({ destroyed: true })).toEqual([]);
+    expect(suites({ hasEjected: true })).toEqual([]);
+    expect(suites({ hasRetreated: true })).toEqual([]);
+    expect(suites({ shutdown: true })).toEqual([]);
+    expect(suites({ destroyedLocations: ['left_torso'] })).toEqual([]);
+    expect(suites({ destroyedEquipment: ['ISGuardianECMSuite'] })).toEqual([]);
+    expect(suites({ destroyedEquipment: ['BeagleActiveProbe'] })).toHaveLength(
+      1,
+    );
+    expect(
+      suites({
+        criticalSlotManifest: {
+          left_torso: units.target.criticalSlotManifest!.left_torso.map(
+            (slot) =>
+              slot.componentName === 'ISGuardianECMSuite'
+                ? { ...slot, destroyed: true }
+                : slot,
+          ),
+        },
+      }),
+    ).toEqual([]);
   });
 });

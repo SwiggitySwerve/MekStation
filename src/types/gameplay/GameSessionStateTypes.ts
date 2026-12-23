@@ -14,7 +14,6 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
-  IElectronicWarfareState,
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
@@ -877,12 +876,6 @@ export interface IGameState {
    * campaign-layer morale (`Contract Morale Tracking`) — D3.
    */
   readonly battleMorale?: Record<GameSide, MoraleLevel>;
-  /**
-   * Optional battle-wide electronic-warfare state. AI movement already accepts
-   * this shape for ECM-aware positioning; combat phases read it only when
-   * scenario/session builders provide it, preserving legacy no-EW behavior.
-   */
-  readonly electronicWarfare?: IElectronicWarfareState;
   /**
    * Optional battle-wide electromagnetic interference condition. Initiative
    * consumes this only where a source-backed rule names EMI explicitly.

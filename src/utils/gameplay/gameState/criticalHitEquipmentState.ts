@@ -2,18 +2,12 @@ import type {
   ICriticalHitResolvedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
 import { applyDamagedPhysicalEquipmentCritical } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import {
   artemisFcsKindForComponent,
-  isActiveProbeCriticalComponent,
-  isECMCriticalComponent,
-  isGenericActiveProbeCriticalComponent,
-  isGenericECMCriticalComponent,
   isRiscLaserPulseModuleLinkedCritical,
-  normalizeEquipmentText,
 } from './criticalHitPayloadPredicates';
 
 export function applyCriticalHitEquipmentState(
@@ -27,47 +21,6 @@ export function applyCriticalHitEquipmentState(
     ),
     payload,
   );
-}
-
-export function applyElectronicWarfareEquipmentCritical(
-  electronicWarfare: IElectronicWarfareState | undefined,
-  payload: ICriticalHitResolvedPayload,
-): IElectronicWarfareState | undefined {
-  if (
-    !electronicWarfare ||
-    payload.componentType !== 'equipment' ||
-    payload.destroyed !== true
-  ) {
-    return electronicWarfare;
-  }
-
-  const isECMCritical = isECMCriticalComponent(payload.componentName);
-  const isProbeCritical = isActiveProbeCriticalComponent(payload.componentName);
-  if (!isECMCritical && !isProbeCritical) {
-    return electronicWarfare;
-  }
-
-  return {
-    ...electronicWarfare,
-    ecmSuites: isECMCritical
-      ? electronicWarfare.ecmSuites.map((suite) =>
-          ecmSuiteMatchesCritical(suite, payload.unitId, payload.componentName)
-            ? { ...suite, operational: false }
-            : suite,
-        )
-      : electronicWarfare.ecmSuites,
-    activeProbes: isProbeCritical
-      ? electronicWarfare.activeProbes.map((probe) =>
-          activeProbeMatchesCritical(
-            probe,
-            payload.unitId,
-            payload.componentName,
-          )
-            ? { ...probe, operational: false }
-            : probe,
-        )
-      : electronicWarfare.activeProbes,
-  };
 }
 
 function applyGenericEquipmentDestroyedState(
@@ -129,37 +82,4 @@ function applyDestroyedArtemisFcsState(
       },
     ],
   };
-}
-
-function ecmSuiteMatchesCritical(
-  suite: IElectronicWarfareState['ecmSuites'][number],
-  unitId: string,
-  componentName: string,
-): boolean {
-  if (!suite.entityId.startsWith(`${unitId}:`)) return false;
-
-  const component = normalizeEquipmentText(componentName);
-  const suiteId = normalizeEquipmentText(suite.entityId);
-  return (
-    suiteId.includes(component) ||
-    component.includes(suite.type) ||
-    isGenericECMCriticalComponent(component)
-  );
-}
-
-function activeProbeMatchesCritical(
-  probe: IElectronicWarfareState['activeProbes'][number],
-  unitId: string,
-  componentName: string,
-): boolean {
-  if (!probe.entityId.startsWith(`${unitId}:`)) return false;
-
-  const component = normalizeEquipmentText(componentName);
-  const probeId = normalizeEquipmentText(probe.entityId);
-  const probeType = normalizeEquipmentText(probe.type);
-  return (
-    probeId.includes(component) ||
-    component.includes(probeType) ||
-    isGenericActiveProbeCriticalComponent(component)
-  );
 }

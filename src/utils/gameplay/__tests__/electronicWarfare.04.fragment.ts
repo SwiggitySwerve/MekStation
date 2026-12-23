@@ -17,9 +17,6 @@ import {
   createEWState,
   addECMSuite,
   addActiveProbe,
-  setECMMode,
-  updateECMPosition,
-  destroyEquipment,
   ECM_RADIUS,
   BAP_ECM_COUNTER_RANGE,
   BLOODHOUND_ECM_COUNTER_RANGE,
@@ -82,41 +79,6 @@ describe('EW State Management', () => {
     const newState = addActiveProbe(state, probe);
     expect(newState.activeProbes.length).toBe(1);
     expect(state.activeProbes.length).toBe(0);
-  });
-
-  it('setECMMode should toggle mode', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'e1', teamId: 'A', mode: 'ecm' })],
-      [],
-    );
-    const newState = setECMMode(state, 'e1', 'eccm');
-    expect(newState.ecmSuites[0].mode).toBe('eccm');
-    expect(state.ecmSuites[0].mode).toBe('ecm');
-  });
-
-  it('updateECMPosition should update position for both ECM and probes', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'e1', teamId: 'A', position: { q: 0, r: 0 } })],
-      [makeProbe({ entityId: 'e1', teamId: 'A', position: { q: 0, r: 0 } })],
-    );
-    const newState = updateECMPosition(state, 'e1', { q: 5, r: 5 });
-    expect(newState.ecmSuites[0].position).toEqual({ q: 5, r: 5 });
-    expect(newState.activeProbes[0].position).toEqual({ q: 5, r: 5 });
-  });
-
-  it('destroyEquipment should mark ECM as non-operational', () => {
-    const state = createEWState([makeECM({ entityId: 'e1', teamId: 'A' })], []);
-    const newState = destroyEquipment(state, 'e1', 'ecm');
-    expect(newState.ecmSuites[0].operational).toBe(false);
-  });
-
-  it('destroyEquipment should mark probe as non-operational', () => {
-    const state = createEWState(
-      [],
-      [makeProbe({ entityId: 'p1', teamId: 'A' })],
-    );
-    const newState = destroyEquipment(state, 'p1', 'probe');
-    expect(newState.activeProbes[0].operational).toBe(false);
   });
 
   it('destroyed ECM should not provide protection', () => {

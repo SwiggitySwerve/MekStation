@@ -1,3 +1,5 @@
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+
 /** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
@@ -43,7 +45,7 @@ describe('SimulationRunner GameCreated seed event', () => {
       new Map([['player-1', hydrated]]),
     );
 
-    expect(state.electronicWarfare?.ecmSuites).toEqual([
+    expect(electronicWarfareFromUnits(state.units).ecmSuites).toEqual([
       {
         type: 'clan',
         mode: 'ecm',
@@ -53,7 +55,7 @@ describe('SimulationRunner GameCreated seed event', () => {
         position: { q: -2, r: 5 },
       },
     ]);
-    expect(state.electronicWarfare?.activeProbes).toEqual([
+    expect(electronicWarfareFromUnits(state.units).activeProbes).toEqual([
       {
         type: 'beagle',
         operational: true,
@@ -97,7 +99,7 @@ describe('SimulationRunner GameCreated seed event', () => {
       new Map([['player-1', hydrated]]),
     );
 
-    expect(state.electronicWarfare?.activeProbes).toEqual([
+    expect(electronicWarfareFromUnits(state.units).activeProbes).toEqual([
       {
         type: 'beagle',
         operational: true,

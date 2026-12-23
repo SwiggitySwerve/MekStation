@@ -225,21 +225,19 @@ it('target ECM suppresses source-backed iNARC homing to-hit guidance', () => {
       iNarcPods: [{ teamId: GameSide.Player, podType: 'homing' }],
     },
   });
-  const targetPosition = ecmProtected.state.units['opponent-1'].position;
   const ecmProtectedState: IGameState = {
     ...ecmProtected.state,
-    electronicWarfare: {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'opponent-ecm-suite',
-          teamId: GameSide.Opponent,
-          position: targetPosition,
-        },
-      ],
-      activeProbes: [],
+    units: {
+      ...ecmProtected.state.units,
+      'opponent-1': {
+        ...ecmProtected.state.units['opponent-1'],
+        ecmSuites: [
+          {
+            type: 'guardian' as const,
+            sourceEquipmentId: 'ISGuardianECMSuite',
+          },
+        ],
+      },
     },
   };
 

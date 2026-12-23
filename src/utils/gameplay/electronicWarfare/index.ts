@@ -15,6 +15,7 @@ export {
   getFriendlyECMSources,
   isInECMBubble,
 } from './ecmSources';
+export { electronicWarfareFromUnits } from './fromUnits';
 export {
   canBAPCounterECM,
   getBAPCounterSources,
@@ -25,9 +26,6 @@ export {
   addECMSuite,
   createEmptyEWState,
   createEWState,
-  destroyEquipment,
-  setECMMode,
-  updateECMPosition,
 } from './state';
 export {
   areElectronicsNullified,

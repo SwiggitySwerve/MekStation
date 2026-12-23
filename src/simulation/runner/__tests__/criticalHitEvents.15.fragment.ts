@@ -58,6 +58,7 @@ import {
   buildDefaultCriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IWeapon } from '../../ai/types';
@@ -89,34 +90,26 @@ import { buildPrimedRunnerScenario } from './criticalHitEvents.test-helpers';
 
 it('replay deactivates same-unit active probes from represented active-probe equipment critical events', () => {
   const scenario = buildPrimedRunnerScenario();
-  const target = scenario.state.units['opponent-1'];
   const state: IGameState = {
     ...scenario.state,
-    electronicWarfare: {
-      ecmSuites: [],
-      activeProbes: [
-        {
-          type: 'beagle',
-          operational: true,
-          entityId: 'opponent-1:1-isbeagleactiveprobe:0',
-          teamId: GameSide.Opponent,
-          position: target.position,
-        },
-        {
-          type: 'bloodhound',
-          operational: true,
-          entityId: 'opponent-1:2-isbloodhoundactiveprobe:0',
-          teamId: GameSide.Opponent,
-          position: target.position,
-        },
-        {
-          type: 'beagle',
-          operational: true,
-          entityId: 'player-1:1-isbeagleactiveprobe:0',
-          teamId: GameSide.Player,
-          position: scenario.state.units['player-1'].position,
-        },
-      ],
+    units: {
+      ...scenario.state.units,
+      'opponent-1': {
+        ...scenario.state.units['opponent-1'],
+        activeProbes: [
+          { type: 'beagle' as const, sourceEquipmentId: 'ISBeagleActiveProbe' },
+          {
+            type: 'bloodhound' as const,
+            sourceEquipmentId: 'ISBloodhoundActiveProbe',
+          },
+        ],
+      },
+      'player-1': {
+        ...scenario.state.units['player-1'],
+        activeProbes: [
+          { type: 'beagle' as const, sourceEquipmentId: 'ISBeagleActiveProbe' },
+        ],
+      },
     },
   };
   const criticalEvents: CriticalHitEvent[] = [
@@ -150,20 +143,11 @@ it('replay deactivates same-unit active probes from represented active-probe equ
   expect(replayed.units['opponent-1'].destroyedEquipment).toContain(
     'Beagle Active Probe',
   );
-  expect(replayed.electronicWarfare?.activeProbes).toEqual([
-    expect.objectContaining({
-      entityId: 'opponent-1:1-isbeagleactiveprobe:0',
-      operational: false,
-    }),
-    expect.objectContaining({
-      entityId: 'opponent-1:2-isbloodhoundactiveprobe:0',
-      operational: true,
-    }),
-    expect.objectContaining({
-      entityId: 'player-1:1-isbeagleactiveprobe:0',
-      operational: true,
-    }),
-  ]);
+  expect(
+    electronicWarfareFromUnits(replayed.units)
+      .activeProbes.map((probe) => `${probe.entityId} ${probe.type}`)
+      .sort(),
+  ).toEqual(['opponent-1 bloodhound', 'player-1 beagle']);
 });
 
 it('replay records same-location destroyed Artemis FCS lifecycle state', () => {

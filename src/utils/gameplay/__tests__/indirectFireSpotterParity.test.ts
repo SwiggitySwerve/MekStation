@@ -1430,7 +1430,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
           { q: 4, r: 0 },
           {
             tagDesignated: true,
-            ...({ ecmProtected: true } as Partial<IUnitGameState>),
+            ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'ecm' }],
           },
         ),
       ]);

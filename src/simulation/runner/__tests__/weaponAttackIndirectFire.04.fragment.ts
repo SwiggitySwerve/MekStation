@@ -24,7 +24,6 @@ import type {
   IIndirectFireForwardObserverPayload,
   IIndirectFireSpotterSelectedPayload,
 } from '@/types/gameplay/IndirectFireInterfaces';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
 import {
   Facing,
@@ -82,31 +81,28 @@ it('allows active probes to counter target ECM before Artemis IV suppression', (
     attackerWeapon: artemisLRM,
     attackerOverrides: { gunnery: 0 },
   });
-  const electronicWarfare: IElectronicWarfareState = {
-    ecmSuites: [
-      {
-        type: 'guardian',
-        mode: 'ecm',
-        operational: true,
-        entityId: 'opponent-ecm',
-        teamId: GameSide.Opponent,
-        position: { q: 4, r: 0 },
-      },
-    ],
-    activeProbes: [
-      {
-        type: 'beagle',
-        operational: true,
-        entityId: 'player-1',
-        teamId: GameSide.Player,
-        position: { q: 0, r: 0 },
-      },
-    ],
-  };
 
   const events = runPhase({
     ...baseScenario,
-    state: { ...baseScenario.state, electronicWarfare },
+    state: {
+      ...baseScenario.state,
+      units: {
+        ...baseScenario.state.units,
+        // Within the probe's 4 hexes; its bubble reaches the target.
+        'opponent-2': {
+          ...makeUnit('opponent-2', GameSide.Opponent, { q: 4, r: 0 }),
+          ecmSuites: [
+            { type: 'guardian', sourceEquipmentId: 'ISGuardianECMSuite' },
+          ],
+        },
+        'player-1': {
+          ...baseScenario.state.units['player-1'],
+          activeProbes: [
+            { type: 'beagle', sourceEquipmentId: 'BeagleActiveProbe' },
+          ],
+        },
+      },
+    },
     grid: makeClearGrid(),
     random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
     botPlayer: new ScriptedAttackAI(artemisLRM.id),
@@ -146,19 +142,6 @@ it('suppresses Artemis IV cluster bonus while attacker stealth armor is active',
     attackerWeapon: artemisLRM,
     attackerOverrides: { gunnery: 0, hasStealthArmor: true },
   });
-  const electronicWarfare: IElectronicWarfareState = {
-    ecmSuites: [
-      {
-        type: 'guardian',
-        mode: 'ecm',
-        operational: true,
-        entityId: 'player-1:ISGuardianECMSuite:0',
-        teamId: GameSide.Player,
-        position: { q: 0, r: 0 },
-      },
-    ],
-    activeProbes: [],
-  };
 
   const noStealthEvents = runPhase({
     ...noStealthScenario,
@@ -174,7 +157,21 @@ it('suppresses Artemis IV cluster bonus while attacker stealth armor is active',
   });
   const stealthWithEcmEvents = runPhase({
     ...stealthWithEcmScenario,
-    state: { ...stealthWithEcmScenario.state, electronicWarfare },
+    state: {
+      ...stealthWithEcmScenario.state,
+      units: {
+        ...stealthWithEcmScenario.state.units,
+        'player-1': {
+          ...stealthWithEcmScenario.state.units['player-1'],
+          ecmSuites: [
+            {
+              type: 'guardian' as const,
+              sourceEquipmentId: 'ISGuardianECMSuite',
+            },
+          ],
+        },
+      },
+    },
     grid: makeClearGrid(),
     random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
     botPlayer: new ScriptedAttackAI(artemisLRM.id),

@@ -16,10 +16,7 @@ import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/p
 
 import { clearAttackLinks } from '../attackLinks';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
-import {
-  applyCriticalHitEquipmentState,
-  applyElectronicWarfareEquipmentCritical,
-} from './criticalHitEquipmentState';
+import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
 import {
   applyVehicleCriticalToCombatState,
@@ -273,10 +270,6 @@ export function applyCriticalHitResolved(
     payload,
   );
   const updatedUnit = applyCriticalHitEquipmentState(unit, payload);
-  const electronicWarfare = applyElectronicWarfareEquipmentCritical(
-    state.electronicWarfare,
-    payload,
-  );
   const criticalSlotManifest = markCriticalSlotManifestEntryDestroyed(
     unit.criticalSlotManifest,
     payload,
@@ -284,7 +277,6 @@ export function applyCriticalHitResolved(
 
   return {
     ...state,
-    ...(electronicWarfare ? { electronicWarfare } : {}),
     units: {
       ...state.units,
       [payload.unitId]: {
