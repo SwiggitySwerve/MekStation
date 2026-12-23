@@ -9,6 +9,7 @@ import type {
   IGameUnit,
   IGameState,
   IHexCoordinate,
+  IHexGrid,
   IUnitGameState,
   IUnitDestroyedPayload,
   IWeaponAttackData,
@@ -47,6 +48,10 @@ export interface INativeAttackHit {
   readonly ammoBinId?: string | null;
   readonly diceRoller: DiceRoller;
   readonly d6Roller: D6Roller;
+  /** A physical attack or a fall, not a shot. */
+  readonly physical?: boolean;
+  /** The board, for what the target stands on or falls into. */
+  readonly grid?: IHexGrid;
 }
 
 export interface INativeHitEventWriter {
@@ -210,6 +215,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly damage: number;
   readonly hitArc: FiringArc;
   readonly d6Roller: D6Roller;
+  readonly grid?: IHexGrid;
 }): readonly IGameEvent[] | null {
   const { d6Roller, damage, hitArc, targetState } = input;
   const hit = resolveNativeAttackHitEvents({
@@ -218,6 +224,7 @@ export function resolveNativeMeleeHitEvents(input: {
     targetId: targetState.id,
     weaponId: 'melee',
     weaponData: { weaponId: 'melee', weaponName: 'Melee', damage, heat: 0 },
+    physical: true,
     attackRollTotal: 0,
     toHitNumber: 0,
     attackDirection: firingArcToString(hitArc),

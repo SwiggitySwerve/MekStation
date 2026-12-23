@@ -266,7 +266,7 @@ it('standard missile salvos use the cluster table with NARC and MRM modifiers', 
     },
   });
   const mrm = createMRM10();
-  const mrmWithPenalty = resolveSpecialProjectileHit({
+  const mrmWithoutApollo = resolveSpecialProjectileHit({
     baseWeapon: mrm,
     shotWeapon: mrm,
     selectedMode: undefined,
@@ -304,9 +304,9 @@ it('standard missile salvos use the cluster table with NARC and MRM modifiers', 
     weapon: { damage: 8 },
   });
   expect(narcedThroughTargetEcm).toMatchObject(unmarked);
-  expect(mrmWithPenalty).toMatchObject({
-    projectileCount: 6,
-    weapon: { damage: 6 },
+  expect(mrmWithoutApollo).toMatchObject({
+    projectileCount: 8,
+    weapon: { damage: 8 },
   });
   expect(lowProfileTarget).toMatchObject({
     projectileCount: 3,

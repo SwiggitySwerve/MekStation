@@ -236,7 +236,7 @@ const cases: readonly IReducerCase[] = [
 
 describe('appendEvent delta-shaped reducer audit', () => {
   it('MotiveDamaged uses an additive penalty until immobilization', () => {
-    const payload = { mpPenalty: 1, immobilized: false };
+    const payload = { mpPenalty: 1, severity: 'moderate' } as const;
     const once = applyMotiveDamageToState(createMotiveDamageState(5), payload);
     const twice = applyMotiveDamageToState(once, payload);
     expect(once.penaltyMP).toBe(1);

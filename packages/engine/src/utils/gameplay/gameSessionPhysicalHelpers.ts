@@ -40,21 +40,12 @@ export interface IPhysicalAttackContext {
    */
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   /**
-   * Per `implement-physical-attack-phase` task 4.3 / 5.3: target movement
-   * modifier (TMM). Threaded into punch / kick / melee / DFA to-hit.
-   */
-  readonly targetMovementModifier?: number;
-  /**
    * Explicit non-unit physical target kind. Runtime declarations normally
    * carry unit ids; this lets event-sourced command validation model
    * source-backed building, fuel-tank, gun-emplacement, and hex-target
    * rejection semantics without pretending those are combat units.
    */
   readonly targetObjectType?: PhysicalTargetObjectType;
-  /**
-   * Per task 6.1: attacker-movement modifier for charge to-hit.
-   */
-  readonly attackerMovementModifier?: number;
   /**
    * Charge target movement gate. False rejects unless the target is immobile.
    * Undefined preserves callers that do not model movement completion.

@@ -143,6 +143,7 @@ export interface ICreateAttackResolvedEventInput extends ICombatEventContext {
   readonly hit: boolean;
   readonly location?: string;
   readonly damage?: number;
+  readonly targetHeat?: number;
   readonly heat?: number;
   readonly attackerArc?: 'front' | 'left' | 'right' | 'rear';
   readonly ammoBinId?: string | null;
@@ -231,6 +232,7 @@ export function createAttackResolvedEvent(
     location,
     roll,
     sequence,
+    targetHeat,
     targetId,
     toHitNumber,
     turn,
@@ -245,6 +247,7 @@ export function createAttackResolvedEvent(
     hit,
     location,
     damage,
+    ...(targetHeat !== undefined ? { targetHeat } : {}),
     heat,
     attackerArc,
     ammoBinId,

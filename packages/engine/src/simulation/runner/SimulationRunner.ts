@@ -10,6 +10,8 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
+import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { applyEvent } from '@/utils/gameplay/gameState';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
@@ -265,6 +267,14 @@ export class SimulationRunner {
       currentState = { ...currentState, turn };
       currentState = resetTurnState(currentState);
       events.push(createRunnerTurnStartedEvent(gameId, events.length, turn));
+      for (const event of torsoResetEvents(
+        currentState,
+        gameId,
+        events.length,
+      )) {
+        events.push(event);
+        currentState = applyEvent(currentState, event);
+      }
 
       currentState = runMovementPhase({
         state: currentState,

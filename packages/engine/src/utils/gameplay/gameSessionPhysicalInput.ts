@@ -31,6 +31,7 @@ import {
   type IPhysicalAttackInput,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -198,9 +199,8 @@ function buildTargetStateFields(
       : undefined,
     targetHasNativeHitTable: hasNativeHitTable(targetState),
     targetPilotingSkill: targetState?.piloting,
-    targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,
-    targetImmobile: targetState?.shutdown,
+    ...physicalAttackCircumstances(attackerState, targetState),
     targetExists: targetState !== undefined || targetObjectType !== undefined,
     targetDestroyed: targetState?.destroyed,
     targetRetreated: targetState?.hasRetreated,
@@ -225,7 +225,6 @@ function buildTargetStateFields(
       ? hexDistance(attackerState.position, targetState.position)
       : undefined,
     targetTonnage: context.targetTonnage,
-    targetMovementModifier: context.targetMovementModifier,
     targetEvading: targetState?.isEvading,
     targetEvasionBonus: targetState?.evasionBonus,
   };
@@ -251,7 +250,6 @@ function buildMovementFields(
 ): Partial<IPhysicalAttackInput> {
   const { attackerId, attackerState, context, session } = options;
   return {
-    attackerMovementModifier: context.attackerMovementModifier,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerJumpedThisTurn:
       context.attackerJumpedThisTurn ??
@@ -411,6 +409,5 @@ function buildPilotEnvironmentFields(
     targetIlluminated: context.targetIlluminated,
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,
-    terrainContext: context.terrainContext,
   };
 }

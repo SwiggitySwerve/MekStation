@@ -195,7 +195,10 @@ function clusterProfile(
       rackSize: missileRack,
       modifier:
         weaponClusterModifier(weapon.id, weapon.name, range) +
-        getMRMClusterModifier(weaponTypeText(weapon.id, weapon.name)) +
+        getMRMClusterModifier(
+          weaponTypeText(weapon.id, weapon.name),
+          weapon.hasApollo,
+        ) +
         getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,

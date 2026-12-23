@@ -7,12 +7,18 @@ import {
   targetIsSwarmingInfantryOnAttacker,
 } from './gameSessionPhysicalSupport';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './physicalAttacks';
+import { buildPhysicalTerrainContext } from './physicalAttacks/terrain';
 
 export function buildTargetGeometryFields(
   options: IBuildPhysicalAttackInputOptions,
 ): Partial<IPhysicalAttackInput> {
-  const { attackerId, attackerState, context, targetState } = options;
+  const { attackerId, attackerState, context, grid, targetState } = options;
   return {
+    terrainContext:
+      context.terrainContext ??
+      (grid && targetState
+        ? buildPhysicalTerrainContext(attackerState, targetState, grid)
+        : undefined),
     targetInFrontArc: resolveTargetInFrontArc(options),
     standingAttackerHeightAboveTargetHeight:
       context.standingAttackerHeightAboveTargetHeight,

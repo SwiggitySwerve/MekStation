@@ -30,6 +30,7 @@ import {
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
+import { isFlamer } from './damage/targetHeat';
 import { workingMachineGunArray } from './machineGunArrays';
 import { loadedWeapon } from './mmlRounds';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
@@ -41,8 +42,28 @@ export function requestedWeaponFireMode(
   plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
 ): WeaponFireMode | undefined {
   const mode = plan.weaponModes?.[weaponId];
-  if (mode === 'Direct' || mode === 'Indirect') return mode;
+  if (mode === 'Direct' || mode === 'Indirect' || mode === 'Heat') return mode;
   return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
+}
+
+/** The modes a player picks from; empty when the weapon fires only one way. */
+export function weaponFireModes(
+  weaponId: string,
+  weaponName?: string,
+): readonly WeaponFireMode[] {
+  if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
+  return isIndirectFireCapable(weaponId, weaponName)
+    ? ['Direct', 'Indirect']
+    : [];
+}
+
+/** A flamer fires for damage or for heat, any other weapon Direct or Indirect. */
+export function fireModeLabel(
+  mode: WeaponFireMode,
+  weaponId: string,
+  weaponName?: string,
+): string {
+  return mode === 'Direct' && isFlamer(weaponId, weaponName) ? 'Damage' : mode;
 }
 
 export function resolveWeaponFireMode(
@@ -50,8 +71,10 @@ export function resolveWeaponFireMode(
   requestedMode?: WeaponFireMode,
   weaponName?: string,
 ): WeaponFireMode {
-  if (requestedMode !== 'Indirect') return 'Direct';
-  return isIndirectFireCapable(weaponId, weaponName) ? 'Indirect' : 'Direct';
+  return requestedMode &&
+    weaponFireModes(weaponId, weaponName).includes(requestedMode)
+    ? requestedMode
+    : 'Direct';
 }
 
 export interface IWeaponAttackIntentOptions {

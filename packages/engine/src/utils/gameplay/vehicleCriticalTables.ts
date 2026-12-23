@@ -78,6 +78,7 @@ function tankCritKindFromRoll(
     case VehicleLocation.REAR:
       return tableLookup(roll, TANK_REAR_CRITS, context);
     case VehicleLocation.TURRET:
+    case VehicleLocation.TURRET_2:
       return tableLookup(roll, TURRET_CRITS, context);
     default:
       return tableLookup(roll, TANK_SIDE_CRITS, context);
@@ -138,16 +139,31 @@ function engineOrFuelTankCrit(
   if (context.hasEngine === false) {
     return 'none';
   }
-  if (engineHasFuelTankType(context.engineType ?? EngineType.STANDARD)) {
+  if (engineHasFuelTank(context.engineType ?? EngineType.STANDARD)) {
     return 'fuel_tank';
   }
   return engineCrit(context);
 }
 
-function engineHasFuelTankType(
+/** Whether a vehicle's engine, by its catalog or editor name, is a fusion one. */
+export function isFusionVehicle(
   engineType: EngineType | string | number,
 ): boolean {
-  return engineType === EngineType.ICE || engineType === EngineType.FUEL_CELL;
+  return !/^(ice|internal combustion|fuel[ _]cell|fission|battery|steam|none)$/i.test(
+    String(engineType),
+  );
+}
+
+/** Trailers have no engine to hit. */
+export function hasEngine(engineType: EngineType | string | number): boolean {
+  return !/^none$/i.test(String(engineType));
+}
+
+/** Any engine but a fusion one burns with its fuel (Tank.java:2164-2172). */
+export function engineHasFuelTank(
+  engineType: EngineType | string | number,
+): boolean {
+  return hasEngine(engineType) && !isFusionVehicle(engineType);
 }
 
 function fixed(kind: VehicleCritKind): VehicleCritSelector {

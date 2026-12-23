@@ -7,6 +7,7 @@ import type {
 } from '@/utils/gameplay/physicalAttacks';
 
 import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
+import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
@@ -42,6 +43,10 @@ export function buildEnginePhysicalContext({
       ...(target && {
         elevationDifference: elevationDifferenceBetween(grid, unit, target),
       }),
+      ...(target &&
+        grid && {
+          terrainContext: buildPhysicalTerrainContext(unit, target, grid),
+        }),
       targetMovementComplete: true,
     },
     weapons,

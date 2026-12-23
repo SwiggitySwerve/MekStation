@@ -112,11 +112,12 @@ describe('Special Weapon Mechanics', () => {
   // 13.8: MRM Cluster Column Modifier
   // =========================================================================
   describe('MRM Cluster Modifier', () => {
-    it('should return -1 for MRM weapons', () => {
-      expect(getMRMClusterModifier('mrm-10')).toBe(-1);
-      expect(getMRMClusterModifier('mrm-20')).toBe(-1);
-      expect(getMRMClusterModifier('mrm-30')).toBe(-1);
-      expect(getMRMClusterModifier('mrm-40')).toBe(-1);
+    it('should return -1 for MRM weapons with an Apollo, else 0', () => {
+      expect(getMRMClusterModifier('mrm-10')).toBe(0);
+      expect(getMRMClusterModifier('mrm-10', true)).toBe(-1);
+      expect(getMRMClusterModifier('mrm-20', true)).toBe(-1);
+      expect(getMRMClusterModifier('mrm-30', true)).toBe(-1);
+      expect(getMRMClusterModifier('mrm-40', true)).toBe(-1);
     });
 
     it('should return 0 for non-MRM weapons', () => {
@@ -206,7 +207,7 @@ describe('Special Weapon Mechanics', () => {
     });
 
     it('should apply MRM penalty in combined calculation', () => {
-      const equipment: IWeaponEquipmentFlags = {};
+      const equipment: IWeaponEquipmentFlags = { hasApollo: true };
       const target: ITargetStatusFlags = {};
 
       const mods = calculateClusterModifiers('mrm-20', equipment, target);
@@ -222,8 +223,7 @@ describe('Special Weapon Mechanics', () => {
       const mods = calculateClusterModifiers('mrm-20', equipment, target);
 
       expect(mods.artemisBonus).toBe(0);
-      expect(mods.mrmPenalty).toBe(-1);
-      expect(mods.total).toBe(-1);
+      expect(mods.total).toBe(0);
     });
 
     it('should not apply NARC guidance to non-NARC-compatible MRM launchers', () => {
@@ -233,8 +233,7 @@ describe('Special Weapon Mechanics', () => {
       const mods = calculateClusterModifiers('mrm-20', equipment, target);
 
       expect(mods.narcBonus).toBe(0);
-      expect(mods.mrmPenalty).toBe(-1);
-      expect(mods.total).toBe(-1);
+      expect(mods.total).toBe(0);
     });
 
     it('should not include semi-guided TAG behavior in official cluster totals', () => {

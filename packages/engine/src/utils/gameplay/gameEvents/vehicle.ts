@@ -286,54 +286,19 @@ export function createVehicleCrewStunnedEvent(
   };
 }
 
-/**
- * Emitted when a VTOL rotor hit triggers a crash check. `fallDamage` is
- * `10 × altitude`; the caller is responsible for applying that damage
- * via the standard damage pipeline if the crash check fails.
- */
-export interface ICreateVTOLCrashCheckEventInput extends IGameplayEventContext {
-  readonly altitude: number;
-  readonly fallDamage: number;
-}
-
+/** An airborne vehicle crashed, was forced to land, or lost height. */
 export function createVTOLCrashCheckEvent(
-  input: ICreateVTOLCrashCheckEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        altitude: number,
-        fallDamage: number,
-      ]
+  context: Omit<IGameplayEventContext, 'unitId'>,
+  payload: IVTOLCrashCheckPayload,
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, altitude, fallDamage] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    number,
-    number,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, altitude, fallDamage };
-  const payload: IVTOLCrashCheckPayload = {
-    unitId: eventInput.unitId,
-    altitude: eventInput.altitude,
-    fallDamage: eventInput.fallDamage,
-  };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      context.gameId,
+      context.sequence,
       GameEventType.VTOLCrashCheck,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      context.turn,
+      context.phase,
+      payload.unitId,
     ),
     payload,
   };

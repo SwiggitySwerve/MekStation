@@ -23,7 +23,7 @@ import {
   type IHexLikeCoord,
   type IUnitDestroyedEvent,
 } from './events';
-import { type IAerospaceCombatState } from './state';
+import { effectiveSafeThrust, type IAerospaceCombatState } from './state';
 
 // ============================================================================
 // Constants
@@ -137,13 +137,6 @@ export function headingDelta(fromDeg: number, toDeg: number): number {
 // ============================================================================
 // Movement resolver
 // ============================================================================
-
-/**
- * Effective safe thrust after penalties (floor 0).
- */
-export function effectiveSafeThrust(state: IAerospaceCombatState): number {
-  return Math.max(0, state.baseSafeThrust - state.thrustPenalty);
-}
 
 /**
  * Maximum hex distance an aerospace unit may travel this turn.

@@ -268,11 +268,11 @@ it.each([
   'Tracked',
   'Wheeled',
   'Hover',
-  'VTOL',
   'Naval',
   'Hydrofoil',
   'Submarine',
   'WiGE',
+  'VTOL',
   'Rail',
   'Maglev',
 ])(
@@ -366,7 +366,10 @@ it.each([
       }));
       session.applyAttack(player.id, target.id, [player.weapons[0].id]);
       // Vehicle D6 adaptation consumes a 2D6 pair for each die, taking its first.
-      dice.push(6, 6, 3, 3, 4, 1, 4, 1, 1, 1, 1, 1);
+      // A 4 on the location table also damages the motive system, by 4 + 4.
+      // On a VTOL the 4 hits the rotor, so later shots roll a 7 for the front.
+      const location = motionType === 'VTOL' && shot > 0 ? [3, 4] : [2, 2];
+      dice.push(6, 6, ...location, 4, 1, 4, 1, 1, 1, 1, 1);
       session.advancePhase();
     }
     const result = session.getSession();

@@ -23,6 +23,7 @@ import {
   type IMinefieldChangedPayload,
   type IMoraleShiftedPayload,
   type IMotiveDamagedPayload,
+  type IVTOLCrashCheckPayload,
   type IMovementDeclaredPayload,
   type IMovementEnhancementActivatedPayload,
   type INeuralInterfaceStateChangedPayload,
@@ -53,6 +54,7 @@ import {
 } from '@/types/gameplay';
 
 import { removeSquadSwarmState } from '../attackLinks';
+import { withTargetHeat } from '../damage/targetHeat';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -116,7 +118,10 @@ import {
 } from './phaseManagement';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
-import { applyVehicleMotiveDamaged } from './vehicleCombatStateUpdates';
+import {
+  applyVehicleMotiveDamaged,
+  applyVTOLCrashCheck,
+} from './vehicleCombatStateUpdates';
 
 type EventHandler = (state: IGameState, event: IGameEvent) => IGameState;
 type PayloadHandler<TPayload> = (
@@ -134,14 +139,8 @@ function applyAttackResolvedEdgeSpend(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
-  if (payload.edgePointsRemaining === undefined) {
-    return state;
-  }
-
   const target = state.units[payload.targetId];
-  if (!target) {
-    return state;
-  }
+  if (payload.edgePointsRemaining === undefined || !target) return state;
 
   return {
     ...state,
@@ -153,6 +152,17 @@ function applyAttackResolvedEdgeSpend(
       },
     },
   };
+}
+
+function applyAttackResolved(
+  state: IGameState,
+  payload: IAttackResolvedPayload,
+): IGameState {
+  return withTargetHeat(
+    applyAttackResolvedEdgeSpend(state, payload),
+    payload.targetId,
+    payload.targetHeat,
+  );
 }
 
 function applySwarmDismounted(
@@ -226,6 +236,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.MotiveDamaged]: withPayload<IMotiveDamagedPayload>(
     applyVehicleMotiveDamaged,
   ),
+  [GameEventType.VTOLCrashCheck]:
+    withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),
@@ -302,9 +314,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.SwarmDismounted]:
     withPayload<ISwarmDismountedPayload>(applySwarmDismounted),
-  [GameEventType.AttackResolved]: withPayload<IAttackResolvedPayload>(
-    applyAttackResolvedEdgeSpend,
-  ),
+  [GameEventType.AttackResolved]:
+    withPayload<IAttackResolvedPayload>(applyAttackResolved),
   [GameEventType.TurnEnded]: noStateChange,
   [GameEventType.HeatEffectApplied]: noStateChange,
   [GameEventType.CriticalHit]: noStateChange,

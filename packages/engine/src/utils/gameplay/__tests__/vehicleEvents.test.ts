@@ -96,13 +96,13 @@ describe('vehicle event factories', () => {
 
   it('createVTOLCrashCheckEvent carries altitude + fallDamage', () => {
     const e = createVTOLCrashCheckEvent(
-      'game-1',
-      10,
-      3,
-      GamePhase.WeaponAttack,
-      'vtol-1',
-      3,
-      30,
+      {
+        gameId: 'game-1',
+        sequence: 10,
+        turn: 3,
+        phase: GamePhase.WeaponAttack,
+      },
+      { unitId: 'vtol-1', altitude: 3, fallDamage: 30 },
     );
     expect(e.type).toBe(GameEventType.VTOLCrashCheck);
     expect(e.payload).toMatchObject({ altitude: 3, fallDamage: 30 });

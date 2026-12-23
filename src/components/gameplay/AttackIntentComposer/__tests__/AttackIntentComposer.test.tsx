@@ -239,6 +239,20 @@ describe('AttackIntentComposer', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('lets the player set a flamer to damage or to heat', () => {
+    const flamer = weapon('flamer');
+    render(<AttackIntentComposer context={context({ weapons: [flamer] })} />);
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-flamer'));
+    const mode = screen.getByRole('combobox', { name: 'flamer fire mode' });
+    expect(mode).toHaveTextContent('DamageHeat');
+    fireEvent.change(mode, { target: { value: 'Heat' } });
+    expect(useGameplayStore.getState().attackIntent.assignments[0]?.mode).toBe(
+      'Heat',
+    );
+    expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
+  });
+
   it('keeps the mode selector usable when the chosen trajectory is blocked', () => {
     const launcher = weapon('lrm-5');
     render(<AttackIntentComposer context={context({ weapons: [launcher] })} />);

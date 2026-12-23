@@ -6,10 +6,6 @@ import {
   IHexGrid,
   type CombatLocation,
 } from '@/types/gameplay';
-import {
-  isPlasmaCannon,
-  tracksHeat,
-} from '@/utils/gameplay/damage/plasmaCannon';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
@@ -33,7 +29,6 @@ import {
   consumeWeaponAmmo,
   emitCoveredLegMiss,
 } from './weaponAttackHitResolution.helpers';
-import { applyPlasmaCannonTargetHeat } from './weaponAttackPlasmaCannon';
 
 type WeaponHitFiringArc = 'front' | 'left' | 'right' | 'rear';
 
@@ -145,15 +140,6 @@ export function resolveWeaponHitEarlyReturn(
     return {
       resolved: true,
       currentState: markerResult,
-      isINarcExplosiveAmmo,
-    };
-  }
-
-  const plasmaResult = resolvePlasmaCannonHit(options);
-  if (plasmaResult !== undefined) {
-    return {
-      resolved: true,
-      currentState: plasmaResult,
       isINarcExplosiveAmmo,
     };
   }
@@ -359,37 +345,6 @@ function emitMarkerHit(
     projectileCount: options.projectileCount,
     firingArc: options.firingArc,
   });
-}
-
-function resolvePlasmaCannonHit(
-  options: IResolveWeaponHitEarlyOptions,
-): IGameState | undefined {
-  const { currentState: board, targetId, weapon } = options;
-  if (
-    !isPlasmaCannon(weapon.id, weapon.name) ||
-    !tracksHeat(board.units[targetId])
-  ) {
-    return undefined;
-  }
-
-  const currentState = applyPlasmaCannonTargetHeat({
-    currentState: options.currentState,
-    events: options.events,
-    gameId: options.gameId,
-    attackerId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    weapon: options.weapon,
-    projectileCount: options.projectileCount,
-    attackRoll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    location: options.location,
-    firingArc: options.firingArc,
-    d6Roller: options.d6Roller,
-    optionalRules: options.optionalRules,
-  });
-
-  return consumeHitAmmo(options, currentState);
 }
 
 function consumeHitAmmo(

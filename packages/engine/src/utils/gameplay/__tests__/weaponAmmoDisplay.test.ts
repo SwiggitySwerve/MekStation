@@ -166,3 +166,21 @@ describe('mergeLiveAmmoIntoWeaponStatuses', () => {
     expect(rows[0].ammoRemaining).toBeUndefined();
   });
 });
+
+it('counts inferno missiles in salvos of the launcher they feed', () => {
+  const live = {
+    ammoState: { infernos: bin('infernos', 'srm-inferno', 94, 100) },
+  } as unknown as Parameters<typeof mergeLiveAmmoIntoWeaponStatuses>[1];
+  const [six, two, streak] = mergeLiveAmmoIntoWeaponStatuses(
+    [
+      weapon('srm-6-1', 'SRM 6'),
+      weapon('srm-2-1', 'SRM 2'),
+      weapon('streak-srm-6-1', 'Streak SRM 6'),
+    ],
+    live,
+  );
+
+  expect([six.ammoRemaining, six.ammoMax]).toEqual([15, 16]);
+  expect([two.ammoRemaining, two.ammoMax]).toEqual([47, 50]);
+  expect(streak.ammoRemaining).toBe(0);
+});

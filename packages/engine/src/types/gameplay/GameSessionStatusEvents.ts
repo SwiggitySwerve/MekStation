@@ -69,6 +69,7 @@ import type {
   IObjectiveProgressPayload,
 } from './GameSessionObjectiveEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
+import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
 // Wave 8 PR-K4: indirect-fire dispatch events. Payloads extracted to
 // IndirectFireInterfaces.ts (PR-types-split G9).
@@ -447,12 +448,23 @@ export interface IVehicleCrewStunnedPayload {
 /**
  * Per `add-vehicle-combat-behavior` §7: VTOL rotor damage triggered a
  * crash check. Carries the altitude at the trigger time and the
- * resulting fall damage (10 × altitude).
+ * resulting fall damage.
+ *
+ * Battles recorded before `result` existed reported 10 × altitude and applied
+ * none of it; their events still change nothing.
  */
 export interface IVTOLCrashCheckPayload {
   readonly unitId: string;
   readonly altitude: number;
   readonly fallDamage: number;
+  /** The unit crashed, came down safely, or only lost height. */
+  readonly result?: 'crashed' | 'landed' | 'dropped';
+  readonly altitudeAfter?: number;
+  /** The driving roll that decided it; a crash without a roll has neither. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /** Facing after a crash turned the unit. */
+  readonly facing?: Facing;
 }
 
 /**
