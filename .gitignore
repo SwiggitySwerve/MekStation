@@ -61,6 +61,7 @@ scripts/**
 !scripts/schema-local-definitions.mjs
 !scripts/format-event-log.ts
 !scripts/expand-source-provenance-variants.mjs
+!scripts/hoist-inline-parse-schemas.mjs
 !scripts/hoist-union-branches.js
 !scripts/refine-conditional-clauses.mjs
 !scripts/route-safe-parse-issues.mjs

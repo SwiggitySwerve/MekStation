@@ -74,6 +74,14 @@ function enumValue<T extends string>(
     );
   return result;
 }
+const identitySchema = z.object({
+  chassis: z.string(),
+  model: z.string().optional(),
+  techBase: z.string(),
+  year: z.number(),
+  rulesLevel: z.string(),
+  mulId: z.union([z.string(), z.number()]).optional(),
+});
 function identity(definition: IUnitContract) {
   const {
     chassis,
@@ -82,16 +90,7 @@ function identity(definition: IUnitContract) {
     year,
     rulesLevel,
     mulId,
-  } = z
-    .object({
-      chassis: z.string(),
-      model: z.string().optional(),
-      techBase: z.string(),
-      year: z.number(),
-      rulesLevel: z.string(),
-      mulId: z.union([z.string(), z.number()]).optional(),
-    })
-    .parse(definition);
+  } = identitySchema.parse(definition);
   return {
     chassis,
     model,
@@ -104,6 +103,19 @@ function identity(definition: IUnitContract) {
 }
 
 /** Project source facts; construction arithmetic stays with the ProtoMech owner. */
+const protoMechSourceSchema = z.object({
+  tonnage: z.number(),
+  isQuad: z.boolean(),
+  isGlider: z.boolean(),
+  hasMainGun: z.boolean(),
+  armor: z.object({
+    type: z.enum(
+      Object.keys(PROTO_ARMOR_CODES) as (keyof typeof PROTO_ARMOR_CODES)[],
+    ),
+    byLocation: z.record(z.string(), z.number()),
+  }),
+  movement: z.object({ cruiseMP: z.number(), jumpMP: z.number() }),
+});
 export function mapProtoMechDefinitionToState(
   definition: IUnitContract,
 ): ProtoMechState {
@@ -120,21 +132,7 @@ export function mapProtoMechDefinitionToState(
       ...mapUnitTechBaseIdentity('protomechs', definition),
     };
   }
-  const source = z
-    .object({
-      tonnage: z.number(),
-      isQuad: z.boolean(),
-      isGlider: z.boolean(),
-      hasMainGun: z.boolean(),
-      armor: z.object({
-        type: z.enum(
-          Object.keys(PROTO_ARMOR_CODES) as (keyof typeof PROTO_ARMOR_CODES)[],
-        ),
-        byLocation: z.record(z.string(), z.number()),
-      }),
-      movement: z.object({ cruiseMP: z.number(), jumpMP: z.number() }),
-    })
-    .parse(definition);
+  const source = protoMechSourceSchema.parse(definition);
   // Ultraheavy is a mass above 9 t, not a chassis (PMChassisView.java:205-207): a
   // heavy biped is a biped, as the quads and gliders above 9 t are theirs.
   const chassisType = source.isQuad
@@ -211,6 +209,26 @@ export function mapProtoMechDefinitionToState(
   };
 }
 
+const battleArmorSourceSchema = z.object({
+  squadSize: z.number().int().positive(),
+  weightClass: z.string(),
+  chassisType: z.string(),
+  motionType: z.string(),
+  armorPerTrooper: z.number().int().nonnegative(),
+  armor: z.object({
+    type: z.string(),
+    sourceTechLevel: z.number().int().gte(-1).optional(),
+  }),
+  movement: z.object({
+    groundMP: z.number().int().nonnegative(),
+    jumpMP: z.number().int().nonnegative(),
+    umuMP: z.number().int().nonnegative(),
+  }),
+  manipulators: z.object({
+    leftArm: z.string().nullable(),
+    rightArm: z.string().nullable(),
+  }),
+});
 /** Existing BA stores retain suit mounts separately from squad/trooper locations. */
 export function mapBattleArmorDefinitionToState(
   definition: IUnitContract,
@@ -257,28 +275,7 @@ export function mapBattleArmorDefinitionToState(
       weightPerTrooper,
     };
   }
-  const source = z
-    .object({
-      squadSize: z.number().int().positive(),
-      weightClass: z.string(),
-      chassisType: z.string(),
-      motionType: z.string(),
-      armorPerTrooper: z.number().int().nonnegative(),
-      armor: z.object({
-        type: z.string(),
-        sourceTechLevel: z.number().int().gte(-1).optional(),
-      }),
-      movement: z.object({
-        groundMP: z.number().int().nonnegative(),
-        jumpMP: z.number().int().nonnegative(),
-        umuMP: z.number().int().nonnegative(),
-      }),
-      manipulators: z.object({
-        leftArm: z.string().nullable(),
-        rightArm: z.string().nullable(),
-      }),
-    })
-    .parse(definition);
+  const source = battleArmorSourceSchema.parse(definition);
   const fields = identity(definition);
   // BattleArmor.java:953-987 (48fcb2f64): Clan chassis ignore missile burden.
   if (definition.techBase === 'MIXED')

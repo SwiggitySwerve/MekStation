@@ -77,6 +77,28 @@ export function infantryLibraryBVInput(
   };
 }
 
+const infantrySourceSchema = z.object({
+  unitType: z.literal('Infantry'),
+  chassis: z.string(),
+  model: z.string().optional(),
+  techBase: z.string(),
+  year: z.number(),
+  rulesLevel: z.string(),
+  platoon: z.object({
+    squadSize: z.number().int().positive(),
+    squadCount: z.number().int().positive(),
+  }),
+  primaryWeapon: z.union([
+    z.string(),
+    z.object({ id: z.string(), name: z.string() }),
+  ]),
+  secondaryWeapon: z
+    .object({ id: z.string(), name: z.string(), count: z.number() })
+    .optional(),
+  motionType: z.string(),
+  motiveType: z.string(),
+  damageDivisor: z.number().positive(),
+});
 /** Pure catalog-to-store projection. The loader supplies existing factory identity/timestamps. */
 export function mapInfantryDefinition(
   definition: IUnitContract,
@@ -133,30 +155,7 @@ export function mapInfantryDefinition(
     return { ...parsed, ...techIdentity };
   }
 
-  const source = z
-    .object({
-      unitType: z.literal('Infantry'),
-      chassis: z.string(),
-      model: z.string().optional(),
-      techBase: z.string(),
-      year: z.number(),
-      rulesLevel: z.string(),
-      platoon: z.object({
-        squadSize: z.number().int().positive(),
-        squadCount: z.number().int().positive(),
-      }),
-      primaryWeapon: z.union([
-        z.string(),
-        z.object({ id: z.string(), name: z.string() }),
-      ]),
-      secondaryWeapon: z
-        .object({ id: z.string(), name: z.string(), count: z.number() })
-        .optional(),
-      motionType: z.string(),
-      motiveType: z.string(),
-      damageDivisor: z.number().positive(),
-    })
-    .parse(definition);
+  const source = infantrySourceSchema.parse(definition);
   const motion = mapSourceMotion(source.motionType);
   if (!motion)
     throw new Error('The infantry editor cannot open this movement type yet.');

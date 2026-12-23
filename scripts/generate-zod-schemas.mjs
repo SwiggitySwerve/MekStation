@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expandSourceProvenanceVariants } from './expand-source-provenance-variants.mjs';
 import { expandUnitTypeRequirements } from './expand-unit-type-requirements.mjs';
+import { hoistInlineParseSchemas } from './hoist-inline-parse-schemas.mjs';
 import {
   hoistUnionBranches,
   ONCE_DECLARATION,
@@ -181,12 +182,24 @@ export const unitSchemaVersionOf = (unit: { readonly schemaVersion?: string }) =
     );
   // Inner parses collect issues without building an Error (see route-safe-parse-issues).
   const routed = routeSafeParseIssues(body);
-  body = routed.count
-    ? routed.source.replace(
-        /(import[^\n]+\n)/,
-        (importLine) => importLine + SAFE_PARSE_ISSUES_IMPORT,
-      )
-    : routed.source;
+  // The schemas those inner parses use are built once (see hoist-inline-parse-schemas).
+  const inline = hoistInlineParseSchemas(routed.source);
+  body = inline.source;
+  if (inline.declarations.startsWith(ONCE_DECLARATION))
+    body = body.replace(
+      /(import[^\n]+\n)/,
+      (importLine) => importLine + inline.declarations,
+    );
+  else if (inline.declarations)
+    body = body.replace(
+      ONCE_DECLARATION,
+      () => ONCE_DECLARATION + inline.declarations,
+    );
+  if (routed.count)
+    body = body.replace(
+      /(import[^\n]+\n)/,
+      (importLine) => importLine + SAFE_PARSE_ISSUES_IMPORT,
+    );
   return HEADER(sourceRel) + '\n' + body;
 }
 
