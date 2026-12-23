@@ -14,6 +14,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { ISoloRecoveryStock } from '@/types/campaign/SoloRecovery';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { partIdFor } from '@/lib/campaign/partIdentity';
 import { countParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -192,12 +193,15 @@ function stockFor(
       });
     }
   }
-  const onHand = countParts(campaign.partsInventory);
+  const onHand = new Map(countParts(campaign.partsInventory));
   const { payForRepairs, payForAmmunition, acquisitionCostMultiplier } =
     campaign.options;
   return [...needed].map(([partId, { kind, quantity }]) => {
-    const available = onHand.get(partId) ?? 0;
+    const stocked = partIdFor(partId);
+    const available = onHand.get(stocked) ?? 0;
     const use = Math.min(available, quantity);
+    // Two ticket names can mean one part; its stock is used once.
+    onHand.set(stocked, available - use);
     const buy = quantity - use;
     const pays = kind === 'ammo' ? payForAmmunition : payForRepairs;
     const cost = pays

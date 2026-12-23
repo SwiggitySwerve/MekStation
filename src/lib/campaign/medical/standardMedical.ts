@@ -166,10 +166,14 @@ export function standardMedicalCheck(
     { name: 'Medicine Skill', value: medicineSkill },
   ];
 
-  // Tougher healing: +1 per injury beyond 2
+  // Tougher healing: +1 per injury beyond 2, unless switched off. Saves from
+  // before the option have no value and keep it.
   // Entry.injuries defaults to [] when unset
   const patientInjuries = patientEntry.injuries ?? [];
-  const tougherHealingModifier = Math.max(0, patientInjuries.length - 2);
+  const tougherHealingModifier =
+    options.tougherHealing === false
+      ? 0
+      : Math.max(0, patientInjuries.length - 2);
   if (tougherHealingModifier > 0) {
     modifiers.push({ name: 'Tougher Healing', value: tougherHealingModifier });
   }

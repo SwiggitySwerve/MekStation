@@ -27,6 +27,8 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { partIdFor } from '../partIdentity';
+
 // =============================================================================
 // Hour Estimates
 // =============================================================================
@@ -323,7 +325,9 @@ export function matchPartsAgainstSalvage(
     (req) => {
       if (req.matched) return req;
       const candidate = salvagePool.availableParts.find(
-        (p) => p.partId === req.partId && p.quantity >= req.quantity,
+        (p) =>
+          partIdFor(p.partId) === partIdFor(req.partId) &&
+          p.quantity >= req.quantity,
       );
       if (!candidate) return req;
       return {

@@ -4,13 +4,15 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import {
-  contractMarketProcessor,
+  addCampaignDays,
+  nextCampaignDay,
+} from '@/lib/campaign/campaignCalendar';
+import {
   contractProcessor,
   dailyCostsProcessor,
-  personnelMarketProcessor,
   repairProgressProcessor,
-  unitMarketProcessor,
 } from '@/lib/campaign/processors';
+import { financialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -49,13 +51,20 @@ export interface IBuildStarmapTravelPreviewOptions {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TRAVEL_PROCESSORS = [
+
+/**
+ * What the preview estimates: repairs, contract payments and the bills. Only
+ * processors that write nothing outside the campaign they return may be
+ * listed. Healing, post-battle, turnover, training and awards write the live
+ * roster and pilot stores, so listing one would change real data whenever a
+ * player looks at a route. The journey itself runs every registered processor
+ * (useCampaignStore.dayActions travelToSystem) and never this list.
+ */
+const ESTIMATE_PROCESSORS = [
   repairProgressProcessor,
   contractProcessor,
   dailyCostsProcessor,
-  unitMarketProcessor,
-  personnelMarketProcessor,
-  contractMarketProcessor,
+  financialProcessor,
 ] as const satisfies readonly IDayProcessor[];
 
 export function buildStarmapTravelPreview(
@@ -116,7 +125,10 @@ export function buildStarmapTravelPreview(
   });
   const elapsedDays =
     jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
-  const arrivalDate = addDays(campaign.currentDate, elapsedDays).toISOString();
+  const arrivalDate = addCampaignDays(
+    campaign.currentDate,
+    elapsedDays,
+  ).toISOString();
   const travelFees = calculateTravelFee(distanceLy, jumpCount, rules);
   const projectionBlockedReasons: string[] = [];
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
@@ -153,8 +165,7 @@ export function buildStarmapTravelPreview(
     };
   }
 
-  const campaignWithTravelFee = applyTravelFeeAndDestination({
-    campaign,
+  const campaignWithTravelFee = departForSystem(campaign, {
     destinationSystem,
     fromSystem: fallbackFrom,
     jumpCount,
@@ -194,41 +205,50 @@ export function buildStarmapTravelPreview(
     progressSummary,
     generatedEvents: projection.events,
     routeAssumptions: rules.routeAssumptions,
-    afterCampaign: projection.campaign,
     generatedAt,
   };
 }
 
-function applyTravelFeeAndDestination(input: {
-  readonly campaign: ICampaign;
-  readonly destinationSystem: IStarSystem;
-  readonly fromSystem: IStarSystem;
-  readonly jumpCount: number;
-  readonly distanceLy: number;
-  readonly travelFees: Money;
-  readonly generatedAt: string;
-}): ICampaign {
-  const txId = `tx-travel-${input.campaign.id}-${input.generatedAt}-${input.destinationSystem.id}`;
+/**
+ * `campaign` as it leaves on the journey `preview` describes: the fee paid
+ * and the destination set, the date unchanged. The caller advances the days.
+ */
+export function departForSystem(
+  campaign: ICampaign,
+  preview: Pick<
+    IStarmapTravelPreview,
+    | 'destinationSystem'
+    | 'distanceLy'
+    | 'fromSystem'
+    | 'generatedAt'
+    | 'jumpCount'
+    | 'travelFees'
+  >,
+): ICampaign {
+  const { destinationSystem, fromSystem, generatedAt, travelFees } = preview;
+  if (!destinationSystem) return campaign;
   return {
-    ...input.campaign,
-    currentSystemId: input.destinationSystem.id,
+    ...campaign,
+    currentSystemId: destinationSystem.id,
     finances: {
+      ...campaign.finances,
       transactions: [
-        ...input.campaign.finances.transactions,
+        ...campaign.finances.transactions,
         {
-          id: txId,
+          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
           type: TransactionType.Overhead,
-          amount: input.travelFees,
-          date: input.campaign.currentDate,
-          description: `Travel fee from ${input.fromSystem.name} to ${input.destinationSystem.name} (${input.jumpCount} jumps, ${formatLy(input.distanceLy)} LY)`,
+          amount: travelFees,
+          date: campaign.currentDate,
+          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
         },
       ],
-      balance: input.campaign.finances.balance.subtract(input.travelFees),
+      balance: campaign.finances.balance.subtract(travelFees),
     },
-    updatedAt: input.generatedAt,
+    updatedAt: generatedAt,
   };
 }
 
+/** Estimate `days` of travel; the projected campaign is never stored. */
 function projectTravelDays(
   campaign: ICampaign,
   days: number,
@@ -236,7 +256,7 @@ function projectTravelDays(
 ): { readonly campaign: ICampaign; readonly events: readonly IDayEvent[] } {
   let current = campaign;
   const events: IDayEvent[] = [];
-  const processors = [...TRAVEL_PROCESSORS].sort((a, b) => a.phase - b.phase);
+  const processors = [...ESTIMATE_PROCESSORS].sort((a, b) => a.phase - b.phase);
 
   for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
     const processedDate = current.currentDate;
@@ -248,7 +268,7 @@ function projectTravelDays(
     }
     current = {
       ...working,
-      currentDate: addDays(processedDate, 1),
+      currentDate: nextCampaignDay(processedDate),
       updatedAt: generatedAt,
     };
   }
@@ -301,19 +321,20 @@ function buildProgressSummary(
     ).length,
     medicalProjection: 'external-roster',
     medicalSummary:
-      'Pilot recovery is handled in the Medical Bay; this preview shows travel time and upkeep only.',
+      'Pilots recover during the journey; this estimate does not show it.',
   };
 }
 
+/** Flat daily costs, and the bills financialProcessor posts one by one. */
 function sumDailyCosts(events: readonly IDayEvent[]): Money {
-  return events
-    .filter((event) => event.type === 'daily_costs')
-    .reduce((total, event) => {
-      const amount = moneyFromUnknown(
-        (event.data as { readonly total?: unknown } | undefined)?.total,
-      );
-      return total.add(amount);
-    }, Money.ZERO);
+  return events.reduce((total, event) => {
+    if (event.type === 'daily_costs') {
+      return total.add(moneyFromUnknown(event.data?.total));
+    }
+    return event.type === 'transaction'
+      ? total.add(moneyFromUnknown(event.data?.amount))
+      : total;
+  }, Money.ZERO);
 }
 
 function moneyFromUnknown(value: unknown): Money {
@@ -363,10 +384,6 @@ function blockedPreview(input: {
     routeAssumptions: input.rules.routeAssumptions,
     generatedAt: input.generatedAt,
   };
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getTime() + days * DAY_MS);
 }
 
 function formatLy(value: number): string {

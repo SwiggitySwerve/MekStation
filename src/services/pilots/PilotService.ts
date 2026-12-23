@@ -299,19 +299,12 @@ export class PilotService implements IPilotService {
   purchaseSPA = (
     pilotId: string,
     spaId: string,
-    options?: {
-      designation?: IPilotAbilityDesignation;
-      isCreationFlow?: boolean;
-    },
+    options?: { designation?: IPilotAbilityDesignation },
   ): IPilotOperationResult => {
     return purchasePilotSPA(this.repo, pilotId, spaId, options);
   };
-  removeSPA = (
-    pilotId: string,
-    spaId: string,
-    options?: { isCreationFlow?: boolean },
-  ): IPilotOperationResult => {
-    return removePilotSPA(this.repo, pilotId, spaId, options);
+  removeSPA = (pilotId: string, spaId: string): IPilotOperationResult => {
+    return removePilotSPA(this.repo, pilotId, spaId);
   };
   getPilotDesignation = (
     pilot: IPilot,

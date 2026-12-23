@@ -97,11 +97,9 @@ export function ActiveContractCard({
   }
   const { contract } = summary;
   const completionPct =
-    contract.objectivesTotal === 0
+    contract.battlesTotal === 0
       ? 0
-      : Math.floor(
-          (contract.objectivesCompleted / contract.objectivesTotal) * 100,
-        );
+      : Math.floor((contract.battlesFought / contract.battlesTotal) * 100);
   return (
     <DashboardCard
       title="Active Contract"
@@ -129,7 +127,7 @@ export function ActiveContractCard({
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">
         <span data-testid="active-contract-objectives-progress">
-          {contract.objectivesCompleted} / {contract.objectivesTotal} objectives
+          {contract.battlesFought} / {contract.battlesTotal} battles fought
         </span>
         <div className="bg-surface-base mt-1 h-1.5 w-full rounded">
           <div

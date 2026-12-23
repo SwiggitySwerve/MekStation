@@ -64,6 +64,18 @@ function makeOrder(overrides: Partial<IRefitOrder> = {}): IRefitOrder {
     id: 'refit-1',
     unitId: 'unit-1',
     targetConfiguration: TARGET_CONFIG,
+    targetDesign: {
+      unitRef: 'custom-refit',
+      sourceVersion: 1,
+      chassis: 'Test',
+      variant: 'Refit',
+      limits: {
+        unitId: 'unit-1',
+        maxArmorPerLocation: {},
+        maxStructurePerLocation: {},
+        maxAmmoPerBin: {},
+      },
+    },
     refitClass: RefitClass.VariantUpgrade,
     estimatedCost: 100_000,
     estimatedHours: 16,

@@ -3,12 +3,13 @@
  *
  * Provides tax and overhead calculation functions:
  * - calculateTaxes: Calculate taxes on profits (0 if negative/zero profit or useTaxes=false)
- * - calculateProfits: Calculate profits = currentBalance - startingCapital
+ * - calculateProfits: Calculate profits = currentBalance - startingCapital - principal owed
  * - calculateMonthlyOverhead: Calculate overhead = 5% of total salary
  * - calculateFoodAndHousing: Calculate food/housing costs per roster entry (2 tiers: officer, enlisted)
  *
  * Tax formula:
- *   taxes = profits × (taxRate / 100) if profits > 0 and useTaxes=true, else 0
+ *   taxes = (profits + taxes paid) × (taxRate / 100) - taxes paid,
+ *   never below 0, and 0 when useTaxes=false
  *
  * Overhead formula:
  *   overhead = totalSalary × (overheadPercent / 100)
@@ -28,11 +29,13 @@
  */
 
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { calculateTotalMonthlySalary } from './salaryService';
@@ -78,31 +81,18 @@ function isOfficer(entry: ICampaignRosterEntry): boolean {
   return OFFICER_ROLES.has(entry.primaryRole);
 }
 
-/**
- * Checks if a roster entry is alive (eligible for food/housing costs).
- * Only excludes KIA — CampaignPilotStatus has 5 values, with no
- * dedicated retired/deserted variants. All other statuses (Active,
- * Wounded, Critical, MIA) incur food/housing costs.
- *
- * @param entry - The roster entry to check
- * @returns True if entry is alive
- */
-function isAlive(entry: ICampaignRosterEntry): boolean {
-  return entry.status !== CampaignPilotStatus.KIA;
-}
-
 // =============================================================================
 // Tax Calculation
 // =============================================================================
 
 /**
- * Calculates the monthly tax on campaign profits.
+ * Calculates the tax still due on the campaign's profits.
  *
- * Returns Money.ZERO if:
- * - campaign.options.useTaxes is false
- * - profits are negative or zero
+ * The rate applies to all profit made since the start, before tax. Taxes
+ * already in the ledger count as paid, so each profit is taxed once, a loss
+ * offsets later profit, and an earlier overpayment lowers later tax.
  *
- * Otherwise returns: profits × (taxRate / 100)
+ * Returns Money.ZERO when taxes are disabled or nothing is due.
  *
  * @param campaign - The campaign to calculate taxes for
  * @returns Tax amount as Money
@@ -123,22 +113,35 @@ export function calculateTaxes(campaign: ICampaign): Money {
     return Money.ZERO;
   }
 
-  // Calculate profits
-  const profits = calculateProfits(campaign);
+  const paid = campaign.finances.transactions
+    .filter((tx) => tx.type === TransactionType.Tax)
+    .reduce((sum, tx) => sum.add(tx.amount), Money.ZERO);
+  const due = calculateProfits(campaign)
+    .add(paid)
+    .multiply(campaign.options.taxRate / 100)
+    .subtract(paid);
 
-  // Return zero if profits are not positive
-  if (!profits.isPositive()) {
-    return Money.ZERO;
-  }
+  return due.isPositive() ? due : Money.ZERO;
+}
 
-  // Apply tax rate
-  return profits.multiply(campaign.options.taxRate / 100);
+/** Principal still owed on both kinds of loan, without future interest. */
+function principalOwed(campaign: ICampaignWithCommand): Money {
+  const ledgerLoans = campaign.finances.loans ?? [];
+  // A command loan's balance holds principal and interest in a fixed ratio.
+  const commandLoans = campaign.loans ?? [];
+  return [
+    ...ledgerLoans.map((loan) => loan.remainingPrincipal),
+    ...commandLoans.map(
+      (loan) => new Money(loan.remainingBalance / (1 + loan.interestRate)),
+    ),
+  ].reduce((sum, owed) => sum.add(owed), Money.ZERO);
 }
 
 /**
- * Calculates the monthly profit for a campaign.
+ * Calculates the profit a campaign has made since it started.
  *
- * Formula: currentBalance - startingCapital
+ * Formula: currentBalance - startingCapital - principal still owed on loans.
+ * Borrowed money is not profit and repaying it is not a loss; interest is.
  *
  * @param campaign - The campaign to calculate profits for
  * @returns Profit amount as Money (can be negative)
@@ -152,7 +155,9 @@ export function calculateTaxes(campaign: ICampaign): Money {
  */
 export function calculateProfits(campaign: ICampaign): Money {
   const startingCapital = new Money(campaign.options.startingFunds);
-  return campaign.finances.balance.subtract(startingCapital);
+  return campaign.finances.balance
+    .subtract(startingCapital)
+    .subtract(principalOwed(campaign));
 }
 
 /**
@@ -193,8 +198,7 @@ export function calculateMonthlyOverhead(
  * - Officer (ADMIN_COMMAND role): 1,260 C-bills/month
  * - Enlisted (all other roles): 552 C-bills/month
  *
- * Only counts alive entries (skips KIA). All other CampaignPilotStatus values
- * (Active, Wounded, Critical, MIA) incur food/housing costs.
+ * Charged for everyone who draws a salary: not the dead or departed.
  *
  * NPC domain matrix (finance = PROCESS): NPC entries (pilot === null) still
  * incur food/housing costs at the enlisted tier unless they hold ADMIN_COMMAND.
@@ -212,8 +216,7 @@ export function calculateFoodAndHousing(
   let total = 0;
 
   for (const entry of rosterEntries) {
-    // Skip KIA entries
-    if (!isAlive(entry)) {
+    if (!isRosterPilotSalaryEligible(entry)) {
       continue;
     }
 

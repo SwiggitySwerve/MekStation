@@ -49,16 +49,9 @@ export interface IPilotService {
   purchaseSPA(
     pilotId: string,
     spaId: string,
-    options?: {
-      designation?: IPilotAbilityDesignation;
-      isCreationFlow?: boolean;
-    },
+    options?: { designation?: IPilotAbilityDesignation },
   ): IPilotOperationResult;
-  removeSPA(
-    pilotId: string,
-    spaId: string,
-    options?: { isCreationFlow?: boolean },
-  ): IPilotOperationResult;
+  removeSPA(pilotId: string, spaId: string): IPilotOperationResult;
   getPilotDesignation(
     pilot: IPilot,
     spaId: string,

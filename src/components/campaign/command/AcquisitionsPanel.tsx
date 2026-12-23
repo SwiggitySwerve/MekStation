@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import type { IPartNeed } from '@/lib/campaign/repair/partsNeeded';
 import type {
   IAcquisitionRequest,
   IShoppingList,
@@ -16,11 +17,15 @@ interface AcquisitionFormValues {
   readonly quantity: number;
   readonly availability: AvailabilityRating;
   readonly isConsumable: boolean;
+  /** Set when ordering for a repair ticket, which already names the part. */
+  readonly partId?: string;
 }
 
 interface AcquisitionsPanelProps {
   readonly shoppingList: IShoppingList;
   readonly partsInventory: readonly IPartsInventoryItem[];
+  /** Parts open repair tickets wait for that nobody has ordered. */
+  readonly repairNeeds?: readonly IPartNeed[];
   readonly currentDate: Date;
   readonly onAddRequest: (values: AcquisitionFormValues) => void;
   readonly onRemoveRequest: (requestId: string) => void;
@@ -135,6 +140,7 @@ export function AcquisitionsPanel({
   onAdvanceDay,
   onRemoveRequest,
   partsInventory,
+  repairNeeds = [],
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
   const [partName, setPartName] = useState('Medium Laser');
@@ -257,6 +263,38 @@ export function AcquisitionsPanel({
           </p>
         ) : null}
       </Card>
+
+      {repairNeeds.length > 0 ? (
+        <section className="space-y-3" data-testid="acquisition-repair-needs">
+          <h2 className="text-text-theme-primary text-lg font-semibold">
+            Parts Needed for Repairs
+          </h2>
+          {repairNeeds.map((need) => (
+            <Card
+              key={need.partId}
+              className="p-3"
+              data-testid={`acquisition-need-${need.partId}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-text-theme-primary min-w-0 truncate text-sm font-semibold">
+                  {need.partName}{' '}
+                  <span className="font-mono">x{need.quantity}</span>
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Order ${need.partName}`}
+                  onClick={() => onAddRequest({ ...need, availability })}
+                  data-testid={`acquisition-order-${need.partId}`}
+                >
+                  Order
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </section>
+      ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-text-theme-secondary text-sm">

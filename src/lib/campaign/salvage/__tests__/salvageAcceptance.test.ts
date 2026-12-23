@@ -7,6 +7,7 @@ import { DamageLevel } from '@/types/campaign/Salvage';
 import {
   isSalvageUnitEnrolled,
   salvageAcceptanceStatus,
+  salvageLotId,
 } from '../salvageAcceptance';
 
 function enrolledCampaign() {
@@ -47,10 +48,17 @@ const candidate: ISalvageCandidate = {
   status: 'awarded',
 };
 
+const bayEntry = (item: ISalvageCandidate) => ({
+  itemId: item.partId ?? item.unitId,
+  candidate: item,
+});
+
 it('does not treat an award or recovered damage alone as enrollment', () => {
   const campaign = createCampaign('Salvage', 'mercenary');
   expect(isSalvageUnitEnrolled(campaign, candidate)).toBe(false);
-  expect(salvageAcceptanceStatus(campaign, candidate)).toBe('pending');
+  expect(salvageAcceptanceStatus(campaign, bayEntry(candidate))).toBe(
+    'pending',
+  );
 });
 
 it.each(['awarded', 'declined', 'pending'] as const)(
@@ -59,9 +67,7 @@ it.each(['awarded', 'declined', 'pending'] as const)(
     const enrolled = enrolledCampaign();
     const item = { ...candidate, status };
     expect(isSalvageUnitEnrolled(enrolled, item)).toBe(true);
-    expect(salvageAcceptanceStatus(enrolled, { ...candidate, status })).toBe(
-      'accepted',
-    );
+    expect(salvageAcceptanceStatus(enrolled, bayEntry(item))).toBe('accepted');
   },
 );
 
@@ -82,20 +88,41 @@ it('recognizes only the owning campaign roster at the decision boundary', () => 
 
 it('keeps a declined unenrolled unit available for later acceptance', () => {
   expect(
-    salvageAcceptanceStatus(createCampaign('Salvage', 'mercenary'), {
-      ...candidate,
-      status: 'declined',
-    }),
+    salvageAcceptanceStatus(
+      createCampaign('Salvage', 'mercenary'),
+      bayEntry({ ...candidate, status: 'declined' }),
+    ),
   ).toBe('declined');
 });
 
-it('preserves the existing parts status mapping even if their donor is enrolled', () => {
+it('keeps an awarded part pending until it is taken, even if its donor is enrolled', () => {
   const campaign = createCampaign('Salvage', 'mercenary');
   const enrolled = enrolledCampaign();
   const part = { ...candidate, source: 'part' as const, partId: 'ac20' };
+  const statusOf = (status: ISalvageCandidate['status'], owner = campaign) =>
+    salvageAcceptanceStatus(owner, bayEntry({ ...part, status }));
   expect(isSalvageUnitEnrolled(enrolled, part)).toBe(false);
-  expect(salvageAcceptanceStatus(campaign, part)).toBe('accepted');
-  expect(
-    salvageAcceptanceStatus(enrolled, { ...part, status: 'declined' }),
-  ).toBe('declined');
+  expect(statusOf('awarded')).toBe('pending');
+  expect(statusOf('awarded', enrolled)).toBe('pending');
+  expect(statusOf('accepted')).toBe('accepted');
+  expect(statusOf('declined', enrolled)).toBe('declined');
+});
+
+it('keeps a part an older save already stored as accepted', () => {
+  const part = { ...candidate, source: 'part' as const, partId: 'ac20' };
+  const campaign = {
+    ...createCampaign('Salvage', 'mercenary'),
+    partsInventory: [
+      {
+        inventoryId: salvageLotId(bayEntry(part)),
+        partId: 'ac20',
+        partName: 'AC/20',
+        quantity: 1,
+        source: 'salvage' as const,
+        acquiredAt: '3025-01-01T00:00:00.000Z',
+      },
+    ],
+  };
+  expect(salvageLotId(bayEntry(part))).toBe('salvage-battle-1-ac20');
+  expect(salvageAcceptanceStatus(campaign, bayEntry(part))).toBe('accepted');
 });

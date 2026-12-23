@@ -18,10 +18,10 @@ import {
 import {
   buildCampaignEditorUnitState,
   campaignEditorSessionKey,
+  extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import {
   loadCampaignRefitDesign,
-  resolveAssignedRefitBaseline,
   type CampaignRefitDesignLoad,
 } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
 import { resolveUnitConfiguration } from '@/lib/campaign/refit/unitConfiguration';
@@ -207,17 +207,11 @@ export function useCampaignCustomizerRouting({
         assignedState: null,
       };
     }
-    const baseline = resolveAssignedRefitBaseline(
-      load.state,
-      campaign.unitConfigurations?.[campaignRoute.unitId],
-    );
-    return baseline.kind === 'ready'
-      ? {
-          kind: 'ready',
-          currentConfiguration: baseline.currentConfiguration,
-          assignedState: load.state,
-        }
-      : baseline;
+    return {
+      kind: 'ready',
+      currentConfiguration: extractMechBuildConfigFromUnitState(load.state),
+      assignedState: load.state,
+    };
   }, [campaign, campaignRoute, designKey, designLoad]);
   const refusalMessage =
     editorSource?.kind === 'refused' ? editorSource.message : null;
