@@ -46,16 +46,16 @@ it.
 ## Commands
 
 ```powershell
-npm.cmd run qc:flow -- --list
-npm.cmd run qc:flow -- campaign-create-to-launch
-npm.cmd run qc:flow -- campaign-create-to-launch --until contract-accepted
-npm.cmd run qc:flow -- campaign-create-to-launch --viewport mobile
-npm.cmd run qc:flow -- campaign-create-to-launch --hold
-npm.cmd run qc:flow:validate
-npm.cmd run qc:flow:validate -- --json
-npm.cmd run qc:ux-audit
-npm.cmd run qc:ux-audit:deep
-npm.cmd run qc:ux-audit:prod
+npm run qc:flow -- --list
+npm run qc:flow -- campaign-create-to-launch
+npm run qc:flow -- campaign-create-to-launch --until contract-accepted
+npm run qc:flow -- campaign-create-to-launch --viewport mobile
+npm run qc:flow -- campaign-create-to-launch --hold
+npm run qc:flow:validate
+npm run qc:flow:validate -- --json
+npm run qc:ux-audit
+npm run qc:ux-audit:deep
+npm run qc:ux-audit:prod
 ```
 
 ## Registered Flows
@@ -107,7 +107,7 @@ Two things follow from that:
    ```powershell
    $env:NEXT_PUBLIC_E2E_MODE = 'true'
    $env:PLAYWRIGHT_E2E_RUN_ID = 'mekstation-flow-hold'
-   npm.cmd run dev
+   npm run dev
    ```
 
    This must be the plain `node server.js` dev script (`npm run dev`), not

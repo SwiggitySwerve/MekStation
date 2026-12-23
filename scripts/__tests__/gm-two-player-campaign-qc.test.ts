@@ -1042,11 +1042,12 @@ core.runPlan(plan, process.cwd()).then(
   (code) => console.log('RUN_PLAN_EXIT ' + code + ' RUNNER_PID ' + process.pid),
   (error) => console.log('RUN_PLAN_ERROR ' + JSON.stringify({ name: error.name, code: error.code, cause: error.cause && error.cause.code }) + ' RUNNER_PID ' + process.pid),
 );`;
-  const runHarness = (env: NodeJS.ProcessEnv) =>
+  const runHarness = (env: Partial<NodeJS.ProcessEnv>) =>
     spawnSync(process.execPath, ['-e', harness, String(port)], {
       cwd: repoRoot,
       encoding: 'utf8',
-      env,
+      // The child gets exactly this environment, NODE_ENV or not.
+      env: env as NodeJS.ProcessEnv,
       timeout: 60_000,
     });
   const announcements = (stdout: string) =>

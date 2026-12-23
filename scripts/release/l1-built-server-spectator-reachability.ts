@@ -93,6 +93,10 @@ export function openWitnessDb(
   return openStoppedDb(dbPath, stoppedPid);
 }
 
+/** The intent id the server stamped on the payload; no payload type declares it. */
+const intentStamp = ({ payload }: IGameEvent): unknown =>
+  'intentId' in payload ? payload.intentId : undefined;
+
 export function witness(db: OfflineDb, op: 'ready' | 'declared', req: Request) {
   const { command } = req;
   const meta = readMatchMeta(db, req.matchId);
@@ -206,7 +210,7 @@ export function witness(db: OfflineDb, op: 'ready' | 'declared', req: Request) {
     return facts;
   }
   const declarations = history.filter(
-    (e) => e.type === command.type && e.payload.intentId === command.intentId,
+    (e) => e.type === command.type && intentStamp(e) === command.intentId,
   );
   need(
     declarations.length === 1,

@@ -243,4 +243,5 @@ export function legacyEncounterLaunchError(
     ).some((id) => hasSoloBinding(db, id))
   )
     return refusal;
+  return undefined;
 }

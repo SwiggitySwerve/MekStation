@@ -118,7 +118,10 @@ function buildSpecSource(
 // Runs the real validator as a subprocess (not an in-process import) so
 // these tests exercise the exact CLI entry point CI/pre-commit invoke,
 // including its process.exit() codes and stdout/stderr formatting.
-function runValidator(env: NodeJS.ProcessEnv = {}, args: string[] = []) {
+function runValidator(
+  env: Partial<NodeJS.ProcessEnv> = {},
+  args: string[] = [],
+) {
   return spawnSync(NODE, [validatorPath, ...args], {
     cwd: repoRoot,
     encoding: 'utf-8',

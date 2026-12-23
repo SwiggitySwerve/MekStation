@@ -41,6 +41,7 @@ function exteriorKind(name: string) {
     case 'jump':
       return style.family;
   }
+  return undefined;
 }
 
 function exteriorName(cell: ICriticalSlotEntry): string | undefined {
@@ -60,6 +61,7 @@ function exteriorName(cell: ICriticalSlotEntry): string | undefined {
   const kind = exteriorKind(token.lookupToken);
   if (kind && (kind === 'jump') === (cell.componentType === 'jump_jet'))
     return token.lookupToken;
+  return undefined;
 }
 
 /** Fail closed on an incomplete or ambiguous binding. A single weapon may
