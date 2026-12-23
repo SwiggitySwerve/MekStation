@@ -13,7 +13,7 @@ import { VehicleStatusBar } from '../VehicleStatusBar';
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () =>
     jest
-      .requireActual('@/__tests__/helpers/equipmentRegistryHook.test-helpers')
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
       .equipmentRegistryHookResult('ready'),
 }));
 // A four-digit BV, so the readout's thousands separator is visible.

@@ -431,7 +431,7 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     // browser that created it. No scenario pack seeds either, so the delegated
     // solo journeys prove the desk. A literal goto deterministically reaches
     // the refusal every other browser sees: a cookieless desk read returns
-    // 403 OWNER_REQUIRED (src/__tests__/api/campaigns/soloOperations.test.ts).
+    // 403 OWNER_REQUIRED (packages/server/src/__tests__/api/campaigns/soloOperations.test.ts).
     id: 'gameplay-campaign-operations-owner-refusal',
     class: 'standalone',
     label: 'solo campaign operations owner refusal',

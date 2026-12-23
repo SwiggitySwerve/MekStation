@@ -38,11 +38,12 @@ export interface IUnownedAppendAllowance {
 export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
   Record<string, IUnownedAppendAllowance>
 > = {
-  'src/__tests__/unit/utils/gameplay/integrateDamagePipeline.smoke.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
+    },
   'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.test.tsx': {
     category: 'fixture-fold-diverges',
     reason:
@@ -319,29 +320,31 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'src/__tests__/unit/utils/gameplay/implementPhysicalAttackPhase.smoke.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/implementPhysicalAttackPhase.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/physicalAttackChargeDFA.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/__tests__/unit/utils/gameplay/wireHeatGenerationAndEffects.smoke.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/physicalAttackChargeDFA.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/wirePilotingSkillRolls.phaseLoop.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/wireHeatGenerationAndEffects.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/wirePilotingSkillRolls.smoke.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.phaseLoop.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.smoke.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
   'packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts':
     {
       category: 'fixture-fold-equal',

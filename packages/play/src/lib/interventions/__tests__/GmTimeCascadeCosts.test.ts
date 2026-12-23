@@ -11,8 +11,6 @@ import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
@@ -23,6 +21,10 @@ import { FormationLevel } from '@/types/campaign/enums/FormationLevel';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { buildGmTimeCascadeProjectedEffect } from '../GmTimeCascadePreview';
 
 /** Processors whose charges a jump must repeat; the rest are left out of it. */

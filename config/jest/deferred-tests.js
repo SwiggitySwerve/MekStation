@@ -56,7 +56,7 @@ const GROUPS = {
     ],
   },
   'record-sheets': {
-    tests: [/^src\/__tests__\/service\/printing\//],
+    tests: [/^src\/services\/printing\/__tests__\//],
     keepWhen: [
       /^src\/services\/(printing|assets)\//,
       /^src\/utils\/construction\//,

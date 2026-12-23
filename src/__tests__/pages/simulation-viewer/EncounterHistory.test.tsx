@@ -81,6 +81,7 @@ describe('EncounterHistory', () => {
       const playerForce = screen.getByTestId('player-force');
       expect(playerForce).toHaveTextContent('Atlas AS7-D');
       expect(playerForce).toHaveTextContent('Timber Wolf');
+      expect(playerForce).toHaveTextContent('Natasha Kerensky');
     });
 
     it('renders enemy force with units', () => {

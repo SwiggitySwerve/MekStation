@@ -5,20 +5,14 @@
  * unset, all of them run. `npm run test:engine` and the three commands beside
  * it set it, and so do the test jobs in pr-checks.yml.
  *
- * A test belongs to the package its folder is in. The tests of the API routes
- * stay in src/, but the routes count as server
- * (scripts/qc/boundaries/packages.json), so their tests do too. Everything
+ * A test belongs to the package its folder is in. The API routes stay in src/
+ * for Next but count as server (scripts/qc/boundaries/packages.json). Everything
  * else, scripts included, is web: each file is in one package.
  */
 const TEST_FOLDERS = {
   engine: ['packages/engine/src'],
   play: ['packages/play/src'],
-  server: [
-    'packages/server/src',
-    'src/pages/api',
-    'src/__tests__/api',
-    'src/__tests__/unit/api',
-  ],
+  server: ['packages/server/src', 'src/pages/api'],
 };
 
 const TEST_PACKAGES = [...Object.keys(TEST_FOLDERS), 'web'];

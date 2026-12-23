@@ -6,7 +6,7 @@
     "web": ["engine", "play"]
   },
   "finished": ["engine", "play", "server"],
-  "testsChecked": ["engine"],
+  "testsChecked": ["engine", "play", "server"],
   "paths": {
     "packages/engine/src": "engine",
     "packages/play/src": "play",
@@ -33,5 +33,5 @@
     "src/pages/shared.tsx": "web",
     "src/pages/units": "web"
   },
-  "changes": ["testsChecked: (nothing) -> engine"]
+  "changes": ["testsChecked: engine -> engine, play, server"]
 }

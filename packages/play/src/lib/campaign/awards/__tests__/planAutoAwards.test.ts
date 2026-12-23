@@ -2,9 +2,7 @@
  * planAutoAwards: the store-free auto-award plan a server settlement uses.
  *
  * It returns each changed vault pilot's complete updated `awards`, from the
- * roster and vault it is given, without reading or writing any store. The
- * store modules are mocked to throw on import, so the plan (and everything
- * it imports) must stay store-free to load here.
+ * roster and vault it is given, without reading or writing any store.
  *
  * `first-blood` is made stackable through the catalog module the evaluator
  * reads; no catalog award is stackable today.
@@ -25,12 +23,6 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import { IAutoAwardInput, planAutoAwards } from '../planAutoAwards';
 
-jest.mock('@/stores/usePilotStore', () => {
-  throw new Error('planAutoAwards must not import usePilotStore');
-});
-jest.mock('@/stores/campaign/useCampaignRosterStore', () => {
-  throw new Error('planAutoAwards must not import useCampaignRosterStore');
-});
 jest.mock('@/types/award/AwardCatalog', () => {
   const actual = jest.requireActual<
     typeof import('@/types/award/AwardCatalog')

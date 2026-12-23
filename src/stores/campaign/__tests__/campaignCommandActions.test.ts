@@ -13,15 +13,15 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ILoan } from '@/types/campaign/Loan';
 
 import {
-  SAMPLE_CANDIDATES,
-  SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
-import {
   selectActiveLoans,
   selectBalance,
   selectVisibleContractOffers,
 } from '@/lib/campaign/campaignCommandSelectors';
 import { createLoan } from '@/lib/finances/loanService';
+import {
+  SAMPLE_CANDIDATES,
+  SAMPLE_OFFERS,
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import {
   createHostCoopSession,

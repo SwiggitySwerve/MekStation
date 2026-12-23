@@ -13,9 +13,6 @@
 import type { IAward } from '@/types/award/AwardInterfaces';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -24,6 +21,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { createAutoAwardsProcessor } from '../autoAwardsProcessor';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);

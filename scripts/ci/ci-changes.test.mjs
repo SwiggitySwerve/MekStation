@@ -235,7 +235,7 @@ test('a change runs the tests of its package and of those that may import it', (
     ['src/components/Nav.tsx', ['web']],
     // A test file is read by its own package only.
     ['packages/engine/src/engine/__tests__/x.test.ts', ['engine']],
-    ['src/__tests__/api/vault/x.test.ts', ['server']],
+    ['packages/server/src/__tests__/api/vault/x.test.ts', ['server']],
     ['scripts/__tests__/x.test.ts', ['web']],
     // Outside the packages: what no lower package reads is web, the rest all.
     ['docs/README.md', ['web']],
@@ -562,7 +562,7 @@ test('a gallery-only change leaves the model pack unfetched, and a gallery modul
 
 test('a snapshot-only change runs the suite that owns the snapshot', () => {
   const snap =
-    'src/__tests__/service/printing/__snapshots__/catalogRecordSheets.battlemechs.1.test.ts.snap';
+    'src/services/printing/__tests__/__snapshots__/catalogRecordSheets.battlemechs.1.test.ts.snap';
   assert.ok(fs.existsSync(path.join(root, snap)));
   assert.equal(decide(root, [snap]).gates.corpus, true);
 });

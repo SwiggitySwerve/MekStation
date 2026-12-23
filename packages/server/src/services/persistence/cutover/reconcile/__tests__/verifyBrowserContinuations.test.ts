@@ -1,4 +1,4 @@
-import '@/lib/p2p/localBattleHost';
+import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import Database from 'better-sqlite3';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { mkdtempSync, rmSync } from 'node:fs';

@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 
-import { createISComponentTechBases } from '@/__tests__/helpers/storeTestHelpers';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
+import { createISComponentTechBases } from '@/stores/__tests__/storeTestHelpers';
 import { ALL_NATIVE_ONLY } from '@/types/construction/__tests__/ArmorType.nativeOnly.test-helpers';
 import { TechBase } from '@/types/enums/TechBase';
 import {

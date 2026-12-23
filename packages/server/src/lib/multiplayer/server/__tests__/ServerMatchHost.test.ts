@@ -7,8 +7,9 @@
  * boot rather than a stub.
  */
 
+import type { IReconnectRequestEnvelope } from '@/lib/p2p/gameSessionEnvelope';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { createReconnectRequestEnvelope } from '@/lib/p2p/gameSessionChannel';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -167,11 +168,12 @@ describe('ServerMatchHost', () => {
     const channel = makeReconnectChannel();
 
     await host.handleReconnectRequest(
-      createReconnectRequestEnvelope({
+      {
+        kind: 'reconnect-request',
         matchId: host.matchId,
         lastLocalSeq: 0,
         authorPeerId: 'guest-peer',
-      }),
+      } satisfies IReconnectRequestEnvelope,
       channel,
       {
         getMatchMetadata: jest
@@ -198,11 +200,12 @@ describe('ServerMatchHost', () => {
     const channel = makeReconnectChannel();
 
     await host.handleReconnectRequest(
-      createReconnectRequestEnvelope({
+      {
+        kind: 'reconnect-request',
         matchId: host.matchId,
         lastLocalSeq: 0,
         authorPeerId: 'foreign-peer',
-      }),
+      } satisfies IReconnectRequestEnvelope,
       channel,
       {
         getMatchMetadata: jest

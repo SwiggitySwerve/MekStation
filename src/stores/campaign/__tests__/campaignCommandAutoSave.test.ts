@@ -9,7 +9,7 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { SAMPLE_OFFERS } from '@/components/campaign/command/__fixtures__/commandFixtures';
+import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
 
 import { acceptContractOffer, takeLoan } from '../campaignCommandActions';
 import {

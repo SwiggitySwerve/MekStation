@@ -15,13 +15,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
-  deserializeCampaign,
+  deserializeCampaignBody,
   serializeCampaign,
-} from '@/stores/campaign/useCampaignStore.persistence';
-import { usePilotStore } from '@/stores/usePilotStore';
+} from '@/lib/campaign/persistence/serializeCampaign';
 import {
   createCampaign,
   createDefaultCampaignOptions,
@@ -31,6 +28,11 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { createHealingProcessor } from '../healingProcessor';
 
 const healingProcessor = createHealingProcessor(campaignDayStores);
@@ -163,7 +165,7 @@ describe('seeded campaign RNG (D-10)', () => {
     expect(typeof seed).toBe('number');
 
     const serialized = serializeCampaign(campaign);
-    const reloaded = deserializeCampaign(serialized, new Map(), new Map());
+    const reloaded = deserializeCampaignBody(serialized);
     expect((reloaded as ISeededCampaign).rngSeed).toBe(seed);
   });
 

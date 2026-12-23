@@ -32,9 +32,6 @@ if (typeof global.fetch === 'undefined') {
   };
 }
 
-// Import BattleTech custom matchers (auto-registers)
-import './src/__tests__/helpers/assertions';
-
 // Set test timeout for database operations
 jest.setTimeout(30000);
 
@@ -46,7 +43,7 @@ installUnownedAppendGuard();
 
 // The first empty database of a test file runs every migration; the file's other
 // empty databases start as copies of it (migratedDatabases.ts).
-import { installMigratedDatabases } from './src/__tests__/helpers/migratedDatabases';
+import { installMigratedDatabases } from './packages/server/src/services/persistence/__tests__/migratedDatabases';
 installMigratedDatabases();
 
 // Deep-freeze every folded game state (gameState/foldRevision.ts): appendEvent

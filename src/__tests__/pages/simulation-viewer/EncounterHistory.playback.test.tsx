@@ -290,6 +290,12 @@ describe('EncounterHistory', () => {
         'false',
       );
       expect(screen.queryByTestId('battle-card-b1')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('mission-group-header-m1'));
+      expect(screen.getByTestId('mission-group-header-m1')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(screen.getByTestId('battle-card-b1')).toBeInTheDocument();
     });
 
     it('selecting a battle calls onSelectBattle callback', () => {

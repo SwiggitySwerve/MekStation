@@ -2,7 +2,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -14,6 +13,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
 import { subscribeToContractFulfilled } from '../../contractFulfillmentBus';
 import { contractProcessor } from '../contractProcessor';
 import { applyPostBattle } from '../postBattleProcessor';

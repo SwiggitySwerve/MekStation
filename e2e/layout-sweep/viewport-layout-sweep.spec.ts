@@ -300,7 +300,7 @@ function campaignIdFromUrl(url: string): string | undefined {
 // matched no block at all and the sweep quietly shrank from 51 screens to
 // 49. Grouping by whatever packs the inventory actually names means a
 // future repoint adds a block instead of dropping a screen, and the Jest
-// guard (`src/__tests__/unit/layoutSweep/packSeededSweepCoverage.test.ts`)
+// guard (`src/__tests__/browser-tests/packSeededSweepCoverage.test.ts`)
 // reads the same function to prove it.
 //
 // Each group makes one `loadCampaignPack` call per worker (test.beforeAll),

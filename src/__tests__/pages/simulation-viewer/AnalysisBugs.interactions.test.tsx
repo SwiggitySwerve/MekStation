@@ -76,6 +76,8 @@ describe('AnalysisBugs', () => {
       fireEvent.click(toggle);
       const cards = screen.getAllByTestId('anomaly-alert-card');
       expect(cards).toHaveLength(5);
+      fireEvent.click(toggle);
+      expect(screen.getAllByTestId('anomaly-alert-card')).toHaveLength(4);
     });
 
     it('toggle button text changes when toggled', () => {
@@ -292,9 +294,12 @@ describe('AnalysisBugs', () => {
     it('save button calls onThresholdChange for all detectors', () => {
       const onThresholdChange = jest.fn();
       renderPage({ onThresholdChange });
+      fireEvent.change(screen.getByTestId('threshold-input-heatSuicide'), {
+        target: { value: '50' },
+      });
       fireEvent.click(screen.getByTestId('threshold-save'));
       expect(onThresholdChange).toHaveBeenCalledTimes(5);
-      expect(onThresholdChange).toHaveBeenCalledWith('heatSuicide', 80);
+      expect(onThresholdChange).toHaveBeenCalledWith('heatSuicide', 50);
       expect(onThresholdChange).toHaveBeenCalledWith('passiveUnit', 60);
       expect(onThresholdChange).toHaveBeenCalledWith('noProgress', 70);
       expect(onThresholdChange).toHaveBeenCalledWith('longGame', 90);
