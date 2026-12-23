@@ -9,6 +9,7 @@ import type { IGameEvent, IGameState } from '@/types/gameplay';
 
 import {
   type IKillCredit,
+  projectHeatFromHits,
   projectKillCredits,
   projectUnitPerformances,
 } from '@/utils/gameplay/combatStatistics';
@@ -64,6 +65,7 @@ export function BattleLosses({
     return {
       performances: projectUnitPerformances(log),
       losses: projectMaterialLosses(log, openingState),
+      heat: projectHeatFromHits(log),
       kills: new Map(
         projectKillCredits(log).map((kill) => [kill.victimId, kill]),
       ),
@@ -96,6 +98,7 @@ export function BattleLosses({
         {units.map(({ unitId, designation }) => {
           const kill = view.kills.get(unitId);
           const loss = view.losses.get(unitId);
+          const heat = view.heat.get(unitId);
           const figures = [
             [
               'Damage Taken',
@@ -105,6 +108,9 @@ export function BattleLosses({
             ['Armor Lost', loss?.armorLost, 'text-cyan-400'],
             ['Structure Lost', loss?.structureLost, 'text-amber-400'],
             ['Excess Damage', loss?.excessDamage, 'text-violet-300'],
+            ...(heat
+              ? [['Heat From Hits', heat, 'text-orange-400'] as const]
+              : []),
           ] as const;
           return (
             <li key={unitId} aria-label={designation} className="py-3">

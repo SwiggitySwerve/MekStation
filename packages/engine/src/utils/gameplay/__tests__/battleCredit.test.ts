@@ -161,7 +161,37 @@ describe('who gets the kill', () => {
     ).toBe('a');
   });
 
+  it.each(['crash', 'sinking'])(
+    'the shooter whose hit brought a VTOL down (%s)',
+    (cause) => {
+      expect(
+        killer(
+          battle(
+            shot('a'),
+            damage(4, 'rotor'),
+            on(GameEventType.VTOLCrashCheck, { altitude: 3, fallDamage: 12 }),
+            destroyed(cause),
+          ),
+        ),
+      ).toBe('a');
+    },
+  );
+
   it.each<[string, readonly Step[]]>([
+    [
+      'a crash from a failed movement roll',
+      [
+        shot('a'),
+        damage(4, 'rotor'),
+        ...(['VTOLCrashCheck', 'DamageApplied', 'UnitDestroyed'] as const).map(
+          (type): Step => [
+            GameEventType[type],
+            { unitId: 't', location: 'front', damage: 5, cause: 'crash' },
+            { turn: 3, phase: GamePhase.Movement },
+          ],
+        ),
+      ],
+    ],
     ['a shot that missed', [shot('a', false), destroyed()]],
     ['a kick that missed', [kick('a', false), destroyed()]],
     [

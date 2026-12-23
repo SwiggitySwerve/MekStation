@@ -105,6 +105,14 @@ describe('BattleLosses', () => {
     expect(figure('Wolverine WVR-6R', 'Damage Taken')).toHaveTextContent('0');
   });
 
+  it('adds up the heat that hits put on a unit, and only then', () => {
+    const [type, payload] = hit;
+    const plasma = [type, { ...payload, damage: 10, targetHeat: 4 }] as const;
+    show(battle(plasma, plasma, hit));
+    expect(figure('Stinger STG-3R', 'Heat From Hits')).toHaveTextContent('8');
+    expect(row('Wolverine WVR-6R')).not.toHaveTextContent('Heat From Hits');
+  });
+
   it('names who destroyed a unit', () => {
     show(battle(hit, overkill, wrecked));
     expect(row('Stinger STG-3R')).toHaveTextContent(

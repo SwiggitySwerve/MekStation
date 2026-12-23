@@ -104,6 +104,7 @@ const CONSEQUENCE_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
   GameEventType.VehicleImmobilized,
   GameEventType.TurretLocked,
   GameEventType.VehicleCrewStunned,
+  GameEventType.VTOLCrashCheck,
   GameEventType.TrooperKilled,
   GameEventType.SquadEliminated,
 ]);
@@ -350,6 +351,22 @@ export function projectDamageMatrix(
     inferredTotal,
     unattributedTotal,
   };
+}
+
+/**
+ * Heat that hits put on each unit, as the hits record it. A unit takes only so
+ * much of it a turn, so its own heat can have risen by less.
+ */
+export function projectHeatFromHits(
+  events: readonly IGameEvent[],
+): ReadonlyMap<string, number> {
+  const heat = new Map<string, number>();
+  for (const event of events) {
+    const shot = getAttackResolvedPayload(event);
+    if (shot?.hit && shot.targetHeat)
+      heat.set(shot.targetId, (heat.get(shot.targetId) ?? 0) + shot.targetHeat);
+  }
+  return heat;
 }
 
 /** Every destroyed unit once, with its killer when the log shows one. */
