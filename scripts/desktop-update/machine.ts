@@ -171,17 +171,17 @@ export async function killApp(): Promise<void> {
   );
 }
 
-export const appExe = (directory: string) =>
+export const appExe = (directory: string): string =>
   path.join(directory, 'MekStation.exe');
 
 /** Where 2.1.3 keeps its matches. */
-export const oldDatabase = (directory: string) =>
+export const oldDatabase = (directory: string): string =>
   path.join(directory, 'resources', 'next-standalone', 'data', MATCH_DB);
 
 function writer(directory: string, args: readonly string[]) {
   return spawn(
     appExe(directory),
-    [path.join(here, 'match-writer.cjs'), ...args],
+    [path.join(here, 'match-writer.mjs'), ...args],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' },
   );
 }

@@ -4,8 +4,9 @@ import * as os from 'os';
 import * as path from 'path';
 
 import {
-  adoptSavedMatches,
   MATCH_DB_FILE,
+  MATCHES_DIR,
+  prepareMatchStorage,
   RESCUED_MATCHES_DIR,
 } from '../main.matchStorage';
 
@@ -31,6 +32,7 @@ function saved(dir: string): Record<string, string> {
   return Object.fromEntries(
     fs
       .readdirSync(dir)
+      .filter((name) => name.startsWith(MATCH_DB_FILE))
       .map((name) => [
         name.replace(MATCH_DB_FILE, ''),
         fs.readFileSync(path.join(dir, name), 'utf8'),
@@ -38,7 +40,8 @@ function saved(dir: string): Record<string, string> {
   );
 }
 
-const adopt = () => adoptSavedMatches(target, [rescued, installed]);
+const prepare = () => prepareMatchStorage(root, installed);
+const adopt = async () => (await prepare()).databasePath;
 const OLD = { '': 'old', '-wal': 'old wal', '-shm': 'old shm' };
 
 describe('adopting matches saved by earlier versions', () => {
@@ -48,8 +51,7 @@ describe('adopting matches saved by earlier versions', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'adopt-matches-'));
     rescued = path.join(root, RESCUED_MATCHES_DIR);
     installed = path.join(root, 'install');
-    target = path.join(root, 'data', MATCH_DB_FILE);
-    fs.mkdirSync(path.dirname(target));
+    target = path.join(root, MATCHES_DIR, MATCH_DB_FILE);
   });
 
   afterEach(() => {
@@ -135,6 +137,50 @@ describe('adopting matches saved by earlier versions', () => {
     });
     await expect(adopt()).resolves.toBe(path.join(installed, MATCH_DB_FILE));
     expect(saved(path.dirname(target))).toEqual({});
+  });
+
+  it('reports matches it did not adopt once, and never merges them', async () => {
+    save(path.dirname(target), { '': 'current' });
+    save(rescued, OLD);
+    await expect(prepare()).resolves.toEqual({
+      databasePath: target,
+      olderMatches: [rescued],
+    });
+    await expect(prepare()).resolves.toEqual({
+      databasePath: target,
+      olderMatches: [],
+    });
+    expect(saved(path.dirname(target))).toEqual({ '': 'current' });
+    expect(saved(rescued)).toEqual(OLD);
+  });
+
+  it('reports an earlier rescued copy beside the adopted one', async () => {
+    save(rescued, { '': 'mine' });
+    save(`${rescued}-1`, { '': 'everyone' });
+    fs.mkdirSync(`${rescued}.partial`);
+    await expect(prepare()).resolves.toEqual({
+      databasePath: target,
+      olderMatches: [`${rescued}-1`],
+    });
+    expect(saved(path.dirname(target))).toEqual({ '': 'mine' });
+  });
+
+  it('stays quiet about adopted matches after the installer renames them', async () => {
+    save(rescued, OLD);
+    await expect(prepare()).resolves.toMatchObject({ olderMatches: [] });
+    fs.renameSync(rescued, `${rescued}-1`);
+    save(rescued, { '': 'from a later update' });
+    await expect(prepare()).resolves.toMatchObject({ olderMatches: [rescued] });
+  });
+
+  it('starts even when it cannot record what it reported', async () => {
+    save(path.dirname(target), { '': 'current' });
+    save(rescued, OLD);
+    jest.spyOn(fsPromises, 'writeFile').mockRejectedValue(new Error('full'));
+    await expect(prepare()).resolves.toEqual({
+      databasePath: target,
+      olderMatches: [rescued],
+    });
   });
 
   it('reads the folder the Windows installer writes', () => {

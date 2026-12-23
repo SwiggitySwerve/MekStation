@@ -6,6 +6,9 @@ import * as path from 'path';
 import type * as MainWindow from '../main.window';
 
 const mockSpawn = jest.fn();
+const mockShowMessageBox = jest.fn(async (..._args: unknown[]) => ({
+  response: 0,
+}));
 jest.mock('child_process', () => ({
   spawn: (...args: unknown[]) => mockSpawn(...args),
   spawnSync: jest.fn(),
@@ -20,7 +23,9 @@ jest.mock('electron', () => ({
     once: jest.fn(),
     webContents: { on: jest.fn(), setWindowOpenHandler: jest.fn() },
   })),
-  dialog: { showMessageBox: jest.fn(async () => ({ response: 1 })) },
+  dialog: {
+    showMessageBox: (...args: unknown[]) => mockShowMessageBox(...args),
+  },
   screen: {},
   session: {
     defaultSession: { webRequest: { onHeadersReceived: jest.fn() } },
@@ -91,6 +96,7 @@ describe('packaged multiplayer match storage', () => {
       value: path.join(root, 'resources'),
     });
     delete process.env.MULTIPLAYER_DB_PATH;
+    mockShowMessageBox.mockClear();
   });
 
   afterEach(() => {
@@ -106,12 +112,14 @@ describe('packaged multiplayer match storage', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('stores matches beside the campaign database, outside the install folder', async () => {
+  it('stores matches in user data, outside the install and backed-up folders', async () => {
     const env = await launchedServerEnv();
     expect(env.DATABASE_PATH).toBe(
       path.join(userDataPath, 'data', 'mekstation.db'),
     );
-    expect(env.MULTIPLAYER_DB_PATH).toBe(path.join(userDataPath, 'data', DB));
+    expect(env.MULTIPLAYER_DB_PATH).toBe(
+      path.join(userDataPath, 'matches', DB),
+    );
   });
 
   it('adopts matches an earlier version saved in the install folder before the server starts', async () => {
@@ -121,10 +129,24 @@ describe('packaged multiplayer match storage', () => {
 
     const env = await launchedServerEnv();
 
-    const target = path.join(userDataPath, 'data', DB);
+    const target = path.join(userDataPath, 'matches', DB);
     expect(env.MULTIPLAYER_DB_PATH).toBe(target);
     expect(fs.readFileSync(target, 'utf8')).toBe('old matches');
     expect(fs.readFileSync(`${target}-wal`, 'utf8')).toBe('latest turns');
+  });
+
+  it('tells the player once where matches it did not adopt are kept', async () => {
+    const rescued = path.join(userDataPath, 'pre-update-matches');
+    for (const dir of [rescued, path.join(userDataPath, 'matches')]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, DB), dir);
+    }
+    await launchedServerEnv();
+    await launchedServerEnv();
+    expect(mockShowMessageBox).toHaveBeenCalledTimes(1);
+    expect(mockShowMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({ detail: expect.stringContaining(rescued) }),
+    );
   });
 
   it('keeps an explicit MULTIPLAYER_DB_PATH', async () => {

@@ -7,11 +7,7 @@ import type { EmbeddedServer } from './main.server';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
-import {
-  adoptSavedMatches,
-  MATCH_DB_FILE,
-  RESCUED_MATCHES_DIR,
-} from './main.matchStorage';
+import { prepareMatchStorage } from './main.matchStorage';
 import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
 
@@ -235,12 +231,9 @@ function packagedServer(
           HOSTNAME: '127.0.0.1',
           DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
           MULTIPLAYER_DB_PATH: await resolveMatchDatabase(
-            path.join(dataDir, MATCH_DB_FILE),
-            [
-              path.join(userDataPath, RESCUED_MATCHES_DIR),
-              // Earlier versions saved matches inside the install folder.
-              path.join(serverCwd, 'data'),
-            ],
+            userDataPath,
+            // Earlier versions saved matches inside the install folder.
+            path.join(serverCwd, 'data'),
           ),
         },
         serverPath: path.join(serverCwd, 'server.js'),
@@ -257,18 +250,37 @@ let matchDatabase: Promise<string> | null = null;
  * re-created window (macOS) must not copy a database the server has open.
  */
 function resolveMatchDatabase(
-  targetPath: string,
-  sourceDirs: readonly string[],
+  userDataPath: string,
+  installedDataDir: string,
 ): Promise<string> {
   const chosen = process.env.MULTIPLAYER_DB_PATH;
   if (chosen) return Promise.resolve(chosen);
-  matchDatabase ??= adoptSavedMatches(targetPath, sourceDirs).catch(
+  matchDatabase ??= prepareMatchStorage(userDataPath, installedDataDir).then(
+    ({ databasePath, olderMatches }) => {
+      // Not awaited: the app keeps starting behind the message.
+      if (olderMatches.length > 0) void reportOlderMatches(olderMatches);
+      return databasePath;
+    },
     (error: unknown) => {
       matchDatabase = null;
       throw error;
     },
   );
   return matchDatabase;
+}
+
+async function reportOlderMatches(folders: readonly string[]): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: 'info',
+    title: 'Older Multiplayer Matches',
+    message: 'MekStation found older multiplayer matches.',
+    detail: `They were not added, because this version already has its own matches. Nothing was deleted. The older matches are kept in:\n\n${folders.join('\n')}`,
+    buttons: ['OK', 'Open Folder'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response === 1) await shell.openPath(folders[0]);
 }
 
 interface ILoadPackagedUiOptions {

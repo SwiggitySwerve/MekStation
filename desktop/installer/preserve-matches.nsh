@@ -5,83 +5,163 @@
 # adopts them from %APPDATA%\mekstation-desktop\pre-update-matches on its next
 # launch (electron/main.matchStorage.ts).
 
-# electron-builder includes these only when customCheckAppRunning is not defined.
-!include "getProcessInfo.nsh"
-Var pid
+# Lists the processes running from the folder in MEKSTATION_OLD_FOLDER. The
+# folder travels in the environment, so an apostrophe in it needs no quoting.
+!define OLD_APP_PROCESSES `$$ErrorActionPreference='Stop'; function old {Get-CimInstance Win32_Process | Where-Object {$$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:MEKSTATION_OLD_FOLDER,'OrdinalIgnoreCase')}};`
+!define POWERSHELL `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command`
 
-!ifndef BUILD_UNINSTALLER
-  Var matchesSource
-  Var matchesCopied
-  Var matchesTarget
-  Var matchesSuffix
-!endif
-
-# Copies the database, -wal and -shm of the install registered under ROOT_KEY.
-# The newest copy gets the name the app reads: a cancelled install leaves a copy
-# that is out of date by the next attempt. Older copies are renamed and kept. If
-# anything fails, the install stops with the old version still in place.
+# Preserves the matches of the install registered under ROOT_KEY, which is
+# found the way electron-builder's uninstallOldVersion finds it.
 !macro preserveMatchesOf ROOT_KEY
-  ReadRegStr $matchesSource ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" InstallLocation
-  StrCpy $matchesSource "$matchesSource\resources\next-standalone\data"
-  ${if} ${FileExists} "$matchesSource\multiplayer-matches.db"
-  ${andIf} $matchesSource != $matchesCopied
-    # Electron always uses per-user app data.
-    SetShellVarContext current
-    StrCpy $matchesTarget "$APPDATA\${APP_PACKAGE_NAME}\pre-update-matches"
-    StrCpy $matchesSuffix 1
-    ${while} ${FileExists} "$matchesTarget-$matchesSuffix\*.*"
-      IntOp $matchesSuffix $matchesSuffix + 1
-    ${endWhile}
+  ReadRegStr $matchesFolder ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${if} $matchesFolder == ""
+    ReadRegStr $R0 ${ROOT_KEY} "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      ${if} $R0 == ""
+        ReadRegStr $R0 ${ROOT_KEY} "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+      ${endIf}
+    !endif
+    Push $R0
+    Call GetInQuotes
+    Pop $R0
+    ${if} $R0 != ""
+      Push $R0
+      Call GetFileParent
+      Pop $matchesFolder
+    ${endIf}
+  ${endIf}
+  ${if} $matchesFolder != ""
+    Call preserveMatches
+  ${endIf}
+!macroend
 
-    RMDir /r "$matchesTarget.partial"
-    ClearErrors
-    CreateDirectory "$matchesTarget.partial"
-    ${ifNot} ${Errors}
-      CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
-    ${endIf}
-    ${ifNot} ${Errors}
-    ${andIf} ${FileExists} "$matchesTarget\*.*"
-      Rename "$matchesTarget" "$matchesTarget-$matchesSuffix"
-    ${endIf}
-    ${ifNot} ${Errors}
-      Rename "$matchesTarget.partial" "$matchesTarget"
-    ${endIf}
-    ${if} ${Errors}
-      MessageBox MB_OK|MB_ICONSTOP "MekStation could not copy your saved multiplayer matches out of the old version, so nothing was changed. Free some disk space, close MekStation and try again.$\r$\n$\r$\n$matchesSource" /SD IDOK
+# electron-builder expands this before its own install section, so the section
+# below runs right before the one that removes the old version: after the
+# wizard's pages, and also in silent and elevated installs.
+!macro customHeader
+  !ifndef BUILD_UNINSTALLER
+    Var matchesFolder
+    Var matchesSource
+    Var matchesTarget
+    Var matchesSuffix
+    Var matchesLock
+
+    # Closes MekStation if it runs from the old folder. electron-builder's own
+    # check looks only in the new folder and is skipped when elevated.
+    Function closeOldApp
+      System::Call 'kernel32::SetEnvironmentVariable(t "MEKSTATION_OLD_FOLDER", t "$matchesFolder\")'
+      nsExec::Exec `${POWERSHELL} "${OLD_APP_PROCESSES} if (@(old).Count) {exit 10}"`
+      Pop $R0
+      StrCpy $R1 "powershell"
+      ${if} $R0 != 0
+      ${andIf} $R0 != 10
+        # PowerShell is blocked: look for the program name, in any folder.
+        StrCpy $R1 "taskkill"
+        nsExec::Exec `"$SYSDIR\cmd.exe" /C tasklist /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /NH | "$SYSDIR\find.exe" /I "${APP_EXECUTABLE_FILENAME}"`
+        Pop $R0
+        ${if} $R0 == 0
+          StrCpy $R0 10
+        ${endIf}
+      ${endIf}
+      ${if} $R0 != 10
+        Return
+      ${endIf}
+
+      ${if} ${isUpdated}
+        # The app started this update and is already closing.
+        Sleep 3000
+      ${else}
+        MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK +2
+        Quit
+      ${endIf}
+      ${if} $R1 == "powershell"
+        nsExec::Exec `${POWERSHELL} "${OLD_APP_PROCESSES} for ($$i=0; $$i -lt 20 -and @(old).Count; $$i++) {old | ForEach-Object {Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue}; Start-Sleep -Milliseconds 500}"`
+      ${else}
+        nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}"`
+      ${endIf}
+      Pop $R0
+    FunctionEnd
+
+    # Copies the database, -wal and -shm out of $matchesFolder. The newest copy
+    # gets the name the app reads; older copies are renamed and kept. If
+    # anything fails, the install stops with the old version still in place.
+    Function preserveMatches
+      Call closeOldApp
+      StrCpy $matchesSource "$matchesFolder\resources\next-standalone\data"
+      ${ifNot} ${FileExists} "$matchesSource\multiplayer-matches.db"
+        Return
+      ${endIf}
+
+      # Fails while any program has the database open for writing, however that
+      # program was started, and keeps others from opening it during the copy.
+      StrCpy $R1 0
+      ${do}
+        ClearErrors
+        FileOpen $matchesLock "$matchesSource\multiplayer-matches.db" r
+        ${ifNot} ${Errors}
+        ${orIf} $R1 >= 10
+          ${exitDo}
+        ${endIf}
+        IntOp $R1 $R1 + 1
+        Sleep 500
+      ${loop}
+      ${if} ${Errors}
+        Call stopInstall
+      ${endIf}
+
+      # Electron always uses per-user app data.
+      SetShellVarContext current
+      StrCpy $matchesTarget "$APPDATA\${APP_PACKAGE_NAME}\pre-update-matches"
+      StrCpy $matchesSuffix 1
+      ${while} ${FileExists} "$matchesTarget-$matchesSuffix\*.*"
+        IntOp $matchesSuffix $matchesSuffix + 1
+      ${endWhile}
+
+      RMDir /r "$matchesTarget.partial"
+      ClearErrors
+      CreateDirectory "$matchesTarget.partial"
+      ${ifNot} ${Errors}
+        CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
+      ${endIf}
+      ${ifNot} ${Errors}
+      ${andIf} ${FileExists} "$matchesTarget\*.*"
+        Rename "$matchesTarget" "$matchesTarget-$matchesSuffix"
+      ${endIf}
+      ${ifNot} ${Errors}
+        Rename "$matchesTarget.partial" "$matchesTarget"
+      ${endIf}
+      ${if} ${Errors}
+        FileClose $matchesLock
+        Call stopInstall
+      ${endIf}
+      FileClose $matchesLock
+
+      ${if} $installMode == "all"
+        SetShellVarContext all
+      ${endIf}
+    FunctionEnd
+
+    # Without /SD the message also shows in a silent install. An update that
+    # MekStation started needs that; other silent installs have the exit code.
+    Function stopInstall
+      StrCpy $R0 "MekStation could not copy your saved multiplayer matches out of the old version, so it was not updated.$\r$\n$\r$\nYour matches are still in:$\r$\n$matchesSource$\r$\n$\r$\nClose MekStation, make sure the disk has free space, and try again. Do not uninstall MekStation first: uninstalling deletes matches that were not copied."
+      ${if} ${isUpdated}
+        MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "$R0"
+      ${else}
+        MessageBox MB_OK|MB_ICONSTOP "$R0" /SD IDOK
+      ${endIf}
       SetErrorLevel 2
       Quit
-    ${endIf}
-    StrCpy $matchesCopied $matchesSource
+    FunctionEnd
 
-    ${if} $installMode == "all"
-      SetShellVarContext all
-    ${endIf}
-  ${endIf}
-!macroend
-
-# Covers the installs this run removes: the all-users one only when installing
-# for all users. The user's own goes last, so it gets the name the app reads.
-!macro preserveMatches
-  ${if} $installMode == "all"
-    !insertmacro preserveMatchesOf HKLM
-  ${endIf}
-  !insertmacro preserveMatchesOf HKCU
-!macroend
-
-# Runs after the old app has closed and before its uninstaller starts.
-!macro customCheckAppRunning
-  !insertmacro IS_POWERSHELL_AVAILABLE
-  !insertmacro _CHECK_APP_RUNNING
-  !ifndef BUILD_UNINSTALLER
-    !insertmacro preserveMatches
+    # Covers the installs this run removes: the all-users one only when
+    # installing for all users. The user's own goes last, so it gets the name
+    # the app reads.
+    Section "-preserve matches"
+      ${if} $installMode == "all"
+        !insertmacro preserveMatchesOf HKLM
+      ${endIf}
+      !insertmacro preserveMatchesOf HKCU
+    SectionEnd
   !endif
-!macroend
-
-# An elevated install skips the check above. It is always for all users, though
-# the install mode may not be set yet.
-!macro customInit
-  ${if} ${UAC_IsInnerInstance}
-    !insertmacro preserveMatchesOf HKLM
-    !insertmacro preserveMatchesOf HKCU
-  ${endIf}
 !macroend

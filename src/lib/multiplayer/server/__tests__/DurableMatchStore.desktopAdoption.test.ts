@@ -11,8 +11,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
-  adoptSavedMatches,
   MATCH_DB_FILE,
+  prepareMatchStorage,
 } from '../../../../../desktop/electron/main.matchStorage';
 import { DurableMatchStore } from '../DurableMatchStore';
 
@@ -32,8 +32,8 @@ describe('desktop adoption of a match database', () => {
   it('keeps a match whose commit was still only in the -wal', async () => {
     const live = path.join(root, 'live');
     const killed = path.join(root, 'killed');
-    const target = path.join(root, 'data', MATCH_DB_FILE);
-    mkdirSync(path.dirname(target));
+    const userData = path.join(root, 'userData');
+    mkdirSync(userData);
 
     const store = new DurableMatchStore({
       path: path.join(live, MATCH_DB_FILE),
@@ -53,9 +53,10 @@ describe('desktop adoption of a match database', () => {
     store.close();
     expect(existsSync(path.join(killed, `${MATCH_DB_FILE}-wal`))).toBe(true);
 
-    await expect(adoptSavedMatches(target, [killed])).resolves.toBe(target);
+    const { databasePath } = await prepareMatchStorage(userData, killed);
+    expect(databasePath.startsWith(userData)).toBe(true);
 
-    const adopted = new DurableMatchStore({ path: target });
+    const adopted = new DurableMatchStore({ path: databasePath });
     try {
       await expect(adopted.getMatchMeta('match-1')).resolves.toMatchObject({
         matchId: 'match-1',
