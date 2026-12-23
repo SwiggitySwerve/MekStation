@@ -31,7 +31,7 @@ export type FormulaType =
  * Each formula type uses specific fields:
  * - FIXED: value
  * - CEIL_DIVIDE, FLOOR_DIVIDE: field, divisor
- * - MULTIPLY: field, multiplier
+ * - MULTIPLY: field, multiplier, optional timesField
  * - MULTIPLY_ROUND: field, multiplier, roundTo
  * - EQUALS_WEIGHT: (no additional fields)
  * - EQUALS_FIELD: field
@@ -51,6 +51,9 @@ export interface IFormula {
 
   /** Multiplier for MULTIPLY variants */
   readonly multiplier?: number;
+
+  /** Second context field MULTIPLY also multiplies by; valid only there. */
+  readonly timesField?: string;
 
   /** Rounding precision (0.5, 1, etc.) for MULTIPLY_ROUND */
   readonly roundTo?: number;
@@ -291,6 +294,12 @@ export function validateFormula(formula: IFormula): string[] {
     (formula.type !== 'MULTIPLY_ROUND' || formula.roundTo !== 0.5)
   ) {
     errors.push('nativeTonRounding requires half-ton MULTIPLY_ROUND');
+  }
+  if (
+    formula.timesField !== undefined &&
+    (formula.type !== 'MULTIPLY' || !formula.timesField)
+  ) {
+    errors.push('timesField requires MULTIPLY and a field name');
   }
   if (formula.nativeTonCeiling && formula.type !== 'CEIL_DIVIDE') {
     errors.push('nativeTonCeiling requires CEIL_DIVIDE');

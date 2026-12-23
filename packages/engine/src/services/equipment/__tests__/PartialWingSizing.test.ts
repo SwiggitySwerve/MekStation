@@ -118,6 +118,7 @@ it('preserves a record without tech overrides under both technology contexts', (
     expect(
       calculator.calculateProperties('supercharger', {
         engineWeight: 10,
+        engineRating: 10,
         techBase,
       }),
     ).toEqual({ weight: 1, criticalSlots: 1, costCBills: 100000 });

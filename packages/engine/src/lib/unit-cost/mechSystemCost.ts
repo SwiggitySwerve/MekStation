@@ -128,7 +128,12 @@ function musculatureCost(
   return perTon * unit.tonnage;
 }
 
-/** MCC:89,197-218. */
+/**
+ * MCC:89,197-218. MegaMek prices the structure on the unit's own tonnage and
+ * one structure type, so locations of different tonnage change nothing
+ * (common/units/Mek.java:969-974). Locations of different types are not
+ * priced: MegaMek's type for them depends on the order it loads them.
+ */
 export function mechStructureCost(
   unit: IMechCostUnit,
   slots: readonly IMechCostSlot[],
@@ -137,8 +142,9 @@ export function mechStructureCost(
   const source = unit.structure?.type;
   if (
     source === undefined ||
-    unit.structure?.typeByLocation !== undefined ||
-    unit.structure?.locationTonnage !== undefined
+    Object.values(unit.structure?.typeByLocation ?? {}).some(
+      (type) => type !== source,
+    )
   ) {
     unpriced.add(source ? 'mixed internal structure' : 'internal structure');
     return 0;
@@ -254,11 +260,66 @@ function heatSinkCost(unit: IMechCostUnit, unpriced: Set<string>): number {
   return double ? 6_000 * count : 2_000 * (count - 10);
 }
 
+/**
+ * MegaMek's armor type numbers found on patchwork units
+ * (common/equipment/EquipmentType.java:85-100).
+ */
+function patchworkArmorType(
+  code: number,
+  techBase: string,
+): ArmorTypeEnum | undefined {
+  // Ferro-fibrous is the one of these whose points per ton differ by technology.
+  if (code === 1) {
+    if (techBase === 'INNER_SPHERE') return ArmorTypeEnum.FERRO_FIBROUS_IS;
+    return techBase === 'CLAN' ? ArmorTypeEnum.FERRO_FIBROUS_CLAN : undefined;
+  }
+  const types: Readonly<Record<number, ArmorTypeEnum>> = {
+    0: ArmorTypeEnum.STANDARD,
+    2: ArmorTypeEnum.REACTIVE,
+    3: ArmorTypeEnum.REFLECTIVE,
+    4: ArmorTypeEnum.HARDENED,
+    15: ArmorTypeEnum.HEAVY_INDUSTRIAL,
+  };
+  return types[code];
+}
+
+/** Front and rear points of one location's allocation. */
+function locationPoints(
+  value: number | { readonly front: number; readonly rear: number },
+): number {
+  return typeof value === 'number' ? value : value.front + value.rear;
+}
+
+/**
+ * MCC:139-142: each location's points at its own armor's price, with no
+ * rounding (common/units/Entity.java:13133-13137). Undefined when a location's
+ * armor cannot be told.
+ */
+function patchworkArmorCost(unit: IMechCostUnit): number | undefined {
+  let cost = 0;
+  const { allocation, typeByLocation } = unit.armor ?? {};
+  if (!allocation || !typeByLocation) return undefined;
+  for (const [location, value] of Object.entries(allocation)) {
+    const type = patchworkArmorType(typeByLocation[location], unit.techBase);
+    const definition = type && getArmorDefinition(type);
+    if (!definition) return undefined;
+    cost +=
+      (locationPoints(value) / definition.pointsPerTon) *
+      definition.costMultiplier *
+      10_000;
+  }
+  return cost;
+}
+
 /** MCC:139-145; weight from common/units/Entity.java:13145-13165. */
 function armorCost(unit: IMechCostUnit, unpriced: Set<string>): number {
   const source = unit.armor?.type ?? 'unknown';
+  if (/patchwork/i.test(source)) {
+    const cost = patchworkArmorCost(unit);
+    if (cost === undefined) unpriced.add(`armor ${source}`);
+    return cost ?? 0;
+  }
   // Industrial, primitive and the other source-only armors resolve by tag.
-  // Patchwork has no definition: its per-location types are not priced here.
   const type = getUniformArmorMassType(
     resolveArmorType(source, mapTechBase(unit.techBase)) ??
       ArmorTypeEnum.STANDARD,
@@ -273,8 +334,7 @@ function armorCost(unit: IMechCostUnit, unpriced: Set<string>): number {
     return 0;
   }
   const points = Object.values(allocation).reduce<number>(
-    (sum, value) =>
-      sum + (typeof value === 'number' ? value : value.front + value.rear),
+    (sum, value) => sum + locationPoints(value),
     0,
   );
   // Standard armor costs 10000 a ton (common/equipment/ArmorType.java).
