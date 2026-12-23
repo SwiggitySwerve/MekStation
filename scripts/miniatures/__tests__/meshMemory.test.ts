@@ -1,10 +1,10 @@
-import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 /**
  * A kept result may only stand in for one that would come out bit for bit
  * the same, and it may not outlive a change to its input or to itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   awkwardSurfaces,
   bits,
@@ -71,7 +71,10 @@ describe('a kept cut', () => {
 });
 
 it('draws every seat as the app does, wherever the gun stood before', () => {
-  const seat = (x: number, more: Partial<ISeatHardpoint> = {}) => ({
+  const seat = (
+    x: number,
+    more: Partial<ISeatHardpoint> = {},
+  ): ISeatHardpoint => ({
     id: 'arm',
     section,
     location: MechLocation.LEFT_ARM,
