@@ -82,7 +82,7 @@ export function battle(
 
 const FRONT_GUN = makeMediumLaser('laser', { mountingArc: FiringArc.Front });
 
-export function profiles(seed: number, weapon: IWeapon = FRONT_GUN) {
+export function profiles(seed: number, ...guns: readonly IWeapon[]) {
   const forBoth = <T>(value: T) =>
     new Map([
       [TARGET, value],
@@ -90,7 +90,7 @@ export function profiles(seed: number, weapon: IWeapon = FRONT_GUN) {
     ]);
   return {
     botPlayer: new BotPlayer(new SeededRandom(seed)),
-    weaponsByUnit: forBoth<readonly IWeapon[]>([weapon]),
+    weaponsByUnit: forBoth(guns.length > 0 ? guns : [FRONT_GUN]),
     movementByUnit: forBoth({ walkMP: 5, runMP: 8, jumpMP: 0 }),
     gunneryByUnit: forBoth(4),
   };

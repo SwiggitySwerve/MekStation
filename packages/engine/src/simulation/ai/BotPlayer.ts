@@ -16,7 +16,7 @@ import type {
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './AIPlayerEvents';
-import type { IAIPlayer } from './IAIPlayer';
+import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
@@ -44,6 +44,7 @@ import {
   applyObjectiveTargetDiscipline,
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
+import { firstLegalAttack, kickAndPunch } from './BotPlayerPhysical';
 import {
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
@@ -520,8 +521,7 @@ export class BotPlayer implements IAIPlayer {
    *   - attacker is destroyed
    *   - no targets exist
    *   - no living target is within melee range (≤ 1 hex)
-   *   - `chooseBestPhysicalAttack` rejects every candidate (e.g.,
-   *     destroyed actuators, prone state, etc.)
+   *   - `options.toHitFor` refuses every attack on every one of them
    *
    * `attackerTonnage`/`pilotingSkill` default to the SimulationRunner
    * stand-ins when the caller doesn't have per-unit catalog data.
@@ -531,10 +531,7 @@ export class BotPlayer implements IAIPlayer {
   playPhysicalAttackPhase(
     attacker: IAIUnitState,
     targets: readonly IAIUnitState[],
-    options: {
-      attackerTonnage?: number;
-      pilotingSkill?: number;
-    } = {},
+    options: IPhysicalAttackChoice = {},
   ): IPhysicalAttackEvent | null {
     if (attacker.destroyed) return null;
     // Per `add-bot-retreat-behavior` § 6.3: retreating units skip
@@ -594,12 +591,21 @@ export class BotPlayer implements IAIPlayer {
 
     if (!bestAttack) return null;
 
+    const attack = firstLegalAttack(
+      target,
+      meleeTargets,
+      options.attackTypes ?? kickAndPunch(bestAttack),
+      options.toHitFor,
+    );
+    if (!attack) return null;
+
     return {
       type: GameEventType.PhysicalAttackDeclared,
       payload: {
         attackerId: attacker.unitId,
-        targetId: target.unitId,
-        attackType: bestAttack,
+        targetId: attack.target.unitId,
+        attackType: attack.attackType,
+        ...(attack.limb ? { limb: attack.limb } : {}),
       },
     };
   }

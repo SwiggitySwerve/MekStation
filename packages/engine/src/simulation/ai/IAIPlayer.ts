@@ -19,6 +19,10 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
+import type {
+  PhysicalAttackLimb,
+  PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAILanceContext } from './AILancePlanner';
@@ -41,6 +45,27 @@ export type {
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './AIPlayerEvents';
+
+/** One way to attack hand to hand; no limb for a charge and the like. */
+export interface IPhysicalAttackOrder {
+  readonly attackType: PhysicalAttackType;
+  readonly limb?: PhysicalAttackLimb;
+}
+
+export interface IPhysicalAttackChoice {
+  readonly attackerTonnage?: number;
+  readonly pilotingSkill?: number;
+  /** Only these attacks are open now; absent for a kick or a punch. */
+  readonly attackTypes?: readonly PhysicalAttackType[];
+  /**
+   * The number this attack needs to hit, or null when the rules refuse it.
+   * Each caller answers with the check that also guards its declaration.
+   */
+  readonly toHitFor?: (
+    targetId: string,
+    order: IPhysicalAttackOrder,
+  ) => number | null;
+}
 
 /**
  * The four-method decision surface every AI player must implement.
@@ -100,15 +125,13 @@ export interface IAIPlayer {
 
   /**
    * Choose a physical-attack target for `attacker` (punch / kick / charge).
+   * `options.toHitFor` keeps the choice to attacks the rules accept.
    * Returns a `PhysicalAttackDeclared` event or `null`.
    */
   playPhysicalAttackPhase(
     attacker: IAIUnitState,
     targets: readonly IAIUnitState[],
-    options?: {
-      attackerTonnage?: number;
-      pilotingSkill?: number;
-    },
+    options?: IPhysicalAttackChoice,
   ): IPhysicalAttackEvent | null;
 }
 

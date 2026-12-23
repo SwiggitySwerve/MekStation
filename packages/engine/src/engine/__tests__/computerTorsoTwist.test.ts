@@ -71,10 +71,10 @@ const ATTACKS: Record<
 function shotsAt(
   play: (session: IGameSession, by: Profiles) => readonly IGameEvent[],
   target: IHexCoordinate,
-  weapon?: IWeapon,
+  ...guns: readonly IWeapon[]
 ) {
   const session = advanceTo(battle(target, { mover }), GamePhase.WeaponAttack);
-  const events = play(session, profiles(1, weapon)).filter(
+  const events = play(session, profiles(1, ...guns)).filter(
     ({ actorId }) => actorId === MOVER,
   );
   return {
