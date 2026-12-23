@@ -1,4 +1,4 @@
-import React, { useRef, type RefObject } from 'react';
+import React, { Fragment, useMemo, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -12,7 +12,7 @@ import {
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { CheckIcon, SpinnerIcon } from './dialogPresentation';
-import { useShownRows } from './shownRows';
+import { rowsWithWidestTexts, useLibraryRowGroups } from './libraryRowGroups';
 
 export type UnitSource = 'all' | 'canonical' | 'custom';
 
@@ -39,6 +39,13 @@ function getFamilyLabel(unit: UnitWithSource) {
   return UNIT_FAMILY_LABELS[unit.family ?? 'battlemechs'];
 }
 
+function getMassLabel(unit: UnitWithSource) {
+  return formatNativeUnitMass(unit.tonnage, {
+    kilogramStandard: usesSmallSupportKilogramReadout(unit),
+    tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
+  });
+}
+
 function getTechLabel(techBase: UnitWithSource['techBase']) {
   if (techBase === TechBase.INNER_SPHERE) return 'IS';
   if (techBase === TechBase.CLAN) return 'Clan';
@@ -57,6 +64,7 @@ export function UnitTableState({
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
   isLoading: boolean;
+  /** The element that scrolls the table. */
   listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
@@ -102,6 +110,16 @@ function NoUnitsFound() {
   );
 }
 
+/** The cell texts whose length differs from unit to unit. */
+const COLUMN_TEXTS: readonly ((unit: UnitWithSource) => string)[] = [
+  (unit) => unit.chassis,
+  (unit) => unit.variant,
+  getFamilyLabel,
+  getMassLabel,
+  (unit) => unit.role ?? '',
+  (unit) => unit.era ?? '',
+];
+
 function UnitTable({
   filteredUnits,
   handleDoubleClick,
@@ -115,57 +133,86 @@ function UnitTable({
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }) {
-  const tableRef = useRef<HTMLTableElement>(null);
-  const { count, restHeight } = useShownRows(listRef, tableRef, filteredUnits);
+  const { bodyRef, groups, rowHeight } = useLibraryRowGroups(
+    filteredUnits,
+    listRef,
+  );
+  const hasStandIns = groups.some((group) => !group.isBuilt);
+  const widestUnits = useMemo(
+    () => (hasStandIns ? rowsWithWidestTexts(filteredUnits, COLUMN_TEXTS) : []),
+    [filteredUnits, hasStandIns],
+  );
+
+  const row = (unit: UnitWithSource, position?: number) => (
+    <UnitTableRow
+      key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
+      onDoubleClick={handleDoubleClick}
+      position={position}
+      selectedUnit={selectedUnit}
+      setSelectedUnit={setSelectedUnit}
+      unit={unit}
+    />
+  );
 
   return (
-    <>
-      <table
-        ref={tableRef}
-        role="table"
-        aria-label="Available units"
-        aria-rowcount={filteredUnits.length + 1}
-        className={`${cs.dialog.table} block sm:table`}
+    <table
+      role="table"
+      aria-label="Available units"
+      aria-rowcount={filteredUnits.length + 1}
+      className={`${cs.dialog.table} block sm:table`}
+    >
+      <thead
+        className={`${cs.dialog.tableHeader} z-10 hidden sm:table-header-group`}
       >
-        <thead
-          className={`${cs.dialog.tableHeader} z-10 hidden sm:table-header-group`}
-        >
-          <tr>
-            <th className="px-3 py-2">Chassis</th>
-            <th className="px-3 py-2">Model</th>
-            <th className="hidden px-3 py-2 sm:table-cell">Family</th>
-            <th className="px-3 py-2 text-right">Weight</th>
-            {/* 32px before Year so it reads apart from the right-aligned
+        <tr>
+          <th className="px-3 py-2">Chassis</th>
+          <th className="px-3 py-2">Model</th>
+          <th className="hidden px-3 py-2 sm:table-cell">Family</th>
+          <th className="px-3 py-2 text-right">Weight</th>
+          {/* 32px before Year so it reads apart from the right-aligned
               Weight column beside it. */}
-            <th className="hidden py-2 pr-3 pl-8 text-right sm:table-cell">
-              Year
-            </th>
-            <th className="hidden px-3 py-2 sm:table-cell">Tech</th>
-            <th className="hidden px-3 py-2 md:table-cell">Role</th>
-            <th className="hidden px-3 py-2 sm:table-cell">Era</th>
-            <th className="w-8"></th>
-          </tr>
-        </thead>
-        <tbody
-          role="rowgroup"
-          className={`${cs.dialog.tableBody} block sm:table-row-group`}
-        >
-          {filteredUnits.slice(0, count).map((unit, index) => (
-            <UnitTableRow
-              rowIndex={index + 2}
-              key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
-              onDoubleClick={handleDoubleClick}
-              selectedUnit={selectedUnit}
-              setSelectedUnit={setSelectedUnit}
-              unit={unit}
+          <th className="hidden py-2 pr-3 pl-8 text-right sm:table-cell">
+            Year
+          </th>
+          <th className="hidden px-3 py-2 sm:table-cell">Tech</th>
+          <th className="hidden px-3 py-2 md:table-cell">Role</th>
+          <th className="hidden px-3 py-2 sm:table-cell">Era</th>
+          <th className="w-8"></th>
+        </tr>
+      </thead>
+      <tbody
+        ref={bodyRef}
+        role="rowgroup"
+        className={`${cs.dialog.tableBody} block sm:table-row-group`}
+      >
+        {groups.map((group) =>
+          group.isBuilt ? (
+            <Fragment key={group.index}>
+              {group.rows.map((unit, index) => row(unit, group.start + index))}
+            </Fragment>
+          ) : (
+            <tr
+              key={group.index}
+              aria-hidden="true"
+              data-row-group={group.index}
+              className="block sm:table-row"
+              style={{ height: rowHeight * group.rows.length }}
             />
-          ))}
+          ),
+        )}
+      </tbody>
+      {/* Every row takes part in the column widths. Until all are built, the
+          widest ones stand here with no height, so no column moves while the
+          list scrolls. Phones have no columns. */}
+      {hasStandIns && (
+        <tbody
+          aria-hidden="true"
+          className="collapse hidden sm:table-row-group"
+        >
+          {widestUnits.map((unit) => row(unit))}
         </tbody>
-      </table>
-      {restHeight > 0 && (
-        <div aria-hidden="true" style={{ height: restHeight }} />
       )}
-    </>
+    </table>
   );
 }
 
@@ -179,14 +226,14 @@ const SELECTED_ROW_BAR =
 
 function UnitTableRow({
   onDoubleClick,
-  rowIndex,
+  position,
   selectedUnit,
   setSelectedUnit,
   unit,
 }: {
   onDoubleClick: (unit: UnitWithSource) => void;
-  /** 1-based place in the whole list; the header is row 1. */
-  rowIndex: number;
+  /** Place in the whole list; the header is row 1. */
+  position?: number;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
   unit: UnitWithSource;
@@ -196,7 +243,7 @@ function UnitTableRow({
   return (
     <tr
       role="row"
-      aria-rowindex={rowIndex}
+      aria-rowindex={position === undefined ? undefined : position + 2}
       tabIndex={0}
       aria-selected={isSelected}
       onClick={() => setSelectedUnit(unit)}
@@ -232,10 +279,7 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
       >
-        {formatNativeUnitMass(unit.tonnage, {
-          kilogramStandard: usesSmallSupportKilogramReadout(unit),
-          tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
-        })}
+        {getMassLabel(unit)}
         <span className="sm:hidden">
           {` · ${getFamilyLabel(unit)}`}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit.techBase)}

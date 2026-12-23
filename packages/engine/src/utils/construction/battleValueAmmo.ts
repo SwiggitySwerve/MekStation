@@ -1,6 +1,7 @@
 import {
   isAmmunitionEquipmentId,
   getCapitalEquipmentBVFacts,
+  memoizeEquipmentLookup,
 } from './equipmentBV/catalogLoader';
 import { hasNativeWeaponBVFlag } from './equipmentBV/nativeWeaponFlags';
 import { isOneShotBVWeapon } from './equipmentBV/weaponHeat';
@@ -76,6 +77,79 @@ export function getCatalogAmmoBVGroup(id: string): string | undefined {
     : undefined;
 }
 
+// Common aliases and their canonical forms.
+const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
+  [/^(?:is)?ultra-?ac-?(\d+)$/, 'uac-$1'],
+  [/^(?:is)?ultraac(\d+)$/, 'uac-$1'],
+  [/^(?:is)?ultra-?autocannon-?(\d+)$/, 'uac-$1'],
+  [/^(?:is)?rotary-?ac-?(\d+)$/, 'rac-$1'],
+  [/^(?:is)?rotaryac(\d+)$/, 'rac-$1'],
+  [/^(?:is)?lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
+  [/^(?:is)?lbxac(\d+)$/, 'lb-$1-x-ac'],
+  [/^(?:is)?lb(\d+)xac$/, 'lb-$1-x-ac'],
+  [/^(?:is)?lb-?(\d+)-?x-?autocannon$/, 'lb-$1-x-ac'],
+  [/^(?:is)?autocannon-?(\d+)$/, 'ac-$1'],
+  [/^(?:is)?ac-?(\d+)$/, 'ac-$1'],
+  [/^(?:is)?light-?ac-?(\d+)$/, 'lac-$1'],
+  [/^(?:is)?lac-?(\d+)$/, 'lac-$1'],
+  [/^(?:is)?lrm-?(\d+)$/, 'lrm-$1'],
+  [/^(?:is)?srm-?(\d+)$/, 'srm-$1'],
+  [/^(?:is)?mrm-?(\d+)$/, 'mrm-$1'],
+  [/^(?:is)?mml-?(\d+)$/, 'mml-$1'],
+  [/^(?:is)?atm-?(\d+)$/, 'atm-$1'],
+  [/^(?:is)?streak-?srm-?(\d+)$/, 'streak-srm-$1'],
+  [/^(?:is)?streaksrm(\d+)$/, 'streak-srm-$1'],
+  [/^(?:is)?streak-?lrm-?(\d+)$/, 'streak-lrm-$1'],
+  [/^(?:is)?streaklrm(\d+)$/, 'streak-lrm-$1'],
+  [/^(?:is)?hag-?(\d+)$/, 'hag-$1'],
+  [/^(?:is)?hag(\d+)$/, 'hag-$1'],
+  [/^hyper-?assault-?gauss-?rifle-?(\d+)$/, 'hag-$1'],
+  [/^(?:is)?hyper-?velocity-?(?:auto-?cannon|ac)-?(\d+)$/, 'hvac-$1'],
+  [/^(?:is)?hvac-?(\d+)$/, 'hvac-$1'],
+  [/^(?:is)?thunderbolt-?(\d+)$/, 'thunderbolt-$1'],
+  [/^(?:is)?gauss-?rifle$/, 'gauss-rifle'],
+  [/^gauss$/, 'gauss-rifle'],
+  [/^(?:is)?light-?gauss-?rifle$/, 'light-gauss-rifle'],
+  [/^light-?gauss$/, 'light-gauss-rifle'],
+  [/^(?:is)?heavy-?gauss-?rifle$/, 'heavy-gauss-rifle'],
+  [/^heavygauss$/, 'heavy-gauss-rifle'],
+  [/^(?:is)?improved-?heavy-?gauss-?rifle$/, 'improved-heavy-gauss-rifle'],
+  [/^improvedheavygauss$/, 'improved-heavy-gauss-rifle'],
+  [/^(?:is)?ap-?gauss-?rifle$/, 'ap-gauss-rifle'],
+  [/^apgaussrifle$/, 'ap-gauss-rifle'],
+  [/^(?:is)?silver-?bullet-?gauss-?rifle$/, 'silver-bullet-gauss-rifle'],
+  [/^silver-?bullet-?gauss$/, 'silver-bullet-gauss-rifle'],
+  [/^impgauss(?:ammo)?$/, 'improved-gauss-rifle'],
+  [/^improved-?gauss$/, 'improved-gauss-rifle'],
+  [/^(?:is)?plasma-?rifle$/, 'plasma-rifle'],
+  [/^(?:is)?plasma-?cannon$/, 'plasma-cannon'],
+  [/^(?:is)?machine-?gun$/, 'machine-gun'],
+  [/^(?:is)?light-?machine-?gun$/, 'light-machine-gun'],
+  [/^(?:is)?heavy-?machine-?gun$/, 'heavy-machine-gun'],
+  [/^(?:is)?anti-?missile-?system$/, 'ams'],
+  [/^(?:is)?ams$/, 'ams'],
+  [/^(?:is)?arrow-?iv(?:-?launcher)?$/, 'arrow-iv'],
+  [/^arrowiv$/, 'arrow-iv'],
+  [/^(?:is)?narc$/, 'narc'],
+  [/^(?:is)?inarc$/, 'inarc'],
+  [/^sniper(?:cannon)?$/, 'sniper'],
+  [/^longtom(?:cannon)?$/, 'long-tom'],
+  [/^thumper(?:cannon)?$/, 'thumper'],
+  [/^mg$/, 'machine-gun'],
+  [/^lightmg$/, 'light-machine-gun'],
+  [/^heavymg$/, 'heavy-machine-gun'],
+  [/^rotaryac(\d+)$/, 'rac-$1'],
+  [/^(?:is)?lrt-?(\d+)$/, 'lrm-$1'],
+  [/^(?:is)?lrtorpedo-?(\d+)$/, 'lrm-$1'],
+  [/^(?:is)?srt-?(\d+)$/, 'srm-$1'],
+  [/^(?:is)?protomech-?ac-?(\d+)$/, 'protomech-ac-$1'],
+  [/^(?:is)?protomechac(\d+)$/, 'protomech-ac-$1'],
+  [/^(?:is)?iatm-?(\d+)$/, 'iatm-$1'],
+  [/^(?:is)?enhanced-?lrm-?(\d+)$/, 'enhanced-lrm-$1'],
+  [/^(?:is)?enhancedlrm(\d+)$/, 'enhanced-lrm-$1'],
+  [/^(?:is)?extended-?lrm-?(\d+)$/, 'extended-lrm-$1'],
+];
+
 // === AMMO WEAPON KEY NORMALIZATION ===
 // MegaMek matches ammo to weapons by ammoType:rackSize. We normalize both
 // ammo weaponType and weapon IDs to a common key for matching.
@@ -92,79 +166,7 @@ export function normalizeWeaponKey(id: string): string {
     .replace(/^cl(?!uster)/, '')
     .replace(/^\d+-/, '')
     .replace(/prototype-?/g, '');
-  // Normalize common aliases to canonical forms
-  const aliases: [RegExp, string][] = [
-    [/^(?:is)?ultra-?ac-?(\d+)$/, 'uac-$1'],
-    [/^(?:is)?ultraac(\d+)$/, 'uac-$1'],
-    [/^(?:is)?ultra-?autocannon-?(\d+)$/, 'uac-$1'],
-    [/^(?:is)?rotary-?ac-?(\d+)$/, 'rac-$1'],
-    [/^(?:is)?rotaryac(\d+)$/, 'rac-$1'],
-    [/^(?:is)?lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
-    [/^(?:is)?lbxac(\d+)$/, 'lb-$1-x-ac'],
-    [/^(?:is)?lb(\d+)xac$/, 'lb-$1-x-ac'],
-    [/^(?:is)?lb-?(\d+)-?x-?autocannon$/, 'lb-$1-x-ac'],
-    [/^(?:is)?autocannon-?(\d+)$/, 'ac-$1'],
-    [/^(?:is)?ac-?(\d+)$/, 'ac-$1'],
-    [/^(?:is)?light-?ac-?(\d+)$/, 'lac-$1'],
-    [/^(?:is)?lac-?(\d+)$/, 'lac-$1'],
-    [/^(?:is)?lrm-?(\d+)$/, 'lrm-$1'],
-    [/^(?:is)?srm-?(\d+)$/, 'srm-$1'],
-    [/^(?:is)?mrm-?(\d+)$/, 'mrm-$1'],
-    [/^(?:is)?mml-?(\d+)$/, 'mml-$1'],
-    [/^(?:is)?atm-?(\d+)$/, 'atm-$1'],
-    [/^(?:is)?streak-?srm-?(\d+)$/, 'streak-srm-$1'],
-    [/^(?:is)?streaksrm(\d+)$/, 'streak-srm-$1'],
-    [/^(?:is)?streak-?lrm-?(\d+)$/, 'streak-lrm-$1'],
-    [/^(?:is)?streaklrm(\d+)$/, 'streak-lrm-$1'],
-    [/^(?:is)?hag-?(\d+)$/, 'hag-$1'],
-    [/^(?:is)?hag(\d+)$/, 'hag-$1'],
-    [/^hyper-?assault-?gauss-?rifle-?(\d+)$/, 'hag-$1'],
-    [/^(?:is)?hyper-?velocity-?(?:auto-?cannon|ac)-?(\d+)$/, 'hvac-$1'],
-    [/^(?:is)?hvac-?(\d+)$/, 'hvac-$1'],
-    [/^(?:is)?thunderbolt-?(\d+)$/, 'thunderbolt-$1'],
-    [/^(?:is)?gauss-?rifle$/, 'gauss-rifle'],
-    [/^gauss$/, 'gauss-rifle'],
-    [/^(?:is)?light-?gauss-?rifle$/, 'light-gauss-rifle'],
-    [/^light-?gauss$/, 'light-gauss-rifle'],
-    [/^(?:is)?heavy-?gauss-?rifle$/, 'heavy-gauss-rifle'],
-    [/^heavygauss$/, 'heavy-gauss-rifle'],
-    [/^(?:is)?improved-?heavy-?gauss-?rifle$/, 'improved-heavy-gauss-rifle'],
-    [/^improvedheavygauss$/, 'improved-heavy-gauss-rifle'],
-    [/^(?:is)?ap-?gauss-?rifle$/, 'ap-gauss-rifle'],
-    [/^apgaussrifle$/, 'ap-gauss-rifle'],
-    [/^(?:is)?silver-?bullet-?gauss-?rifle$/, 'silver-bullet-gauss-rifle'],
-    [/^silver-?bullet-?gauss$/, 'silver-bullet-gauss-rifle'],
-    [/^impgauss(?:ammo)?$/, 'improved-gauss-rifle'],
-    [/^improved-?gauss$/, 'improved-gauss-rifle'],
-    [/^(?:is)?plasma-?rifle$/, 'plasma-rifle'],
-    [/^(?:is)?plasma-?cannon$/, 'plasma-cannon'],
-    [/^(?:is)?machine-?gun$/, 'machine-gun'],
-    [/^(?:is)?light-?machine-?gun$/, 'light-machine-gun'],
-    [/^(?:is)?heavy-?machine-?gun$/, 'heavy-machine-gun'],
-    [/^(?:is)?anti-?missile-?system$/, 'ams'],
-    [/^(?:is)?ams$/, 'ams'],
-    [/^(?:is)?arrow-?iv(?:-?launcher)?$/, 'arrow-iv'],
-    [/^arrowiv$/, 'arrow-iv'],
-    [/^(?:is)?narc$/, 'narc'],
-    [/^(?:is)?inarc$/, 'inarc'],
-    [/^sniper(?:cannon)?$/, 'sniper'],
-    [/^longtom(?:cannon)?$/, 'long-tom'],
-    [/^thumper(?:cannon)?$/, 'thumper'],
-    [/^mg$/, 'machine-gun'],
-    [/^lightmg$/, 'light-machine-gun'],
-    [/^heavymg$/, 'heavy-machine-gun'],
-    [/^rotaryac(\d+)$/, 'rac-$1'],
-    [/^(?:is)?lrt-?(\d+)$/, 'lrm-$1'],
-    [/^(?:is)?lrtorpedo-?(\d+)$/, 'lrm-$1'],
-    [/^(?:is)?srt-?(\d+)$/, 'srm-$1'],
-    [/^(?:is)?protomech-?ac-?(\d+)$/, 'protomech-ac-$1'],
-    [/^(?:is)?protomechac(\d+)$/, 'protomech-ac-$1'],
-    [/^(?:is)?iatm-?(\d+)$/, 'iatm-$1'],
-    [/^(?:is)?enhanced-?lrm-?(\d+)$/, 'enhanced-lrm-$1'],
-    [/^(?:is)?enhancedlrm(\d+)$/, 'enhanced-lrm-$1'],
-    [/^(?:is)?extended-?lrm-?(\d+)$/, 'extended-lrm-$1'],
-  ];
-  for (const [re, rep] of aliases) {
+  for (const [re, rep] of WEAPON_KEY_ALIASES) {
     if (re.test(s)) return s.replace(re, rep);
   }
   return s;
@@ -516,88 +518,93 @@ function countsForDiagnosticAmmoCap(id: string): boolean {
   );
 }
 
+const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
+  [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
+  [/^(?:ultraac|uac)(\d+)/, 'AC_ULTRA:$1'],
+  [/^(?:rotaryac|rac)(\d+)/, 'AC_ROTARY:$1'],
+  [/^(?:lightautocannon|lightac|lac)(\d+)/, 'LAC:$1'],
+  [/^streaksrm(\d+)/, 'SRM_STREAK:$1'],
+  [/^streaklrm(\d+)/, 'LRM_STREAK:$1'],
+  [/^(?:lrtorpedo|lrt)(\d+)/, 'LRM_TORPEDO:$1'],
+  [/^(?:srtorpedo|srt)(\d+)/, 'SRM_TORPEDO:$1'],
+  [/^(?:extended|er)lrm(\d+)/, 'EXLRM:$1'],
+  [/^enhancedlrm(\d+)/, 'NLRM:$1'],
+  [/^(?:improved|imp)lrm(\d+)/, 'LRM_IMP:$1'],
+  [/^(?:improved|imp)srm(\d+)/, 'SRM_IMP:$1'],
+  [/^(?:mechmortar|scmortar|mortar)(\d+)/, 'MEK_MORTAR:$1'],
+  [/^protomechac(\d+)/, 'PAC:$1'],
+  [
+    /^(?:hypervelocityautocannon|hypervelocityac|hvac)(\d+)/,
+    'HYPER_VELOCITY:$1',
+  ],
+  [/^(?:hyperassaultgaussrifle|hag)(\d+)/, 'HAG:$1'],
+  [/^thunderbolt(\d+)/, 'TBOLT_$1:1'],
+  [/^cruisemissile(\d+)/, 'CRUISE_MISSILE:$1'],
+  [/^longtomcannon/, 'LONG_TOM_CANNON:20'],
+  [/^longtom/, 'LONG_TOM:25'],
+  [/^snipercannon/, 'SNIPER_CANNON:10'],
+  [/^sniper/, 'SNIPER:20'],
+  [/^thumpercannon/, 'THUMPER_CANNON:5'],
+  [/^thumper/, 'THUMPER:15'],
+  [/^arrowiv/, 'ARROW_IV:20'],
+  [/^(?:vehicleflamer|flamervehicle)/, 'VEHICLE_FLAMER:2'],
+  [/^heavyflamer/, 'HEAVY_FLAMER:2'],
+  [/^plasmarifle/, 'PLASMA:1'],
+  [/^plasmacannon/, 'PLASMA:2'],
+  [/^(?:apgauss)/, 'APGAUSS:0'],
+  [/^magshot/, 'MAGSHOT:0'],
+  [/^lightgauss/, 'GAUSS_LIGHT:0'],
+  [/^improvedheavygauss/, 'IGAUSS_HEAVY:0'],
+  [/^heavygauss/, 'GAUSS_HEAVY:0'],
+  [/^gauss/, 'GAUSS:0'],
+  [/^(?:silverbulletgauss|sbgauss|sbgr)/, 'SBGAUSS:15'],
+  [/^large(?:chem|chemical)laser/, 'CHEMICAL_LASER:1'],
+  [/^medium(?:chem|chemical)laser/, 'CHEMICAL_LASER:5'],
+  [/^(?:lightrifle|riflecannonlight)/, 'RIFLE:3'],
+  [/^(?:mediumrifle|riflecannonmedium)/, 'RIFLE:6'],
+  [/^(?:heavyrifle|riflecannonheavy)/, 'RIFLE:9'],
+  [/^nailrivet/, 'NAIL_RIVET_GUN:1'],
+  [/^(?:lightmachinegun|lightmg|lmg)(?:half|full|st|pt)?$/, 'MG_LIGHT:1'],
+  [/^(?:heavymachinegun|heavymg|hmg)(?:half|full|st|pt)?$/, 'MG_HEAVY:3'],
+  [/^(?:machinegun|mg)(?:half|full|st|pt)?$/, 'MG:2'],
+  [/^(?:improvednarc|inarc)/, 'INARC:1'],
+  [/^narc/, 'NARC:1'],
+  [/^(?:vehiculargrenadelauncher|vgl)/, 'VGL:1'],
+  [/^(?:battlemechtaser|taser)/, 'TASER:1'],
+  [/^c3(?:sensors|remotesensorlauncher)/, 'C3_REMOTE_SENSOR:1'],
+];
+
 /** Native AmmoType/rack identities (BVCalculator.java:1190-1240).
  * Legacy alias-key APIs retain their separate compatibility contract.
  */
-export function getNativeAmmoBVGroup(id: string): string | undefined {
-  // LongTomCannon.java:69-72 (48fcb2f64): canonical long-tom names the cannon.
-  const sourceId =
-    id.toLowerCase() === 'long-tom' ? (getEquipmentEntry(id)?.name ?? id) : id;
-  const token = sourceId
-    .toLowerCase()
-    .split(':')[0]
-    .replace(/ammo|pods|[^a-z0-9]/g, '')
-    .replace(/^(?:clan|is|cl)/, '');
-  const patterns: readonly (readonly [RegExp, string])[] = [
-    [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
-    [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
-    [/^(?:ultraac|uac)(\d+)/, 'AC_ULTRA:$1'],
-    [/^(?:rotaryac|rac)(\d+)/, 'AC_ROTARY:$1'],
-    [/^(?:lightautocannon|lightac|lac)(\d+)/, 'LAC:$1'],
-    [/^streaksrm(\d+)/, 'SRM_STREAK:$1'],
-    [/^streaklrm(\d+)/, 'LRM_STREAK:$1'],
-    [/^(?:lrtorpedo|lrt)(\d+)/, 'LRM_TORPEDO:$1'],
-    [/^(?:srtorpedo|srt)(\d+)/, 'SRM_TORPEDO:$1'],
-    [/^(?:extended|er)lrm(\d+)/, 'EXLRM:$1'],
-    [/^enhancedlrm(\d+)/, 'NLRM:$1'],
-    [/^(?:improved|imp)lrm(\d+)/, 'LRM_IMP:$1'],
-    [/^(?:improved|imp)srm(\d+)/, 'SRM_IMP:$1'],
-    [/^(?:mechmortar|scmortar|mortar)(\d+)/, 'MEK_MORTAR:$1'],
-    [/^protomechac(\d+)/, 'PAC:$1'],
-    [
-      /^(?:hypervelocityautocannon|hypervelocityac|hvac)(\d+)/,
-      'HYPER_VELOCITY:$1',
-    ],
-    [/^(?:hyperassaultgaussrifle|hag)(\d+)/, 'HAG:$1'],
-    [/^thunderbolt(\d+)/, 'TBOLT_$1:1'],
-    [/^cruisemissile(\d+)/, 'CRUISE_MISSILE:$1'],
-    [/^longtomcannon/, 'LONG_TOM_CANNON:20'],
-    [/^longtom/, 'LONG_TOM:25'],
-    [/^snipercannon/, 'SNIPER_CANNON:10'],
-    [/^sniper/, 'SNIPER:20'],
-    [/^thumpercannon/, 'THUMPER_CANNON:5'],
-    [/^thumper/, 'THUMPER:15'],
-    [/^arrowiv/, 'ARROW_IV:20'],
-    [/^(?:vehicleflamer|flamervehicle)/, 'VEHICLE_FLAMER:2'],
-    [/^heavyflamer/, 'HEAVY_FLAMER:2'],
-    [/^plasmarifle/, 'PLASMA:1'],
-    [/^plasmacannon/, 'PLASMA:2'],
-    [/^(?:apgauss)/, 'APGAUSS:0'],
-    [/^magshot/, 'MAGSHOT:0'],
-    [/^lightgauss/, 'GAUSS_LIGHT:0'],
-    [/^improvedheavygauss/, 'IGAUSS_HEAVY:0'],
-    [/^heavygauss/, 'GAUSS_HEAVY:0'],
-    [/^gauss/, 'GAUSS:0'],
-    [/^(?:silverbulletgauss|sbgauss|sbgr)/, 'SBGAUSS:15'],
-    [/^large(?:chem|chemical)laser/, 'CHEMICAL_LASER:1'],
-    [/^medium(?:chem|chemical)laser/, 'CHEMICAL_LASER:5'],
-    [/^(?:lightrifle|riflecannonlight)/, 'RIFLE:3'],
-    [/^(?:mediumrifle|riflecannonmedium)/, 'RIFLE:6'],
-    [/^(?:heavyrifle|riflecannonheavy)/, 'RIFLE:9'],
-    [/^nailrivet/, 'NAIL_RIVET_GUN:1'],
-    [/^(?:lightmachinegun|lightmg|lmg)(?:half|full|st|pt)?$/, 'MG_LIGHT:1'],
-    [/^(?:heavymachinegun|heavymg|hmg)(?:half|full|st|pt)?$/, 'MG_HEAVY:3'],
-    [/^(?:machinegun|mg)(?:half|full|st|pt)?$/, 'MG:2'],
-    [/^(?:improvednarc|inarc)/, 'INARC:1'],
-    [/^narc/, 'NARC:1'],
-    [/^(?:vehiculargrenadelauncher|vgl)/, 'VGL:1'],
-    [/^(?:battlemechtaser|taser)/, 'TASER:1'],
-    [/^c3(?:sensors|remotesensorlauncher)/, 'C3_REMOTE_SENSOR:1'],
-  ];
-  for (const [pattern, replacement] of patterns) {
-    const match = token.match(pattern);
-    if (match) return replacement.replace('$1', match[1] ?? '');
-  }
-  const rack = token.match(
-    /^(lrm|srm|mml|mrm|atm|iatm|lac|ac|autocannon)(\d+)/,
-  );
-  return rack
-    ? nativeAmmoBVKey(
-        rack[1] === 'autocannon' ? 'AC' : rack[1].toUpperCase(),
-        rack[2],
-      )
-    : undefined;
-}
+export const getNativeAmmoBVGroup = memoizeEquipmentLookup(
+  (id): string | undefined => {
+    // LongTomCannon.java:69-72 (48fcb2f64): canonical long-tom names the cannon.
+    const sourceId =
+      id.toLowerCase() === 'long-tom'
+        ? (getEquipmentEntry(id)?.name ?? id)
+        : id;
+    const token = sourceId
+      .toLowerCase()
+      .split(':')[0]
+      .replace(/ammo|pods|[^a-z0-9]/g, '')
+      .replace(/^(?:clan|is|cl)/, '');
+    for (const [pattern, replacement] of NATIVE_AMMO_GROUP_PATTERNS) {
+      const match = token.match(pattern);
+      if (match) return replacement.replace('$1', match[1] ?? '');
+    }
+    const rack = token.match(
+      /^(lrm|srm|mml|mrm|atm|iatm|lac|ac|autocannon)(\d+)/,
+    );
+    return rack
+      ? nativeAmmoBVKey(
+          rack[1] === 'autocannon' ? 'AC' : rack[1].toUpperCase(),
+          rack[2],
+        )
+      : undefined;
+  },
+);
 
 function nativeAmmoBVKey(ammoType: string, rackSize: number | string): string {
   return `${ammoType}:${rackSize}`;

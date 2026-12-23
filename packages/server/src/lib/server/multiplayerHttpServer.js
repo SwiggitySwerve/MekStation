@@ -23,7 +23,7 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
-const { createServer } = require('node:http');
+const { createServer, get: httpGet } = require('node:http');
 const { parse } = require('node:url');
 
 const {
@@ -655,6 +655,15 @@ async function startMultiplayerHttpServer({
         // eslint-disable-next-line no-console
         console.error('[mp-boot] deferred checkpoint writes failed', err);
       });
+    }
+    // The first BattleMech list computes about 4,300 live Battle Values.
+    // Ask for it now, so a player who opens a list does not wait for that;
+    // the work yields to other requests. A failure costs only the head start.
+    if (packaged) {
+      httpGet(
+        { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
+        (res) => res.resume(),
+      ).on('error', () => {});
     }
   });
 }

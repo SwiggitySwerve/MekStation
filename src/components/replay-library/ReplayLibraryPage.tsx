@@ -8,12 +8,12 @@
  * @spec openspec/specs/replay-library/spec.md
  */
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { IReplayManifestEntry } from '@/replay-library/types';
 
-import { QuickGameReplayPanel } from '@/components/quickgame/QuickGameReplayPanel';
 import {
   ReplayBlockedHistoryPanel,
   type IReplayBlockedHistoryInfo,
@@ -37,6 +37,17 @@ import { IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import { logger } from '@/utils/logger';
+
+const loadReplayPanel = () =>
+  import('@/components/quickgame/QuickGameReplayPanel').then(
+    (panel) => panel.QuickGameReplayPanel,
+  );
+
+/** The replay board and engine: 4 MB of script the list does not need. */
+const QuickGameReplayPanel = dynamic(loadReplayPanel, {
+  ssr: false,
+  loading: () => <PageLoading message="Loading replay events..." />,
+});
 
 interface IViewerState {
   readonly entry: IReplayManifestEntry;
@@ -138,6 +149,8 @@ function useReplayViewer(): ReplayViewerController {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
+        // Fetch the viewer beside the events; `dynamic` reports a failed load.
+        loadReplayPanel().catch(() => undefined);
         const data = (await res.json()) as {
           readonly events: readonly IGameEvent[];
         };

@@ -63,33 +63,30 @@ export interface UnitLoadDialogProps {
   onCancel: () => void;
 }
 
-/** Every unit: custom designs first, then by name ignoring leading punctuation. */
-function sortedUnits(
-  canonicalUnits: IUnitIndexEntry[],
-  customUnits: ICustomUnitIndexEntry[],
+/** One collator for the whole sort; it orders exactly as `localeCompare`. */
+const NAME_ORDER = new Intl.Collator();
+
+/** Custom designs first, then by name ignoring leading punctuation. */
+function sortedLibraryUnits(
+  canonicalUnits: readonly IUnitIndexEntry[],
+  customUnits: readonly ICustomUnitIndexEntry[],
 ): UnitWithSource[] {
-  const byName = <T extends UnitWithSource>(units: T[]) =>
+  const inNameOrder = (units: UnitWithSource[]): UnitWithSource[] =>
     units
       .map((unit) => ({
         unit,
-        name: `${unit.chassis} ${unit.variant}`.replace(
-          /^[\p{P}\p{Z}\s]+/u,
-          '',
-        ),
+        key: `${unit.chassis} ${unit.variant}`.replace(/^[\p{P}\p{Z}\s]+/u, ''),
       }))
-      .sort((a, b) => NAME_ORDER.compare(a.name, b.name))
+      .sort((a, b) => NAME_ORDER.compare(a.key, b.key))
       .map(({ unit }) => unit);
 
   return [
-    ...byName(customUnits.map(mapCustomUnitIndexEntry)),
-    ...byName(
+    ...inNameOrder(customUnits.map(mapCustomUnitIndexEntry)),
+    ...inNameOrder(
       canonicalUnits.map((unit) => ({ ...unit, source: 'canonical' as const })),
     ),
   ];
 }
-
-/** The order `localeCompare` gives, without a new collator per comparison. */
-const NAME_ORDER = new Intl.Collator();
 
 function matchesSearch(unit: UnitWithSource, searchQuery: string) {
   if (!searchQuery) return true;
@@ -102,14 +99,10 @@ function matchesFilters(
   unit: UnitWithSource,
   filters: {
     searchQuery: string;
-    sourceFilter: UnitSource;
     techBaseFilter: TechBase | 'all';
     weightClassFilter: WeightClass | 'all';
   },
 ) {
-  if (filters.sourceFilter !== 'all' && unit.source !== filters.sourceFilter) {
-    return false;
-  }
   if (!matchesSearch(unit, filters.searchQuery)) return false;
   if (
     filters.techBaseFilter !== 'all' &&
@@ -195,22 +188,29 @@ export function UnitLoadDialog({
     };
   }, [isOpen, retryCount]);
 
-  // Sorting 10,000 names is the slow part, so it waits for new data only.
-  const allUnits = useMemo(
-    () => sortedUnits(canonicalUnits, customUnits),
+  const libraryUnits = useMemo(
+    () => sortedLibraryUnits(canonicalUnits, customUnits),
     [canonicalUnits, customUnits],
   );
+
   const filteredUnits = useMemo(
     () =>
-      allUnits.filter((unit) =>
-        matchesFilters(unit, {
-          searchQuery,
-          sourceFilter,
-          techBaseFilter,
-          weightClassFilter,
-        }),
+      libraryUnits.filter(
+        (unit) =>
+          (sourceFilter === 'all' || unit.source === sourceFilter) &&
+          matchesFilters(unit, {
+            searchQuery,
+            techBaseFilter,
+            weightClassFilter,
+          }),
       ),
-    [allUnits, searchQuery, sourceFilter, techBaseFilter, weightClassFilter],
+    [
+      libraryUnits,
+      searchQuery,
+      techBaseFilter,
+      weightClassFilter,
+      sourceFilter,
+    ],
   );
 
   useEffect(() => {
