@@ -127,9 +127,11 @@ describeWithModels('side-torso loss on released prints', () => {
     for (const level of LEVELS) {
       const body = print.mesh(level);
       const cuts = defaultBipedSectionCuts(body);
-      const { surfaces } = asInGame(body, sectionSubtree(root), cuts);
+      const lost = sectionSubtree(root);
+      const { surfaces } = asInGame(body, lost, cuts);
+      const plain = segmentBodySurfaces(body, lost, cuts);
       const cut = cuts.find((c) => c.section === root)!;
-      const again = dropScraps(surfaces, cut);
+      const again = dropScraps(surfaces, cut, plain.surfaces);
       if (surfaceDigest(again) !== surfaceDigest(surfaces)) faults.push(level);
       if (!surfaces.some((x) => x.group === G.Upper))
         faults.push(`${level} hull`);

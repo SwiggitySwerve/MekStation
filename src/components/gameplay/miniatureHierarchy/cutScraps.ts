@@ -1,6 +1,7 @@
 /**
  * Take away what a cut leaves of a shell when it is no more than a thin scrap.
  * Closed with a cap, such a scrap turns into a slab that hangs in the air.
+ * A scrap that the cut closes without a repair stays as it always was.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
@@ -11,11 +12,14 @@ import { pointKey } from './clipEdgeSplits';
 /** Mean thickness of a scrap, measured from its cut face, as a share of the
  * width of that face. A cube cut in half has 0.5. */
 const THIN = 0.35;
+/** The share of its cut face that a scrap has without the repair, to stay. */
+const CLOSED = 0.9;
 /** How far from the plane a cap can lie, as a share of the largest coordinate. */
 const FLAT = 1e-5;
 
-/** The shell that each triangle belongs to, by the corners they share. */
-function shellsOf(pieces: readonly IMiniatureSurface[]): readonly number[][] {
+/** The shell that each triangle belongs to, by the corners they share, and the
+ * shell at a point. */
+function shellsOf(pieces: readonly IMiniatureSurface[]) {
   const ids = new Map<string, number>();
   const parent: number[] = [];
   const find = (x: number): number => {
@@ -44,7 +48,13 @@ function shellsOf(pieces: readonly IMiniatureSurface[]): readonly number[][] {
     }
     return first;
   });
-  return corners.map((first) => first.map(find));
+  return {
+    shells: corners.map((first) => first.map(find)),
+    at: (key: string): number | undefined => {
+      const id = ids.get(key);
+      return id === undefined ? undefined : find(id);
+    },
+  };
 }
 
 /** Keep the chosen triangles and only the points that they use. */
@@ -72,12 +82,13 @@ function pick(
   };
 }
 
-export function dropScraps(
+/** The area of the cut face of each shell, and the volume behind it. */
+function measure(
   surfaces: readonly IMiniatureSurface[],
   { group, plane }: ISectionCut,
-): IMiniatureSurface[] {
+) {
   const pieces = surfaces.filter((s) => s.group === group);
-  const shells = shellsOf(pieces);
+  const { shells, at } = shellsOf(pieces);
   const face = new Map<number, number>();
   const volume = new Map<number, number>();
   const add = (sums: Map<number, number>, shell: number, x: number) =>
@@ -109,14 +120,40 @@ export function dropScraps(
       else add(volume, shell, (a[0] * x + a[1] * y + a[2] * z) / 6);
     }
   });
+  return { pieces, shells, at, face, volume };
+}
+
+/** `plain` is what the same cut leaves without the repair. */
+export function dropScraps(
+  surfaces: readonly IMiniatureSurface[],
+  cut: ISectionCut,
+  plain: readonly IMiniatureSurface[],
+): IMiniatureSurface[] {
+  const { pieces, shells, face, volume } = measure(surfaces, cut);
   const scraps = new Set(
     [...face]
       .filter(([shell, area]) => (volume.get(shell) ?? 0) < THIN * area ** 1.5)
       .map(([shell]) => shell),
   );
   if (!scraps.size) return [...surfaces];
+  const before = measure(plain, cut);
+  const parts = new Map([...scraps].map((shell) => [shell, new Set<number>()]));
+  pieces.forEach(({ positions: p, indices }, n) => {
+    indices.forEach((v, i) => {
+      const own = parts.get(shells[n][Math.floor(i / 3)]);
+      if (!own) return;
+      const part = before.at(pointKey(p[3 * v], p[3 * v + 1], p[3 * v + 2]));
+      if (part !== undefined) own.add(part);
+    });
+  });
+  for (const [shell, own] of parts) {
+    let closed = 0;
+    for (const part of own) closed += before.face.get(part) ?? 0;
+    if (closed >= CLOSED * face.get(shell)!) scraps.delete(shell);
+  }
+  if (!scraps.size) return [...surfaces];
   return surfaces.flatMap((s) => {
-    if (s.group !== group) return [s];
+    if (s.group !== cut.group) return [s];
     const own = shells[pieces.indexOf(s)];
     const rest = pick(s, (t) => !scraps.has(own[t]));
     return rest.indices.length ? [rest] : [];

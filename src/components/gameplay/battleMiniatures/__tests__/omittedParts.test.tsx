@@ -262,9 +262,14 @@ describe('omittedParts memo', () => {
     expect(first.length).toBeGreaterThan(0);
   });
 
-  it.each(['surfaces', 'custom'] as const)(
-    'repairs a torn cut of registered %s',
-    (kind) => {
+  it.each([
+    ['surfaces', 'torn', true],
+    ['custom', 'torn', true],
+    // The repair would turn what is left of this arm into a slab.
+    ['surfaces', 'rifleman-primitive-50-t', false],
+  ] as const)(
+    'repairs a torn cut of registered %s (%s: %s)',
+    (kind, assetId, repairs) => {
       // The back wall misses the others by more than a plain cut can match.
       const wall = [2, 3, 7, 2, 7, 6];
       const rest = [
@@ -290,15 +295,15 @@ describe('omittedParts memo', () => {
       );
       const sectionCuts: ISectionCut[] = [
         {
-          section: SectionId.RIGHT_TORSO,
+          section: SectionId.RIGHT_UPPER_ARM,
           group: MechPartGroup.Upper,
           mode: SectionCutMode.CLIP_AND_CAP,
           plane: { point: [1, 0, 0], normal: [1, 0, 0] },
         },
       ];
-      const common = { assetId: 'torn', tonnage: 20 };
+      const common = { assetId, tonnage: 20 };
       const intact = registerArtistSurfaces(
-        partsFromSurfaces('torn', raw),
+        partsFromSurfaces(assetId, raw),
         kind === 'surfaces'
           ? { ...common, kind, surfaces: raw, sectionCuts }
           : {
@@ -308,24 +313,27 @@ describe('omittedParts memo', () => {
               loadout: [],
               table: {
                 version: 1,
-                chassisId: 'torn',
+                chassisId: assetId,
                 source: ChassisSource.PREPARED_BODY,
                 configuration: MechConfiguration.BIPED,
-                sections: [SectionId.CENTER_TORSO, SectionId.RIGHT_TORSO],
+                sections: [SectionId.CENTER_TORSO, SectionId.RIGHT_UPPER_ARM],
                 joints: [],
                 hardpoints: [],
                 sectionCuts,
               },
             },
       );
-      const lost = [SectionId.RIGHT_TORSO];
+      const lost = [SectionId.RIGHT_UPPER_ARM];
       const [plain, repaired] = [false, true].map((repair) =>
         segmentBodySurfaces(raw, lost, sectionCuts, { repair }),
       );
       expect(plain.capTriangles).toBe(0);
       expect(repaired.capTriangles).toBeGreaterThan(0);
       expect(triangleCount(omittedParts(intact, lost))).toBe(
-        repaired.surfaces.reduce((n, x) => n + x.indices.length / 3, 0),
+        (repairs ? repaired : plain).surfaces.reduce(
+          (n, x) => n + x.indices.length / 3,
+          0,
+        ),
       );
     },
   );

@@ -166,7 +166,9 @@ export function applyClipAndCapCut(
   const plain = clipPlane(surfaces, cut, undefined, repair);
   if (!repair || !plain.open) return plain;
   const repaired = clipRepairedPlane(surfaces, cut, clipPlane);
-  return repaired.open < plain.open - SAME_LINE ? repaired : plain;
+  return repaired.open < plain.open - SAME_LINE
+    ? { ...repaired, plain: plain.surfaces }
+    : plain;
 }
 
 function clipPlane(
