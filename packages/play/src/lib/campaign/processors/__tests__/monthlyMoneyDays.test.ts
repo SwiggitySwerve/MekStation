@@ -26,6 +26,8 @@ function taxedCampaign(
     taxRate: 10,
     useRoleBasedSalaries: true,
     startingFunds: START,
+    // A new campaign's dice are random: a pilot who quits is not charged for.
+    useTurnover: false,
   });
   return {
     ...campaign,
