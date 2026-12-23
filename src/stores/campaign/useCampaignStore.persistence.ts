@@ -200,6 +200,7 @@ export interface SerializedCampaignState {
   owedJourney?: IOwedJourney;
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`; D-1 sweep). */
   currentSystemId?: string;
+  arrivesOn?: string;
   /** Prisoners of war and the ransom offer open on them. */
   prisoners?: readonly IPrisoner[];
   prisonerRansomOffer?: IPrisonerRansomOffer;
@@ -359,6 +360,7 @@ export function serializeCampaign(
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
     currentSystemId: campaign.currentSystemId,
+    arrivesOn: campaign.arrivesOn,
     prisoners: campaign.prisoners,
     prisonerRansomOffer: campaign.prisonerRansomOffer,
     // Audit D-10 (W3.4): the replayability seed travels with the campaign.
@@ -471,6 +473,7 @@ export function deserializeCampaign(
     moraleTransitions: serialized.moraleTransitions,
     moraleCountedMatchIds: serialized.moraleCountedMatchIds,
     currentSystemId: serialized.currentSystemId,
+    arrivesOn: serialized.arrivesOn,
     prisoners: serialized.prisoners,
     prisonerRansomOffer: serialized.prisonerRansomOffer,
     // Audit D-10 (W3.4): rehydrate the replayability seed. Absent on

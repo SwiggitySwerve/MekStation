@@ -164,6 +164,7 @@ export function buildStarmapTravelPreview(
     fromSystem: fallbackFrom,
     jumpCount,
     distanceLy,
+    elapsedDays,
     travelFees,
     generatedAt,
   });
@@ -214,6 +215,7 @@ export function departForSystem(
     IStarmapTravelPreview,
     | 'destinationSystem'
     | 'distanceLy'
+    | 'elapsedDays'
     | 'fromSystem'
     | 'generatedAt'
     | 'jumpCount'
@@ -225,6 +227,10 @@ export function departForSystem(
   return {
     ...campaign,
     currentSystemId: destinationSystem.id,
+    arrivesOn: addCampaignDays(
+      campaign.currentDate,
+      preview.elapsedDays,
+    ).toISOString(),
     finances: {
       ...campaign.finances,
       transactions: [

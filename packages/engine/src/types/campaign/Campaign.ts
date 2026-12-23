@@ -322,6 +322,9 @@ export interface ICampaign {
    */
   readonly currentSystemId?: string;
 
+  /** ISO date the company reaches `currentSystemId`, set on departure. */
+  readonly arrivesOn?: string;
+
   /** Enemy pilots held as prisoners of war. Absent when none. */
   readonly prisoners?: readonly IPrisoner[];
 

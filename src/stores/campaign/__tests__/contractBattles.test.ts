@@ -5,6 +5,7 @@
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { toast } from '@/components/shared/Toast';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
@@ -37,6 +38,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const CONTRACT = 'contract-1';
 const state = () => campaignStore().getState();
@@ -229,3 +232,54 @@ it('pays less when no battle ever came, and as before without weekly battles', (
 
 const contractPay = (end: 'success' | 'partial'): number =>
   end === 'success' ? 2000 : 1500;
+
+it('stops a month on the last day of a battle nobody was asked about', () => {
+  const reports = state().advanceDays(30) as readonly unknown[];
+  const [battle] = openBattles(contract());
+  // The day itself has not passed, so the battle can still be fought.
+  expect(state().campaign!.currentDate.toISOString().slice(0, 10)).toBe(
+    battle.dueOn,
+  );
+  expect(reports.length).toBeLessThan(30);
+  expect(contract().battles?.some(({ refusedOn }) => refusedOn)).toBe(false);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining(battle.dueOn),
+      variant: 'warning',
+    }),
+  );
+
+  // Asked again and answered "Advance Anyway", the run goes on past it.
+  state().advanceDays(2);
+  expect(
+    contract().battles?.find(({ id }) => id === battle.id)?.refusedOn,
+  ).toBeDefined();
+});
+
+it('stops before a contract ends with a battle nobody was asked about', () => {
+  untilBattle();
+  const [{ offeredOn }] = openBattles(contract());
+  sign();
+  const end = new Date(offeredOn);
+  end.setUTCDate(end.getUTCDate() + 3);
+  state().updateCampaign({
+    missions: new Map(state().campaign!.missions).set(CONTRACT, {
+      ...contract(),
+      endDate: end.toISOString(),
+    } as IContract),
+  });
+  state().advanceDays(30);
+  expect(state().campaign!.currentDate.toISOString()).toBe(end.toISOString());
+  expect(openBattles(contract())).toHaveLength(1);
+});
+
+it('offers no battle to a company on the road', () => {
+  untilBattle();
+  const [{ offeredOn }] = openBattles(contract());
+  sign();
+  const arrival = new Date(offeredOn);
+  arrival.setUTCDate(arrival.getUTCDate() + 1);
+  state().updateCampaign({ arrivesOn: arrival.toISOString() });
+  while (state().campaign!.currentDate < arrival) state().advanceDay();
+  expect(contract().battles).toEqual([]);
+});

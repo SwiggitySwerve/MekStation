@@ -251,6 +251,13 @@ function runScenarioGeneration(
     return { events, campaign };
   }
 
+  // Gate 3: no battle finds a company on the road, where it could only be
+  // missed. MekHQ asks the same of a contract's force
+  // (ContractUtilities.java:159-162 hasArrivedAtContractLocation, e7adc2c).
+  if (campaign.arrivesOn && date < new Date(campaign.arrivesOn)) {
+    return { events, campaign };
+  }
+
   // Process each active contract
   // MekHQ only rolls scenarios for ACTIVE contracts: a settled contract (or a
   // not-yet-accepted PENDING one) generates none, however long its end date

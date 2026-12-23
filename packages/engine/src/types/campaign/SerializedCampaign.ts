@@ -264,6 +264,7 @@ export interface SerializedCampaignBody {
   readonly moraleCountedMatchIds?: readonly string[];
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`). */
   readonly currentSystemId?: string;
+  readonly arrivesOn?: string;
   /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
   readonly prisoners?: readonly IPrisoner[];
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
