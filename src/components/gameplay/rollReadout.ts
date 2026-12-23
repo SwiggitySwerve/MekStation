@@ -9,7 +9,11 @@ export function rollMargin(roll: number, target: number): number | undefined {
     : undefined;
 }
 
-export function rollComparison(roll: number, target: number): string {
+/** Fog leaves the target out of a hidden attacker's shot: only the roll shows. */
+export function rollComparison(roll: number, target?: number): string {
+  if (target === undefined) {
+    return Number.isFinite(roll) && roll > 0 ? ` (rolled ${roll})` : '';
+  }
   return rollMargin(roll, target) !== undefined
     ? ` (rolled ${roll}, needed ${target}+)`
     : '';

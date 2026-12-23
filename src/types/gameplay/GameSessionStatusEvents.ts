@@ -195,6 +195,19 @@ export interface IAMSInterceptionPayload {
   readonly ammoRemaining?: number;
 }
 
+/** The defender's own part of an interception whose shooter is hidden by fog. */
+export type IRedactedAMSInterceptionPayload = Pick<
+  IAMSInterceptionPayload,
+  | 'defenderId'
+  | 'targetId'
+  | 'amsWeaponId'
+  | 'projectilesIntercepted'
+  | 'ammoConsumed'
+  | 'roll'
+  | 'ammoBinId'
+  | 'ammoRemaining'
+>;
+
 export interface IDesignatorMarkerAppliedPayload {
   readonly attackerId: string;
   readonly targetId: string;
@@ -578,6 +591,7 @@ export type GameEventPayload =
   | IStartupAttemptPayload
   | IAmmoConsumedPayload
   | IAMSInterceptionPayload
+  | IRedactedAMSInterceptionPayload
   | IDesignatorMarkerAppliedPayload
   | ISpottingDeclaredPayload
   | IAttackInvalidPayload

@@ -1,17 +1,21 @@
 /**
- * Fog-of-war projection of `DamageApplied` and `UnitDestroyed` for one
- * viewer: credit ids and hidden target state. `fogOfWar.ts` owns the
- * visibility model and passes `isKnown(unitId)` (owned or visible).
+ * Fog-of-war projection, for one viewer, of events that can name a unit the
+ * viewer does not know: credit ids, hidden shooters and hidden target state.
+ * `fogOfWar.ts` owns the visibility model and passes `isKnown(unitId)` (owned
+ * or visible).
  *
  * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
  * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
-import type {
-  GameEventPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  IUnitDestroyedPayload,
+import {
+  GameEventType,
+  type GameEventPayload,
+  type IAMSInterceptionPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IRedactedAMSInterceptionPayload,
+  type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 export type UnitKnownToViewer = (unitId: string) => boolean;
@@ -66,6 +70,47 @@ export function filterUnitDestroyedForViewer(
   return {
     ...withoutForeignActor(event, (actorId) => actorId === destroyedId),
     payload: { unitId: destroyedId },
+  };
+}
+
+/**
+ * For an event the viewer receives because they know its actor. If its
+ * `attackerId` is hidden, a missile-defence event keeps the defender's own
+ * part, and any other event is withheld. The others are `MimeticBonus` and
+ * `StealthBonus`, which nothing in the app creates yet.
+ */
+export function withoutHiddenShooter(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent | null {
+  const { attackerId } = event.payload as { readonly attackerId?: string };
+  if (attackerId === undefined || isKnown(attackerId)) return event;
+  if (event.type !== GameEventType.AMSInterception) return null;
+  return {
+    ...event,
+    payload: redactAMSInterceptionPayload(
+      event.payload as IAMSInterceptionPayload,
+    ),
+  };
+}
+
+/** Missile counts and cluster numbers are left out: they identify the launcher. */
+function redactAMSInterceptionPayload(
+  payload: IAMSInterceptionPayload,
+): IRedactedAMSInterceptionPayload {
+  return {
+    defenderId: payload.defenderId,
+    targetId: payload.targetId,
+    amsWeaponId: payload.amsWeaponId,
+    projectilesIntercepted: payload.projectilesIntercepted,
+    ammoConsumed: payload.ammoConsumed,
+    roll: payload.roll,
+    ...(payload.ammoBinId !== undefined
+      ? { ammoBinId: payload.ammoBinId }
+      : {}),
+    ...(payload.ammoRemaining !== undefined
+      ? { ammoRemaining: payload.ammoRemaining }
+      : {}),
   };
 }
 
