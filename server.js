@@ -150,7 +150,7 @@ async function handleRequest(req, res, parsedUrl) {
   ) {
     return;
   }
-  await handle(req, res, parsedUrl);
+  await handle(req, res);
 }
 
 // The one upgrade path we pass through to Next.js instead of destroying: the

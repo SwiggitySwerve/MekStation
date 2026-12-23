@@ -4,7 +4,6 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ParsedUrlQuery } from 'node:querystring';
-import type { UrlWithParsedQuery } from 'node:url';
 
 import {
   bodyLimitBytes,
@@ -12,6 +11,8 @@ import {
   sendPlainError,
   type IApiRouteModule,
 } from '@/lib/server/nextApiAdapter';
+
+import type { IRequestUrl } from './multiplayerHttpServer';
 
 /** A URL path such as `/api/forces/[id]`, and the route file behind it. */
 export type ApiRoute = readonly [path: string, file: IApiRouteModule];
@@ -97,7 +98,7 @@ export function createApiRequestHandler({
 }): (
   req: IncomingMessage,
   res: ServerResponse,
-  parsedUrl: UrlWithParsedQuery,
+  parsedUrl: IRequestUrl,
 ) => Promise<void> {
   const patterns = routes
     .map(compileRoute)
@@ -105,7 +106,7 @@ export function createApiRequestHandler({
 
   return async (req, res, parsedUrl) => {
     for (const { key, value } of headers) res.setHeader(key, value);
-    const pathname = parsedUrl.pathname ?? '/';
+    const pathname = parsedUrl.pathname;
     const match = matchRoute(patterns, pathname);
     if (match) {
       const params = decodeParams(match.params);
@@ -121,7 +122,7 @@ export function createApiRequestHandler({
     }
     const withoutSlash = pathname.replace(/\/$/, '');
     if (withoutSlash !== pathname && matchRoute(patterns, withoutSlash)) {
-      const location = `${withoutSlash}${parsedUrl.search ?? ''}`;
+      const location = `${withoutSlash}${parsedUrl.search}`;
       res.writeHead(308, { Location: location }).end(location);
       return;
     }
