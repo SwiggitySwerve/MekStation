@@ -18,9 +18,11 @@ on:
       - 'scripts/desktop-update/**'
   workflow_dispatch:
 
+# A newer push waits for the running test instead of cancelling it, so a
+# failing test and its fix can be pushed together and both leave a result.
 concurrency:
   group: desktop-update-windows-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
