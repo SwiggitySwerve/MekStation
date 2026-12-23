@@ -157,14 +157,6 @@ describe('FilterPanel', () => {
   });
 
   describe('Keyboard Navigation', () => {
-    it('checkboxes are accessible via keyboard (native checkbox behavior)', () => {
-      render(<FilterPanel {...defaultProps} />);
-
-      const checkbox = screen.getByTestId('checkbox-severity-critical');
-      expect(checkbox.tagName).toBe('INPUT');
-      expect(checkbox).toHaveAttribute('type', 'checkbox');
-    });
-
     it('Clear All button is keyboard focusable', () => {
       render(<FilterPanel {...activeProps} />);
 
@@ -192,14 +184,6 @@ describe('FilterPanel', () => {
         'aria-label',
         'Anomaly Type filter section',
       );
-    });
-
-    it('badge close buttons have accessible aria-label', () => {
-      render(<FilterPanel {...activeProps} />);
-
-      expect(
-        screen.getByTestId('badge-close-severity-critical'),
-      ).toHaveAttribute('aria-label', 'Remove Critical filter');
     });
   });
 

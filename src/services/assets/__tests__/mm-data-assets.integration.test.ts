@@ -432,7 +432,3 @@ describeIfAssets('MmDataAssetService Path Generation', () => {
     expect(fs.existsSync(fullPipPath)).toBe(true);
   });
 });
-
-// Note: Record sheet data extraction tests are in:
-// src/__tests__/services/printing/recordsheet/dataExtractors.test.ts
-// This file focuses purely on mm-data asset loading and SVG validation

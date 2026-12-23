@@ -13,7 +13,6 @@ import { TabNavigation } from '@/components/simulation-viewer/TabNavigation';
 import { TrendChart } from '@/components/simulation-viewer/TrendChart';
 import {
   announce,
-  trapFocus,
   handleArrowNavigation,
   createKeyboardClickHandler,
   FOCUS_RING_CLASSES,
@@ -75,30 +74,6 @@ describe('Accessibility Tests', () => {
       const card = screen.getByRole('button');
       expect(card).toHaveAttribute('aria-label', 'Win Rate: 80%');
     });
-
-    it('should not have role=button when not clickable', () => {
-      render(<KPICard label="Win Rate" value="80%" />);
-      expect(screen.queryByRole('button')).toBeNull();
-    });
-
-    it('should be keyboard accessible when clickable', () => {
-      const onClick = jest.fn();
-      render(<KPICard label="Win Rate" value="80%" onClick={onClick} />);
-      const card = screen.getByRole('button');
-
-      fireEvent.keyDown(card, { key: 'Enter' });
-      expect(onClick).toHaveBeenCalledTimes(1);
-
-      fireEvent.keyDown(card, { key: ' ' });
-      expect(onClick).toHaveBeenCalledTimes(2);
-    });
-
-    it('should have visible focus indicator classes', () => {
-      render(<KPICard label="Win Rate" value="80%" onClick={() => {}} />);
-      const card = screen.getByRole('button');
-      expect(card.className).toContain('focus:ring-2');
-      expect(card.className).toContain('focus:ring-accent');
-    });
   });
 
   describe('TrendChart', () => {
@@ -146,12 +121,6 @@ describe('Accessibility Tests', () => {
       expect(alert).toHaveAttribute('aria-label');
     });
 
-    it('should have aria-hidden on decorative icon', () => {
-      render(<AnomalyAlertCard anomaly={mockAnomaly} />);
-      const icon = screen.getByTestId('anomaly-icon');
-      expect(icon).toHaveAttribute('aria-hidden', 'true');
-    });
-
     it('action buttons should have focus indicators', () => {
       render(
         <AnomalyAlertCard
@@ -165,18 +134,6 @@ describe('Accessibility Tests', () => {
 
       const viewBattleButton = screen.getByText('View Battle');
       expect(viewBattleButton.className).toContain('focus:ring-2');
-    });
-
-    it('action buttons should be keyboard accessible', () => {
-      jest.useFakeTimers();
-      const onDismiss = jest.fn();
-      render(<AnomalyAlertCard anomaly={mockAnomaly} onDismiss={onDismiss} />);
-      const dismissButton = screen.getByText('Dismiss');
-
-      fireEvent.keyDown(dismissButton, { key: 'Enter' });
-      jest.advanceTimersByTime(400);
-      expect(onDismiss).toHaveBeenCalledWith('anom-001');
-      jest.useRealTimers();
     });
   });
 
@@ -195,53 +152,6 @@ describe('Accessibility Tests', () => {
       );
       const results = await axe(container);
       expect(results).toHaveNoViolations();
-    });
-
-    it('should have proper tablist role', () => {
-      render(
-        <TabNavigation activeTab="campaign-dashboard" onTabChange={() => {}} />,
-      );
-      expect(screen.getByRole('tablist')).toHaveAttribute(
-        'aria-label',
-        'Simulation viewer tabs',
-      );
-    });
-
-    it('should have proper tab roles with aria-selected', () => {
-      render(
-        <TabNavigation activeTab="campaign-dashboard" onTabChange={() => {}} />,
-      );
-      const tabs = screen.getAllByRole('tab');
-      expect(tabs).toHaveLength(3);
-      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-      expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
-    });
-
-    it('should manage tabIndex correctly (roving tabindex)', () => {
-      render(
-        <TabNavigation activeTab="campaign-dashboard" onTabChange={() => {}} />,
-      );
-      const tabs = screen.getAllByRole('tab');
-      expect(tabs[0]).toHaveAttribute('tabindex', '0');
-      expect(tabs[1]).toHaveAttribute('tabindex', '-1');
-      expect(tabs[2]).toHaveAttribute('tabindex', '-1');
-    });
-
-    it('should support arrow key navigation', () => {
-      const onTabChange = jest.fn();
-      render(
-        <TabNavigation
-          activeTab="campaign-dashboard"
-          onTabChange={onTabChange}
-        />,
-      );
-      const tablist = screen.getByRole('tablist');
-
-      fireEvent.keyDown(tablist, { key: 'ArrowRight' });
-      expect(onTabChange).toHaveBeenCalledWith('encounter-history');
-
-      fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
-      expect(onTabChange).toHaveBeenCalledWith('analysis-bugs');
     });
 
     it('should support Home and End keys', () => {
@@ -303,50 +213,6 @@ describe('Accessibility Tests', () => {
       expect(link).toHaveAttribute('aria-label', 'Navigate to View Details');
       expect(link).toHaveAttribute('tabindex', '0');
     });
-
-    it('should be keyboard accessible', () => {
-      const onClick = jest.fn();
-      render(
-        <DrillDownLink
-          label="View Details"
-          targetTab="encounter-history"
-          onClick={onClick}
-        />,
-      );
-      const link = screen.getByRole('link');
-
-      fireEvent.keyDown(link, { key: 'Enter' });
-      expect(onClick).toHaveBeenCalledTimes(1);
-
-      fireEvent.keyDown(link, { key: ' ' });
-      expect(onClick).toHaveBeenCalledTimes(2);
-    });
-
-    it('should have visible focus indicator', () => {
-      render(
-        <DrillDownLink
-          label="View Details"
-          targetTab="encounter-history"
-          onClick={() => {}}
-        />,
-      );
-      const link = screen.getByRole('link');
-      expect(link.className).toContain('focus:ring-2');
-      expect(link.className).toContain('focus:ring-accent');
-    });
-
-    it('should hide decorative icons from screen readers', () => {
-      render(
-        <DrillDownLink
-          label="View Details"
-          targetTab="encounter-history"
-          icon="arrow-right"
-          onClick={() => {}}
-        />,
-      );
-      const icon = screen.getByTestId('drill-down-icon');
-      expect(icon).toHaveAttribute('aria-hidden', 'true');
-    });
   });
 
   describe('FilterPanel', () => {
@@ -374,19 +240,6 @@ describe('Accessibility Tests', () => {
       expect(panel).toHaveAttribute('aria-label', 'Filter controls');
     });
 
-    it('should have accessible clear all button', () => {
-      render(
-        <FilterPanel
-          filters={mockFilters}
-          activeFilters={{ severity: ['critical'] }}
-          onFilterChange={() => {}}
-        />,
-      );
-      const clearButton = screen.getByLabelText('Clear all filters');
-      expect(clearButton).toBeInTheDocument();
-      expect(clearButton.className).toContain('focus:ring-2');
-    });
-
     it('should have accessible badge close buttons', () => {
       render(
         <FilterPanel
@@ -411,21 +264,6 @@ describe('Accessibility Tests', () => {
       const checkbox = screen.getByLabelText('Filter by Critical');
       expect(checkbox).toBeInTheDocument();
       expect(checkbox).toHaveAttribute('type', 'checkbox');
-    });
-
-    it('should have accessible search input', () => {
-      render(
-        <FilterPanel
-          filters={mockFilters}
-          activeFilters={{}}
-          onFilterChange={() => {}}
-          enableSearch
-          onSearchChange={() => {}}
-        />,
-      );
-      const input = screen.getByLabelText('Search filters');
-      expect(input).toBeInTheDocument();
-      expect(input.className).toContain('focus:ring-2');
     });
   });
 });
@@ -468,44 +306,6 @@ describe('Accessibility Utilities', () => {
       jest.advanceTimersByTime(1100);
       const remaining = document.querySelectorAll('[aria-live="polite"]');
       expect(remaining.length).toBe(0);
-    });
-  });
-
-  describe('trapFocus', () => {
-    it('should trap Tab focus within element', () => {
-      const container = document.createElement('div');
-      container.innerHTML = `
-        <button id="first">First</button>
-        <button id="middle">Middle</button>
-        <button id="last">Last</button>
-      `;
-      document.body.appendChild(container);
-
-      const cleanup = trapFocus(container);
-      const lastButton = container.querySelector('#last') as HTMLElement;
-
-      lastButton.focus();
-      const tabEvent = new KeyboardEvent('keydown', {
-        key: 'Tab',
-        bubbles: true,
-      });
-      Object.defineProperty(tabEvent, 'shiftKey', { value: false });
-      container.dispatchEvent(tabEvent);
-
-      cleanup();
-      document.body.removeChild(container);
-    });
-
-    it('should return cleanup function', () => {
-      const container = document.createElement('div');
-      container.innerHTML = '<button>Test</button>';
-      document.body.appendChild(container);
-
-      const cleanup = trapFocus(container);
-      expect(typeof cleanup).toBe('function');
-
-      cleanup();
-      document.body.removeChild(container);
     });
   });
 

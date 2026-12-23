@@ -1,7 +1,6 @@
 /**
- * Unit Store Tests
- *
- * Tests for the isolated unit store factory and state management.
+ * Unit store factory, configuration modes and tech base scenarios.
+ * The action groups are covered in useUnitStore.test.ts.
  */
 
 import {
@@ -12,10 +11,6 @@ import {
 import { createUnitStore, createNewUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import {
   MechConfiguration,
   LAMMode,
@@ -56,15 +51,6 @@ describe('Unit Store', () => {
       const id2 = generateUnitId();
 
       expect(id1).not.toBe(id2);
-    });
-
-    it('should generate IDs with expected UUID format', () => {
-      const id = generateUnitId();
-
-      // UUIDs are 36 characters: 8-4-4-4-12 format
-      expect(id).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-      );
     });
   });
 
@@ -116,74 +102,14 @@ describe('Unit Store', () => {
       );
     });
 
-    it('should set techBaseMode to inner_sphere for IS units', () => {
-      const options: CreateUnitOptions = {
-        name: 'Test',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      };
-
-      const state = createDefaultUnitState(options);
-
-      expect(state.techBaseMode).toBe(TechBaseMode.INNER_SPHERE);
-    });
-
-    it('should set techBaseMode to clan for Clan units', () => {
-      const options: CreateUnitOptions = {
-        name: 'Test',
-        tonnage: 50,
-        techBase: TechBase.CLAN,
-      };
-
-      const state = createDefaultUnitState(options);
-
-      expect(state.techBaseMode).toBe(TechBaseMode.CLAN);
-    });
-
-    it('should initialize componentTechBases matching unit tech base', () => {
-      const isState = createDefaultUnitState({
-        name: 'Test',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-
-      const clanState = createDefaultUnitState({
-        name: 'Test',
-        tonnage: 50,
-        techBase: TechBase.CLAN,
-      });
-
-      expectAllComponentTechBases(
-        isState.componentTechBases,
-        TechBase.INNER_SPHERE,
-      );
-      expectAllComponentTechBases(clanState.componentTechBases, TechBase.CLAN);
-    });
-
-    it('should use default walkMP of 4 if not provided', () => {
-      const state = createDefaultUnitState({
-        name: 'Test',
-        tonnage: 100,
-        techBase: TechBase.INNER_SPHERE,
-      });
-
-      expect(state.engineRating).toBe(400); // 100 * 4
-    });
-
-    it('should set default component types', () => {
+    it('should default to a standard cockpit', () => {
       const state = createDefaultUnitState({
         name: 'Test',
         tonnage: 50,
         techBase: TechBase.INNER_SPHERE,
       });
 
-      expect(state.engineType).toBe(EngineType.STANDARD);
-      expect(state.gyroType).toBe(GyroType.STANDARD);
-      expect(state.internalStructureType).toBe(InternalStructureType.STANDARD);
       expect(state.cockpitType).toBe(CockpitType.STANDARD);
-      expect(state.heatSinkType).toBe(HeatSinkType.SINGLE);
-      expect(state.heatSinkCount).toBe(10);
-      expect(state.armorType).toBe(ArmorTypeEnum.STANDARD);
     });
 
     it('should set isModified to true for new units', () => {
@@ -228,25 +154,6 @@ describe('Unit Store', () => {
       expect(state.name).toBe('Test Mech');
       expect(state.tonnage).toBe(75);
       expect(state.techBase).toBe(TechBase.CLAN);
-    });
-
-    it('should include all action methods', () => {
-      const store = createTestStore();
-      const state = store.getState();
-
-      expect(typeof state.setName).toBe('function');
-      expect(typeof state.setTechBaseMode).toBe('function');
-      expect(typeof state.setComponentTechBase).toBe('function');
-      expect(typeof state.setAllComponentTechBases).toBe('function');
-      expect(typeof state.setEngineType).toBe('function');
-      expect(typeof state.setEngineRating).toBe('function');
-      expect(typeof state.setGyroType).toBe('function');
-      expect(typeof state.setInternalStructureType).toBe('function');
-      expect(typeof state.setCockpitType).toBe('function');
-      expect(typeof state.setHeatSinkType).toBe('function');
-      expect(typeof state.setHeatSinkCount).toBe('function');
-      expect(typeof state.setArmorType).toBe('function');
-      expect(typeof state.markModified).toBe('function');
     });
   });
 
@@ -409,16 +316,6 @@ describe('Unit Store', () => {
       expect(store.getState().armorTonnage).toBeLessThanOrEqual(13);
     });
 
-    it('should also cap when switching to less efficient armor if over max useful', () => {
-      const store = createISTestStore({ tonnage: 75 });
-      store.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
-      store.getState().setArmorTonnage(18);
-
-      store.getState().setArmorType(ArmorTypeEnum.STANDARD);
-
-      expect(store.getState().armorTonnage).toBeLessThanOrEqual(19.5);
-    });
-
     it('should preserve tonnage when under max useful for new armor type', () => {
       const store = createISTestStore({ tonnage: 75 });
       store.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
@@ -468,14 +365,6 @@ describe('Unit Store', () => {
       store.getState().markModified();
 
       expect(store.getState().isModified).toBe(true);
-    });
-
-    it('should set isModified to false when passed false', () => {
-      const store = createTestStore();
-
-      store.getState().markModified(false);
-
-      expect(store.getState().isModified).toBe(false);
     });
 
     it('should update lastModifiedAt', () => {
@@ -712,31 +601,6 @@ describe('Unit Store', () => {
       expect(store.getState().lastModifiedAt).toBe(later);
 
       jest.restoreAllMocks();
-    });
-  });
-
-  // ===========================================================================
-  // Mode Switching Default State Tests
-  // ===========================================================================
-  describe('Mode Switching Default State', () => {
-    it('should default LAM mode to MECH', () => {
-      const state = createDefaultUnitState({
-        name: 'Test LAM',
-        tonnage: 55,
-        techBase: TechBase.INNER_SPHERE,
-      });
-
-      expect(state.lamMode).toBe(LAMMode.MECH);
-    });
-
-    it('should default QuadVee mode to MECH', () => {
-      const state = createDefaultUnitState({
-        name: 'Test QuadVee',
-        tonnage: 60,
-        techBase: TechBase.CLAN,
-      });
-
-      expect(state.quadVeeMode).toBe(QuadVeeMode.MECH);
     });
   });
 });

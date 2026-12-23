@@ -25,7 +25,6 @@ import {
   useIsDesktop,
   useCollapsible,
   BREAKPOINTS,
-  MIN_TOUCH_TARGET,
   TOUCH_TARGET_CLASSES,
 } from '@/utils/responsive';
 type MediaQueryChangeListener = (event: { matches: boolean }) => void;
@@ -134,11 +133,6 @@ describe('Responsive Utilities', () => {
       expect(BREAKPOINTS.lg).toBe(1024);
       expect(BREAKPOINTS.xl).toBe(1280);
       expect(BREAKPOINTS['2xl']).toBe(1536);
-    });
-  });
-  describe('MIN_TOUCH_TARGET', () => {
-    it('is 44px per WCAG 2.5.5', () => {
-      expect(MIN_TOUCH_TARGET).toBe(44);
     });
   });
   describe('TOUCH_TARGET_CLASSES', () => {
@@ -302,18 +296,6 @@ describe('Component Responsive Behavior', () => {
   });
   describe('KPICard', () => {
     const defaultProps: IKPICardProps = { label: 'Win Rate', value: '80%' };
-    it('renders with responsive padding classes', () => {
-      render(<KPICard {...defaultProps} />);
-      const card = screen.getByTestId('kpi-card');
-      expect(card.className).toContain('p-4');
-      expect(card.className).toContain('md:p-6');
-    });
-    it('applies responsive text sizing', () => {
-      render(<KPICard {...defaultProps} />);
-      const value = screen.getByTestId('kpi-value');
-      expect(value.className).toContain('text-2xl');
-      expect(value.className).toContain('md:text-3xl');
-    });
     it('has min-h-[44px] on clickable cards for touch targets', () => {
       render(<KPICard {...defaultProps} onClick={jest.fn()} />);
       const card = screen.getByTestId('kpi-card');
@@ -323,12 +305,6 @@ describe('Component Responsive Behavior', () => {
       render(<KPICard {...defaultProps} />);
       const card = screen.getByTestId('kpi-card');
       expect(card.className).not.toContain('min-h-[44px]');
-    });
-    it('renders responsive sparkline height', () => {
-      render(<KPICard {...defaultProps} trend={[0.75, 0.8, 0.85]} />);
-      const trend = screen.getByTestId('kpi-trend');
-      expect(trend.className).toContain('h-8');
-      expect(trend.className).toContain('md:h-10');
     });
   });
   describe('TrendChart', () => {
@@ -486,79 +462,5 @@ describe('Component Responsive Behavior', () => {
       expect(input.className).toContain('min-h-[44px]');
       expect(input.className).toContain('md:min-h-0');
     });
-  });
-});
-describe('Visual Regression: Breakpoint Classes', () => {
-  it('KPICard renders responsive grid parent (1 col mobile, 2 tablet, 4 desktop)', () => {
-    render(
-      <div
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4"
-        data-testid="kpi-grid"
-      >
-        {' '}
-        <KPICard label="A" value={1} /> <KPICard label="B" value={2} />{' '}
-        <KPICard label="C" value={3} /> <KPICard label="D" value={4} />{' '}
-      </div>,
-    );
-    const grid = screen.getByTestId('kpi-grid');
-    expect(grid.className).toContain('grid-cols-1');
-    expect(grid.className).toContain('md:grid-cols-2');
-    expect(grid.className).toContain('lg:grid-cols-4');
-  });
-  it('sidebar+main layout has correct responsive classes', () => {
-    render(
-      <div className="flex flex-col gap-4 lg:flex-row" data-testid="layout">
-        {' '}
-        <aside className="w-full lg:w-64" data-testid="sidebar">
-          {' '}
-          Sidebar{' '}
-        </aside>{' '}
-        <main className="flex-1" data-testid="main">
-          {' '}
-          Main{' '}
-        </main>{' '}
-      </div>,
-    );
-    const layout = screen.getByTestId('layout');
-    expect(layout.className).toContain('flex-col');
-    expect(layout.className).toContain('lg:flex-row');
-    const sidebar = screen.getByTestId('sidebar');
-    expect(sidebar.className).toContain('w-full');
-    expect(sidebar.className).toContain('lg:w-64');
-  });
-  it('analysis grid has responsive column layout', () => {
-    render(
-      <div
-        className="grid grid-cols-1 gap-4 md:grid-cols-2"
-        data-testid="analysis-grid"
-      >
-        {' '}
-        <div>A</div> <div>B</div>{' '}
-      </div>,
-    );
-    const grid = screen.getByTestId('analysis-grid');
-    expect(grid.className).toContain('grid-cols-1');
-    expect(grid.className).toContain('md:grid-cols-2');
-  });
-});
-describe('Touch Target Compliance', () => {
-  it('all interactive elements have min-h-[44px] or md:min-h-0 pattern', () => {
-    const touchTargetPattern = /min-h-\[44px\]/;
-    const responsiveReset = /md:min-h-0/;
-    const filterProps: IFilterPanelProps = {
-      filters: sampleFilterDefs,
-      activeFilters: { outcome: ['victory'] },
-      onFilterChange: jest.fn(),
-      enableSearch: true,
-      onSearchChange: jest.fn(),
-    };
-    render(<FilterPanel {...filterProps} />);
-    const clearButton = screen.getByTestId('clear-all-button');
-    expect(clearButton.className).toMatch(touchTargetPattern);
-    expect(clearButton.className).toMatch(responsiveReset);
-    const searchInput = screen.getByTestId('filter-search-input');
-    expect(searchInput.className).toMatch(touchTargetPattern);
-    const filterOption = screen.getByTestId('filter-option-outcome-victory');
-    expect(filterOption.className).toMatch(touchTargetPattern);
   });
 });

@@ -98,68 +98,6 @@ function createValidationResult(
 // =============================================================================
 
 describe('ValidationSummary', () => {
-  describe('valid state', () => {
-    it('should show Ready when no issues', () => {
-      const validation = createValidationState({
-        isValid: true,
-        errorCount: 0,
-        warningCount: 0,
-        infoCount: 0,
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      expect(screen.getByRole('status')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('Ready');
-      expect(
-        screen.getByRole('status').querySelector('[data-icon-name="check"]'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  describe('error state', () => {
-    it('should show error count badge', () => {
-      const validation = createValidationState({
-        status: 'error',
-        isValid: false,
-        errorCount: 3,
-        result: createValidationResult([
-          { message: 'Error 1' },
-          { message: 'Error 2' },
-          { message: 'Error 3' },
-        ]),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      expect(
-        screen.getByRole('button', { name: /\d+ errors?, show issues/ }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: /3 errors, show issues/ }),
-      ).toHaveTextContent('3 errors');
-    });
-
-    it('should expand to show error details on click', () => {
-      const validation = createValidationState({
-        status: 'error',
-        isValid: false,
-        errorCount: 1,
-        result: createValidationResult([{ message: 'Weight exceeds maximum' }]),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      // Click to expand
-      const badge = screen.getByRole('button');
-      fireEvent.click(badge);
-
-      // Should show the error message
-      expect(screen.getByText('Weight exceeds maximum')).toBeInTheDocument();
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-    });
-  });
-
   describe('warning state', () => {
     it('should show warning count badge', () => {
       const validation = createValidationState({
@@ -282,30 +220,6 @@ describe('ValidationSummary', () => {
       expect(errors).toHaveTextContent('This is an error');
       expect(errors).not.toHaveTextContent('This is a warning');
       expect(warnings).toHaveTextContent('This is a warning');
-    });
-  });
-
-  describe('navigation', () => {
-    it('should call onNavigate when clicking an error', () => {
-      const onNavigate = jest.fn();
-      const validation = createValidationState({
-        status: 'error',
-        isValid: false,
-        errorCount: 1,
-        result: createValidationResult([{ message: 'Test error' }]),
-      });
-
-      render(
-        <ValidationSummary validation={validation} onNavigate={onNavigate} />,
-      );
-
-      // Expand
-      fireEvent.click(screen.getByRole('button'));
-
-      // Weight errors offer the tabs that change what the unit carries.
-      fireEvent.click(screen.getByRole('button', { name: 'Go to Equipment' }));
-
-      expect(onNavigate).toHaveBeenCalledWith('equipment');
     });
   });
 

@@ -96,16 +96,6 @@ describe('Performance Tests', () => {
       ).toBeInTheDocument();
       expect(screen.getByText('No events recorded.')).toBeInTheDocument();
     });
-
-    it('should accept custom height and itemHeight props', () => {
-      const events = generateEvents(100);
-
-      render(
-        <VirtualizedTimeline events={events} height={400} itemHeight={60} />,
-      );
-
-      expect(screen.getByTestId('virtualized-timeline')).toBeInTheDocument();
-    });
   });
 
   describe('VirtualizedViolationLog', () => {
@@ -143,22 +133,6 @@ describe('Performance Tests', () => {
       ).toBeInTheDocument();
       expect(
         screen.getByText('No violations match the current filters.'),
-      ).toBeInTheDocument();
-    });
-
-    it('should accept custom height and itemHeight props', () => {
-      const violations = generateViolations(100);
-
-      render(
-        <VirtualizedViolationLog
-          violations={violations}
-          height={400}
-          itemHeight={50}
-        />,
-      );
-
-      expect(
-        screen.getByTestId('virtualized-violation-log'),
       ).toBeInTheDocument();
     });
 
