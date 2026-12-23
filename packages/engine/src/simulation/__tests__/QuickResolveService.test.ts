@@ -7,8 +7,6 @@
  * This is the same trap that bit Phase 1's `selectTarget`; if a future
  * change introduces non-deterministic engine consumption, this test
  * MUST fail.
- *
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import {
@@ -26,10 +24,16 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import * as GameEngineModule from '@/engine/GameEngine';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import locust from '../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
+import awesome from '../../../../../public/data/units/battlemechs/2-star-league/standard/Awesome AWS-8Q.json';
+import { aggregateBatchOutcomes } from '../aggregateBatchOutcomes';
 import {
   DEFAULT_RUN_COUNT,
   ERR_INVALID_RUN_COUNT,
@@ -408,6 +412,43 @@ describe('QuickResolveService forecast configuration', () => {
       expect(session.config.victoryConditions).toEqual(['turn_limit:2']);
     }
   });
+});
+
+it('forecasts with the turn rules the battle itself is played by', async () => {
+  // The heavier 'Mech kicks the light one to pieces.
+  const design = (data: object) => JSON.parse(JSON.stringify(data));
+  const adapted = [
+    { ...adaptUnitFromData(design(awesome)), id: 'player-1' },
+    {
+      ...adaptUnitFromData(design(locust), { side: GameSide.Opponent }),
+      id: 'opponent-1',
+    },
+  ];
+  const battle = {
+    playerUnits: [adapted[0]],
+    opponentUnits: [adapted[1]],
+    gameUnits: battleConfig.gameUnits,
+    engineConfig: { mapRadius: 9, turnLimit: 24 },
+  };
+  const played = [1, 2, 3, 4, 5].map((seed, runIndex) => {
+    const session = createLiveBattleEngine({
+      ...battle.engineConfig,
+      seed,
+    }).runToCompletion(
+      battle.playerUnits,
+      battle.opponentUnits,
+      battle.gameUnits,
+    );
+    return {
+      runIndex,
+      seed,
+      durationMs: 0,
+      report: derivePostBattleReport(session),
+    };
+  });
+  expect(await runBatch(battle, { runs: 5, baseSeed: 1 })).toEqual(
+    aggregateBatchOutcomes(played, 1),
+  );
 });
 
 // =============================================================================

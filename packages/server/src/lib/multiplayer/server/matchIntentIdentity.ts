@@ -1,6 +1,5 @@
 /**
  * Identity and admission for human combat orders.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { createHash } from 'node:crypto';
 

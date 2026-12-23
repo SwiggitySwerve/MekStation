@@ -1,5 +1,4 @@
 import type { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
-/** @spec openspec/specs/game-session-management/spec.md */
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { UnitId } from '@/types/gameplay/TacticalShellInterfaces';
 

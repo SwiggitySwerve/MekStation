@@ -19,8 +19,6 @@
  *
  * So this module opens its own connection and deliberately imports
  * NOTHING from the production persistence layer.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (20.3)
  */
 
 import Database from 'better-sqlite3';

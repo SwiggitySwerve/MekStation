@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React, { useId } from 'react';
 
 interface IStarterChoice<T> {

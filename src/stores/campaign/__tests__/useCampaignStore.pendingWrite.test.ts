@@ -4,8 +4,6 @@
  * The marker is only evidence if it survives exactly what the copy survives:
  * the real `persist` partialize -> localStorage -> merge cycle a page reload
  * runs. A mocked store cannot show that, so these rows use the real one.
- *
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
  */
 
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';

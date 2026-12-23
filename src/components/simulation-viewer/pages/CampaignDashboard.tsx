@@ -149,5 +149,3 @@ export const CampaignDashboard: React.FC<ICampaignDashboardProps> = ({
     </main>
   );
 };
-
-export default CampaignDashboard;

@@ -11,7 +11,6 @@ import { coordToKey, hexEquals } from '../hexMath';
 type Mode = MovementType | MovementTravelMode;
 
 /** A turn in place does not create a new arrival. An explicit loop does.
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 export function leavesMovementOrigin(
   from: IHexCoordinate,

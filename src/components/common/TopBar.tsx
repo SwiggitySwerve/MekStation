@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 /**
  * TopBar Navigation Component
- * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  */
 import React, { useState, useEffect } from 'react';
 

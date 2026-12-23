@@ -3,7 +3,7 @@
  * progression gate reads it. The server owns the table and every write.
  */
 
-export const COORDINATED_CORRECTION_SAGA_STATES = [
+const COORDINATED_CORRECTION_SAGA_STATES = [
   'source-recorded',
   'manifest-sealed',
   'target-pending',

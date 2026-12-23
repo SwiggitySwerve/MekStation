@@ -7,8 +7,6 @@
  * morale processors through a real `DayPipelineRegistry` so the signal the
  * morale processor sees is the one the daily-costs processor actually emits,
  * over repeated days, and across a serialize / JSON / deserialize reload.
- *
- * @spec openspec/changes/fix-company-morale-pay-baseline/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

@@ -4,8 +4,6 @@
  * Per `add-campaign-combat-loop` task 3.3: launching a generated
  * encounter produces a campaign-linked session; the linkage fields
  * round-trip to the session.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -1,8 +1,6 @@
 /**
  * Inputs shared by an actual launch and its Quick Resolve forecast. Only
  * launch may attach campaign identifiers, commit or publish the result.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/simulation-system/spec.md
  */
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';

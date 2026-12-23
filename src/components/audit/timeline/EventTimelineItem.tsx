@@ -1,8 +1,6 @@
 /**
  * EventTimelineItem Component
  * Displays a single event in the timeline with icon, type badge, timestamp, and payload summary.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React from 'react';
@@ -293,5 +291,3 @@ export function EventTimelineItem({
     </Card>
   );
 }
-
-export default EventTimelineItem;

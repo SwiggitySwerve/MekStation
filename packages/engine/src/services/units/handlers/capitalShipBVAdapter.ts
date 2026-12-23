@@ -38,7 +38,7 @@ export type LargeAerospaceHandlerUnit =
  * Preserves everything after the first `:` (lowercased) so `:size:<n>`, `:<shots>`,
  * and malformed suffixes stay subject to `parseLargeAerospaceMount` validation.
  */
-export function normalizeLargeAerospaceMountId(raw: string): string {
+function normalizeLargeAerospaceMountId(raw: string): string {
   const trimmed = raw.trim();
   const colonIdx = trimmed.indexOf(':');
   const base = colonIdx >= 0 ? trimmed.slice(0, colonIdx) : trimmed;

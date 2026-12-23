@@ -4,8 +4,6 @@
  * POST /api/vault/public - Make an item/folder/category public
  * DELETE /api/vault/public - Remove public access
  * GET /api/vault/public - List all public items
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

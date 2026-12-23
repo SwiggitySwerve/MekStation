@@ -6,9 +6,6 @@
  * `battleMorale` breaks, or when the unit is crippled. This module
  * holds the eligibility predicates — pure functions over the derived
  * state — that the end-of-phase check consults.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
- *   — Requirement: Forced Withdrawal Rule
  */
 
 import {

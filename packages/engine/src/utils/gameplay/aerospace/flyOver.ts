@@ -7,8 +7,6 @@
  * hex adds +2 to-hit penalty to that shot.
  *
  * Bomb loads drop one bomb per declared drop hex (bomb bays only).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md (Fly-Over)
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';

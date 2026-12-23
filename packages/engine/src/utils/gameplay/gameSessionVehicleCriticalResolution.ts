@@ -38,6 +38,10 @@ import {
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
 import { hasEngine } from './vehicleCriticalTables';
+import {
+  isPrimaryTurretLocked,
+  isSecondaryTurretLocked,
+} from './vehicleFiringArc';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -137,6 +141,9 @@ function resolveOneVehicleCritical(
     input.location,
     critResult.applied,
     critResult.state.destroyed,
+    critResult.applied.kind === 'weapon_destroyed'
+      ? destroyedGun(input, unit)
+      : undefined,
   );
 
   if (critResult.ammoExplosion) {
@@ -155,12 +162,34 @@ function resolveOneVehicleCritical(
   };
 }
 
+/**
+ * The gun a "weapon destroyed" takes: on 1-3 the one the defender would give
+ * up, the lowest Battle Value, on 4-6 the highest (MegaMek 48fcb2f64a1b
+ * TWGameManager.java:22608-22632). A battle recorded without its vehicles'
+ * guns names none and rolls nothing.
+ */
+function destroyedGun(
+  { d6Roller, location, targetDefinition }: IVehicleCriticalDispatchInput,
+  unit: IUnitGameState,
+): { readonly id: string; readonly name: string } | undefined {
+  const guns =
+    targetDefinition?.vehicleInit?.criticalAvailability?.weaponsByLocation?.[
+      location
+    ]?.filter(
+      ({ id }) => !unit.componentDamage?.weaponsDestroyed.includes(id),
+    ) ?? [];
+  if (guns.length === 0) return undefined;
+  return d6Roller() < 4 ? guns[guns.length - 1] : guns[0];
+}
+
 function turretIsLocked(
-  { turretLock }: IVehicleCombatState,
+  state: IVehicleCombatState,
   location: VehicleLocation | VTOLLocation,
 ): boolean {
-  if (location === VehicleLocation.TURRET) return turretLock.primaryLocked;
-  return location === VehicleLocation.TURRET_2 && turretLock.secondaryLocked;
+  if (location === VehicleLocation.TURRET) return isPrimaryTurretLocked(state);
+  return (
+    location === VehicleLocation.TURRET_2 && isSecondaryTurretLocked(state)
+  );
 }
 
 function emitVehicleCriticalEvents(
@@ -169,6 +198,7 @@ function emitVehicleCriticalEvents(
   location: VehicleLocation | VTOLLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
+  gun?: { readonly id: string; readonly name: string },
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -183,11 +213,21 @@ function emitVehicleCriticalEvents(
     location,
     0,
     vehicleCritComponentType(crit.kind),
-    vehicleCritComponentName(crit.kind),
+    gun?.name ?? vehicleCritComponentName(crit.kind),
     crit.kind,
-    destroyed,
+    destroyed || gun !== undefined,
+    undefined,
+    undefined,
+    gun?.id,
   );
-  output.emit(critical);
+  output.emit(
+    crit.kind === 'turret_jammed'
+      ? {
+          ...critical,
+          payload: { ...critical.payload, clearableTurretJam: true },
+        }
+      : critical,
+  );
 
   if (
     crit.kind === 'crew_stunned' ||
@@ -229,7 +269,7 @@ function emitVehicleCriticalEvents(
         location,
         'weapon',
         0,
-        'Vehicle weapon',
+        gun?.name ?? 'Vehicle weapon',
       ),
     );
   }

@@ -128,9 +128,6 @@ mekstation/
 ├── public/
 │   ├── data/            # Canonical unit and equipment datasets
 │   └── record-sheets/   # Fetched mm-data assets (git-ignored)
-├── openspec/
-│   ├── specs/           # Domain specifications (source of truth)
-│   └── changes/         # Change proposals
 └── docs/                # This documentation
 ```
 
@@ -160,33 +157,20 @@ npm run storybook
 
 - **UI Components**: Button, Card, Badge, Input, StatDisplay, etc.
 - **Common Components**: ControlledInput, ErrorBoundary, Pagination
-- **Armor Components**: ArmorLocation with interactive controls
-- **Gameplay Components**: AmmoCounter, HeatTracker, ArmorPip
-- **Shared Components**: Toast notifications, ActionSheet
+- **Shared Components**: Toast notifications
 - **Design System Docs**: Colors, Typography, Spacing reference
 
 ## Development URLs
 
 - `/` - Home page
 - `/compendium` - Unit browser
-- `/equipment` - Equipment database
+- `/compendium/equipment` - Equipment database
 
 ## Understanding the Codebase
 
 ### Domain Logic
 
-All BattleTech construction rules are documented in OpenSpec:
-
-```bash
-# Install the pinned OpenSpec CLI once per clone
-npm ci --prefix tools/openspec
-
-# List all specifications
-node tools/openspec/run.mjs 1.5.0 list --specs
-
-# View a specific spec
-node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
-```
+The BattleTech rules are in the code. Construction rules are in `packages/engine/src/utils/construction/`, combat and movement rules in `packages/engine/src/utils/gameplay/`. The `RULES.md` files there give the reasons and the MegaMek sources.
 
 ### Type System
 
@@ -209,5 +193,5 @@ Which part holds what, and what it may import, is in [`packages/README.md`](../.
 ## Next Steps
 
 1. Read [Coding Standards](./coding-standards.md) for development guidelines
-2. Explore OpenSpec specs for domain knowledge
+2. Read the `RULES.md` files beside the code for domain knowledge
 3. Check the root `AGENTS.md` for project-specific rules

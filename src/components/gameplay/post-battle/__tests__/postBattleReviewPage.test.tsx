@@ -4,8 +4,6 @@
  * Asserts the page-level wiring between the "Return to Campaign" CTA on
  * `PostBattleReviewScreen` and `useCampaignStore.markBattleReviewed` —
  * the implementation that closes `add-post-battle-review-ui` § 8.3.
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/after-combat-report/spec.md
  */
 
 import '@testing-library/jest-dom';

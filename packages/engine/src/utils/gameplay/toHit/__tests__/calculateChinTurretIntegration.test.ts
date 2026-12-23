@@ -7,9 +7,6 @@
  * accumulator. These tests assert that, when the attacker state carries
  * the vehicle-only chin-turret context fields, the +1 modifier appears
  * in the final modifier breakdown and the final to-hit reflects it.
- *
- * @spec openspec/specs/firing-arc-calculation/spec.md
- *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
 import { describe, expect, it } from '@jest/globals';

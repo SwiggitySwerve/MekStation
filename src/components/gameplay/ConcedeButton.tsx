@@ -7,9 +7,6 @@
  *
  * The button is a no-op (and rendered disabled) when the match has
  * already ended so a player cannot concede twice.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle)
  */
 
 import { useRouter } from 'next/router';
@@ -233,5 +230,3 @@ export function ConcedeButton({
     </>
   );
 }
-
-export default ConcedeButton;

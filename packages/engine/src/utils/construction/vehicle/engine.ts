@@ -36,7 +36,7 @@ import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
 // Maximum engine rating for combat vehicles (TechManual rule)
-export const VEHICLE_MAX_ENGINE_RATING = 400;
+const VEHICLE_MAX_ENGINE_RATING = 400;
 
 /**
  * Non-fusion engines for engine classification and motion restrictions; the
@@ -154,7 +154,6 @@ export interface CombatVehicleEngineContext {
  *
  * Round the modified engine weight before shielding, then round again.
  * Support vehicles use a different engine formula and rounding standard.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  * Source: MegaMek 48fcb2f64a1b Engine.getWeightEngine (Engine.java:396-450).
  */
 export function computeVehicleEngineWeight(

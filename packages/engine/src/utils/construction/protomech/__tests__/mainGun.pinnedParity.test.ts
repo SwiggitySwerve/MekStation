@@ -10,8 +10,6 @@
  * Scope: Main Gun and arms (TestProtoMek.java:593-665 and the slot/weight/weapon
  * checks in hasIllegalEquipmentCombinations, 296-380). Torso needs the armor slot
  * and variable-weight miscellany and is not part of this rule.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import fs from 'node:fs';

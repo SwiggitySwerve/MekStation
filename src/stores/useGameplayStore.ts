@@ -14,8 +14,6 @@
  * leaving the public hook surface (`useGameplayStore`,
  * `InteractivePhase`, `useSelectedUnit`, `selectIsGameCompleted`,
  * `useIsGameCompleted`) unchanged.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import { createContext, useContext } from 'react';
@@ -129,12 +127,7 @@ import {
 
 export { InteractivePhase, selectIsGameCompleted };
 export { selectLocalMatchGraceRemainingMs, selectLocalMatchStatus };
-export type {
-  IAttackPlan,
-  IPlannedMovement,
-  ISelectedUnitProjection,
-  SpectatorMode,
-};
+export type { IPlannedMovement, ISelectedUnitProjection, SpectatorMode };
 
 // =============================================================================
 // Types
@@ -777,7 +770,7 @@ export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);
 
 /** A hosted or solo board uses only the draft reducers. It has no local
  * engine, global subscriptions, persistence or authority to settle an order.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+ */
 export const BattleDraftContext = createContext<StoreApi<GameplayStore> | null>(
   null,
 );
@@ -802,14 +795,6 @@ export function useSelectedUnit(): ISelectedUnitProjection | null {
   const id = useGameplayStore((s) => s.ui.selectedUnitId);
   const session = useGameplayStore((s) => s.session);
   return projectSelectedUnit(id, session);
-}
-
-/**
- * Hook form of `selectIsGameCompleted` for components that prefer
- * the named-hook idiom over passing the selector directly.
- */
-export function useIsGameCompleted(): boolean {
-  return useGameplayStore(selectIsGameCompleted);
 }
 
 // ---------------------------------------------------------------------------

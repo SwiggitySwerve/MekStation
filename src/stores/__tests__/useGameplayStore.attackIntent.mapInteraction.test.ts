@@ -8,8 +8,6 @@
  * Exercises `handleInteractiveTokenClickLogic` with a stubbed
  * InteractiveSession so the routing (click → focusTargetReducer) is under
  * test, not the engine.
- *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

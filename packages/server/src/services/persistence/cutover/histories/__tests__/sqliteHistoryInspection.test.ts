@@ -2,9 +2,7 @@
  * Read-only history inspection over copies of real stores: a journal
  * campaign with a settled and a suspended solo battle, and hosted logs in
  * `DurableMatchStore`. Every negative case changes one copied row.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/event-store/spec.md
- * @spec openspec/specs/game-session-management/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 
@@ -365,7 +363,7 @@ describe('inspectSqliteHistories', () => {
     },
   );
 
-  it('fails closed on solo save digest, linkage, encounter and command proof', async () => {
+  it('fails closed on solo save digest, linkage, encounter and command record', async () => {
     const digest = await inspect({
       campaign: `UPDATE solo_battles SET save = json_set(save, '$.digest', '${'0'.repeat(64)}')
         WHERE match_id = '${paths.soloDone}'`,
@@ -416,7 +414,7 @@ describe('inspectSqliteHistories', () => {
       state: SqliteHistoryState.Suspended,
     });
     expect(codesOf(commands, solo(paths.soloLive))).toEqual([
-      SqliteHistoryIssueCode.CommandReplayFailed,
+      SqliteHistoryIssueCode.CommandRecordInvalid,
     ]);
     expect(commands.clean).toBe(false);
   }, 60000);

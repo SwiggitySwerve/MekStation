@@ -87,7 +87,14 @@ const mockQuickGameState = {
     },
     scenarioConfig: {} as { enemyFaction?: string },
     scenario: {
+      opFor: {
+        units: [],
+        totalBV: 1041,
+        targetBV: 1041,
+        metadata: { faction: 'PIRATES', difficultyMultiplier: 1 },
+      },
       template: {
+        defaultOpForMultiplier: 1,
         name: 'Training Skirmish',
         description: 'A small practice fight.',
         objectiveType: 'annihilation',

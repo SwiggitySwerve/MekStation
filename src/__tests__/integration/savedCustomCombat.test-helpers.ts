@@ -2,8 +2,6 @@
  * Shared steps for the saved custom unit combat journeys: a restartable
  * production library on disk, a library save, the server's pinned-revision
  * adaptation, a duel against a catalog Locust, and one player-commanded turn.
- *
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +14,7 @@ import {
   adaptUnit,
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
-import { GameEngine } from '@/engine/GameEngine';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -42,6 +40,7 @@ import {
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 export const PLAYER = 'player-1-bulwark';
 export const OPPONENT = 'opponent-1-locust';
@@ -138,7 +137,7 @@ export function openSession(
     gunnery: 3,
     piloting: 5,
   }));
-  return new GameEngine({
+  return createLiveBattleEngine({
     seed: 29,
     mapRadius: 4,
     turnLimit: 3,
@@ -148,11 +147,29 @@ export function openSession(
 export const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
   events.filter((event) => event.type === type);
 
-/** Advance phases, letting the bot act for the opponent, until `phase`. */
-function advanceTo(session: InteractiveSession, phase: GamePhase): void {
-  for (let i = 0; i < 8 && session.getState().phase !== phase; i++) {
-    session.advancePhase();
+/**
+ * End the phase: the player's unit passes and the bot acts for the Locust,
+ * which holds its ground so that the player always has a shot.
+ */
+function endPhase(session: InteractiveSession): void {
+  for (
+    let unitId = session.getActiveUnitId();
+    unitId;
+    unitId = session.getActiveUnitId()
+  ) {
+    const holds = session.getState().phase === GamePhase.Movement;
+    if (unitId === PLAYER || holds) session.passActivation(unitId);
+    else session.runAITurn(GameSide.Opponent, unitId);
   }
+  // The player goes first, whoever wins the initiative roll.
+  session.advancePhase(
+    pendingInitiativeWinner(session.getSession()) ? GameSide.Player : undefined,
+  );
+}
+
+function advanceTo(session: InteractiveSession, phase: GamePhase): void {
+  for (let i = 0; i < 8 && session.getState().phase !== phase; i++)
+    endPhase(session);
   expect(session.getState().phase).toBe(phase);
 }
 
@@ -170,7 +187,6 @@ export function playPlayerTurn(session: InteractiveSession) {
     to,
   ]);
   const moved = session.getSession().events.slice(beforeMove);
-  session.runAITurn(GameSide.Opponent);
 
   advanceTo(session, GamePhase.WeaponAttack);
   const offered = session
@@ -180,7 +196,6 @@ export function playPlayerTurn(session: InteractiveSession) {
   const beforeAttack = session.getSession().events.length;
   session.applyAttack(PLAYER, OPPONENT, offered!.weapons);
   const attacked = session.getSession().events.slice(beforeAttack);
-  session.runAITurn(GameSide.Opponent);
 
   const beforeEnd = session.getSession().events.length;
   for (
@@ -188,7 +203,7 @@ export function playPlayerTurn(session: InteractiveSession) {
     i < 8 && session.getState().turn === 1 && !session.isGameOver();
     i++
   )
-    session.advancePhase();
+    endPhase(session);
   const resolved = session.getSession().events.slice(beforeEnd);
   return { start, to, moved, attacked, resolved, weapons: offered!.weapons };
 }

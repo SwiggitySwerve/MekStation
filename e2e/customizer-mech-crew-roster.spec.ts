@@ -5,8 +5,6 @@
  *
  * Real catalog, save API and sheet renderer throughout. The print harness only
  * records the real popup document instead of opening an OS dialog.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';

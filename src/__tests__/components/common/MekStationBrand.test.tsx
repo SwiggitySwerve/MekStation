@@ -3,8 +3,6 @@
  * size beside a hand-drawn vector wordmark, in the desktop top bar, the phone
  * menu and the customizer's app-menu trigger. Accessible names stay exactly
  * "MekStation" / "MekStation menu" at every breakpoint.
- *
- * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';

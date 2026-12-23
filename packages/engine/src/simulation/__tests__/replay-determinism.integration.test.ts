@@ -2,8 +2,8 @@
  * Phase 5 of `add-combat-fidelity-suite` — replay determinism audit
  * (`combat-analytics` delta — "Event Log Replay Determinism Audit").
  *
- * Spec contract:
- *   `combat-analytics/spec.md` — "Event Log Replay Determinism Audit"
+ * Covers:
+ *   "Event Log Replay Determinism Audit"
  *   Scenario: "Atlas-vs-Atlas mirror with same seed produces identical event logs"
  *     - GIVEN two fresh `SimulationRunner` instances each seeded with `42`
  *     - WHEN each runs the same 10-turn Atlas-vs-Atlas scenario

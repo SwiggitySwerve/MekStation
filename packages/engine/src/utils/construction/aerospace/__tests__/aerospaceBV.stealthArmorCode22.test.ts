@@ -11,8 +11,6 @@ import sources from './fixtures/stealthArmorCode22Sources.json';
  * Every fighters/ and convfighter/ BLK in mm-data 50f7efef whose numeric
  * armor_type is 22 (EquipmentType.T_ARMOR_STEALTH_VEHICLE). Pinned BV from the
  * MegaMek 48fcb2f64 P1 reference; prose tags are omitted from the source text.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md
  */
 beforeAll(() => initializeUnitTypeHandlers());
 

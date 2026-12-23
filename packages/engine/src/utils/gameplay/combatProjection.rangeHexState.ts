@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   IAttackInvalidPayload,
   IGameState,
@@ -18,6 +17,7 @@ import {
   targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
+import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
 import {
   hullDownLegWeaponBlockedReason,
@@ -153,10 +153,13 @@ function obscuredTargetIds(
 function shotBlockedReason(
   attacker: IGameState['units'][string] | undefined,
   target: IGameState['units'][string] | undefined,
+  primaryTargetId: string | undefined,
 ): string | undefined {
   return (
     (attacker && sensorsDestroyedReason(attacker)) ??
-    nativeDamageTargetBlockedReason(target)
+    nativeDamageTargetBlockedReason(target) ??
+    (target &&
+      stealthSecondaryTargetBlockedReason(target, target.id, primaryTargetId))
   );
 }
 
@@ -165,13 +168,19 @@ export function createWeaponRuleBlocker({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
+  primaryTargetId,
 }: {
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
+  readonly primaryTargetId?: string;
 }): (weapon: IWeaponStatus) => string | undefined {
-  const unavailable = shotBlockedReason(attackerUnit, projectedTargetUnit);
+  const unavailable = shotBlockedReason(
+    attackerUnit,
+    projectedTargetUnit,
+    primaryTargetId,
+  );
   return (weapon) =>
     unavailable ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
@@ -198,6 +207,7 @@ export function deriveWeaponEnvironmentInvalidState({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
+  primaryTargetId,
 }: {
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -208,8 +218,13 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
+  readonly primaryTargetId?: string;
 }): IAttackInvalidState | undefined {
-  const unavailable = shotBlockedReason(attackerUnit, projectedTargetUnit);
+  const unavailable = shotBlockedReason(
+    attackerUnit,
+    projectedTargetUnit,
+    primaryTargetId,
+  );
   if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (
     waterAttackInvalidState({

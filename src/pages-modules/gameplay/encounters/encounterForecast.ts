@@ -4,9 +4,6 @@
  * rules, the effective campaign linkage, the linked campaign roster and the
  * assigned-design reader — and refuses whatever the launch would refuse.
  * It never launches, links, publishes or records anything.
- *
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { useCallback, useMemo, useRef } from 'react';
 

@@ -2,7 +2,6 @@
  * Exact comparison of a snapshot with what a staged copy actually holds.
  * The copy is read back through the same capture path, so the comparison
  * covers keys, values, schemas, versions and counts in one proof.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { snapshotProof } from './browserSnapshotProofs';
@@ -184,7 +183,7 @@ export function compareBrowserSnapshots(
 }
 
 /** Specs that accept exactly what the snapshot recorded. */
-export function specsFromSnapshot(
+function specsFromSnapshot(
   snapshot: IBrowserStoreSnapshot,
 ): readonly IDatabaseSpec[] {
   return snapshot.databases.map((db) => ({

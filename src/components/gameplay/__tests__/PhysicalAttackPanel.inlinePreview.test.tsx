@@ -3,9 +3,6 @@
  * command or hotkey, or a row's preview control) shows its forecast inline in
  * the Orders area and sends nothing. Only a Declare the player presses sends,
  * and the same draft is never sent twice against the same session.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

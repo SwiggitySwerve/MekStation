@@ -4,7 +4,6 @@
  * mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985
  * templates_us/mek_biped_default.svg:3244-3707 and
  * templates_iso/mek_biped_default.svg:3264-3727.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import type { ProcessLayoutParams } from './ArmorPipLayout.types';
 

@@ -29,10 +29,6 @@
  *     preview first.
  *  7. After a successful commit the panel shows a summary line (task 5.4)
  *     until the player advances past the PhysicalAttack phase.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
@@ -492,5 +488,3 @@ export function PhysicalAttackPanel({
     </PhysicalAttackPlanView>
   );
 }
-
-export default PhysicalAttackPanel;

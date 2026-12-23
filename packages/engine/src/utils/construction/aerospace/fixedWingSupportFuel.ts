@@ -62,7 +62,7 @@ export const FWS_FUEL_REQUIRED_ERROR =
  * Mass in kg per fuel point by support size class (Small / Medium / Large)
  * and engine tech rating index A = 0 .. F = 5 (`FixedWingSupport.java:157-161`).
  */
-export const FWS_KG_PER_FUEL_POINT: readonly (readonly number[])[] = [
+const FWS_KG_PER_FUEL_POINT: readonly (readonly number[])[] = [
   [50, 30, 23, 15, 13, 10], // small (< 5 t)
   [63, 38, 25, 20, 18, 15], // medium (<= 100 t FWS, <= 300 t Airship)
   [83, 50, 35, 28, 23, 20], // large (> 100 t FWS, > 300 t Airship)
@@ -81,10 +81,7 @@ const FWS_PROP_AIRSHIP_EXEMPT_ENGINE_NAMES = new Set<string>([
   'SOLAR',
 ]);
 
-export {
-  resolveFwsBlkFuelPoints,
-  type FwsBlkFuelResolution,
-} from './fixedWingSupportInputs';
+export { resolveFwsBlkFuelPoints } from './fixedWingSupportInputs';
 
 export type FwsEquipmentItem = string | { readonly equipmentId: string };
 

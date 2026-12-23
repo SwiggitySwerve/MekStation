@@ -1,10 +1,8 @@
 /**
  * Hiring Panel — Storybook stories
  *
- * Covers tasks.md 2.4: populated, empty, and error variants of the
+ * Covers: populated, empty, and error variants of the
  * Personnel & Hiring surface (CP2b — `add-campaign-command-ui`, design D8).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

@@ -5,10 +5,6 @@
  * `deserializeEvent` for event lines, the `ReplaySource` enum for index
  * entries, and `parseBundle` / `isBundleVersionCompatible` for vault exports.
  * See RULES.md §Shapes.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import path from 'node:path';
@@ -27,7 +23,7 @@ import { deserializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 import { resolveManifestLink } from './fileCutoverPaths';
 
-export const REPLAY_INDEX_BASENAME = 'replay-index.json';
+const REPLAY_INDEX_BASENAME = 'replay-index.json';
 
 const REPLAY_SOURCES: ReadonlySet<string> = new Set(
   Object.values(ReplaySource),
@@ -40,10 +36,7 @@ export type ShapeResult =
 const reject = (detail: string): ShapeResult => ({ ok: false, detail });
 
 /** File-name rule per kind; checked before any bytes are read. */
-export function kindMatchesPath(
-  kind: FileRecordKind,
-  filePath: string,
-): boolean {
+function kindMatchesPath(kind: FileRecordKind, filePath: string): boolean {
   const base = path.posix.basename(filePath);
   switch (kind) {
     case FileRecordKind.ReplayLog:

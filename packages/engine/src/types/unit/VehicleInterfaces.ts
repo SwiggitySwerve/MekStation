@@ -2,8 +2,6 @@
  * Vehicle Unit Interfaces
  *
  * Defines interfaces for combat vehicles, VTOLs, and support vehicles.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
@@ -186,9 +184,6 @@ export interface IVehicle
    * harness can read the breakdown without recomputing. Optional because
    * legacy fixtures and freshly-parsed units may not yet have a breakdown
    * attached.
-   *
-   * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
-   *       — Requirement: Vehicle BV Breakdown on Unit State
    */
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
@@ -233,9 +228,6 @@ export interface IVTOL
 
   /**
    * Last-computed BV 2.0 breakdown for this VTOL.
-   *
-   * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
-   *       — Requirement: Vehicle BV Breakdown on Unit State
    */
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
@@ -327,9 +319,6 @@ export interface ISupportVehicle
 
   /**
    * Last-computed BV 2.0 breakdown for this support vehicle.
-   *
-   * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
-   *       — Requirement: Vehicle BV Breakdown on Unit State
    */
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
@@ -350,11 +339,6 @@ export interface ISupportVehicle
  * calculator. The optionality matches BattleArmor / ProtoMech / Infantry —
  * legacy fixtures may not have a breakdown attached until the calculator
  * runs against them.
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
- *       — Requirement: Vehicle BV Breakdown on Unit State
- * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
- *       — Requirement: Vehicle BV Dispatch
  */
 export type IVehicleUnit = IVehicle | IVTOL | ISupportVehicle;
 

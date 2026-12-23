@@ -17,8 +17,6 @@ import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
  * Editor BV uses the native contract owner. A matching source/resolved ID pair
  * restores the original token and native kind for BV; inventory keeps its
  * canonical ID and physical ammo marker. Replacing the ID expires that pair.
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
  */
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -441,7 +439,6 @@ export interface VehicleBVUnitSubset
 
 /**
  * One BV input owner for contract units and editor snapshots.
- * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
  */
 export function toVehicleBVInputFromUnit(
   unit: VehicleBVUnitSubset,

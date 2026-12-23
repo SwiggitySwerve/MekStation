@@ -9,9 +9,6 @@
  *     as stripe pattern, destroyed=red outline no fill)
  *   - Missing locations are omitted
  *   - Low-zoom simplification (no stripes) and cutoff below 0.35 (no ring)
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
- *        §Armor Pip Damage Overlay
  */
 
 import { render } from '@testing-library/react';

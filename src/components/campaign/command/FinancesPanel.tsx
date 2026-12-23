@@ -9,7 +9,6 @@
  * The panel owns NO mutation: the take-loan action is a callback the page
  * wires to `campaignCommandActions.takeLoan`.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module components/campaign/command/FinancesPanel
  */
 
@@ -354,5 +353,3 @@ export function FinancesPanel({
     </div>
   );
 }
-
-export default FinancesPanel;

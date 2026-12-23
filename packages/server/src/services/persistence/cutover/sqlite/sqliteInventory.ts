@@ -4,8 +4,7 @@
  * Every table is included, so tables this build does not know survive the
  * comparison. Row hashes are sorted, so physical order never matters.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 

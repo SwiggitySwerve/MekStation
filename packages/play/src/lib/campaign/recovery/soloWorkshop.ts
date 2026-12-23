@@ -4,8 +4,6 @@
  * whole tickets against stock on hand plus purchases of the exact deficit.
  * Work that cannot be verified against a recorded maximum, or that would
  * restore more than is missing, is blocked rather than charged.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
@@ -19,6 +17,10 @@ import { countParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
+import {
+  equipmentPriceMultiplier,
+  type IDesignTechnology,
+} from '@/lib/finances/equipmentPrice';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
@@ -34,11 +36,12 @@ import {
 export function soloWorkshopOrders(
   campaign: ICampaign,
   units: readonly IRosterUnitProjection[],
-  verifiedDesigns: ReadonlySet<string>,
+  verifiedDesigns: ReadonlyMap<string, IDesignTechnology>,
 ): ISoloRecoveryWork[] {
   const queue = campaign.repairQueue ?? [];
   const duplicateIds = duplicateTicketIds(queue);
   return units.flatMap((unit) => {
+    const design = verifiedDesigns.get(unit.unitId);
     const state = campaign.unitCombatStates[unit.unitId];
     const max = campaign.unitMaxStates?.[unit.unitId];
     if (
@@ -52,10 +55,17 @@ export function soloWorkshopOrders(
       state,
       max,
       duplicateIds,
-      verifiedDesigns.has(unit.unitId),
+      design !== undefined,
     );
     if (targets.length === 0) return [];
-    const service = quote(campaign, unit, 'service', 'Full service', targets);
+    const service = quote(
+      campaign,
+      unit,
+      design,
+      'service',
+      'Full service',
+      targets,
+    );
     const singles =
       targets.length === 1 && targets[0].kind !== 'ammo'
         ? []
@@ -63,6 +73,7 @@ export function soloWorkshopOrders(
             quote(
               campaign,
               unit,
+              design,
               t.kind === 'ammo' ? 'reload' : 'repair',
               t.label,
               [t],
@@ -75,6 +86,7 @@ export function soloWorkshopOrders(
 function quote(
   campaign: ICampaign,
   unit: IRosterUnitProjection,
+  design: IDesignTechnology | undefined,
   kind: ISoloRecoveryWork['kind'],
   label: string,
   targets: readonly ITarget[],
@@ -93,7 +105,7 @@ function quote(
   const blocked = targets.find((t) => t.blocked)?.blocked;
   if (blocked) return { ...base, cost: 0, days: 0, stock: [], blocked };
 
-  const stock = stockFor(campaign, tickets);
+  const stock = stockFor(campaign, tickets, design ?? {});
   const cost = stock.reduce((sum, item) => sum + item.cost, 0);
   if (
     !Number.isSafeInteger(cost * 100) ||
@@ -179,6 +191,7 @@ function quote(
 function stockFor(
   campaign: ICampaign,
   tickets: readonly IRepairTicket[],
+  design: IDesignTechnology,
 ): ISoloRecoveryStock[] {
   const needed = new Map<string, { kind: WorkKind; quantity: number }>();
   for (const ticket of tickets) {
@@ -206,7 +219,12 @@ function stockFor(
     const buy = quantity - use;
     const pays = kind === 'ammo' ? payForAmmunition : payForRepairs;
     const cost = pays
-      ? Math.round(buy * SOLO_SUPPLY_RATES[kind] * acquisitionCostMultiplier)
+      ? Math.round(
+          buy *
+            SOLO_SUPPLY_RATES[kind] *
+            acquisitionCostMultiplier *
+            equipmentPriceMultiplier(campaign.options, partId, design),
+        )
       : 0;
     return { partId, available, use, buy, cost };
   });
@@ -219,7 +237,9 @@ function ticketDetail(ticket: IRepairTicket): string {
     case 'structure':
       return `Restore ${ticket.pointsToRestore} structure points on ${ticket.location}`;
     case 'component':
-      return `Replace ${ticket.componentName} (${ticket.location})`;
+      return ticket.partsRequired.length > 0
+        ? `Replace ${ticket.componentName} (${ticket.location})`
+        : `${ticket.componentName} (${ticket.location})`;
     case 'ammo':
       return `Load ${ticket.pointsToRestore} rounds into ${ticket.ammoBinId}`;
     case 'heat-recovery':

@@ -88,7 +88,6 @@ describe('renderToCanvasHighDPI', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:svg-record-sheet');
   });
 
-  /** @spec openspec/specs/record-sheet-export/spec.md */
   it('decodes the same SVG inline if a disconnected browser rejects the local blob', async () => {
     const { revokeObjectURL } = installSvgImageMock({ rejectBlob: true });
     const canvas = createMockCanvas();

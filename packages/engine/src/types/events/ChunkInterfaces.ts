@@ -1,8 +1,6 @@
 /**
  * Chunk and Checkpoint Interfaces
  * Types for chunked event storage and checkpoints.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { IBaseEvent } from './BaseEventInterfaces';
@@ -85,114 +83,14 @@ export interface IEventChunk {
 // Checkpoint
 // =============================================================================
 
-/**
- * A checkpoint containing derived state at a specific sequence.
- * Used for fast state reconstruction.
- */
-export interface ICheckpoint<TState = unknown> {
-  /** Unique checkpoint ID */
-  readonly checkpointId: string;
-  /** Campaign this checkpoint belongs to (if any) */
-  readonly campaignId?: string;
-  /** Sequence number at which this checkpoint was created */
-  readonly sequence: number;
-  /** Timestamp when checkpoint was created */
-  readonly timestamp: string;
-  /** Derived state at this checkpoint */
-  readonly state: TState;
-  /** SHA-256 hash of the state */
-  readonly hash: string;
-}
-
 // =============================================================================
 // Campaign Manifest
 // =============================================================================
-
-/**
- * Index of chunks and checkpoints for a campaign.
- */
-export interface ICampaignManifest {
-  /** Campaign ID */
-  readonly campaignId: string;
-  /** Ordered list of chunk IDs */
-  readonly chunkIds: readonly string[];
-  /** Latest sequence number across all chunks */
-  readonly latestSequence: number;
-  /** ID of the latest checkpoint */
-  readonly latestCheckpointId: string | null;
-  /** Last updated timestamp */
-  readonly updatedAt: string;
-}
 
 // =============================================================================
 // Factory Function Types
 // =============================================================================
 
-/**
- * Parameters for creating a chunk summary.
- */
-export interface ICreateChunkSummaryParams {
-  events: readonly IBaseEvent[];
-}
-
-/**
- * Parameters for creating an event chunk.
- */
-export interface ICreateChunkParams {
-  chunkId?: string;
-  campaignId?: string;
-  events: readonly IBaseEvent[];
-  previousHash?: string | null;
-}
-
-/**
- * Parameters for creating a checkpoint.
- */
-export interface ICreateCheckpointParams<TState> {
-  checkpointId?: string;
-  campaignId?: string;
-  sequence: number;
-  state: TState;
-}
-
 // =============================================================================
 // Type Guards
 // =============================================================================
-
-/**
- * Type guard for ISequenceRange.
- */
-export function isSequenceRange(obj: unknown): obj is ISequenceRange {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const range = obj as ISequenceRange;
-  return typeof range.from === 'number' && typeof range.to === 'number';
-}
-
-/**
- * Type guard for IEventChunk.
- */
-export function isEventChunk(obj: unknown): obj is IEventChunk {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const chunk = obj as IEventChunk;
-  return (
-    typeof chunk.chunkId === 'string' &&
-    isSequenceRange(chunk.sequenceRange) &&
-    Array.isArray(chunk.events) &&
-    typeof chunk.summary === 'object' &&
-    typeof chunk.hash === 'string'
-  );
-}
-
-/**
- * Type guard for ICheckpoint.
- */
-export function isCheckpoint(obj: unknown): obj is ICheckpoint {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const checkpoint = obj as ICheckpoint;
-  return (
-    typeof checkpoint.checkpointId === 'string' &&
-    typeof checkpoint.sequence === 'number' &&
-    typeof checkpoint.timestamp === 'string' &&
-    typeof checkpoint.hash === 'string'
-  );
-}

@@ -7,9 +7,6 @@
  * `IntentSchema` in `packages/engine/src/types/multiplayer/Protocol.ts` — the host
  * trusts a parsed intent's shape and only re-checks it against
  * authoritative state (balance, standing, salvage pool).
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/tasks.md (task 1.3)
  */
 
 import { z } from 'zod';
@@ -27,7 +24,6 @@ import {
 // Leaf schemas
 // =============================================================================
 
-const cbillSchema = z.number().finite();
 const nonNegativeCbillSchema = z.number().finite().nonnegative();
 
 export const rosterUnitSchema = z.object({
@@ -200,6 +196,3 @@ export const CampaignEventEnvelopeSchema = z.object({
       { message: 'campaign event payload must be an object' },
     ),
 });
-
-// Re-exported so a future campaign-event validator can reuse the leaf.
-export { cbillSchema };

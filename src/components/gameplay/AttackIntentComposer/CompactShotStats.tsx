@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import React, { useRef, useState } from 'react';
 
 import type { IWeaponStatus } from '@/types/gameplay';

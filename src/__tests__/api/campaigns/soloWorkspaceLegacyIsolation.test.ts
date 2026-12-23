@@ -8,8 +8,6 @@
  * campaigns (an owner binding without a workspace) keep their behaviour.
  *
  * Real SQLite, real handlers, no service mocks.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

@@ -1,8 +1,6 @@
 /**
  * TimelineDatePicker Component
  * Date range selector with quick presets for filtering events by time.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -283,5 +281,3 @@ export function TimelineDatePicker({
     </div>
   );
 }
-
-export default TimelineDatePicker;

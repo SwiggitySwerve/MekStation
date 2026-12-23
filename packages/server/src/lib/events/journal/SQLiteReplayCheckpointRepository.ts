@@ -27,8 +27,6 @@
  * - Reads and selection are SELECT-only: journal authority rows, the
  *   store high-water, and the full-replay fallback are untouched (the
  *   contract test snapshots and proves it).
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

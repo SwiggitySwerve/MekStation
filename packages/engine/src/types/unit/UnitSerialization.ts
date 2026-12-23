@@ -1,20 +1,10 @@
-import type { ResultType } from '@/types/common/result';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 /**
  * Unit Serialization Types
  *
  * Defines JSON save/load formats and serialization interfaces.
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
-
-import { IBattleMech } from './BattleMechInterfaces';
-
-/**
- * File format version for backwards compatibility
- */
-export const CURRENT_FORMAT_VERSION = '1.0.0';
 
 /**
  * Serialized unit envelope (wrapper for saved units).
@@ -217,79 +207,4 @@ export interface ISerializedFluff {
   readonly manufacturer?: string;
   readonly primaryFactory?: string;
   readonly systemManufacturer?: Record<string, string>;
-}
-
-export interface ISerializationData {
-  readonly serializedContent: string;
-  readonly warnings: string[];
-}
-
-export interface ISerializationError {
-  readonly errors: string[];
-  readonly warnings: string[];
-}
-
-export type ISerializationResult = ResultType<
-  ISerializationData,
-  ISerializationError
->;
-
-export interface IDeserializationData {
-  readonly unit: IBattleMech;
-  readonly warnings: string[];
-  readonly migrations: string[];
-}
-
-export interface IDeserializationError {
-  readonly errors: string[];
-  readonly warnings: string[];
-  readonly migrations: string[];
-}
-
-export type IDeserializationResult = ResultType<
-  IDeserializationData,
-  IDeserializationError
->;
-
-/**
- * Unit serializer interface
- */
-export interface IUnitSerializer {
-  serialize(unit: IBattleMech): ISerializationResult;
-  deserialize(data: string): IDeserializationResult;
-  validateFormat(data: string): { isValid: boolean; errors: string[] };
-  getFormatVersion(data: string): string | null;
-}
-
-/**
- * MTF (MegaMekLab Text Format) specific types
- */
-export interface IMTFData {
-  readonly version: string;
-  readonly chassis: string;
-  readonly model: string;
-  readonly config: string;
-  readonly techBase: string;
-  readonly era: string;
-  readonly source: string;
-  readonly rules: string;
-  readonly mass: number;
-  readonly engine: string;
-  readonly structure: string;
-  readonly myomer: string;
-  readonly heatSinks: string;
-  readonly walkMP: number;
-  readonly jumpMP: number;
-  readonly armor: string;
-  readonly armorValues: Record<string, number>;
-  readonly weapons: string[];
-  readonly criticals: Record<string, string[]>;
-  readonly fluff?: Record<string, string>;
-}
-
-/**
- * MTF exporter interface
- */
-export interface IMTFExporter {
-  export(unit: IBattleMech): ISerializationResult;
 }

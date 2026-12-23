@@ -15,8 +15,6 @@
  * `src/pages/multiplayer/__tests__/` because `next.config.ts` sets
  * `pageExtensions: ['ts','tsx','js','jsx']`, so a `.tsx` under `src/pages`
  * would be picked up as a route.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import '@testing-library/jest-dom';

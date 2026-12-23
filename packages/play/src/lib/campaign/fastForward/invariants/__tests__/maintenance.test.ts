@@ -1,8 +1,6 @@
 /**
  * Maintenance and repair invariant tests (spec "Maintenance and Repair
  * Invariants Across a Fast-Forwarded Run").
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 
@@ -18,7 +16,7 @@ import {
   assertNoDuplicateRepairTickets,
   assertRepairQueueIdempotentAcrossRerun,
   assertRepairsWithinMaxCaps,
-} from '../maintenance';
+} from './maintenance.test-helpers';
 
 function makeTicket(overrides: Partial<IRepairTicket> = {}): IRepairTicket {
   return {

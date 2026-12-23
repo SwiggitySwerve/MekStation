@@ -44,7 +44,7 @@ function compareNames(left: string, right: string): number {
   );
 }
 
-export function normalizeChassisSearch(value: string): string {
+function normalizeChassisSearch(value: string): string {
   return value
     .normalize('NFKD')
     .toLowerCase()
@@ -58,7 +58,6 @@ function chassisId(name: string): ChassisId {
   return `battlemech:${slug}`;
 }
 
-/** @spec openspec/specs/battlemech-chassis-index/spec.md */
 export function buildChassisIndex(source: unknown): IChassisIndex {
   const catalog = catalogSchema.parse(source);
   if (catalog.totalUnits !== catalog.units.length) {

@@ -1,7 +1,5 @@
 /**
  * Tests for Construction Rules Core
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -12,18 +10,20 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
-  validateTonnage,
   calculateInternalStructure,
   calculateEngine,
   calculateGyro,
   calculateCockpit,
   calculateHeatSinks,
+} from '@/utils/construction/constructionRules/components';
+import {
+  validateTonnage,
   calculateArmor,
   calculateStructuralWeight,
   calculateRemainingTonnage,
-  validateConstruction,
-  MechBuildConfig,
-} from '@/utils/construction/constructionRules';
+} from '@/utils/construction/constructionRules/tonnage';
+import { MechBuildConfig } from '@/utils/construction/constructionRules/types';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
 describe('Construction Rules', () => {
   /**

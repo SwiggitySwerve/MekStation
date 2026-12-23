@@ -11,9 +11,6 @@
  * (the spec's §3) -- this scenario test directly mutates the BA squad's
  * combatState.state.swarmingUnitId to seed the attached state, which is
  * the exact same mutation a successful SwarmAttack would perform.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Swarm Fire While Attached)
  */
 
 import type { IBASwarmFireSquadDef } from '@/lib/combat/baCombat';

@@ -39,8 +39,6 @@ export const COMMANDS_PAUSED_HINT = 'Orders are paused until this clears.';
 /**
  * The always-on posture strip: one compact line, plus a short reason when
  * the posture disables orders so a disabled control is never unexplained.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 export function TacticalLifecycleStateBanner({
   posture,
@@ -71,5 +69,3 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
 }
-
-export default TacticalLifecycleStateBanner;

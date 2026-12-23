@@ -11,7 +11,6 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
 import { markTargetINarcPod } from '../phases/weaponAttackDesignatorMarkers';
 import { resetTurnState } from '../SimulationRunnerState';
 
@@ -85,12 +84,6 @@ describe('runner designator marker lifecycle', () => {
     ]);
     expect(result.units['opponent-1'].damageThisPhase).toBe(0);
     expect(result.units['opponent-1'].weaponsFiredThisTurn).toEqual([]);
-    expect(
-      SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['inarc-pod-turn-reset-lifecycle'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('turn-boundary cleanup'),
-    });
   });
 
   it('deduplicates same-team same-type iNARC pods while preserving original hit location', () => {

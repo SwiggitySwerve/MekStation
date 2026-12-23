@@ -2,7 +2,6 @@
  * The pure post-battle core must load on the solo server: no Zustand store,
  * React or browser persistence module may be reachable through its runtime
  * imports. Type-only imports are erased by the compiler and are not followed.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';

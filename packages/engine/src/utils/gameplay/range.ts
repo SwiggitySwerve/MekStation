@@ -1,8 +1,6 @@
 /**
  * Range Calculations
  * Calculate range between units and determine range brackets.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import {

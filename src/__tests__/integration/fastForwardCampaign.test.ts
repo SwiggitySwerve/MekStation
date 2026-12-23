@@ -43,14 +43,11 @@
  * verified to bridge and fight for it; the `minScenariosBridged`/
  * `minBattles` fail-loud expectations (spec: "Fixture Expectations Fail
  * Loud") still guard against a future upstream roll-stream change silently
- * breaking that. This narrowing is sanctioned by an explicit spec delta —
- * spec.md's "Fixture Expectations Fail Loud" requirement, scenario
+ * breaking that. This narrowing is allowed by the "Fixture Expectations Fail Loud" requirement, scenario
  * "Single-fight isolation fixtures may declare a reduced roll budget" —
  * added in a W3 review-fix pass so this deviation is not just a doc
  * comment (per that requirement's own "never silently" narrowing
  * discipline, mirroring how R9 is handled).
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -71,19 +68,19 @@ import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampa
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
-  assertContractPayoutExactlyOnce,
-  assertLedgerReconciles,
-  assertSalaryPathMutualExclusion,
-} from '@/lib/campaign/fastForward/invariants/ledger';
-import {
   assertNoDuplicateRepairTickets,
   assertRepairsWithinMaxCaps,
-} from '@/lib/campaign/fastForward/invariants/maintenance';
+} from '@/lib/campaign/fastForward/invariants/__tests__/maintenance.test-helpers';
 import {
   assertAwardsMatchParticipation,
   assertXpApplicationUnchangedByDuplicate,
   assertXpNonDecreasing,
-} from '@/lib/campaign/fastForward/invariants/xp';
+} from '@/lib/campaign/fastForward/invariants/__tests__/xp.test-helpers';
+import {
+  assertContractPayoutExactlyOnce,
+  assertLedgerReconciles,
+  assertSalaryPathMutualExclusion,
+} from '@/lib/campaign/fastForward/invariants/ledger';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';

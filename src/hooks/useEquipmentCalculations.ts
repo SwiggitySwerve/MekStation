@@ -3,8 +3,6 @@
  *
  * Computes total weight, critical slots, and heat for mounted equipment.
  * Handles variable equipment calculations through EquipmentCalculatorService.
- *
- * @spec openspec/specs/equipment-tray/spec.md
  */
 
 import { useMemo } from 'react';
@@ -218,5 +216,3 @@ export function useRemainingCapacity(
     };
   }, [tonnage, usedStructuralWeight, equipment]);
 }
-
-export default useEquipmentCalculations;

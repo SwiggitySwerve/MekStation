@@ -6,6 +6,7 @@ import type {
   IKeyMoment,
   KeyMomentType,
 } from '@/types/simulation-viewer/IKeyMoment';
+import type { IDamageCredit } from '@/utils/gameplay/combatStatistics';
 
 import {
   GameSide,
@@ -79,6 +80,9 @@ export interface DetectorTrackingState {
   firstBloodDetected: boolean;
   destroyedUnits: Set<string>;
   killsPerUnit: Map<string, string[]>;
+  /** Killer of each UnitDestroyed event, by sequence. */
+  killerBySequence: ReadonlyMap<number, string | undefined>;
+  damageCredits: ReadonlyMap<IGameEvent, IDamageCredit>;
   previousBvAdvantage: number;
   minPlayerBvRatio: number;
   minOpponentBvRatio: number;

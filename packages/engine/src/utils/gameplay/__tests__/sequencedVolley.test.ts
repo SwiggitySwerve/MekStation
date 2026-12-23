@@ -12,9 +12,6 @@ import {
   type IPilotHitPayload,
   type IWeaponAttack,
 } from '@/types/gameplay';
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- */
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { createPilotHitEvent, createUnitEjectedEvent } from '../gameEvents';

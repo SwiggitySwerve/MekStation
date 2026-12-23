@@ -8,9 +8,6 @@
  * The body is composed from focused sub-section components which each
  * subscribe to useAerospaceStore for the slice they own. This file orchestrates
  * the layout, the small-craft-only branches, and the validation pipeline.
- *
- * @spec openspec/specs/aerospace-unit-system/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useCallback } from 'react';
@@ -102,5 +99,3 @@ export function AerospaceStructureTab({
     </div>
   );
 }
-
-export default AerospaceStructureTab;

@@ -3,8 +3,6 @@
  *
  * Covers the type guards, the runtime proposal/decision validators, and
  * a JSON serialization round-trip for proposals and decisions.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignIntent } from '../CampaignSync';

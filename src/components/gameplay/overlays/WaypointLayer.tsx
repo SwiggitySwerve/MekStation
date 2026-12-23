@@ -27,9 +27,6 @@
  * foreground, inheriting the projection transform. In the
  * tabletop camera every anchor is the lifted cell centre and labels stay
  * upright.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
@@ -67,10 +64,6 @@ import {
   showLegPrices,
   LAST_WAYPOINT_RADIUS,
   type IWaypointPath,
-  type IWaypointRouteTotal,
-} from './waypointBadge';
-export {
-  waypointRouteTotalLabel,
   type IWaypointRouteTotal,
 } from './waypointBadge';
 
@@ -436,5 +429,3 @@ export function WaypointLayer({
     </g>
   );
 }
-
-export default WaypointLayer;

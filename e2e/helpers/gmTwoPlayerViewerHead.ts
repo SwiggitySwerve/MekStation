@@ -10,8 +10,6 @@
  *
  * Read the head once, when the order is issued, while the stream is
  * quiet. A retry resends that same head; it never re-reads it.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 /** Only the two fields observable on the player's wire. */

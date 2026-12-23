@@ -5,9 +5,6 @@
  * Tab set is data-driven from INFANTRY_TABS registry. The Field Guns tab is
  * automatically hidden for Jump and Mechanized platoons via a visibleWhen
  * predicate that reads infantryMotive from the store.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -179,5 +176,3 @@ export function InfantryCustomizer({
     </InfantryStoreContext.Provider>
   );
 }
-
-export default InfantryCustomizer;

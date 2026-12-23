@@ -2,8 +2,6 @@
  * `assertSessionInflictedDamage` — proves all three failure modes (design
  * D6), the phantom-damage naming (finding-3 regression gate), and the
  * healthy-battle pass (task 4.1).
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

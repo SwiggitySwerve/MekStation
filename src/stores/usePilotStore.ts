@@ -13,8 +13,6 @@
  * store <-> selectors circular import — same pattern as
  * useGameplayStore. Public hook surface is `usePilotStore`,
  * `useFilteredPilots`, `usePilotById`.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import { create } from 'zustand';
@@ -42,16 +40,6 @@ import {
   purchaseSPALogic,
   removeSPALogic,
 } from './usePilotStore.skills';
-
-export type {
-  CreatePilotResponse,
-  DeletePilotResponse,
-  ListPilotsResponse,
-  PilotStore,
-  PilotStoreActions,
-  PilotStoreState,
-  UpdatePilotResponse,
-} from './usePilotStore.types';
 
 // =============================================================================
 // Store Implementation

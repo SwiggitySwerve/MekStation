@@ -17,8 +17,6 @@
  *
  * Presentational: the caller owns fetching and mutation, so this panel
  * can be exercised without a live server.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import React from 'react';
@@ -159,5 +157,3 @@ export function CampaignSharePanel(
     </section>
   );
 }
-
-export default CampaignSharePanel;

@@ -4,8 +4,6 @@
  * Defines the hierarchical validation framework for all MekStation unit types.
  * Provides universal validation rules applicable to every unit, category-specific
  * rules for related unit groups, and unit-type-specific rules.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { TechBaseMode } from '../construction/TechBaseConfiguration';
@@ -45,18 +43,6 @@ export enum UnitValidationSeverity {
   WARNING = 'Warning',
   /** Informational message */
   INFO = 'Info',
-}
-
-/**
- * Rule inheritance mode
- */
-export enum RuleInheritanceMode {
-  /** Rule applies as-is from parent level */
-  INHERIT = 'inherit',
-  /** Rule completely replaces parent rule with same ID */
-  OVERRIDE = 'override',
-  /** Rule runs after parent rule, can add/modify results */
-  EXTEND = 'extend',
 }
 
 /**

@@ -7,8 +7,6 @@
  * A seat is assigned once it has a name and both skills (0 to Crew.MAX_SKILL).
  * MegaMekLab reads crew from the Entity or force and does not author it on a
  * design, so this is an app-level workflow.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useEffect, useState } from 'react';

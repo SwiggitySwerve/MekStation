@@ -102,7 +102,7 @@ export interface BattleArmorPropulsionPatch {
   readonly equipment?: IBattleArmorMountedEquipment[];
 }
 
-export function createCanonicalMechanicalJumpBoosterMount(
+function createCanonicalMechanicalJumpBoosterMount(
   instanceId: string,
 ): IBattleArmorMountedEquipment {
   return {

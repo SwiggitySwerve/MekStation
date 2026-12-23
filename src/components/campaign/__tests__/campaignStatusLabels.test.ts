@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- */
 import type {
   RepairTicketKind,
   RepairTicketStatus,

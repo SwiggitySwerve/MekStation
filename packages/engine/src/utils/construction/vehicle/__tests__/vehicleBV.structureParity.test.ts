@@ -17,7 +17,6 @@ import { calculateVehicleBV } from '../vehicleBV';
 import { toVehicleBVInput } from '../vehicleBVAdapter';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned MegaMek vehicle structure BV', () => {
   it('matches Tamerlane structure 15 and defense 141.75 through the dispatcher', () => {
     const result = calculateBattleValueForUnit(

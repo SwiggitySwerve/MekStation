@@ -5,8 +5,6 @@
  * - Cached equipment data
  * - Filter state for equipment browser
  * - Search and pagination state
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import {

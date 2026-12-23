@@ -10,9 +10,6 @@
  *      Walk, never Jump).
  *   4. playPhysicalAttackPhase returns null when no targets are in
  *      melee range, and emits PhysicalAttackDeclared when one is.
- *
- * @spec wire-bot-ai-helpers-and-capstone (no formal change folder —
- *       inline brief in PR description).
  */
 
 import { describe, it, expect } from '@jest/globals';

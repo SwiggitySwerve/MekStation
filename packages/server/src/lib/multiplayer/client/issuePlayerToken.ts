@@ -14,8 +14,6 @@
  * approaches expiry. `issuePlayerToken` accepts an optional cache; the
  * cache returns the stored token unless we're within `refreshWindowMs`
  * of expiry, in which case it mints a fresh one.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import type {
@@ -36,7 +34,7 @@ import {
 // =============================================================================
 
 /** Default token lifetime — spec says 1 hour. */
-export const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 /** Refresh threshold — spec says 5 minutes before expiry. */
 export const DEFAULT_REFRESH_WINDOW_MS = 5 * 60 * 1000;

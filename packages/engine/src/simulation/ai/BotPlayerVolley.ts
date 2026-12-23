@@ -7,6 +7,7 @@ import type { IBotBehavior, IAIUnitState, IWeapon } from './types';
 
 import { planEffectiveThreshold } from './AIHeatPlanner';
 import { estimateAIAttackToHit } from './AITargetToHitEstimate';
+import { damageAgainst } from './AIWeaponDamage';
 import {
   type AttackAI,
   applyHeatBudget,
@@ -43,7 +44,7 @@ export function expectedVolleyDamage(
  * the damage and heat of the mode each one fires in.
  */
 export function planVolley(
-  attacker: IAIUnitState,
+  unit: IAIUnitState,
   target: IAIUnitState,
   { attackAI, behavior, resource }: IVolleyRules,
   grid?: IHexGrid,
@@ -51,6 +52,13 @@ export function planVolley(
   readonly planned: readonly IFireListEntry[];
   readonly weapons: readonly IWeapon[];
 } {
+  const attacker: IAIUnitState = {
+    ...unit,
+    weapons: unit.weapons.map((weapon) => ({
+      ...weapon,
+      damage: damageAgainst(weapon, target),
+    })),
+  };
   // The heat budget: what the sinks remove plus the heat left over that
   // this behavior accepts.
   const movementHeat = computeMovementHeat(

@@ -2,8 +2,6 @@
  * The campaign pages' load-error blocks when the contract-rules reader gate
  * refuses (S1b, matrix row O): a Reload action in place of Retry, because a
  * retry against the same copy of MekStation cannot succeed.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

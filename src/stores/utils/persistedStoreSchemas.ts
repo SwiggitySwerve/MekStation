@@ -9,7 +9,6 @@
  * `z.infer` of the schema (see the exported `*Persisted` types below).
  *
  * Scope — the settings stores with small, flat persisted shapes:
- *   - theme preference
  *   - accessibility
  *   - appearance
  *   - UI behavior
@@ -18,30 +17,19 @@
  * The larger domain stores (campaign, vehicle, multi-unit, …) persist
  * deeply nested state; schema-ifying those is deferred to avoid the
  * over-strict-schema footgun (a hand-authored nested schema that rejects
- * a valid payload). See the change's `tasks.md` for the deferral note.
+ * a valid payload).
  *
  * Convention: new backward-compatible fields use `.optional()`, never
  * `.default()` — `.default()` makes a field required in the inferred
  * *input* type and would reject older payloads written before the field
  * existed.
  *
- * @see openspec/specs/validation-patterns/spec.md
  * @see src/stores/utils/zodPersistMerge.ts
  */
 
 import { z } from 'zod';
 
 import { LEGACY_UI_THEMES, UI_THEMES } from '@/constants/appearance';
-
-// =============================================================================
-// theme-preference  (useThemeStore)
-// =============================================================================
-
-/** Persisted shape of `useThemeStore` — see `IThemeState`. */
-export const ThemePersistedSchema = z.object({
-  theme: z.enum(['light', 'dark']),
-});
-export type ThemePersisted = z.infer<typeof ThemePersistedSchema>;
 
 // =============================================================================
 // mekstation-accessibility  (useAccessibilityStore)
@@ -52,9 +40,6 @@ export const AccessibilityPersistedSchema = z.object({
   highContrast: z.boolean(),
   reduceMotion: z.boolean(),
 });
-export type AccessibilityPersisted = z.infer<
-  typeof AccessibilityPersistedSchema
->;
 
 // =============================================================================
 // mekstation-appearance  (useAppearanceStore — partialized)
@@ -84,7 +69,6 @@ export const UIBehaviorPersistedSchema = z.object({
   confirmOnClose: z.boolean(),
   showTooltips: z.boolean(),
 });
-export type UIBehaviorPersisted = z.infer<typeof UIBehaviorPersistedSchema>;
 
 // =============================================================================
 // mekstation-customizer-settings  (useCustomizerSettingsStore — partialized)
@@ -105,15 +89,13 @@ export const TacticalSettingsPersistedSchema = z.object({
   tooltipDelay: z.number().int().min(0).max(5000).optional(),
   panelDensity: z.enum(['compact', 'standard', 'comfortable']).optional(),
   autoCycleActiveUnit: z.boolean().optional(),
+  automaticSteps: z.boolean().optional(),
   quickMovement: z.boolean().optional(),
   quickCombat: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
   battleView3d: z.boolean().optional(),
 });
-export type TacticalSettingsPersisted = z.infer<
-  typeof TacticalSettingsPersistedSchema
->;
 
 // =============================================================================
 // mekstation-customizer-settings  (useCustomizerSettingsStore — partialized)
@@ -130,6 +112,3 @@ export const CustomizerSettingsPersistedSchema = z.object({
     'megamek',
   ]),
 });
-export type CustomizerSettingsPersisted = z.infer<
-  typeof CustomizerSettingsPersistedSchema
->;

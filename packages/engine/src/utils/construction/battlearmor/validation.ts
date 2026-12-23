@@ -5,7 +5,6 @@
  * Each rule group is delegated to its specialist module; this file
  * aggregates results into a unified ConstructionResult shape.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Construction Validation Rule Set
  */
 
@@ -20,15 +19,7 @@ import { isArmLocation, isLegLocation } from './chassis';
 import { validateAllManipulatorCompatibility } from './manipulators';
 import { computeTrooperMass, validateTrooperMass } from './mass';
 import { validateMovement } from './movement';
-import {
-  getBattleArmorMountSlotCapacities,
-  validateBattleArmorSourceCriticals,
-  validateBattleArmorUnitCriticals,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorLocationCapacities,
-  type BattleArmorSourceCriticalResult,
-} from './sourceCritical';
+import { validateBattleArmorUnitCriticals } from './sourceCritical';
 import {
   battleArmorIntroductionErrors,
   type BattleArmorIntroUnit,
@@ -39,18 +30,6 @@ import {
   validateAllHeavyWeaponClasses,
 } from './weaponGates';
 import { getBattleArmorMaxArmorPoints } from './weightClass';
-
-export {
-  battleArmorIntroductionErrors,
-  getBattleArmorMountSlotCapacities,
-  validateBattleArmorSourceCriticals,
-  validateBattleArmorUnitCriticals,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorIntroUnit,
-  type BattleArmorLocationCapacities,
-  type BattleArmorSourceCriticalResult,
-};
 
 // ============================================================================
 // Result types
@@ -114,8 +93,7 @@ function validateSlots(unit: IBattleArmorUnit): string[] {
         };
 
   // Reserve Body slots consumed by armor-type fixtures (e.g., Stealth armor's
-  // camouflage generator, §Requirement 2 "Armor Points per Trooper" /
-  // tasks.md §5.3). These are not user-mounted equipment — they are a
+  // camouflage generator). These are not user-mounted equipment — they are a
   // fixed cost of the chosen armor type — so we deduct them from Body
   // capacity BEFORE the overflow check runs. A Stealth unit that mounts
   // 2 body weapons now correctly trips VAL-BA-CLASS because only 1 Body

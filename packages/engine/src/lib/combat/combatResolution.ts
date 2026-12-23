@@ -14,9 +14,6 @@
  * persist once. Network errors are surfaced to the caller — the
  * gameplay page's hook converts them to a toast but does NOT block
  * navigation to the victory screen (per design risks section).
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-victory-and-post-battle-summary/design.md (D5)
  */
 
 import type { IGameSession } from '@/types/gameplay';

@@ -3,8 +3,6 @@
  *
  * Equipment browser and management for aerospace fighters.
  * Equipment is mounted by firing arc (Nose, Wings, Aft).
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.2.3
  */
 
 import React, { useCallback } from 'react';
@@ -232,5 +230,3 @@ function MountedEquipmentRow({
     </div>
   );
 }
-
-export default AerospaceEquipmentTab;

@@ -3,8 +3,6 @@
  *
  * Covers `clampSI` per the aerospace-unit-system spec requirement that
  * `currentSI` is capped at `maxSI` after a repair / bonus event.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/aerospace-unit-system/spec.md
  */
 
 import { clampSI, createAerospaceCombatState } from '../state';

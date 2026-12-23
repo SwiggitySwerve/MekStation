@@ -13,8 +13,6 @@
  * Rendered as an inline segmented control in the weapons header so twist
  * sits next to the weapons it re-gates. In a narrow panel the label wraps
  * above the segments and the segments share the width, so no option clips.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React from 'react';
@@ -69,5 +67,3 @@ export function TwistControl({
     </div>
   );
 }
-
-export default TwistControl;

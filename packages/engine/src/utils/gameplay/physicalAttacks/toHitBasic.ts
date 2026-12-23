@@ -28,7 +28,7 @@ import {
 import {
   appendCommonModifiers,
   appendBattleFistModifier,
-  appendDfaPilotingDifferentialModifier,
+  appendPilotingDifferentialModifier,
   appendDfaTargetClassModifier,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
@@ -198,6 +198,11 @@ export function calculateChargeToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendCommonModifiers(modifiers, input);
+  appendPilotingDifferentialModifier(
+    modifiers,
+    input.pilotingSkill,
+    input.targetPilotingSkill,
+  );
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -235,7 +240,7 @@ export function calculateDFAToHit(
 
   appendDfaTargetClassModifier(modifiers, input.targetUnitType);
   appendCommonModifiers(modifiers, input);
-  appendDfaPilotingDifferentialModifier(
+  appendPilotingDifferentialModifier(
     modifiers,
     input.pilotingSkill,
     input.targetPilotingSkill,

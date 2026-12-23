@@ -6,8 +6,6 @@
  * safe reason and actionable details instead; the stored event is untouched.
  * Rejections that disclose nothing (InsufficientMP and the like) and the
  * fog-off log keep their raw text.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';

@@ -23,8 +23,9 @@ escalation removes two levels; later idle turns remove one, bounded at zero.
 
 ## Ground path pricing
 
-This movement module owns ground path MP arithmetic. The construction and
-movement rules are specified in [movement-system](../../../../../../openspec/specs/movement-system/spec.md).
+This movement module owns ground path MP arithmetic. The MP a unit has (walk,
+run, jump and enhancements) is worked out in
+`packages/engine/src/utils/construction/movementCalculations.ts`.
 Consumers use `calculateGroundPathMpCost` for one final facing or
 `prepareGroundPathMpCost` when pricing several final facings of the same path.
 
@@ -115,7 +116,7 @@ right after advancing from Initiative into Movement, with the session's dice.
 
 ## Alternating movement and forecasts
 
-[Movement consequences](../../../../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) apply the stricter ground landing rule to producer 4. `stacking.ts` owns transit, departure and landing. `occupancy.ts` expands grounded footprints and projects a grid per mover, using live positions for the engine and the viewer's known units for the map. A friendly hex may be open for transit yet closed for arrival. Mixed units in overlapping occupied bands cannot end together. The previous producer retains its own stacking limits. This stricter landing rule is specific to MekStation. Compare pinned MegaMek `48fcb2f64`, `Compute.java:649-659,685-727`, `MoveStep.java:4115-4148` and `Dropship.java:581-589`. The [design notes](../../../../../../openspec/changes/show-movement-consequences/design.md#reference-and-house-rules) cover hidden blockers and forced displacement.
+In an alternating battle (producer 4) every unit ends its move on ground free of other live units in an overlapping height band, friend or enemy, whether it walked, ran or jumped. Remaining still and leaving a shared start are allowed; coming back to it counts as a new arrival. A grounded DropShip fills its hex and the six around it. Passengers, destroyed units and airborne units outside the band hold no ground. `stacking.ts` owns transit, departure and landing. `occupancy.ts` expands grounded footprints and projects a grid per mover, using live positions for the engine and the viewer's known units for the map. A friendly hex may be open for transit yet closed for arrival. Mixed units in overlapping occupied bands cannot end together. The previous producer retains its own stacking limits. This stricter landing rule is specific to MekStation. Compare pinned MegaMek `48fcb2f64`, `Compute.java:649-659,685-727`, `MoveStep.java:4115-4148` and `Dropship.java:581-589`. The host checks the whole declared route against live positions. If the blocker is hidden from the player, the refusal gives neither cause nor place. MegaMek instead halts the unit when it meets the blocker (`MovePathHandler.java:2325-2344`). Pushes, charges, Death From Above and domino moves are each checked against the positions the previous one left.
 
 `acceptedMoveForecast.ts` projects the validated movement payload and state fold. The route's defensive modifier uses the engine's entered-hex count. The map's dark lines use displacement from the starting hex. Turning costs movement points without adding distance.
 

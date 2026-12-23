@@ -9,8 +9,6 @@
  * they were. A server restart and a rejoin with the stored cursor read the
  * current rules, and a rejoin refreshes a replica written before this fact
  * existed.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

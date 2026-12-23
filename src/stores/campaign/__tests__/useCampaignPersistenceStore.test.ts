@@ -5,10 +5,6 @@
  * surfacing, offline non-fatal errors, and save-metadata updates. `fetch`
  * is stubbed; the live-campaign seam is satisfied with a minimal mock
  * campaign store registered through `campaignStoreAccessor`.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- *   - Requirement: Campaign Persistence Store
- *   - Requirement: Campaign Save Metadata
  */
 
 import type { StoreApi } from 'zustand';

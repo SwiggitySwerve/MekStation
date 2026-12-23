@@ -36,9 +36,6 @@
  * OpFor" (add-coop-campaign-play D1), and `IEncounter` carries a single
  * `playerForceId`. Per-slot attribution survives on the returned units so
  * seat/unit-ownership validation can still reject a cross-player intent.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import type { IAdoptedUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';

@@ -10,9 +10,8 @@
  *
  * When the cache is absent, this script still emits a well-formed
  * `validation-output/protomech-bv-validation-report.json` with
- * `status: "deferred"` so downstream CI and the OpenSpec verifier can
- * confirm the parity-harness task is wired (task 7.3) even though the
- * comparison itself is deferred.
+ * `status: "deferred"` so later tools
+ * can see that the check ran, even though the comparison itself is deferred.
  *
  * Usage:
  *   npx tsx scripts/validate-proto-bv.ts [options]
@@ -23,8 +22,6 @@
  *   --output <path>       Output path for the JSON report
  *                         (default: validation-output/protomech-bv-validation-report.json)
  *   --help                Show this help message
- *
- * @spec openspec/changes/add-protomech-battle-value/tasks.md §7 Parity Harness
  */
 
 import * as fs from 'fs';
@@ -95,11 +92,7 @@ Options:
 
 Behaviour:
   If the proto MUL cache directory is missing or empty, a deferred-status
-  report is written so CI and the OpenSpec verifier can confirm the
-  parity harness entry point is wired.
-
-Spec:
-  openspec/changes/add-protomech-battle-value/tasks.md §7.3
+  report is written so later tools can see that the check ran.
 `);
 }
 
@@ -199,8 +192,7 @@ function main(): void {
   const cache = loadProtoCache(options.protoCachePath);
 
   if (cache === undefined) {
-    // Emit the deferred stub. The OpenSpec verifier relies on the presence
-    // of this file to confirm task 7.3 is wired; downstream tools read
+    // Emit the deferred stub. Later tools read
     // `status` before using `protos` / `stats`.
     const report: ProtoParityReport = {
       schemaVersion: 1,

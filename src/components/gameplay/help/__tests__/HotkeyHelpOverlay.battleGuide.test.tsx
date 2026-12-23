@@ -3,8 +3,6 @@
  * dialog with a short Battle Screen guide to its round controls. The
  * standard board keeps the dialog without it, and nothing renders while Help
  * is closed. A fine pointer also learns that clicks stand in for taps.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom/jest-globals';
@@ -134,7 +132,6 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
     expect(text).toMatch(/Nothing moves until you tap the gold check/);
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('explains both ways to aim, a persistent torso choice, undo and explicit Fire', () => {
     mockPointer(true);
     renderIn('compact');

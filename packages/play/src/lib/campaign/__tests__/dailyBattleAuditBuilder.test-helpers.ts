@@ -3,8 +3,6 @@
  *
  * Pure-function tests; no day-pipeline integration so we can assert the
  * derived counts and contract-closure detection in isolation.
- *
- * @spec openspec/changes/wire-encounter-to-campaign-round-trip/tasks.md §7
  */
 import { describe, it, expect } from '@jest/globals';
 

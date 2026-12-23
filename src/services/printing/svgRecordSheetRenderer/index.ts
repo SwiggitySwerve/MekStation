@@ -1,12 +1,10 @@
 /**
  * SVG Record Sheet Renderer
  * Barrel export for all renderer modules
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 // Main renderer class
-export { SVGRecordSheetRenderer, createSVGRenderer } from './renderer';
+export { SVGRecordSheetRenderer } from './renderer';
 
 // Constants
 export * from './constants';

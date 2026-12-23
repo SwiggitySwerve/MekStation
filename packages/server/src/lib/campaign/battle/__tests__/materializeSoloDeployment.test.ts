@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';

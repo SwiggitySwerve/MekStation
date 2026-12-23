@@ -8,76 +8,24 @@
  */
 
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
-  GameSide,
-  GameStatus,
-  IGameConfig,
   IGameEvent,
-  IGameSession,
-  IGameState,
-  IGameUnit,
-  IHexGrid,
-  IHeatEffectAppliedPayload,
-  IHeatPayload,
   IPilotHitPayload,
-  IShutdownCheckPayload,
-  IUnitGameState,
-  IWeaponAttack,
-  LockState,
-  MovementType,
-  RangeBracket,
-  WeaponCategory,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
-import {
-  advancePhase,
-  createGameSession,
-  declareAttack,
-  lockAttack,
-  resolveHeatPhase,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
-import { getTerrainHeatEffect } from '@/utils/gameplay/heat';
-
-import type { IWeapon } from '../../ai/types';
+import { resolveHeatPhase } from '@/utils/gameplay/gameSession';
 
 import { SeededRandom } from '../../core/SeededRandom';
-import { PILOT_DAMAGE_COMBAT_SUPPORT } from '../CombatDamageSupport';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { RUNNER_INTERACTIVE_PARITY_SUPPORT } from '../CombatParitySupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  HEAT_RULE_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-} from '../CombatRuleSupport';
 import { runHeatPhase } from '../phases/postCombat';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { createMinimalGrid } from '../SimulationRunnerSupport';
 import {
-  fixedD6,
-  fixedRoller,
   rollSeven,
   createScriptedDiceRoller,
-  createConfig,
-  createGameUnit,
-  createPpc,
-  createRunnerPpc,
   createInteractiveHeatSession,
   createRunnerUnit,
   createRunnerHeatState,
-  createRunnerTerrainGrid,
   withInteractiveUnit,
-  heatPayloads,
 } from './heatEnvironmentParity.behavior.test-helpers';
 
 describe('heat environment runner/interactive parity boundaries', () => {

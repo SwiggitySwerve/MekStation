@@ -1,5 +1,4 @@
 /** Build one shot's participants and terrain from the activation's public facts.
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Family movement, weather, crew injuries and cover belong to the gameplay rules.
  */
 import type {

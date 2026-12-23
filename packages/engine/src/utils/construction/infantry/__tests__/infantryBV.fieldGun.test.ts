@@ -6,7 +6,7 @@ import {
 } from '../infantryBV';
 import { baseInput } from './infantryBV.test.helpers';
 
-describe('Infantry Field Gun BV Addition (spec.md Infantry Field Gun BV Addition)', () => {
+describe('Infantry Field Gun BV Addition', () => {
   it('AC/5 field gun contributes weapon BV 70 + ammo BV (capped)', () => {
     const result = calculateInfantryFieldGunBV([
       {

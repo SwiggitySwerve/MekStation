@@ -12,8 +12,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
  * processor under test. Dates are in-game dates (year 3025); battles are real `deriveCombatOutcome` results
  * with their wall-clock `capturedAt`. Only a WITHDRAWAL leaves a contract ACTIVE (every other end reason
  * settles it, `postBattleProcessor.helpers.ts:333-351`), so the battles that reach a check are withdrawals.
- *
- * @spec openspec/changes/add-contract-morale-monthly-check/specs/mission-contracts/spec.md
  */
 import { toast } from '@/components/shared/Toast';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';

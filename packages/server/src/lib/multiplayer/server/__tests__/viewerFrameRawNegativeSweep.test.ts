@@ -6,10 +6,6 @@
  * is absent on live / replay / resync) and does NOT duplicate
  * `viewerSequenceConcealmentLeak` (inverted arithmetic on delivery
  * numbering). These rows scan the JSON the socket actually sends.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-authority-redaction/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (11.4)
  */
 
 import type { IGameEvent } from '@/types/gameplay';

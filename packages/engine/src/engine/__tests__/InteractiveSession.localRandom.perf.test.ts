@@ -10,8 +10,6 @@
  * - deferred-log generation invalidation and multi-step withValidatedCommand
  *   rollback/acceptance,
  * - exact 2v2 mid-battle continuation across multi-unit stale callers.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import 'fake-indexeddb/auto';

@@ -4,10 +4,6 @@
  *
  * Covers `add-ai-coordination-tactics` Requirements "Formation Cohesion
  * Movement" and "Per-Lance Turn Plan" (the BotPlayer-consumes-the-plan half).
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Formation Cohesion Movement
- *   Requirement: Per-Lance Turn Plan
  */
 
 import type {

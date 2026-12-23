@@ -7,8 +7,6 @@
  * - PATCH: Update share link
  * - DELETE: Delete share link
  * - POST /redeem: Redeem share link
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

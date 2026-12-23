@@ -5,9 +5,6 @@
  *   - Clamps values to [min, max]
  *   - Calls onChange with the clamped value
  *   - Arrow-key navigation hops to sibling inputs in the same group
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Shared Armor Pip Primitive
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

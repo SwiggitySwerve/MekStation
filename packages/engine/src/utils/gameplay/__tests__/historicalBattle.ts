@@ -1,5 +1,5 @@
 /** Test input for retained recordings, independent of the current opening writer.
- * @spec openspec/specs/replay-library/spec.md */
+ */
 import {
   GameEventType,
   GamePhase,

@@ -3,8 +3,6 @@
  *
  * Defines the contract for unit type handlers that provide type-specific
  * parsing, validation, and conversion logic for each unit type.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3
  */
 
 import type { ResultType } from '@/types/common/result';
@@ -163,7 +161,7 @@ export { UnitCategory } from '../validation/UnitValidationInterfaces';
 /**
  * Map unit types to categories
  */
-export const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
+const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
   [UnitType.BATTLEMECH]: UnitCategory.MECH,
   [UnitType.OMNIMECH]: UnitCategory.MECH,
   [UnitType.INDUSTRIALMECH]: UnitCategory.MECH,

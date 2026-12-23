@@ -1,9 +1,6 @@
 /**
  * The editor open-and-save projection the comparison reads both sides
  * through, with the real equipment catalog.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

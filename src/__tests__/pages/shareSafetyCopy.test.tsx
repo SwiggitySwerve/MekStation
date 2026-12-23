@@ -1,8 +1,6 @@
 /**
  * Share page copy must describe what actually happens: redeeming a link only
  * validates it and records one use, and no rendered control creates links.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

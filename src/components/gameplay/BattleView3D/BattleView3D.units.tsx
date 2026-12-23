@@ -8,9 +8,6 @@
  * units. Pointer events go to an invisible pick cylinder per unit, wider than
  * the model, so a click near a unit selects it as on the SVG board. Rings live
  * in `BattleView3D.rings`.
- *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 
 import type { ThreeEvent } from '@react-three/fiber';

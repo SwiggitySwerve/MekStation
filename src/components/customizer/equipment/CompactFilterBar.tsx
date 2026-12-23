@@ -1,6 +1,5 @@
 /**
  * Compact Filter Bar - space-efficient unified filter bar
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -399,5 +398,3 @@ export function CompactFilterBar({
     </div>
   );
 }
-
-export default CompactFilterBar;

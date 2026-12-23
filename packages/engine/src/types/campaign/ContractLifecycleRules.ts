@@ -1,8 +1,12 @@
 /** Version and persisted-state contract for staged completion. Writer stays dark.
- * @spec openspec/changes/add-contract-lifecycle-s1/specs/mission-contracts/spec.md
  */
 import { z } from 'zod';
 
+/**
+ * Do not raise this to 2 until orphaned `.lifecycle` storage slots can be
+ * recovered and a second version 2 campaign cannot replace the first one's slot
+ * (lifecycleStorage.ts).
+ */
 export const CURRENT_LIFECYCLE_RULES_WRITER = 1;
 export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 2;
 
@@ -79,7 +83,7 @@ export function requiredLifecycleReaderVersion(
 }
 
 /** Whether a required rules level is above what this build's processors implement. */
-export function exceedsReaderLevel(required: number): boolean {
+function exceedsReaderLevel(required: number): boolean {
   return required > LIFECYCLE_RULES_READER_MAX;
 }
 
@@ -163,7 +167,6 @@ const lifecycleState = z
   )
   .readonly();
 
-export type IContractScenarioResult = z.infer<typeof scenarioResult>;
 export type IContractLifecycleState = z.infer<typeof lifecycleState>;
 
 /** Validate without normalizing or adding keys to the stored record. */

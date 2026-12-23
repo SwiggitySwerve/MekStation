@@ -2,9 +2,6 @@
  * Live touch controls use Orders and the Mech name at every width.
  * On a standard board, tap selects and double-tap centres. Only a fine
  * pointer gets the keyboard hint badge.
- *
- * @spec openspec/specs/camera-controls/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom/jest-globals';

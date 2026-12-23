@@ -1,7 +1,6 @@
 /**
  * Movement capability and represented tonnage have one owner. The engine's
  * session-start unit maps read it, and so does the solo battle board's roster.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
 import { open } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';

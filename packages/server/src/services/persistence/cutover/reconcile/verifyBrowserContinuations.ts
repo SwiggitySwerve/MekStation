@@ -18,8 +18,7 @@
  * refused. Completed records are checked by the gated reader only; their
  * outcomes are never replayed or published.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/game-session-management/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 

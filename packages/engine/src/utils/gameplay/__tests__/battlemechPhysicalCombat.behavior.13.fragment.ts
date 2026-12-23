@@ -300,7 +300,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
 
     expect(payload).toMatchObject({
       attackType: 'dfa',
-      toHitNumber: 9,
+      toHitNumber: 12,
     });
   });
 

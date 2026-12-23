@@ -3,9 +3,6 @@
  *
  * Dialog for loading existing units (canonical or custom) into a new tab.
  * Provides search and filtering capabilities.
- *
- * @spec openspec/specs/customizer-toolbar/spec.md
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import React, {

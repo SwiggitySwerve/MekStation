@@ -12,8 +12,6 @@
  *      "DEFEAT" when the opponent won, plus the MVP card.
  *   3. EventLogDisplay routes DamageApplied through the canonical
  *      `formatDamageEntry` formatter (✓ glyph + standardized text).
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -313,7 +311,6 @@ describe('add-victory-flow-ui — smoke test', () => {
   });
 
   describe('VictoryScreen', () => {
-    // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
     it('retains the decisive volley on victory without adding a pager to older games', () => {
       const game = buildCompletedSession({
         winner: GameSide.Player,

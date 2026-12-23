@@ -5,8 +5,6 @@
  * eligibility, target beacons, occupied DropShip / altitude / offMap LOS,
  * and indirect-fire resolution to the single shared owner
  * `packages/engine/src/utils/gameplay/indirectFireSpotters.ts`.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md
  */
 
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';

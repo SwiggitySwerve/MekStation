@@ -6,8 +6,6 @@
  *
  * The `satisfies Record<CampaignEventType, CampaignEventScope>` clause
  * makes a new event type a compile error until it is classified.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D3)
  */
 
 import type {

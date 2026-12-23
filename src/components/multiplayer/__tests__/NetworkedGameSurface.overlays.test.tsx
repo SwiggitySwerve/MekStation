@@ -1,8 +1,6 @@
 /**
  * IntentErrorToast notice kinds: a rewind that cleared pending orders is
  * information, not a server refusal, so it must not read as "Action rejected".
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';

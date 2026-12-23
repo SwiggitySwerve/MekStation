@@ -4,8 +4,6 @@
  * The Finances & Loans command surface (CP2b - `add-campaign-command-ui`,
  * design D3). Renders the campaign balance, transaction ledger, daily-cost
  * projection, and loan surface.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import React, { useState } from 'react';

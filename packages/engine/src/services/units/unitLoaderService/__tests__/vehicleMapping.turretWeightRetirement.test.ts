@@ -3,7 +3,6 @@ import type { ITurretConfiguration } from '@/types/unit/VehicleInterfaces';
 
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import * as actions from '@/stores/useVehicleStore.actions';
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { Era } from '@/types/temporal/Era';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { getSecondaryVehicleTurretConfiguration } from '@/utils/construction/vehicle/equipmentMounts';

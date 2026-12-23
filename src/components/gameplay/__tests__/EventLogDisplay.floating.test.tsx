@@ -98,7 +98,6 @@ describe('EventLogDisplay floating drawer', () => {
     expect(list.textContent).toBe(before);
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('leaves Enter and Escape with the input method during composition', () => {
     renderFloating(100);
     fireEvent.click(trigger());
@@ -201,7 +200,6 @@ describe('EventLogDisplay floating drawer', () => {
   // jsdom 26 has no showModal()/close(). These stand-ins behave like a
   // browser: close() drops `open` at once and fires `close` in a later task,
   // so a close that React did not start arrives after the fact.
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   describe('with browser-like native dialog close', () => {
     const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
     beforeEach(() => {

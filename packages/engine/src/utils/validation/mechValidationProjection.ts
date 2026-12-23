@@ -86,7 +86,7 @@ export function projectMechBuildConfig(
   };
 }
 
-export function projectMechMetadata(
+function projectMechMetadata(
   state: Pick<
     UnitState,
     'id' | 'name' | 'unitType' | 'techBase' | 'rulesLevel' | 'year'
@@ -167,7 +167,7 @@ export function projectMechArmor(
   };
 }
 
-export function projectMechStructure(
+function projectMechStructure(
   selections: MechConstructionSelections,
 ): StructureValidationData {
   return {
@@ -187,7 +187,7 @@ export interface MechEquipmentDependencies {
   equipmentCatalog: NonNullable<IValidatableUnit['equipmentCatalog']>;
 }
 
-export function projectMechEquipment(
+function projectMechEquipment(
   state: Pick<
     UnitState,
     | 'equipment'

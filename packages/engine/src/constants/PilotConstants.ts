@@ -1,8 +1,6 @@
 /**
  * Pilot System Constants
  * XP costs, skill limits, and other game constants for the pilot system.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import {

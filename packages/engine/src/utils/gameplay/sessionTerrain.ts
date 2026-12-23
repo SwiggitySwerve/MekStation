@@ -89,7 +89,6 @@ export function copySessionGrid(grid: IHexGrid): IHexGrid {
 }
 
 /** Keep a live board aligned with the same folded overrides as cold recovery.
- * @spec openspec/specs/game-session-management/spec.md
  */
 export function applyChangedSessionTerrain(
   grid: IHexGrid | undefined,

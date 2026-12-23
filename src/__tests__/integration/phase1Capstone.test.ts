@@ -13,9 +13,6 @@
  * threat-scored target selection, applyHeatBudget trimming,
  * RetreatTriggered reducer, and PhysicalAttack phase resolution all
  * work together inside the GameEngine's autonomous run loop.
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 10.5
- * @spec openspec/changes/add-victory-and-post-battle-summary/design.md (D9)
  */
 
 import { describe, expect, it } from '@jest/globals';

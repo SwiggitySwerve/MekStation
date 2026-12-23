@@ -5,8 +5,6 @@
  * bubbles grow to its left while the trigger stays rightmost. Escape and a
  * second tap close back onto the trigger; ArrowLeft / ArrowRight turn.
  * The host portals and positions the root; it stays in flow.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-authority/spec.md */
 import {
   DEFAULT_HOUSE_RULES,
   HISTORICAL_RANGED_RULES,

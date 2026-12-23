@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { extractProtoMechData } from '@/services/printing/recordsheet/dataExtractors.protoMech';
 import { computeProtoMechPipCounts } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';

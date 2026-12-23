@@ -9,9 +9,6 @@
  * Limits and diagnostics come from `construction/protomech/armor.ts`
  * (TestProtoMek.maxArmorFactor, MegaMek 48fcb2f64); this tab never repairs
  * or clamps a source value.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import React from 'react';
@@ -51,5 +48,3 @@ export function ProtoMechArmorTab({
     </div>
   );
 }
-
-export default ProtoMechArmorTab;

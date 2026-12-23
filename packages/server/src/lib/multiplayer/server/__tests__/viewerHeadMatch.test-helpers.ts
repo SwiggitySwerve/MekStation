@@ -8,7 +8,6 @@
  * export here reads that fixture, so both suites share one owner for the
  * refusal shape, the leak check, the counts and the commit and retry
  * expectations.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IIntent } from '@/types/multiplayer/Protocol';

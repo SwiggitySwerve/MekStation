@@ -30,8 +30,6 @@
  * command path calls it yet - the same shape PR 1 shipped
  * `validateExpectedBranchHead` in, and wiring it into the live match and
  * campaign command paths is the adoption step that lands with PR 3.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type {
@@ -57,7 +55,7 @@ import {
  */
 export const REBUILD_RETRY_ACTION = 'retry-after-rebuild' as const;
 
-export const PROJECTION_REBUILDING_CODE = 'PROJECTION_REBUILDING' as const;
+const PROJECTION_REBUILDING_CODE = 'PROJECTION_REBUILDING' as const;
 
 export type StreamCommandAdmission =
   | { readonly kind: 'admitted'; readonly activeHead: IActiveBranchHead }

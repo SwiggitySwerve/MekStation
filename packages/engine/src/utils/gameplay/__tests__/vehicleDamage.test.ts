@@ -7,8 +7,6 @@
  *  - Motive rolls follow the location roll
  *  - Turret destruction does NOT destroy vehicle
  *  - Rotor destruction → crash check + immobilized (task 7.2)
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import {

@@ -113,8 +113,6 @@ describe('InfantryUnitHandler', () => {
       //   * non-negative output
       // Exact numerical values are verified in the calculator's own unit
       // tests under `utils/construction/infantry/__tests__/infantryBV.test.ts`.
-      //
-      // @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
 
       it('should match the calculator output (delegation contract)', () => {
         const doc = createMockBlkDocument({ squadSize: 7, squadn: 4 }); // 28 soldiers

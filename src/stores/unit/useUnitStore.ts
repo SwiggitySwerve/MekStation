@@ -5,8 +5,6 @@
  * domain-specific action slices: armor, equipment, structure, tech base.
  *
  * Each unit gets its own store instance with independent persistence.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { createContext, useContext } from 'react';
@@ -33,8 +31,6 @@ import { createEquipmentSlice } from './useUnitEquipmentStore';
 import { createFluffSlice } from './useUnitFluffStore';
 import { createStructureSlice } from './useUnitStructureStore';
 import { createTechBaseSlice } from './useUnitTechBaseStore';
-
-export type { UnitStore } from '@/stores/unitState';
 
 function pickPersistedUnitState(state: UnitStore): UnitState {
   return {

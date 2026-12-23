@@ -7,10 +7,6 @@
  * silhouette scales that viewBox to `MECH_SPRITE_DIAMETER`; the ring must use
  * the same factor. The expected scale is derived here from the public
  * constants, not from the implementation's own helper.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Armor Pip Damage Overlay
- *        §Sprite Scaling
  */
 
 import type { ArmorPipState, IMechToken } from '@/types/gameplay';

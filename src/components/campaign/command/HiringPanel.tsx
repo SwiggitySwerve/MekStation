@@ -10,7 +10,6 @@
  * wires to `campaignCommandActions.hireCandidate`, which routes through
  * the existing personnel-management hiring logic.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module components/campaign/command/HiringPanel
  */
 
@@ -64,7 +63,7 @@ interface CandidateCardProps {
  * One personnel-market candidate card — role, skills, salary, and the
  * experience trait, with a hire button.
  */
-export function CandidateCard({
+function CandidateCard({
   offer,
   onHire,
   isHiring,
@@ -173,5 +172,3 @@ export function HiringPanel({
     </div>
   );
 }
-
-export default HiringPanel;

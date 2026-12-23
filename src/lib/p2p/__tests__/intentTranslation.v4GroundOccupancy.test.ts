@@ -13,9 +13,6 @@
  * declarations, and every check runs on a clean turn-2 Movement phase in
  * which the moving Mek is the active unit. Cold recovery rebuilds the
  * session from JSON-copied events and repeats the verdicts.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

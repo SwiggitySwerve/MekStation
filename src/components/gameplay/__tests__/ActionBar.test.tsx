@@ -1,8 +1,5 @@
 /**
  * ActionBar Component Tests
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import { render, screen, fireEvent } from '@testing-library/react';

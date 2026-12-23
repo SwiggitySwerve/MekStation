@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import type { useGameplayStore } from '@/stores/useGameplayStore';

@@ -2,8 +2,6 @@
  * Auto-Grant Time Awards (Years of Service)
  *
  * Service awards automatically granted based on years of service.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

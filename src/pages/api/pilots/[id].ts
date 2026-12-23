@@ -4,8 +4,6 @@
  * GET /api/pilots/[id] - Get a pilot by ID
  * PUT /api/pilots/[id] - Update a pilot
  * DELETE /api/pilots/[id] - Delete a pilot
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -3,7 +3,6 @@
  *
  * Validates movement type legality and MP caps by weight class.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Movement MP Caps by Class and Type
  */
 
@@ -26,8 +25,6 @@ import {
  *
  * The free base point is paid from the chassis budget, so this helper only
  * bills the **extra** points (>= 2 MP in the dominant track).
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §4.5
  */
 export function extraMPMassKg(
   groundMP: number,
@@ -107,7 +104,7 @@ export interface MovementValidationResult {
  * - VTOL requires Light or Medium class (VAL-BA-MOVE-TYPE)
  * - JUMP with mp > 0 is forbidden for Assault (VAL-BA-MP via maxJumpMP = 0)
  */
-export function validateMovementType(
+function validateMovementType(
   movementType: BAMovementType,
   weightClass: BAWeightClass,
 ): MovementValidationResult {

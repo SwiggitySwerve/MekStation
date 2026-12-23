@@ -11,8 +11,6 @@
  * S7 activates it by appending `buildLifecycleRulesMarkerMigration(<head>)`'s
  * result to `MIGRATIONS` (a literal version number, not a computed one). Until
  * then nothing imports this for the runner, and a test pins that it is absent.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { IMigration } from './SQLiteService.migrations';
 

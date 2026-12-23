@@ -21,16 +21,10 @@
  *
  * The catalog converter calls it too. 86-unit catalog parity test:
  * `packages/engine/src/utils/construction/protomech/__tests__/weightClass.parity.test.tsx`.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
- * @spec openspec/changes/add-protomech-construction/tasks.md §2
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  ProtoChassis,
-  ProtoWeightClass,
-} from '@/types/unit/ProtoMechInterfaces';
+import { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';
 
 // =============================================================================
 // Tonnage range constants
@@ -62,7 +56,7 @@ export interface ProtoWeightClassBand {
  * anything above `PROTO_MAX_STANDARD_TONNAGE` (`9 t`) resolves to
  * `PROTO_ULTRAHEAVY_WEIGHT_CLASS_BAND` (`WEIGHT_SUPER_HEAVY`).
  */
-export const PROTO_WEIGHT_CLASS_LIMITS: readonly ProtoWeightClassBand[] =
+const PROTO_WEIGHT_CLASS_LIMITS: readonly ProtoWeightClassBand[] =
   Object.freeze([
     {
       maxTonnage: 3,
@@ -169,31 +163,3 @@ export function toProtoCatalogWeightClassToken(
 // =============================================================================
 // Chassis × tonnage legality
 // =============================================================================
-
-/**
- * Return true when the chassis type is legal for the given tonnage.
- *
- * Rules:
- * - Every motive accepts any legal tonnage (2–15), one spinner for all
- *   (PMChassisView.java:79). Ultraheavy is a mass above 9 t, not a chassis, so the
- *   deprecated `Ultraheavy` value is held to the same range. The pinned verifier has
- *   no glider weight rule (MML's spinner only raises a glider's minimum to 10 t when
- *   ultra and glider tech are legal, which is tech filtering and deferred).
- */
-export function isChassisLegalForTonnage(
-  chassisType: ProtoChassis,
-  tonnage: number,
-): boolean {
-  switch (chassisType) {
-    case ProtoChassis.ULTRAHEAVY:
-    case ProtoChassis.GLIDER:
-    case ProtoChassis.BIPED:
-    case ProtoChassis.QUAD:
-      return tonnage >= PROTO_MIN_TONNAGE && tonnage <= PROTO_MAX_TONNAGE;
-    default:
-      return false;
-  }
-}
-
-// Re-export for convenience
-export { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';

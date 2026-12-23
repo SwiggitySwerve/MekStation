@@ -4,8 +4,6 @@
  * with no text at rest, that still pans the live camera and keeps fog.
  *
  * Design: .review/guided-battle-20261216/644-cover-and-controls (#mini).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 

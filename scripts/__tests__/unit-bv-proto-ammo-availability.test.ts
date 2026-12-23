@@ -12,7 +12,6 @@ import {
 } from '../../packages/engine/src/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
 import { resolveProtoAmmoBV } from '../../packages/engine/src/utils/construction/protomech/protoMechAmmo';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech ammo worklist preservation', () => {
   test.each(sources)(
     '$path retains public results and physical source order',

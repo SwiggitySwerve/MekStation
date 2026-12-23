@@ -1,12 +1,6 @@
 /**
  * Unit tests for the Forced Withdrawal rule, the player withdrawal
  * action, and the withdrawal edge-exit pass.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
- *   — Requirements: Player Withdrawal Declaration / Forced Withdrawal
- *     Rule / Withdrawal Map-Edge Exit / Failed Withdrawal Handling
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md
- *   § 2.4, § 3.5, § 5.2
  */
 
 import { describe, it, expect } from '@jest/globals';

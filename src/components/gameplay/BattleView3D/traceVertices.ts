@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 import type { IBoard3D } from './battleView3d.model';
 

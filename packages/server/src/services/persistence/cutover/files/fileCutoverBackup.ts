@@ -6,8 +6,7 @@
  * operation deletes or overwrites anything. See RULES.md §Backup and
  * §Restore.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import path from 'node:path';
@@ -59,7 +58,7 @@ export type RestoreResult = FileCutoverResult<
   IFileCopyOutcome & { readonly inventory: IFileInventory }
 >;
 
-export function serializeReceipt(receipt: IFileBackupReceipt): Uint8Array {
+function serializeReceipt(receipt: IFileBackupReceipt): Uint8Array {
   return new TextEncoder().encode(`${JSON.stringify(receipt, null, 2)}\n`);
 }
 

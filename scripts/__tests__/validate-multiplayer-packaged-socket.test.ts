@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const script = path.resolve('scripts/validate-multiplayer-packaged-socket.mjs');
 // server.js and the CommonJS modules it needs before it loads Next.
@@ -32,28 +31,9 @@ function probe(root: string, preload: string, env: ServerEnv) {
   return spawnSync(process.execPath, ['--require', preload, 'server.js'], { cwd: root, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: 5000 });
 }
 
-describe('CAMP-00 packaged listener', () => {
-  it('rejects invalid ready records and split-parses a valid line', () => {
-    expect(spawnSync(process.execPath, [script, '--self-test']).status).toBe(0);
-  });
-
-  it('preserves pre-created observation bytes on no-replace collision', () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'camp00-obs-'));
-    const finalPath = path.join(directory, 'listener-observation.json');
-    fs.writeFileSync(finalPath, 'keep\n');
-    const harness = `import { finalizeObservation } from ${JSON.stringify(pathToFileURL(script).href)};
-const req=JSON.parse(process.argv[1]);
-try { finalizeObservation(req.directory,req.observation); process.stdout.write('ok'); }
-catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.exitCode=1; }`;
-    // prettier-ignore
-    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', harness, JSON.stringify({ directory, observation: { schema: 'x' } })], { encoding: 'utf8' });
-    expect(result.status).not.toBe(0);
-    expect(fs.readFileSync(finalPath, 'utf8')).toBe('keep\n');
-    fs.rmSync(directory, { recursive: true, force: true });
-  });
-
+describe('packaged listener', () => {
   it('rejects unsafe packaged hosts before Next and fails incomplete layout', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camp00-srv-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-listener-'));
     copyServer(root);
     fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
     fs.mkdirSync(path.join(root, '.next'));
@@ -87,7 +67,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
   // PARITY-PLAN 1.0.92: the exact container opt-in is the only way past the
   // loopback rule, and only for HOSTNAME=0.0.0.0 in the packaged layout.
   it('binds all interfaces only with the exact container opt-in', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camp00-ctr-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-container-'));
     copyServer(root);
     fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
     fs.mkdirSync(path.join(root, '.next'));
@@ -138,14 +118,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
   it('keeps the container opt-in out of everything but the Dockerfile', () => {
     const FLAG = 'MEKSTATION_CONTAINER_LISTEN';
     const offenders: string[] = [];
-    const skip = new Set([
-      'node_modules',
-      '.next',
-      'out',
-      '.git',
-      'public',
-      'openspec',
-    ]);
+    const skip = new Set(['node_modules', '.next', 'out', '.git', 'public']);
     const visit = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (skip.has(entry.name)) continue;
@@ -167,13 +140,11 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
       .filter((name) => rootFile.test(name)))
       if (fs.readFileSync(file, 'utf8').includes(FLAG)) offenders.push(file);
     // The shared server module reads it, serverEnvironment.ts keeps `.env`
-    // files from setting it, this test names it, and the validator names it only
-    // to strip it from its rejection probes; only the Dockerfile sets it.
+    // files from setting it and this test names it; only the Dockerfile sets it.
     expect(offenders.map((f) => f.replace(/\\/g, '/')).sort()).toEqual([
       'packages/server/src/lib/server/multiplayerHttpServer.js',
       'packages/server/src/lib/server/serverEnvironment.ts',
       'scripts/__tests__/validate-multiplayer-packaged-socket.test.ts',
-      'scripts/validate-multiplayer-packaged-socket.mjs',
     ]);
     expect(fs.readFileSync('Dockerfile', 'utf8')).toContain(
       `ENV ${FLAG}=all-interfaces`,

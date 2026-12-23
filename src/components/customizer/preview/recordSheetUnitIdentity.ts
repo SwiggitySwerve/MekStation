@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 export interface RecordSheetUnitIdentityInput {
   id: string;
   name: string;
@@ -13,7 +12,7 @@ export interface RecordSheetUnitIdentityWithTonnageInput extends RecordSheetUnit
   tonnage: number;
 }
 
-export function buildRecordSheetNameParts(
+function buildRecordSheetNameParts(
   input: Pick<RecordSheetUnitIdentityInput, 'name' | 'chassis' | 'model'>,
 ): { chassis: string; model: string } {
   // Only legacy name-only inputs need splitting. A supplied chassis can

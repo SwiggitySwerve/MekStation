@@ -18,8 +18,6 @@
  * finding #54 records: both existing head constants are self-adjusting,
  * so dropping a migration changes both sides equally and nothing goes
  * red.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import Database from 'better-sqlite3';

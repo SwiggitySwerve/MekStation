@@ -11,11 +11,7 @@ import {
   type IEventLogFilter,
 } from '@/types/gameplay';
 
-export {
-  formatEvent,
-  getEventIcon,
-  getIconColor,
-} from './EventLogDisplay.formatters';
+export { formatEvent, getIconColor } from './EventLogDisplay.formatters';
 
 export interface IFormattedEventWithGrouping extends IFormattedEvent {
   readonly indentLevel?: 0 | 1;
@@ -137,9 +133,6 @@ export function annotateGroupedEvents(
  *   normal   — AttackResolved, DamageApplied, PhysicalAttackResolved, PhaseChanged (standard combat loop)
  *   low      — MovementDeclared, MovementLocked, HeatGenerated, HeatDissipated, TurnStarted,
  *              TurnEnded, InitiativeRolled, FacingChanged (ambient bookkeeping)
- *
- * @spec openspec/changes/add-tactical-map-lenses-feed-replay/specs/tactical-map-interface/spec.md
- *   "Feed prioritizes combat-critical events" scenario
  */
 export type EventPriority = 'critical' | 'high' | 'normal' | 'low';
 
@@ -228,10 +221,6 @@ export function getPhaseDisplayName(phase: GamePhase): string {
 
 export function getPhaseRailLabel(phase: GamePhase): string {
   return PHASE_UI_LABELS[phase]?.railLabel ?? 'Phase';
-}
-
-export function getPhaseAnnouncementLabel(phase: GamePhase): string {
-  return PHASE_UI_LABELS[phase]?.announcementLabel ?? 'Phase change';
 }
 
 export function getPhaseMissingActionLabel(phase: GamePhase): string {

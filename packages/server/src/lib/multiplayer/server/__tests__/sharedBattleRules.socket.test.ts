@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRules';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 

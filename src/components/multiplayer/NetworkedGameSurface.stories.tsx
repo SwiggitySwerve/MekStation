@@ -5,8 +5,6 @@
  * active-play, opponent-turn, paused, and closed states. Each story
  * builds a real authoritative event log through the engine reducer so
  * the rendered board is representative of a live networked match.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

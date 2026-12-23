@@ -12,7 +12,6 @@
  * (no market generated, no transactions, no loans) renders an empty state
  * rather than crashing (design D7).
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module stores/campaign/campaignCommandSelectors
  */
 
@@ -239,7 +238,7 @@ export function selectActiveLoans(
  * This is the end-date predicate only and does not inspect status; scenario
  * generation uses `selectActiveContracts`, which adds the ACTIVE status check.
  */
-export function getActiveContracts(campaign: ICampaign): readonly IContract[] {
+function getActiveContracts(campaign: ICampaign): readonly IContract[] {
   const now = campaign.currentDate.getTime();
   const contracts: IContract[] = [];
 
@@ -295,7 +294,7 @@ export function selectActiveContract(
  *
  * @param campaign - the live campaign
  */
-export function selectContractMarketState(
+function selectContractMarketState(
   campaign: ICampaign | null,
 ): ICampaignContractMarket {
   if (!campaign) return EMPTY_CONTRACT_MARKET;

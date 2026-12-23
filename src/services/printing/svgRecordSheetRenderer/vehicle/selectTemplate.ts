@@ -3,8 +3,6 @@
  * MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878,
  * PrintTank.getSVGFileName: Hydrofoil uses naval; Rail uses vehicle;
  * superheavy WiGE uses vehicle. The construction owner supplies the tier.
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters)
  */
 
 import type { IVehicleRecordSheetData } from '@/types/printing';

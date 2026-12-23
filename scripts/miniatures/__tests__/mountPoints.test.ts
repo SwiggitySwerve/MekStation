@@ -583,6 +583,13 @@ describe('a moved seat', () => {
     expect(now.coveredLengths).toEqual(['la-front']);
   });
 
+  it('leaves behind which lenses suited the old place', () => {
+    const from = { ...seat, lensLengths: { 'ra-front': ['laser.s2'] } };
+    expect(moveOne(from).now.lensLengths).toBeUndefined();
+    const lensLengths = { 'la-front': ['laser.s2'] };
+    expect(moveOne(from, { lensLengths }).now.lensLengths).toEqual(lensLengths);
+  });
+
   it('gives no length from an estimated barrel', () => {
     const barrelFit = { ...seat.barrelFit!, estimated: true as const };
     expect(moveOne({ ...seat, barrelFit }).now.muzzle).toBeUndefined();

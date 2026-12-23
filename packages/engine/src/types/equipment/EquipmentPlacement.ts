@@ -2,12 +2,9 @@
  * Equipment Placement Rules
  *
  * Defines location restrictions and placement rules for equipment.
- *
- * @spec openspec/specs/equipment-placement/spec.md
  */
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
-import { WeaponCategory } from './weapons';
 
 /**
  * Location restriction types
@@ -221,7 +218,7 @@ export interface SplitEquipmentRule {
 /**
  * Standard split equipment rules
  */
-export const SPLIT_EQUIPMENT_RULES: readonly SplitEquipmentRule[] = [
+const SPLIT_EQUIPMENT_RULES: readonly SplitEquipmentRule[] = [
   // Endo Steel (IS) - 14 slots, can go anywhere
   {
     equipmentId: 'endo-steel-is',
@@ -263,88 +260,4 @@ export function getSplitEquipmentRule(
   equipmentId: string,
 ): SplitEquipmentRule | undefined {
   return SPLIT_EQUIPMENT_RULES.find((r) => r.equipmentId === equipmentId);
-}
-
-/**
- * Validate split equipment allocation
- */
-export function validateSplitAllocation(
-  equipmentId: string,
-  allocation: Record<MechLocation, number>,
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  const rule = getSplitEquipmentRule(equipmentId);
-
-  if (!rule) {
-    // Not a split equipment, use standard rules
-    return { isValid: true, errors };
-  }
-
-  // Check total slots
-  const totalAllocated = Object.values(allocation).reduce(
-    (sum, slots) => sum + slots,
-    0,
-  );
-  if (totalAllocated !== rule.totalSlots) {
-    errors.push(
-      `${equipmentId} requires exactly ${rule.totalSlots} slots (allocated ${totalAllocated})`,
-    );
-  }
-
-  // Check valid locations
-  for (const [location, slots] of Object.entries(allocation)) {
-    if (slots > 0 && !rule.canSplitAcross.includes(location as MechLocation)) {
-      errors.push(`${equipmentId} cannot be placed in ${location}`);
-    }
-    if (slots > 0 && slots < rule.minimumSlotsPerLocation) {
-      errors.push(
-        `${equipmentId} requires at least ${rule.minimumSlotsPerLocation} slots per location`,
-      );
-    }
-  }
-
-  // Check number of locations used
-  const locationsUsed = Object.values(allocation).filter(
-    (slots) => slots > 0,
-  ).length;
-  if (locationsUsed > rule.maximumLocations) {
-    errors.push(
-      `${equipmentId} can only span ${rule.maximumLocations} locations (using ${locationsUsed})`,
-    );
-  }
-
-  return { isValid: errors.length === 0, errors };
-}
-
-/**
- * Arm-mounted weapon restrictions
- */
-export function validateArmWeaponPlacement(
-  weaponCategory: WeaponCategory,
-  location: MechLocation,
-  hasLowerArmActuator: boolean,
-  _hasHandActuator: boolean,
-): { isValid: boolean; warnings: string[] } {
-  const warnings: string[] = [];
-
-  // Only check for arm locations
-  if (
-    location !== MechLocation.LEFT_ARM &&
-    location !== MechLocation.RIGHT_ARM
-  ) {
-    return { isValid: true, warnings };
-  }
-
-  // Physical weapons have stricter requirements (handled in PhysicalWeaponTypes)
-  if (weaponCategory === WeaponCategory.PHYSICAL) {
-    // Let the physical weapon validation handle this
-    return { isValid: true, warnings };
-  }
-
-  // Energy and ballistic weapons can flip when lower arm actuator removed
-  if (!hasLowerArmActuator) {
-    warnings.push('Arm can flip to rear arc without lower arm actuator');
-  }
-
-  return { isValid: true, warnings };
 }

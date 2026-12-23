@@ -12,8 +12,6 @@
  *  - the root names the next choice (plot, mode, Lock In, recompose);
  *  - Lock In is described by its enablement hint, and a disabled posture keeps
  *    its real reason reachable by pointer (title) and assistive tech.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

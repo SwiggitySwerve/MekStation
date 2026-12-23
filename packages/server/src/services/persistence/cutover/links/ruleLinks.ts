@@ -6,9 +6,6 @@
  * exactly the owners' consistency rules. Receipt fingerprints and review
  * bindings are private hashes over request and seat identity that SQLite
  * does not hold, so they are carried only inside the table digests.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { ZodError } from 'zod';
 

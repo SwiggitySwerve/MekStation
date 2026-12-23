@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing JumpShip units.
  * JumpShips are large interstellar transport vessels equipped with Kearny-Fuchida drives.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
@@ -43,13 +41,6 @@ import {
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-
-// Re-export the handler-local interface so existing consumers can
-// still `import { IJumpShip } from './JumpShipUnitHandler'` (or via
-// the barrel `index.ts`). The canonical definition now lives in
-// `./JumpShipUnitHandler.types` to break the orchestrator <->
-// leaf circular import.
-export type { IJumpShip };
 
 // ============================================================================
 // JumpShip Unit Handler

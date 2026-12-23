@@ -11,7 +11,6 @@
  * supplies an explicit seed derived from this function — never a
  * fallback.
  *
- * Design D4 (`openspec/changes/add-campaign-fast-forward-api/design.md`):
  * `seed = deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId)`.
  * The scenario id already embeds the generation date, contract, and
  * force (`buildScenarioId`, `scenarioGenerationProcessor.ts:149-156`:
@@ -33,7 +32,6 @@
  * engine-side roll.
  *
  * @module lib/campaign/fastForward/deriveBattleSeed
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { identitySeed } from '@/utils/gameplay/identitySeed';

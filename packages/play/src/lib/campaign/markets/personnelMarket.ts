@@ -243,7 +243,6 @@ export function generatePersonnelForDay(
  * Seed an absent source market before its first save, or on a local legacy
  * campaign's first open. Empty saved pools are exhausted, not uninitialized.
  * Guests receive source facts and must never invent their own applicants.
- * @spec openspec/changes/seed-initial-personnel-market/specs/markets-system/spec.md
  */
 export function initializePersonnelMarket(
   campaign: ICampaignWithCommand,

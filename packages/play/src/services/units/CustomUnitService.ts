@@ -2,8 +2,6 @@
  * Custom Unit Service
  *
  * CRUD operations for user-created unit variants stored in IndexedDB.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -220,10 +218,5 @@ export function getCustomUnitService(): CustomUnitService {
 }
 
 export function resetCustomUnitService(): void {
-  customUnitServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetCustomUnitService(): void {
   customUnitServiceFactory.reset();
 }

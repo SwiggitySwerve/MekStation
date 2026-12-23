@@ -1,7 +1,5 @@
 /**
  * Aerospace AI bot-behavior tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 12)
  */
 
 import {

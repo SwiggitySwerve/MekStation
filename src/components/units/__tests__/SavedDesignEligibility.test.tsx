@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
- */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { ISavedDesignEligibility } from '@/types/unit/SavedDesignEligibility';

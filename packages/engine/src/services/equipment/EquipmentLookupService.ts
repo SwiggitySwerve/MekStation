@@ -8,8 +8,6 @@ import {
  * Provides access to equipment definitions with filtering and search.
  * Uses JSON-based equipment loading as primary source with hardcoded
  * TypeScript constants as fallback during transition.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 import { TechBase } from '@/types/enums/TechBase';
 import {

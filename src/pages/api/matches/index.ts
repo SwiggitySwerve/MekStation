@@ -6,9 +6,6 @@
  * report's `version` field BEFORE INSERT so an unversioned or
  * unknown-version body is rejected with 400 (mirrors the read
  * surface).
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/game-session-management/spec.md (Match Log Persistence Handshake)
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/after-combat-report/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

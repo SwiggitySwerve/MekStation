@@ -1,4 +1,3 @@
-/** @spec establish-all-unit-data-parity/vehicle-unit-system */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

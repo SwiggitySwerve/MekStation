@@ -6,9 +6,6 @@
  * decision that runs before any of it. Keeping them in one file pushed
  * that file past its size budget, which is the codebase noticing the
  * same thing.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';

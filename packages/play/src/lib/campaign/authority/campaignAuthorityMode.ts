@@ -24,9 +24,6 @@
  * Both are refused the same way: the campaign is BLOCKED, truthfully,
  * carrying the reason. A blocked campaign is readable through whatever
  * surfaced it and refuses commands; it never quietly picks an authority.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

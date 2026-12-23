@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { IHex, IUnitGameState } from '@/types/gameplay';
 
 import { IToHitModifierDetail } from '@/types/gameplay';

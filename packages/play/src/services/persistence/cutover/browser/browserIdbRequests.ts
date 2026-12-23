@@ -1,7 +1,6 @@
 /**
  * Promise wrappers over raw IndexedDB requests for the rehearsal. They take
  * an explicit IDBFactory and never touch the global one.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 export class IdbOpenRefused extends Error {
@@ -85,7 +84,7 @@ export function openFreshOrSameVersion(
   });
 }
 
-export function keyPathOf(
+function keyPathOf(
   keyPath: string | string[] | null,
 ): string | readonly string[] | null {
   if (keyPath === null || typeof keyPath === 'string') return keyPath;

@@ -22,10 +22,6 @@
  * Because the suite is data-driven off the registry, a new tab added to any
  * non-mech tab set is covered automatically with zero extra test code — the
  * "iterative coverage and discovery" requirement from the bug report.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/customizer-tabs/spec.md
- *        Requirement: Overview Tab Non-Mech Crash Guard
- *        Requirement: Preview Tab
  */
 
 // PreviewTab (mech) and the per-type preview tabs transitively import jspdf,
@@ -55,6 +51,7 @@ import { InfantryCustomizer } from '@/components/customizer/infantry/InfantryCus
 import { ProtoMechCustomizer } from '@/components/customizer/protomech/ProtoMechCustomizer';
 import { getCustomizerDescriptor } from '@/components/customizer/shared/customizerTypeRegistry';
 import { VehicleCustomizer } from '@/components/customizer/vehicle/VehicleCustomizer';
+import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
   AerospaceStoreContext,
@@ -206,6 +203,14 @@ const FIXTURES: TypeFixture[] = [
 // ---------------------------------------------------------------------------
 // The definitive mount guard — every tab of every non-mech type
 // ---------------------------------------------------------------------------
+
+// These tests only mount; a drawing still running after the last one would ask
+// Jest for modules once the test environment is gone.
+beforeEach(() => {
+  jest
+    .spyOn(getRecordSheetService(), 'renderPreview')
+    .mockResolvedValue(undefined);
+});
 
 describe('non-mech customizer registry tabs — store-safe mount guard', () => {
   for (const fx of FIXTURES) {

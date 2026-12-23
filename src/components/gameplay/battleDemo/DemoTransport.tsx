@@ -1,5 +1,4 @@
 /** Compact media strip under the demo board.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useRef } from 'react';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import { GameSide } from '@/types/gameplay';
 
 import type { IDemoStep } from './types';

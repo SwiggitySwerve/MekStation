@@ -12,9 +12,6 @@
  * Not wired to production replay: per the change law, no partial schema pack
  * or adapter reaches production replay/recovery/authority until the task-11
  * exhaustive-composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import { sha256 } from 'js-sha256';

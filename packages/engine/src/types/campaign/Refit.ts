@@ -11,7 +11,6 @@
  * `in-progress` once its `targetConfiguration` passes
  * `validateConstruction` (see `add-campaign-refit-and-prestige` design D4).
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module types/campaign/Refit
  */
 
@@ -40,16 +39,6 @@ export enum RefitClass {
   VariantUpgrade = 'variant-upgrade',
   ChassisConversion = 'chassis-conversion',
 }
-
-/**
- * Ordered list of refit classes, cheapest first. Used by `classifyRefit`
- * to express "the least-disruptive covering class".
- */
-export const REFIT_CLASS_ORDER: readonly RefitClass[] = [
-  RefitClass.EquipmentSwap,
-  RefitClass.VariantUpgrade,
-  RefitClass.ChassisConversion,
-];
 
 /**
  * Lifecycle status of a refit order.

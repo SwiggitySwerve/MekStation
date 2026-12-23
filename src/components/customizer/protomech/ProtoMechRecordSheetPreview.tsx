@@ -4,9 +4,6 @@
  * ProtoMech equivalent of the mech `RecordSheetPreview`: reads ONLY the
  * protomech store, builds an `IProtoMechRecordSheetUnitInput` object, and
  * renders it through `RecordSheetService.extractData` → `renderPreview`.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Record Sheet Preview Component Is Unit-Type Aware
  */
 
 import React, { useMemo } from 'react';

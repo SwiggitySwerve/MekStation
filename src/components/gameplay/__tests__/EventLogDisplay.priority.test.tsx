@@ -3,9 +3,6 @@
  *
  * Verifies the four-tier priority bucketing used by the combat feed
  * to surface high-signal events when the log is collapsed.
- *
- * @spec openspec/changes/add-tactical-map-lenses-feed-replay/specs/tactical-map-interface/spec.md
- *   "Feed prioritizes combat-critical events" scenario
  */
 
 import type { IGameEvent } from '@/types/gameplay';

@@ -2,9 +2,6 @@
  * Replay Player E2E Tests
  *
  * Tests for the game replay page UI and playback controls.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import {
@@ -308,9 +305,7 @@ test.describe('Audit Timeline Page', () => {
     await expect(advancedBtn).toBeVisible();
     await advancedBtn.click();
 
-    // PT-009: previously asserted `text=Save Query` which lives in a hidden
-    // modal that only opens on a separate Save click (SavedQueries.tsx
-    // line ~340). Clicking the page-level Advanced button renders the
+    // PT-009: clicking the page-level Advanced button renders the
     // QueryBuilder component (QueryBuilder.tsx:223) with a "Category"
     // Select, "From Time" / "To Time" Inputs, etc. Assert against the
     // Category Select via its `<label>` — Select.placeholder ("All
@@ -893,9 +888,6 @@ test.describe('Replay Keyboard Shortcuts', () => {
 /**
  * Compact replay keeps the map dominant and moves the event sidebar into a
  * dismissible details surface; desktop keeps the inline sidebar.
- *
- * @spec openspec/specs/audit-timeline/spec.md (Requirement: Replay Player)
- * @spec openspec/specs/camera-controls/spec.md (Requirement: Camera Zoom)
  */
 test.describe('Replay Responsive Layout', () => {
   const MIN_MAP_SHARE = 0.75;
@@ -1103,8 +1095,6 @@ test.describe('Replay Responsive Layout', () => {
    * Compact header and transport controls that are rendered: each measures at
    * least 44x44 CSS px, sits fully on screen, receives the hit at its centre,
    * and overlaps no other target. Absent or hidden controls are skipped.
-   *
-   * @spec openspec/specs/audit-timeline/spec.md (Requirement: Replay Player)
    */
   async function expectCompactHitTargets(
     page: Page,
@@ -1468,7 +1458,6 @@ test.describe('Replay Responsive Layout', () => {
 
     // Manual camera: a real drag on the desktop map survives seeking to the
     // opening and back to the movement event; Reset View restores the fit.
-    // @spec openspec/specs/camera-controls/spec.md (Requirement: Camera Zoom)
     const sizer = page.getByTestId('map-viewport-sizer');
     const viewBox = (): Promise<string | null> => sizer.getAttribute('viewBox');
     await expect.poll(viewBox).not.toBeNull();

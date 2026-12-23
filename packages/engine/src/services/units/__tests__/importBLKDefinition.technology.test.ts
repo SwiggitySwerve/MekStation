@@ -9,7 +9,6 @@ import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
 import { importBLKDefinition } from '../importBLKDefinition';
 import fixtures from './fixtures/mixed-blk-technology.pinned.json';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 describe('native Mixed BLK binary technology import', () => {
   it.each(fixtures.fixtures)(
     'retains the pinned binary facts for $path',

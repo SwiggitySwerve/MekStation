@@ -1,4 +1,3 @@
-/** @spec openspec/specs/force-management/spec.md */
 const mockCalculateUnitBV = jest.fn();
 let catalogOverride:
   | import('@/services/units/NodeCanonicalUnitService').NodeCanonicalUnitService

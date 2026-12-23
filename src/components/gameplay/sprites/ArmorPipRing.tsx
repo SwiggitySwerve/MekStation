@@ -18,9 +18,6 @@
  * Colorblind rule: `structure` state adds a diagonal stripe pattern so
  * it is distinguishable from `partial` (yellow) by shape as well as hue,
  * matching the accessibility requirement.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Armor Pip Damage Overlay
  */
 
 import React from 'react';

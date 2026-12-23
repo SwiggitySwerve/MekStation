@@ -1,8 +1,6 @@
 /**
  * Quick Game Interfaces
  * Type definitions for quick session mode - standalone games without campaign persistence.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import {
@@ -246,6 +244,8 @@ export interface IQuickGameActions {
   setScenarioConfig: (config: Partial<IQuickGameScenarioConfig>) => void;
   /** Generate scenario and opponent force */
   generateScenario: () => void;
+  /** Draw a new enemy force; keep the player's force, map and scenario */
+  drawAnotherOpponent: () => void;
   /** Advance to next setup step */
   nextStep: () => void;
   /** Go back to previous step */

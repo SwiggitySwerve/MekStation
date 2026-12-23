@@ -10,18 +10,15 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
  * (`@/services/equipment/EquipmentLoaderService`) into the type layer,
  * violating the rule that `packages/engine/src/types/` should not depend on runtime
  * services. Import these helpers from this runtime module directly.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { IWeapon, WeaponCategory } from '@/types/equipment/weapons/interfaces';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 /**
  * Get all standard weapons (excluding artillery and capital weapons)
  * Uses JSON-loaded data from EquipmentLoaderService
  */
-export function getAllStandardWeapons(): IWeapon[] {
+function getAllStandardWeapons(): IWeapon[] {
   const loader = getEquipmentLoader();
   if (loader.getIsLoaded()) {
     return loader
@@ -61,18 +58,4 @@ export function getWeaponsByCategory(category: WeaponCategory): IWeapon[] {
  */
 export function getWeaponsByTechBase(techBase: TechBase): IWeapon[] {
   return getAllStandardWeapons().filter((w) => w.techBase === techBase);
-}
-
-/**
- * Get weapons by sub-type
- */
-export function getWeaponsBySubType(subType: string): IWeapon[] {
-  return getAllStandardWeapons().filter((w) => w.subType === subType);
-}
-
-/**
- * Get weapons available by year
- */
-export function getWeaponsAvailableByYear(year: number): IWeapon[] {
-  return getAllStandardWeapons().filter((w) => isAvailableInYear(w, year));
 }

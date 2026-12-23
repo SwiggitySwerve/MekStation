@@ -4,8 +4,6 @@
  * "Newer" is the server row `version` against the marker's `baseVersion`.
  * No row in this file reads a timestamp, and the first group pins that: the
  * decision input has no clock to read.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import {

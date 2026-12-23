@@ -3,9 +3,6 @@
  *
  * Defines interfaces for aerospace fighters, conventional fighters, and small craft.
  * Extended by add-aerospace-construction to include construction-time types.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
@@ -78,33 +75,6 @@ export interface ISmallCraftCrew {
 // ============================================================================
 // Aerospace Weight Breakdown
 // ============================================================================
-
-/**
- * Complete weight-usage summary for an aerospace unit at construction time.
- * All values in tons.
- */
-export interface IAerospaceBreakdown {
-  /** Engine tonnage (from rating × weight table) */
-  readonly engineTons: number;
-  /** Structural integrity tonnage above default */
-  readonly siTons: number;
-  /** Fuel tonnage allocated */
-  readonly fuelTons: number;
-  /** Armor tonnage */
-  readonly armorTons: number;
-  /** Heat sink tonnage (sinks above the 10 engine-free baseline) */
-  readonly heatSinkTons: number;
-  /** Cockpit tonnage (3 for standard, 2 for small) */
-  readonly cockpitTons: number;
-  /** Crew quarters tonnage (small craft only; 0 for ASF/CF) */
-  readonly quartersTons: number;
-  /** Equipment tonnage (sum of all mounted items) */
-  readonly equipmentTons: number;
-  /** Total tons used */
-  readonly totalUsed: number;
-  /** Tons remaining (chassis tonnage − totalUsed) */
-  readonly remaining: number;
-}
 
 // ============================================================================
 // Aerospace Equipment

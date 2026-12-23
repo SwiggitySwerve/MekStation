@@ -5,9 +5,6 @@ import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces
  * the board both work in event sequence numbers, including sparse views.
  * In a version-4 alternating match a unit's movement lock also commits
  * its move, so an audience entitled to see that unit may read it early.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { battleRuleEnabled } from '@/lib/events/replay/RecordedBattleOpening';
 import {

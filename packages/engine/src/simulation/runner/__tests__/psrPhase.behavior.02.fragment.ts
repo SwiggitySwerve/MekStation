@@ -1,46 +1,22 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  type IPilotHitPayload,
-  LockState,
-  MovementType,
   type IGameEvent,
-  type IGameState,
   type IPSRResolvedPayload,
-  type IUnitGameState,
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit';
-import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import {
   createEnteringWaterPSR,
-  createKickedPSR,
   createDamagePSR,
-  createMASCFailurePSR,
   createOutOfControlPSR,
   createRubblePSR,
   createSkiddingPSR,
-  createSuperchargerFailurePSR,
   createSwampBogDownPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
-import { UNIT_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers';
 
-import { SeededRandom } from '../../core/SeededRandom';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
 import { runPSRPhase } from '../phases/postCombat';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   fixedRandom,
-  sequenceRandom,
-  sequenceD6,
   makeUnit,
   makeState,
 } from './psrPhase.behavior.test-helpers';
@@ -70,10 +46,6 @@ describe('runPSRPhase behavior', () => {
       passed: true,
       reasonCode: PSRTrigger.Skidding,
     });
-    expect(SPA_COMBAT_SUPPORT['maneuvering-ace']).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('Maneuvering Ace'),
-    });
   });
 
   it('applies Maneuvering Ace to represented out-of-control PSR target numbers', () => {
@@ -99,10 +71,6 @@ describe('runPSRPhase behavior', () => {
       modifiers: -1,
       passed: true,
       reasonCode: PSRTrigger.OutOfControl,
-    });
-    expect(SPA_COMBAT_SUPPORT['maneuvering-ace']).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('out-of-control'),
     });
   });
 
@@ -131,10 +99,6 @@ describe('runPSRPhase behavior', () => {
       modifiers: -3,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
-    });
-    expect(SPA_COMBAT_SUPPORT['animal-mimicry']).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('Animal Mimicry'),
     });
   });
 
@@ -165,10 +129,6 @@ describe('runPSRPhase behavior', () => {
       passed: true,
       reasonCode: PSRTrigger.EnteringWater,
     });
-    expect(SPA_COMBAT_SUPPORT.tm_frogman).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('water-entry PSR'),
-    });
   });
 
   it('applies Mountaineer to source-backed entering-rubble PSRs', () => {
@@ -194,10 +154,6 @@ describe('runPSRPhase behavior', () => {
       modifiers: -1,
       passed: true,
       reasonCode: PSRTrigger.EnteringRubble,
-    });
-    expect(SPA_COMBAT_SUPPORT.tm_mountaineer).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('Mountaineer rubble-entry relief'),
     });
   });
 
@@ -225,12 +181,6 @@ describe('runPSRPhase behavior', () => {
       modifiers: -1,
       passed: true,
       reasonCode: PSRTrigger.SwampBogDown,
-    });
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT['psr-spa-application'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('Swamp Beast'),
     });
   });
 

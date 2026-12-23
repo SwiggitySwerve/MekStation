@@ -1,8 +1,6 @@
 /**
  * IEntity - Base entity interface
  * All entities in the system SHALL extend from IEntity, providing universal identification.
- *
- * @spec core-entity-types/spec.md
  */
 
 import type { IIdentifiable } from './IIdentifiable';
@@ -17,16 +15,4 @@ export interface IEntity extends IIdentifiable {
    * Should be human-readable and suitable for UI display.
    */
   readonly name: string;
-}
-
-/**
- * Type guard to check if an object implements IEntity
- */
-export function isEntity(obj: unknown): obj is IEntity {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as IEntity).id === 'string' &&
-    typeof (obj as IEntity).name === 'string'
-  );
 }

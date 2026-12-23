@@ -3,8 +3,6 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  * Weapon Type Interfaces and Enumerations
  *
  * Core types shared across all weapon categories.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 
 import { EquipmentFlag } from '../../enums/EquipmentFlag';
@@ -21,52 +19,6 @@ export enum WeaponCategory {
   MISSILE = 'Missile',
   PHYSICAL = 'Physical',
   ARTILLERY = 'Artillery',
-}
-
-/**
- * Energy weapon sub-types
- */
-export enum EnergyWeaponType {
-  LASER = 'Laser',
-  ER_LASER = 'ER Laser',
-  PULSE_LASER = 'Pulse Laser',
-  ER_PULSE_LASER = 'ER Pulse Laser',
-  HEAVY_LASER = 'Heavy Laser',
-  PPC = 'PPC',
-  FLAMER = 'Flamer',
-  PLASMA_RIFLE = 'Plasma Rifle',
-  AMS = 'Anti-Missile System',
-}
-
-/**
- * Ballistic weapon sub-types
- */
-export enum BallisticWeaponType {
-  AUTOCANNON = 'Autocannon',
-  ULTRA_AC = 'Ultra AC',
-  LB_X_AC = 'LB-X AC',
-  ROTARY_AC = 'Rotary AC',
-  LIGHT_AC = 'Light AC',
-  HYPER_VELOCITY_AC = 'Hyper-Velocity AC',
-  MACHINE_GUN = 'Machine Gun',
-  GAUSS = 'Gauss Rifle',
-  AMS = 'Anti-Missile System',
-}
-
-/**
- * Missile weapon sub-types
- */
-export enum MissileWeaponType {
-  LRM = 'LRM',
-  SRM = 'SRM',
-  MRM = 'MRM',
-  STREAK_SRM = 'Streak SRM',
-  STREAK_LRM = 'Streak LRM',
-  ATM = 'ATM',
-  MML = 'MML',
-  THUNDERBOLT = 'Thunderbolt',
-  NARC = 'NARC',
-  INARC = 'iNARC',
 }
 
 /**

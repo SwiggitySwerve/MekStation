@@ -3,8 +3,6 @@
  * body, so the gate is checked again there (matrix row B, race). A row that
  * turned v2 between the gate's read and the write must not reach a too-old
  * reader through the conflict answer.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 

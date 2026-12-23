@@ -23,9 +23,6 @@
  *  - 3.3 Click-adds-waypoint routing (`resolveWaypointClick`): route the leg
  *    from the current anchor to the clicked hex via `routeLegMemoized`; a click
  *    on the current last waypoint is a pop signal.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';
@@ -98,9 +95,7 @@ import {
  * exists yet. A pure read of the intent slice — the single source of truth for
  * where the path is currently anchored.
  */
-export function composedLegs(
-  intent: IMovementIntentState,
-): readonly ILocomotionLeg[] {
+function composedLegs(intent: IMovementIntentState): readonly ILocomotionLeg[] {
   const locomotion = intent.items.find((item) => item.kind === 'locomotion');
   return locomotion && locomotion.kind === 'locomotion' ? locomotion.legs : [];
 }

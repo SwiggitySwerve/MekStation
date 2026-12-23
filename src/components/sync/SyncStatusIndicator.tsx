@@ -2,8 +2,6 @@
  * SyncStatusIndicator Component
  * Compact indicator showing P2P sync connection status and peer count.
  * Designed for header bar placement with click-to-open room dialog.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React from 'react';
 
@@ -125,5 +123,3 @@ export function SyncStatusIndicator({
     </button>
   );
 }
-
-export default SyncStatusIndicator;

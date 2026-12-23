@@ -1,6 +1,5 @@
 /**
  * Tests for useValidationNavigation hook
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { renderHook } from '@testing-library/react';

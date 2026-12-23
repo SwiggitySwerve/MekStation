@@ -1,7 +1,5 @@
 /**
  * Aerospace dispatch tests — polymorphic entry points used by the combat engine.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

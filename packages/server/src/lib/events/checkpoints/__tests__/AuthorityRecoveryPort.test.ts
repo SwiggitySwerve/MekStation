@@ -10,8 +10,6 @@
  * truthfully rather than folding a tail that does not continue its base -
  * with a census proving a blocked verdict hands out no state, no digest
  * and no partial fold.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

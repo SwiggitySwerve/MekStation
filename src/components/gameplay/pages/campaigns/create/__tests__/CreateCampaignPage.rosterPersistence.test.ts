@@ -1,8 +1,6 @@
 import type { NextRouter } from 'next/router';
 
 import { act, render, renderHook, screen } from '@testing-library/react';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { createElement } from 'react';
 
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
@@ -407,7 +405,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     ]);
   });
 
-  it('preserves saved-design identity through roster submit and publishes CAMP-01E wave-result', async () => {
+  it('preserves saved-design identity through roster submit', async () => {
     const savedId = 'custom-whm-6r-saved';
     const name = 'Warhammer WHM-6R Custom';
     const customMech: SelectedUnit = {
@@ -454,32 +452,19 @@ describe('CreateCampaignPage submit roster persistence', () => {
     expect(
       await screen.findByRole('button', { name: `Add saved design ${name}` }),
     ).toBeTruthy();
-    const assertions = {
-      'narrowViewportUsable===true': Boolean(
-        document.querySelector('.grid-cols-1') && screen.getByRole('status'),
-      ),
-      'programmaticNamesPresent===true': Boolean(
-        screen.getByText('Stock Templates') &&
-        screen.getByText('Saved Designs') &&
-        screen.getByRole('button', { name: `Remove ${name} from roster` }),
-      ),
-      'rootForceContainsInstance===true': rootIds.includes(customMech.id),
-      'rosterInstanceIdPresent===true':
-        Boolean(first?.id) && first?.id !== second?.id && first?.id !== savedId,
-      'savedDesignIdPresent===true': first?.unitRef === savedId,
-      'unitRefMatched===true': rosterUnit?.unitRef === savedId,
-      'unitSourceCustom===true': rosterUnit?.unitSource === 'custom',
-    };
-    expect(Object.values(assertions).every((value) => value === true)).toBe(
-      true,
-    );
-    const artifactDir = process.env.CAMP01_ARTIFACT_DIR;
-    const runId = process.env.CAMP01_RUN_ID;
-    if (!artifactDir || !runId) return;
-    fs.writeFileSync(
-      path.join(artifactDir, 'wave-result.json'),
-      `${JSON.stringify({ schema: 'camp01-wave-result/v1', wave: 'camp-01e', runId, status: 'passed', assertions })}\n`,
-      { flag: 'wx' },
-    );
+    expect(document.querySelector('.grid-cols-1')).toBeTruthy();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getByText('Stock Templates')).toBeTruthy();
+    expect(screen.getByText('Saved Designs')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Remove ${name} from roster` }),
+    ).toBeTruthy();
+    expect(rootIds).toContain(customMech.id);
+    expect(first?.id).toBeTruthy();
+    expect(first?.id).not.toBe(second?.id);
+    expect(first?.id).not.toBe(savedId);
+    expect(first?.unitRef).toBe(savedId);
+    expect(rosterUnit?.unitRef).toBe(savedId);
+    expect(rosterUnit?.unitSource).toBe('custom');
   });
 });

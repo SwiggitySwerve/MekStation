@@ -9,7 +9,6 @@ import { calculateMaxThrust } from '../thrustCalculations';
 /**
  * MegaMek 48fcb2f64: AeroBVCalculator.java:183-186;
  * Entity.java:4015-4017; BVCalculator.java:1129-1132.
- * @spec establish-all-unit-data-parity: Aerospace Speed Factor
  */
 describe('aerospace airborne run-MP speed parity', () => {
   it.each([

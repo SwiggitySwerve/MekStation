@@ -11,8 +11,6 @@
  * Withdrawal is a sticky, one-way declaration — once a unit is
  * withdrawing the control renders a non-interactive "Withdrawing"
  * badge instead of the picker (the player cannot cancel it).
- *
- * @spec openspec/specs/combat-morale-and-withdrawal/spec.md (Player Withdrawal Declaration)
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -271,5 +269,3 @@ export function WithdrawDisclosure({
     </div>
   );
 }
-
-export default WithdrawControl;

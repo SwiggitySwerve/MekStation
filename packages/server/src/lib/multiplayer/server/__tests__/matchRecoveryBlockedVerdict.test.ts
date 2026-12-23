@@ -21,8 +21,6 @@
  * recovers a live host through this same function. The healthy-control
  * pairing is task 15.4's letter, and lands there rather than being
  * duplicated here.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

@@ -10,20 +10,6 @@
  */
 
 export {
-  INTERNAL_STRUCTURE_EQUIPMENT_ID,
-  ARMOR_SLOTS_EQUIPMENT_ID,
-  STEALTH_ARMOR_LOCATIONS,
-  ENHANCEMENT_EQUIPMENT_IDS,
-  HEAT_SINK_EQUIPMENT_IDS,
-  JUMP_JET_EQUIPMENT_IDS,
-  TARGETING_COMPUTER_IDS,
-} from './equipmentConstants';
-export {
-  CONFIGURATION_MOUNTED_EQUIPMENT_DEFAULTS,
-  createConfigurationMountedEquipment,
-} from './configurationMountedEquipment';
-
-export {
   getJumpJetEquipmentId,
   getJumpJetEquipment,
   createJumpJetEquipmentList,
@@ -57,7 +43,6 @@ export {
 } from './enhancementEquipmentUtils';
 
 export {
-  TARGETING_COMPUTER_EQUIPMENT_IDS,
   getTargetingComputerEquipment,
   getTargetingComputerFormulaId,
   calculateTargetingComputerWeight,

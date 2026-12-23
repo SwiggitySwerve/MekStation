@@ -141,8 +141,6 @@ export interface ICampaignRosterEntry {
    * Wired in PR2 of `wire-iperson-hard-cutover` (Council #2 open
    * question #1) so medical helpers can read injuries from the roster
    * entry directly via the two-arg `(entry, pilot)` signature.
-   *
-   * @spec openspec/specs/campaign-personnel-architecture/spec.md
    */
   readonly injuries?: readonly IInjury[];
 
@@ -176,8 +174,6 @@ export interface ICampaignRosterEntry {
    *
    * Backward compat: `useCampaignRosterStore` persist migration defaults
    * existing entries without this field to `CampaignPersonnelRole.PILOT`.
-   *
-   * @spec openspec/specs/campaign-personnel-architecture/spec.md
    */
   readonly primaryRole: CampaignPersonnelRole;
 
@@ -192,8 +188,6 @@ export interface ICampaignRosterEntry {
    *
    * Backward compat: `useCampaignRosterStore` persist migration defaults
    * existing entries without this field to `0`.
-   *
-   * @spec openspec/specs/campaign-personnel-architecture/spec.md
    */
   readonly rankIndex: number;
 
@@ -206,8 +200,6 @@ export interface ICampaignRosterEntry {
    * causing every write to discard prior flags — a silent per-pass data loss.
    *
    * Bridge forwards as `traits: entry.traits ?? {}`.
-   *
-   * @spec openspec/specs/campaign-personnel-architecture/spec.md
    */
   readonly traits?: IPersonTraits;
 

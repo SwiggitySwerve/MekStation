@@ -18,8 +18,6 @@
  *    glyph (colorblind safety per task 9.1, 9.2, 9.3, 9.5)
  *  - Head-hit / pilot-killed / pilot-unconscious formatters return
  *    typed entries with the right emphasis bucket + persistent flag
- *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 3, § 5, § 6, § 7, § 8, § 9
  */
 
 import { act, render, screen, within } from '@testing-library/react';
@@ -54,16 +52,6 @@ import {
   GameSide,
   TokenUnitType,
 } from '@/types/gameplay';
-
-// Mock haptics so ArmorPip / token-internal hooks don't crash in jsdom.
-jest.mock('@/hooks/useHaptics', () => ({
-  useHaptics: () => ({
-    vibrate: jest.fn(),
-    vibrateCustom: jest.fn(),
-    cancel: jest.fn(),
-    isSupported: false,
-  }),
-}));
 
 // Helper: wrap an SVG-fragment component in an <svg> root so jsdom
 // renders it. Tests that target SVG `<g>` children need this.

@@ -7,8 +7,7 @@
  * Staging is the domain coordinator's working copy and may be transformed.
  * Restoration is a proof that the run alone recreates every database.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

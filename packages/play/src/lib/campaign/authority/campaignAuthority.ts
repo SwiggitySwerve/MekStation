@@ -6,8 +6,6 @@
  * instance. Replica writes reuse the replica-store refusal shape
  * (`kind: 'refused'` vs `kind: 'failed'`) so UI can tell "this is a
  * replica" from a generic error.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type {

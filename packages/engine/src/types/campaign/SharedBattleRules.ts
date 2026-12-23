@@ -1,8 +1,6 @@
 /**
  * The shared lobby receives only saved battle settings or the proposed
  * defaults for an unresolved campaign. Only its GM sees an edit head.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { z } from 'zod';
 
@@ -43,4 +41,3 @@ export const sharedRulesIntentSchema = z.strictObject({
   intentId: setHouseRulesSchema.shape.commandId,
   payload: setHouseRulesSchema.pick({ expected: true, selection: true }),
 });
-export type SharedRulesIntent = z.infer<typeof sharedRulesIntentSchema>;

@@ -12,8 +12,6 @@
  * for Next.js, but consumers MUST NOT import from `@/replay-library` (the
  * barrel) in any browser-bound file — Turbopack traces `node:fs` through
  * the barrel re-exports and breaks the client build.
- *
- * @spec openspec/changes/add-replay-library/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

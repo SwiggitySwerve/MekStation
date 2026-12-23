@@ -26,9 +26,6 @@
  *     must be carried by `SerializedCampaignBody` — the same convention
  *     the store test (campaignPersistenceRoundTrip.test.ts) uses over
  *     `SerializedCampaignState`.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- *   - Requirement: Campaign Serialization Round-Trip
  */
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';

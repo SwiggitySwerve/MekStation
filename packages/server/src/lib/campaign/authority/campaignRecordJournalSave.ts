@@ -7,8 +7,6 @@
  * reading only; `extend` writes the `campaigns` row on the writer's handle
  * and then appends. The writer forbids nesting `saveCampaign` there, so the
  * service exposes its plan and its row write separately.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';

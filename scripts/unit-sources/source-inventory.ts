@@ -2,7 +2,6 @@
  * Inventories the immutable mm-data Git objects; never converts or publishes a
  * catalog.
  *
- * @spec unit-services: Immutable source inventory (establish-all-unit-data-parity)
  * Format discovery follows MegaMek MekFileParser.parse at
  * 48fcb2f64a1b3f2d575707ce5653dad64927b587. An inventoried file is no evidence
  * of a loadable entity or a correct calculation.
@@ -14,12 +13,12 @@ import { parseArgs } from 'node:util';
 
 import type { JsonValue } from '../unit-conversion/json';
 
-import { readZip } from '../ci/zip.cjs';
 import { compareText, parseJson, writeJson } from '../unit-conversion/json';
 import { strip } from '../unit-conversion/python-values';
 import { decodeUtf8 } from '../unit-conversion/source';
 import { InventoryError, git, readBlobs } from './git';
 import { SOURCE_ROOT, reconcileInventory } from './source-reconciliation';
+import { readZip } from './zip.cjs';
 
 export { InventoryError } from './git';
 

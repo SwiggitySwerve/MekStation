@@ -1,7 +1,6 @@
 /**
  * A review offer proves which public settings reached an authenticated seat.
  * The offer never binds unrelated campaign writes or exposes a journal cut.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type Database from 'better-sqlite3';
 

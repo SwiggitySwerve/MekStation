@@ -1,7 +1,6 @@
 /**
  * Pinned MegaMek 48fcb2f6 ProtoMek BV on real mm-data sources (UL-16b oracle).
  * Java totals are the oracle `battleValue.total` (ignoreC3, ignoreSkill, ignoreTAG).
- * @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md
  */
 import * as fs from 'fs';
 import * as path from 'path';

@@ -8,7 +8,6 @@
  * the server never receives, deliver a client's resends, and read whether
  * store, live host and journal agree on the head. Suites still call
  * `installWarmReconnectEnvironment()` themselves.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

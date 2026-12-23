@@ -20,8 +20,6 @@
  *
  * This consult reads persisted state, not the process mode. Changing the
  * mode does not change whether a stored effective head exists.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
  */
 
 import {

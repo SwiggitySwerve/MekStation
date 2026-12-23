@@ -15,8 +15,6 @@
  * ADDITIVE ONLY: no foreign keys into campaigns, missions or
  * participants. A claim row records who asked first, and never becomes a
  * second authority on whether any of those exist.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

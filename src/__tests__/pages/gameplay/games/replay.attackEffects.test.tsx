@@ -12,9 +12,6 @@
  * uploaded event log is active. The page's center-pane placeholder
  * (rendered when no upload + no DB events) intentionally does NOT
  * mount the layer, matching the spec's empty-state behavior.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import {
@@ -301,9 +298,7 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
   });
 });
 
-/** @spec openspec/specs/quick-session/spec.md */
 describe('Standalone replay load recovery', () => {
-  // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
   it('counts visible events separately from the original sequence number', async () => {
     const log = makeUploadedEvents().map((event, index) => ({
       ...event,
@@ -801,8 +796,6 @@ describe('Standalone replay replay-fidelity reader gate', () => {
  * The readout names the cursor's own turn and player-facing stage
  * (TURN_STAGE_NAMES), never a later phase, at real v4 lock and reveal
  * events, and a stopped replay sent to its end no longer says to press Play.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 describe('Standalone replay turn and phase readout', () => {
   const STAGES = Object.values(TURN_STAGE_NAMES).join('|');

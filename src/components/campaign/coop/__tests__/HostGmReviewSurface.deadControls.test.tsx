@@ -13,8 +13,6 @@
  * not the review surface with hand-picked props, so they fail if the
  * route ever passes a handler that does nothing, as well as if the
  * surface invents one.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';

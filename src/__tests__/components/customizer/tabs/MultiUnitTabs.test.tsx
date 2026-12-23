@@ -459,6 +459,8 @@ describe('MultiUnitTabs', () => {
 
   describe('Library save action', () => {
     it('forwards the pending save state through the controller to the targeted dialog', async () => {
+      // Saving waits for the equipment catalog.
+      await getEquipmentRegistry().initialize();
       const store = createNewUnitStore({
         id: 'tab-1',
         name: 'Atlas AS7-D',

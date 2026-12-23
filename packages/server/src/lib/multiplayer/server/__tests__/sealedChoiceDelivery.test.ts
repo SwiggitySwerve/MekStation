@@ -22,11 +22,9 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import {
-  MATCH_WIRE_PUBLICATION_BOUNDARY,
-  createMatchWireSealedChoiceAudienceContext,
-} from '@/lib/multiplayer/server/projection';
+import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { sealedDeclarationsRevealedBy } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import {
   handleGraceTimeout,
@@ -1232,7 +1230,6 @@ describe('same-side sealed declarations on replay and reconnect', () => {
   });
 });
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
 it('reveals each physical declaration only with the lock of its own window', () => {
   const early = createPhysicalAttackDeclaredEvent(
     'two',
@@ -1286,7 +1283,6 @@ it('reveals each physical declaration only with the lock of its own window', () 
  * opponent entitled to see that unit gets the committed declaration for
  * the rest of movement. Unlocked declarations, hidden contacts and
  * pre-version-4 matches keep the phase-close reveal.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 describe('version-4 movement reveal at each unit lock', () => {
   const SIDES = [
@@ -1611,8 +1607,6 @@ describe('version-4 movement reveal at each unit lock', () => {
  * itself late, at the last lock. Rejoining from a delivery cursor that
  * falls between them returns every unseen frame once under its issued
  * number, no frame the seat already holds, and no authority number.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
   const SHOT_MATCH = 'v4-sealed-shot-cursor';

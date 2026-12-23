@@ -17,9 +17,6 @@
  * ladder's own graceful-degradation stance) — the zero-residue scan in
  * `packStamping.ts` is the mechanical backstop for id-bearing fields
  * this enumeration doesn't (yet) know about.
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D2, D3)
  */
 
 import { z } from 'zod';
@@ -331,13 +328,10 @@ export const PACK_SUBSYSTEMS = [
   'experience',
 ] as const;
 
-export type PackSubsystem = (typeof PACK_SUBSYSTEMS)[number];
-
 const packSubsystemSchema = z.enum(PACK_SUBSYSTEMS);
 
 /** Closed `postLoadActions` vocabulary (design D8) — deliberately hard to grow. */
-export const POST_LOAD_ACTIONS = ['advance-day'] as const;
-export type PostLoadAction = (typeof POST_LOAD_ACTIONS)[number];
+const POST_LOAD_ACTIONS = ['advance-day'] as const;
 
 const postLoadActionSchema = z.enum(POST_LOAD_ACTIONS);
 

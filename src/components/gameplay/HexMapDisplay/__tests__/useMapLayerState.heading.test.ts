@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import { useMapLayerState } from '../useMapLayerState';

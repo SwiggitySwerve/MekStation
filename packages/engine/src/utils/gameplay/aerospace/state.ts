@@ -5,8 +5,6 @@
  * Kept separate from construction `IAerospace` / `IConventionalFighter` /
  * `ISmallCraft` to avoid mutating the canonical construction interfaces —
  * this struct is owned by the combat engine.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/aerospace-unit-system/spec.md
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
@@ -173,6 +171,13 @@ export function effectiveSafeThrust(
 // ============================================================================
 // Arc lookup helpers
 // ============================================================================
+
+/** The key an arc's armor is kept under: `LeftWing` is `leftWing`. */
+export function arcArmorKey(
+  arc: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>,
+): string {
+  return arc[0].toLowerCase() + arc.slice(1);
+}
 
 const arcArmorReaders: Record<
   AerospaceArc,

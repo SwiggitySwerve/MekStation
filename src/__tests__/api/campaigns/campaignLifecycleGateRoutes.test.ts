@@ -1,8 +1,6 @@
 /**
  * S1b reader gate on adopt, redeem and commands (matrix row D) and the
  * conflict-path backstop on the item route (row B, race).
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 

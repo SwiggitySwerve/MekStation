@@ -6,7 +6,6 @@ import { calculateBattleValueForUnit } from '../../battleValueCalculations';
 import { contractUnitToBVUnit } from '../../contractBVUnitAdapter';
 
 /**
- * @spec establish-all-unit-data-parity/battle-value-system
  * Java reference: normal-work/P1-reference/expected-policy/default-correction/
  * proof-d0c8c9e74/reference-full.jsonl (and .provenance.json), relative to
  * E:/Projects/Personal/MekStation-wt/_reports/2026-10-30/claude-coordinator/.

@@ -15,8 +15,6 @@
  *
  * Server-side only — see the sibling `index.ts` route for the `node:fs`
  * isolation rationale.
- *
- * @spec openspec/changes/add-replay-library/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

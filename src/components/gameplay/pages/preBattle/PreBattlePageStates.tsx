@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import Link from 'next/link';
 import React from 'react';
 

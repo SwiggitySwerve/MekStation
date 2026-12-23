@@ -1,8 +1,6 @@
 /**
  * Run one validated owner request. Only the source can provide
  * the battle, the campaign and the amounts awarded after combat.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
 

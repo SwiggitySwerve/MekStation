@@ -1,8 +1,6 @@
 /**
  * Heat Utility Module
  * Calculates terrain-based heat effects for BattleMech combat.
- *
- * @spec openspec/specs/terrain-system/spec.md
  */
 
 import type {
@@ -24,7 +22,7 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
-import { isStealthArmorActive } from './electronicWarfare';
+import { isStealthArmorSwitchedOn } from './electronicWarfare';
 import { isLegLocation } from './hitLocation';
 import { parseWaterDepth } from './waterDepth';
 
@@ -38,14 +36,15 @@ export function workingHeatSinkCapacity(
 }
 
 /**
- * Heat stealth armor makes this turn. Only 'Mechs and fighters heat up for it
- * (HeatResolver.java:365-367,1033-1035, MegaMek 48fcb2f64a1b).
+ * Heat stealth armor makes this turn while switched on. Only 'Mechs and
+ * fighters heat up for it (HeatResolver.java:365-367,1033-1035, MegaMek
+ * 48fcb2f64a1b).
  */
 export function stealthArmorHeat(unit: IUnitGameState): number {
   const heatsUp = unit.combatState
     ? unit.combatState.kind === 'aero'
     : isBattleMechLikeUnitType(unit.unitType);
-  return heatsUp && isStealthArmorActive(unit) ? STEALTH_ARMOR_HEAT : 0;
+  return heatsUp && isStealthArmorSwitchedOn(unit) ? STEALTH_ARMOR_HEAT : 0;
 }
 
 /**

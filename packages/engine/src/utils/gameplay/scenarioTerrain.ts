@@ -1,5 +1,4 @@
 /** Seeded scenario terrain shared by encounter creation and simulation.
- * @spec openspec/specs/terrain-generation/spec.md
  */
 import type { IGeneratedMap, IHexTerrain } from '@/types/gameplay/TerrainTypes';
 

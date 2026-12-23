@@ -14,8 +14,6 @@
  * because Next.js's TypeScript route validator inspects every file under
  * src/pages/ during `next build` and treats test files as broken API
  * routes (they lack a default export shaped like a handler).
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react';

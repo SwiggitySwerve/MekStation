@@ -5,8 +5,6 @@
  *
  * Shapes follow the cover-shot study (.review/guided-battle-20261216/645-cover-shot):
  * medium laser, open 7+, partial cover or light woods 8+.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import {
   GameEventType,

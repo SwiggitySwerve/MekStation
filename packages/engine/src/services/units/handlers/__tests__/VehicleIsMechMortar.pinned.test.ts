@@ -10,7 +10,6 @@ import { computeNativeTankWeight } from '../vehicleHandlerWeight';
 import { VehicleUnitHandler } from '../VehicleUnitHandler';
 import reference from './fixtures/native-tank-unavailable-totals.reference.json';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 / mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Mortar Carrier mounts three `IS Mech Mortar-8` (ISMekMortar8.java: 10 t). The
 // native name used to normalize to "is mech mortar" and resolve to nothing, which

@@ -12,8 +12,6 @@
  *
  * Hand-authored for the same reason as its host sibling — see that spec's
  * header for why neither sanctioned minter can produce these.
- *
- * @spec openspec/specs/scenario-packs/spec.md
  */
 
 import { expect, test } from '@playwright/test';

@@ -4,9 +4,6 @@
  * Main component for customizing aerospace fighters and conventional aircraft.
  * Tab set is data-driven from AEROSPACE_TABS registry. The Bombs tab is
  * automatically hidden for conventional fighters via a visibleWhen predicate.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React from 'react';
@@ -154,5 +151,3 @@ export function AerospaceCustomizer({
     </AerospaceStoreContext.Provider>
   );
 }
-
-export default AerospaceCustomizer;

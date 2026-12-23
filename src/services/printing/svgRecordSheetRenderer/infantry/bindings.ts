@@ -16,9 +16,6 @@
  * through the shared `applyPips` path.
  *
  * No I/O, no DOM, no asset access — a deterministic pure function.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry and Battle Armor Record Sheet Adapters)
  */
 
 import type { IInfantryRecordSheetData } from '@/types/printing';
@@ -75,7 +72,7 @@ export interface InfantryBindings {
 }
 
 /** What a damage slot prints when the damage per trooper is unknown. */
-export const UNKNOWN_DAMAGE_TEXT = '-';
+const UNKNOWN_DAMAGE_TEXT = '-';
 
 /** What a sheet prints when platoon transport weight is unavailable. */
 export const TRANSPORT_WEIGHT_UNAVAILABLE_TEXT = 'unavailable';

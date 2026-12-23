@@ -265,7 +265,6 @@ if (recordSheetAssets)
     });
 
 /**
- * @spec openspec/specs/record-sheet-export/spec.md
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:174-177,206-210,1607-1615.
  * mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985 templates_{us,iso}/vehicle_dualturret_standard.svg:2504-2517,2953-2999,3403-3419.
  */
@@ -329,7 +328,6 @@ it.each([false, true])(
   },
 );
 
-/** @spec openspec/specs/record-sheet-export/spec.md */
 if (recordSheetAssets) {
   it.each([PaperSize.LETTER, PaperSize.A4])(
     'prints all armor and structure on every standard dual-turret %s template',

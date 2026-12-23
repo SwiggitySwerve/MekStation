@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import {
   GameEventType,
   type IAttackDeclaredPayload,
@@ -13,7 +12,7 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { rollMargin } from '../rollReadout';
 import { readShotCover, type IShotCover } from '../shotCover';
-export { ShotCoverKind, type IShotCover } from '../shotCover';
+export { ShotCoverKind } from '../shotCover';
 
 /**
  * What a resolved shot meant for the viewer, read only from events they

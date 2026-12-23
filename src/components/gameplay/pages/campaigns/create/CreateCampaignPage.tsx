@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-system/spec.md */
 import { useRouter } from 'next/router';
 import { useCallback, useMemo, useState } from 'react';
 

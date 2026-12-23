@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
@@ -18,5 +17,3 @@ export function BattleArmorJumpUMUTab({
     </div>
   );
 }
-
-export default BattleArmorJumpUMUTab;

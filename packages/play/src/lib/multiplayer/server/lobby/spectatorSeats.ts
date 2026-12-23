@@ -14,8 +14,6 @@
  * grid — so they have their own append / remove / lookup helpers.
  * Keeping them out of `lobbyStateMachine` keeps that file's contract
  * (pure mutations over a fixed grid) intact.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
  */
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';

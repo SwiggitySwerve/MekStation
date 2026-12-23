@@ -3,9 +3,6 @@
  * shaft where it crosses the friendly hex. Name plates must treat the drawn
  * per-hex route as a keep-out at every camera turn, through doglegs, without
  * reserving the anchor chord or the friendly's whole hex.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IHexCoordinate,

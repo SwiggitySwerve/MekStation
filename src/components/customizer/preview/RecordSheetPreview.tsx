@@ -1,10 +1,8 @@
 /**
  * Live BattleMech record-sheet canvas.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo } from 'react';
 
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { RecordSheetService } from '@/services/printing/RecordSheetService';
@@ -82,8 +80,4 @@ export function RecordSheetPreview({
       scale={scale}
     />
   );
-}
-
-export function useRecordSheetCanvas(): React.RefObject<HTMLCanvasElement | null> {
-  return useRef<HTMLCanvasElement | null>(null);
 }

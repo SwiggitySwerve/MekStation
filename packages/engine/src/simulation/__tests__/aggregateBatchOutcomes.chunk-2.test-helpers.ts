@@ -5,9 +5,6 @@
  * spec deltas: win probability, percentile stats, frequency counters,
  * per-unit survival, most-likely-outcome tie handling, error exclusion,
  * and the empty-input contract.
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/after-combat-report/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

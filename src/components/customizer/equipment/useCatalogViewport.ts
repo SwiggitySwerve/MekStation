@@ -30,7 +30,6 @@ function catalogPosition(owner?: object): ICatalogPosition {
   return position;
 }
 
-/** @spec openspec/specs/equipment-browser/spec.md */
 export function useCatalogViewport({
   viewOwner,
   paginatedEquipment,

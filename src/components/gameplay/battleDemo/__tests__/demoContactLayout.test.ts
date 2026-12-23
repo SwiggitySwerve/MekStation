@@ -1,6 +1,5 @@
 /** Loss badges stay legible on a phone, inside the visible map and off the
  * figures, or are left out (the caption still states each loss).
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IMechToken } from '@/types/gameplay';
 

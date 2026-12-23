@@ -23,7 +23,6 @@ import { create } from 'zustand';
  * `UnitReadiness`, `ICampaignMissionRecord`, `CampaignRosterStore`)
  * are re-exported here so importers are unaffected.
  *
- * @see openspec/specs/campaign-unit-combat-state/spec.md
  * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
  * @see ./campaignRosterStore.helpers.ts
@@ -41,7 +40,6 @@ import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
-/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 import {
   CAMPAIGN_ROSTER_STORE_NAME,
   CAMPAIGN_ROSTER_STORE_VERSION,
@@ -62,13 +60,7 @@ import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
 // keep resolving `UnitReadiness` / `ICampaignMissionRecord` /
 // `CampaignRosterStore` from this module.
-export type {
-  CampaignRosterActions,
-  CampaignRosterState,
-  CampaignRosterStore,
-  ICampaignMissionRecord,
-  UnitReadiness,
-} from './campaignRosterStore.types';
+export type { UnitReadiness } from './campaignRosterStore.types';
 
 // =============================================================================
 // Store

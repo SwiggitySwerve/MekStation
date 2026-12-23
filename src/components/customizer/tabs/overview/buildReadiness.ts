@@ -12,8 +12,6 @@
  * and rule results keep their own error or warning severity. A row with one
  * issue takes that issue's panel title (`describeIssue`, `noteHeading`), so
  * "Overweight by 7.0 t" has the same name in both places.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';

@@ -10,7 +10,6 @@
  * roster projection (`IRosterUnitProjection`, which carries the derived
  * `readiness`) and the repair-bay ticket list.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/MechBay
  */
 
@@ -80,7 +79,7 @@ interface MechBayRowProps {
  * count, drills into the unit's Repair Bay detail, and (CP3) opens the
  * refit launch flow.
  */
-export function MechBayRow({
+function MechBayRow({
   unit,
   readiness,
   ticketCount,
@@ -306,5 +305,3 @@ export function MechBay({
     </div>
   );
 }
-
-export default MechBay;

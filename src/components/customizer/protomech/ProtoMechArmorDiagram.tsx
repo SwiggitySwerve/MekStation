@@ -16,9 +16,6 @@
  *   - Per-location numeric inputs use the shared <ArmorAllocationInput> with
  *     ArrowLeft/ArrowRight navigation between siblings in the
  *     'protomech-armor' group.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: ProtoMech 5-Location Compact Diagram
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -191,5 +188,3 @@ export function ProtoMechArmorDiagram({
     </div>
   );
 }
-
-export default ProtoMechArmorDiagram;

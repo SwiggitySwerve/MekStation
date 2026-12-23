@@ -157,7 +157,7 @@ export function buildEditableMechProjectionInput<
   // Generic so a caller keeps its own narrower field types (the store's engine and gyro enums).
   const input: Record<string, unknown> = {};
   for (const key of Object.keys(PROJECTION_INPUT_FIELDS)) {
-    const value = (source as unknown as Record<string, unknown>)[key];
+    const value = (source as Record<string, unknown>)[key];
     if (value !== undefined) input[key] = value;
   }
   return input as Pick<
@@ -368,7 +368,6 @@ export function matchSourceMounts<
   return matches;
 }
 
-/** @spec openspec/specs/battle-value-system/spec.md */
 export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   const context = mech.bvContext;
   const source = context?.source;

@@ -171,7 +171,7 @@ export function resolveAeroAmmoGroup(
  * Resolve exact MegaMek `AmmoType.Munitions` set from local catalog facts.
  * Returns `undefined` when no authoritative local fact identifies the munition.
  */
-export function resolveAeroAmmoMunitions(
+function resolveAeroAmmoMunitions(
   mount: Pick<AeroCriticalAmmoMount, 'equipmentId' | 'lookupToken'>,
 ): ReadonlySet<string> | undefined {
   const entry = resolveAmmoCatalogRecord(mount);
@@ -209,7 +209,7 @@ export function resolveAeroAmmoMunitions(
   return undefined;
 }
 
-export function isOneShotAeroWeapon(
+function isOneShotAeroWeapon(
   weapon: Pick<
     AeroCriticalWeaponMount,
     'equipmentId' | 'lookupToken' | 'name' | 'entry'

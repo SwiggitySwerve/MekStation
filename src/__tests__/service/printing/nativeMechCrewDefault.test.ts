@@ -3,8 +3,6 @@
  * roster, from one default (MM 48fcb2f64 TripodMek.java:115-117 and
  * QuadVee.java:164-166; MML 62bf193 PrintMek.java:343-348 picks the single,
  * dual or triple Warrior Data panel by slot count, named or not).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
  */
 import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 

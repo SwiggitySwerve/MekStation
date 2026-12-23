@@ -1,4 +1,3 @@
-/** @spec openspec/specs/toast-notifications/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 

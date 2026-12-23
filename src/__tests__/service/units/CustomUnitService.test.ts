@@ -2,8 +2,6 @@
  * Custom Unit Service Tests
  *
  * Tests for CRUD operations on user-created unit variants.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import {

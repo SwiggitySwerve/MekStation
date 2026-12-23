@@ -7,8 +7,6 @@
  * grant does not start empty), persists into the replica, and keeps
  * the client's CampaignSnapshot / CampaignEvent kinds so the existing
  * intent, veto, and arbitration frames stay on the same socket.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
@@ -77,7 +75,7 @@ let cachedRoomCodeGuestIssuer: ICampaignGrantSigner | null = null;
  * not minted on this path; the public key is pinned on the grant row
  * so a later share-UI token cannot be verified against a missing key.
  */
-export async function resolveRoomCodeGuestIssuer(
+async function resolveRoomCodeGuestIssuer(
   injected?: ICampaignGrantSigner,
 ): Promise<ICampaignGrantSigner> {
   if (injected) return injected;

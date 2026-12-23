@@ -1,9 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-/**
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
- */
 import {
   beginPlayerMovement,
   completePhase,
@@ -409,7 +405,6 @@ function layerTools(page: Page) {
   };
 }
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('compares both ground budgets in Orders and keeps one committable run on the edge of a wide screen @game', async ({
   page,
 }) => {
@@ -445,7 +440,6 @@ test('compares both ground budgets in Orders and keeps one committable run on th
   await checkEdgeOrder(page);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('keeps every phone edge control and its camera and record panels over a full desktop battlefield @game', async ({
   page,
 }, info) => {
@@ -503,7 +497,6 @@ test('keeps every phone edge control and its camera and record panels over a ful
   await expectOrderUntouched(page, opening);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('pins the desktop layer rail clear of the battlefield and turn order at three wide sizes @game', async ({
   page,
 }, info) => {
@@ -532,7 +525,6 @@ test('pins the desktop layer rail clear of the battlefield and turn order at thr
   await expectOrderUntouched(page, opening);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('keeps wide desktop terrain layers readable across widths and shares their state with Terrain @game', async ({
   page,
 }, info) => {
@@ -687,7 +679,6 @@ test('keeps wide desktop terrain layers readable across widths and shares their 
   await expectOrderUntouched(page, opening);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('keeps history, order tools and site navigation in the edge menus of a desktop battle @game', async ({
   page,
 }, info) => {
@@ -788,7 +779,6 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   expect(await commitNode!.evaluate((n) => n.isConnected)).toBe(true);
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('carries the camera, layers, focused ally and drafted order across the tablet breakpoint to the commit @game', async ({
   page,
 }, info) => {
@@ -927,7 +917,6 @@ const FIRING_LANCE = [
  * One real mouse plays a wide battle through the phone controls: camera,
  * route, mode, facing, Lock In, Pass, the weapon wheel, torso twist, aiming
  * at a miniature and Fire. Nothing is declared before its explicit commit.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on the map and fires once on a wide screen @game', async ({
   page,

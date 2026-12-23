@@ -17,8 +17,6 @@
  *
  * There is NO UI-local attack math in this module — it composes existing
  * calculators and aggregates their outputs.
- *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
 import type {
@@ -46,10 +44,6 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   weaponAttackGeometry,
   type IWeaponRangeEndpoint,
-} from '@/utils/gameplay/weaponAttackDistance';
-export {
-  SAME_HEX_ATTACK_DETAILS,
-  ZERO_RANGE_ATTACK_DETAILS,
 } from '@/utils/gameplay/weaponAttackDistance';
 import {
   attackerArcContextFromUnitState,

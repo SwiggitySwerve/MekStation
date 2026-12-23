@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { readSoloRules } from '@/lib/campaign/authority/soloCampaign';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';

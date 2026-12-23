@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-persistence/spec.md */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 

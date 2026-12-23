@@ -1,8 +1,6 @@
 /**
  * EventTimeline Component
  * Virtualized list of timeline events with infinite scroll support.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React, { useRef, useEffect } from 'react';
@@ -203,5 +201,3 @@ export function EventTimeline({
     </div>
   );
 }
-
-export default EventTimeline;

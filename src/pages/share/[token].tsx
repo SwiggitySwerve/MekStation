@@ -3,8 +3,6 @@
  *
  * Handles incoming share links by validating and redeeming tokens.
  * Displays content preview and import options.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import Head from 'next/head';

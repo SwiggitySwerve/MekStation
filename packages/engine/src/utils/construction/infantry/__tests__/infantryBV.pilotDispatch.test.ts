@@ -11,7 +11,7 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 import { calculateInfantryBV, getInfantryPilotMultiplier } from '../infantryBV';
 import { baseInput } from './infantryBV.test.helpers';
 
-describe('Infantry BV Dispatch (spec.md Infantry BV Dispatch)', () => {
+describe('Infantry BV Dispatch', () => {
   it('calculateInfantryBV returns IInfantryBVBreakdown shape', () => {
     const result = calculateInfantryBV(baseInput());
     expect(result).toHaveProperty('perTrooper');

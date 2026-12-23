@@ -2,8 +2,6 @@
  * S1b local-storage seam through the real campaign stores (matrix rows H, I):
  * a campaign holding a contract above the reader level never reaches the keys
  * older code reads, and this build still gets it back after a reload.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 

@@ -5,8 +5,6 @@
  * the only place the "commands execute only at the source" gate must
  * deliberately NOT apply to the incoming envelope - while still refusing
  * to overwrite a campaign this host actually sources.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

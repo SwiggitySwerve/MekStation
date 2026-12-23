@@ -1,4 +1,3 @@
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 import { useId } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';

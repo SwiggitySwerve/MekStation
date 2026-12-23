@@ -15,9 +15,6 @@
  *   which yields between chunks to keep the Node event loop responsive.
  * - Preserves explicit custom `bvReportPath` callers while retiring automatic
  *   `scripts/data-migration/megamek-bv-cache.json` reads.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'fs';
@@ -62,7 +59,7 @@ export interface NodeCatalogBVEnricherOptions {
   readonly yieldChunk?: ChunkYielder;
 }
 
-export const DEFAULT_BV_CHUNK_SIZE = 32;
+const DEFAULT_BV_CHUNK_SIZE = 32;
 // An entry can take much longer than its neighbors. Check elapsed time at
 // unit boundaries so unrelated requests get a turn during a cold catalog load.
 const ASYNC_BV_SLICE_MS = 8;

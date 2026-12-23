@@ -1,6 +1,5 @@
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 
-/** @spec openspec/specs/customizer-tabs/spec.md */
 export function customizerTabId(tabId: string): string {
   return `customizer-tab-${tabId}`;
 }

@@ -9,8 +9,6 @@
  * this one table. The editor passes a standard atmosphere
  * (`effectiveJumpMP` in `movementCaps.ts`); a gameplay caller passes the match's
  * atmosphere.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 /**

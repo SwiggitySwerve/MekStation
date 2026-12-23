@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/encounter-system/spec.md
- */
 import {
   campaignHouseRulesSchema,
   DEFAULT_HOUSE_RULES,

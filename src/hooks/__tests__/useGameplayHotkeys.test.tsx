@@ -11,7 +11,6 @@ import userEvent from '@testing-library/user-event';
 import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay';
 import { POSTURE_SHORTCUTS } from '@/components/gameplay/help/tacticalShortcuts';
 import { TacticalActionDock } from '@/components/gameplay/TacticalActionDock';
-import { HexContextMenu } from '@/components/gameplay/TacticalActionDock/HexContextMenu';
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { GamePhase } from '@/types/gameplay';
@@ -401,26 +400,9 @@ describe('useGameplayHotkeys', () => {
     expect(camera.centerOn).toHaveBeenCalledWith({ q: 1, r: 1 });
   });
 
-  it('leaves camera, overlay and Escape keys to an open hex context menu', () => {
+  it('leaves camera, overlay and Escape keys to an open menu', () => {
     const { camera, callbacks } = renderHotkeys();
-    const onClose = jest.fn();
-    const { unmount } = render(
-      <HexContextMenu
-        hex={{ q: 1, r: 0 }}
-        ctx={{
-          activeUnitId: 'unit-a',
-          selectedUnitId: 'unit-a',
-          targetUnitId: null,
-          hoveredHex: null,
-          phase: GamePhase.Movement,
-          canAct: true,
-        }}
-        shellMode="combat"
-        anchor={{ x: 10, y: 10 }}
-        onClose={onClose}
-        onAction={jest.fn()}
-      />,
-    );
+    const { unmount } = render(<div role="menu" />);
     expect(screen.getByRole('menu')).toBeTruthy();
 
     for (const key of ['w', 'ArrowLeft', '+', ' ', 'm', 'l']) {
@@ -438,7 +420,6 @@ describe('useGameplayHotkeys', () => {
     expect(callbacks.onToggleLOS).not.toHaveBeenCalled();
     expect(callbacks.onToggleArcs).not.toHaveBeenCalled();
     expect(callbacks.onEscape).not.toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalledTimes(1);
 
     unmount();
     fireEvent.keyDown(window, { key: 'w' });

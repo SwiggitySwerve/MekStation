@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';

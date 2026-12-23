@@ -1,7 +1,6 @@
 /**
  * Exercise the offline command as a different process. The campaign and
  * hosted files and the browser export are all freshly generated.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

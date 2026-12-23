@@ -27,7 +27,6 @@
  * Small Craft use LEFT_SIDE / RIGHT_SIDE arcs with their own broad-side
  * mounting rules; this cap rule does NOT apply to small craft.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Equipment Mounting per Arc
  */
 

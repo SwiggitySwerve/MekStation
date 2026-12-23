@@ -2,8 +2,6 @@ import Head from 'next/head';
 /**
  * Game Session Page
  * Main gameplay interface for an active game session.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { useRouter } from 'next/router';
 import React, { useEffect, useMemo } from 'react';
@@ -195,7 +193,6 @@ export default function GameSessionPage(): React.ReactElement {
   ]);
   // Select once per local activation. Later inspection or closing the tray
   // must not continuously steal selection back from the player.
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   const activeMover =
     isInteractive &&
     session?.currentState.sequencedTurns &&

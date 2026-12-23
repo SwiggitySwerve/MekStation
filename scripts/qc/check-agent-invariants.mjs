@@ -378,12 +378,7 @@ export function auditAgentInvariants({
   for (const relFile of srcFiles) checkSrcFile(root, relFile, add);
   checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add);
   // Same roots as the Jest `unit` project.
-  const openspecFiles = walkCodeFiles(path.join(root, 'openspec'), root);
-  checkWallClockBudgets(
-    root,
-    [...srcFiles, ...scriptFiles, ...openspecFiles],
-    add,
-  );
+  checkWallClockBudgets(root, [...srcFiles, ...scriptFiles], add);
 
   for (const relFile of scriptFiles) {
     if (EXTERNAL_WORKFLOW_BLEED_ALLOWLIST.has(relFile)) continue;
@@ -418,8 +413,7 @@ export function auditAgentInvariants({
       srcFiles.length +
       e2eFiles.length +
       desktopFiles.length +
-      scriptFiles.length +
-      openspecFiles.length,
+      scriptFiles.length,
   };
 }
 

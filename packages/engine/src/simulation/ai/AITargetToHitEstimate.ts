@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Single owner for AI ranged target to-hit estimation, shared by
  * `AttackAITargetScoring.scoreTarget` and `AIFireCoordinator.expectedDamage`.
  *
@@ -100,8 +99,7 @@ export interface IAITargetToHitEstimate {
   readonly probability2d6: number;
   /**
    * Linear score factor `clamp01(1 - finalToHit / 12)` (`0` when impossible),
-   * required by `openspec/specs/simulation-system/spec.md` Requirement
-   * "Bot Target Prioritization by Threat and Kill Probability".
+   * which the bot uses to rank targets by threat and chance to kill.
    */
   readonly linearKillProbability: number;
 }

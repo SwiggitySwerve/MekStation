@@ -10,9 +10,6 @@ import type { UnitData } from '@/pages-modules/units/detail.types';
  * reads family-specific facts and preserves front and rear armor separately.
  *
  * Browser-safe and pure apart from reading the equipment catalog.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import {
   parseUnitFields,
@@ -161,7 +158,7 @@ export function toComparableDesign(
   const saved = projectEditorSave(recorded);
   const raw = saved ?? recorded;
   // The owner reads only `parsedData`; the record columns are not needed.
-  const fields = parseUnitFields({ parsedData: raw } as unknown as UnitData);
+  const fields = parseUnitFields({ parsedData: raw } as UnitData);
   const movement = asDict(raw.movement);
   const family = recordFamily(raw);
   const battleArmor = family === 'battlearmor' ? raw : undefined;

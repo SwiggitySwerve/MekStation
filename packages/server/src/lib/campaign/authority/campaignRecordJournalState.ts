@@ -15,8 +15,6 @@
  * appends the correction to the record's intervention history (U97).
  *
  * Both run synchronously on a journal writer's borrowed handle.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D1, D10)
  */
 
 import type Database from 'better-sqlite3';

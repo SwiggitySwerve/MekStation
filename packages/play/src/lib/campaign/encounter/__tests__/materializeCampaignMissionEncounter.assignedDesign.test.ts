@@ -2,8 +2,6 @@
  * Materialization admits a roster unit through its verified stored copy
  * when the library design was deleted (task 1.2.2), and refuses an
  * assignment refusal before any force or encounter write.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { IAssignedDesignAdmissions } from '@/lib/campaign/readiness/assignedDesignVerdict';

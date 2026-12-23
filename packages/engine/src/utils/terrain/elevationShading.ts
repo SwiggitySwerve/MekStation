@@ -5,8 +5,6 @@
  * Renders the bottom-most layer of a terrain hex so higher ground reads
  * as lighter and lower ground as darker.
  *
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-rendering/spec.md
- *
  * Formula (D3):
  * - Clamp elevation to [MIN_ELEVATION, MAX_ELEVATION] (BattleTech range).
  * - Base neutral lightness BASE_LIGHTNESS at elevation 0.

@@ -2,7 +2,6 @@
  * Every reference a browser item makes, resolved against the browser
  * snapshot, the SQLite inventory and the carried file histories. Required
  * targets missing everywhere block; optional ones are listed as absent.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {
   BrowserInventoryKind as Kind,

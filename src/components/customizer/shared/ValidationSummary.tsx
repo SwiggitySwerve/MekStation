@@ -27,8 +27,6 @@ import {
   type ValidationNote,
 } from './ValidationSummaryRows';
 
-export type { ValidationNote } from './ValidationSummaryRows';
-
 interface ValidationSummaryProps {
   validation: UnitValidationState;
   /** Plain tab change, used for notes and alternative fix tabs. */

@@ -27,8 +27,6 @@ export function applySensorHit(
  * unit's mech-heat crosses 15 / 25. This function tracks the hit
  * counter and flags `lifeSupportDisabled` on the effect when the
  * destruction threshold is reached.
- *
- * OpenSpec change: integrate-damage-pipeline / task 10.5.
  */
 export function applyLifeSupportHit(
   _unitId: string,

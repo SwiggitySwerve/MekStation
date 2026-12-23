@@ -13,8 +13,6 @@
  * The guest mirror is advanced SOLELY by host-broadcast events — there
  * is no local mutation path — so convergence here is the real CO1
  * contract, not a stub.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';

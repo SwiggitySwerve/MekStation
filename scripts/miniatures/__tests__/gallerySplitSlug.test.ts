@@ -108,7 +108,7 @@ itWithModels(
       }
     }
     const { geometry, stockId, asset, board } = print;
-    const { record, stockIssues } = await measureLevel(
+    const { record, stockIssues, stockBacks } = await measureLevel(
       {
         asset,
         body: job.body,
@@ -123,6 +123,7 @@ itWithModels(
     await expectListedBuild(asset.id, TONNAGE, ['lu-wei-bing-ln-4b'], {
       record,
       stockIssues,
+      stockBacks,
     });
     expect([
       ...record.probeIssues,

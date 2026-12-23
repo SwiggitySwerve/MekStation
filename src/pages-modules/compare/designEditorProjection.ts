@@ -7,9 +7,6 @@
  *
  * Needs the equipment catalog ready (`EquipmentRegistry`); the comparison
  * loader readies it first. Browser-safe.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
@@ -78,22 +75,19 @@ export function projectEditorSave(record: Dict): Dict | undefined {
     const saveIdentity = { ...identity, era: getEditorSaveEra(editor.state) };
     switch (editor.store) {
       case 'vehicle':
-        return serializeCustomVehicleState(
-          editor.state,
-          saveIdentity,
-        ) as unknown as Dict;
+        return serializeCustomVehicleState(editor.state, saveIdentity) as Dict;
       case 'aerospace':
         return serializeCustomAerospaceState(
           editor.state,
           saveIdentity,
-        ) as unknown as Dict;
+        ) as Dict;
       case 'battlearmor':
       case 'infantry':
       case 'protomech':
         return serializeCustomSmallUnitState(
           editor.state,
           saveIdentity,
-        ) as unknown as Dict;
+        ) as Dict;
     }
   } catch (error) {
     logger.warn('Design comparison read a record as recorded:', error);

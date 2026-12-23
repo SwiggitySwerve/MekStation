@@ -11,8 +11,6 @@
  *  - setAttackTarget syncs attackPlan + ui.targetUnitId
  *  - clearAttackPlan resets both fields
  *  - commitAttack calls applyAttack on the session and clears the plan
- *
- * @spec openspec/changes/add-combat-phase-ui-flows/tasks.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

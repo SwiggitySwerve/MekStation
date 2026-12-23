@@ -15,8 +15,6 @@
  *   - First 20 bytes of the public key (160 bits), which gives a >2^80
  *     collision resistance — far more than enough for player ids and
  *     short enough to fit in logs / UI.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 /** Bitcoin / IPFS base58 alphabet — no 0/O/I/l ambiguity. */

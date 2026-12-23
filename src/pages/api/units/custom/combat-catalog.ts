@@ -3,8 +3,6 @@
  *
  * Authoritative list of custom-* references whose persisted construction is
  * eligible for combat. No auth is added here.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

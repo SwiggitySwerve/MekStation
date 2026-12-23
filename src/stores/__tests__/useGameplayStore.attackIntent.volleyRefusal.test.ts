@@ -5,9 +5,6 @@
  * the rejection surfaces, and keeps the shooter, focus, twist and
  * assignments so a compact player can correct the draft and fire again.
  * An accepted volley still releases the selection.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import { afterEach, describe, expect, it } from '@jest/globals';
 

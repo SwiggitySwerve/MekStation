@@ -35,9 +35,6 @@
  * The MegaMek PR #5540 / #5573 firing-arc regression happened because
  * the upstream merged these three into one reference. Commands here
  * bind to `activeUnit` only.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.1, §1.2
  */
 
 import type {
@@ -135,6 +132,10 @@ export interface ITacticalCommandContext {
    * legacy attack plan.
    */
   readonly attackComposerActive?: boolean;
+  /** The active unit is a vehicle that may clear its jammed turret now. */
+  readonly activeUnitCanClearTurretJam?: boolean;
+  /** Set when the active unit may switch its stealth armor: what it would order. */
+  readonly activeUnitStealthArmorOrder?: 'on' | 'off';
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */

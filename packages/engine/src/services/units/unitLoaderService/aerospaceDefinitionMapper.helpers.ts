@@ -30,7 +30,7 @@ import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 type AerospaceDefinition = UnitDefinitionForFamily<'aerospace'>;
 
 /** Integer tech rating index A=0..F=5 (Entity.java:17860-17884). */
-export function readTechRating(value: unknown): number | undefined {
+function readTechRating(value: unknown): number | undefined {
   return typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= 0 &&
@@ -39,27 +39,27 @@ export function readTechRating(value: unknown): number | undefined {
     : undefined;
 }
 
-export function readNonNegativeNumber(value: unknown): number | undefined {
+function readNonNegativeNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
     ? value
     : undefined;
 }
 
-export function readNonNegativeInt(value: unknown): number | undefined {
+function readNonNegativeInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
     ? value
     : undefined;
 }
 
 /** Positive year only; MegaMek uses -1 for unspecified originalBuildYear (Entity.java:351,17918). */
-export function readPositiveInt(value: unknown): number | undefined {
+function readPositiveInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
     ? value
     : undefined;
 }
 
 /** SmallCraft CIVILIAN (0) vs MILITARY (1) design type (Aero.java:437-439). */
-export function readDesignType(value: unknown): 0 | 1 | undefined {
+function readDesignType(value: unknown): 0 | 1 | undefined {
   return value === 0 || value === 1 ? value : undefined;
 }
 
@@ -69,7 +69,7 @@ export function readDesignType(value: unknown): 0 | 1 | undefined {
  * `preserveEmpty` is true (Small Craft), an explicit empty `[]` stays `[]`
  * so zero-transporter craft stay distinct from absent facts across reopen.
  */
-export function readTransporters(
+function readTransporters(
   value: unknown,
   options?: { readonly preserveEmpty?: boolean },
 ): readonly string[] | undefined {

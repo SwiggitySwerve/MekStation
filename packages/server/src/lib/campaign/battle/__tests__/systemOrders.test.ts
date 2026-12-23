@@ -1,0 +1,135 @@
+/**
+ * Clear Turret Jam and Stealth Armor in a solo campaign battle: decided by the
+ * server, recorded as commands and recovered from them.
+ */
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
+import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+
+import { playCampaignBattle } from '../campaignAutomation';
+import {
+  recoverCampaignBattle,
+  resolveCampaignAction,
+  saveCampaignBattle,
+  type ICampaignBattle,
+} from '../campaignBattle';
+import recorded from './battlesBeforeSystemOrders.json';
+import { open, opponentId, playerId } from './campaignBattleFixture';
+import {
+  enemyStealthBattle,
+  holdUntil,
+  jammedTankBattle,
+  stealthBattle,
+  tankBattle,
+} from './systemOrders.test-helpers';
+
+const clear = { kind: 'ClearTurretJam', unitId: playerId } as const;
+const stealth = (on: boolean, unitId = playerId) =>
+  ({ kind: 'SwitchStealthArmor', unitId, on }) as const;
+const order = (battle: ICampaignBattle, action: unknown) =>
+  resolveCampaignAction(battle, action, GameSide.Player);
+const unit = ({ session }: ICampaignBattle) =>
+  session.currentState.units[playerId];
+
+function turretJammed(battle: ICampaignBattle) {
+  const { combatState } = unit(battle);
+  if (combatState?.kind !== 'vehicle') throw new Error('Not a vehicle');
+  return combatState.state.turretLock.primaryJammed;
+}
+
+const reopen = (battle: ICampaignBattle) =>
+  recoverCampaignBattle(JSON.parse(JSON.stringify(saveCampaignBattle(battle))));
+
+/** The saved copy is the same battle and plays on to the same end. */
+function expectRecovered(battle: ICampaignBattle) {
+  const copy = reopen(battle);
+  expect(copy.session.currentState).toEqual(battle.session.currentState);
+  expect(copy.commands).toEqual(battle.commands);
+  expect(copy.diceState).toBe(battle.diceState);
+  const end = playCampaignBattle(battle);
+  expect(end.session.currentState.status).toBe(GameStatus.Completed);
+  expect(saveCampaignBattle(playCampaignBattle(copy)).digest).toBe(
+    saveCampaignBattle(end).digest,
+  );
+  expect(reopen(end).diceState).toBe(end.diceState);
+}
+
+it('clears a jammed turret in place of firing, and recovers it', async () => {
+  const battle = await jammedTankBattle();
+  expect(turretJammed(battle)).toBe(true);
+  const after = order(battle, clear);
+  expect(turretJammed(after)).toBe(false);
+  expect(after.commands.at(-1)?.action).toEqual(clear);
+  expect(campaignActivation(after.session)).not.toBe(playerId);
+  expectRecovered(after);
+});
+
+it('switches stealth armor from the next turn, and recovers it', () => {
+  const battle = stealthBattle();
+  const after = order(battle, stealth(false));
+  expect(after.commands.at(-1)?.action).toEqual(stealth(false));
+  // The unit keeps its activation, and may take the order back.
+  expect(campaignActivation(after.session)).toBe(playerId);
+  expect(unit(after).pendingStealthArmorOn).toBe(false);
+  expect(
+    unit(order(after, stealth(true))).pendingStealthArmorOn,
+  ).toBeUndefined();
+  const next = holdUntil(after, GamePhase.Movement, playerId);
+  expect(unit(next).stealthArmorOn).toBe(false);
+  expectRecovered(after);
+});
+
+it('refuses an order the unit may not be given, and records nothing', () => {
+  const tank = tankBattle();
+  const archer = stealthBattle();
+  const before = [tank, archer].map((b) => saveCampaignBattle(b).digest);
+  expect(() => order(tank, clear)).toThrow('No turret jam can be cleared now');
+  expect(() => order(tank, stealth(false))).toThrow(
+    'Stealth armor cannot be switched now',
+  );
+  expect(() => order(archer, stealth(true))).toThrow(
+    'Stealth armor cannot be switched now',
+  );
+  expect(() => order(archer, { ...stealth(false), extra: 1 })).toThrow();
+  expect([tank, archer].map((b) => saveCampaignBattle(b).digest)).toEqual(
+    before,
+  );
+});
+
+it("refuses an order for the opponent's unit", () => {
+  const battle = enemyStealthBattle();
+  expect(() => order(battle, stealth(false, opponentId))).toThrow(
+    'A player cannot act for the opponent',
+  );
+  expect(() => order(battle, stealth(false))).toThrow(
+    'Expected the active campaign unit',
+  );
+  // The unit itself could switch: only the player may not order it.
+  expect(() =>
+    resolveCampaignAction(battle, stealth(false, opponentId)),
+  ).not.toThrow();
+});
+
+/**
+ * Played and saved by the code before these orders existed. The digests cover
+ * the events and commands of the save. A later rules fix may change them, and
+ * the recorded digests then need refreshing. Such a save still opens as it was
+ * recorded (soloEarlierRules.test.ts).
+ */
+it.each([
+  ['alternating turns', true, recorded.alternating],
+  ['simultaneous orders', false, recorded.simultaneous],
+] as const)(
+  'opens, recovers and finishes a battle saved before them: %s',
+  (_, sequencedTurns, save) => {
+    let battle = open({ sequencedTurns, damaged: false, mapRadius: 6 });
+    for (const action of save.commands.slice(0, save.pausedAfter))
+      battle = resolveCampaignAction(battle, action);
+    expect(saveCampaignBattle(battle).digest).toBe(save.pausedDigest);
+    const copy = reopen(battle);
+    expect(copy.diceState).toBe(battle.diceState);
+    const end = playCampaignBattle(copy);
+    expect(end.commands.map(({ action }) => action)).toEqual(save.commands);
+    expect(saveCampaignBattle(end).digest).toBe(save.finishedDigest);
+    expect(saveCampaignBattle(reopen(end)).digest).toBe(save.finishedDigest);
+  },
+);

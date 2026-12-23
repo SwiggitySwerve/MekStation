@@ -2,8 +2,6 @@
  * Auto-Grant Kill Awards (Extended Tiers)
  *
  * Higher-tier combat awards automatically granted based on kill count.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

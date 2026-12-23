@@ -5,8 +5,6 @@
  * foreign cursor returns the typed stale-epoch result with no facts and
  * no new mappings; reconnect with the returned baseline reuses the
  * same sequences.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

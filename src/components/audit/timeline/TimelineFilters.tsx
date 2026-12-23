@@ -1,8 +1,6 @@
 /**
  * TimelineFilters Component
  * Filter controls for event category, types, and root-events-only toggle.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useCallback } from 'react';
@@ -234,5 +232,3 @@ export function TimelineFilters({
     </div>
   );
 }
-
-export default TimelineFilters;

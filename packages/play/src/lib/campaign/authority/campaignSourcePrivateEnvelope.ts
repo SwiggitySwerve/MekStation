@@ -30,8 +30,11 @@
  * persists (Money collapses to a C-bill number via `Money.toJSON`) and is read
  * back through the existing `rehydrateCampaignMission` path.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
+ * Before any HTTP route returns these values, decide who may read them, from
+ * which caller, and how that caller signs in. Anything that copies whole stored
+ * journal rows (export, backup, replay to another host, support bundle) carries
+ * this private field and needs the same decision. To show guests a contract
+ * detail, add a new scoped event; do not filter this one.
  */
 
 import { sha256 } from 'js-sha256';
@@ -45,7 +48,7 @@ import {
 } from '@/lib/campaign/persistence/missionSerialization';
 
 /** Bumped only when the private payload shape changes incompatibly. */
-export const CAMPAIGN_SOURCE_PRIVATE_SCHEMA_VERSION = 1 as const;
+const CAMPAIGN_SOURCE_PRIVATE_SCHEMA_VERSION = 1 as const;
 
 /**
  * The source baseline captured alongside the private facts: the exact

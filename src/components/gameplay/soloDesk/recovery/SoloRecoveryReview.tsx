@@ -2,7 +2,6 @@
  * Review of one server recovery quote: what it does, what it costs, which
  * stock it uses or buys, the dates it moves and the readiness it projects.
  * Every figure is the server's.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

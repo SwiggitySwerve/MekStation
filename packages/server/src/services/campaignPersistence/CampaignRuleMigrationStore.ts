@@ -1,7 +1,6 @@
 /**
  * Staging writes a decision once. The runtime can show it, or complete a
  * pending choice with SetHouseRules. It cannot reclassify old battles.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

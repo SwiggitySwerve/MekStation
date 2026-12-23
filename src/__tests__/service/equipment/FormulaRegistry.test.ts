@@ -2,8 +2,6 @@
  * Formula Registry Tests
  *
  * Tests for the formula registry with mock storage.
- *
- * @spec openspec/specs/formula-registry/spec.md
  */
 
 import { FormulaRegistry } from '@/services/equipment/FormulaRegistry';

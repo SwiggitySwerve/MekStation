@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-sync/spec.md */
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IClientWebSocket } from '@/lib/multiplayer/client';

@@ -3,8 +3,6 @@
  * the real board silhouette, a viewport rectangle that matches what the
  * main map shows, quiet team contacts, and a yield when it would sit on
  * the camera toolbar.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render, screen } from '@testing-library/react';
 

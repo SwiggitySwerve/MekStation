@@ -114,7 +114,8 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
 
   let currentSession = session;
   const turn = currentSession.currentState.turn;
-  for (const locationDamage of damageResult.result.locationDamages) {
+  const { locationDamages } = damageResult.result;
+  for (const locationDamage of locationDamages) {
     currentSession = appendEvent(
       currentSession,
       createDamageAppliedEvent({
@@ -146,6 +147,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
           unitId,
           location: locationDamage.location,
           cascadedTo: cascadedArm,
+          viaTransfer: locationDamage !== locationDamages[0],
         }),
       );
       if (cascadedArm) {
@@ -158,6 +160,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
             phase,
             unitId,
             location: cascadedArm,
+            viaTransfer: false,
           }),
         );
       }

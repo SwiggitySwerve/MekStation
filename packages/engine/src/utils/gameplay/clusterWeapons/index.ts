@@ -1,8 +1,6 @@
 /**
  * Cluster Weapons Module
  * Barrel export for cluster weapon mechanics.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 // Hit table and sizing

@@ -2,8 +2,6 @@
  * The desktop app copies a match database saved by an earlier version into the
  * user's data folder. A killed server leaves its last commits only in the -wal,
  * so the copy must carry them.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import Database from 'better-sqlite3';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';

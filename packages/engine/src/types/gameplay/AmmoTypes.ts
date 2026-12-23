@@ -13,9 +13,13 @@
  * actually exist (the types package never imports from utils), so the
  * duplication is now collapsed into this leaf module which both sides
  * re-export.
- *
- * @spec openspec/specs/ammo-tracking/spec.md
  */
+
+/** Missiles made to follow a guidance system, as the catalog names them. */
+export type GuidedMunition =
+  | 'artemis-capable'
+  | 'artemis-v-capable'
+  | 'narc-capable';
 
 /**
  * Construction data for initializing a single ammo bin at session start.
@@ -37,6 +41,8 @@ export interface IAmmoConstructionData {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The guidance its missiles take. Absent on every other round. */
+  readonly munition?: GuidedMunition;
 }
 
 /**
@@ -52,7 +58,6 @@ export type IAmmoConstructionInit = IAmmoConstructionData;
 /**
  * Only physical bins have capacity. Mount totals can count the same rounds
  * more than once when launchers share a supply.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 export function ammoCapacityByBin(
   bins: readonly IAmmoConstructionData[] = [],

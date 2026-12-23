@@ -118,7 +118,7 @@ export function buildTabletopMinimapBoard(
  * The cell drawn nearest a screen point: compared against each lifted
  * centre, so a click on a raised face picks that face's hex.
  */
-export function nearestTabletopHex(
+function nearestTabletopHex(
   projection: ITabletopProjection,
   hexes: readonly IHexCoordinate[],
   point: Point,

@@ -6,7 +6,6 @@
  * VTOLs, support vehicles, aerospace fighters, conventional fighters,
  * fixed-wing support, small craft, battle armor, infantry, and protomechs.
  *
- * @spec openspec/changes/add-unit-export-integration/tasks.md
  * @see BlkParserService for the corresponding import/parser
  */
 
@@ -52,12 +51,7 @@ import {
 
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
-export type {
-  ExportableBlkUnit,
-  ExportableNativeUnit,
-  ExportableUnitState,
-  IBlkExportResult,
-} from './BlkExportServiceCore.types';
+export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
  * BLK Export Service
@@ -123,8 +117,4 @@ const blkExportServiceFactory: SingletonFactory<BlkExportService> =
 
 export function getBlkExportService(): BlkExportService {
   return blkExportServiceFactory.get();
-}
-
-export function resetBlkExportService(): void {
-  blkExportServiceFactory.reset();
 }

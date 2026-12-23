@@ -56,8 +56,6 @@
  * one is a caller's act, and the caller that will is the retroactive
  * rebuild's replay; nothing on either side of this module records for a
  * branch it did not first activate.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -272,13 +270,12 @@ export class BranchCheckpointCache {
         throw error;
       }
       // The slot is occupied. Immutability means it is never overwritten;
-      // the only remaining question is whether the occupant is the same
-      // claim - and the digest law answers it, not the row's word.
-      const occupantId = this.identicalOccupant(
+      // the only remaining question is whether the occupant describes the
+      // same history - and the digest law answers it, not the row's word.
+      const occupantId = this.sameHistoryOccupant(
         pipeline,
         headRevision,
         sourceTailDigest,
-        stateDigest,
       );
       if (occupantId !== null) {
         return Object.freeze({
@@ -297,16 +294,13 @@ export class BranchCheckpointCache {
    * after listen) can still fail where the write would have failed.
    *
    * An empty slot costs one indexed lookup and nothing else. Only an
-   * occupied slot pays for the claim's digests, through `claim`, and then
+   * occupied slot pays for the claim's digest and then
    * meets the same occupant rule `record` applies.
    */
   public async assertSlotAccepts(
     pipeline: IBranchCheckpointPipeline,
     headRevision: number,
-    claim: () => Promise<{
-      readonly sourceTailDigest: string;
-      readonly state: unknown;
-    } | null>,
+    claimSourceTailDigest: () => Promise<string | null>,
   ): Promise<void> {
     const checkpointId = checkpointIdFor(pipeline, headRevision);
     if (
@@ -321,36 +315,35 @@ export class BranchCheckpointCache {
     ) {
       return;
     }
-    const claimed = await claim();
+    const claimed = await claimSourceTailDigest();
     // No claim, no write: nothing to collide.
     if (claimed === null) return;
-    const occupantId = this.identicalOccupant(
+    const occupantId = this.sameHistoryOccupant(
       pipeline,
       headRevision,
-      claimed.sourceTailDigest,
-      digestReplayCheckpointState(claimed.state),
+      claimed,
     );
     if (occupantId === null) throw duplicateCheckpointError();
   }
 
   /**
-   * The occupant rule, in one place: the row in a taken slot is the same
-   * claim only when the digest law returns it at exactly this revision for
-   * this history, holding this state. Its checkpoint id, or null.
+   * The occupant rule, in one place: the row in a taken slot is acceptable
+   * only when the digest law returns it at exactly this revision for this
+   * history. Its checkpoint id, or null. Its state may differ: the key names
+   * a projector version, not reducer code, so a rules fix can fold the same
+   * events differently, and that must not stop the match from opening.
    */
-  private identicalOccupant(
+  private sameHistoryOccupant(
     pipeline: IBranchCheckpointPipeline,
     headRevision: number,
     sourceTailDigest: string,
-    stateDigest: string,
   ): string | null {
     const occupant = this.repository.selectRecoveryBaseAtRevision(
       expectationFor(pipeline, sourceTailDigest),
       headRevision,
     );
     return occupant.kind === 'checkpoint' &&
-      occupant.checkpoint.metadata.revision === headRevision &&
-      occupant.checkpoint.metadata.stateDigest === stateDigest
+      occupant.checkpoint.metadata.revision === headRevision
       ? occupant.checkpoint.checkpointId
       : null;
   }

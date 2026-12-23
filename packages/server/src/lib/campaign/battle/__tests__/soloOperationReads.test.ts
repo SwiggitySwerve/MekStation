@@ -1,8 +1,6 @@
 /**
  * A transaction-local result may be used twice. Across an unlocked action,
  * the owner and the complete campaign source must be checked again.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';

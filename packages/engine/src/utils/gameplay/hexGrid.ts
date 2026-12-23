@@ -1,8 +1,6 @@
 /**
  * Hex Grid Operations
  * Create and manage hex grids for gameplay.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import {

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/infantry-unit-system/spec.md */
 import {
   getInfantryBVWeapon,
   resolveInfantryWeapon,

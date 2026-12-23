@@ -35,7 +35,6 @@ function proto(ids: readonly string[]) {
   ).ammoBV;
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('offensive ammo caller policies before native quantity correction', () => {
   beforeEach(() => jest.mocked(resolveEquipmentBV).mockReset());
 

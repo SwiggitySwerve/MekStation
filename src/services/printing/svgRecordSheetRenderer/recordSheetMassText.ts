@@ -25,7 +25,6 @@ import {
 } from '@/utils/physical/unitMassFormatting';
 
 /** Only the vehicle and aerospace payloads can select small-support kilograms.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function recordSheetMassContext(
   data: IVehicleRecordSheetData | IAerospaceRecordSheetData,
@@ -41,7 +40,7 @@ export function recordSheetMassContext(
 }
 
 /** What a vehicle or aerospace sheet prints when mass is missing, non-positive, or sub-displayable. */
-export const RECORD_SHEET_MASS_UNAVAILABLE_TEXT = 'unavailable';
+const RECORD_SHEET_MASS_UNAVAILABLE_TEXT = 'unavailable';
 
 /**
  * Format the `TONNAGE` SVG template field (`PrintEntity.java:433-438`).

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
@@ -26,6 +25,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
+import type { IAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { SelectedUnitModel } from './GameplayLayout.selection';
@@ -127,6 +127,7 @@ export interface IGameplayLayoutViewProps {
   readonly composerDockContext: IMovementComposerContext | undefined;
   readonly attackComposerContext: IAttackComposerContext | undefined;
   readonly phaseAdvanceControl: PhaseAdvanceControlProps | undefined;
+  readonly automaticSteps: IAutomaticSteps;
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
@@ -194,7 +195,6 @@ export function GameplayLayoutView(
     onEventLogCollapsedChange,
   } = view;
   // useBattlePresentation owns the live session eligibility check.
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   const { compact } = view;
   const liveControls = compact || !!controls.battleLayout;
   const fullscreen = useBattleFullscreen(liveControls ? session.id : null);

@@ -16,8 +16,6 @@
  * transaction as the authoritative command batch; restart recovery
  * resumes at-least-once publication from durable records and cursors
  * without re-executing the command.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-server/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';

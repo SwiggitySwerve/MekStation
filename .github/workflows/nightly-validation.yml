@@ -22,9 +22,7 @@ name: Nightly Validation
 #   - E-4: statistical existence assertions engage at full batch sizes
 #   - E-5: pilot-skill >=10pp win-rate proofs at the N=100 default
 #     (statisticalIt gates open because no shrink env vars are set)
-#   - E-6: swarm throughput at the spec'd 1,000-run / 60s scale
-#     (openspec/specs/quick-session/spec.md, "Throughput target met
-#     for 1,000 runs")
+#   - E-6: swarm throughput at the target of 1,000 runs in 60s
 #   - E-1 remainder: the FULL Playwright suite on chromium
 #   - E-9: jest.config.js coverageThreshold enforced via a coverage run
 #
@@ -476,8 +474,8 @@ jobs:
   # per tenanted @subsystem: tag, selecting specs by native tag grep.
   # fail-fast disabled so one red lane never hides another. NOT
   # referenced by any PR workflow or required check — nightly-only.
-  # The matrix list is cross-checked against the coverage ledger by
-  # scripts/qc/validate-subsystem-coverage.mjs (both directions).
+  # The matrix must list every tag of FLOW_SUBSYSTEMS
+  # (scripts/__tests__/subsystem-vocabulary.test.ts).
   # ---------------------------------------------------------------
   subsystem-lanes:
     name: Subsystem Lane (${{ matrix.subsystem }})

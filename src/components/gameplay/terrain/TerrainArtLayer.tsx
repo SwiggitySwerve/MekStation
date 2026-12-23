@@ -170,5 +170,3 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
     </g>
   );
 });
-
-export default TerrainArtLayer;

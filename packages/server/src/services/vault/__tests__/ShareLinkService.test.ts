@@ -2,8 +2,6 @@
  * Share Link Service Tests
  *
  * Tests for share link creation, redemption, and URL handling.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IShareLink } from '@/types/vault';

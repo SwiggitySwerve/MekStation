@@ -7,7 +7,7 @@
  * head WINS wherever it exists, even against a marker that disagrees —
  * that half still holds and rows 4 and 5 still pin it. The other half,
  * "where no head exists the marker is still honoured", was the
- * transition arm design.md retires "once S1 is the writer", and S7-b
+ * transition arm to retire "once S1 is the writer", and S7-b
  * (task 1.3, sub-prefix 3) retired it: the marker is no longer a source
  * of "started" at all. Rows 1 and 6 were the two arms that honoured it
  * and are rewritten here to assert the opposite winner, which is what
@@ -23,8 +23,6 @@
  * Real boundary only: two temp-file SQLite databases opened the way
  * production opens them (match db + campaign capability db), because
  * the capability-db-closed state this pins does not exist in a fake.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

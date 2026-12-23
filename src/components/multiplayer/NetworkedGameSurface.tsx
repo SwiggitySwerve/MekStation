@@ -26,9 +26,6 @@ import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tactic
  * when the server's broadcast `Event` arrives. An out-of-phase or
  * unauthorized action is rejected by the server with an `Error`
  * envelope, surfaced here as a non-fatal toast (D3).
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import type {
   IGameEvent,

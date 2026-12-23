@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { NextRouter } from 'next/router';
 
 import { act, renderHook, waitFor } from '@testing-library/react';

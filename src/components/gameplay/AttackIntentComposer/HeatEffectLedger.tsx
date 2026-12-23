@@ -16,8 +16,6 @@
  *
  * All numbers arrive via the pure ledger model (`buildLedgerModel`) —
  * heat SSOT (`packages/engine/src/constants/heat.ts`) + phase-1 totals.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React from 'react';
@@ -157,5 +155,3 @@ export function HeatEffectLedger({
     </div>
   );
 }
-
-export default HeatEffectLedger;

@@ -3,7 +3,6 @@ import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 /**
  * Persist the exact opening before navigation. A campaign link must first
  * pass the server's rules check. Standalone play keeps its recovery-first order.
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { IGameSession } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';

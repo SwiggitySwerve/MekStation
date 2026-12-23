@@ -10,7 +10,6 @@
  * day processors and the post-battle prestige step, never the UI. No
  * mutation control is rendered here.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module components/campaign/command/PrestigeMoralePanel
  */
 
@@ -215,5 +214,3 @@ export function PrestigeMoralePanel({
     </div>
   );
 }
-
-export default PrestigeMoralePanel;

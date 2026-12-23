@@ -1,14 +1,11 @@
 /**
  * Unit tests for `previewAttackOutcome` and `critProbability`.
  *
- * Anchored to `add-what-if-to-hit-preview/specs/to-hit-resolution/spec.md`
- * — covers the spec's "preview combines hit/damage/crit", "preview is
+ * Covers the spec's "preview combines hit/damage/crit", "preview is
  * purely informational", "out-of-range preview", "cluster preview
  * includes cluster statistics", "non-cluster zero cluster variance",
  * "crit probability on full-armor target", and "preview determinism"
  * scenarios.
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/to-hit-resolution/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

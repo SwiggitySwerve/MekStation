@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 
 import { Button, Card } from '@/components/ui';
+import { canTakeSeat } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -11,16 +12,20 @@ export function UnitPilotPicker({
 }: {
   readonly unitId: string;
 }): React.ReactElement | null {
-  const { units, pilots } = useCampaignRosterStore();
+  const { units, pilots, getUnitReadiness } = useCampaignRosterStore();
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
 
   const seated = pilots.find((pilot) => pilot.pilotId === unit.pilotId);
-  const taken = new Set(units.map((entry) => entry.pilotId));
+  const isDestroyed = (id: string) => getUnitReadiness(id) === 'Destroyed';
   const free = pilots.filter(
-    (pilot) => !taken.has(pilot.pilotId) && isRosterPilotDeployable(pilot),
+    (pilot) =>
+      isRosterPilotDeployable(pilot) &&
+      canTakeSeat({ units, pilots }, pilot.pilotId, isDestroyed),
   );
+  const wreckOf = (pilotId: string) =>
+    units.find((entry) => entry.pilotId === pilotId)?.unitName;
 
   return (
     <Card className="mb-4 space-y-3 p-4" data-testid="unit-pilot-picker">
@@ -47,6 +52,8 @@ export function UnitPilotPicker({
                 >
                   <span className="text-text-theme-secondary text-sm">
                     {pilot.pilotName}
+                    {wreckOf(pilot.pilotId) &&
+                      ` · ${wreckOf(pilot.pilotId)} Destroyed`}
                   </span>
                   <Button
                     variant="primary"

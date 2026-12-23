@@ -2,9 +2,6 @@ import { useRouter } from 'next/router';
 /**
  * Campaigns List Page
  * Browse, search, and manage campaign configurations.
- *
- * @spec openspec/specs/campaign-system/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { useState, useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';

@@ -12,9 +12,6 @@
  *
  * Modifiers stack (woods + hull-down = +2). Cover never reduces the base
  * to-hit below 2.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §10 (Cover and Terrain Modifiers)
  */
 
 // ============================================================================

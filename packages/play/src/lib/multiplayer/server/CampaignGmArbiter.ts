@@ -31,9 +31,6 @@
  * the CO1 campaign event-broadcast channel; an approved proposal's
  * commit goes through the host's single `applyHostIntent` path so the
  * campaign event log stays totally ordered (design D7, D8).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D3, D4, D5, D6, D7)
  */
 
 import type {
@@ -70,7 +67,7 @@ import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
 import { resultOfDoor } from './CampaignMatchHost.doors';
 
 export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
-export { describeProposalEffect } from '@/lib/multiplayer/server/campaignGmProposalContext';
+
 import {
   describeProposalEffect,
   relevantStandingFor,
@@ -155,7 +152,7 @@ export type CampaignGuardedCommit = (
  * short enough that a guest doesn't sit blocked indefinitely if the host
  * went AFK / disconnected.
  */
-export const DEFAULT_PROPOSAL_TIMEOUT_MS = 5 * 60_000;
+const DEFAULT_PROPOSAL_TIMEOUT_MS = 5 * 60_000;
 
 /**
  * Options for `CampaignGmArbiter`. Per `polish-wave-6.2-gaps` (gap #3),

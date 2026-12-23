@@ -9,8 +9,6 @@
  * This module only reads the rows; it imports no enum, so the construction
  * types can read it without a cycle. Consumers derive from it or are
  * equality-tested against it (`__tests__/armorIdentity.test.ts`).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
 import vocabulary from './mtf-component-vocabulary.json';
 
@@ -41,7 +39,7 @@ export interface IArmorIdentityRow {
 }
 
 export const ARMOR_IDENTITY_ROWS: readonly IArmorIdentityRow[] = (
-  vocabulary as unknown as { armor: IArmorIdentityRow[] }
+  vocabulary as { armor: IArmorIdentityRow[] }
 ).armor;
 
 /** The contract tag of an `ArmorTypeEnum` member, by member KEY (not value). */

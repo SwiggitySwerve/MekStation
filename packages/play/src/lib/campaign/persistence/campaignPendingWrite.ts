@@ -18,8 +18,6 @@
  *
  * Pure on purpose. It reads no store, no clock and no network; the caller
  * supplies every fact and applies the verdict.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 /** What the last discard-time flush sent: evidence, never an acknowledgement. */

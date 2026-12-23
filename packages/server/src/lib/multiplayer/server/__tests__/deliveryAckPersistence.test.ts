@@ -8,8 +8,6 @@
  * receipt survives a cold store reopen, can never move backwards, is
  * keyed by the verified principal the host was handed, and a store
  * without the capability ignores acks instead of failing.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 
 import { mkdtempSync, rmSync } from 'node:fs';

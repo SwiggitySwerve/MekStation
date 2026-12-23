@@ -6,8 +6,6 @@
  * come from `readSavedDesignEligibility`, which reads the real combat and
  * Solo enrollment owners. The response is never cached, so a design saved
  * again is rechecked on the next request.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

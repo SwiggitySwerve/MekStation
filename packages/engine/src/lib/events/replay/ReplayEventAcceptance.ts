@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -100,7 +99,7 @@ const HOST_STAMPED_FORMATS: ReadonlySet<string> = new Set(['match-broadcast']);
 const HOST_STAMP_KEYS = ['rolls', 'intentId'] as const;
 
 /** Host transport stamps stay in consumed envelopes, outside canonical payloads. */
-export function splitHostStamps(
+function splitHostStamps(
   formatId: string,
   payload: unknown,
 ): { canonical: unknown; stamped: boolean } {

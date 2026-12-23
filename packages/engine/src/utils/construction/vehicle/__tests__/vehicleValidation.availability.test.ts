@@ -1,4 +1,3 @@
-/** @spec openspec/changes/validate-combat-omni-turret-mechanisms/specs/vehicle-unit-system/spec.md */
 import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -270,7 +269,6 @@ it('diagnoses a nonfinite secondary allowance even for an explicitly absent seco
   ).toBe(true);
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 describe('pinned vehicle armor diagnostics', () => {
   const armorErrors = (overrides: Partial<VehicleValidationInput>) =>
     validateVehicleConstruction(validationInput(overrides)).errors.filter(

@@ -1,7 +1,6 @@
 /**
  * The player accepts one source quote. No client price, elapsed time, pilot
  * change or unit condition can enter the command.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { z } from 'zod';
 

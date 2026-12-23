@@ -239,7 +239,6 @@ export interface VehicleTurretMechanismContext {
 /**
  * Keep assigned Omni mechanism mass separate from required mechanism mass.
  * Legacy capacity/usage fields have no authority.
- * @spec openspec/changes/validate-combat-omni-turret-mechanisms/specs/vehicle-unit-system/spec.md
  */
 export function computeVehicleTurretMechanismWeight(
   context: VehicleTurretMechanismContext,
@@ -419,20 +418,6 @@ export function validateTurretEligibility(
     isEligible: errors.length === 0,
     errors,
   };
-}
-
-/**
- * Return the list of turret options that are valid for a given motion type and tonnage.
- * Useful for filtering dropdowns in the UI.
- */
-export function getEligibleTurretTypes(
-  motionType: GroundMotionType,
-  tonnage: number,
-): TurretType[] {
-  return Object.values(TurretType).filter((t) => {
-    const result = validateTurretEligibility(t, motionType, tonnage);
-    return result.isEligible;
-  });
 }
 
 /**

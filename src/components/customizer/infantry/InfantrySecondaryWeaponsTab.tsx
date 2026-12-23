@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { InfantryWeaponsSection } from './InfantryBuildTab.sections';
@@ -18,5 +17,3 @@ export function InfantrySecondaryWeaponsTab({
     </div>
   );
 }
-
-export default InfantrySecondaryWeaponsTab;

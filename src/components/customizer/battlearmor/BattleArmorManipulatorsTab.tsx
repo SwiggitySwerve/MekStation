@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { BattleArmorManipulatorSection } from './BattleArmorManipulatorSection';
@@ -18,5 +17,3 @@ export function BattleArmorManipulatorsTab({
     </div>
   );
 }
-
-export default BattleArmorManipulatorsTab;

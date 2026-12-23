@@ -6,8 +6,6 @@
  * instead, and the owner gets them back after reconnecting. Each change is a
  * `UnitControlChanged` event, so a restarted server and a replay both know
  * who commanded what. Versus matches never reach this module's rules.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { createHash } from 'node:crypto';
 
@@ -71,7 +69,7 @@ function chooseStandIn(now: IUnitControlSituation): string | undefined {
  * The control changes due now. A returned owner waits for the next phase so
  * the stand-in's move in progress is not lost, unless the stand-in is gone.
  */
-export function planUnitControl(
+function planUnitControl(
   now: IUnitControlSituation,
 ): readonly IUnitControlChangedPayload[] {
   const standIn = chooseStandIn(now);

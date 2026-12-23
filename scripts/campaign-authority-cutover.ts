@@ -28,8 +28,6 @@
  *   3  refused                      not a candidate (wrong state, no marker,
  *                                   no snapshot, rollback prohibited)
  *   1  usage or runtime error
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
 import {

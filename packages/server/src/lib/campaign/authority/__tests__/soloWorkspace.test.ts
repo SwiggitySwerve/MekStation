@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
- */
 import { randomBytes } from 'node:crypto';
 
 import {

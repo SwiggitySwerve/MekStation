@@ -3,8 +3,6 @@
  *
  * Displays key aerospace statistics in a compact bar format.
  * Shows tonnage, thrust, fuel, armor, and heat tracking.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -329,5 +327,3 @@ export function AerospaceStatusBar({
     </UnitStatusBar>
   );
 }
-
-export default AerospaceStatusBar;

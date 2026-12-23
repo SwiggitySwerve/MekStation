@@ -1,7 +1,6 @@
 /**
  * Live battles use the full window. A desktop player can bring back site
  * navigation for this session independently of browser fullscreen.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useState } from 'react';
 

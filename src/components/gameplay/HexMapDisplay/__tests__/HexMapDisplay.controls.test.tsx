@@ -2,8 +2,6 @@
  * The map's camera toolbar: one panel of labelled groups (view, map
  * layers, camera) with a single restrained active treatment and a
  * disclosure that names the icon-only layer toggles.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import fs from 'fs';

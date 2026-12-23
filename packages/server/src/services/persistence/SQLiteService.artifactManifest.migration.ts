@@ -43,8 +43,6 @@
  *
  * ADDITIVE ONLY: two new tables, no foreign key into `event_journal_*`, no
  * column or trigger change on any existing table.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 const MAX_SAFE_INTEGER = 9007199254740991;
@@ -65,7 +63,7 @@ const digest = (column: string): string =>
  * unknown kind would be an artifact nothing knows how to invalidate, which
  * is the same as not recording it.
  */
-export const EVENT_HISTORY_ARTIFACT_KINDS = [
+const EVENT_HISTORY_ARTIFACT_KINDS = [
   'replay',
   'export',
   'checkpoint',

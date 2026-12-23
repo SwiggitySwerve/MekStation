@@ -31,19 +31,10 @@ const root = path.resolve(
  */
 export const STATIC_CHECKS = [
   {
-    // Includes the red paths of the budget gate, of change detection and of
-    // the Lint and Test guard.
+    // Includes the red paths of change detection and of the Lint and Test guard.
     name: 'CI script tests',
     run: ['node --test scripts/ci/*.test.mjs'],
     seconds: 60,
-  },
-  {
-    // PR_LABELS_JSON and BUDGET_BASE_SHA come from the workflow.
-    name: 'CI budgets',
-    run: [
-      'node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"',
-    ],
-    seconds: 22,
   },
   { name: 'Lint', run: ['npm run lint'], seconds: 3 },
   {
@@ -59,22 +50,11 @@ export const STATIC_CHECKS = [
     run: ['node scripts/jest/jest-dom-usage.js --check'],
     seconds: 18,
   },
-  // Specs change in docs-only pull requests too, so these have no gate. npm is
-  // offline: a registry fetch fails instead of resolving a live package.
   {
-    name: 'Validate OpenSpec specs (strict)',
-    run: ['npm run openspec:validate'],
-    env: { npm_config_offline: 'true' },
-    seconds: 3,
-  },
-  {
-    name: 'Validate OpenSpec delta headers and regression tests',
-    run: [
-      'node --test scripts/qc/openspec-delta-headers.test.mjs',
-      'npm run qc:openspec-ci:validate',
-    ],
-    env: { npm_config_offline: 'true' },
-    seconds: 8,
+    // The pull-request workflow must keep its required jobs and checks.
+    name: 'Check that the required CI jobs exist',
+    run: ['npm run qc:ci-workflow'],
+    seconds: 1,
   },
   {
     // Math.random() is forbidden in the combat pipeline outside the listed
@@ -146,12 +126,10 @@ export const STATIC_CHECKS = [
   },
   {
     // Drift in any of weapon, ammunition, electronics, misc_equipment,
-    // physical_weapon or unit fails. It writes validation-output/, which the
-    // budget check must not see change while it indexes the repository.
+    // physical_weapon or unit fails.
     name: 'Validate full corpus (all 6 shapes, strict)',
     run: ['npm run units:validate'],
     gates: ['code'],
-    after: 'CI budgets',
     seconds: 10,
   },
   {

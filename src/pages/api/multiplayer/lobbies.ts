@@ -11,8 +11,6 @@
  * multiplayer endpoints (`POST /matches`, `GET /matches/:id`). An
  * unauthenticated request is rejected `401`. Discovery is gated so the
  * lobby list is not world-readable.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

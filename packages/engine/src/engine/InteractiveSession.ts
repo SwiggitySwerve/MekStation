@@ -50,13 +50,19 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
-import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import {
+  createGameSession,
+  lockAttack,
+  startGame,
+} from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -672,7 +678,6 @@ export class InteractiveSession
   /**
    * The existing accessor returns [] for both an unarmed unit and an
    * unknown id. Display projections must preserve that distinction.
-   * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
    */
   hasUnitWeaponRoster = (unitId: string): boolean =>
     this.weaponsByUnit.has(unitId);
@@ -680,7 +685,6 @@ export class InteractiveSession
   /**
    * Read-only view of the engine tonnage map (`projectAdaptedUnits`) that the
    * physical command resolves the attacker with. `undefined` for unknown ids.
-   * @spec openspec/specs/physical-attack-system/spec.md
    */
   getUnitTonnage = (unitId: string): number | undefined =>
     this.tonnageByUnit.get(unitId);
@@ -713,8 +717,6 @@ export class InteractiveSession
    * @param targetHex  - Hex coordinate of the target.
    * @returns `IIndirectFireResolution` with `permitted`, `isIndirect`, `spotterId`,
    *          `basis`, `toHitPenalty`, and optionally `reason`.
-   *
-   * @spec openspec/specs/indirect-fire-system/spec.md
    */
   computeIndirectFireContext = (
     attackerId: string,
@@ -761,6 +763,22 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     pivotInteractiveSessionTurret(this.runtimeContext, unitId, secondaryFacing);
+  };
+
+  /** The crew gives up this turn's fire to clear its jammed turrets. */
+  clearTurretJam = (unitId: string): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    if (!mayOrderTurretJamCleared(this.session, unitId)) return;
+    this.session = lockAttack(this.session, unitId, true);
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
+  /** Takes effect next turn; the unit's activation goes on. */
+  switchStealthArmor = (unitId: string, on: boolean): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.session = orderStealthArmor(this.session, unitId, on);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {

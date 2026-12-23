@@ -1,7 +1,5 @@
 /**
  * Tests for Slot Validation Utilities
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import {

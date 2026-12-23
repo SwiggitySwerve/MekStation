@@ -16,8 +16,6 @@
  *
  * Runtime imports stay inside the replay boundary (`zod`, `@/types`).
  * Field alignment with the producer types is held by the contract test.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
@@ -28,7 +26,7 @@ import {
 } from '@/types/unit/AerospaceArcTypes';
 
 /** Inclusive upper bound on events stored for one aerospace hit. */
-export const MAX_AEROSPACE_EVENTS_PER_HIT = 8;
+const MAX_AEROSPACE_EVENTS_PER_HIT = 8;
 
 const amount = z.number().finite().min(0);
 const count = z.number().int().finite().min(0);

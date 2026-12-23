@@ -9,8 +9,6 @@
  *   not uniform random anymore)
  * - applyHeatBudget drops the lowest damage-per-heat weapon when projected
  *   heat exceeds the safe threshold
- *
- * @spec openspec/changes/improve-bot-basic-combat-competence/tasks.md § 1, § 2, § 5
  */
 
 import { describe, it, expect } from '@jest/globals';

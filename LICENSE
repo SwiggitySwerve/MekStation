@@ -26,7 +26,7 @@ Public License, version 3 or (at your option) any later version.
 
 - All `.ts`, `.tsx`, `.js` files in `src/`
 - Build scripts and configuration files
-- Original documentation in `docs/` and `openspec/`
+- Original documentation in `docs/`
 - Any other original program code
 
 ## Data/Assets License Details
@@ -56,7 +56,6 @@ The licenses apply to the following:
 |-----------|---------|
 | `src/` | GPL-3.0-or-later |
 | `scripts/` | GPL-3.0-or-later |
-| `openspec/` | GPL-3.0-or-later |
 | `docs/` | GPL-3.0-or-later |
 | `desktop/` | GPL-3.0-or-later |
 | `public/data/units/` | CC BY-NC-SA 4.0 |

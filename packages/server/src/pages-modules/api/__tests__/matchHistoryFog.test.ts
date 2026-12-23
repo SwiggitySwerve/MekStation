@@ -17,8 +17,6 @@
  *
  * `/timeline` carries audit rows only and is pinned so it cannot start
  * carrying events unnoticed. Fog off is the parent projection unchanged.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

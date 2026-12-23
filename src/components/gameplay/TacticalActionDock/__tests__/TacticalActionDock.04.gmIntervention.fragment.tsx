@@ -65,7 +65,6 @@ function makePlayerLogRecord(
 }
 
 describe('TacticalActionDock GM intervention surface', () => {
-  // @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md - Interim correction availability
   it.each([
     'gm.set-position-facing',
     'gm.set-damage',

@@ -19,10 +19,6 @@
  * The GM Ledger tab exposes the campaign intervention control plane added by
  * `browser-campaign-gm-ledger`, where GM-only corrections can be previewed and
  * approved without exposing private reasoning to player-facing logs.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
- * @spec openspec/changes/wire-coop-campaign-route/specs/coop-campaign-sync/spec.md
  */
 import Link from 'next/link';
 

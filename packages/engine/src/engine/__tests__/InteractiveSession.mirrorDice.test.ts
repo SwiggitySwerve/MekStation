@@ -1,6 +1,5 @@
 /**
  * An adopted session must name its dice (C-1c PR 0, Option A).
- * @spec openspec/specs/multiplayer-server/spec.md
  *
  * `InteractiveSession.fromSession` used to build a session with no
  * roller. The End-phase PSR drain then fell back to `resolvePendingPSRs`'

@@ -70,7 +70,6 @@ function hasRepresentedTripleCoreProcessorAimedShotCapability(
 
 /** Keep crew injuries before any modifiers calculated for this particular
  * shot. Forecasts and decisions must retain both, in recorded order.
- * @spec openspec/specs/to-hit-resolution/spec.md
  */
 export function combineAttackModifiers(
   base: IAttackerState['damageModifiers'],

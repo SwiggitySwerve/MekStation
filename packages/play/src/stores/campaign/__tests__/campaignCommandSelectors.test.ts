@@ -1,10 +1,8 @@
 /**
  * Campaign Command Selectors — unit tests
  *
- * Covers tasks.md 1.4: the command selectors return expected projections
+ * Covers: the command selectors return expected projections
  * from a populated campaign and empty results from a fresh campaign.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

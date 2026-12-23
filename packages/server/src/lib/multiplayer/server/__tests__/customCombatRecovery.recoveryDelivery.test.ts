@@ -16,8 +16,6 @@
  * real durable SQLite after a cold reopen, with both saved designs
  * deleted from the mutable library first, and their deliveries are
  * compared against what the live host sent the same three viewers.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

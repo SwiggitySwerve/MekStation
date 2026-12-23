@@ -26,8 +26,6 @@
  * producer wired.
  *
  * `checkpointRecoveryPort` (server) adds acceleration on top of this port.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';

@@ -4,12 +4,11 @@
  * from the seeded opening; the review checks it against this session and
  * opening, then replays the visible events from it. Anything that does not
  * match is refused exactly like a log with no opening state.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type {
+  IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameSession,
   IGameState,
@@ -23,9 +22,10 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { SoloBattleReview } from '../SoloBattleReview';
@@ -41,6 +41,19 @@ const seededAt = (index: number): IGameState =>
     battle.session.events[0],
     ...finished.events.slice(1, index + 1),
   ]);
+/**
+ * The last hit that cost armor or structure. Without it, the unit keeps what
+ * the final state lost; a hit on a location already gone changes nothing.
+ */
+const lastDamageEvent = finished.events.findLastIndex((event, index) => {
+  if (event.type !== GameEventType.DamageApplied) return false;
+  const { unitId } = event.payload as IDamageAppliedPayload;
+  const [before, after] = [index - 1, index].map((at) => {
+    const { armor, structure } = seededAt(at).units[unitId];
+    return JSON.stringify([armor, structure]);
+  });
+  return before !== after;
+});
 
 /** The same check a JSON transport would see: no stamps, no undefineds. */
 const overWire = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -60,6 +73,12 @@ function renderReview(session: IGameSession, opening?: IGameState) {
 
 function replayPanel(): HTMLElement {
   return screen.getByTestId('solo-review-replay');
+}
+
+function lossesText(): string[] {
+  return within(screen.getByTestId('battle-losses'))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent ?? '');
 }
 
 function expectRefused(): void {
@@ -104,6 +123,27 @@ describe('solo replay from the verified opening state', () => {
     expect(soloReplaySource(finished, openingState).kind).toBe(
       'verified-opening',
     );
+  });
+
+  it('shows the losses of the seeded battle in the seedless copy', () => {
+    const seeded = projectMaterialLosses(battle.session.events);
+    expect(seeded.get(playerId)?.armorLost).toBeGreaterThan(0);
+
+    renderReview(finished, openingState);
+
+    const rows = lossesText();
+    finished.units.forEach(({ id }, index) => {
+      const loss = seeded.get(id);
+      expect(rows[index]).toContain(`Armor Lost${loss?.armorLost}`);
+      expect(rows[index]).toContain(`Structure Lost${loss?.structureLost}`);
+      expect(rows[index]).toContain(`Excess Damage${loss?.excessDamage}`);
+    });
+  });
+
+  it('says losses were not recorded when the copy cannot be replayed', () => {
+    renderReview(finished);
+    for (const row of lossesText())
+      expect(row).toContain('Armor LostNot Recorded');
   });
 
   it('accepts the opening state after a JSON round trip', () => {
@@ -320,7 +360,9 @@ describe('solo replay from the verified opening state', () => {
       () => [
         {
           ...finished,
-          events: finished.events.filter((_, index) => index !== total - 3),
+          events: finished.events.filter(
+            (_, index) => index !== lastDamageEvent,
+          ),
         },
         openingState,
       ],

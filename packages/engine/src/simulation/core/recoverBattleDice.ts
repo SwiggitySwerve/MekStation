@@ -1,7 +1,6 @@
 /**
  * Rebuild the development battle's accepted d6 stream. Host captures put
  * each batch on the first event, so an event prefix needs no live roller.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 

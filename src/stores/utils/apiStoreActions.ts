@@ -5,7 +5,7 @@ export interface LoadingStorePatch {
 
 export type LoadingStoreSet = (patch: LoadingStorePatch) => void;
 
-export function getErrorMessage(error: unknown): string {
+function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown error';
 }
 

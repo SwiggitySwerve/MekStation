@@ -3,8 +3,6 @@
  *
  * Zustand store for vault identity state management.
  * Handles identity initialization, unlocking, and state.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { create } from 'zustand';
@@ -279,10 +277,6 @@ export function useIdentitySelector<T>(
 ): T {
   return useIdentityStore(selector);
 }
-
-/** Select if identity is ready for sharing operations */
-export const selectCanShare = (state: IdentityStore): boolean =>
-  state.isUnlocked && state.publicIdentity !== null;
 
 /** Select friend code */
 export const selectFriendCode = (state: IdentityStore): string | null =>

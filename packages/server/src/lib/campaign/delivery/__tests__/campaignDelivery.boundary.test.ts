@@ -68,7 +68,10 @@ describe('campaign delivery import boundary', () => {
     ];
     for (const name of publicFiles) {
       const text = fs.readFileSync(
-        path.join(process.cwd(), locate(process.cwd(), DELIVERY_DIR), name),
+        path.join(
+          process.cwd(),
+          locate(process.cwd(), `${DELIVERY_DIR}/${name}`),
+        ),
         'utf8',
       );
       if (positionFields.test(text)) {
@@ -82,8 +85,7 @@ describe('campaign delivery import boundary', () => {
     const text = fs.readFileSync(
       path.join(
         process.cwd(),
-        locate(process.cwd(), DELIVERY_DIR),
-        'buildScopedCampaignSnapshot.ts',
+        locate(process.cwd(), `${DELIVERY_DIR}/buildScopedCampaignSnapshot.ts`),
       ),
       'utf8',
     );

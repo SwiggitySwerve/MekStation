@@ -77,7 +77,7 @@ export const ATTACK_EFFECT_DURATIONS_MS = {
   physical: 400,
 } as const satisfies Record<AttackVisualCategory, number>;
 
-export function attackMaxProjectileStaggerMs(
+function attackMaxProjectileStaggerMs(
   effect: Pick<WeaponEffectDescriptor, 'projectileCount' | 'staggerMs'>,
 ): number {
   return Math.max(0, effect.projectileCount - 1) * effect.staggerMs;

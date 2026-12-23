@@ -3,8 +3,6 @@
  *
  * Manages all active ProtoMech store instances.
  * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- *
- * @spec openspec/changes/add-personnel-customizer/tasks.md
  */
 
 import { StoreApi } from 'zustand';
@@ -63,18 +61,6 @@ export function getProtoMechStore(
   return protoMechRegistry.get(protoMechId);
 }
 
-export function hasProtoMechStore(protoMechId: string): boolean {
-  return protoMechRegistry.has(protoMechId);
-}
-
-export function getAllProtoMechIds(): string[] {
-  return protoMechRegistry.getAllIds();
-}
-
-export function getProtoMechStoreCount(): number {
-  return protoMechRegistry.getCount();
-}
-
 export function createAndRegisterProtoMech(
   options: CreateProtoMechOptions,
 ): StoreApi<ProtoMechStore> {
@@ -90,14 +76,6 @@ export function hydrateOrCreateProtoMech(
   fallbackOptions: CreateProtoMechOptions,
 ): StoreApi<ProtoMechStore> {
   return protoMechRegistry.hydrateOrCreate(protoMechId, fallbackOptions);
-}
-
-export function unregisterProtoMechStore(protoMechId: string): boolean {
-  return protoMechRegistry.unregister(protoMechId);
-}
-
-export function deleteProtoMech(protoMechId: string): boolean {
-  return protoMechRegistry.delete(protoMechId);
 }
 
 export function clearAllProtoMechStores(clearStorage = false): void {

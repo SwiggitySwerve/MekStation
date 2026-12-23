@@ -1,8 +1,6 @@
 /**
  * The records at either end of a disputed link can each be valid. Exercise
  * the join with independently checked receipts, logs and folded histories.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import '@/lib/p2p/localBattleHost';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';

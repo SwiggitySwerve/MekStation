@@ -3,8 +3,6 @@
  *
  * Canonical types for infantry platoon construction per TechManual rules.
  * Discriminated unions are used for motive type and specialization.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 // BLKInfantryFile.java:183-227,277-339 at MegaMek 48fcb2f64.
@@ -158,7 +156,7 @@ export interface IInfantryWeaponEntry {
 /**
  * Spec-name field gun shape.
  *
- * This is the construction-facing name requested by the OpenSpec delta. Runtime
+ * This is the construction-facing name. Runtime
  * store objects use `IInfantryFieldGun`, which extends this shape with the
  * legacy `equipmentId/name/crew` fields already consumed by the UI and BV
  * adapter.

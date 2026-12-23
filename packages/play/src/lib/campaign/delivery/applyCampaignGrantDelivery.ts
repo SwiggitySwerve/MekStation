@@ -6,8 +6,6 @@
  * different event identity) fails closed and names a re-request from
  * the last verified cursor. None of those three paths mutates replica
  * state. Time is not read here; the helper is pure.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D7)
  */
 
 import type { IDeliveryCursor } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';

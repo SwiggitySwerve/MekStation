@@ -60,6 +60,10 @@ export function battleCondition(
     throw new Error(`${name} is destroyed and cannot deploy.`);
   if (pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD)
     throw new Error(`The pilot of ${name} is dead and cannot deploy.`);
+  const armor = pointsLeft(
+    limits.maxArmorPerLocation,
+    state?.currentArmorPerLocation,
+  );
   const structure = pointsLeft(
     limits.maxStructurePerLocation,
     state?.currentStructurePerLocation,
@@ -71,14 +75,14 @@ export function battleCondition(
   );
   const [hit, ...otherHits] = (state?.destroyedComponents ?? [])
     .flatMap((component) => component.hits ?? [])
-    .filter((taken) => Object.hasOwn(structure, taken.location));
+    // An aircraft is hit in an arc, which has armor and no structure.
+    .filter(({ location }) =>
+      Object.hasOwn(design.aerospaceInit ? armor : structure, location),
+    );
   return {
     pilotWounds,
     heat,
-    armor: pointsLeft(
-      limits.maxArmorPerLocation,
-      state?.currentArmorPerLocation,
-    ),
+    armor,
     structure,
     ammo: pointsLeft(limits.maxAmmoPerBin, state?.ammoRemaining),
     ...(lost && { destroyedLocations: [lost, ...alsoLost] }),

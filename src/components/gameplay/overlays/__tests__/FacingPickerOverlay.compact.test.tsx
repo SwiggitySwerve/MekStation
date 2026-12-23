@@ -2,8 +2,6 @@
  * Compact facing bubble: a camera-relative hex glyph that opens Turn left and
  * Turn right bubbles to its left, closes back onto itself, and takes arrow
  * keys, while the world facings it emits stay canonical.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

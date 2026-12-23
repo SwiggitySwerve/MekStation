@@ -2,7 +2,6 @@
  * Shared state for the copied-access checks: read-only readers over the
  * two handles, the issue collector, and each campaign's authority as the
  * campaign owner hydrates it with the copy's own host identity.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
@@ -42,7 +41,7 @@ export interface ICampaignAccessEntry {
   readonly instanceId: string | null;
 }
 
-export class AccessIssues {
+class AccessIssues {
   private readonly byKey = new Map<string, IAccessIssue>();
 
   /** Records an issue against one row, addressed by a hash of its key. */

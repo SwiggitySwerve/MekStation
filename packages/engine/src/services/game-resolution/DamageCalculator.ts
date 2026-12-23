@@ -1,8 +1,6 @@
 /**
  * Damage Calculator
  * Shared logic for calculating damage percentages and unit status.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { IUnitGameState } from '@/types/gameplay';
@@ -67,7 +65,7 @@ export interface ILocationDamage {
 /**
  * Damage thresholds for status determination.
  */
-export const DAMAGE_THRESHOLDS = {
+const DAMAGE_THRESHOLDS = {
   /** Light damage threshold */
   DAMAGED: 0.25,
   /** Heavy damage threshold */

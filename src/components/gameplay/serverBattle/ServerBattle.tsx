@@ -1,7 +1,6 @@
 /**
  * Project a sequenced server battle into the same board as a
  * local skirmish. The caller owns authority, the seat and the visible log.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useCallback, useMemo } from 'react';
 
@@ -20,6 +19,7 @@ import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import {
   buildViewerVisibility,
@@ -261,6 +261,14 @@ function ProjectedBattle({
             payload?.firstMover === GameSide.Opponent)
         )
           send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
+        if (id === 'clear-turret-jam' && actor)
+          send({ kind: 'ClearTurretJam', unitId: actor });
+        if (id === 'switch-stealth-armor' && actor)
+          send({
+            kind: 'SwitchStealthArmor',
+            unitId: actor,
+            on: !orderedStealthArmorOn(state.units[actor]),
+          });
       }}
       {...display}
       unitTonnageFallback={Object.fromEntries(tonnage)}

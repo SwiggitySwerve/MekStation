@@ -34,9 +34,15 @@ export interface SwarmOverrides {
   output?: string;
 }
 
+export interface IReproduceArgs {
+  path: string;
+  run: string | undefined;
+}
+
 export interface SwarmArgs {
   configPath: string | undefined;
   overrides: SwarmOverrides;
+  reproduce?: IReproduceArgs;
 }
 
 /**
@@ -152,11 +158,18 @@ Swarm mode (Phase 5):
                        the simulated map does not use it)
   --output=PATH        Override: output JSON file path
 
+Reproduce mode (for debugging a surprising battle):
+  --reproduce=PATH     Re-run the battles in a swarm --output file from their
+                       saved seeds and units, and report the first difference.
+                       Writes nothing; exit code 1 when any battle differs.
+  --run=N              Only battle N (1 is the first; default: all)
+
 Examples:
   npx tsx scripts/run-simulation.ts --count=100 --seed=12345
   npx tsx scripts/run-simulation.ts --preset=light --count=50
   npx tsx scripts/run-simulation.ts --config=scripts/swarm-configs/duel-3kbv-temperate.json
   npx tsx scripts/run-simulation.ts --config=scripts/swarm-configs/duel-3kbv-temperate.json --runs=50
+  npx tsx scripts/run-simulation.ts --reproduce=swarm-output.json --run=3
 `);
 }
 
@@ -206,6 +219,17 @@ const OVERRIDE_FLAGS: Readonly<Record<keyof SwarmOverrides, string>> = {
  * chose swarm mode; without it the preset parser judges the same arguments.
  */
 export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
+  if (args.some((arg) => arg.startsWith('--reproduce='))) {
+    const flags = readFlags(args, ['--reproduce', '--run']);
+    const path = flags.get('--reproduce');
+    if (!path) throw new Error('--reproduce: needs a file path');
+    return {
+      configPath: undefined,
+      overrides: {},
+      reproduce: { path, run: flags.get('--run') },
+    };
+  }
+
   const swarmFlags = ['--config', ...Object.values(OVERRIDE_FLAGS)];
   const swarmMode = args.some((arg) => arg.startsWith('--config='));
   const flags = readFlags(

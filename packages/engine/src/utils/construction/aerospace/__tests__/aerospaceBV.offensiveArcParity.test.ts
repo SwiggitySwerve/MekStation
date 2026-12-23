@@ -14,7 +14,6 @@ import { calculateAerospaceBV, type IAerospaceBVInput } from '../aerospaceBV';
 /**
  * MegaMek 48fcb2f64: AeroBVCalculator.java:147-155;
  * BVCalculator.java:690-699,835-837. mm-data pin 50f7efef0.
- * @spec establish-all-unit-data-parity: Aerospace Offensive BV Arc Fire Pool
  */
 describe('aerospace forward/rear weapon pool parity', () => {
   afterEach(resetCatalogCache);

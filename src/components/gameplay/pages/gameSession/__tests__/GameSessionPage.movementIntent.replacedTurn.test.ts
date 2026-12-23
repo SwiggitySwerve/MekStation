@@ -10,9 +10,6 @@
  * - `megamek/src/megamek/common/moves/TurnStep.java:77-79` (turn MP; free while jumping)
  * - `megamek/src/megamek/common/moves/MoveStep.java:3293,3382-3384` (jump MP)
  * - `megamek/src/megamek/common/moves/SideStepStep.java:47-58` (lateral shift surcharge)
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

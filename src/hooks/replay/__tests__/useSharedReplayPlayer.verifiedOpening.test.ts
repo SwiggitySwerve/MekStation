@@ -3,7 +3,6 @@
  * the seeded, verified opening, then fold the visible events after it with
  * the shared applyEvent. Without that state, replay is unchanged: a seedless
  * opening still cannot be folded.
- * @spec openspec/specs/replay-library/spec.md
  */
 import { act, renderHook } from '@testing-library/react';
 

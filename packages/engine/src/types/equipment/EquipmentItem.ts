@@ -4,8 +4,6 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  *
  * Represents any equipment item in a normalized form for listing,
  * browsing, filtering, and lookup purposes.
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

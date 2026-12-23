@@ -23,10 +23,6 @@
  * On the shared battle surface the modes are individual round effort stops in
  * natural effort order (`effortOrder`), picked by tap, by a reversible
  * left-right drag across the stops, or by arrow keys (`useEffortStops`).
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, { useId } from 'react';
@@ -431,5 +427,3 @@ export function BudgetResolver({
     </div>
   );
 }
-
-export default BudgetResolver;

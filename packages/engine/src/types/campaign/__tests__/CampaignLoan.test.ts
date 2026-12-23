@@ -3,8 +3,6 @@
  *
  * Covers the loan math fixed at creation time (design D4):
  * `dailyRepayment = principal * (1 + interestRate) / termDays`.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import {

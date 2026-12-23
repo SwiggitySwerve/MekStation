@@ -9,8 +9,6 @@
  *   unrecoveredCriticalSlots, failedEquipment)
  * - Mints a fresh unit UUID, fresh timestamps, modified draft status, and drops
  *   library save receipts and originating definition provenance.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';

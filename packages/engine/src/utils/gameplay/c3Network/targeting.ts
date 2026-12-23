@@ -84,8 +84,20 @@ export function getC3TargetingBenefit(
       m.operational && (m.entityId === attackerEntityId || !m.ecmDisrupted),
   );
 
+  // ComputeC3Spotter.java:186-193 and Compute.java:1570-1587 measure
+  // every candidate and the shooter's own bracket by effective distance.
+  const target = options?.targetId
+    ? options.units?.[options.targetId]
+    : undefined;
+  const distanceTo = (member: IC3NetworkUnit): number =>
+    weaponAttackDistance(
+      options?.units?.[member.entityId] ?? member,
+      target ?? { position: targetPosition },
+      targetPosition,
+      member.position,
+    );
   const candidateMembers = filterMembersBySpotterLineOfSight(
-    activeMembers,
+    membersInTouch(activeMembers, attackerEntityId, distanceTo),
     attackerEntityId,
     options,
   );
@@ -102,19 +114,9 @@ export function getC3TargetingBenefit(
   let bestDistance = Infinity;
   let spotterId: string | null = null;
 
-  // ComputeC3Spotter.java:186-193 and Compute.java:1570-1587 measure
-  // every candidate and the shooter's own bracket by effective distance.
-  const target = options?.targetId
-    ? options.units?.[options.targetId]
-    : undefined;
   let attackerBracket = RangeBracket.OutOfRange;
   for (const member of candidateMembers) {
-    const distance = weaponAttackDistance(
-      options?.units?.[member.entityId] ?? member,
-      target ?? { position: targetPosition },
-      targetPosition,
-      member.position,
-    );
+    const distance = distanceTo(member);
     const bracket = getWeaponRangeBracket(distance, weaponRangeProfile);
     if (member.entityId === attackerEntityId) attackerBracket = bracket;
 
@@ -162,6 +164,38 @@ export function getC3TargetingBenefit(
 // =============================================================================
 // Helpers
 // =============================================================================
+
+/**
+ * The members whose data reaches the shooter. Enemy ECM anywhere on the line
+ * between two of them cuts it, not only at its ends (Total Warfare:
+ * TWRulesEquipment.java:158-160); a spotter cut off from the shooter passes its
+ * data on through members farther from the target (ComputeC3Spotter.java:261-319,
+ * MegaMek 48fcb2f64a1b).
+ */
+function membersInTouch(
+  members: readonly IC3NetworkUnit[],
+  attackerEntityId: string,
+  distanceTo: (member: IC3NetworkUnit) => number,
+): readonly IC3NetworkUnit[] {
+  if (!members.some((member) => member.cutFrom)) return members;
+  const spotters = members
+    .filter((member) => member.entityId !== attackerEntityId)
+    .sort((a, b) => distanceTo(a) - distanceTo(b));
+  const reaches = (from: number): boolean => {
+    const { cutFrom = [] } = spotters[from];
+    return (
+      !cutFrom.includes(attackerEntityId) ||
+      spotters.some(
+        ({ entityId }, relay) =>
+          relay > from && !cutFrom.includes(entityId) && reaches(relay),
+      )
+    );
+  };
+  return members.filter((member) => {
+    const index = spotters.indexOf(member);
+    return index < 0 || reaches(index);
+  });
+}
 
 function filterMembersBySpotterLineOfSight(
   members: readonly IC3NetworkUnit[],

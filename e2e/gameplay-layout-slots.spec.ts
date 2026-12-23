@@ -18,8 +18,6 @@
  * cardinality drift fails the gate. Visual regression coverage is the
  * separate concern of `e2e/visual-regression.spec.ts`.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @smoke @game @wave-7-gate
  */
 

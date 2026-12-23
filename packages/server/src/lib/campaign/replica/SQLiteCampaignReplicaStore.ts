@@ -16,8 +16,6 @@
  *
  * Connection status is process-local. Restart defaults to disconnected
  * (reads still work; mutation intents are refused typed, never queued).
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type Database from 'better-sqlite3';

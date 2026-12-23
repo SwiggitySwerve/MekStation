@@ -359,5 +359,3 @@ export function SPAItem({
     </li>
   );
 }
-
-export default SPAItem;

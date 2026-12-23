@@ -276,6 +276,14 @@ export function validateSeatGeometry(
   if (hp.coveredLengths !== undefined && !isIdList(hp.coveredLengths)) {
     errors.push(`${where}: coveredLengths must name seats, each once`);
   }
+  if (
+    hp.lensLengths !== undefined &&
+    (!isRecord(hp.lensLengths) ||
+      !isIdList(Object.keys(hp.lensLengths)) ||
+      !Object.values(hp.lensLengths).every(isIdList))
+  ) {
+    errors.push(`${where}: lensLengths must name weapon styles per lens seat`);
+  }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(
       hp.weaponLayouts,

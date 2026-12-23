@@ -2,12 +2,12 @@
  * Passive, direct sight while planning. A sight line is a necessary
  * condition for ordinary direct fire. The combat projection still owns
  * range, arcs, indirect attacks and target eligibility.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useMemo } from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { MAP_SIGHT_PAINT } from '@/constants/mapOverlays';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
@@ -19,6 +19,7 @@ import {
   useOverlayTabletopProjection,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { hexPath } from '../HexMapDisplay/renderHelpers';
+import { useMapFillStrengths } from '../HexMapDisplay/useMapFillStrengths';
 import { areaBoundary } from './areaBoundary';
 
 interface ISightAreaProps {
@@ -55,6 +56,7 @@ export const LineOfSightArea = React.memo(function LineOfSightArea({
   const pattern = useId();
 
   const projection = useOverlayTabletopProjection();
+  const strength = useMapFillStrengths().sight;
   const { visible, blocked } = useMemo(
     () => sightCells({ hexes, origin, sight }),
     [hexes, origin, sight],
@@ -88,14 +90,14 @@ export const LineOfSightArea = React.memo(function LineOfSightArea({
           <rect
             width="10"
             height="10"
-            fill="var(--color-yellow-300)"
-            opacity=".32"
+            fill={MAP_SIGHT_PAINT.fill}
+            opacity={strength * (2 / 3)}
           />
           <circle
             cx="5"
             cy="5"
             r="1.6"
-            fill="var(--color-yellow-100)"
+            fill={MAP_SIGHT_PAINT.dot}
             opacity=".78"
           />
         </pattern>
@@ -112,8 +114,9 @@ export const LineOfSightArea = React.memo(function LineOfSightArea({
             d={hexPath(center.x, center.y)}
             role="img"
             aria-label={`${state} sight at ${key}`}
-            fill={clear ? 'var(--color-yellow-300)' : `url(#${pattern})`}
-            fillOpacity={clear ? 0.48 : 1}
+            fill={clear ? MAP_SIGHT_PAINT.fill : `url(#${pattern})`}
+            fillOpacity={clear ? strength : 1}
+            data-map-key={clear ? 'sight-clear' : 'sight-partial'}
             style={{ animationDelay: `${Math.min(260, distance * 26)}ms` }}
           />
         );
@@ -121,7 +124,7 @@ export const LineOfSightArea = React.memo(function LineOfSightArea({
       {boundary && (
         <path
           d={boundary}
-          stroke="var(--color-yellow-300)"
+          stroke={MAP_SIGHT_PAINT.fill}
           fill="none"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"

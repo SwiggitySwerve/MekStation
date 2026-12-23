@@ -14,37 +14,19 @@ export {
   filterUnignoredFailedEquipment,
   isIgnoredFailedEquipment,
   type FailedEquipmentProfile,
-  type IFailedEquipmentEvaluation,
-  type IFailedEquipmentPolicyOptions,
 } from './failedEquipmentPolicy';
 
-export {
-  isKnownSourceEquipment,
-  resolveSourceEquipmentIdentity,
-  type IResolvedSourceEquipment,
-  type ISourceEquipmentLookupContext,
-  type SourceEquipmentKind,
-  type SourceLookupFamily,
-} from './failedEquipmentLookup';
+export { isKnownSourceEquipment } from './failedEquipmentLookup';
 
 export {
   evaluateBlkFailedEquipment,
   findFailedBlkEquipment,
-  stripBlkEquipmentLine,
-  stripBlkSlotlessEquipmentLine,
-  type BlkLoaderFamily,
-  type IBlkFailedEquipmentOptions,
-  type IStrippedBlkEquipmentLine,
 } from './failedEquipmentBlk';
 
 export {
   evaluateMtfFailedEquipment,
   extractMtfNoCritLines,
   findFailedMtfEquipment,
-  isMtfSystemCriticalSlot,
-  stripMtfCriticalSlotToken,
   unarmoredMtfCriticalSlotToken,
   type IMtfFailedEquipmentDocument,
-  type IMtfFailedEquipmentOptions,
-  type IStrippedMtfCritToken,
 } from './failedEquipmentMtf';

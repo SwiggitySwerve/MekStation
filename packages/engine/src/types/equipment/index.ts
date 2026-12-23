@@ -1,7 +1,5 @@
 /**
  * Equipment Types Barrel Export
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 export * from './EquipmentCategory';
@@ -14,12 +12,5 @@ export * from './MiscEquipmentTypes';
 export * from './EquipmentPlacement';
 export * from './VariableEquipment';
 export * from './EquipmentQuery';
-
-export type { IMountedEquipmentInstance } from './MountedEquipment';
-export {
-  createMountedEquipment,
-  getTotalEquipmentWeight,
-  getEquipmentByCategory,
-} from './MountedEquipment';
 
 export type { IEquipmentItem } from './EquipmentItem';

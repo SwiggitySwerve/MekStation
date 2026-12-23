@@ -1,6 +1,0 @@
-{
-  "name": "chassis-hardpoint-hierarchy-and-hotswap",
-  "status": "in progress",
-  "reason": "Give every biped miniature a section hierarchy and a per-chassis hardpoint table, assemble prepared weapon mounts at run time from shared bodies and placed pieces, and omit disclosed destroyed sections in battle.",
-  "lastReviewed": "2026-12-19"
-}

@@ -11,8 +11,6 @@
  * `CryptoDiceRoller` (or `SeededDiceRoller`) immutable, lets us reset
  * the capture buffer between events without disturbing the entropy
  * source, and keeps tests trivial (just inspect `getCaptured()`).
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';

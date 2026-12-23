@@ -1,10 +1,2 @@
-export {
-  AttackIntentComposer,
-  type AttackIntentComposerProps,
-} from './AttackIntentComposer';
-export type {
-  IAttackComposerContext,
-  IResolverGroupLine,
-  IThresholdChip,
-  IWeaponPaletteRow,
-} from './composer.types';
+export { AttackIntentComposer } from './AttackIntentComposer';
+export type { IAttackComposerContext } from './composer.types';

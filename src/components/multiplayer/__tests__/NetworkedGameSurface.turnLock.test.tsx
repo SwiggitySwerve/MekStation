@@ -15,9 +15,6 @@
  * `lockAttack` (as `applyInteractiveSessionAttack` writes it); a pass is
  * `passPhaseActivation`. The host-stream variant withholds the guest's
  * sealed declaration, as the wire audience catalog seals it to its actor.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -402,8 +399,6 @@ function lateRevealDeliveriesFor(
  * mirror folds an AttackDeclared (which sets Planning) inside the physical
  * window. Neither seat may get shooting back, and the physical window keeps
  * the engine's owner (none: no unit is adjacent) and lock states.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 describe.each([
   ['guest first', GameSide.Opponent],

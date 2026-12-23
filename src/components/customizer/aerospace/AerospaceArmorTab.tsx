@@ -3,8 +3,6 @@
  *
  * Configuration of aerospace armor type, tonnage, and per-arc allocation.
  * Aerospace fighters have 4 arcs: Nose, Left Wing, Right Wing, Aft.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.2.2
  */
 
 import React, { useCallback, useId, useMemo } from 'react';
@@ -387,5 +385,3 @@ export function AerospaceArmorTab({
     </div>
   );
 }
-
-export default AerospaceArmorTab;

@@ -4,8 +4,6 @@
  * Handler for parsing, validating, and serializing Support Vehicles.
  * Support vehicles are non-combat or lightly-armed vehicles used for logistics,
  * construction, and other support roles.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 import { findBlkField } from '@/services/conversion/blkConstructionFields';
 import { blkEngineName } from '@/services/conversion/blkEngineIdentity';

@@ -3,8 +3,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  * Tests for weaponAttackBuilder — ensures producers can no longer silently
  * default to Medium-Laser stats when weapon data is missing, and that real
  * weapon values flow through end-to-end.
- *
- * @spec openspec/changes/wire-real-weapon-data/proposal.md
  */
 
 import {

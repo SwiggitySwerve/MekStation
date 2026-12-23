@@ -6,7 +6,6 @@
  * AdvancePhase commands, same `sequence:type` signature and post-state
  * digest. This file must not edit that lock. A producer 3 launch reaches
  * it through the producer 2 control in `commandDigestLock.test-helpers`.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';

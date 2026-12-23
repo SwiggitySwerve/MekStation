@@ -10,8 +10,6 @@
  *   - 7.4 Two-bot skirmish: fixed-seed determinism
  *   - 8.1-8.4 Edge cases (no in-arc weapons, above-threshold single weapon,
  *             all out of range, all destroyed)
- *
- * @spec openspec/changes/improve-bot-basic-combat-competence/tasks.md
  */
 
 import { describe, it, expect } from '@jest/globals';

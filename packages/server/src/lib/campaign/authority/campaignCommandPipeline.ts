@@ -31,10 +31,6 @@
  * campaign's authority is blocked, and one that lost a race are three
  * different facts, and a caller that cannot tell them apart will retry
  * the ones that can never succeed.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D10)
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';

@@ -5,9 +5,6 @@
  * transaction. That owner and the cutover link inventory judge a stored
  * row only through `checkStoredOpening`, so both apply the same digest,
  * identity, recorded-rules and campaign-binding checks.
- *
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -61,7 +58,7 @@ export interface IStoredOpeningCheck {
   readonly accepted: IAcceptedOpening | null;
 }
 
-export function hasOpeningReceipts(db: Database.Database): boolean {
+function hasOpeningReceipts(db: Database.Database): boolean {
   return !!db
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
     .get(ENCOUNTER_OPENINGS_TABLE);

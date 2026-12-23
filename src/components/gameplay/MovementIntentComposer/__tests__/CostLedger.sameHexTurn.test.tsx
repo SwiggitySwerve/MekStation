@@ -1,8 +1,6 @@
 /**
  * A drafted same-hex turn shows as one removable "Turn in Place" row carrying
  * its turning MP, never as an empty Move row.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

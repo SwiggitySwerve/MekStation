@@ -11,8 +11,6 @@
  *   record, so it is the only place a device can be told what it is a
  *   copy of. A token whose scopes were widened in transit, or that names
  *   this very host as its source, must not produce one.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import Database from 'better-sqlite3';

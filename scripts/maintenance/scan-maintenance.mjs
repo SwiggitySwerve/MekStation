@@ -7,12 +7,10 @@ const root = process.cwd();
 const args = new Set(process.argv.slice(2));
 const json = args.has('--json');
 const failOnHigh = args.has('--fail-on-high');
-const failOnRegression = args.has('--fail-on-regression');
 const limitArg = process.argv.find((arg) => arg.startsWith('--limit='));
 const limit = limitArg ? Number(limitArg.split('=')[1]) : 80;
 const categoryArg = process.argv.find((arg) => arg.startsWith('--category='));
 const categoryFilter = categoryArg?.split('=')[1];
-const baselineArg = process.argv.find((arg) => arg.startsWith('--baseline='));
 const scopeArg = process.argv.find((arg) => arg.startsWith('--scope='));
 const scopeRoots = scopeArg
   ? scopeArg
@@ -59,17 +57,6 @@ const severityRank = {
   info: 5,
 };
 const findings = [];
-
-function loadBaseline() {
-  if (!baselineArg) return undefined;
-  const baselinePath = path.resolve(root, baselineArg.split('=')[1]);
-  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-  return {
-    path: rel(baselinePath),
-    criticalHigh: baseline.criticalHigh ?? 0,
-    summary: baseline.summary ?? {},
-  };
-}
 
 const relPaths = new Map();
 
@@ -120,6 +107,16 @@ function read(file) {
 function isTestFile(file) {
   const r = rel(file);
   return /(^|\/)__tests__\//.test(r) || /\.(spec|test)\.[cm]?[tj]sx?$/.test(r);
+}
+
+/** Tests and the helpers, page objects and fakes only tests use. */
+function isTestSupport(file) {
+  const r = rel(file);
+  return (
+    isTestFile(file) ||
+    /(^|\/)e2e\//.test(r) ||
+    /\.test-(helpers|support)\.[cm]?[tj]sx?$/.test(r)
+  );
 }
 
 /**
@@ -337,7 +334,7 @@ function acceptedTypeSuppression(lines, index) {
 function scanTypeSafety(file, text) {
   if (
     !typeScriptExts.has(path.extname(file)) ||
-    isTestFile(file) ||
+    isTestSupport(file) ||
     isEphemeralScriptTooling(file) ||
     isSpecializedBvValidatorScript(file) ||
     hasGeneratedHeader(text, file)
@@ -533,9 +530,17 @@ function commentFragments(file, text) {
   return scriptCommentFragments(text);
 }
 
+/** A capitalised marker, or a comment that opens with one: `fixme(...):`. */
+function isTodoMarker(text) {
+  return (
+    /\b(TODO|FIXME|HACK|WORKAROUND)\b/.test(text) ||
+    /^[\s*]*(todo|fixme|hack|workaround)\s*[:(]/i.test(text)
+  );
+}
+
 function scanTodos(file, text) {
   commentFragments(file, text).forEach((comment) => {
-    if (!/\b(TODO|FIXME|HACK|WORKAROUND)\b/i.test(comment.text)) return;
+    if (!isTodoMarker(comment.text)) return;
     const days = todoAge(file, comment.lineNumber);
     const severity =
       days === undefined
@@ -712,6 +717,34 @@ function isServiceFacadeClass(file, node, source) {
   );
 }
 
+/** `else if` and `a ? b : c ? d : e` continue a choice; they do not nest. */
+function continuesChoice(node) {
+  const { parent } = node;
+  return (
+    (ts.isIfStatement(node) &&
+      ts.isIfStatement(parent) &&
+      parent.elseStatement === node) ||
+    (ts.isConditionalExpression(node) &&
+      ts.isConditionalExpression(parent) &&
+      parent.whenFalse === node)
+  );
+}
+
+/** A case with a body of its own; labels that share the next body have none. */
+function isCaseBranch(node) {
+  return ts.isCaseClause(node) && node.statements.length > 0;
+}
+
+/** More than one statement, so the case works something out in place. */
+function holdsLogic(clause) {
+  const [first] = clause.statements;
+  const statements =
+    clause.statements.length === 1 && ts.isBlock(first)
+      ? first.statements
+      : clause.statements;
+  return statements.filter((node) => !ts.isBreakStatement(node)).length > 1;
+}
+
 function scanTsAst(file, text) {
   if (
     !scriptExts.has(path.extname(file)) ||
@@ -740,8 +773,7 @@ function scanTsAst(file, text) {
       if (isFunctionLikeNode(child)) return;
       const isDecision =
         ts.isIfStatement(child) ||
-        ts.isCaseClause(child) ||
-        ts.isDefaultClause(child) ||
+        isCaseBranch(child) ||
         ts.isCatchClause(child) ||
         ts.isConditionalExpression(child) ||
         ts.isForStatement(child) ||
@@ -749,17 +781,17 @@ function scanTsAst(file, text) {
         ts.isForOfStatement(child) ||
         ts.isWhileStatement(child) ||
         ts.isDoStatement(child);
-      if (isDecision) {
-        decisions++;
-        maxDepth = Math.max(maxDepth, depth + 1);
-      }
+      const isLevel =
+        (isDecision || ts.isDefaultClause(child)) && !continuesChoice(child);
+      if (isDecision) decisions++;
+      if (isLevel) maxDepth = Math.max(maxDepth, depth + 1);
       if (
         ts.isBinaryExpression(child) &&
         ['&&', '||', '??'].includes(child.operatorToken.getText(source))
       )
         decisions++;
       ts.forEachChild(child, (grandchild) =>
-        walkNode(grandchild, isDecision ? depth + 1 : depth),
+        walkNode(grandchild, isLevel ? depth + 1 : depth),
       );
     }
     if (node.body) walkNode(node.body);
@@ -839,21 +871,24 @@ function scanTsAst(file, text) {
 
   function visitSwitchCases(node) {
     if (!ts.isSwitchStatement(node)) return;
-    const cases = node.caseBlock.clauses.length;
+    const cases = node.caseBlock.clauses.filter(
+      (clause) => ts.isCaseClause(clause) && holdsLogic(clause),
+    ).length;
     if (cases >= 8) {
       add(
         'design-violation',
         'high',
         file,
         lineOf(node),
-        `switch statement has ${cases} cases`,
+        `switch statement has ${cases} cases with logic`,
         { cases },
       );
     }
   }
 
   function visitClassShape(node, sourceFile) {
-    if (!ts.isClassDeclaration(node)) return;
+    // A fake has as many methods as the interface it stands in for.
+    if (!ts.isClassDeclaration(node) || isTestSupport(file)) return;
     const publicMethods = node.members.filter((member) =>
       isPublicMethod(member, sourceFile),
     );
@@ -919,9 +954,9 @@ function scanDuplicates(files) {
     if (isDuplicateScanExcludedFile(file, text)) continue;
     const lines = text
       .split('\n')
-      .map((line) => line.trim())
+      .map((line, index) => ({ line: line.trim(), number: index + 1 }))
       .filter(
-        (line) =>
+        ({ line }) =>
           line &&
           !line.startsWith('//') &&
           !line.startsWith('*') &&
@@ -930,16 +965,17 @@ function scanDuplicates(files) {
           !line.startsWith('{/*'),
       );
     for (let i = 0; i <= lines.length - duplicateWindowLineCount; i++) {
-      const window = lines.slice(i, i + duplicateWindowLineCount);
-      if (isLowSignalDuplicateBlock(window)) continue;
-      const block = lines
+      const window = lines
         .slice(i, i + duplicateWindowLineCount)
+        .map(({ line }) => line);
+      if (isLowSignalDuplicateBlock(window)) continue;
+      const block = window
         .join('\n')
         .replace(/['"`][^'"`]*['"`]/g, '<str>')
         .replace(/\b\d+(\.\d+)?\b/g, '<num>');
       if (block.length < 80) continue;
       if (!groups.has(block)) groups.set(block, []);
-      groups.get(block).push({ file, line: i + 1 });
+      groups.get(block).push({ file, line: lines[i].number });
     }
   }
   const candidates = [];
@@ -1033,48 +1069,8 @@ for (const finding of findings) {
 const criticalHigh = findings.filter((finding) =>
   ['critical', 'high'].includes(finding.severity),
 ).length;
-const baseline = loadBaseline();
-const baselineRegressions = [];
-
-if (baseline) {
-  if (criticalHigh > baseline.criticalHigh) {
-    baselineRegressions.push({
-      category: 'all',
-      severity: 'critical/high',
-      baseline: baseline.criticalHigh,
-      current: criticalHigh,
-      delta: criticalHigh - baseline.criticalHigh,
-    });
-  }
-
-  for (const category of new Set([
-    ...Object.keys(summary),
-    ...Object.keys(baseline.summary),
-  ])) {
-    for (const severity of ['critical', 'high']) {
-      const current = summary[category]?.[severity] ?? 0;
-      const allowed = baseline.summary[category]?.[severity] ?? 0;
-      if (current > allowed) {
-        baselineRegressions.push({
-          category,
-          severity,
-          baseline: allowed,
-          current,
-          delta: current - allowed,
-        });
-      }
-    }
-  }
-}
-
 if (json) {
-  console.log(
-    JSON.stringify(
-      { criticalHigh, summary, baseline, baselineRegressions, findings },
-      null,
-      2,
-    ),
-  );
+  console.log(JSON.stringify({ criticalHigh, summary, findings }, null, 2));
 } else {
   console.log(`Maintenance scanner: ${criticalHigh} critical/high findings`);
   for (const [category, counts] of Object.entries(summary)) {
@@ -1088,20 +1084,6 @@ if (json) {
       `[${finding.severity}] ${finding.category} ${finding.file}:${finding.line} - ${finding.message}`,
     );
   }
-  if (baseline) {
-    console.log(`\nBaseline: ${baseline.path}`);
-    if (baselineRegressions.length === 0) {
-      console.log('Baseline regressions: 0');
-    } else {
-      console.log(`Baseline regressions: ${baselineRegressions.length}`);
-      for (const regression of baselineRegressions) {
-        console.log(
-          `[regression] ${regression.category} ${regression.severity}: ${regression.current} > ${regression.baseline} (+${regression.delta})`,
-        );
-      }
-    }
-  }
 }
 
 if (failOnHigh && criticalHigh > 0) process.exitCode = 1;
-if (failOnRegression && baselineRegressions.length > 0) process.exitCode = 1;

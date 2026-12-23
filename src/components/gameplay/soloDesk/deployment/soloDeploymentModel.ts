@@ -1,8 +1,6 @@
 /**
  * Display helpers for the solo deployment panel. They label server-supplied
  * facts and shape the proposal; every decision and guard stays on the server.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type {

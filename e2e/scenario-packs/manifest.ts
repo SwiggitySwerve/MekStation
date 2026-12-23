@@ -12,9 +12,6 @@
  * (`__tests__/manifest.test.ts`) — the two must never silently diverge
  * (design D2: "a registry test asserts the manifest module's declared
  * `manifestVersion` equals this constant, failing loud on mismatch").
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D2)
  */
 
 import {

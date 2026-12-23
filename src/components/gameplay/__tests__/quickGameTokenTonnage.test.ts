@@ -3,8 +3,6 @@
  * gameplay session omits a unit's tonnage, the matching Quick Game roster
  * entry supplies it, only after the match, the roster instance, the design
  * and the side all agree.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type { IGameSession } from '@/types/gameplay';

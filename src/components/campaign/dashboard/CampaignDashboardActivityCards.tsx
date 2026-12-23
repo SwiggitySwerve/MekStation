@@ -12,7 +12,6 @@ import { disabledButtonClasses } from '@/components/ui/Button';
 import { DashboardCard } from './CampaignDashboardCardShell';
 
 export { ActivityLogCard } from './CampaignDashboardActivityLogCard';
-export type { IActivityLogCardProps } from './CampaignDashboardActivityLogCard';
 
 const OPERATION_PRIORITY_STYLES: Record<
   CampaignOperationPriority,

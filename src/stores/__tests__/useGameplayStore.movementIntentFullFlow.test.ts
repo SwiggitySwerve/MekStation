@@ -20,8 +20,6 @@
  * The spec's ledger scenario (Careful Stand alone = 2 MP → Walk exhausted / Run
  * 1-spare) plus a 1 MP locomotion leg reaches that exactly-3-MP Forced-Run state
  * — the intent-first flow's Forced Mode outcome, driven only by composer edits.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

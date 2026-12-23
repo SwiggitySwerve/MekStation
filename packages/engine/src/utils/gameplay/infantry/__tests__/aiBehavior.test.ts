@@ -1,7 +1,5 @@
 /**
  * Infantry AI adaptation helper tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §11 (AI Adaptations)
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

@@ -6,8 +6,6 @@
  * indicator shows while unresolved and a duplicate submit is disabled;
  * the indicator clears on resolution; a veto and a mechanical rejection
  * are visually distinct.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import {

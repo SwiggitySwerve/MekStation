@@ -9,7 +9,6 @@
  * Red on the baseline before U35d: the constant was false and only the
  * deleted e2e fixture arm could open the create's genesis, so the marker
  * read not_found with no event and no branch row.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

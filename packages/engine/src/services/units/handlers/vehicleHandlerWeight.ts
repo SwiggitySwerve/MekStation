@@ -21,13 +21,7 @@ import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { measureCombatVehicleWeight } from './combatVehicleWeightMeasure';
 
-export {
-  type CombatVehicleWeightFailureKind,
-  type CombatVehicleWeightInput,
-  type CombatVehicleWeightMeasurement,
-  measureCombatVehicleWeight,
-  resolveNativeVehicleMounts,
-} from './combatVehicleWeightMeasure';
+export { resolveNativeVehicleMounts } from './combatVehicleWeightMeasure';
 
 type NativeTankWeightUnit = Pick<
   IVehicle,
@@ -119,7 +113,6 @@ export function computeNativeTankWeight(
 /**
  * Native VTOL fields use the same construction owners as Tank.
  * TestTank.java:229-239 (48fcb2f64): rotor mass is the existing lifting term.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 export function computeNativeVTOLWeight(
   source: IBlkDocument,
@@ -223,14 +216,4 @@ function withNativeVehicleWeight<
     totalWeight: assessment.allocated,
     remainingTonnage: assessment.remaining,
   };
-}
-
-/**
- * The number-only legacy handler API cannot represent construction completeness.
- * @spec openspec/changes/reject-incomplete-combat-vehicle-handler-weight/specs/vehicle-unit-system/spec.md
- */
-export function rejectIncompleteCombatVehicleWeight(): never {
-  throw new Error(
-    'Combat vehicle handler weight is incomplete: resolved equipment masses and complete construction terms are unavailable',
-  );
 }

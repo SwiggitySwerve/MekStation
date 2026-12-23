@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
- */
 import { createHash } from 'node:crypto';
 
 import { withSoloDatabase } from '@/lib/campaign/battle/__tests__/soloFixture';

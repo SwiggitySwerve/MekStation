@@ -24,8 +24,6 @@
  *     drain) and equal final in-fiction dates BEFORE comparing invariants,
  *     so a day-count mismatch can never masquerade as a balance
  *     divergence.
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

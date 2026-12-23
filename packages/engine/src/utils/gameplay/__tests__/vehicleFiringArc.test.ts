@@ -1,7 +1,5 @@
 /**
  * Vehicle firing arc tests.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/firing-arc-calculation/spec.md
  */
 
 import {

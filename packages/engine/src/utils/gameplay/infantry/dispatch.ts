@@ -9,9 +9,6 @@
  *
  * Crucially, dispatching to infantry also SKIPS mech-style critical hits —
  * infantry have no slots, so crits are never rolled against them.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Combat Dispatch
  */
 
 import { UnitType } from '../../../types/unit/BattleMechInterfaces';

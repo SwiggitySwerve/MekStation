@@ -1,4 +1,4 @@
-// Three workflows run on a push to main only when its `paths` say the push can
+// Two workflows run on a push to main only when its `paths` say the push can
 // change their result. Each list must cover the files its job reads, and each
 // workflow must also run daily, because a path list can miss an input.
 import assert from 'node:assert/strict';
@@ -53,7 +53,6 @@ test('every workflow with push paths also runs daily and by hand', () => {
     .readdirSync('.github/workflows')
     .filter((file) => triggers(file)?.push?.paths);
   assert.deepEqual(filtered.sort(), [
-    'camp01-live-adversarial.yml',
     'desktop-packs.yml',
     'parity-scoreboard.yml',
   ]);
@@ -63,6 +62,21 @@ test('every workflow with push paths also runs daily and by hand', () => {
     assert.ok('workflow_dispatch' in on, file);
     assert.ok(on.push.paths.includes(`.github/workflows/${file}`), file);
   }
+});
+
+// Jest runs the files of --runTestsByPath that exist and says nothing of the
+// rest, so a renamed test would leave its step unnoticed.
+test('every test file a workflow names exists', () => {
+  const missing = fs.readdirSync('.github/workflows').flatMap((workflow) => {
+    const text = fs.readFileSync(`.github/workflows/${workflow}`, 'utf8');
+    const named = text.match(
+      /\b(?:src|packages|scripts|desktop)\/[\w./[\]-]+\.test\.\w+/g,
+    );
+    return (named ?? [])
+      .filter((file) => !fs.existsSync(file))
+      .map((file) => `${workflow}: ${file}`);
+  });
+  assert.deepEqual(missing, []);
 });
 
 test('Desktop Packs runs for every packaging input a pull request packs win/mac for', () => {
@@ -86,8 +100,6 @@ test('Desktop Packs runs for every packaging input a pull request packs win/mac 
 
 test('the parity scoreboard runs for every file its census imports', () => {
   const { paths } = triggers('parity-scoreboard.yml').push;
-  // parity-scoreboard-github.mjs only compares and publishes, so its own
-  // imports count and what the shared report transport imports does not.
   const files = [
     ...importClosure(root, [
       'scripts/ci/parity-scoreboard.mjs',
@@ -95,8 +107,7 @@ test('the parity scoreboard runs for every file its census imports', () => {
       'scripts/vehicle-aero-bv-delta-cli.ts',
     ]),
     'scripts/ci/parity-scoreboard-github.mjs',
-    'scripts/ci/ci-report-github.mjs',
-    'scripts/ci/markdown.mjs',
+    'scripts/ci/github-api.mjs',
     'config/reference/parity-scoreboard.json',
     'config/reference-policy/expected-reference-policy.json',
     'scripts/unit-conversion/strict-families.json',
@@ -105,20 +116,9 @@ test('the parity scoreboard runs for every file its census imports', () => {
   assert.throws(
     () =>
       assertCovers(
-        paths.filter((path) => path !== 'src/services/**'),
+        paths.filter((path) => path !== 'packages/*/src/services/**'),
         files,
       ),
     /files missed/,
   );
-});
-
-test('the CAMP-01 probes run for every file they import', () => {
-  const { paths } = triggers('camp01-live-adversarial.yml').push;
-  assertCovers(paths, [
-    ...importClosure(root, [
-      'scripts/qc/run-camp01-live-adversarial.mjs',
-      'scripts/qc/camp01-live-signal.mjs',
-    ]),
-    'playwright.config.ts',
-  ]);
 });

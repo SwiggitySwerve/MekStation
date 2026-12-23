@@ -1,7 +1,5 @@
 /**
  * Utility command family tests.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';

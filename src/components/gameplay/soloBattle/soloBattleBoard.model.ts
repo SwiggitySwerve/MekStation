@@ -2,8 +2,6 @@
  * Pure projections for the solo battle board. Every planner here is a
  * preview only: the parent submits the resulting CampaignAction and the
  * server's campaign command path decides whether it is legal.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md (Solo battle presentation and order preview)
  */
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
@@ -22,12 +20,7 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-} from '@/types/gameplay';
+import { GameEventType, GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   forecastAcceptedMove,
@@ -46,11 +39,10 @@ import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
 import { attackSentence } from '../turnSequence/shotSummary';
 export { unitNames } from '../soloUnitDisplay';
-import { deriveValidPhysicalTargetIds } from '../GameplayLayout.physicalAttacks';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
 
-export const SOLO_MOVEMENT_TYPES = [
+const SOLO_MOVEMENT_TYPES = [
   MovementType.Walk,
   MovementType.Run,
   MovementType.Jump,
@@ -281,14 +273,11 @@ export {
   physicalOptionsByTarget,
 } from '../GameplayLayout.physicalAttacks';
 
-export { deriveValidPhysicalTargetIds };
-
 export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoices';
 
 const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
 
 /** A solo shot names its target. The drawer already names the acting unit.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function formatSoloHistoryEvent(
   event: IGameEvent,
@@ -365,9 +354,3 @@ export const CONCEDE_ACTION: CampaignAction = {
   kind: 'Concede',
   side: 'player',
 };
-
-export const ACTIVATION_PHASES: ReadonlySet<GamePhase> = new Set([
-  GamePhase.Movement,
-  GamePhase.WeaponAttack,
-  GamePhase.PhysicalAttack,
-]);

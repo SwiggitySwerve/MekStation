@@ -1,7 +1,5 @@
 /**
  * Pure validation and refusal builders for custom unit compare-and-swap updates.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import {
   type IUnitOperationResult,

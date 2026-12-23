@@ -2,8 +2,6 @@
  * Encounter Interfaces Tests
  *
  * Tests for encounter types, validation, and type guards.
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import {

@@ -3,8 +3,6 @@
  *
  * Configuration of vehicle structural components (tonnage, motion type, engine)
  * and chassis options. Based on StructureTab.tsx patterns for BattleMechs.
- *
- * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 
 import React, { useCallback, useId, useState } from 'react';
@@ -385,5 +383,3 @@ export function VehicleStructureTab({
     </div>
   );
 }
-
-export default VehicleStructureTab;

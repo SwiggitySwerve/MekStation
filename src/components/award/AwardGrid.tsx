@@ -3,8 +3,6 @@
  * Grid display of awards for pilot profile view.
  * Reads the pilot's awards from the pilot vault and displays them in a
  * responsive grid.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useMemo, useState } from 'react';
 
@@ -41,14 +39,6 @@ type SortOption = 'rarity' | 'earned' | 'category' | 'name';
 // =============================================================================
 // Category Labels
 // =============================================================================
-
-const _CATEGORY_LABELS: Record<AwardCategory, string> = {
-  [AwardCategory.Combat]: 'Combat',
-  [AwardCategory.Survival]: 'Survival',
-  [AwardCategory.Campaign]: 'Campaign',
-  [AwardCategory.Service]: 'Service',
-  [AwardCategory.Special]: 'Special',
-};
 
 // =============================================================================
 // Component
@@ -248,5 +238,3 @@ export function AwardGrid({
     </>
   );
 }
-
-export default AwardGrid;

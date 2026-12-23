@@ -5,7 +5,6 @@
  * Handles techbase prefixes and slug-style IDs for ammunition.
  *
  * @module services/equipment/aliases/ammunition
- * @spec openspec/changes/customizer-ammunition-and-era-availability/specs/equipment-services/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';
@@ -134,7 +133,7 @@ function addInternalAmmunitionAliases(
  * Add slug-style ID aliases for ammunition
  * Handles legacy ID formats like 'ultra-ac-5-ammo' → 'uac-5-ammo'
  */
-export function addAmmunitionSlugAliases(
+function addAmmunitionSlugAliases(
   id: string,
   isClan: boolean,
   nameToIdMap: Map<string, string>,

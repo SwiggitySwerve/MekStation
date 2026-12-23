@@ -18,7 +18,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
-import { getClusterHits } from '@/types/validation/DamageSystem';
 
 import { lookupClusterHits } from '../clusterWeapons';
 import { resolveMissileClusterDamage } from '../gameSessionAttackResolution.ams';
@@ -87,12 +86,6 @@ describe('Phase 2.1 cluster table owner for racks above 20 (Compute.java:164-195
 
   it('audit examples on a roll of 7: 25 -> 16, 30 -> 18, 40 -> 24', () => {
     expect([25, 30, 40].map((size) => lookupClusterHits(7, size))).toEqual([
-      16, 18, 24,
-    ]);
-  });
-
-  it('validation helper DamageSystem.getClusterHits agrees on a roll of 7', () => {
-    expect([25, 30, 40].map((size) => getClusterHits(7, size))).toEqual([
       16, 18, 24,
     ]);
   });

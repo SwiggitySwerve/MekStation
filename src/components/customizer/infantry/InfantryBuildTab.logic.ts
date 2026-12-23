@@ -23,10 +23,7 @@ import {
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
-export {
-  useInfantryFieldGunControls,
-  type InfantryFieldGunControls,
-} from './infantryFieldGuns.helpers';
+export { useInfantryFieldGunControls } from './infantryFieldGuns.helpers';
 import {
   editorSecondaryDefault,
   editorSecondaryWeaponLimit,
@@ -35,16 +32,8 @@ import {
   troopersPerSquadRefusal,
 } from './infantrySecondaryCount.helpers';
 
-export {
-  editorSecondaryDefault,
-  editorSecondaryWeaponLimit,
-  secondaryCountNote,
-  secondaryPickRefusal,
-  troopersPerSquadRefusal,
-} from './infantrySecondaryCount.helpers';
-
 export const MOTIVE_OPTIONS = Object.values(InfantryMotive);
-export const SPECIALIZATION_OPTIONS = Object.values(InfantrySpecialization);
+const SPECIALIZATION_OPTIONS = Object.values(InfantrySpecialization);
 
 const ALL_ARMOR_KIT_OPTIONS = Object.values(InfantryArmorKit);
 const SNEAK_KIT_VALUES = new Set<string>([

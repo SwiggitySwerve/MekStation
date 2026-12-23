@@ -3,8 +3,6 @@
  *
  * Data-driven formula definitions for BattleTech equipment with variable
  * weight, slots, cost, or damage based on mech properties.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';

@@ -13,11 +13,6 @@
  * 3σ tolerance per project MEMORY: 2σ at 10K rolls fires false-positive
  * flakes every few hundred CI runs. 3σ = 99.73% confidence per run, so
  * a Bonferroni-corrected three-test suite still sits at ≈0.81% per run.
- *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/simulation-system/spec.md
- *     - "Deterministic D6 Roller Adapter for Test Pyramid"
- *       (Scenario: Monte Carlo hit-rate test passes ±2σ analytic gate)
  */
 
 import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';

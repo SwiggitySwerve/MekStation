@@ -7,8 +7,6 @@ import { calculateAerospaceBV, type IAerospaceBVInput } from '../aerospaceBV';
 /**
  * MegaMek 48fcb2f64: BVCalculator.java:518-646,1159-1193;
  * AeroBVCalculator.java:118-138,159-179. Pinned mm-data 50f7efef0.
- * @spec establish-all-unit-data-parity: Aerospace Defensive BV
- * @spec establish-all-unit-data-parity: Aerospace BV Dispatch
  */
 describe('aerospace defensive equipment and final sum parity', () => {
   it.each([

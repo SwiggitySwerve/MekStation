@@ -15,7 +15,6 @@
  * figure the existing `dailyCostsProcessor` already debits — there is no
  * new repayment engine.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module campaign/CampaignLoan
  */
 

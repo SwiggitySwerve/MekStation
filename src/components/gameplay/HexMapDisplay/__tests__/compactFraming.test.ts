@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
 
 import { projectMapPoint } from '../projection';
@@ -115,7 +114,6 @@ it('does not change ordinary map sizing or fit a withheld roster', () => {
 
 // A 740px landscape hosted board with both deployments and the Marauder's
 // long run. The minimum zoom still leaves room left of the facing dial.
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it.each([1, 5] as const)(
   'slides a minimum-zoom draft clear of the dial at heading %i',
   (heading) => {

@@ -17,7 +17,6 @@
  *
  * The engine and processor live under `packages/play/src/lib/campaign/salvage/`.
  *
- * @spec openspec/changes/add-salvage-rules-engine/specs/salvage-rules/spec.md
  * @module types/campaign/Salvage
  */
 

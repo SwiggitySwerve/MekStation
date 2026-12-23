@@ -8,8 +8,6 @@
  * Pure derivation — no event emission, no state mutation. Callers
  * compose with `useGameplayStore.attackPlan` to feed weapon ids and
  * `calculateToHit` for the modifier-aware base TN.
- *
- * @spec openspec/changes/add-attack-phase-ui/tasks.md § 6, § 10
  */
 
 import type {

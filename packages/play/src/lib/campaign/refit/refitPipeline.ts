@@ -14,7 +14,6 @@
  * `validateConstruction` from `construction-rules-core` — refit never
  * reimplements construction.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/refit/refitPipeline
  */
 

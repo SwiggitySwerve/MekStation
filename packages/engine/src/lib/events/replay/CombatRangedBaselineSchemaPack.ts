@@ -21,8 +21,6 @@
  * RNG lookup (task 6.3; the contract test pins the import surface).
  *
  * Not wired to production replay until the task-11 composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
@@ -238,7 +236,9 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       details: z.string().optional(),
     })
     .strict(),
-  [GameEventType.AttackLocked]: z.object({ unitId: z.string() }).strict(),
+  [GameEventType.AttackLocked]: z
+    .object({ unitId: z.string(), clearTurretJam: z.boolean().optional() })
+    .strict(),
   [GameEventType.AttacksRevealed]: z
     .object({
       unitIds: z.array(z.string()),

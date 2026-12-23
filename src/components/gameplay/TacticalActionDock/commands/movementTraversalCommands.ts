@@ -10,8 +10,6 @@
  * focused tabletop/isometric map) and it keeps its
  * `movement` category so the composer's Posture Palette can reuse this command's
  * legality predicate as the single source of truth for Evade legality.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import {

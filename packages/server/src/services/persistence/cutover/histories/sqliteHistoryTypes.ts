@@ -4,9 +4,7 @@
  * body, opening, seed, command, save, credential, owner id or fingerprint
  * is ever copied into a report.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/event-store/spec.md
- * @spec openspec/specs/game-session-management/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 
@@ -70,7 +68,7 @@ export enum SqliteHistoryIssueCode {
   RecordDigestMismatch = 'record-digest-mismatch',
   SequenceInvalid = 'sequence-invalid',
   ReplayRefused = 'replay-refused',
-  CommandReplayFailed = 'command-replay-failed',
+  CommandRecordInvalid = 'command-record-invalid',
   OutcomeUnderivable = 'outcome-underivable',
   SettlementMismatch = 'settlement-mismatch',
   DeploymentMismatch = 'deployment-mismatch',

@@ -8,8 +8,6 @@
  *   Satyr     — Light biped (4 t)
  *   Nuthatch  — Light biped with jump (3 t)
  *   Ares      — Ultraheavy biped (13 t)
- *
- * @spec openspec/changes/add-protomech-construction/tasks.md §9, §11
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { isDeepStrictEqual } from 'node:util';
 
 import type {

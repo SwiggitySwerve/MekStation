@@ -2,9 +2,6 @@
  * L0-06 (v2.1.0 L0): the saved custom HBK-4G-L0 (Standard Fusion) took side-
  * torso engine crits: interactive sessions fell back to the XL-shaped default
  * manifest, and saved custom units persist null fixed engine/gyro slots.
- *
- * @spec openspec/specs/engine-system/spec.md (Engine Type Classification)
- * @spec openspec/specs/critical-slot-allocation/spec.md (Fixed Component Placement; Side Torso Engine Slots)
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -75,6 +72,16 @@ describe('L0-06 engine crit slots follow the engine type', () => {
       Array(10).fill('AC/20'),
     );
     expect(slots(manifest, 'left_torso', 'ammo')).toEqual([0, 1]);
+  });
+
+  it('knows the engine of a custom mech with nothing in its slots yet', () => {
+    const manifest = hydrateCriticalSlotManifestFromFullUnit({
+      ...savedHunchback(),
+      criticalSlots: {},
+    } as unknown as IFullUnit);
+    expect(slots(manifest, 'center_torso')).toEqual([0, 1, 2, 7, 8, 9]);
+    expect(slots(manifest, 'left_torso')).toEqual([]);
+    expect(slots(manifest, 'right_torso')).toEqual([]);
   });
 
   it('seeds the real manifest into the interactive GameCreated unit', () => {

@@ -6,8 +6,6 @@
  * screens, and push status / GM / feed detail into a side column so it no
  * longer stacks above the map. The map shows the scoped attack target the
  * action bar already holds.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -177,7 +175,6 @@ describe('NetworkedGameSurface — playing-area layout', () => {
     });
     expect(log).toHaveFocus();
   });
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('keeps the map read-only even for a spectator with the host ID', () => {
     renderSurface(2, true, true);
     expect(lastMap().onTokenClick).toBeUndefined();

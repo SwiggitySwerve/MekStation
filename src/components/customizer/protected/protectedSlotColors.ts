@@ -9,8 +9,6 @@
  * `packages/engine/src/utils/colors/slotFills.ts` (fills); each slot takes the hue token from
  * its owner accent class. Tests import their expectations from here; change a
  * value only with a new `decisions` entry.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';

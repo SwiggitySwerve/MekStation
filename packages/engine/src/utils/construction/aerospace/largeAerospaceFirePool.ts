@@ -5,7 +5,7 @@ import { calculateOffensiveSpeedFactorForMP } from '../battleValueMovement';
 import { calculateArcWeaponBV } from '../battleValueWeapons';
 
 // LargeAeroBVCalculator's BV_LOC_* order also resolves primary-arc ties.
-export const LARGE_AEROSPACE_ARCS = [
+const LARGE_AEROSPACE_ARCS = [
   CapitalArc.NOSE,
   CapitalArc.FRONT_LEFT,
   CapitalArc.AFT_LEFT,
@@ -95,7 +95,6 @@ function requireNonnegative(value: number): void {
  * LargeAeroBVCalculator.determineFront/processArc/processAmmo (48fcb2f64).
  * This stage consumes valued arc facts, not raw mounts or bays. Inherited
  * weapon/link valuation and final unit adjustments are separate stages.
- * @spec establish-all-unit-data-parity: Large aerospace offensive fire pool
  */
 export function calculateLargeAerospaceFirePool(
   input: ILargeAerospaceFirePoolInput,

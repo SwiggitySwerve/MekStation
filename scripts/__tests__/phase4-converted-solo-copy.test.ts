@@ -2,12 +2,10 @@
  * Phase 4 converted-copy fixture: an older schema-1 campaign save becomes a
  * solo campaign through the public migration ladder and `createSoloCampaign`
  * in a throwaway workspace.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -20,12 +18,13 @@ import { PassThrough, Readable } from 'node:stream';
 
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import { operationSettings } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
+import { campaignOutcome } from '@/lib/campaign/battle/campaignBattle';
 import {
   commitSoloAction,
   loadSoloBattle,
   simulateSoloBattle,
-  stepSoloOpponent,
 } from '@/lib/campaign/battle/soloEncounter';
 import {
   prepareSoloOperation,
@@ -53,7 +52,6 @@ import {
   resetPilotRepository,
 } from '@/services/pilots/PilotRepository';
 import { GameSide } from '@/types/gameplay';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
   convertOlderCampaignCopy,
@@ -148,66 +146,63 @@ function prepareCopyDeployment(
 it.each(['snapshot', 'journal'] as const)(
   'carries torso damage into a second %s deployment without changing the first replay',
   async (mode) => {
-    const older = writeOlderCampaignInput(workspace);
-    // This campaign seed's battle damages the torso and wounds the pilot once.
-    const save = JSON.parse(readFileSync(older.path, 'utf8'));
-    save.body.rngSeed = 3052;
-    writeFileSync(older.path, JSON.stringify(save));
-    const access = newAccess(older.campaignId);
-    convertOlderCampaignCopy({
-      workspace,
-      inputPath: older.path,
-      access,
-      mode,
-      ruleChoice: reviewLegacyRuleChoice({
-        ...nondefault,
-        overrides: { ...nondefault.overrides, hullDownCover: 'stack' },
-      }),
+    const { access, launch, end, player } = await findBattle({
+      needs:
+        "damage to the Catapult's right torso structure that leaves it deployable",
+      firstSeed: 1,
+      play: async (rngSeed) => {
+        close();
+        rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir);
+        reopen();
+        const older = writeOlderCampaignInput(workspace);
+        const save = JSON.parse(readFileSync(older.path, 'utf8'));
+        save.body.rngSeed = rngSeed;
+        const { unitId } = OLDER_CAMPAIGN.roster[0];
+        // No armor is left there, so the next hit reaches the structure.
+        save.body.unitCombatStates[unitId].currentArmorPerLocation.right_torso =
+          0;
+        writeFileSync(older.path, JSON.stringify(save));
+        const access = newAccess(older.campaignId);
+        convertOlderCampaignCopy({
+          workspace,
+          inputPath: older.path,
+          access,
+          mode,
+          ruleChoice: reviewLegacyRuleChoice({
+            ...nondefault,
+            overrides: { ...nondefault.overrides, hullDownCover: 'stack' },
+          }),
+        });
+        const launch = (commandId: string) =>
+          launchSoloOperation(
+            access,
+            prepareCopyDeployment(access, commandId, [unitId]),
+          );
+        const { session } = await launch('one');
+        const player = session.units.find(
+          (row) => row.side === GameSide.Player,
+        )!;
+        const { id, events } = session;
+        const end = simulateSoloBattle(access, id, events.length);
+        return { access, launch, end, player };
+      },
+      fits: ({ end, player }) => {
+        const { structure } = end.session.currentState.units[player.id];
+        const [catapult] = campaignOutcome(end).roster;
+        return (
+          structure.right_torso_rear !== undefined &&
+          structure.right_torso < player.structureByLocation!.right_torso &&
+          !catapult.destroyed &&
+          catapult.destroyedLocations.length === 0 &&
+          catapult.destroyedComponents.length === 0 &&
+          catapult.pilotState.wounds === OLDER_CAMPAIGN.roster[0].pilotWounds
+        );
+      },
     });
-    const unitId = OLDER_CAMPAIGN.roster[0].unitId;
-    const launch = (commandId: string) =>
-      launchSoloOperation(
-        access,
-        prepareCopyDeployment(access, commandId, [unitId]),
-      );
-    const first = await launch('one');
-    const { id, units } = first.session;
-    const player = units.find((row) => row.side === GameSide.Player)!;
-    const opponent = units.find((row) => row.side === GameSide.Opponent)!;
-    let count = first.session.events.length;
-    function act(action: unknown) {
-      count = commitSoloAction(access, id, count, action).session.events.length;
-    }
-    const rolled = commitSoloAction(access, id, count, {
-      kind: 'AdvancePhase',
-    });
-    count = rolled.session.events.length;
-    const winner = pendingInitiativeWinner(rolled.session);
-    if (winner === GameSide.Player) {
-      act({ kind: 'AdvancePhase', firstMover: GameSide.Opponent });
-    } else if (winner === GameSide.Opponent) {
-      count = stepSoloOpponent(access, id, count).session.events.length;
-    }
-    count = stepSoloOpponent(access, id, count).session.events.length;
-    act({
-      kind: 'Move',
-      unitId: player.id,
-      to: { q: -2, r: 4 },
-      facing: 0,
-      movementType: 'stationary',
-    });
-    act({ kind: 'AdvancePhase' });
-    count = stepSoloOpponent(access, id, count).session.events.length;
-    act({
-      kind: 'Attack',
-      attackerId: player.id,
-      targetId: opponent.id,
-      weaponIds: first.deployment.playerAdapted[0].weapons.map((w) => w.id),
-    });
-    const end = simulateSoloBattle(access, id, count);
+    const { id } = end.session;
     const final = end.session.currentState.units[player.id];
     expect(final.structure.right_torso_rear).toBe(final.structure.right_torso);
-    expect(final.structure.right_torso_rear).toBeDefined();
     expect(player.structureByLocation).not.toHaveProperty('right_torso_rear');
     const receipt = applySoloBattle(access, id);
     reopen();

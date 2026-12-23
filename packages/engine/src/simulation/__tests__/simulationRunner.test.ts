@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';

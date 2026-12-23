@@ -1,8 +1,5 @@
 /**
  * The runner, its AI and the saved log must agree from the first hex.
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/scenario-objectives/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {

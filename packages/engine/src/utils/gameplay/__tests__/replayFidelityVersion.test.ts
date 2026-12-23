@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import {
   REPLAY_FIDELITY_READER_MAX_VERSION,
   ReplayFidelityVersionError,

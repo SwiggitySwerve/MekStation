@@ -28,9 +28,6 @@
  *       humanoid — biped with two arms, two legs, centered head
  *       quad     — four legs (front/rear pairs), no arms, wider centered body
  *       lam      — humanoid plus symmetric wing stubs flanking the torso
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
- *        §Homemade Silhouette Sprite Catalog
  */
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
@@ -284,28 +281,6 @@ const LAM_ASSAULT = `
 // =============================================================================
 
 /**
- * All 12 homemade silhouettes, keyed by `${archetype}-${weight}`.
- *
- * @why One flat map keeps lookups O(1) and makes "every combo" test
- *      enumeration trivial — the test iterates catalog keys and asserts
- *      each one decodes to a valid bundle.
- */
-export const SPRITE_CATALOG: Readonly<Record<string, string>> = {
-  'humanoid-light': HUMANOID_LIGHT,
-  'humanoid-medium': HUMANOID_MEDIUM,
-  'humanoid-heavy': HUMANOID_HEAVY,
-  'humanoid-assault': HUMANOID_ASSAULT,
-  'quad-light': QUAD_LIGHT,
-  'quad-medium': QUAD_MEDIUM,
-  'quad-heavy': QUAD_HEAVY,
-  'quad-assault': QUAD_ASSAULT,
-  'lam-light': LAM_LIGHT,
-  'lam-medium': LAM_MEDIUM,
-  'lam-heavy': LAM_HEAVY,
-  'lam-assault': LAM_ASSAULT,
-};
-
-/**
  * Compose the catalog key for a given archetype × weight combination.
  *
  * @why Having a single function for this guarantees the selector and the
@@ -316,20 +291,6 @@ export function spriteId(
   weight: SpriteWeightBucket,
 ): string {
   return `${archetype}-${weight}`;
-}
-
-/**
- * Pull the raw inline SVG string for a given archetype × weight.
- *
- * @throws never — falls back to `humanoid-medium` if a key is missing, so
- *         the renderer never crashes on bad input.
- */
-export function getSpriteSvg(
-  archetype: ChassisArchetype,
-  weight: SpriteWeightBucket,
-): string {
-  const id = spriteId(archetype, weight);
-  return SPRITE_CATALOG[id] ?? SPRITE_CATALOG['humanoid-medium'];
 }
 
 /**

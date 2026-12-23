@@ -3,8 +3,6 @@
  * PR 8). Pins: public identity parity, hidden-gap adjacency,
  * projection-failure fail-closed, wire-format public pin, and import
  * hygiene for projection/delivery plus wiring-only ServerMatchHost.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import * as fs from 'node:fs';
@@ -25,6 +23,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { locateAll } from '../../../../../../../../scripts/lib/package-roots.cjs';
+import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '../../../../../../../engine/src/lib/gameplay/sealedChoices';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -36,19 +35,20 @@ import { MatchSeatMembershipSource } from '../../authorization/MatchSeatMembersh
 import { streamReplay } from '../../reconnection/replayStream';
 import {
   MATCH_WIRE_PROJECTOR_VERSION,
-  MATCH_WIRE_PUBLICATION_BOUNDARY,
-  MATCH_WIRE_SEALED_DECLARATION_TYPES,
   MATCH_WIRE_V2_DECISIONS,
-  ViewerPublicationBoundary,
-  createMatchWireSealedChoiceAudienceContext,
   listedMatchWireEventTypes,
-} from '../index';
+} from '../MatchWireAudienceCatalog';
+import { createMatchWireSealedChoiceAudienceContext } from '../MatchWireSealedChoices';
 import { ViewerAudienceProjector } from '../ViewerAudienceProjector';
 import {
   VIEWER_PROJECTION_MESSAGES,
   ViewerProjectionError,
   type JsonValue,
 } from '../ViewerProjectionTypes';
+import {
+  MATCH_WIRE_PUBLICATION_BOUNDARY,
+  ViewerPublicationBoundary,
+} from '../ViewerPublicationBoundary';
 
 const HIDDEN_MARKER = 'HIDDEN-PAYLOAD-MARKER';
 const SECRET_FRAGMENT = 'SECRET-FRAGMENT';

@@ -2,7 +2,6 @@
  * Switchback Pass landscape: a ridge along the north edge with a road that
  * zigzags down it, a west spur and an east knoll framing an open center lane,
  * three small pockets of woods and a creek across the south with a road ford.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   TerrainType,

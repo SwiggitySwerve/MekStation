@@ -30,8 +30,6 @@ import React, { useMemo } from 'react';
  * unavailable; the live CO1 broadcast wiring replaces the transport prop.
  * The seam is deliberate so the live wiring is a single replacement of
  * the transport prop, not a re-architecture.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
@@ -510,5 +508,3 @@ export function CampaignCoopRouteSurface(
   void exhaustive;
   return null;
 }
-
-export default CampaignCoopRouteSurface;

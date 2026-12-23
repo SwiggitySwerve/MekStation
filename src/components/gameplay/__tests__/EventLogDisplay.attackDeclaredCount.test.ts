@@ -1,7 +1,5 @@
 /**
  * The attack-declared row counts weapons through the shared plural owner.
- *
- * @spec openspec/specs/combat-resolution/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

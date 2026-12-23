@@ -1,4 +1,3 @@
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import React from 'react';
 
 import { HEX_COLORS } from '@/constants/hexMap';
@@ -22,6 +21,8 @@ import {
 
 interface MapMovementPointLegendProps extends MapMovementPointLegendState {
   readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
+  /** The map's paint key, folded into this panel instead of a second one. */
+  readonly paintKey?: React.ReactNode;
 }
 
 interface MovementLegendKindConfig extends ILegendTile {
@@ -168,7 +169,9 @@ function MapMovementKey({
   movementMode,
   movementModeLabel,
   mpByKind,
+  paintKey,
 }: {
+  readonly paintKey?: React.ReactNode;
   readonly jumpAvailable: boolean;
   readonly movementMode?: string;
   readonly movementModeLabel?: string;
@@ -230,6 +233,7 @@ function MapMovementKey({
       </span>
       <EvasionKeyItem />
       <RouteKeyItem />
+      {paintKey}
     </div>
   );
 }
@@ -243,6 +247,7 @@ export function MapMovementPointLegend({
   runMP,
   jumpMP,
   onMovementModeSelect,
+  paintKey,
 }: MapMovementPointLegendProps): React.ReactElement {
   const movementModeLabel = movementMode
     ? formatMovementModeLabel(movementMode)
@@ -260,6 +265,7 @@ export function MapMovementPointLegend({
         movementMode={movementMode}
         movementModeLabel={movementModeLabel}
         mpByKind={mpByKind}
+        paintKey={paintKey}
       />
     );
   }
@@ -312,6 +318,8 @@ export function MapMovementPointLegend({
         <EvasionKeyItem />
         <RouteKeyItem />
       </div>
+      {/* No width of its own: the panel stays as wide as its buttons. */}
+      {paintKey && <div className="w-0 min-w-full">{paintKey}</div>}
     </div>
   );
 }

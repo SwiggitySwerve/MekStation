@@ -1,5 +1,4 @@
 // Duplicate acknowledgement on unchanged history. One order, one loss.
-// @spec openspec/specs/multiplayer-server/spec.md
 // The loss is a lost write, a lost reply or a filtered receipt (fog hides the
 // stamped event from this viewer). Connectivity is stable after reconnection.
 // useReplayStamp: a visible replayed stamp settles the order.

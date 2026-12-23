@@ -3,9 +3,6 @@
  *
  * Covers `loadTemplate`, `applyBindings`, the off-screen mount/unmount
  * lifecycle, font-readiness gating, `applyPips`, and `getSVGString`.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Shared Template Record Sheet Renderer)
  */
 
 import {
@@ -76,7 +73,6 @@ describe('TemplateRecordSheetRenderer', () => {
       expect(renderer.root.tagName.toLowerCase()).toBe('svg');
     });
 
-    // @spec openspec/specs/record-sheet-export/spec.md
     it('clears only sample fields before binding and dates only the copyright span', async () => {
       mockTemplateResponse(`<svg xmlns="http://www.w3.org/2000/svg">
         <text id="driver"> Lorem Ipsum </text>
@@ -120,7 +116,6 @@ describe('TemplateRecordSheetRenderer', () => {
       ).rejects.toThrow();
     });
 
-    // @spec openspec/specs/record-sheet-export/spec.md
     it.each([
       ['an HTML page', '<!DOCTYPE html><html><body>Not found</body></html>'],
       ['malformed SVG', '<svg xmlns="http://www.w3.org/2000/svg"><text>'],
@@ -162,7 +157,6 @@ describe('TemplateRecordSheetRenderer', () => {
   });
 
   describe('applyBindings', () => {
-    // @spec openspec/specs/record-sheet-export/spec.md
     it('fits measured overflow to the original field width without stretching short text', async () => {
       mockTemplateResponse(`<svg xmlns="http://www.w3.org/2000/svg">
         <text id="type" style="font-size:7.2px;mml-field-width:70.25">Lorem Ipsum</text>

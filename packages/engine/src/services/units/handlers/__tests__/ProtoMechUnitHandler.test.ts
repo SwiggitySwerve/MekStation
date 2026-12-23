@@ -329,7 +329,6 @@ describe('ProtoMechUnitHandler', () => {
   });
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 describe('native ProtoMech source weight verdicts', () => {
   const handler = createProtoMechHandler();
   it.each(weightOracle.rows)('$path', (reference) => {

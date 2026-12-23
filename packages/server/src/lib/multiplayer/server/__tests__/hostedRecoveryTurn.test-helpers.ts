@@ -10,7 +10,6 @@
  * the first move to the Player side, so the Player's unit acts first in
  * movement and in shooting. Intent ids are derived from the turn, phase
  * and command, so a run split by a restart sends the same ids as one run.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 
 import type { IIntent } from '@/types/multiplayer/Protocol';

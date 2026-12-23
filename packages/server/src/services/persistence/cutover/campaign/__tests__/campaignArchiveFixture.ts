@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import assert from 'node:assert/strict';
 
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';

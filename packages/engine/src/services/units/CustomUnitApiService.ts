@@ -3,9 +3,6 @@
  *
  * Client-side service for interacting with the custom units REST API.
  * Provides CRUD operations, version management, and canonical unit protection.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 
 import {

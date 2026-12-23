@@ -7,9 +7,6 @@
  * the balance and mixed transaction-type ledger the mint captured. Blocking
  * `expect`s only — no capture-tolerant findings, no `@smoke` tag (spec:
  * Parity Binding).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D6, D9)
  */
 
 import { expect, test } from '@playwright/test';

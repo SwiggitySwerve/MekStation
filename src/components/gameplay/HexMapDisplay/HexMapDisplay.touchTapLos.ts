@@ -12,7 +12,6 @@
  * the LOS layer turns off and when the acting unit changes. It only
  * selects a hex for the existing projected LOS pipeline; it reads no hidden
  * state and adds no rules.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

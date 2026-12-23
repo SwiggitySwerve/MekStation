@@ -16,9 +16,6 @@
  * the shared `applyPips` path.
  *
  * No I/O, no DOM, no asset access — a deterministic pure function.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry and Battle Armor Record Sheet Adapters)
  */
 
 import type { IBattleArmorRecordSheetData } from '@/types/printing';

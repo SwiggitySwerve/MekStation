@@ -1,5 +1,4 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import { normalizeEquipmentId as normalizeMTFEquipment } from '@/services/conversion/MTFParser.mapping';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

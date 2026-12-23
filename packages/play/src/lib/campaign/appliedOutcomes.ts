@@ -10,8 +10,6 @@
  * `applyPostBattle` at the moment of application.
  *
  * Everything that needs "how old is this applied outcome" reads it here.
- *
- * @spec openspec/changes/fix-captured-at-time-domain/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';

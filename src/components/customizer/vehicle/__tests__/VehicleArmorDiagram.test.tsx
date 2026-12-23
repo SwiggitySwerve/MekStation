@@ -7,10 +7,6 @@
  *  - Rotor location appears when isVTOL
  *  - Body is omitted from support armor layouts, as in pinned MML
  *  - Auto-allocate button disabled when availablePoints === 0
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Scenario: VTOL adds Rotor location
- *       Scenario: Turret configured shows Turret location
  */
 
 import type { StoreApi } from 'zustand';

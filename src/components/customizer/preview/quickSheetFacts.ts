@@ -1,6 +1,5 @@
 /**
  * Label the same values read by the paper bindings. No editor stores or totals.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import type { ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
 import type { IRecordSheetData, IRecordSheetEquipment } from '@/types/printing';

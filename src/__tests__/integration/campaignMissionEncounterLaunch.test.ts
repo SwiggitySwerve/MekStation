@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';

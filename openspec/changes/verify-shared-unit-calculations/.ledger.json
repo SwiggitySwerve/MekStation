@@ -1,6 +1,0 @@
-{
-  "name": "verify-shared-unit-calculations",
-  "status": "implemented",
-  "reason": "All 9,815 designs match the pinned Battle Value and validity results. The follow-up change harden-unit-and-combat-rules covers the original measurement gaps and explains two unmeasured settings.",
-  "lastReviewed": "2026-12-14"
-}

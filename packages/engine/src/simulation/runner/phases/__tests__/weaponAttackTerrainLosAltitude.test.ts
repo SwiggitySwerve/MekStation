@@ -17,9 +17,8 @@
  * - `megamek/src/megamek/common/compute/Compute.java:1670-1674,7214-7216`
  *   (minimum range applies only when `Compute.isGroundToGround(attacker, target)`)
  *
- * OpenSpec:
- * - `openspec/specs/aerospace-deployment/spec.md` (Ground-to-Air Combat:
- *   low +1, medium +2, high +3; grounded altitude 0 behaves as ground unit;
+ * Local rule (`aerospace/groundToAir.ts`):
+ * - Ground-to-air fire (low +1, medium +2, high +3; grounded altitude 0 behaves as ground unit;
  *   indirect fire rejected against airborne targets)
  */
 

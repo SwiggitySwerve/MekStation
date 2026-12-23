@@ -54,7 +54,7 @@ export function mapPendingConflicts(
  * Fetch a single conflict from the pending list, or null if already
  * resolved / never existed.
  */
-export async function findPendingConflictById(
+async function findPendingConflictById(
   changeLog: ChangeLogRepository,
   conflictId: string,
 ): Promise<ISyncConflict | null> {

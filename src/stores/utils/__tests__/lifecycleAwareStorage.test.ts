@@ -15,8 +15,6 @@ import {
  * build's reader level is never written under those keys. The full payload goes
  * to `<key>.lifecycle` and the old key holds a tombstone older code reads as an
  * empty store.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import { lifecycleAwareStorage } from '../lifecycleAwareStorage';
 

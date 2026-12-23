@@ -3,11 +3,7 @@ import { TechBase } from '@/types/enums/TechBase';
  * Equipment Name Resolver for Unit Conversion
  *
  * Maps MegaMekLab equipment names and item_type values to internal equipment IDs.
- *
- * @spec unit-json.plan.md
  */
-
-import { MTF_CRITICAL_SLOT_SYSTEM_NAMES } from './MTFVocabulary';
 
 // ============================================================================
 // MEGAMEKLAB ITEM TYPE MAPPINGS
@@ -424,7 +420,7 @@ export const MEGAMEKLAB_TYPE_MAP: Record<string, string> = {
 };
 
 /** Lexical prefix shared by name normalization and its tech facts. */
-export const TECH_PREFIX_PATTERN = /^(IS|Clan|CL)/i;
+const TECH_PREFIX_PATTERN = /^(IS|Clan|CL)/i;
 
 /** Name normalization patterns for fuzzy matching. */
 export const NAME_NORMALIZATION_PATTERNS: Array<{
@@ -439,8 +435,6 @@ export const NAME_NORMALIZATION_PATTERNS: Array<{
   { pattern: /Autocannon/i, replacement: 'AC' },
   { pattern: /MachinGun/i, replacement: 'MG' },
 ];
-
-export const SYSTEM_COMPONENTS = MTF_CRITICAL_SLOT_SYSTEM_NAMES;
 
 /**
  * Strip numbered quantity prefixes from item types

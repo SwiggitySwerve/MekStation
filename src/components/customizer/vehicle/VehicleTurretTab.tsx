@@ -4,8 +4,6 @@
  * Management of vehicle turret configuration and turret-mounted weapons.
  * Allows configuring turret type, viewing turret weight rules,
  * and managing which weapons are mounted in the turret.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.4
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -489,5 +487,3 @@ function AvailableEquipmentRow({
     </div>
   );
 }
-
-export default VehicleTurretTab;

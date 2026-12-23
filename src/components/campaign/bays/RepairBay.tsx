@@ -10,7 +10,6 @@
  * campaign's `repairQueue` tickets via `reorderRepairTicketPriority`. The
  * displayed `expectedHours` and `partsReady` are read-only projections.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/RepairBay
  */
 
@@ -75,7 +74,7 @@ interface RepairTicketRowProps {
  * shows as queued rather than parts-needed, without changing what is saved.
  * The up/down controls are the only mutation (priority reorder, design D3).
  */
-export function RepairTicketRow({
+function RepairTicketRow({
   ticket,
   inStores,
   isFirst,
@@ -90,17 +89,24 @@ export function RepairTicketRow({
     ? status === 'in-progress'
       ? 'Parts in stores'
       : 'Parts in stores, fitted when work starts'
-    : ticket.partsReady
-      ? 'Parts Ready'
-      : 'Parts Needed';
+    : ticket.needsNoParts
+      ? 'No Parts Needed'
+      : ticket.partsReady
+        ? 'Parts Ready'
+        : 'Parts Needed';
 
   return (
     <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-accent/20 text-accent">
             {repairKindDisplayLabel(ticket.kind)}
           </Badge>
+          {ticket.componentName && (
+            <span className="text-text-theme-primary text-sm">
+              {ticket.componentName}
+            </span>
+          )}
           {ticket.location && (
             <span className="text-text-theme-secondary text-xs">
               {unitLocationDisplayLabel(ticket.location)}
@@ -108,7 +114,7 @@ export function RepairTicketRow({
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <span
             className="text-text-theme-secondary"
             data-testid={`repair-ticket-hours-${ticket.ticketId}`}
@@ -184,7 +190,7 @@ interface RepairUnitGroupProps {
  * One unit's repair-ticket group. Reorder swaps adjacent tickets and
  * hands the full new order up to the page, which persists it.
  */
-export function RepairUnitGroup({
+function RepairUnitGroup({
   unitId,
   unitName,
   tickets,
@@ -292,5 +298,3 @@ export function RepairBay({
     </div>
   );
 }
-
-export default RepairBay;

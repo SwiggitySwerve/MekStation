@@ -3,9 +3,6 @@
  *
  * Covers `selectAerospaceTemplate` (both keys) and `bindAerospace`
  * (`PipCounts` for the 4 arcs).
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters)
  */
 
 import type {

@@ -8,8 +8,6 @@
  *
  * Live share UI, replica durability, and the campaign-sync channel are
  * owned by tasks 2.2, 2.3, and 3.3. This module is the model only.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
@@ -52,13 +50,6 @@ export class CampaignGrantError extends Error {
   ) {
     super(message);
   }
-}
-
-/** True only for CampaignGrantError instances, not structural copies. */
-export function isCampaignGrantError(
-  candidate: unknown,
-): candidate is CampaignGrantError {
-  return candidate instanceof CampaignGrantError;
 }
 
 /**

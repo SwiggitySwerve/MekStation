@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import type { IGameEvent } from '@/types/gameplay';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
@@ -8,6 +10,7 @@ import type {
 } from './quickGameResults.derived';
 import type { ResultsTab } from './quickGameResults.helpers';
 
+import { BattleLosses } from '../gameplay/post-battle/BattleLosses';
 import { DamageMatrix } from './DamageMatrix';
 import { QuickGameReplayPanel } from './QuickGameReplayPanel';
 import {
@@ -169,6 +172,16 @@ function DamagePanel({
   readonly events: readonly IGameEvent[];
   readonly units: QuickGameResultsViewModel['damageUnits'];
 }): React.ReactElement {
+  const report = useMemo(
+    () => ({
+      log: events,
+      units: units.map((unit) => ({
+        unitId: unit.instanceId,
+        designation: unit.name,
+      })),
+    }),
+    [events, units],
+  );
   return (
     <div
       role="tabpanel"
@@ -178,6 +191,9 @@ function DamagePanel({
       className="p-4"
     >
       <DamageMatrix events={events} units={units} />
+      {activeTab === 'damage' && (
+        <BattleLosses className="mt-4" heading="h3" report={report} />
+      )}
     </div>
   );
 }

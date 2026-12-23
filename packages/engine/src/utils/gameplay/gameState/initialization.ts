@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import {
   Facing,
   GamePhase,
@@ -44,6 +43,7 @@ export function createInitialUnitState(
         damagePerRound: bin.damagePerRound,
         isExplosive: bin.isExplosive,
         ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
+        ...(bin.munition ? { munition: bin.munition } : {}),
       };
     }
   }

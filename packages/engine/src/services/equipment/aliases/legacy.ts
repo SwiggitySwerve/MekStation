@@ -62,10 +62,7 @@ export function parseLegacyMegaMekId(legacyId: string): string | null {
 /**
  * Convert MegaMek concatenated equipment name to slug format
  */
-export function convertMegaMekNameToSlug(
-  name: string,
-  techBase: 'is' | 'cl',
-): string {
+function convertMegaMekNameToSlug(name: string, techBase: 'is' | 'cl'): string {
   const prefix = techBase === 'cl' ? 'clan-' : '';
 
   // Common weapon patterns

@@ -876,7 +876,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         ).toContainText('6h');
         await expect(
           page.getByTestId(`repair-ticket-${seeded.repairTicketId}`),
-        ).toContainText('queued');
+        ).toContainText('Queued');
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}/salvage`);
         await waitForE2EHydration(page);

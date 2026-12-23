@@ -31,8 +31,6 @@
  *   player. Losing the row is bad; converting a clean refusal into an
  *   internal error would be worse, and would be a denial-of-service
  *   lever on any command whose id collided.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import { sha256 } from 'js-sha256';
@@ -122,7 +120,7 @@ export function commandRejectionDigest(
 }
 
 /** Writes rejections to the append-once `action_audit` table. */
-export class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
+class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
   public constructor(private readonly repository: IActionAuditRepository) {}
 
   /**

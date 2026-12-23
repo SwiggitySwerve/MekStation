@@ -4,8 +4,6 @@
  * Named presets mapping PilotSkillTemplate enum values to concrete
  * [min, max] ranges for gunnery and piloting skill generation.
  * Lower skill numbers are better (BattleTech convention).
- *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md
  */
 
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
@@ -66,7 +64,7 @@ export const ELITE_BAND: IPilotSkillTemplate = {
  * Mixed is intentionally omitted — callers must handle it by randomly
  * selecting one of the four named bands.
  */
-export const SKILL_BAND_MAP: Readonly<
+const SKILL_BAND_MAP: Readonly<
   Record<
     Exclude<PilotSkillTemplate, PilotSkillTemplate.Mixed>,
     IPilotSkillTemplate
@@ -82,7 +80,7 @@ export const SKILL_BAND_MAP: Readonly<
  * The ordered list of concrete bands used for Mixed sampling.
  * Order matches ascending skill quality (green → elite).
  */
-export const ALL_BANDS: readonly IPilotSkillTemplate[] = [
+const ALL_BANDS: readonly IPilotSkillTemplate[] = [
   GREEN_BAND,
   REGULAR_BAND,
   VETERAN_BAND,

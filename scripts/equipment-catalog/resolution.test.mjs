@@ -608,7 +608,7 @@ export const APPROVED_JAVA_REROUTES = [
     reason: `Follow-up 79; pinned 48fcb2f6 ${source}`,
     weapon: true,
   })),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['SRM 2 (I-OS) (Clan)', 'srm2-ios', 'issrm2ios-registry'],
     ['SRM 4 (I-OS) (Clan)', 'srm4-ios', 'issrm4ios-registry'],
@@ -838,7 +838,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['LRT 10 (I-OS) (Clan)', 'lrtorpedo10-ios', 'lrt-10-i-os-registry'],
     ['LRT 15 (I-OS) (Clan)', 'lrtorpedo15-ios', 'lrt-15-i-os-registry'],
@@ -948,7 +948,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['Narc (I-OS) (Clan)', 'narcbeacon-i-os', 'isnarcbeacon-i-os-registry'],
     ['Narc (OS) (Clan)', 'narcbeacon-os', 'isnarcbeacon-os-registry'],
@@ -1084,7 +1084,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['LRM 10 (I-OS) (Clan)', 'lrm10-ios', 'lrm-10-i-os-registry'],
     ['LRM 15 (I-OS) (Clan)', 'lrm15-ios', 'lrm-15-i-os-registry'],
@@ -3567,6 +3567,15 @@ export const APPROVED_JAVA_REROUTES = [
     reason:
       'C3 y2 explicit display technology; same base item, loader only; MtfFile.java:1052-1064,1210-1212 at 48fcb2f64',
   })),
+  {
+    api: 'compendium',
+    name: 'CLNarcBeacon',
+    oldTarget: 'narcbeacon',
+    newTarget: 'clan-narc',
+    literalName: true,
+    reason:
+      '#3733 reads a unit in battle through the catalog identity; MegaMek 48fcb2f64 megamek/src/megamek/common/weapons/other/clan/CLNarc.java:57 (CLNarcBeacon)',
+  },
 ];
 async function capture(root, inputs) {
   process.chdir(root);
@@ -3607,9 +3616,6 @@ async function capture(root, inputs) {
       'packages/engine/src/services/equipment/EquipmentLoaderService',
     ),
   );
-  const { EquipmentNameMapper } = require(
-    resolve(root, 'packages/engine/src/services/equipment/EquipmentNameMapper'),
-  );
   const { EquipmentNameResolver } = require(
     resolve(
       root,
@@ -3638,9 +3644,6 @@ async function capture(root, inputs) {
       'packages/engine/src/simulation/runner/UnitHydrationCatalogLookup',
     ),
   );
-  const { catalogWeaponStatsForEquipmentEntry } = require(
-    resolve(root, 'packages/engine/src/simulation/runner/UnitHydrationArtemis'),
-  );
   const printing = require(
     resolve(root, 'src/services/printing/recordsheet/equipmentUtils'),
   );
@@ -3665,8 +3668,7 @@ async function capture(root, inputs) {
   const registry = getEquipmentRegistry();
   assert.equal(await registry.initialize(), 'ready');
   await getEquipmentLookupService().initialize();
-  const loader = getEquipmentLoader(),
-    mapper = new EquipmentNameMapper();
+  const loader = getEquipmentLoader();
   // Probe the corpus names, every baseline name and (below) catalog names.
   const probes = resolve(here, 'resolution-inputs.json');
   const names = new Set([
@@ -3744,9 +3746,6 @@ async function capture(root, inputs) {
     ammunition: (name) => bv.getAmmunitionEntry(name)?.id,
     physicalAmmo: (name) => bv.getAmmunitionWeightEntry(name)?.id,
     registry: (name) => registry.lookup(name).equipment?.id,
-    mapper: (name) => mapper.mapName(name).equipmentId,
-    mapperIS: (name) => mapper.mapName(name, TechBase.INNER_SPHERE).equipmentId,
-    mapperClan: (name) => mapper.mapName(name, TechBase.CLAN).equipmentId,
     conversion: (name) => conversion.resolve(name, name).equipmentId,
     conversionIS: (name) =>
       conversion.resolve(name, name, TechBase.INNER_SPHERE).equipmentId,
@@ -3755,8 +3754,6 @@ async function capture(root, inputs) {
     compendium: (name) => getWeaponData(name)?.id,
     hydrationWeapon: (name) => weapons(name)?.id,
     hydrationAmmo: (name) => ammo(name)?.id,
-    hydrationEquipment: (name) =>
-      catalogWeaponStatsForEquipmentEntry({ id: name }, weapons)?.id,
     printingWeapon: (name) =>
       printing.lookupWeapon(loader.getAllWeapons(), name)?.id,
     printingWeaponExact: (name) =>
@@ -3822,15 +3819,9 @@ async function capture(root, inputs) {
       'normalizer',
       'equipment',
       'registry',
-      'mapper',
       'conversion',
       ...(kind === 'weapons'
-        ? [
-            'compendium',
-            'hydrationWeapon',
-            'hydrationEquipment',
-            'printingWeaponId',
-          ]
+        ? ['compendium', 'hydrationWeapon', 'printingWeaponId']
         : kind === 'ammunition'
           ? ['ammunition', 'hydrationAmmo', 'printingAmmo']
           : []),
@@ -4247,7 +4238,8 @@ if (process.argv.includes('--capture')) {
       ]);
     }
     // Freeze all pre-existing approvals, including flags and reasons; y2 appends
-    // its 146 additional literal transitions after this unchanged block.
+    // its 146 additional literal transitions after this unchanged block, and
+    // #3733 the Clan Narc launcher.
     assert.equal(APPROVED_JAVA_REROUTES.slice(37, 1081).length, 1044);
     assert.equal(
       createHash('sha256')
@@ -4255,7 +4247,7 @@ if (process.argv.includes('--capture')) {
         .digest('hex'),
       '4f50e3029406bf1ebdd6a6f59f802e310ecf127923a1c336e54a759c2bf89f2c',
     );
-    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 146);
+    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 147);
   });
 
   // Pinned MegaMek 48fcb2f64; native identity constructors and runtime probe
@@ -4531,13 +4523,15 @@ if (process.argv.includes('--capture')) {
       // Weapon-only APIs can retain a gun sharing an old ammo id. The canonical
       // equipment/ammo assertions below require the five exact new ammo/artillery targets.
       if (newTarget === oldTarget) return;
-      const route = APPROVED_JAVA_REROUTES.find(
+      const routes = APPROVED_JAVA_REROUTES.filter(
         (route) =>
           (!route.api || route.api === api) &&
           route.name.toLowerCase() ===
             (route.literalName ? name : bareName(name)).toLowerCase() &&
           route.oldTarget === oldTarget,
       );
+      // An approval for this API comes before one for every API.
+      const route = routes.find((entry) => entry.api) ?? routes[0];
       const row = { api, name, oldTarget, newTarget };
       // loaderOnly (follow-up 93 tech routes): the unit loader knows the tech base;
       // tech-less APIs must keep their target.
@@ -4553,6 +4547,10 @@ if (process.argv.includes('--capture')) {
       for (const [oldTarget, used] of Object.entries(row))
         for (const k of used) {
           const api = before.apis[k];
+          // #3733 removed this lookup; the simulator now asks `compendium`.
+          if (api === 'hydrationEquipment') continue;
+          // The name mapper had no caller in the app and was deleted.
+          if (['mapper', 'mapperIS', 'mapperClan'].includes(api)) continue;
           check(api, name, oldTarget, targetOf(after, api, name) ?? null);
         }
     for (const [name, row] of Object.entries(after.resolved))

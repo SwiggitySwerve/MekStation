@@ -1,8 +1,5 @@
 /**
  * Vehicle critical-hit resolution tests.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-critical-hit-table
  */
 
 import { EngineType } from '@/types/construction/EngineType';

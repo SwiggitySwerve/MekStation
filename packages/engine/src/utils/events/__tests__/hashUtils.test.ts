@@ -1,22 +1,44 @@
 /**
  * Tests for Hash Utilities
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { EventCategory, IBaseEvent, IEventChunk } from '@/types/events';
 
-import { createChunk } from '../chunkFactory';
 import { createEvent, resetSequence } from '../eventFactory';
 // Jest globals are available
 import {
   toCanonicalJson,
   sha256Sync,
+  hashChunk,
   hashEvent,
   hashEvents,
   hashState,
   verifyChainIntegrity,
   verifyChunk,
 } from '../hashUtils';
+
+function createChunk({
+  events,
+  previousHash,
+}: {
+  events: readonly IBaseEvent[];
+  previousHash: string | null;
+}): IEventChunk {
+  const chunk: Omit<IEventChunk, 'hash'> = {
+    chunkId: `chunk-${events[0].id}`,
+    sequenceRange: { from: events[0].sequence, to: events[0].sequence },
+    timeRange: { from: events[0].timestamp, to: events[0].timestamp },
+    events,
+    summary: {
+      eventCount: events.length,
+      eventTypes: {},
+      unitsInvolved: [],
+      pilotsInvolved: [],
+    },
+    previousHash,
+  };
+  return { ...chunk, hash: hashChunk(chunk) };
+}
 
 describe('toCanonicalJson', () => {
   it('should sort object keys alphabetically', () => {

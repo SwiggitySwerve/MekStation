@@ -5,11 +5,6 @@
  * in-memory SQLite database through the actual Next.js route handlers —
  * no mocked store. Covers every success and error path including the
  * stale-write `409`.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
- *   - Requirement: Server-Side Campaign Persistence Contract
- *   - Requirement: Stale-Write Conflict Detection
- *   - Requirement: Campaign List Summaries
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

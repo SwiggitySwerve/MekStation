@@ -22,8 +22,6 @@
  *
  * Every fixture selects its mode explicitly; none relies on the shipped
  * default. A pre-cutover log without journal rows is arranged separately.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S1, S5, S6)
  */
 
 import Database from 'better-sqlite3';

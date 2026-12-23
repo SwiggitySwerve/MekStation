@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

@@ -7,12 +7,10 @@
  * that path (authorizeCampaignParticipation.ts), and a seat's socket only
  * carries its own player's sends, so a matching frame refers to this
  * page's last pick. Any other reason is not attributed.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-export enum ParticipationRefusalReason {
+enum ParticipationRefusalReason {
   ConflictingChoice = 'conflicting-choice',
   ForeignForce = 'foreign-force',
   StaleRevision = 'stale-revision',

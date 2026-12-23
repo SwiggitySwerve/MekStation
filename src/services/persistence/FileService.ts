@@ -2,8 +2,6 @@
  * File Service
  *
  * Export JSON and prepare JSON or native source files for unit import.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import { FileError } from '@/services/common/errors';
@@ -279,13 +277,4 @@ const fileServiceFactory: SingletonFactory<FileService> = createSingleton(
 
 export function getFileService(): FileService {
   return fileServiceFactory.get();
-}
-
-export function resetFileService(): void {
-  fileServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetFileService(): void {
-  fileServiceFactory.reset();
 }

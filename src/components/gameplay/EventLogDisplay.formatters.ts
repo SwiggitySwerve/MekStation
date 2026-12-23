@@ -386,7 +386,6 @@ function formatPilotHit(
   };
 }
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 function formatMoraleShift(event: IGameEvent): IEventFormatParts {
   const { side, from, to, cause } = event.payload as IMoraleShiftedPayload;
   // Older or partially disclosed entries may only have the event name.
@@ -497,6 +496,13 @@ function orderLock(text: string): EventFormatter {
   });
 }
 
+const formatAttackLocked: EventFormatter = (event, context) =>
+  orderLock(
+    'clearTurretJam' in event.payload && event.payload.clearTurretJam
+      ? 'Turret jam cleared'
+      : 'Shooting locked',
+  )(event, context);
+
 const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.TurnStarted]: formatTurnStarted,
   [GameEventType.PhaseChanged]: formatPhaseChanged,
@@ -504,7 +510,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.InitiativeOrderSet]: formatInitiativeOrder,
   [GameEventType.MovementDeclared]: formatMovementDeclared,
   [GameEventType.MovementLocked]: orderLock('Movement locked'),
-  [GameEventType.AttackLocked]: orderLock('Shooting locked'),
+  [GameEventType.AttackLocked]: formatAttackLocked,
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
   [GameEventType.RuntimeMovementStateChanged]:

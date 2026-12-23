@@ -2,8 +2,6 @@
  * Engine section note: the conventional-fighter engine restriction
  * (thrustCalculations.ts LEGAL_ENGINES_BY_SUBTYPE) is shown only to the
  * sub-type it applies to.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 
 import { cleanup, render, screen } from '@testing-library/react';

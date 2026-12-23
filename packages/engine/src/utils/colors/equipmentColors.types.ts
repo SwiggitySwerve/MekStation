@@ -2,15 +2,11 @@
  * Equipment Color Types & Category Color Map
  *
  * Leaf module containing the shared type definition and the
- * single-source-of-truth color map. Both `equipmentColors.ammo.ts`
- * and `equipmentColors.legacy.ts` import from here to avoid creating
- * a circular dependency through `equipmentColors.ts` (the orchestrator
- * that re-exports both halves).
+ * single-source-of-truth color map. `equipmentColors.ammo.ts` imports
+ * from here to avoid a circular dependency through `equipmentColors.ts`.
  *
- * Do not import from `./equipmentColors`, `./equipmentColors.ammo`,
- * or `./equipmentColors.legacy` from this file — it must remain a leaf.
- *
- * @spec openspec/specs/color-system/spec.md
+ * Do not import from `./equipmentColors` or `./equipmentColors.ammo`
+ * from this file — it must remain a leaf.
  */
 
 import { EquipmentCategory } from '@/types/equipment';

@@ -44,7 +44,6 @@ test('customizer header symbols stay legible and preserve their actions @customi
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   const unitUrl = page.url();
   const header = page.getByTestId('customizer-command-header');
-  // @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
   const menu = header.getByRole('button', {
     name: 'MekStation menu',
     exact: true,
@@ -194,8 +193,6 @@ test('customizer header symbols stay legible and preserve their actions @customi
         animations: 'disabled',
       });
 
-      // @spec openspec/specs/unit-info-banner/spec.md
-      // @spec openspec/specs/color-system/spec.md
       const status = page.getByRole('region', { name: 'Unit status' });
       const cells = status.getByTestId(/^unit-info-stat-(weight|slots|heat)$/);
       await expect(cells).toHaveCount(3);

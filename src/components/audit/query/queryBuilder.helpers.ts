@@ -17,7 +17,7 @@ export const CATEGORY_OPTIONS = [
   { value: EventCategory.Meta, label: 'Meta Events' },
 ];
 
-export const EVENT_TYPES_BY_CATEGORY: Record<EventCategory, string[]> = {
+const EVENT_TYPES_BY_CATEGORY: Record<EventCategory, string[]> = {
   [EventCategory.Game]: [
     'game.started',
     'game.ended',

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
 import type { IForce } from '@/types/force';

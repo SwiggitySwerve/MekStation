@@ -289,6 +289,29 @@ function resolveSelectedCriticalHits(
   }
 }
 
+/**
+ * A command console or QuadVee cockpit has a slot for each of its two crew in
+ * the head, and a hit kills only that seat's occupant (MegaMek 48fcb2f64
+ * TWGameManager.java:20991-21027, Mek.java:5888-5907). A torso-mounted
+ * cockpit's two slots are one seat.
+ */
+function hasOtherCockpitSeat(
+  manifest: CriticalSlotManifest,
+  location: CombatLocation,
+  hit: ICriticalSlotEntry,
+): boolean {
+  return (
+    location === 'head' &&
+    hit.componentType === 'cockpit' &&
+    (manifest.head ?? []).some(
+      (slot) =>
+        slot.componentType === 'cockpit' &&
+        slot.slotIndex !== hit.slotIndex &&
+        !slot.destroyed,
+    )
+  );
+}
+
 function resolveSelectedCriticalSlot(
   input: ICriticalHitsResolutionInput,
   state: ICriticalResolutionState,
@@ -304,7 +327,14 @@ function resolveSelectedCriticalSlot(
     input.unitId,
     input.location,
     state.currentDamage,
-    input.edgeOptions,
+    {
+      ...input.edgeOptions,
+      secondSeatAlive: hasOtherCockpitSeat(
+        state.currentManifest,
+        input.location,
+        slot,
+      ),
+    },
   );
   state.currentManifest = markResolvedSlotDestroyed(
     state.currentManifest,

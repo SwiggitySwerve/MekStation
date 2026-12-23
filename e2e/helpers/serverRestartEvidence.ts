@@ -52,7 +52,6 @@ export async function expectServerRestarted(
 /**
  * A slow restart can outlast the lobby's automatic retries. Use the
  * saved-seat action when offered. A stale map alone cannot prove recovery.
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 export async function resumeSeatAfterRestart(page: Page): Promise<void> {
   const active = page.locator(

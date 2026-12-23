@@ -3,8 +3,6 @@
  *
  * Awards for combat achievements including kills, critical hits,
  * and damage dealt.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

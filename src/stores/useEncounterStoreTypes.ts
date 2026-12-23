@@ -16,9 +16,6 @@ import type { IGameSession } from '@/types/gameplay';
  * Raw stored force-id strings keyed by encounter id, returned alongside the
  * hydrated encounter array so the list page can detect broken-pill state
  * without an extra round-trip.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State)
  */
 export type RawForceIdsByEncounterId = Record<
   string,
@@ -125,9 +122,6 @@ export interface EncounterStoreActions {
    * `DELETE /api/encounters/[id]/player-force` endpoint — used by the
    * detail-page repair banner when the operator confirms the broken
    * reference should be cleared.
-   *
-   * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
-   *       (Requirement: Encounter Detail Page Repair Banner)
    */
   clearPlayerForce: (encounterId: string) => Promise<boolean>;
   /** Set opponent force */
@@ -141,9 +135,6 @@ export interface EncounterStoreActions {
    *
    * Returns the array of newly-created ids on success, `null` on failure
    * (with `error` populated on the store).
-   *
-   * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
-   *       (Requirement: Empty-State Seed Samples)
    */
   seedSampleEncounters: () => Promise<readonly string[] | null>;
   /** Apply a template */

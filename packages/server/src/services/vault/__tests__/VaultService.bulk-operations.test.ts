@@ -2,8 +2,6 @@
  * Vault Service Tests
  *
  * Tests for vault folder management and sharing functionality.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { VaultService } from '@/services/vault/VaultService';

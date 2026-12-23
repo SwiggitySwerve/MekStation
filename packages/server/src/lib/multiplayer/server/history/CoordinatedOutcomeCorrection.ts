@@ -18,8 +18,6 @@
  * Not a combat-wire IntentPayload kind and not a GameEventType: those
  * unions are engine/lobby vocabulary, and an admitted combat intent
  * always dispatches into the engine. This command must not.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-combat-loop/spec.md
  */
 
 import type Database from 'better-sqlite3';

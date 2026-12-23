@@ -1,7 +1,6 @@
 /**
  * Source-only registry for campaign operations. Legacy records have no
  * workspace. Neither a submitted campaign body nor a browser flag can enroll one.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

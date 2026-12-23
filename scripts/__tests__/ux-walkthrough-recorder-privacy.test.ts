@@ -3,7 +3,6 @@ import type { Page, TestInfo } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import * as ts from 'typescript';
 
 import type { WalkthroughFindingRecord } from '../../e2e/helpers/uxWalkthrough';
 
@@ -13,25 +12,6 @@ import {
 } from '../../e2e/helpers/uxWalkthrough';
 
 describe('UX walkthrough recorder privacy ingress', () => {
-  it('exposes no guard-bypass options at the production capture boundary', () => {
-    const source = ts.createSourceFile(
-      'uxWalkthrough.ts',
-      fs.readFileSync(path.resolve('e2e/helpers/uxWalkthrough.ts'), 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-    );
-    const declaration = source.statements.find(
-      (statement): statement is ts.FunctionDeclaration =>
-        ts.isFunctionDeclaration(statement) &&
-        statement.name?.text === 'captureCamp01AttestedPng',
-    );
-    expect(declaration && ts.isFunctionDeclaration(declaration)).toBe(true);
-    expect(declaration?.parameters).toHaveLength(2);
-    expect(declaration?.parameters[1]?.type?.kind).toBe(
-      ts.SyntaxKind.StringKeyword,
-    );
-  });
-
   it('keeps route shape while replacing dynamic path and query values', () => {
     const rawRoute =
       'https://localhost:3600/gameplay/campaigns/campaign-private-42/starmap?' +
@@ -88,7 +68,7 @@ describe('UX walkthrough recorder privacy ingress', () => {
       `https://localhost:3600/gameplay/campaigns/${rawId}/gm-ledger?` +
       'description=PROOF03_PRIVATE_MARKER';
     const screenshotCalls: Array<{ style?: string }> = [];
-    const screenshotBytes = Buffer.from('NON_CAMP_SCREENSHOT_BYTES');
+    const screenshotBytes = Buffer.from('SCREENSHOT_BYTES');
     const listeners = new Map<string, (value: unknown) => void>();
     const page = {
       url: () => rawUrl,
@@ -193,9 +173,6 @@ describe('UX walkthrough recorder privacy ingress', () => {
       expect(
         fs.readFileSync(path.join(runDir, record.steps[0].screenshot)),
       ).toEqual(screenshotBytes);
-      expect(
-        fs.existsSync(path.join(runDir, '.capture-attestations.json')),
-      ).toBe(false);
       const reject = (finding: WalkthroughFindingRecord) =>
         expect(() => recorder.finding(finding)).toThrow();
       reject({

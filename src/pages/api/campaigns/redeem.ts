@@ -11,8 +11,6 @@
  * is a 400 (the caller sent something invalid), while trying to redeem
  * over a campaign this host already SOURCES is a 409 (a real conflict
  * with local authority that the caller could resolve).
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

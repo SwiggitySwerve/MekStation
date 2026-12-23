@@ -12,10 +12,3 @@ export interface IGamePlugin {
   readonly saveStreamType: string;
   readonly libraryStreamType: string;
 }
-
-export function pluginAllowsContentType(
-  plugin: IGamePlugin,
-  contentType: string,
-): boolean {
-  return plugin.libraryContentTypes.includes(contentType);
-}

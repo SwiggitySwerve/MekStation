@@ -8,8 +8,6 @@
  * client `d` strings disagreed. Hex paths must serialize the same text
  * regardless of last-bit trig differences, without moving any vertex by
  * more than the serialization precision.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render } from '@testing-library/react';

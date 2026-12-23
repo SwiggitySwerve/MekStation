@@ -11,9 +11,6 @@
  *     in the 'aerospace-armor' group.
  *   - Auto-Allocate prompts an app dialog if the user has already
  *     manually allocated armor (any arc > 0).
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Aerospace Diagram Geometry
  */
 
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
@@ -350,5 +347,3 @@ export function AerospaceArmorDiagram({
     </div>
   );
 }
-
-export default AerospaceArmorDiagram;

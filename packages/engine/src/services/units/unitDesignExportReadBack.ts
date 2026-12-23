@@ -11,8 +11,6 @@
  *   bookkeeping, so a fact the writer leaves out the same way every time
  *   still shows, even when the file rewrites identically.
  * - Writing the imported design again must give the same text.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 
 import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';

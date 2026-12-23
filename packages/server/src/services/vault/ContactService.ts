@@ -3,8 +3,6 @@
  *
  * Handles contact management including adding, updating, and removing contacts.
  * Provides validation and lookup by friend code.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {
@@ -25,17 +23,6 @@ import { getIdentityRepository } from './IdentityRepository';
 // =============================================================================
 // Types
 // =============================================================================
-
-/**
- * Contact lookup result (for finding public info from friend code)
- */
-export interface IContactLookupResult {
-  success: boolean;
-  displayName?: string;
-  publicKey?: string;
-  avatar?: string | null;
-  error?: string;
-}
 
 // =============================================================================
 // Service
@@ -295,11 +282,4 @@ const contactServiceFactory = createSingleton(() => new ContactService());
 
 export function getContactService(): ContactService {
   return contactServiceFactory.get();
-}
-
-/**
- * Reset the singleton (for testing)
- */
-export function resetContactService(): void {
-  contactServiceFactory.reset();
 }

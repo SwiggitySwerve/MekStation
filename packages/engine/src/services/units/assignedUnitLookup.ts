@@ -12,9 +12,6 @@
  *
  * Server-free: never imports SQLite, `fs`, `NodeCanonicalUnitService`, or
  * server repositories.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type {
@@ -161,7 +158,7 @@ function normalizeLoadedUnit(
   bareId: string,
 ): IFullUnit {
   const hasId = typeof design.id === 'string' && design.id.trim().length > 0;
-  return (hasId ? design : { ...design, id: bareId }) as unknown as IFullUnit;
+  return (hasId ? design : { ...design, id: bareId }) as IFullUnit;
 }
 
 async function loadCanonicalUnitForFamily(

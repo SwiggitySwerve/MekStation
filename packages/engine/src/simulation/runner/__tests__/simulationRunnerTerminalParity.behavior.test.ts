@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import {
   GameEventType,
   GameSide,
@@ -8,8 +7,6 @@ import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
-import { COMBAT_INTEGRATION_SCENARIO_SUPPORT } from '../CombatIntegrationSupport';
-import { RUNNER_INTERACTIVE_PARITY_SUPPORT } from '../CombatParitySupport';
 import { SimulationRunner } from '../SimulationRunner';
 import { MAX_TURNS } from '../SimulationRunnerConstants';
 import { createInitialState } from '../SimulationRunnerState';
@@ -61,22 +58,6 @@ describe('SimulationRunner terminal event parity boundaries', () => {
       winner: GameSide.Player,
       reason: 'destruction',
       turns: result.turns,
-    });
-    expect(
-      RUNNER_INTERACTIVE_PARITY_SUPPORT['terminal-game-ended-event'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining(
-        'SimulationRunner.run appends GameEnded',
-      ),
-    });
-    expect(
-      COMBAT_INTEGRATION_SCENARIO_SUPPORT['runner-terminal-game-ended-event'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining(
-        'SimulationRunner.run appends terminal GameEnded',
-      ),
     });
   });
 

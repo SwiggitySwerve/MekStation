@@ -3,8 +3,6 @@
  *
  * Static option arrays consumed by the Structure Tab section components.
  * Extracted from AerospaceStructureTab.tsx during section decomposition.
- *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
 import {
@@ -34,10 +32,10 @@ function tonnages({
   );
 }
 
-export const TONNAGE_OPTIONS = tonnages(AEROSPACE_TONNAGE);
+const TONNAGE_OPTIONS = tonnages(AEROSPACE_TONNAGE);
 const CONVENTIONAL_TONNAGE_OPTIONS = tonnages(CONVENTIONAL_FIGHTER_TONNAGE);
 // Retain the editor's existing ten-ton choices for ordinary small craft.
-export const SMALL_CRAFT_TONNAGE_OPTIONS = tonnages({
+const SMALL_CRAFT_TONNAGE_OPTIONS = tonnages({
   ...SMALL_CRAFT_TONNAGE,
   step: 10,
 });

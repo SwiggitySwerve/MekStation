@@ -208,9 +208,6 @@ describe('composeRoomCodeGuestState', () => {
  * `handleRoomCodeGuestJoin.hydrateFirstJoin` runs:
  * `buildScopedCampaignSnapshot` over a real SQLite journal, then
  * `buildRoomCodeGuestHydration` over the page it returns.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/tasks.md (6.3)
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12)
  */
 describe('room-code guest hydration source-only private envelope', () => {
   let harness: Awaited<ReturnType<typeof openCampaignDeliveryHarness>>;

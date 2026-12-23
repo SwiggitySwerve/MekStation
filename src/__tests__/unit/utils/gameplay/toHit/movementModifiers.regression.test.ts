@@ -9,8 +9,6 @@
  *
  * Canonical brackets (per TechManual p.115):
  * 0-2 → +0, 3-4 → +1, 5-6 → +2, 7-9 → +3, 10-17 → +4, 18-24 → +5, 25+ → +6.
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/to-hit-resolution/spec.md
  */
 
 import { MovementType } from '@/types/gameplay';

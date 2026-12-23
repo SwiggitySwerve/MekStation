@@ -5,9 +5,6 @@
  * Tab set is data-driven from PROTOMECH_TABS registry.
  *
  * ProtoMechs are Clan-tech mini-mechs operating in points of five.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React from 'react';
@@ -129,5 +126,3 @@ export function ProtoMechCustomizer({
     </ProtoMechStoreContext.Provider>
   );
 }
-
-export default ProtoMechCustomizer;

@@ -3,8 +3,6 @@
  *
  * Covers all 11 spec scenarios from the infantry-unit-system delta spec plus
  * the 6 VAL-INF-* rule ID registration requirement.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import {
@@ -33,11 +31,6 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
-import {
-  canArmorKitDeployInVacuumOrUnderwater,
-  calculateArmorKitMassTons,
-  getInfantryArmorKitProfile,
-} from '@/utils/construction/infantry/armorKits';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,
@@ -238,31 +231,6 @@ describe('Environmental Sealing armor kit', () => {
       );
       expect(errors).toHaveLength(0);
     }
-  });
-
-  it('Environmental Sealing enables vacuum and underwater deployment', () => {
-    expect(
-      canArmorKitDeployInVacuumOrUnderwater(
-        InfantryArmorKitType.ENVIRONMENTAL_SEALING,
-      ),
-    ).toBe(true);
-  });
-});
-
-describe('Armor kit construction profiles', () => {
-  it('Flak has a per-trooper ballistic resistance modifier', () => {
-    const profile = getInfantryArmorKitProfile(InfantryArmorKitType.FLAK);
-    expect(profile.ballisticDamageDivisorModifier).toBe(1);
-  });
-
-  it('Camo applies a woods to-hit modifier', () => {
-    const profile = getInfantryArmorKitProfile(InfantryArmorKitType.CAMO);
-    expect(profile.woodsToHitModifier).toBe(-1);
-  });
-
-  it('armor kit mass is counted per trooper for transport weight', () => {
-    const mass = calculateArmorKitMassTons(InfantryArmorKitType.FLAK, 28);
-    expect(mass).toBeCloseTo(28 * 0.012, 5);
   });
 });
 

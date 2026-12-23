@@ -6,7 +6,6 @@ import {
 } from '@/components/common/SkeletonLoader';
 import { Button, PageLayout } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { PilotStatus } from '@/types/pilot';
 
 interface ForceLoadingStateProps {
   forceLoading: boolean;
@@ -188,8 +187,4 @@ export function ForcePilotsLinkBar({
       </div>
     </div>
   );
-}
-
-export function getActivePilotCount(statuses: PilotStatus[]): number {
-  return statuses.filter((status) => status === PilotStatus.Active).length;
 }

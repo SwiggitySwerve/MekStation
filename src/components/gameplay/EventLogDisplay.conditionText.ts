@@ -7,9 +7,6 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
  *
  * Redacted and imported events can lack any field, so a sentence is used
  * only when it is complete. Otherwise the row says what kind of event it was.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 import {
   GameEventType,
@@ -21,6 +18,7 @@ import {
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
   type IFacingChangedPayload,
+  type IStealthArmorSwitchedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -150,6 +148,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.MovementEnhancementActivated]: condition(
     'Movement boost activated',
+  ),
+  [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
+    'Stealth armor order',
+    (p) =>
+      p.on
+        ? 'Stealth armor on from next turn'
+        : 'Stealth armor off from next turn',
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
@@ -393,7 +398,7 @@ export function formatCondition(
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
-  const payload = (event.payload ?? {}) as unknown as Record<string, unknown>;
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {

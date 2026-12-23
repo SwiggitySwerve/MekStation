@@ -3,7 +3,6 @@
  * then opens with its outcome and apply action at the top of the scrolling
  * page and the heading focused, once; later scrubbing, data refreshes and
  * applying leave the reader's scroll position and focus alone.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';

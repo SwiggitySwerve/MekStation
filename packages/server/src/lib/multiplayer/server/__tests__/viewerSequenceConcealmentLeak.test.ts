@@ -15,9 +15,6 @@
  * arithmetic that used to name concealed authority slots comes up
  * empty-handed. The durable log still has the authority sequence; the
  * projector removes it per viewer, not at the source.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (1.3, 5.3, 11.1)
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

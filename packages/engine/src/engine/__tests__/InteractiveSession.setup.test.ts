@@ -65,6 +65,12 @@ function weaponAt(location: VehicleLocation, destroyed = false): IWeapon {
   };
 }
 
+/** That gun as a unit records it. */
+const gun = (location: VehicleLocation) => ({
+  id: `weapon-${location}`,
+  name: 'Medium Laser',
+});
+
 function adaptedVehicle(weapons: readonly IWeapon[]): IAdaptedUnit {
   return {
     id: 'target',
@@ -118,6 +124,9 @@ describe('gameUnitsWithAdaptedCombatSeeds', () => {
       jammableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
       destroyableWeaponLocations: [VehicleLocation.FRONT],
       destroyableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
+      weaponsByLocation: {
+        [VehicleLocation.FRONT]: [gun(VehicleLocation.FRONT)],
+      },
     });
   });
 
@@ -135,6 +144,9 @@ describe('gameUnitsWithAdaptedCombatSeeds', () => {
       jammableWeaponLocationCounts: {},
       destroyableWeaponLocations: [],
       destroyableWeaponLocationCounts: {},
+      weaponsByLocation: {
+        [VehicleLocation.REAR]: [gun(VehicleLocation.REAR)],
+      },
     });
   });
 
@@ -215,6 +227,9 @@ describe('gameUnitsWithAdaptedCombatSeeds', () => {
       jammableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
       destroyableWeaponLocations: [VehicleLocation.FRONT],
       destroyableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
+      weaponsByLocation: {
+        [VehicleLocation.FRONT]: [gun(VehicleLocation.FRONT)],
+      },
       cargoLoaded: false,
       stabilizerHitLocations: [VehicleLocation.FRONT],
     });

@@ -1,8 +1,5 @@
 /**
  * Stock catalog comparison: up to four catalog units side by side.
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import { useEffect, useState, useCallback } from 'react';
 
@@ -23,8 +20,6 @@ const MAX_COMPARE = 4;
 function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
-
-export const MAX_STOCK_COMPARE = MAX_COMPARE;
 
 export function StockCompareView(): React.ReactElement {
   const [catalog, setCatalog] = useState<

@@ -4,7 +4,6 @@
  * Calculates armor mass, enforces per-class caps, and validates
  * armor type restrictions.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Armor Points per Trooper
  */
 

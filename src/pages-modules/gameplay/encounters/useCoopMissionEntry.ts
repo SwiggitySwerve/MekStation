@@ -6,8 +6,6 @@
  * campaign session; nothing new is minted, persisted or put in a URL. The
  * server's metadata for the public match id is the only source of seat
  * and side (`resolveCoopMissionEntry`).
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { useCallback, useEffect, useState } from 'react';
 

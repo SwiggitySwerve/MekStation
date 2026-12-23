@@ -244,9 +244,6 @@ describe('fog-of-war unit visibility helpers', () => {
 /**
  * Co-op: two seats assigned to one side observe through every unit on it.
  * Observation only; command authority and actor-only delivery are separate.
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 describe('shared-side observation from side assignments', () => {
   const sharedSideUnits = () => [

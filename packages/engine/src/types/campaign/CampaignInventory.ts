@@ -7,11 +7,11 @@
  * medical — plus a roll-up summary.
  *
  * ─────────────────────────────────────────────────────────────────────
- * SCHEMA FROZEN — `add-campaign-combat-loop` design.md D4.
+ * SCHEMA FROZEN.
  *
  * Every type in this module is FROZEN. CP2a (`add-campaign-bay-ui`)
  * RENDERS this structure and MUST NOT alter the schema. A genuine
- * schema gap is its own OpenSpec change, never a silent edit here.
+ * schema gap is its own change, never a silent edit here.
  *
  * `IRepairBayItem` is a projection of `IRepairTicket`.
  * `ISalvageBayItem` is a projection of `ISalvageCandidate`.
@@ -19,15 +19,14 @@
  * injury state (`ICampaignRosterEntry`).
  * ─────────────────────────────────────────────────────────────────────
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module types/campaign/CampaignInventory
  */
 
 /**
  * One repair-bay line item.
  *
- * SCHEMA FROZEN (design.md D4) — see module header. CP2a renders this;
- * any schema-change request is a new OpenSpec change.
+ * SCHEMA FROZEN — see module header. CP2a renders this;
+ * any schema-change request is a separate change.
  *
  * Projection of `IRepairTicket`:
  *   - `ticketId`     ← `IRepairTicket.ticketId`
@@ -47,6 +46,10 @@ export interface IRepairBayItem {
   readonly kind: 'armor' | 'structure' | 'component' | 'ammo' | 'heat-recovery';
   /** Mech location, or null for location-less tickets (e.g. ammo bins). */
   readonly location: string | null;
+  /** The damaged part, on component work. */
+  readonly componentName?: string;
+  /** Set when the work takes no spare part, such as motive system damage. */
+  readonly needsNoParts?: true;
   /** Estimated tech-hours to complete the work. */
   readonly expectedHours: number;
   /** True when every required part has been matched from inventory/salvage. */
@@ -58,7 +61,7 @@ export interface IRepairBayItem {
 /**
  * One salvage-bay line item.
  *
- * SCHEMA FROZEN (design.md D4) — see module header.
+ * SCHEMA FROZEN — see module header.
  *
  * Projection of `ISalvageCandidate`:
  *   - `partId`        ← `ISalvageCandidate.partId` ?? `ISalvageCandidate.unitId`
@@ -86,7 +89,7 @@ export interface ISalvageBayItem {
 /**
  * One medical-bay line item.
  *
- * SCHEMA FROZEN (design.md D4) — see module header.
+ * SCHEMA FROZEN — see module header.
  *
  * Projection of the campaign-roster pilot injury state
  * (`ICampaignRosterEntry`):
@@ -112,7 +115,7 @@ export interface IMedicalBayItem {
 /**
  * Roll-up summary across the three bays.
  *
- * SCHEMA FROZEN (design.md D4) — see module header.
+ * SCHEMA FROZEN — see module header.
  */
 export interface IInventorySummary {
   /** Count of repair tickets in the repair bay. */
@@ -128,7 +131,7 @@ export interface IInventorySummary {
 /**
  * Frozen post-battle inventory aggregate, attached to a campaign.
  *
- * SCHEMA FROZEN (design.md D4) — see module header. This is the
+ * SCHEMA FROZEN — see module header. This is the
  * contract `add-campaign-bay-ui` (CP2a) depends on. CP2a renders
  * this structure and MUST NOT alter the schema.
  *

@@ -13,8 +13,6 @@
  * only when the player inspects it from the turn order; the store is read,
  * never written.
  *
- * @spec openspec/specs/e2e-testing/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @combat
  */
 

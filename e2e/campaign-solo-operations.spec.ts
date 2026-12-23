@@ -1,10 +1,3 @@
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import { test, expect, type Page } from '@playwright/test';
 
 import { convertedCompany } from './helpers/convertedSoloCompany';
@@ -304,7 +297,7 @@ async function journey(page: Page, desk: IDesk) {
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption(unitId);
     await assignment
-      .getByRole('combobox', { name: 'Reserve Pilot' })
+      .getByRole('combobox', { name: 'Available Pilot' })
       .selectOption(desk.pilots[2].pilotId);
     updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
     expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);

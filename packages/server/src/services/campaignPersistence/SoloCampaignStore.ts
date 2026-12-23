@@ -1,7 +1,6 @@
 /**
  * Private, development-only solo bindings and receipts. No schema or data
  * is installed by normal startup or the ordinary campaign writer.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -15,11 +14,6 @@ import {
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { ensureRuleReceipts } from './CampaignRuleReceipts';
-
-export {
-  readRuleReceipt as readSoloRuleReceipt,
-  saveRuleReceipt as saveSoloRuleReceipt,
-} from './CampaignRuleReceipts';
 
 export type SoloMode = 'snapshot' | 'journal';
 interface IBinding {

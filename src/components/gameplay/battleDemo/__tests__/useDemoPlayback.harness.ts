@@ -1,5 +1,4 @@
 /** Shared, deterministic frame driver and steps for battle-demo playback tests.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { act } from '@testing-library/react';
 

@@ -1,9 +1,8 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleVictory';
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
-export const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
+const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
 
 export interface ICoopMissionMatchConfig {
   readonly mapRadius: number;

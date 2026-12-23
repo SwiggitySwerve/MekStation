@@ -15,8 +15,6 @@
  *   - `getEvents(matchId, fromSeq?)` returns events with sequence
  *     >= fromSeq, in ascending order.
  *   - `closeMatch` is idempotent (closing twice is a no-op).
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
@@ -783,10 +781,3 @@ export interface IMatchStore
 // =============================================================================
 // Factory type (so production stores can swap in transparently)
 // =============================================================================
-
-/**
- * Factory shape for swapping store implementations. Wave 1 wires
- * `InMemoryMatchStore` via `createInMemoryMatchStore`; production picks
- * its own factory and the call sites only depend on `IMatchStore`.
- */
-export type MatchStoreFactory = () => IMatchStore;

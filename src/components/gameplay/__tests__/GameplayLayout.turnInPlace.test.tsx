@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-movement-intent/spec.md */
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { Facing, GamePhase } from '@/types/gameplay';

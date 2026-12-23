@@ -4,9 +4,6 @@
  * a seated 1v1 match store, a sequenced `ServerMatchHost` with one recorded
  * socket per seat, intent submission, and the wire views (live frames,
  * replay chunks, fresh replays, cold rejoins) both suites compare.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';

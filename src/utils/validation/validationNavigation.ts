@@ -4,8 +4,6 @@
  * Maps validation categories to customizer tabs and provides navigation helpers.
  * Enables users to click on validation errors and navigate directly to the
  * tab that can resolve the issue.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { IUnitValidationResult } from '@/types/validation/UnitValidationInterfaces';
@@ -67,7 +65,7 @@ export function getTabLabel(tabId: CustomizerTabId): string {
  * that make up the difference; every other category offers its owning tab.
  * Tab badges count an issue on its first fix tab (`getPrimaryFixTab`).
  */
-export const CATEGORY_FIX_TABS: Partial<
+const CATEGORY_FIX_TABS: Partial<
   Record<ValidationCategory, readonly CustomizerTabId[]>
 > = {
   [ValidationCategory.WEIGHT]: ['equipment', 'armor'],

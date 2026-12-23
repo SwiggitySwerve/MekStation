@@ -14,7 +14,6 @@
  *   VAL-AERO-WING-HEAVY  — wing heavy-weapon tons ≤ floor(tonnage/10) per wing
  *   VAL-AERO-BOMB-BAY    — small-craft bomb-bay tonnage ≤ floor(tonnage/2)
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Aerospace Construction Validation Rules
  */
 
@@ -340,8 +339,6 @@ export const AERO_VALIDATION_RULE_IDS = [
   'VAL-AERO-WING-HEAVY',
   'VAL-AERO-BOMB-BAY',
 ] as const;
-
-export type AeroValidationRuleId = (typeof AERO_VALIDATION_RULE_IDS)[number];
 
 // ============================================================================
 // Full Validation Runner

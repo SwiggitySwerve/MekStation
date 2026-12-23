@@ -15,8 +15,7 @@
  * gate enforces the absence literally) and loops `useCampaignStore().advanceDay()`
  * instead.
  *
- * Design D5 (`openspec/changes/add-campaign-fast-forward-api/design.md`)
- * governs two hard rules this driver implements:
+ * Two hard rules this driver implements:
  *
  *  1. **Subscription liveness** — `useCampaignStore()` (the singleton
  *     getter, `useCampaignStore.ts:135-148`) MUST be touched before any

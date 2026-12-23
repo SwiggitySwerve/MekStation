@@ -22,8 +22,6 @@ import {
  * Lives under `src/__tests__/pages/` (not `src/pages/__tests__/`) so the
  * Next.js TypeScript route validator doesn't treat the spec as a broken
  * route.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import React from 'react';
 

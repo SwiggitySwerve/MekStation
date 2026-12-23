@@ -1,10 +1,9 @@
 /**
  * Between missions the local source owns the work, the date, the expense
  * and any pilot skill change. They share the campaign checkpoint transaction.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/changes/recover-between-solo-missions/specs/campaign-combat-loop/spec.md
  */
+
+import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
@@ -60,15 +59,17 @@ function recoveryPlans(
     const pilot = vault.getById(entry.pilotId);
     if (pilot) pilots.set(entry.pilotId, pilot);
   }
-  const verified = new Set<string>();
+  const verified = new Map<string, IDesignTechnology>();
   const targets = new Set(
     source.record.body.repairQueue
       ?.filter(isActiveRepairTicket)
       .map((row) => row.unitId),
   );
   for (const unit of roster.units) {
-    if (targets.has(unit.unitId) && verifyWorkshopTarget(source, unit))
-      verified.add(unit.unitId);
+    const design = targets.has(unit.unitId)
+      ? verifiedWorkshopDesign(source, unit)
+      : undefined;
+    if (design) verified.set(unit.unitId, design);
   }
   return planSoloRecovery(source, roster, pilots, verified);
 }
@@ -98,10 +99,10 @@ export function soloRecoveryQuotes(
 
 /** The desk and acceptance check the same assigned copy. A library edit
  * cannot change the limits of a machine already serving in a company. */
-function verifyWorkshopTarget(
+function verifiedWorkshopDesign(
   source: ISoloAuthority,
   unit: SerializedCampaignRosterState['units'][number],
-): boolean {
+): IDesignTechnology | undefined {
   const { campaignId, body } = source.record;
   const { unitId } = unit;
   const limits = body.unitMaxStates?.[unitId];
@@ -114,7 +115,7 @@ function verifyWorkshopTarget(
     !matchesAssignedMaxima(unit, limits) ||
     (limits.assignedCopy && limits.assignedCopy.digest !== copy.digest)
   )
-    return false;
+    return undefined;
   try {
     return sameMaxima(
       limits,
@@ -122,14 +123,16 @@ function verifyWorkshopTarget(
         unitId,
         adaptAssignedConstruction(unit.unitRef, copy),
       ),
-    );
+    )
+      ? copy.design
+      : undefined;
   } catch (error) {
     logger.warn('Solo repair limits unavailable', {
       campaignId,
       unitId,
       error,
     });
-    return false;
+    return undefined;
   }
 }
 

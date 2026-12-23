@@ -2,8 +2,6 @@
  * Forces API - Validate Force
  *
  * GET /api/forces/[id]/validate - Validate a force
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

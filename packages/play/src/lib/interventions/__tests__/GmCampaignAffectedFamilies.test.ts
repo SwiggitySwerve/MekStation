@@ -15,8 +15,6 @@
  * correction that changes nothing declares an EMPTY set rather than
  * defaulting to everything; and the letter's families that are not yet
  * derivable are pinned as an explicit residue rather than quietly absent.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { IGmTimeCascadeInterventionState } from '@/types/interventions/GmTimeCascadeInterventionTypes';

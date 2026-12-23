@@ -3,8 +3,6 @@
  * through the server's own metadata for that public match id. The URL's
  * campaign and mission are expectations it checks, never the source of a
  * seat or a side.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import {
   isCoopMissionMatchId,

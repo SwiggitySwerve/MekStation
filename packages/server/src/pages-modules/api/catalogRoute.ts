@@ -14,10 +14,6 @@
  *   dropping, or altering `name`, `chassis`, or `variant`.
  * - All responses use `selectCatalogEntries`. Counts and comparison pickers
  *   skip unit-file reads and BV calculation. Counts also omit `data`.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/api-layer/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 
 import type { NextApiRequest } from 'next';
@@ -95,7 +91,7 @@ export function parseCatalogQuery(
   };
 }
 
-export function matchesCatalogSearch(
+function matchesCatalogSearch(
   unit: Pick<IUnitIndexEntry, 'name' | 'chassis' | 'variant'>,
   searchLower: string,
 ): boolean {
@@ -106,7 +102,7 @@ export function matchesCatalogSearch(
   );
 }
 
-export function selectCatalogEntries<
+function selectCatalogEntries<
   T extends Pick<IUnitIndexEntry, 'name' | 'chassis' | 'variant'>,
 >(entries: readonly T[], search?: string): readonly T[] {
   if (!search) {

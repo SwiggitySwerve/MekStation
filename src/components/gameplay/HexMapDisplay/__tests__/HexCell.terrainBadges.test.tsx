@@ -1,8 +1,6 @@
 /**
  * Tests: quiet terrain and elevation badges on the illustrated board.
  *
- * @spec openspec/specs/terrain-rendering/spec.md
- *
  * The terrain art already shows woods, buildings, water, rough,
  * rubble and pavement, so their code labels stay in the DOM (and the
  * accessible name) without painting a white pill over the art. Terrain

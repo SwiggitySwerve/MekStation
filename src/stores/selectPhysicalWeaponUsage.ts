@@ -2,7 +2,6 @@
  * Turn activity for the board, the physical attack preview and the order
  * submitted from that preview. The session resolver owns mount and firing
  * rules, including rejections and defensive fire.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type { IGameEvent, IGameState, IUnitGameState } from '@/types/gameplay';
 

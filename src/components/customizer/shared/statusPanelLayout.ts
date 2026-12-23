@@ -11,7 +11,7 @@
  */
 
 /** Below this width the panel opens as a bottom sheet. */
-export const STATUS_SHEET_MAX_WIDTH = 639;
+const STATUS_SHEET_MAX_WIDTH = 639;
 /** Popover width outside the workbench. */
 export const STATUS_PANEL_WIDTH = 384;
 /** Minimum docked width, also used when the Loadout rail is hidden. */

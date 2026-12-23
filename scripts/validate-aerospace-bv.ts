@@ -10,9 +10,8 @@
  *
  * When the cache is absent, this script still emits a well-formed
  * `validation-output/aerospace-bv-validation-report.json` with
- * `status: "deferred"` so downstream CI and the OpenSpec verifier can
- * confirm the parity-harness task is wired (task 9.3) even though the
- * comparison itself is deferred.
+ * `status: "deferred"` so later tools
+ * can see that the check ran, even though the comparison itself is deferred.
  *
  * If aerospace JSON files ARE present we walk the directory, run each through
  * `calculateAerospaceBVFromUnit`, and compare against the unit's `mulBV` (or
@@ -27,10 +26,6 @@
  *   --output <path>      Output path for the JSON report
  *                        (default: validation-output/aerospace-bv-validation-report.json)
  *   --help               Show this help message
- *
- * @spec openspec/changes/add-aerospace-battle-value/tasks.md §9 BV Parity Harness
- * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
- *       — Requirement: Aerospace BV Parity Harness
  */
 
 import * as fs from 'fs';
@@ -126,15 +121,11 @@ Options:
 
 Behaviour:
   If no aerospace MUL cache directory contains JSON, a deferred-status
-  report is written so CI and the OpenSpec verifier can confirm the
-  parity harness entry point is wired (task 9.3).
+  report is written so later tools can see that the check ran.
 
   When aerospace units ARE present, each unit is compared against its
   exposed canonical BV (\`mulBV\` / \`mul_bv\` / \`bv\` field). Units with
   no canonical BV are recorded but excluded from aggregate stats.
-
-Spec:
-  openspec/changes/add-aerospace-battle-value/tasks.md §9.3
 `);
 }
 
@@ -369,8 +360,7 @@ function buildReport(options: CLIOptions): AerospaceParityReport {
   const cacheRoot = locateCache(options.aeroCachePaths);
 
   if (!cacheRoot) {
-    // Emit the deferred stub. The OpenSpec verifier relies on the presence
-    // of this file to confirm task 9.3 is wired; downstream tools read
+    // Emit the deferred stub. Later tools read
     // `status` before using `units` / `stats`.
     const report: AerospaceParityReport = {
       schemaVersion: 1,

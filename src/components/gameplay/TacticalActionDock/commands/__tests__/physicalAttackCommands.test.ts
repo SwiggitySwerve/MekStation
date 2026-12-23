@@ -1,8 +1,6 @@
 /**
  * Physical attack command family — availability + commit dispatch
  * tests.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import type {
@@ -84,6 +82,17 @@ describe('physicalAttackCommands', () => {
       'physical.flail',
       'physical.wrecking-ball',
     ]);
+  });
+
+  it('every physical command declares the attack it is named after', () => {
+    const attackTypes = commands.map((command) => [
+      command.id.replace('physical.', ''),
+      command.commit(makeCtx()).payload?.attackType,
+    ]);
+    // The Club button swings the unit's hatchet.
+    expect(attackTypes).toEqual(
+      attackTypes.map(([name]) => [name, name === 'club' ? 'hatchet' : name]),
+    );
   });
 
   it('every physical command requires confirmation (irreversible)', () => {

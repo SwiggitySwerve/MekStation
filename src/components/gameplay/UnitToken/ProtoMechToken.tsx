@@ -9,9 +9,6 @@
  *   - Glider mode: extended triangular wing overlays replace the standard body
  *   - Main gun: small weapon-circle symbol overlay
  *   - 6-hex facing arrow (ProtoMechs use the same facing rules as mechs)
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — ProtoMech point clusters in one hex
  */
 
 import React from 'react';
@@ -23,6 +20,7 @@ import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_STROKE_WIDTH,
@@ -31,8 +29,8 @@ import {
   tokenSideBodyColor,
 } from './tokenVisuals';
 
-export const PROTO_TOKEN_RADIUS = HEX_SIZE * 0.38;
-export const PROTO_RING_RADIUS = HEX_SIZE * 0.5;
+const PROTO_TOKEN_RADIUS = HEX_SIZE * 0.38;
+const PROTO_RING_RADIUS = HEX_SIZE * 0.5;
 
 // Radius of each individual proto silhouette pip.
 const PIP_R = 5.5;
@@ -128,15 +126,12 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         />
       ))}
 
-      {/* 6-hex facing arrow — same convention as MechToken */}
-      <g transform={`rotate(${headingDeg - 90})`}>
-        <path
-          d="M0,-18 L5,-10 L0,-13 L-5,-10 Z"
-          fill="white"
-          stroke="#1e293b"
-          strokeWidth={1}
+      {!isDestroyed && (
+        <FrontMarker
+          points={tokenFrontPoints(HEX_SIZE * 0.8, PROTO_TOKEN_RADIUS)}
+          degrees={headingDeg}
         />
-      </g>
+      )}
 
       {/* Main gun symbol — small circle overlay at bottom-right of token */}
       {hasMainGun && (

@@ -21,9 +21,6 @@
  *
  * Pure module — no React, no global stores. Wiring is done by the
  * page-level hook.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 5
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 7
  */
 
 import type {

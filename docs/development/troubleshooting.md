@@ -95,30 +95,6 @@ useEffect(() => {
 2. Use `useMemo` for expensive calculations
 3. Check for unnecessary re-renders with React DevTools
 
-## OpenSpec Issues
-
-### Validation Failing
-
-```bash
-# Pinned CLI; install it once with: npm ci --prefix tools/openspec
-# Check for issues
-node tools/openspec/run.mjs 1.5.0 validate <change-id> --strict
-
-# Debug delta parsing
-node tools/openspec/run.mjs 1.5.0 show <change-id> --json --deltas-only
-```
-
-### Scenario Format Errors
-
-Ensure scenarios use `#### Scenario:` format (4 hashtags):
-
-```markdown
-#### Scenario: User login success
-
-- **WHEN** valid credentials provided
-- **THEN** return JWT token
-```
-
 ## mm-data Asset Issues
 
 ### Assets Not Loading / Missing Record Sheet Templates
@@ -211,7 +187,7 @@ cat config/mm-data-assets.json
 
 ## Getting Help
 
-1. Check OpenSpec specs for domain rules: `node tools/openspec/run.mjs 1.5.0 list --specs`
+1. Read the `RULES.md` files beside the code: `git ls-files '*RULES.md'`
 2. Review the root `AGENTS.md` for project conventions
 3. Search existing code for similar patterns
 4. Open a GitHub issue with reproduction steps

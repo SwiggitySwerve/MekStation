@@ -14,8 +14,6 @@
  *
  * Note: actual bot routing / target-selection live in the `BotPlayer` layer
  * (`packages/engine/src/simulation/ai/BotPlayer.ts`). This module only provides the data.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §11 (AI Adaptations)
  */
 
 import type { IInfantryCombatState } from './state';

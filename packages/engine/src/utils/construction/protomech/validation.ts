@@ -11,9 +11,6 @@
  *
  * Each rule returns a ValidationRuleResult so callers can aggregate errors
  * and warnings uniformly.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
- * @spec openspec/changes/add-protomech-construction/tasks.md §9
  */
 
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
@@ -359,8 +356,6 @@ export const PROTO_VALIDATION_RULE_IDS = [
   RULE_PROTO_MAIN_GUN,
   RULE_PROTO_TECH_BASE,
 ] as const;
-
-export type ProtoValidationRuleId = (typeof PROTO_VALIDATION_RULE_IDS)[number];
 
 /** Aggregated result across all VAL-PROTO-* rules */
 export interface ProtoMechValidationResult {

@@ -6,7 +6,6 @@
  * `reopen` closes both files and opens them again, so a later read sees
  * only what reached disk. `remove` refuses any directory that is not a
  * direct child of the temp root carrying this suite's prefix.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { mkdtemp, realpath, rm } from 'node:fs/promises';

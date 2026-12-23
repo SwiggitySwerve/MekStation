@@ -25,6 +25,27 @@ import snapshot from './__fixtures__/v1ReplaySnapshot.f1941dee7.json';
 const sha256 = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+/**
+ * Write `value` with its fields in the order `saved` has them. The stored
+ * digests hash JSON text, and the order of an object's fields is not part of
+ * the state. A field that `saved` lacks goes last, so its digest still differs.
+ */
+function inSavedOrder(value: unknown, saved: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return value;
+  const order = Object.keys(saved ?? {});
+  const rank = (key: string) =>
+    order.includes(key) ? order.indexOf(key) : order.length;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => rank(a) - rank(b))
+      .map(([key, field]) => [
+        key,
+        inSavedOrder(field, (saved as Record<string, unknown>)?.[key]),
+      ]),
+  );
+}
+
 function deepSwampLog(): IGameEvent[] {
   return readFileSync(
     path.join(
@@ -58,7 +79,12 @@ describe('v1 (unstamped) replay is unchanged by the reader gate (D-8)', () => {
 
   it('folds to the origin/main state at every index', () => {
     const digests = log.map((_, index) =>
-      sha256(deriveReplayState('v1-snapshot', log, index)),
+      sha256(
+        inSavedOrder(
+          deriveReplayState('v1-snapshot', log, index),
+          snapshot.deepSwamp.finalState,
+        ),
+      ),
     );
     expect(digests).toEqual(snapshot.deepSwamp.perIndexStateDigests);
   });

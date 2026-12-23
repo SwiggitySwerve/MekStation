@@ -15,8 +15,6 @@
  *   TestSupportVehicle.java:1213, TestAero.java:825, TestSmallCraft.java:575,
  *   TestAdvancedAerospace.java:676, TestBattleArmor.java:1084
  * - verifier/TestInfantry.java:176-307 (does not check showFailedEquip / hasFailedEquipment)
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -65,7 +63,7 @@ const FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE: Readonly<
   [UnitType.BATTLE_ARMOR]: 'ba',
 };
 
-export function resolveFailedEquipmentProfile(
+function resolveFailedEquipmentProfile(
   unitType: UnitType,
 ): FailedEquipmentProfile | undefined {
   return FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[unitType];

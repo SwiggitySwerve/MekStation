@@ -1,5 +1,4 @@
 import type { IPendingOutcomePublication } from '@/engine/combatOutcomeJournal';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { outcomePublicationKey } from './matchLogOutcomeJournal';
 import {
@@ -253,7 +252,7 @@ export function deleteEventsForMatchInDatabase(
   });
 }
 
-export function shouldPurgeMatch(
+function shouldPurgeMatch(
   metadata: IMatchMetadataRecord,
   cutoff: number,
 ): boolean {
@@ -321,10 +320,4 @@ function ensureIndex(
   if (!store.indexNames.contains(indexName)) {
     store.createIndex(indexName, keyPath);
   }
-}
-
-export function toEventList(
-  records: readonly IMatchEventRecord[],
-): IGameEvent[] {
-  return records.map((record) => record.event);
 }

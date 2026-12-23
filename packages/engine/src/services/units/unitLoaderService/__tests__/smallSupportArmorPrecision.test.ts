@@ -2,7 +2,6 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 /**
  * MegaMek 48fcb2f64 Entity.java:13145-13162, RoundWeight.java:58-68,92-96,
  * EntityWeightClass.java:76,92-93, TestSupportVehicle.java:585-617.
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 import { UnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';

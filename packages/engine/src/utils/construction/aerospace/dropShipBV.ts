@@ -34,7 +34,6 @@ export type IDropShipDefensiveBVBreakdown = ReturnType<
 /**
  * Defensive component of DropShip -> LargeAero -> Aero BV.
  * Complete composition lives in dropShipComplete.ts.
- * @spec establish-all-unit-data-parity: DropShip defensive BV dispatch
  */
 export function calculateDropShipDefensiveBV(
   unit: IDropShipBVUnit,

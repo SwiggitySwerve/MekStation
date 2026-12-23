@@ -1,8 +1,6 @@
 /**
  * Pilot Interfaces
  * Core type definitions for the pilot system.
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { IPilotAward } from '../award/AwardInterfaces';

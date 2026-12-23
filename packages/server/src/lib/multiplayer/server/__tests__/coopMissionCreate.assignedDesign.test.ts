@@ -8,8 +8,6 @@
  * changes or drops it. A missing, changed, duplicated or corrupt record
  * refuses instead of falling back to today's catalog; only an explicitly
  * unbound unit or a match recorded without the metadata keeps the old path.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import Database from 'better-sqlite3';

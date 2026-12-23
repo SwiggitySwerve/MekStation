@@ -8,8 +8,6 @@
  *
  * Server-internal only (design D2): no IAuthorizedViewer in this API.
  * Not wired into live intent/command paths; later PRs own that seam.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/audit-timeline/spec.md
  */
 
 import type Database from 'better-sqlite3';

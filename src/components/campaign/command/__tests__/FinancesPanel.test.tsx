@@ -1,11 +1,9 @@
 /**
  * Finances Panel — render tests
  *
- * Covers tasks.md 3.7 and the spec scenarios "Finances page shows balance
+ * Covers the scenarios "Finances page shows balance
  * and ledger", "Outstanding loans are listed with their schedule", and
  * the take-loan form behaviour.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

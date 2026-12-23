@@ -5,8 +5,6 @@
  * 0, so a solvent company does not climb, and a victory counts once. The day
  * pipeline here is the real one the store runs, with the roster store seeded
  * so the daily-costs processor really charges salaries each day.
- *
- * @spec openspec/changes/fix-company-morale-pay-baseline/specs/campaign-refit-and-prestige/spec.md
  */
 import { toast } from '@/components/shared/Toast';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';

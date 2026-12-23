@@ -616,6 +616,32 @@ describe('MovementIntentComposer user-boundary invariants', () => {
     expect(commitSpy).not.toHaveBeenCalled();
   });
 
+  it('keeps the picked mode when a turn makes it too expensive and turning back makes it affordable again', () => {
+    // A 4 MP path uses all of Walk, so one hexside more leaves only Run.
+    useGameplayStore.setState({
+      movementIntent: appendWaypointReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        makeLeg(4, 4),
+        Facing.North,
+      ),
+    });
+    render(<MovementIntentComposer context={composerContext()} />);
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    const lock = screen.getByTestId('movement-lock-in-btn');
+    expect(lock).toBeEnabled();
+
+    act(() => useGameplayStore.getState().setFinalFacing(Facing.Northeast, 1));
+    expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
+    expect(lock).toBeDisabled();
+
+    act(() => useGameplayStore.getState().setFinalFacing(Facing.North, 0));
+    expect(screen.getByTestId('budget-option-walk')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(lock).toBeEnabled();
+  });
+
   it('gates PosturePalette remaining MP after paid stand-up and keeps runMP === 1 Stationary lock-in working', () => {
     // Walk 2 / Run 3 / Jump 4 Mek after standalone stand (2 MP paid):
     // Jump omitted, Walk 0 left, Run 1 left -> bestRemainingMp = 1 < 2 MP Hull Down -> Hull Down disabled!

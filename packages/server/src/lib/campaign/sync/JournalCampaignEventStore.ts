@@ -23,10 +23,6 @@
  * answers it, so a campaign create or adoption appends its genesis and
  * journal-native marker. Explicit test/dev adapters remain available
  * either way.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D1, D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

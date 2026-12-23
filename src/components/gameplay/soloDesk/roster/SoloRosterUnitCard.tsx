@@ -1,8 +1,6 @@
 /**
  * One roster unit: pilot, force, eligibility, saved condition against its
  * construction limits, and the repair tickets open for it.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

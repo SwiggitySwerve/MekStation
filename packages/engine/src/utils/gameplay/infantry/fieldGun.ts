@@ -11,9 +11,6 @@
  *
  * Damage-resolution against the gun (crew casualties) lives in `damage.ts`
  * via the `affectsFieldGunCrew` branch.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Field Gun Firing
  */
 
 import type { IInfantryCombatState } from './state';

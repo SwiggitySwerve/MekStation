@@ -23,9 +23,6 @@
  *
  * Details name campaign, match, encounter and mission ids only. The command
  * id appears only inside the review's and battle's row keys.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
@@ -46,7 +43,7 @@ import {
 } from './sqliteHistoryTypes';
 
 /** Issues of a review with no battle yet are filed under this id. */
-export function soloOperationHistoryId(campaignId: string): string {
+function soloOperationHistoryId(campaignId: string): string {
   return `solo-operation:campaign/${campaignId}`;
 }
 

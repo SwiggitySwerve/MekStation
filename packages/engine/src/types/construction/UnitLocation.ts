@@ -5,11 +5,7 @@
  * Used for equipment compatibility filtering and placement validation.
  *
  * @see E:\Projects\megamek - Reference implementation
- * @see openspec/changes/add-multi-unit-type-support/design.md
  */
-
-// Re-export MechLocation for consistency
-export { MechLocation } from './CriticalSlotAllocation';
 
 /**
  * Vehicle locations
@@ -83,12 +79,6 @@ export enum AerospaceLocation {
 }
 
 /**
- * Conventional fighter locations
- * Same as aerospace but may have different armor values
- */
-export type ConventionalFighterLocation = AerospaceLocation;
-
-/**
  * Small craft locations
  * Similar to aerospace but may have additional internal bays
  */
@@ -144,12 +134,6 @@ export enum CapitalShipLocation {
   LEFT_BROADSIDE = 'LBS',
   RIGHT_BROADSIDE = 'RBS',
 }
-
-/**
- * Space station locations
- * Similar to capital ships but with different internal structure
- */
-export type SpaceStationLocation = CapitalShipLocation;
 
 /**
  * Battle Armor locations
@@ -210,22 +194,6 @@ export enum SupportVehicleLocation {
   /** Pintle mount (external weapon mount) */
   PINTLE = 'Pintle',
 }
-
-/**
- * Union type of all unit locations
- */
-export type UnitLocation =
-  | AerospaceLocation
-  | BattleArmorLocation
-  | CapitalShipLocation
-  | DropShipLocation
-  | InfantryLocation
-  | ProtoMechLocation
-  | SmallCraftLocation
-  | SupportVehicleLocation
-  | SuperHeavyVehicleLocation
-  | VehicleLocation
-  | VTOLLocation;
 
 /**
  * Get locations available for a unit type

@@ -21,8 +21,6 @@
  * records preserving source identity and evidence (line number, byte
  * digest, reason, message). The pre-existing malformed-line skipping
  * and unknown-event partial success do not exist on this path.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import { sha256 } from 'js-sha256';
@@ -52,10 +50,8 @@ import {
   type IReplaySurfaceReport,
 } from './ReplaySurfaceGate';
 
-export type { IReplayLibraryCensusState } from './ReplaySurfaceGate';
-
-export const REPLAY_LIBRARY_SOURCE_FORMAT_ID = 'simulation-report-jsonl';
-export const REPLAY_LIBRARY_SOURCE_FORMAT_VERSION = 1;
+const REPLAY_LIBRARY_SOURCE_FORMAT_ID = 'simulation-report-jsonl';
+const REPLAY_LIBRARY_SOURCE_FORMAT_VERSION = 1;
 
 export type ReplayLibraryBlockReason =
   | 'reload-required'

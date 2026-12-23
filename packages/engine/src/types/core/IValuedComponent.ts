@@ -1,8 +1,6 @@
 /**
  * IValuedComponent - Economic properties interface
  * Components with economic value SHALL implement IValuedComponent.
- *
- * @spec core-entity-types/spec.md
  */
 
 /**
@@ -22,18 +20,4 @@ export interface IValuedComponent {
    * MUST be >= 0.
    */
   readonly battleValue: number;
-}
-
-/**
- * Type guard to check if an object implements IValuedComponent
- */
-export function isValuedComponent(obj: unknown): obj is IValuedComponent {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as IValuedComponent).cost === 'number' &&
-    (obj as IValuedComponent).cost >= 0 &&
-    typeof (obj as IValuedComponent).battleValue === 'number' &&
-    (obj as IValuedComponent).battleValue >= 0
-  );
 }

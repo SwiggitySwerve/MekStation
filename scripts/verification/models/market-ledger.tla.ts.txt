@@ -1,5 +1,3 @@
-// @spec openspec/specs/markets-system/spec.md
-// @spec openspec/specs/contract-types/spec.md
 // Two offers cost four and three credits. Only a queued payout makes
 // both affordable. A later reader can process the old contract. The user
 // can retry either offer before or after that credit, in either order.

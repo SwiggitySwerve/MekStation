@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
- */
 import type {
   IGameCreatedPayload,
   IGameUnit,

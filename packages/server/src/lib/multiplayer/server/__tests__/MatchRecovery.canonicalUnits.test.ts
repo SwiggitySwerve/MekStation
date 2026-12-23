@@ -4,8 +4,6 @@
  * this same server) cannot answer and every canonical unit was skipped.
  * A restarted active match must still hold adapted catalog units and
  * accept a real unit action, with no HTTP catalog request at all.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -324,6 +322,36 @@ describe('boot recovery resolves canonical units before the listener is up', () 
       'NoMovementCapability',
     );
     expect(outcomes.at(-1)?.types).toContain(GameEventType.MovementDeclared);
+    await registry.closeMatch(RECOVERY_MATCH_ID);
+  });
+
+  it('opens a match still in its lobby again when a player comes back', async () => {
+    global.fetch = publicCatalogFetch();
+    const store = new InMemoryMatchStore({ quiet: true });
+    await store.createMatch({ ...activeRecoveryMeta(), status: 'lobby' });
+    const first = await new MatchHostRegistry({ store }).getOrCreate(
+      RECOVERY_MATCH_ID,
+    );
+    expect(first).not.toBeNull();
+    const opening = await store.getEvents(RECOVERY_MATCH_ID, 0);
+
+    // Process two. The boot pass rebuilds only matches being played.
+    resetCanonicalUnitService();
+    const registry = new MatchHostRegistry({ store });
+    expect((await registry.recoverActiveMatches()).recovered).toBe(0);
+    const [host, same] = await Promise.all([
+      registry.getOrCreate(RECOVERY_MATCH_ID),
+      registry.getOrCreate(RECOVERY_MATCH_ID),
+    ]);
+
+    expect(host).not.toBeNull();
+    expect(same).toBe(host);
+    expect(await store.getEvents(RECOVERY_MATCH_ID, 0)).toEqual(opening);
+    const launched = await host!.handleIntent(
+      hostIntent('pid_host', { kind: 'LaunchMatch' }),
+    );
+    expect(errorsIn(launched)).toEqual([]);
+    expect((await store.getMatchMeta(RECOVERY_MATCH_ID)).status).toBe('active');
     await registry.closeMatch(RECOVERY_MATCH_ID);
   });
 

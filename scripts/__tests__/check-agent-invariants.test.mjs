@@ -91,10 +91,14 @@ function assertJestStepsModeled(
   );
   const MODELED = {
     ...Object.fromEntries(
-      ['engine', 'play', 'server', 'web'].map((name) => [
-        `pr-checks.yml › ${name}-tests › Run package tests`,
-        [JOB_ENVS.packageTests],
-      ]),
+      ['engine', 'play', 'server', 'web'].flatMap((name) =>
+        ['Run package tests', 'Run campaign calendar tests west of UTC'].map(
+          (step) => [
+            `pr-checks.yml › ${name}-tests › ${step}`,
+            [JOB_ENVS.packageTests],
+          ],
+        ),
+      ),
     ),
     'pr-checks.yml › catalog-and-model-tests › Run corpus tests': [
       JOB_ENVS.corpus,
@@ -145,7 +149,7 @@ function assertJestStepsModeled(
     for (const expected of envs) assert.deepEqual(modeled, expected, key);
     steps[stepName] = step.run;
   }
-  assert.match(steps['Run unit test shard'], /--project unit\b/);
+  assert.match(steps['Run package tests'], /--project unit\b/);
   assert.match(
     steps['Run unit tests with coverage thresholds'],
     /--selectProjects unit\b/,
@@ -323,7 +327,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // Allowed: only perf-sensitive test files load this helper.
       'packages/engine/src/simulation/__tests__/integration.test.ts':
         "import './integration.chunk.test-helpers';\n",
-      'src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
+      'packages/engine/src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
       // Not a measurement: timestamp bracketing and earlier timestamps.
       'src/sim/__tests__/stamps.test.ts':
         "it('s', () => {\nconst before = Date.now();\nconst sent = Date.now() - 50;\nconst after = Date.now();\nexpect(stamp()).toBeLessThanOrEqual(after);\nexpect(sent).toBeLessThan(before);\n});\n",
@@ -490,8 +494,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/loaded.test-helpers.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'scripts/__tests__/unit-bv-provenance.test.ts:7',
       'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
+      'scripts/__tests__/unit-bv-provenance.test.ts:7',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);
@@ -592,8 +596,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       ),
       // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
-      // verify:rules → … && npm run validate:combat && …
-      'planted `npm run verify:rules`': plant('npm run verify:rules'),
+      // verify:full → … && npm run validate:combat && …
+      'planted `npm run verify:full`': plant('npm run verify:full'),
       'planted `npx tsx` of a script that spawns Jest': plant(
         'npx tsx scripts/jest/run-jest-lane.mjs stable',
       ),
@@ -619,7 +623,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           workflows,
           'catalog-and-model-tests',
           'Validate Combat Suite',
-        ).run = 'npm run validate:combat:gaps && npm run validate:combat';
+        ).run = 'npm run lint && npm run validate:combat';
       },
     };
     const real = readWorkflows();

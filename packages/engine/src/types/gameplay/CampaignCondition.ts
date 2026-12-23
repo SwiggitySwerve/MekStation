@@ -1,13 +1,17 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import { z } from 'zod';
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 const amounts = z.record(z.string().min(1), z.int().nonnegative()).readonly();
 
+/** The `componentType` of damage to a vehicle's motive system. */
+export const MOTIVE_SYSTEM = 'motive';
+
 /**
  * A critical hit a unit still carries from an earlier battle: what the fold of
  * `CriticalHitResolved` needs, without the rolls and explosion of that battle.
+ * Motive damage is carried the same way, with its degree as the effect, and an
+ * aircraft's system damage with its `AerospaceCritCategory`.
  */
 export const carriedCriticalHitSchema = z
   .strictObject({
@@ -22,6 +26,8 @@ export const carriedCriticalHitSchema = z
     linkedCriticalWeaponId: z.string().min(1).optional(),
     linkedCriticalWeaponName: z.string().min(1).optional(),
     breached: z.boolean().optional(),
+    /** Cruise MP a hit on a vehicle's motive system cost. */
+    mpPenalty: z.int().positive().optional(),
   })
   .readonly();
 export type CarriedCriticalHit = z.infer<typeof carriedCriticalHitSchema>;

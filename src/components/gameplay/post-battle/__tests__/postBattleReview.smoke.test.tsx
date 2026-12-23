@@ -5,8 +5,6 @@
  * the basic happy-path / empty-state behavior. Uses the presentational
  * `PostBattleReviewScreen` for the CTA test so we don't have to mock
  * the router or stores.
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/post-battle-ui/spec.md
  */
 
 import '@testing-library/jest-dom';

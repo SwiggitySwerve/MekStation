@@ -2,7 +2,6 @@
  * A deployment review is idempotent only under one command id. Keep that id
  * while the campaign, saved head and proposal stay the same, so a retry after
  * a lost reply replays the saved review instead of conflicting with it.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useRef } from 'react';
 

@@ -7,7 +7,6 @@
  * does AFTER the lock is already held. Lifting them keeps the host as
  * the acquisition facade and leaves the bodies callable from both the
  * public doors and `runBatchExclusive` without a re-entrant lock.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -282,7 +281,7 @@ export async function applyRosterUnitChangeLocked(
   return resultOfCommit(outcome);
 }
 
-export class CampaignMissionLaunchRefusal extends Error {
+class CampaignMissionLaunchRefusal extends Error {
   readonly status = 409;
   constructor(
     readonly code:

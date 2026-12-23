@@ -10,8 +10,6 @@
  *
  * Response includes metadata about the data source:
  * - dataSource: 'json' | 'fallback' - indicates whether JSON files or hardcoded constants were used
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

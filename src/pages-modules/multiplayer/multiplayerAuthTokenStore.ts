@@ -117,7 +117,3 @@ export function clearMultiplayerTokenCredential(roomCode: string): void {
   }
   storage.removeItem(storageKey(roomCode));
 }
-
-export function clearMultiplayerToken(roomCode: string): void {
-  getSessionStorage()?.removeItem(storageKey(roomCode));
-}

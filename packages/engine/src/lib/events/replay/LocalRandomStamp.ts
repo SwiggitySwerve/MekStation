@@ -1,7 +1,5 @@
 /**
  * Shape of a local draw batch. Only recovery can check it against the seed.
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 export const LOCAL_RANDOM_STAMP_KEYS = [
   'aiDraws',

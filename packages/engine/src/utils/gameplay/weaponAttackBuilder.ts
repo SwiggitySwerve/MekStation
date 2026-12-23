@@ -12,8 +12,6 @@
  * This helper centralizes that translation and makes a missing-weapon lookup
  * observable (console warning) while keeping combat execution resilient
  * (returns null → caller skips the weapon). The hardcoded fallback is gone.
- *
- * @spec openspec/changes/wire-real-weapon-data/proposal.md
  */
 
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
@@ -31,6 +29,7 @@ import {
 } from './attackLegality';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { isFlamer } from './damage/targetHeat';
+import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
 import { loadedWeapon } from './mmlRounds';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
@@ -131,10 +130,15 @@ export function buildWeaponAttack(
     weaponModesByWeaponId?.[mount.id],
     mount.name,
   );
-  const wData = loadedWeapon(
-    workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
-    mode,
-    options?.attackerUnit?.ammoState,
+  const [wData] = applyDestroyedArtemisFcsToWeapons(
+    options?.attackerUnit ?? {},
+    [
+      loadedWeapon(
+        workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
+        mode,
+        options?.attackerUnit?.ammoState,
+      ),
+    ],
   );
   const guidance = wData.hasArtemisIV
     ? 'artemis-iv'

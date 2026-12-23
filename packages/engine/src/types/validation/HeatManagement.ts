@@ -10,10 +10,6 @@
  * to-hit penalties compared to the canonical MegaMek/TechManual values of
  * 8/13/17/24. Rebuilding the shape from the canonical primitives eliminates
  * the drift risk.
- *
- * @spec openspec/specs/heat-management-system/spec.md
- * @spec openspec/specs/heat-overflow-effects/spec.md
- * @spec openspec/changes/fix-combat-rule-accuracy/proposal.md (Bug #3)
  */
 
 import {
@@ -120,81 +116,4 @@ export function isTSMActive(currentHeat: number): boolean {
  */
 export function getHeatMovementPenalty(currentHeat: number): number {
   return canonicalHeatMovementPenalty(currentHeat);
-}
-
-/**
- * Heat source types
- */
-export enum HeatSourceType {
-  WEAPON = 'Weapon',
-  MOVEMENT = 'Movement',
-  ENVIRONMENT = 'Environment',
-  ENGINE = 'Engine',
-  OTHER = 'Other',
-}
-
-/**
- * Heat source entry
- */
-export interface HeatSource {
-  readonly type: HeatSourceType;
-  readonly name: string;
-  readonly heatGenerated: number;
-}
-
-/**
- * Heat sink entry
- */
-export interface HeatDissipation {
-  readonly type: 'single' | 'double';
-  readonly count: number;
-  readonly dissipationPerSink: number;
-  readonly totalDissipation: number;
-}
-
-/**
- * Heat balance for a turn
- */
-export interface TurnHeatBalance {
-  readonly turn: number;
-  readonly startingHeat: number;
-  readonly heatGenerated: number;
-  readonly heatSources: readonly HeatSource[];
-  readonly heatDissipated: number;
-  readonly endingHeat: number;
-  readonly effects: HeatScaleEffect;
-}
-
-/**
- * Calculate movement heat (per movement mode).
- * Canonical per TechManual p.68: walk = 1, run = 2, jump = max(3, jumpMP).
- */
-export function calculateMovementHeat(
-  walkMP: number,
-  runMP: number,
-  jumpMP: number,
-  movementMode: 'walk' | 'run' | 'jump',
-): number {
-  switch (movementMode) {
-    case 'walk':
-      return 1;
-    case 'run':
-      return 2;
-    case 'jump':
-      return Math.max(3, jumpMP);
-    default:
-      return 0;
-  }
-}
-
-/**
- * Heat management analysis result
- */
-export interface HeatAnalysis {
-  readonly maxWeaponHeat: number;
-  readonly sustainableWeaponHeat: number;
-  readonly dissipationCapacity: number;
-  readonly heatNeutralFiring: boolean;
-  readonly turnsToOverheat: number; // -1 if never overheats
-  readonly alphaStrikeHeat: number;
 }

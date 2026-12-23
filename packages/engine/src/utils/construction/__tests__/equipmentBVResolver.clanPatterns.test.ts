@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import {
   getEquipmentEntry,
   initializeCatalog,

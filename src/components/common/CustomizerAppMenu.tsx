@@ -12,7 +12,6 @@ interface CustomizerAppMenuProps {
 }
 
 /** Application navigation within the customizer's single command row.
- * @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
  */
 export function CustomizerAppMenu({
   groups,

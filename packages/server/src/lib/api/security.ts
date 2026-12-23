@@ -40,7 +40,12 @@ export function _resetRateLimitBucketsForTests(): void {
   buckets.clear();
 }
 
-export function shouldBypassRateLimitForE2E(): boolean {
+/**
+ * The bypass needs both E2E mode and a Playwright run id. It must never engage
+ * in production, in a dev server started by hand, or in the Jest suites that
+ * assert 429.
+ */
+function shouldBypassRateLimitForE2E(): boolean {
   return (
     process.env.NEXT_PUBLIC_E2E_MODE === 'true' &&
     Boolean(process.env.PLAYWRIGHT_E2E_RUN_ID)

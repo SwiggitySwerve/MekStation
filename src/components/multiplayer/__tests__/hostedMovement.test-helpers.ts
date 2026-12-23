@@ -1,9 +1,6 @@
 /**
  * The Atlas takes the first activation against the Marauder. Legacy
  * budget and disclosure checks can also start on the six-phase path.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import type {
   IGameSession,

@@ -17,8 +17,6 @@
  * rules over the re-folded history the snapshot already covers, and after
  * join takes them from the replica's latest committed-rules fact, which the
  * live session records for every page, quiet ones included.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
@@ -82,7 +80,7 @@ export function genesisStateFromHostLog(
  * Highest projector deliverySequence in a page, or 0 when the grant
  * has no in-scope incrementals yet.
  */
-export function projectorHeadFromItems(
+function projectorHeadFromItems(
   items: readonly ICampaignGrantDeliveryItem[],
 ): number {
   const last = items[items.length - 1];

@@ -36,14 +36,9 @@ function makeBuiltTree(): string {
   return root;
 }
 
-function runSetAside(root: string, env: Record<string, string> = {}) {
-  const cleanEnv = { ...process.env };
-  delete cleanEnv.CAMP01_NEXT_DIST_DIR;
-  delete cleanEnv.CAMP01_RUNTIME_LEASE;
-  delete cleanEnv.MEKSTATION_NEXT_DIST_DIR;
+function runSetAside(root: string) {
   const result = spawnSync(process.execPath, [SCRIPT_PATH], {
     cwd: root,
-    env: { ...cleanEnv, ...env },
     encoding: 'utf8',
   });
   expect(result.status).toBe(0);
@@ -96,21 +91,6 @@ describe('set-aside-previous-build', () => {
 
     writeFile(path.join(root, '.next/cache/images/keep.bin'));
     expect(runSetAside(root)).toBe('');
-    expect(fs.existsSync(asideRoot(root))).toBe(false);
-  });
-
-  it('leaves a custom Next dist dir to next build', () => {
-    const root = makeBuiltTree();
-
-    runSetAside(root, { CAMP01_NEXT_DIST_DIR: '.next-camp' });
-    runSetAside(root, {
-      CAMP01_RUNTIME_LEASE: 'a'.repeat(64),
-      MEKSTATION_NEXT_DIST_DIR: '.next-leased',
-    });
-
-    expect(fs.existsSync(path.join(root, '.next/standalone/server.js'))).toBe(
-      true,
-    );
     expect(fs.existsSync(asideRoot(root))).toBe(false);
   });
 

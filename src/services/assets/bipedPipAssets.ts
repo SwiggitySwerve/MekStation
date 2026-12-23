@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/record-sheet-export/spec.md
  * Only an absent pattern selects generation. A failed local fetch is a load error.
  */
 import manifest from '../../../config/mm-data-assets.json';

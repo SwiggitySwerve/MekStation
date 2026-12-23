@@ -1,6 +1,5 @@
 /**
  * Check scripted paths against the same occupancy rules as live movement.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import {
   MovementType,

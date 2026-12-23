@@ -13,8 +13,6 @@
  * developer running `--hold` can open the dev server and actually see it.
  * Browser-only state (mid-battle IndexedDB, non-serialized projections) is
  * `holdSafe: false`.
- *
- * @spec openspec/changes/add-flow-audit-routines/specs/flow-audit-routines/spec.md
  */
 
 /**

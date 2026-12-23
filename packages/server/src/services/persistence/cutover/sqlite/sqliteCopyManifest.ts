@@ -3,7 +3,6 @@
  * run directory is named from the logical content, so a repeat of an
  * unchanged source resolves to the same run. The manifest hash seals the
  * rest of the manifest; keep it outside the run to detect a rewrite.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +19,7 @@ import { assertLabel, checkCopyPath } from './sqliteCopyPaths';
 
 export const SQLITE_COPY_FORMAT = 'mekstation-sqlite-copy/1';
 export const MANIFEST_FILE = 'manifest.json';
-export const RUN_PREFIX = 'run-';
+const RUN_PREFIX = 'run-';
 export const RUN_PARTIAL_PREFIX = '.partial-';
 
 export function runIdFor(
@@ -32,7 +31,7 @@ export function runIdFor(
   return `${RUN_PREFIX}${sha256Hex(content).slice(0, 24)}`;
 }
 
-export function hashManifestBody(body: ISqliteCopyManifestBody): string {
+function hashManifestBody(body: ISqliteCopyManifestBody): string {
   return sha256Hex(canonicalJson(body));
 }
 

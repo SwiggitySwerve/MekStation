@@ -12,9 +12,6 @@
  * `ForceComparisonPanel`. Re-running the builder when an assignment
  * changes is what satisfies the `onForcesChange` re-derivation
  * contract (spec § 7.3).
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -249,7 +246,7 @@ function nonEmptyCampaignId(value: string | null | undefined): string | null {
  * `campaignRoster`, `readCampaignDesign`) for a force on the pre-battle page.
  * Unlinked forces return `{}` so ordinary custom/canonical resolution runs.
  */
-export async function resolvePreBattleCampaignContext(
+async function resolvePreBattleCampaignContext(
   linkageCampaignId: string | null | undefined,
   force: IForce | undefined,
 ): Promise<

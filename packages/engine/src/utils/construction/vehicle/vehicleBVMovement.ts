@@ -62,7 +62,7 @@ const movementEquipmentIds = (chassisEquipment: readonly string[] = []) =>
   );
 
 /** Effective jump MP: the stated value or one per vehicular jump jet (Tank.java:387-418). */
-export function getVehicleJumpMP(
+function getVehicleJumpMP(
   input: Pick<VehicleBVInput, 'jumpMP' | 'chassisEquipment'>,
 ): number {
   return Math.max(
@@ -74,7 +74,6 @@ export function getVehicleJumpMP(
 }
 
 /** The editor and the sheet both use the current equipment identities.
- * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 export function getEditorVehicleJumpMP(input: {
   readonly jumpMP?: number;
@@ -89,7 +88,7 @@ export function getEditorVehicleJumpMP(input: {
 /** Undamaged BV movement: Tank.java:387-418,1570-1575,2034-2042.
  * BV settings ignore modular armor, cargo, weather and gravity.
  */
-export function getVehicleBVMovement(input: VehicleBVInput): {
+function getVehicleBVMovement(input: VehicleBVInput): {
   walkMP: number;
   runMP: number;
   jumpMP: number;

@@ -16,7 +16,6 @@
  *   - `megamek/src/megamek/server/totalWarfare/MovePathHandler.java:5124-5128` (server applies `setHullDown(true)`)
  *   - `megamek/src/megamek/common/actions/compute/ComputeTerrainMods.java:287-291` (covered Mek hull-down `+2`)
  * Contract:
- *   - `openspec/specs/hull-down-position/spec.md` ("Standing Mek Hull-Down Entry Legality", "Hull-Down To-Hit Modifier")
  *   - `docs/CAMPAIGN-HOUSE-RULES.md` (v1 defaults: `hullDownCover = 'replace'`)
  */
 

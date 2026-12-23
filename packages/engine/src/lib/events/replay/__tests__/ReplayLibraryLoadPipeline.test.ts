@@ -13,8 +13,6 @@
  * corrections (auto-shutdown null targetNumber, the impossible
  * physical resolution's null toHitNumber with roll 0, and
  * projection-enriched weaponAttacks) load as genuine current history.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import { sha256 } from 'js-sha256';

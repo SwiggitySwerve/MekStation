@@ -17,11 +17,6 @@
  * dedicated small-unit path (`renderViaSmallUnitTemplate`) because their
  * pips are a per-trooper / platoon grid rather than the Wave-1
  * per-location `PipFill` model.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Template-Primary Rendering With Skeleton Fallback)
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Type SVG Renderers — infantry / battle-armor cases)
  */
 
 import type {
@@ -167,7 +162,7 @@ async function renderViaTemplate(
 export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 
 /** The marker value the canonical small-unit template path stamps. */
-export const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
+const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
 
 /**
  * Render a Wave-2 small-unit family (infantry / battle armor) through
@@ -208,7 +203,6 @@ async function renderViaSmallUnitTemplate(
 /**
  * Older dual-turret sheets use TU for the rear turret. Current sheets use RT.
  * Normalize only the parsed copy, before mount detaches it from its document.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
  */
 function normalizeRearTurretAnchors(doc: Document): void {
   const ids = VEHICLE_TEMPLATE_IDS;

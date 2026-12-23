@@ -1,8 +1,6 @@
 /**
  * Quick Game Setup Component
  * Handles unit selection and scenario configuration steps.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';

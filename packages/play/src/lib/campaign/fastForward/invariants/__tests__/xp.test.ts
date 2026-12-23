@@ -1,8 +1,6 @@
 /**
  * XP progression invariant tests (spec "XP Progression Invariants
  * Through Engine-Driven Combat").
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 
@@ -27,7 +25,7 @@ import {
   assertAwardsMatchParticipation,
   assertXpApplicationUnchangedByDuplicate,
   assertXpNonDecreasing,
-} from '../xp';
+} from './xp.test-helpers';
 
 function makeEntry(
   pilotId: string,

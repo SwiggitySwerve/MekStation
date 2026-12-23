@@ -88,9 +88,7 @@ describe('Phase 2.1 combat: gunnery and range (MegaMek 48fcb2f64)', () => {
   );
 
   it('applies the declared MekStation pilot wound rule separately from base gunnery', () => {
-    // openspec/specs/to-hit-resolution: Pilot Wound Modifier.
-    // combat-resolution: Source-Backed Pilot Skill Use Rows identifies this
-    // as a local difference. ComputeAttackerToHitMods.java:424-447 gives 4.
+    // A local difference: ComputeAttackerToHitMods.java:424-447 gives 4.
     const wounded = toHit(attacker({ pilotWounds: 2 }));
     expect(wounded.baseToHit).toBe(4);
     expect(wounded.finalToHit).toBe(6);

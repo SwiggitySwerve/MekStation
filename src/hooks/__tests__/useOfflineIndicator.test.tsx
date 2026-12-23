@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/pwa-offline-system/spec.md
- * @spec openspec/specs/toast-notifications/spec.md
- */
 import { act, render, screen } from '@testing-library/react';
 import React, { StrictMode, useEffect } from 'react';
 

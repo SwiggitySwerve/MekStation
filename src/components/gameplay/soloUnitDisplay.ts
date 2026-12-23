@@ -1,5 +1,4 @@
 /** Presentation shared by active and completed solo battles.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
@@ -55,7 +54,7 @@ export function soloUnitPresentation(
 }
 
 /** @param playerTonnage the player's own adapted mass, keyed by their unit ids only. */
-export function soloUnitPresentations(
+function soloUnitPresentations(
   { units }: Pick<IGameSession, 'units'>,
   playerTonnage: ReadonlyMap<string, number> = new Map(),
 ): Record<string, ISoloUnitPresentation> {

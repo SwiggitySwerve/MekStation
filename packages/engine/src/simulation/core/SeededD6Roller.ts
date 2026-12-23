@@ -11,7 +11,6 @@
  * for production swaps:
  *   - `defaultD6Roller`  → Math.random fallback (production single-player).
  *   - `CryptoDiceRoller` → server-side authoritative rolls.
- *   - `ReplayDiceRoller` → P2P guest replays the host's roll log.
  *   - `SeededD6Roller`   → unit / scenario / Monte Carlo tests.
  *
  * The class exposes `rollD6()` and `roll2d6()` as methods on the instance

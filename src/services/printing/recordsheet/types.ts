@@ -2,7 +2,6 @@
  * Record Sheet Types
  *
  * Internal type definitions for record sheet service.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import type { IRecordSheetMechCrew } from '@/types/printing';

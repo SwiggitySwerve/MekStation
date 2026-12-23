@@ -96,7 +96,6 @@ it('opens one editor for concurrent duplicate requests', async () => {
   expect(result.current.isLoadDialogOpen).toBe(false);
 });
 
-/** @spec openspec/specs/toast-notifications/spec.md */
 it('withdraws only the load confirmation when the player opens Preview', async () => {
   const complete = deferredLoad();
   showToast.mockReturnValueOnce('opened-unit');
@@ -144,7 +143,6 @@ it('replaces the previous load confirmation when another unit opens', async () =
   expect(dismissToast.mock.calls).toEqual([['first-load'], ['second-load']]);
 });
 
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 it('keeps library refusals in the dialog and clears them on selection, retry and close', async () => {
   const reason =
     'The battle armor editor cannot open this manipulator type yet.';

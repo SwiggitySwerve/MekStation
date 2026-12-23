@@ -9,9 +9,6 @@
  * into the mech descriptor, so it is rendered only inside the mech
  * `UnitStoreProvider`. Each non-mech preview component reads only its own
  * per-type store.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import React from 'react';

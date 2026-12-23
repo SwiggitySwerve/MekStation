@@ -3,8 +3,6 @@
  *
  * GET /api/pilots - List all pilots
  * POST /api/pilots - Create a new pilot
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

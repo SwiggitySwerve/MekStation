@@ -1,8 +1,6 @@
 /**
  * Scenario Template Data
  * Pre-defined scenario templates for battle generation.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import {

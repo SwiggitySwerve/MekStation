@@ -4,8 +4,6 @@
  * The command preview must bind to the hex the viewer knows it by, the
  * ghost hex, and never to the projection on its live hex, whose key the
  * token's `position` still carries. A visible target binds to its live hex.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

@@ -3,9 +3,6 @@
  * the desktop tray. An enemy the viewer can see is shown through the redacting
  * target inspector, never through the full record sheet. The full sheet would
  * expose the enemy's weapons, ammunition, pilot, skills and abilities.
- *
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

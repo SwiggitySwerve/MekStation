@@ -66,7 +66,7 @@ const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
  * ASF and Conventional Fighter use NOSE/LEFT_WING/RIGHT_WING/AFT.
  * Small Craft uses NOSE/LEFT_SIDE/RIGHT_SIDE/AFT.
  */
-export function getMainArcsForSubType(
+function getMainArcsForSubType(
   subType: AerospaceSubType,
 ): readonly AerospaceArc[] {
   if (subType === AerospaceSubType.SMALL_CRAFT) {
@@ -173,8 +173,6 @@ function calculateAerospaceWeaponHeat(
  * group. The weaker forward/rear group contributes at 50% (ties favor forward).
  * Primary identifies the largest populated arc within the dominant group.
  * Pinned AeroBVCalculator.java:147-155; BVCalculator.java:690-699,835-837.
- *
- * @spec battle-value-system spec: Aerospace Offensive BV Arc Fire Pool
  */
 export function calculateAerospaceArcContributions(input: IAerospaceBVInput): {
   contributions: IAerospaceArcContribution[];

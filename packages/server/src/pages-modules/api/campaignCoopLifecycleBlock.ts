@@ -6,8 +6,6 @@
  * each fold the contract with the legacy rules. The check reads the STORED
  * campaign (the co-op `state` is a roster projection and has no contracts) and
  * runs before any match, seat, force claim or host registration exists.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import type { NextApiResponse } from 'next';
 
@@ -15,9 +13,8 @@ import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleRead
 import { initializeApiDatabase } from '@/pages-modules/api/routeHelpers';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
-export const COOP_LIFECYCLE_BLOCKED_CODE = 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED';
-export const COOP_LIFECYCLE_BLOCKED_REASON =
-  'contract-rules-not-supported-in-coop';
+const COOP_LIFECYCLE_BLOCKED_CODE = 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED';
+const COOP_LIFECYCLE_BLOCKED_REASON = 'contract-rules-not-supported-in-coop';
 
 /**
  * True when the start was refused and the response is already sent.

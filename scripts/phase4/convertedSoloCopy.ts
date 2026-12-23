@@ -8,9 +8,6 @@
  * default database, adds a route, or reads player data. The caller supplies
  * the owner credential in memory or on stdin. It is never logged, returned,
  * written to a file or passed on a command line.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -199,7 +196,7 @@ export function inspectOlderInput(bytes: Buffer): Schema1Envelope {
     parsed.schemaVersion !== 1
   )
     refuse('Expected an older schema-1 envelope without D2 identity');
-  const legacy = parsed as unknown as Schema1Envelope;
+  const legacy = parsed as Schema1Envelope;
   const body = legacy.body as SerializedCampaignBody & Record<string, unknown>;
   const later = Object.keys(body ?? {}).filter(
     (key) => !SCHEMA_1_BODY_KEYS.has(key),

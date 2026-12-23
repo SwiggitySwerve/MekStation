@@ -3,9 +3,6 @@
  * control that corrects it. The checks are the owners the Structure, Armor,
  * Main Gun and Equipment tabs already show (VAL-PROTO-*, the pinned armor
  * and placement rules, and the single-unit weight assessment).
- *
- * @spec openspec/specs/protomech-unit-system/spec.md
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import type { ProtoMechState } from '@/stores/protoMechState';
@@ -47,7 +44,7 @@ export type ProtoMechGuidanceInput = Pick<
 >;
 
 /** Controls in the ProtoMech tabs (`PROTOMECH_TABS`). */
-export const PROTO_FIELDS = {
+const PROTO_FIELDS = {
   tonnage: {
     tabId: 'structure',
     tabLabel: 'Structure',

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React, { useMemo } from 'react';
 
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
@@ -123,7 +122,7 @@ export function PersistentEffectsLayer({
   );
 }
 
-export function projectPersistentEffects(
+function projectPersistentEffects(
   tokens: readonly IUnitToken[],
   events: readonly IGameEvent[],
   hexCenter: (hex: IHexCoordinate) => { x: number; y: number } = hexToPixel,
@@ -366,5 +365,3 @@ function wreckPathForArchetype(archetype: WreckArchetype): string {
       return 'M -24 -10 L -10 -24 L 6 -18 L 21 -8 L 18 14 L 2 22 L -18 16 Z';
   }
 }
-
-export default PersistentEffectsLayer;

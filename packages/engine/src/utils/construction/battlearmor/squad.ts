@@ -3,7 +3,6 @@
  *
  * Handles squad size defaults, validation, and tech-base rules.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Squad Composition
  */
 
@@ -37,8 +36,6 @@ export interface SquadValidationResult {
  * downstream consumers can verify it explicitly and catch future refactors
  * that would break homogeneity (e.g., accidentally adding a per-trooper
  * array).
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §3.4
  */
 export function assertSquadHomogeneous(unit: IBattleArmorUnit): void {
   const shared: readonly (
@@ -61,8 +58,6 @@ export function assertSquadHomogeneous(unit: IBattleArmorUnit): void {
  * is trivially true by construction — kept as an explicit predicate so
  * tests can document the invariant and guard against future per-trooper
  * loadout extensions.
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §3.4
  */
 export function isSquadHomogeneous(unit: IBattleArmorUnit): boolean {
   try {
@@ -71,14 +66,6 @@ export function isSquadHomogeneous(unit: IBattleArmorUnit): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Return the canonical default squad size for a tech base.
- * IS = 4, Clan = 5.
- */
-export function getDefaultSquadSize(techBase: TechBase): number {
-  return defaultSquadSize(techBase);
 }
 
 /** BLKBattleArmorFile.java:81-84, BattleArmor.java:1185-1197 (48fcb2f64). */

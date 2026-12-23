@@ -5,9 +5,6 @@
  * charges at Compute.java:1127-1128 to TWRulesPhysical.java:311-349.
  * See TWGameManager.java:14906-14911 for push follow-through and
  * TWGameManager.java:9785-9801,9949-9971 for domino displacement.
- *
- * @spec openspec/specs/physical-attack-system/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import {

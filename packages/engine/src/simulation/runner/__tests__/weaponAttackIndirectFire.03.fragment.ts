@@ -19,51 +19,19 @@
  *   - Backward-compat: no grid → no indirect events emitted
  */
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import type {
-  IIndirectFireForwardObserverPayload,
-  IIndirectFireSpotterSelectedPayload,
-} from '@/types/gameplay/IndirectFireInterfaces';
-
 import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
   IGameEvent,
-  IGameState,
-  IUnitGameState,
-  LockState,
-  MovementType,
   GameEventType,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-} from '@/utils/gameplay/c3Network';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT } from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   makeLRM15,
   SequenceRandom,
   ScriptedAttackAI,
-  makeUnit,
-  makeHex,
   makeBlockedGrid,
   makeClearGrid,
   buildScenario,
@@ -182,9 +150,6 @@ it('suppresses Artemis IV cluster bonus during indirect LRM fire', () => {
       (modifier) => modifier.name === 'Indirect fire',
     ),
   ).toMatchObject({ value: 1 });
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT.artemis.evidence).toContain(
-    'indirect-fire suppression',
-  );
 });
 
 it('suppresses Artemis IV cluster bonus when target ECM covers direct fire', () => {
@@ -307,9 +272,5 @@ it.each([
       projectileCount: expectedProjectileCount,
       damage: expectedProjectileCount,
     });
-    expect(
-      SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['artemis-ecm-mode-lifecycle']
-        .evidence,
-    ).toContain('ECM mode');
   },
 );

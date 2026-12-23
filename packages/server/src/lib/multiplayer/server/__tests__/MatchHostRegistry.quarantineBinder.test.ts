@@ -5,8 +5,6 @@
  * host registry now owns that ledger, passes it at boot, keeps the
  * blocked list, and refuses getOrCreate for a quarantined match so the
  * socket path cannot mint an empty host.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {

@@ -4,9 +4,6 @@
  * P2P-specific IndexedDB wrapper for locally persisted game event logs.
  * Kept separate from the generic IndexedDBService so match-log schema
  * upgrades do not force unrelated app stores through a version bump.
- *
- * @spec openspec/changes/add-game-session-persistence-for-reconnect/specs/auto-save-persistence/spec.md
- * @spec openspec/changes/add-game-session-persistence-for-reconnect/specs/multiplayer-sync/spec.md
  */
 
 import type {

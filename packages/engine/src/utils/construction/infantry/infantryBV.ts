@@ -14,9 +14,6 @@
  *   - Source facts use pinned offense and defensive structure; defensive
  *     movement/stealth factors and final specialization apply to source totals.
  *   - Final BV = (defensive structure + platoonBV) × pilot-skill multiplier.
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
  */
 
 import type { IInfantryBVBreakdown } from '@/types/unit/BVBreakdownTypes';

@@ -1,5 +1,5 @@
 /** Cover evidence shared by the firing forecast and the recorded shot.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+ */
 import type { IToHitModifier } from '@/types/gameplay';
 
 import { getProbability } from '@/utils/gameplay/toHit/aggregation';

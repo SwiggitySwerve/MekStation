@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { CustomUnitDefinitionReader, IAdaptedUnit } from '@/engine/types';
 import type {
   AssignedDesignUnit,

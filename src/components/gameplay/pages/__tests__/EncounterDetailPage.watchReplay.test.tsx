@@ -13,8 +13,6 @@
  * encounter-detail page so the assertion surface stays focused on the
  * spec contract: visibility on `gameSessionId`, click → router.push
  * with the literal expected string.
- *
- * @spec openspec/changes/add-replay-step-and-effect-animations/specs/encounter-system/spec.md
  */
 
 import { render, screen, cleanup } from '@testing-library/react';

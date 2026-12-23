@@ -4,8 +4,6 @@
  * Solo Operations has no repair time yet, so open tickets never advance and
  * destroyed units cannot be restored; the panel says so instead of implying
  * active work.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { useId, useMemo, type ReactElement } from 'react';
 

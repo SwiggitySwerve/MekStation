@@ -12,8 +12,6 @@
  *    controls render and respond to clicks via the hook's actions).
  *
  * Plus an empty-events guard.
- *
- * @spec openspec/specs/quick-session/spec.md
  */
 
 import { render, screen } from '@testing-library/react';
@@ -186,7 +184,6 @@ describe('QuickGameReplayPanel', () => {
       ).toBeInTheDocument();
     });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
     it('shows the stage at the cursor and only offers to start at the opening', async () => {
       const user = userEvent.setup();
       render(

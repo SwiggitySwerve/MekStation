@@ -8,8 +8,6 @@
  * - /customizer - Main customizer (redirects to active unit or shows empty state)
  * - /customizer/[unitId] - Specific unit (defaults to structure tab)
  * - /customizer/[unitId]/[tabId] - Specific unit and tab
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import type { ParsedUrlQuery } from 'querystring';
@@ -392,17 +390,4 @@ export function buildCustomizerUrl(
 
 export function buildCustomizerIndexUrl(query?: CustomizerRouteQuery): string {
   return appendQuery('/customizer', query);
-}
-
-/**
- * Build a shareable URL for the current origin
- */
-export function buildShareableUrl(
-  unitId: string,
-  tabId?: CustomizerTabId,
-): string {
-  if (typeof window === 'undefined') {
-    return buildCustomizerUrl(unitId, tabId);
-  }
-  return `${window.location.origin}${buildCustomizerUrl(unitId, tabId)}`;
 }

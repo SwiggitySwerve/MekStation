@@ -11,8 +11,6 @@
  * - The GM sees the full stream WITH each event's emission scope, so a
  *   misclassification (which every downstream filter would then
  *   faithfully obey) is discoverable by a human rather than silent.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-access-projection/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

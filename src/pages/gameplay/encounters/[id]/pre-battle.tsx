@@ -2,8 +2,6 @@ import type { NextRouter } from 'next/router';
 /**
  * Pre-Battle Screen
  * Shows force comparison, scenario info, and mode selection before launching an encounter.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import Head from 'next/head';

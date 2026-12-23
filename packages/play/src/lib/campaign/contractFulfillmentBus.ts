@@ -14,7 +14,6 @@
  *
  * The outcome plan already includes the payment. The day processor
  * accepts a separate legacy queue and ignores previously paid IDs.
- * @spec openspec/specs/contract-types/spec.md
  *
  * @module lib/campaign/contractFulfillmentBus
  */

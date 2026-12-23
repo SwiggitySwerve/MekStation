@@ -4,7 +4,6 @@
  * Each cell keeps its storage class: `n` null, `i:` integer (read as
  * BigInt so 64-bit values stay exact), `r:` real, `s:` text and `b:` blob
  * as lowercase hex. A row is the JSON array of its encoded cells.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';

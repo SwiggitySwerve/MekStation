@@ -7,10 +7,6 @@
  *   (clustered), both attacker + target queue PSRs.
  * - Charge hit emits target damage clustered + attacker damage clustered
  *   + dual PSRs.
- *
- * @spec openspec/changes/implement-physical-attack-phase/specs/physical-attack-system/spec.md
- *  - Requirement "Charge Resolution"
- *  - Requirement "Death From Above (DFA) Resolution"
  */
 
 import { describe, it, expect } from '@jest/globals';

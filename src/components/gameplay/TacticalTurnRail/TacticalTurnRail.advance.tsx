@@ -1,9 +1,6 @@
 /**
  * The battle header's single primary action: advance the phase. It stays
  * disabled until every required action is resolved, so one press is enough.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- *   "Phase Progression Controls" ADDED requirement
  */
 
 import React from 'react';

@@ -1,8 +1,6 @@
 /**
  * Report and receipt panels for the solo battle review. They show the
  * server-derived report and the applied receipt exactly as given.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

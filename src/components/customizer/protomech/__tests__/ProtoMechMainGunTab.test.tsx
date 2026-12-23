@@ -6,8 +6,6 @@
  * the weapons in it are assigned through its Equipment and Assign Criticals
  * tabs. The limits shown here come from TestProtoMek.maxSlotsByLocation
  * (MegaMek 48fcb2f64): one slot, two for a quad that is also ultraheavy.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';

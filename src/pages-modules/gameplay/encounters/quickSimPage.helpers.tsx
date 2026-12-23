@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { useEffect, useRef, useState } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
@@ -50,7 +49,7 @@ export function buildQuickSimBreadcrumbs(
   });
 }
 
-export function QuickSimLoadingState(): React.ReactElement {
+function QuickSimLoadingState(): React.ReactElement {
   return (
     <PageLayout title="Quick Sim" backLink="/gameplay/encounters">
       <div
@@ -63,7 +62,7 @@ export function QuickSimLoadingState(): React.ReactElement {
   );
 }
 
-export function QuickSimNotFoundState(): React.ReactElement {
+function QuickSimNotFoundState(): React.ReactElement {
   return (
     <PageLayout title="Quick Sim" backLink="/gameplay/encounters">
       <div

@@ -9,8 +9,7 @@
  * through the link reader's read-only guard, and the owners it delegates
  * to only read. Nothing global is opened, written or checkpointed.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/event-store/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { SqliteLinkReader } from '../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../links/sqliteLinkTypes';

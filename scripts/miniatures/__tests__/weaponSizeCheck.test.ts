@@ -45,6 +45,8 @@ import {
   type IStockGap,
 } from '../weaponSizeCheck';
 
+const MANIFEST = join(__dirname, '../../../public/miniatures/manifest.json');
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -300,12 +302,60 @@ describe('a gun as long as its twin', () => {
     expect(check({ ...barrelFit, front: 4.1 })).toEqual([]);
     expect(check({ ...barrelFit, estimated: true })).toEqual([
       expect.stringMatching(
-        /length of Medium Laser on arm comes from c at board and from b at studio/,
+        /length of Medium Laser on arm comes from right-leg at board and from left-arm at studio/,
       ),
       expect.stringMatching(
-        /length of Medium Laser on left-arm comes from c at board and from b at studio/,
+        /length of Medium Laser on left-arm comes from right-leg at board and from left-arm at studio/,
       ),
     ]);
+  });
+
+  it('follows the seat of a barrel, not the gun which stands on it', () => {
+    // Two guns share a location, whose seats are in another order on the
+    // board, so they change places.
+    const second: ISeatHardpoint = {
+      ...left,
+      id: 'left-arm-2',
+      anchor: { ...left.anchor, seatId: 'left-arm-2' },
+      barrelFit: { ...barrelFit, front: 7 },
+    };
+    const both = [...guns, { ...gun('c'), location: MechLocation.LEFT_ARM }];
+    const failures = weaponSizeFailures({
+      ...row(both, [seat, left, second]),
+      boardTable: { ...table, hardpoints: [seat, second, left] },
+    });
+    // The third gun keeps its length. Each of the two gets another barrel.
+    expect(failures).toHaveLength(2);
+    expect(failures.join()).toMatch(
+      / on left-arm comes .* on left-arm-2 comes /,
+    );
+  });
+
+  it('leaves out launchers, which take no length from a barrel', () => {
+    const rack = (id: string, location: MechLocation) => ({
+      ...gun(id, 'lrm-5', 'LRM 5'),
+      location,
+    });
+    const racks = [
+      rack('a', MechLocation.RIGHT_ARM),
+      rack('b', MechLocation.LEFT_ARM),
+      rack('c', MechLocation.RIGHT_LEG),
+    ];
+    const leg = { ...left, id: 'leg', location: MechLocation.RIGHT_LEG };
+    const at = (estimated?: true) => ({
+      ...table,
+      hardpoints: [
+        seat,
+        { ...left, barrelFit: { ...barrelFit, estimated } },
+        leg,
+      ],
+    });
+    const failures = weaponSizeFailures({
+      ...row(racks),
+      table: at(),
+      boardTable: at(true),
+    });
+    expect(failures.filter((f) => f.includes('comes from'))).toEqual([]);
   });
 });
 
@@ -650,6 +700,7 @@ describe('moved seats', () => {
 describe('the run over the released bodies', () => {
   const directory = mkdtempSync(join(tmpdir(), 'mek-weapon-sizes-'));
   const list = join(directory, 'list.json');
+  const hanging = join(directory, 'hanging.json');
   let output = '';
 
   beforeAll(() => {
@@ -674,7 +725,7 @@ describe('the run over the released bodies', () => {
       });
     const before = process.exitCode;
     try {
-      await main(['--list', list, ...args]);
+      await main(['--list', list, '--hanging', hanging, ...args]);
       return Number(process.exitCode ?? 0);
     } finally {
       process.exitCode = before;
@@ -707,6 +758,115 @@ describe('the run over the released bodies', () => {
     expect(await run()).toBe(1);
     expect(output).toContain(
       'wasp-wsp-1l wasp-wsp-1: the roster cannot draw SRM 4 (Right Arm)',
+    );
+  });
+
+  it('holds the hanging guns of a gallery run to their own list', async () => {
+    // The bodies which this run does not measure keep their lines.
+    const others = ['3.00: far lt-front, PPC', '2.00: wasp-wsp-1l ra, SRM 4'];
+    const lines = () => JSON.parse(readFileSync(hanging, 'utf8'));
+    writeFileSync(hanging, JSON.stringify(others));
+    expect(await run('--write-missing')).toBe(0);
+    expect(lines()).toEqual(others);
+    const candidates = mkdtempSync(join(directory, 'candidates-'));
+    const known = JSON.parse(readFileSync(MANIFEST, 'utf8')).bodies.find(
+      (b: { variantIds: string[] }) => b.variantIds.length > 2,
+    );
+    const record = (gap: number, hangs?: object) =>
+      writeFileSync(
+        join(candidates, 'probe.json'),
+        JSON.stringify({
+          modelId: 'probe',
+          referenceId: known.referenceId,
+          tonnage: 55,
+          levels: { studio: { table }, board: { table } },
+          variants: [
+            {
+              stockId: 'probe-1',
+              weapons: [],
+              unresolved: [],
+              warnings: [],
+              studio: [],
+              board: [],
+              hanging:
+                hangs ??
+                (gap
+                  ? {
+                      studio: [],
+                      board: [{ gun: 'a', seat: 'arm', gap, open: false }],
+                    }
+                  : undefined),
+            },
+            ...known.variantIds.map((stockId: string) => ({
+              stockId,
+              weapons: [],
+              unresolved: [],
+              warnings: [],
+              studio: [],
+              board: [],
+              hanging: { studio: [], board: [] },
+            })),
+          ],
+        }),
+      );
+    jest.mocked(rosters.readGalleryRoster).mockImplementation(async (id) => ({
+      loadout: id === 'probe-1' ? [gun('a')] : [],
+      warnings: [],
+      unresolved: [],
+    }));
+    record(0.8);
+    writeFileSync(list, '{}');
+    expect(await run('--candidates', candidates)).toBe(1);
+    expect(output).toContain(
+      'probe probe-1: Medium Laser on arm hangs 0.80 and is not listed',
+    );
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(lines()).toEqual([...others, '0.80: probe arm, Medium Laser']);
+    expect(await run('--candidates', candidates)).toBe(0);
+    record(0.9);
+    expect(await run('--candidates', candidates)).toBe(1);
+    expect(output).toContain('farther than the listed 0.80');
+    // A better gun passes, and writing the list again lowers its line.
+    record(0.6);
+    expect(await run('--candidates', candidates)).toBe(0);
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(lines()).toEqual([...others, '0.60: probe arm, Medium Laser']);
+    record(0, { studio: [], board: [] });
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(lines()).toEqual(others);
+    // A run over some variants of a mech cannot tell which lines still hold.
+    record(0, { studio: [], board: [] });
+    const file = join(candidates, 'probe.json');
+    const whole = JSON.parse(readFileSync(file, 'utf8'));
+    const change = (more: object) =>
+      writeFileSync(file, JSON.stringify({ ...whole, ...more }));
+    const before = [list, hanging].map((path) => readFileSync(path, 'utf8'));
+    const refuses = async (why: string) => {
+      expect(await run('--candidates', candidates)).toBe(0);
+      await expect(
+        run('--candidates', candidates, '--write-missing'),
+      ).rejects.toThrow(why);
+      expect([list, hanging].map((path) => readFileSync(path, 'utf8'))).toEqual(
+        before,
+      );
+    };
+    change({
+      variants: whole.variants.filter(
+        (v: { stockId: string }) => v.stockId !== known.variantIds[0],
+      ),
+    });
+    await refuses(`probe was prepared without ${known.variantIds[0]}`);
+    // Nor can one whose mech is not known, whatever variants it has.
+    change({ referenceId: 'gone' });
+    await refuses('probe was prepared for gone, which the manifest lacks');
+    change({ referenceId: undefined });
+    await refuses('probe was prepared for no mech');
+    change({});
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    // A record from before the backs were measured is no proof of anything.
+    record(0);
+    await expect(run('--candidates', candidates)).rejects.toThrow(
+      'probe was prepared before backs were measured',
     );
   });
 });

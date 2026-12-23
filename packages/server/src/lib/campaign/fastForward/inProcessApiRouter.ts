@@ -12,8 +12,7 @@
  * service (`:memory:` in jest) — the pattern proven working by
  * `src/__tests__/api/forces/forceMultiAssignment.real.test.ts`.
  *
- * Design D3 (`openspec/changes/add-campaign-fast-forward-api/design.md`):
- * never mocked, never a parallel re-implementation of handler logic. A
+ * Never mocked, never a parallel re-implementation of handler logic. A
  * route this router does not recognize throws naming the method and
  * path — handler drift (a renamed route, a changed payload contract)
  * breaks the fast-forward suite loudly in jest instead of rotting

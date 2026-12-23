@@ -7,9 +7,7 @@
  * owners stage every sample, in a workspace and headless, in snapshot and
  * journal authority; each corruption changes one copied row, and actual
  * settlement on a separate writable copy agrees with the verdict.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';

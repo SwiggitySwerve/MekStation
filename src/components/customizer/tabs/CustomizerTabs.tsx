@@ -4,10 +4,6 @@
  * Tabbed navigation for unit configuration sections.
  * Compact: hides icons, keeps labels, start-justifies a scrollable strip
  * with 44px targets. Default: icons+labels, even justification.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/customizer-responsive-layout/spec.md
- * @spec openspec/specs/toast-notifications/spec.md
  */
 
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -85,7 +81,6 @@ interface CustomizerTabsProps {
 /**
  * Default customizer tabs
  *
- * @spec openspec/specs/customizer-tabs/spec.md
  * Note: Weapons tab merged into Equipment tab per unify-equipment-tab change
  * Note: Preview tab added for record sheet generation per add-record-sheet-pdf-export change
  */

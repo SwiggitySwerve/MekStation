@@ -3,8 +3,6 @@
  *
  * The unallocated-points readout beside the armor status legend, shown under
  * the biped diagram where the armor inspector is not on screen next to it.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

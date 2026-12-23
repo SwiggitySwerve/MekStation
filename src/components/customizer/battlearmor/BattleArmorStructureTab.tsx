@@ -2,8 +2,6 @@
  * Battle Armor Structure Tab Component
  *
  * Configuration of BA chassis, weight class, motion type, and manipulators.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1.2
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -301,5 +299,3 @@ export function BattleArmorStructureTab({
     </div>
   );
 }
-
-export default BattleArmorStructureTab;

@@ -9,7 +9,6 @@ import {
 import { calculateVehicleOffensiveBV } from '../vehicleBV';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned MegaMek combat-vehicle turret weapon BV', () => {
   it('Tamerlane (Flamer), Java BV 436: the two turret lasers retain their listed BV', () => {
     // UL-16 coord-r3/oracle/full.jsonl, vehicles/3075/Tamerlane Strike Sled

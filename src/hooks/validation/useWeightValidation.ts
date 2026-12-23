@@ -3,8 +3,6 @@
  *
  * Focused hook for weight-related validation data.
  * Calculates structural weight and equipment weight for validation.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo } from 'react';
@@ -18,8 +16,6 @@ import {
   getMechValidationTonnage,
   projectMechWeight,
 } from '@/utils/validation/mechValidationProjection';
-
-export type { WeightValidationData } from '@/utils/validation/mechValidationProjection.types';
 
 /**
  * Hook for weight validation data

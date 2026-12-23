@@ -17,9 +17,6 @@
  *    rolls back the first two — the response is then 500 with the
  *    underlying error message and the encounters table is unchanged.
  *  - On success: 200 + `{ success: true, ids: [4 strings] }`.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Empty-State Seed Samples)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

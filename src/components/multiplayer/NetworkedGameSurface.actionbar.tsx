@@ -12,8 +12,6 @@
  * map selection (`selectedUnitId` / `selectedHex` / `targetUnitId`) and
  * passes it down, so the single-source-of-truth for selection stays in
  * the surface and the bar stays a thin, testable presentational unit.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import React from 'react';
@@ -55,6 +53,7 @@ import {
   NetworkedTurnOrders,
   type IMoveDraftControl,
 } from './NetworkedTurnOrders';
+import { UnitSystemOrders } from './NetworkedUnitSystemOrders';
 
 // =============================================================================
 // Types
@@ -257,6 +256,13 @@ export function NetworkedActionBar({
 
           {phase === GamePhase.PhysicalAttack && (
             <PhysicalAttackPhaseControls context={controlContext} />
+          )}
+
+          {controlContext.selectedUnitId && (
+            <UnitSystemOrders
+              context={controlContext}
+              id={controlContext.selectedUnitId}
+            />
           )}
 
           <CommonPhaseControls context={controlContext} />

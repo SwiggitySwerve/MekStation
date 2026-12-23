@@ -1,22 +1,10 @@
 /**
- * Transport consolidation (DP1) tests — harden-multiplayer-transport
- * (M2), task 7.x. Covers the `multiplayer-sync` delta-spec scenarios:
- *   - a networked match runs end-to-end over the authoritative server
- *     WebSocket transport with no y-webrtc dependency;
- *   - the client `mirrorSession` reducer is fed by the server `Event`
- *     stream and never appends its own events.
- *
- * The DURABLE store + `ServerMatchHost` exercised here import nothing
- * from `src/lib/p2p/` y-webrtc — the only `src/lib/p2p` symbol used is
- * the `mirrorSession` reducer, which DP1 explicitly retains as the
- * CLIENT-SIDE event-application layer pointed at the server stream.
+ * A networked match runs end-to-end over the authoritative server
+ * WebSocket transport: the durable store and `ServerMatchHost` exercised
+ * here import nothing from the y-webrtc code in `src/lib/p2p/`.
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import {
-  applyMirrorEvent,
-  assertMirrorAppendForbidden,
-} from '@/lib/p2p/mirrorSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   type IGameEvent,
@@ -155,60 +143,5 @@ describe('M2 — Transport Consolidation (DP1)', () => {
     const persisted = await store.getEvents(matchId);
     expect(persisted.length).toBeGreaterThan(0);
     store.close();
-  });
-
-  it('feeds the client mirror reducer from the server Event stream', async () => {
-    const store = new DurableMatchStore({ path: ':memory:' });
-    const matchId = 'dp1-mirror';
-    const host = await makeActiveHost(store, matchId);
-
-    const sock = makeSocket();
-    host.attachSocket(sock, 'pid_host');
-
-    const intent: IIntent = {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'AdvancePhase' },
-      intentId: 'dp1-mirror-intent',
-    };
-    await host.handleIntent(intent, 'conn-host');
-
-    // The DP1 contract: the client builds its mirror from the same
-    // session snapshot and advances it SOLELY by server `Event`
-    // envelopes — never by appending its own events.
-    let mirror: IGameSession = host.getSessionForTests();
-    const serverEvents = sock.sent
-      .filter((s) => s.parsed.kind === 'Event')
-      .map((s) => (s.parsed as { event: unknown }).event as IGameEvent);
-
-    // Apply each server event through the mirror reducer. The mirror is
-    // the client-side event-application layer for the server stream.
-    const baseSeq = mirror.events.length;
-    for (const event of serverEvents) {
-      if (event.sequence >= baseSeq) {
-        mirror = applyMirrorEvent(mirror, event);
-      }
-    }
-    // The mirror tracked the server-authored history.
-    expect(mirror.events.length).toBeGreaterThanOrEqual(baseSeq);
-    store.close();
-  });
-
-  it('a client mirror refuses to append its own events (server is sole authority)', () => {
-    // The mirror reducer enforces the one-way contract: a client-side
-    // mirror cannot mutate the canonical log — only the authoritative
-    // server appends. `assertMirrorAppendForbidden` throws for a
-    // foreign-peer append attempt.
-    expect(() =>
-      assertMirrorAppendForbidden(
-        {
-          hostPeerId: 'server',
-          guestPeerId: 'client',
-        } as unknown as IGameSession,
-        'client',
-      ),
-    ).toThrow();
   });
 });

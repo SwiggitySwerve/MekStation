@@ -21,8 +21,6 @@
  * An unknown branch id is STALE, not an error: a client reconnecting with
  * a branch this server never had is in exactly the position a superseded
  * client is in, and telling it to resync is the useful answer.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type { IEventHistoryBranchPort } from '@/lib/events/storeCapabilityPorts';

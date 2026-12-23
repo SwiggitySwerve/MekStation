@@ -14,9 +14,6 @@
  * Damage tracking: individual trooper damage can be tracked; pips clear
  * from the top as damage is taken (fully damage-tracked model is stubbed
  * with trooper 0-indexed damage array defaulting to 0).
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: BattleArmor Per-Trooper Grid
  */
 
 import React from 'react';
@@ -165,5 +162,3 @@ export function BattleArmorPipGrid({
     </div>
   );
 }
-
-export default BattleArmorPipGrid;

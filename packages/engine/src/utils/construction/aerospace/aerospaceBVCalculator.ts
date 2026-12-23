@@ -3,7 +3,6 @@ import type { IAerospaceBVWeaponMount } from '@/types/unit/BVBreakdownTypes';
 import type {
   IAerospaceArcContribution,
   IAerospaceBVBreakdown,
-  IAerospaceBVEquipment,
   IAerospaceBVInput,
   IAerospaceDefensiveBVInput,
 } from './aerospaceBVTypes';
@@ -53,8 +52,6 @@ import { aerospaceBVTerms } from './bvTrace';
  * Compute the aerospace defensive pool without a thrust multiplier.
  * Pinned MegaMek AeroBVCalculator.java:137-138 leaves processDefensiveFactor
  * empty. Its separate aircraft type modifier scales the complete pool first.
- * @spec battle-value-system spec: Aerospace Defensive BV
- * @spec establish-all-unit-data-parity: Aerospace Defensive BV
  */
 export function calculateAerospaceDefensiveBV(
   input: IAerospaceBVInput | IAerospaceDefensiveBVInput,
@@ -111,7 +108,6 @@ export function calculateAerospaceDefensiveBV(
     (input.isSupportVehicle ? (input.barRating ?? 10) / 10 : 1);
 
   // AeroBVCalculator.java:64-70; aircraft and DropShips use SI x 2.
-  // @spec establish-all-unit-data-parity: Aerospace Defensive BV
   // JumpShipBVCalculator overrides SI without adding KF or sail integrity.
   const siBV = input.structuralIntegrity * (capital ? 20 : 2);
 
@@ -180,8 +176,6 @@ export function calculateAerospaceDefensiveBV(
  * Compute speed from maximum thrust (airborne run MP), already rounded up
  * by the thrust owner. Keep avgThrust as a compatibility-only diagnostic.
  * Pinned AeroBVCalculator.java:183-186; BVCalculator.java:1129-1132.
- *
- * @spec battle-value-system spec: Aerospace Speed Factor
  */
 export function calculateAerospaceSpeedFactor(
   safeThrust: number,
@@ -195,8 +189,6 @@ export function calculateAerospaceSpeedFactor(
 /**
  * Compute the aerospace offensive BV components.
  * offensive = (weaponFirePool + fuselageWeaponBV + ammoBV + offensiveEquipmentBV) × speedFactor
- *
- * @spec battle-value-system spec: Aerospace Offensive BV Arc Fire Pool, Aerospace Speed Factor
  */
 export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
   arcContributions: IAerospaceArcContribution[];
@@ -298,8 +290,6 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
  * All supported subtypes use 1.0. Pinned AeroBVCalculator.processSummarize
  * and BVCalculator.processSummarize contain no generic conventional reduction.
  * Keep the public helper and breakdown field for compatibility.
- *
- * @spec battle-value-system spec: Aerospace BV Dispatch / Conventional fighter multiplier
  */
 export function getAerospaceSubTypeMultiplier(
   _subType: AerospaceSubType,
@@ -322,9 +312,6 @@ export function getAerospaceSubTypeMultiplier(
  *  5. Round final BV to nearest integer
  *
  * Pilot skill defaults to 4/5 (baseline 1.0) when no skill is supplied.
- *
- * @spec battle-value-system spec: Aerospace BV Dispatch
- * @spec aerospace-unit-system spec: Aerospace BV Breakdown on Unit State
  */
 export function calculateAerospaceBV(
   input: IAerospaceBVInput,
@@ -398,13 +385,3 @@ export function calculateAerospaceBV(
  * Defaults to 4/5 (baseline) when skills are undefined.
  */
 export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';
-
-/**
- * Sum weapon BV across every mounted item regardless of arc.
- * Exposed for parity harnesses that need a flat "total weapon BV" value.
- */
-export function sumAerospaceWeaponBV(
-  items: readonly IAerospaceBVEquipment[],
-): number {
-  return sumWeaponBV(items);
-}

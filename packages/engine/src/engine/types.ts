@@ -1,7 +1,6 @@
 /**
  * Engine Module Shared Types
  * Core type definitions for the game engine module.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

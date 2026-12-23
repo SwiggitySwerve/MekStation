@@ -1,8 +1,6 @@
 /**
  * Award Rarity Styling Utilities
  * Shared functions for rarity-based styling across award components.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AwardRarity } from '@/types/award';

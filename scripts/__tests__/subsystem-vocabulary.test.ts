@@ -1,57 +1,30 @@
+/** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
 /**
- * Vocabulary guard for the closed six-tag subsystem set (W6 task 2.3).
- *
- * The tag vocabulary lives in TWO runtime homes that must never drift:
- *   - the TS side: `FLOW_SUBSYSTEMS` in `e2e/flows/manifest.ts` (source of
- *     the `FlowSubsystem` literal union the flow registry types against)
- *   - the .mjs side: `allowedSubsystems` in
- *     `scripts/qc/journey-qc-catalog-validator.mjs` (what the journey
- *     catalog validator and the `--subsystem` graph query accept)
- *
- * This guard asserts set equality in both directions, so a tag added to one
- * home without the other fails a PR-lane unit test. It also checks that each
- * scenario pack's parity spec carries the tags its manifest entry declares.
+ * The closed set of subsystem tags lives in `FLOW_SUBSYSTEMS`
+ * (`e2e/flows/manifest.ts`). Two other places repeat it and must not drift:
+ * the Nightly lanes, where a missing tag means its browser tests get no lane,
+ * and the tags of each scenario pack's parity spec.
  */
-import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { parse } from 'yaml';
 
 import { FLOW_SUBSYSTEMS } from '../../e2e/flows/manifest';
 import { SCENARIO_PACK_MANIFEST } from '../../e2e/scenario-packs/manifest';
 
 const repoRoot = process.cwd();
-const validatorUrl = pathToFileURL(
-  path.join(repoRoot, 'scripts/qc/journey-qc-catalog-validator.mjs'),
-).href;
-
-/**
- * Read the .mjs `allowedSubsystems` set through a real Node ESM import —
- * the established scripts/__tests__ pattern for .mjs internals (jest's CJS
- * transform cannot import the module directly).
- */
-function readMjsAllowedSubsystems(): string[] {
-  const harness = `
-import { allowedSubsystems } from ${JSON.stringify(validatorUrl)};
-process.stdout.write(JSON.stringify([...allowedSubsystems]));`;
-  const result = spawnSync(
-    process.execPath,
-    ['--input-type=module', '-e', harness],
-    { encoding: 'utf8' },
-  );
-  expect(result.status).toBe(0);
-  return JSON.parse(result.stdout) as string[];
-}
 
 describe('subsystem tag vocabulary', () => {
-  it('keeps the .mjs allowedSubsystems set equal to the TS FlowSubsystem union', () => {
-    const mjsTags = readMjsAllowedSubsystems();
-    // Both directions: sorted-array equality catches additions, removals,
-    // and renames on either side.
-    expect([...mjsTags].sort()).toEqual([...FLOW_SUBSYSTEMS].sort());
-    // The vocabulary is closed at exactly six tags (spec: six-tag enum).
-    expect(FLOW_SUBSYSTEMS).toHaveLength(6);
-    expect(new Set(mjsTags).size).toBe(mjsTags.length);
+  it('gives every subsystem tag a Nightly lane', () => {
+    const workflow = parse(
+      fs.readFileSync(
+        path.join(repoRoot, '.github/workflows/nightly-validation.yml'),
+        'utf8',
+      ),
+    );
+    const lanes: string[] =
+      workflow.jobs['subsystem-lanes'].strategy.matrix.subsystem;
+    expect([...lanes].sort()).toEqual([...FLOW_SUBSYSTEMS].sort());
   });
 
   it('pack parity spec tags mirror the manifest', () => {

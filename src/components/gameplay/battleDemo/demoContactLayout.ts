@@ -1,6 +1,5 @@
 /** Where a melee blow lands and where its loss badge sits, in the effects
  * layer's upright world units.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IMechToken } from '@/types/gameplay';
 

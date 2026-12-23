@@ -9,8 +9,6 @@
  *
  * Targets by total hits, including the new one: 3, 5, 7, 10, 11
  * (MegaMek RulesCharts.java:53 escalatingFailure).
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/piloting-skill-rolls/spec.md
  */
 
 import type { CombatLocationValues } from '@/types/gameplay';

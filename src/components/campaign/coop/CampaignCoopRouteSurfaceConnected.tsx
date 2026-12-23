@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import React, {
   useCallback,
   useEffect,
@@ -241,7 +240,7 @@ export function CampaignCoopRouteSurfaceConnected({
         // reads. Without this the host saw its own committed events
         // only in the audit panel: the campaign object stayed at
         // whatever the page loaded with until a reload, which is the
-        // host-view staleness the tasks.md preamble recorded on
+        // host-view staleness recorded on
         // 2026-08-22. `foldCampaignFrame` returns the fold unchanged
         // (by reference) for a stale or unparseable frame, so a
         // rejected frame re-projects nothing.
@@ -458,5 +457,3 @@ export function CampaignCoopRouteSurfaceConnected({
     </>
   );
 }
-
-export default CampaignCoopRouteSurfaceConnected;

@@ -4,8 +4,6 @@
  * Per `add-campaign-combat-loop` task 2.6: a `scenario_generated` event
  * yields one persisted launchable encounter with correct linkage; a
  * re-run produces no duplicate; an empty day produces no encounters.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

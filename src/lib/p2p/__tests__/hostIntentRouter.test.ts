@@ -1,8 +1,5 @@
 /**
  * Unit tests for the host intent router (§5.3 + §7.2).
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 5
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 7
  */
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';

@@ -19,8 +19,6 @@
  *     in the query string is refused rather than accepted.
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 const { createServer, get: httpGet } = require('node:http');
@@ -75,11 +73,8 @@ function resolveListenerHostname(packaged) {
  * Refuse to boot a non-test process that carries fault configuration
  * (umbrella task 20.2).
  *
- * This file is plain CommonJS and cannot import the TS module, so this
- * mirrors `assertNoFaultControlsConfigured` in
- * `src/lib/testing/faultControls.ts` — that module is the source of
- * truth and its unit tests own the semantics. The mirror can drift,
- * which is why a sibling test spawns server.js rather than trusting it.
+ * `src/lib/testing/__tests__/faultControlsStartup.test.ts` spawns
+ * server.js to prove the refusal.
  *
  * Exiting rather than ignoring is the point. A process that boots and
  * merely declines to honour fault config is one refactor away from
@@ -125,11 +120,10 @@ function resolveListener({ packaged }) {
  * first socket on a match would decide its dice, and the opponent would
  * have no way to notice.
  *
- * That is precisely what the crypto-backed default exists to prevent -
- * `openspec/specs/multiplayer-server/spec.md` requires the server to be
- * the sole source of randomness, to never trust a value claimed by a
- * client, and permits the seed only in a debug mode that is "never
- * permitted in production".
+ * That is precisely what the crypto-backed default exists to prevent:
+ * the server must be the sole source of randomness, never trust a value claimed by a
+ * client, and accept a seed only in a debug mode that is never permitted in
+ * production.
  *
  * IGNORE, DO NOT EXIT. The sibling `assertNoFaultControlsConfigured`
  * kills the process, and that is right for an operator-set env var

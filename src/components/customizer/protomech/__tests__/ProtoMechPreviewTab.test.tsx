@@ -5,11 +5,6 @@
  * throw the shipped "useUnitStore must be used within a UnitStoreProvider"
  * crash, and that the protomech unit-object dispatches to the 'protomech'
  * record-sheet kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/customizer-tabs/spec.md
- *        Requirement: Preview Tab — Scenario: Preview tab opens without crashing
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/multi-unit-tabs/spec.md
- *        Requirement: Per-Type Preview Wiring
  */
 
 jest.mock('jspdf', () => ({
@@ -42,6 +37,17 @@ function makeProtoMechStore() {
 }
 
 describe('ProtoMechPreviewTab — non-mech crash regression gate', () => {
+  // These tests only mount; a drawing still running after the last one would
+  // ask Jest for modules once the test environment is gone.
+  beforeEach(() => {
+    jest
+      .spyOn(getRecordSheetService(), 'renderPreview')
+      .mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('mounts inside the protomech store context without throwing', () => {
     const store = makeProtoMechStore();
     expect(() =>

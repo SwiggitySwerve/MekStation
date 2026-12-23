@@ -2,8 +2,6 @@
  * Critical Slot Color System
  *
  * Colors for system components in critical slot displays.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

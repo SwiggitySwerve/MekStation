@@ -2,8 +2,6 @@
  * Heat Sink Calculations
  *
  * Functions for calculating heat sink requirements and placement.
- *
- * @spec openspec/specs/heat-sink-system/spec.md
  */
 
 import { EngineType } from '../../types/construction/EngineType';

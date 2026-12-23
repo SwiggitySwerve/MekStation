@@ -7,8 +7,6 @@
  * empty-ledger cut (0) carries no rules committed after it. At the head the
  * cut is the whole page, so the late-join snapshot still names the current
  * rules. Snapshot-plus-tail keeps agreeing with the full replay at every cut.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type {
@@ -20,7 +18,6 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
-import { verifyScopedSnapshotEquivalenceAtEveryCut } from '../verifyScopedSnapshotEquivalence';
 import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
@@ -31,6 +28,7 @@ import {
   openCampaignDeliveryHarness,
   PARTICIPANT_PLAYER,
 } from './grantProjectionHarness';
+import { verifyScopedSnapshotEquivalenceAtEveryCut } from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-grant-cut-rules';
 const GM_ID = 'gm-player';

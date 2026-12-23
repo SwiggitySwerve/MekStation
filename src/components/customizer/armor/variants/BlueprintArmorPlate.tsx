@@ -4,8 +4,6 @@
  * full (front and rear share one maximum, so both views fill to one level).
  * A location validation flags for low or critical armor takes the status edge
  * and icon. Either view is a button that selects its location.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';
@@ -71,7 +69,7 @@ export const ARMOR_ISSUE_WORDS: Readonly<Record<ArmorLocationIssue, string>> = {
 };
 
 /** The plate's accessible name: location, points and max, then the split. */
-export function blueprintPlateLabel(
+function blueprintPlateLabel(
   location: MechLocation,
   view: BlueprintView,
   values: PlateValues,

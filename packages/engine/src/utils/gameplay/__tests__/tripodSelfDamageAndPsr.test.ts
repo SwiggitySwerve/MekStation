@@ -252,10 +252,11 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
   });
 });
 
+// Every total below also has the dedicated pilot's -1 (TripodMek.java:274-281).
 describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
   const psr = createDamagePSR('tripod');
 
-  it('resolvePSR applies -1 once for a tripod with every leg intact', () => {
+  it('resolvePSR applies the leg bonus and the dedicated pilot once each with every leg intact', () => {
     const result = resolvePSR({
       pilotingSkill: 5,
       psr,
@@ -267,8 +268,9 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
     });
     expect(result.modifiers.filter((m) => m.value === -1)).toEqual([
       { name: 'Tripod bonus', value: -1, source: 'tripod' },
+      { name: 'Dedicated pilot', value: -1, source: 'cockpit' },
     ]);
-    expect(result.targetNumber).toBe(4);
+    expect(result.targetNumber).toBe(3);
   });
 
   it('turns the bonus into +5 once any leg, including the center leg, is destroyed', () => {
@@ -282,7 +284,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
         isTripodMek: true,
         destroyedLocations: [leg],
       });
-      expect(result.results[0].targetNumber).toBe(10);
+      expect(result.results[0].targetNumber).toBe(9);
     }
   });
 
@@ -307,7 +309,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       componentDamage: DEFAULT_COMPONENT_DAMAGE,
       d6Roller: scriptedD6([3, 3]),
     });
-    expect(stuck.targetNumber).toBe(4);
+    expect(stuck.targetNumber).toBe(3);
 
     const projection = projectStandUpPsr({
       unitState: tripod,
@@ -586,7 +588,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
 describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
   const psr = createDamagePSR('tripod');
 
-  it('runner batch (resolveRunnerPSRs) applies -1 with every leg intact and +5 once a leg is destroyed', () => {
+  it('runner batch (resolveRunnerPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
         unit,
@@ -595,13 +597,13 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
         pilotingSkill: 5,
         d6Roller: scriptedD6([6, 6]),
       }).results[0].targetNumber;
-    expect(batch(runnerTripod())).toBe(4);
+    expect(batch(runnerTripod())).toBe(3);
     expect(
       batch({ ...runnerTripod(), destroyedLocations: ['center_leg'] }),
-    ).toBe(10);
+    ).toBe(9);
   });
 
-  it('interactive batch (resolvePendingPSRs) applies -1 with every leg intact and +5 once a leg is destroyed', () => {
+  it('interactive batch (resolvePendingPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
     const boxcars = () => ({
       dice: [6, 6],
       total: 12,
@@ -636,7 +638,7 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     };
 
     const intact = withDamagePsr(tripodSession());
-    expect(resolvedTargetNumber(intact)).toEqual([4]);
+    expect(resolvedTargetNumber(intact)).toEqual([3]);
 
     const base = tripodSession();
     const legless = withDamagePsr(
@@ -658,6 +660,6 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(legless.currentState.units.attacker.destroyedLocations).toContain(
       'center_leg',
     );
-    expect(resolvedTargetNumber(legless)).toEqual([10]);
+    expect(resolvedTargetNumber(legless)).toEqual([9]);
   });
 });

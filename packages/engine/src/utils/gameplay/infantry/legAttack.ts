@@ -11,9 +11,6 @@
  * Only platoons with `hasAntiMechTraining === true` may declare the attack.
  * Motorized platoons are excluded at the construction layer (see
  * `ANTI_MECH_ELIGIBLE_MOTIVES`), so this module doesn't re-check motive.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §9
- *       (Anti-Mech Leg / Swarm (Simplified))
  */
 
 import type { IInfantryCombatState } from './state';

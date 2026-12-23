@@ -6,9 +6,6 @@
  * base biome generation by the procedural terrain generator
  * (`presetFeaturesToDirectives` / `generateTerrainMap`), so a preset shapes
  * the generated battle map's clustered woods, buildings, roads, and pavement.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 
 import { BiomeType, type IMapPreset } from '../../types/scenario';
@@ -36,7 +33,7 @@ export const OPEN_PLAINS: IMapPreset = {
 /**
  * Rolling hills - gentle elevation changes.
  */
-export const ROLLING_HILLS: IMapPreset = {
+const ROLLING_HILLS: IMapPreset = {
   id: 'rolling_hills',
   name: 'Rolling Hills',
   biome: BiomeType.Plains,
@@ -96,7 +93,7 @@ export const DENSE_FOREST: IMapPreset = {
 /**
  * Small town - scattered buildings.
  */
-export const SMALL_TOWN: IMapPreset = {
+const SMALL_TOWN: IMapPreset = {
   id: 'small_town',
   name: 'Small Town',
   biome: BiomeType.Urban,
@@ -130,7 +127,7 @@ export const INDUSTRIAL_COMPLEX: IMapPreset = {
 /**
  * Megacity - massive urban sprawl.
  */
-export const MEGACITY: IMapPreset = {
+const MEGACITY: IMapPreset = {
   id: 'megacity',
   name: 'Megacity',
   biome: BiomeType.Urban,
@@ -151,7 +148,7 @@ export const MEGACITY: IMapPreset = {
 /**
  * Open desert - flat, minimal terrain.
  */
-export const OPEN_DESERT: IMapPreset = {
+const OPEN_DESERT: IMapPreset = {
   id: 'open_desert',
   name: 'Open Desert',
   biome: BiomeType.Desert,
@@ -187,7 +184,7 @@ export const DESERT_CANYON: IMapPreset = {
 /**
  * Rocky badlands - rough terrain.
  */
-export const ROCKY_BADLANDS: IMapPreset = {
+const ROCKY_BADLANDS: IMapPreset = {
   id: 'rocky_badlands',
   name: 'Rocky Badlands',
   biome: BiomeType.Badlands,
@@ -203,7 +200,7 @@ export const ROCKY_BADLANDS: IMapPreset = {
 /**
  * Volcanic wasteland - lava and rough terrain.
  */
-export const VOLCANIC_WASTELAND: IMapPreset = {
+const VOLCANIC_WASTELAND: IMapPreset = {
   id: 'volcanic_wasteland',
   name: 'Volcanic Wasteland',
   biome: BiomeType.Volcanic,
@@ -223,7 +220,7 @@ export const VOLCANIC_WASTELAND: IMapPreset = {
 /**
  * Frozen tundra - open ice fields.
  */
-export const FROZEN_TUNDRA: IMapPreset = {
+const FROZEN_TUNDRA: IMapPreset = {
   id: 'frozen_tundra',
   name: 'Frozen Tundra',
   biome: BiomeType.Arctic,
@@ -240,7 +237,7 @@ export const FROZEN_TUNDRA: IMapPreset = {
 /**
  * Glacier field - ice and crevasses.
  */
-export const GLACIER_FIELD: IMapPreset = {
+const GLACIER_FIELD: IMapPreset = {
   id: 'glacier_field',
   name: 'Glacier Field',
   biome: BiomeType.Arctic,
@@ -282,7 +279,7 @@ export const MARSHLAND: IMapPreset = {
 /**
  * Tropical jungle - dense vegetation.
  */
-export const TROPICAL_JUNGLE: IMapPreset = {
+const TROPICAL_JUNGLE: IMapPreset = {
   id: 'tropical_jungle',
   name: 'Tropical Jungle',
   biome: BiomeType.Jungle,
@@ -304,7 +301,7 @@ export const TROPICAL_JUNGLE: IMapPreset = {
 /**
  * Mountain pass - restricted terrain.
  */
-export const MOUNTAIN_PASS: IMapPreset = {
+const MOUNTAIN_PASS: IMapPreset = {
   id: 'mountain_pass',
   name: 'Mountain Pass',
   biome: BiomeType.Mountains,
@@ -321,7 +318,7 @@ export const MOUNTAIN_PASS: IMapPreset = {
 /**
  * Alpine valley - mountain-ringed clearing.
  */
-export const ALPINE_VALLEY: IMapPreset = {
+const ALPINE_VALLEY: IMapPreset = {
   id: 'alpine_valley',
   name: 'Alpine Valley',
   biome: BiomeType.Mountains,
@@ -373,26 +370,8 @@ export const MAP_PRESETS: readonly IMapPreset[] = [
 ];
 
 /**
- * Get a map preset by ID.
- */
-export function getMapPresetById(id: string): IMapPreset | undefined {
-  return MAP_PRESETS.find((p) => p.id === id);
-}
-
-/**
  * Get map presets by biome.
  */
 export function getMapPresetsByBiome(biome: BiomeType): readonly IMapPreset[] {
   return MAP_PRESETS.filter((p) => p.biome === biome);
-}
-
-/**
- * Get a random map preset for a biome.
- */
-export function getRandomMapPresetForBiome(biome: BiomeType): IMapPreset {
-  const presets = getMapPresetsByBiome(biome);
-  if (presets.length === 0) {
-    return OPEN_PLAINS; // Fallback
-  }
-  return presets[Math.floor(Math.random() * presets.length)];
 }

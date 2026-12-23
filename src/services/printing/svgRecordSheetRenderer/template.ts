@@ -57,48 +57,6 @@ export function parseSVGTemplate(
 }
 
 /**
- * Load an SVG template from a URL via a raw `fetch`.
- *
- * The mech record-sheet path uses this directly. The shared
- * `TemplateRecordSheetRenderer` instead loads through
- * `MmDataAssetService.loadParsedSVG` (three-source fallback) and hands the
- * result to `parseSVGTemplate`.
- *
- * @throws Error if the template cannot be fetched or is not valid SVG
- */
-export async function loadSVGTemplate(templatePath: string): Promise<{
-  svgDoc: Document;
-  svgRoot: SVGSVGElement;
-}> {
-  const response = await fetch(templatePath);
-
-  // Check for HTTP errors (404, 500, etc.)
-  if (!response.ok) {
-    throw new Error(
-      `Failed to load SVG template "${templatePath}": HTTP ${response.status}. ` +
-        `Run 'npm run fetch:assets' to download required record sheet assets.`,
-    );
-  }
-
-  // Verify content type is SVG/XML (not HTML from a 404 page served by the dev server)
-  const contentType = response.headers.get('content-type') || '';
-  const isValidContentType =
-    contentType.includes('svg') ||
-    contentType.includes('xml') ||
-    contentType.includes('octet-stream');
-
-  if (!isValidContentType && contentType.includes('text/html')) {
-    throw new Error(
-      `Invalid content type for SVG template "${templatePath}": received HTML instead of SVG. ` +
-        `The asset file may be missing. Run 'npm run fetch:assets' to download required assets.`,
-    );
-  }
-
-  const svgText = await response.text();
-  return parseSVGTemplate(svgText, templatePath);
-}
-
-/**
  * Add margins around the SVG document for proper spacing on all edges.
  * Uses the template's own viewBox/size (US Letter 576x756 or ISO 559x806)
  * and expands to the requested paper (612x792 or 595x842) without cropping.
@@ -154,7 +112,6 @@ function setCopyrightYear(svgDoc: Document): Element | null {
 /**
  * Clear demonstration text before any real unit or crew name is inserted.
  * Keep parent text and sibling spans intact, including the original footer layout.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function prepareTemplateText(svgDoc: Document): void {
   for (const field of svgDoc.querySelectorAll('text, tspan')) {

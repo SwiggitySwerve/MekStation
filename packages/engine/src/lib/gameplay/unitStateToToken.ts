@@ -12,9 +12,6 @@
  *
  * Replaces the two divergent inline copies that used to live in
  * `GameplayLayout.tsx` (line 181) and `SpectatorViewPanels.tsx` (line 19).
- *
- * @spec openspec/changes/wire-combat-behavior-dispatch/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/wire-combat-behavior-dispatch/specs/fog-of-war/spec.md
  */
 
 import type {

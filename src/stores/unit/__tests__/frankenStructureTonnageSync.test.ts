@@ -11,9 +11,6 @@
  * _scratch/sm-audit-reports/parity-split1a/owner-r4/java-probe/ (FrankenTonnageProbe.java, probe-output.txt).
  *
  * Real catalog units, loader, store, structure-weight owner and BV calculator.
- *
- * @spec openspec/specs/battle-value-system/spec.md
- * @spec openspec/specs/internal-structure-system/spec.md
  */
 import fs from 'node:fs';
 import path from 'node:path';

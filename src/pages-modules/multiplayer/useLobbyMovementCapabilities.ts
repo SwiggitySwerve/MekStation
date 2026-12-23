@@ -2,12 +2,9 @@
  * Planner capabilities for a hosted lobby match: the seat this identity
  * occupies names the side, and a lobby match records no campaign
  * assignments, so built-ins adapt as the host adapts them.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import { useMemo } from 'react';
 
-import type { NetworkedMovementCapabilities } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -33,10 +30,4 @@ export function useLobbyBattleRoster(
     viewer,
     assigned: NO_ASSIGNED_CATALOG_UNITS,
   });
-}
-
-export function useLobbyMovementCapabilities(
-  ...args: Parameters<typeof useLobbyBattleRoster>
-): NetworkedMovementCapabilities | undefined {
-  return useLobbyBattleRoster(...args)?.capabilities;
 }

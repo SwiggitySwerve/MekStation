@@ -1,8 +1,6 @@
 /**
  * Campaign Missions Page
  * View and manage contracts and missions.
- *
- * @spec openspec/changes/add-campaign-system/specs/campaign-system/spec.md
  */
 import Link from 'next/link';
 import { useState } from 'react';

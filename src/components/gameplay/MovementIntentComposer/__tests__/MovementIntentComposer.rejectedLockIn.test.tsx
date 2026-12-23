@@ -8,8 +8,6 @@
  * The store's `commitComposedMovement` is replaced with stand-ins that apply
  * the store's own accepted / rejected outcomes (see
  * `useGameplayStore.movementIntentRejectedCommit.test.ts` for the real path).
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

@@ -5,7 +5,6 @@
  * Rows are addressed and hashed with the copy owner's canonical encoding,
  * so each table digest here equals that table's `contentHash` in
  * `inventorySqliteDatabase`.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -111,7 +110,7 @@ export class SqliteLinkReader {
     const db = this.db;
     return {
       prepare: (sql: string) => readOnlyStatement(db, sql),
-    } as unknown as Database.Database;
+    } as Database.Database;
   }
 
   has(name: string): boolean {

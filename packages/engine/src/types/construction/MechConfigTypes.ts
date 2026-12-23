@@ -2,8 +2,6 @@
  * Mech Configuration System - Shared Types
  *
  * Type definitions and enums shared across all mech configuration modules.
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 
 import { MechConfiguration } from '../unit/BattleMechInterfaces';
@@ -28,7 +26,7 @@ export type BipedLocation =
 /**
  * All biped locations as an array
  */
-export const BIPED_LOCATION_VALUES: BipedLocation[] = [
+const BIPED_LOCATION_VALUES: BipedLocation[] = [
   MechLocation.HEAD,
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,

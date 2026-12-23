@@ -1,10 +1,8 @@
 /**
  * useCommandRegistry — merged phase-filtered command list for the
- * tactical action dock and context menus.
+ * tactical action dock.
  *
- * Per the spec's "Context Menus Mirror Command Registry" requirement,
- * the dock and both context menus pull from the SAME registry. This
- * hook is the single entry point; downstream surfaces filter the
+ * This hook is the single entry point; downstream surfaces filter the
  * returned list (by category, by target-shape) but never construct
  * commands directly.
  *
@@ -12,9 +10,6 @@
  * `selectedUnitId`. The MegaMek PR #5540 / #5573 firing-arc regression
  * happened because that upstream cross-coupled the two; here they
  * stay independent fields on the shell state.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2, §2.1
  */
 
 import { useMemo } from 'react';
@@ -23,7 +18,6 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import {
   filterCommandsByPhase,
-  type GamePhase,
   type ITacticalCommand,
   type ITacticalCommandContext,
 } from '@/types/gameplay';
@@ -70,16 +64,8 @@ export function buildCommandRegistry(
 
 /**
  * React hook wrapper for `buildCommandRegistry`. Memoised on the
- * full context shape + shell mode so the dock/menu re-renders only
- * when one of those signals changes.
- *
- * Dispatch surfaces:
- *   - TacticalActionDock      (full registry, grouped by category)
- *   - TokenContextMenu        (filter targetsEnemy / friendly-tokens)
- *   - HexContextMenu          (filter targetsHex)
- *
- * All three call this hook with the same context — that is the
- * "context menus mirror command registry" invariant in code.
+ * full context shape + shell mode so the dock re-renders only when one
+ * of those signals changes.
  */
 export function useCommandRegistry(
   ctx: ITacticalCommandContext,
@@ -111,6 +97,8 @@ export function useCommandRegistry(
       ctx.activeUnitElevation,
       ctx.activeUnitInfantryMounted,
       ctx.activeUnitInfantryMountHeight,
+      ctx.activeUnitCanClearTurretJam,
+      ctx.activeUnitStealthArmorOrder,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'
@@ -124,9 +112,8 @@ export function useCommandRegistry(
 }
 
 /**
- * Filter helper — commands valid as targets of a friendly unit token
- * context menu. Includes movement / facing / utility commands that
- * apply to the player's own unit; excludes anything `targetsEnemy`.
+ * Filter helper — commands for a friendly unit: everything that is not
+ * flagged `targetsEnemy`.
  */
 export function filterCommandsForFriendlyToken(
   commands: readonly ITacticalCommand[],
@@ -135,9 +122,8 @@ export function filterCommandsForFriendlyToken(
 }
 
 /**
- * Filter helper — commands valid as targets of an enemy unit token
- * context menu. Includes weapon / physical / utility commands that
- * targetsEnemy.
+ * Filter helper — commands for an enemy unit: only those flagged
+ * `targetsEnemy`.
  */
 export function filterCommandsForEnemyToken(
   commands: readonly ITacticalCommand[],
@@ -146,9 +132,7 @@ export function filterCommandsForEnemyToken(
 }
 
 /**
- * Filter helper — commands valid in a hex context menu. Includes
- * movement-to-hex commands and any utility commands flagged
- * `targetsHex`.
+ * Filter helper — commands for a hex: only those flagged `targetsHex`.
  */
 export function filterCommandsForHex(
   commands: readonly ITacticalCommand[],
@@ -183,9 +167,3 @@ export function groupCommandsByCategory(
     }))
     .filter((g) => g.commands.length > 0);
 }
-
-/**
- * Type re-export for downstream consumers that don't want to reach
- * into the gameplay types barrel.
- */
-export type { GamePhase, ITacticalCommand, ITacticalCommandContext };

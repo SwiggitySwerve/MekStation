@@ -6,8 +6,6 @@
  * - Entity.java:351,710,17365-17370,17917-17926 (`hasOriginalBuildYear`, `failedEquipmentList`)
  * - TestEntity.java:1612-1622 (`getIntroYearValidationYears`)
  * - Mek.java:1720-1734 (`calculateWalk`)
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { readFileSync } from 'node:fs';
@@ -26,10 +24,8 @@ import {
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { unitStateBV } from '@/services/units/unitLoaderService/__tests__/unitStateBV.helpers';
-import {
-  getUnitValidationOrchestrator,
-  initializeUnitValidationRules,
-} from '@/services/validation';
+import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
+import { getUnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import {
   getUnitDraftFingerprint,

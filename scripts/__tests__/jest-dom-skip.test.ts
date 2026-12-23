@@ -64,7 +64,7 @@ describe('jest-dom skip list', () => {
       (file) =>
         !/\.(?:test|spec)\.(?:js|ts|tsx)$/.test(file) ||
         /\.a11y\.test\./.test(file) ||
-        !/^(?:src|scripts|openspec)\//.test(file) ||
+        !/^(?:src|scripts|packages\/[^/]+\/src)\//.test(file) ||
         !fs.existsSync(path.join(ROOT, file)),
     );
     expect(bad).toEqual([]);

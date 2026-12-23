@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
@@ -23,5 +22,3 @@ export function InfantrySpecializationTab({
     </div>
   );
 }
-
-export default InfantrySpecializationTab;

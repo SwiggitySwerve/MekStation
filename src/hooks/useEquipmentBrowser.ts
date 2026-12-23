@@ -8,8 +8,6 @@
  * for availability filtering.
  *
  * Uses JSON-based equipment loading with fallback to hardcoded constants.
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import { useEffect, useMemo, useCallback, useContext, useRef } from 'react';

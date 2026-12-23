@@ -9,13 +9,6 @@
  *   - Objective-Aware Lance Planning
  *   - Objective-Seeking Movement
  *   - Objective-Aware Target Discipline
- *
- * @spec openspec/changes/add-ai-objective-awareness/specs/simulation-system/spec.md
- *   Requirement: Objective-Awareness Tier Parameters
- *   Requirement: Objective Ingestion and Classification
- *   Requirement: Objective-Aware Lance Planning
- *   Requirement: Objective-Seeking Movement
- *   Requirement: Objective-Aware Target Discipline
  */
 
 import type {

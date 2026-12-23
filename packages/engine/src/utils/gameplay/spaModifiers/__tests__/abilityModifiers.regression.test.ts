@@ -6,8 +6,6 @@
  * to-hit when jumping: Jumping Jack nets +1 and Hopping Jack nets +2.
  *
  * This suite guards against silent re-regression.
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/spa-combat-integration/spec.md
  */
 
 import { MovementType } from '@/types/gameplay';

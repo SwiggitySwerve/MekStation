@@ -25,8 +25,7 @@ import {
  * and browser outcome publications against every campaign ledger. Each
  * negative case changes one copied row; valid partial, superseded and
  * legacy states stay clean.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-replication/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import * as sqliteService from '@/services/persistence/SQLiteService';

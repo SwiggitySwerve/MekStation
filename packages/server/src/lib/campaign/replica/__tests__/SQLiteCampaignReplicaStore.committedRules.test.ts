@@ -6,7 +6,6 @@
  * stream, never outruns the stored items, is skipped when the reader would
  * already answer it, holds only rules the strict committed-rules schema
  * accepts, survives a restart, and reaches only a reader that asks for it.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

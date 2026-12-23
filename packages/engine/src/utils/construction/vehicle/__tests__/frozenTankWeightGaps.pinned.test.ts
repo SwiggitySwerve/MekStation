@@ -17,7 +17,6 @@ import { resolveVehicleClanArmor } from '../armor';
 import { getVehicleMountFlags } from '../equipmentMounts';
 import reference from './fixtures/frozen-tank-weight-gaps.reference.json';
 
-/** @spec establish-all-unit-data-parity/vehicle-unit-system */
 // MegaMek 48fcb2f64: TechConstants:394-398; ArmorType:96-101;
 // BLKTankFile:284-304. Only an absent tag inherits the chassis side.
 it.each([

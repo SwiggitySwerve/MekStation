@@ -1,4 +1,3 @@
-/** @spec openspec/changes/extract-campaign-save-reducer/specs/campaign-persistence/spec.md */
 import { createStore } from 'zustand/vanilla';
 
 import type { ICampaign } from '@/types/campaign/Campaign';

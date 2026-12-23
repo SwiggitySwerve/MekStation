@@ -104,19 +104,6 @@ export function cameraViewBox({ pan, viewBox, zoom }: CameraState): ViewBox {
   return { x, y, width, height };
 }
 
-/** Convert a world point using the same view box as the board SVG. */
-export function worldToScreen(
-  world: CameraPoint,
-  camera: CameraState,
-  viewportSize: { width: number; height: number },
-): { x: number; y: number } {
-  const box = cameraViewBox(camera);
-  return {
-    x: ((world.x - box.x) / box.width) * viewportSize.width,
-    y: ((world.y - box.y) / box.height) * viewportSize.height,
-  };
-}
-
 export function transformedViewBoxForCamera(camera: CameraState): string {
   return formatViewBox(cameraViewBox(camera));
 }
@@ -329,7 +316,6 @@ export function fitCameraToHexes({
   if (fitZoom <= 1) {
     // A landscape dock can hide a reachable cell even at whole-board zoom.
     // Keep the scale and slide into free space between the actual controls.
-    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
     const whole = { pan: { x: 0, y: 0 }, zoom: 1 };
     if (!compact || !insets.length) return whole;
     const preferred = {
@@ -420,7 +406,6 @@ export function fitCameraToHexes({
  * A fresh phone camera may turn one hexside in either direction. This moves
  * opposing deployments onto the long axis without turning the home force
  * upside down. Ties favor north. Keep a player's own heading once they turn.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export type BoardFraming = 'standard' | 'adaptive' | 'fixed' | 'focus';
 interface IBoardFit {

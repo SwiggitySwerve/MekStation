@@ -15,8 +15,6 @@
  * typed per-event evidence; no partial baseline can be hydrated from a
  * blocked gate result because accepted events are only returned on the
  * fully-accepted arm.
- *
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -57,10 +55,7 @@ export interface IReplayLibraryCensusState {
   readonly eventsApplied: number;
 }
 
-export {
-  REPLAY_SURFACE_REGISTRY,
-  splitHostStamps,
-} from './ReplayEventAcceptance';
+export { REPLAY_SURFACE_REGISTRY } from './ReplayEventAcceptance';
 
 /**
  * Library census projector: an explicit apply decision for EVERY

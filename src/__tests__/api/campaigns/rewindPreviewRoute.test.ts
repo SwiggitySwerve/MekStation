@@ -1,8 +1,6 @@
 /**
  * POST /api/campaigns/[id]/rewind-preview (seam 16.1-a).
  * Combat-preview harness: real SQLite, real tokens, shipped handler.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

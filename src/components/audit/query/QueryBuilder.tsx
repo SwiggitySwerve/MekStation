@@ -1,8 +1,6 @@
 /**
  * QueryBuilder Component
  * Form for building event queries with filters.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useCallback, useMemo } from 'react';
@@ -215,5 +213,3 @@ export function QueryBuilder({
     </form>
   );
 }
-
-export default QueryBuilder;

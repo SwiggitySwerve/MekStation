@@ -70,6 +70,14 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   TorsoTwist: (session, intent) => {
     session.torsoTwist(intent.unitId, intent.secondaryFacing as Facing);
   },
+  // The session ignores an order the unit may not give, and the host refuses
+  // an order that recorded nothing.
+  ClearTurretJam: (session, intent) => {
+    session.clearTurretJam(intent.unitId);
+  },
+  SwitchStealthArmor: (session, intent) => {
+    session.switchStealthArmor(intent.unitId, intent.on);
+  },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     if (
@@ -120,7 +128,6 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.attackType,
       intent.limb,
     );
-    // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
     if (
       before.currentState.sequencedTurns &&
       session.getSession().events.length === before.events.length

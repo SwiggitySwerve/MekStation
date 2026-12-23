@@ -1,7 +1,5 @@
 /**
  * Aerospace damage chain tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

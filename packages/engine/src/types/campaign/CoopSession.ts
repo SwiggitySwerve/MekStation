@@ -16,8 +16,6 @@
  * `CampaignMatchHost`, `CampaignGmArbiter`, `IGuestProposal`, the React
  * components — but no campaign carried the bit that said "I am a co-op
  * campaign". This module adds that bit.
- *
- * @spec openspec/changes/wire-coop-campaign-route/specs/coop-campaign-sync/spec.md
  */
 
 // =============================================================================
@@ -36,11 +34,6 @@
  *   `IGuestProposal` instead of mutating campaign state directly.
  */
 export type CoopSessionMode = 'host' | 'guest';
-
-/** True iff `value` is one of the two `CoopSessionMode` strings. */
-export function isCoopSessionMode(value: unknown): value is CoopSessionMode {
-  return value === 'host' || value === 'guest';
-}
 
 // =============================================================================
 // Co-op session

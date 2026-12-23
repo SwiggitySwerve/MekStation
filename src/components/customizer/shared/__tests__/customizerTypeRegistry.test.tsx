@@ -2,15 +2,12 @@
  * customizerTypeRegistry — descriptor registry contract tests.
  *
  * The descriptor registry is the single source of truth the customizer router
- * and the four `*ForType` dispatchers resolve against. These tests lock that
+ * and the `*ForType` dispatchers resolve against. These tests lock that
  * contract:
  *   - every `UnitType` resolves a descriptor with every field populated;
  *   - each descriptor wires the SAME component the pre-refactor `switch`
  *     selected for that type (component-identity regression guard);
  *   - unmapped types fall back to the BattleMech descriptor.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 // PreviewTab transitively imports jspdf (ESM-only). Stub it so the descriptor

@@ -8,8 +8,7 @@
  * Only the handles passed in are read, only with statements SQLite
  * reports as read-only, and nothing global is opened or changed.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 import { scanBattles } from './battleLinks';

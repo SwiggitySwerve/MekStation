@@ -227,7 +227,6 @@ async function downloadPdf(page: Page, dest: string) {
   return download;
 }
 
-/** @spec openspec/specs/customizer-responsive-layout/spec.md */
 test('phone Quick Sheet, Paper and print options fit without overlapping @customizer', async ({
   page,
 }, info) => {
@@ -485,7 +484,6 @@ test('Print writes one current sheet into the reserved window at the selected pa
   await expectPrintWindowClosesAfterPrint(page);
 });
 
-/** @spec openspec/specs/record-sheet-export/spec.md */
 test('a listed armor pattern that cannot load offers a paper retry without losing the draft @customizer', async ({
   page,
 }) => {
@@ -860,7 +858,6 @@ for (const model of [
     },
   },
 ]) {
-  /** @spec openspec/specs/record-sheet-export/spec.md */
   test(`${model.chassis} generated dots agree on Paper, print and PDF on Letter and A4 @customizer`, async ({
     page,
   }, info) => {
@@ -1001,7 +998,6 @@ for (const model of [
     kind: 'infantry',
   },
 ]) {
-  /** @spec openspec/specs/record-sheet-export/spec.md */
   test(`${model.chassis} prints visible positions and matches the phone on both papers @customizer`, async ({
     page,
   }, info) => {

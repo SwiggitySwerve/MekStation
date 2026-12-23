@@ -4,8 +4,6 @@
  * Per `complete-multiplayer-game-surface` task 2.2 / 2.4: each tactical
  * action maps to the correct server `IIntentPayload`, and a malformed
  * payload maps to `null` so the surface never sends garbage.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -20,8 +18,11 @@ import {
   ejectIntent,
   endPhaseIntent,
   goProneIntent,
+  passActivationIntent,
   requestSpotIntent,
   standIntent,
+  clearTurretJamIntent,
+  switchStealthArmorIntent,
   torsoTwistIntent,
   toServerIntent,
   withdrawIntent,
@@ -316,6 +317,37 @@ describe('toServerIntent torso twist', () => {
   });
 });
 
+describe('toServerIntent unit system orders', () => {
+  it('maps a cleared turret jam', () => {
+    const wire = toServerIntent(clearTurretJamIntent(PEER, { unitId: 'tank' }));
+    expect(IntentPayloadSchema.parse(wire)).toEqual({
+      kind: 'ClearTurretJam',
+      unitId: 'tank',
+    });
+    expect(
+      toServerIntent(clearTurretJamIntent(PEER, { unitId: '' })),
+    ).toBeNull();
+  });
+
+  it('maps a stealth armor switch, which must say on or off', () => {
+    const wire = toServerIntent(
+      switchStealthArmorIntent(PEER, { unitId: 'archer', on: false }),
+    );
+    expect(IntentPayloadSchema.parse(wire)).toEqual({
+      kind: 'SwitchStealthArmor',
+      unitId: 'archer',
+      on: false,
+    });
+    expect(
+      toServerIntent({
+        type: 'switchStealthArmor',
+        payload: { unitId: 'archer' },
+        authorPeerId: PEER,
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('toServerIntent — declareAttack', () => {
   it('maps an attack intent to an Attack wire payload', () => {
     const intent = declareAttackIntent(PEER, {
@@ -421,6 +453,18 @@ describe('toServerIntent — endPhase / concede', () => {
     expect(toServerIntent(endPhaseIntent(PEER))).toEqual({
       kind: 'AdvancePhase',
     });
+  });
+
+  it('maps confirmHeat to AdvancePhase', () => {
+    expect(
+      toServerIntent({ type: 'confirmHeat', payload: {}, authorPeerId: PEER }),
+    ).toEqual({ kind: 'AdvancePhase' });
+  });
+
+  it('maps passActivation to the Pass wire payload', () => {
+    const wire = toServerIntent(passActivationIntent(PEER, 'player-1'));
+    expect(wire).toEqual({ kind: 'Pass', unitId: 'player-1' });
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
   it('maps eject to the Eject wire payload', () => {

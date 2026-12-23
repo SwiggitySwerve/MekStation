@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import { buildInfantryUnitObject } from '@/components/customizer/infantry/buildInfantryUnitObject';
 import { buildProtoMechUnitObject } from '@/components/customizer/protomech/buildProtoMechUnitObject';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';

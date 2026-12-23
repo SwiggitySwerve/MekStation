@@ -1,7 +1,7 @@
 /**
  * Task 1.8 — Threat-score delta: gunnery-2 attacker vs gunnery-5 attacker.
  *
- * Spec contract: simulation-system/spec.md
+ * Covers:
  *   MODIFIED Requirement: "Pilot Skills Drive AI Decisions"
  *   Scenario: "AI threat scoring uses real gunnery"
  *

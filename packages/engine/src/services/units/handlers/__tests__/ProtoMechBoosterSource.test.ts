@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/unit-services/spec.md */
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createDefaultProtoMechState } from '@/stores/protoMechState';

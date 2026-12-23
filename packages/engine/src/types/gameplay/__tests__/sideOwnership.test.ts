@@ -1,7 +1,5 @@
 /**
  * Unit tests for the side-ownership UI gate helpers.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 6
  */
 
 import {

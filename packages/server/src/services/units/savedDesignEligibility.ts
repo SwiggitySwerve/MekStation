@@ -10,9 +10,6 @@ import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
  * the reference, revision, name and tonnage the Solo wizard sends. This
  * module only explains a refusal: it reads the unit type and configuration
  * the combat snapshot schemas accept from those schemas themselves.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
@@ -40,7 +37,7 @@ interface IDiscriminant {
 /** Unit type and configuration each recorded combat snapshot accepts. */
 const COMBAT_DISCRIMINANTS = recordedCustomCombatSnapshotSchema.options.map(
   (option) => {
-    const shape = option.shape as unknown as Readonly<
+    const shape = option.shape as Readonly<
       Record<string, IDiscriminant | undefined>
     >;
     return { unitType: shape.unitType!, configuration: shape.configuration };

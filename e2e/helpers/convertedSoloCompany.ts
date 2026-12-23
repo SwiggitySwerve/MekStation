@@ -2,7 +2,6 @@
  * Run the schema-1 rehearsal in a separate process. Only the selected
  * disposable Playwright database receives a copy. No client import of
  * server code, URL credential, browser storage seed or recorded trace.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { expect, type BrowserContext } from '@playwright/test';
 import { spawnSync } from 'node:child_process';

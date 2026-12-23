@@ -6,8 +6,6 @@
  * un-listed `Map` or `Date` field the `Expect`/`Equal` assignment fails
  * to compile and the build breaks — satisfying the spec scenario
  * "Field-map drift fails the build".
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
  */
 
 import {

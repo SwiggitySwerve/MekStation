@@ -9,8 +9,6 @@
  * This guard lists the only non-test source files whose CODE mentions
  * `capturedAt`. A new mention fails here, so the question is asked again
  * instead of a reader being patched in quietly.
- *
- * @spec openspec/specs/campaign-refit-and-prestige/spec.md
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
@@ -33,6 +31,10 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   'engine/InteractiveSession.lifecycle.ts': ['capturedAt: options.capturedAt,'],
   // A completed session supplies its own stable wall-clock instant.
   'lib/campaign/battle/campaignBattle.ts': ['capturedAt: session.updatedAt,'],
+  // A co-op mission is stamped with the real time of its last event.
+  'lib/multiplayer/server/coopMissionOutcome.ts': [
+    'capturedAt: events[events.length - 1].timestamp,',
+  ],
   // Salvage passes the instant through to the record stamp.
   'lib/campaign/salvage/salvageEngine.ts': ['outcome.capturedAt,'],
   'lib/campaign/salvage/salvageUnitRecovery.ts': [

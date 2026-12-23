@@ -4,7 +4,6 @@
  * Rules for Biped vs Quad chassis: manipulator count, slot capacity,
  * and arm-mount eligibility.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Manipulator Configuration
  */
 
@@ -13,7 +12,6 @@ import {
   BALocation,
   BA_BIPED_SLOT_CAPACITY,
   BA_QUAD_SLOT_CAPACITY,
-  BAManipulator,
 } from '@/types/unit/BattleArmorInterfaces';
 
 /**
@@ -26,28 +24,6 @@ export function getSlotCapacity(
   return chassisType === BAChassisType.BIPED
     ? BA_BIPED_SLOT_CAPACITY
     : BA_QUAD_SLOT_CAPACITY;
-}
-
-/**
- * Return the default manipulators for a chassis type.
- * Biped defaults to Basic Claw on each arm.
- * Quad returns an empty array (no arms).
- */
-export function getDefaultManipulators(
-  chassisType: BAChassisType,
-): [BAManipulator, BAManipulator] | [] {
-  if (chassisType === BAChassisType.BIPED) {
-    return [BAManipulator.BASIC_CLAW, BAManipulator.BASIC_CLAW];
-  }
-  return [];
-}
-
-/**
- * Determine whether arm-mounted equipment is allowed given chassis type.
- * Quad chassis has no arms; arm mounting is always disallowed.
- */
-export function isArmMountAllowed(chassisType: BAChassisType): boolean {
-  return chassisType === BAChassisType.BIPED;
 }
 
 /**

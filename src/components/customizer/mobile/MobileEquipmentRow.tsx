@@ -4,8 +4,6 @@
  * Compact list row for displaying equipment items in the mobile loadout view.
  * Shows Name, Location, Heat, Crits, Weight with edit/remove actions.
  * Touch-friendly with 44px minimum height for accessibility.
- *
- * @spec c:\Users\wroll\.cursor\plans\mobile_loadout_full-screen_redesign_00a59d27.plan.md
  */
 
 import React, { useCallback, useState } from 'react';
@@ -431,5 +429,3 @@ export function MobileEquipmentRow({
     </div>
   );
 }
-
-export default MobileEquipmentRow;

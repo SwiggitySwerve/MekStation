@@ -75,7 +75,6 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.validTargetUnitIds).toBe(validTargetUnitIds);
   });
 
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   it('passes movement routes and bands to the scene unchanged', async () => {
     const traces = [
       { id: 'u', friendly: true, path: [], jumping: false, draft: true },
@@ -89,7 +88,6 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.movementBands).toBe(movementBands);
   });
 
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   it('states the drafted route total and facing in a fixed Orbit status', async () => {
     const routeTotal: IWaypointRouteTotal = {
       mode: MovementType.Run,

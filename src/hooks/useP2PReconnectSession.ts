@@ -38,9 +38,9 @@ import {
 export { deriveReconnectRoomCode };
 import { logger } from '@/utils/logger';
 
-export const RECONNECT_HOST_WAIT_MS = 10_000;
+const RECONNECT_HOST_WAIT_MS = 10_000;
 /** How long a sent reconnect request may go without any host reply. */
-export const RECONNECT_REPLAY_WAIT_MS = 10_000;
+const RECONNECT_REPLAY_WAIT_MS = 10_000;
 const HOST_POLL_INTERVAL_MS = 250;
 /** The only `peer-rejected` reason a reconnect request can provoke. */
 const WRONG_MATCH_REASON = 'wrong-match';

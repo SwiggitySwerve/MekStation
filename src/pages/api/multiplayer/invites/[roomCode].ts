@@ -13,8 +13,6 @@
  * bearer verified against the server-derived campaign-session scope and
  * returns the co-op campaignId, never match metadata. It claims no seat:
  * WS membership, revocation and seat checks remain the authority.
- *
- * @spec openspec/changes/add-multiplayer-lobby-and-matchmaking-2-8/specs/multiplayer-server/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

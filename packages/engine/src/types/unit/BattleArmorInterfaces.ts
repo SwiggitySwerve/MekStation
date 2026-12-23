@@ -3,8 +3,6 @@
  *
  * Defines all types, enums, and interfaces required for Battle Armor
  * construction per the battle-armor-unit-system spec delta.
- *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';
@@ -527,9 +525,6 @@ export const BA_VALIDATION_RULES = {
   VAL_BA_MOVE_TYPE: 'VAL-BA-MOVE-TYPE',
 } as const;
 
-export type BAValidationRuleId =
-  (typeof BA_VALIDATION_RULES)[keyof typeof BA_VALIDATION_RULES];
-
 // ============================================================================
 // IBattleArmorUnit — main construction interface
 // ============================================================================
@@ -590,9 +585,6 @@ export interface IBattleArmorUnit {
    * Matches the shape called out in the spec delta
    * (`perTrooper.defensive`, `perTrooper.offensive`, `squadTotal`,
    * `pilotMultiplier`, `final`).
-   *
-   * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
-   *       Requirement: BA BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IBABreakdown;
 }

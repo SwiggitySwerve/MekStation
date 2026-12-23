@@ -64,9 +64,6 @@ export interface IPSRBatchResult {
  * coarse buckets that partition `PSRTrigger`.
  * Consumers (the readable formatter, metrics aggregators) bucket PSRs
  * by category instead of enumerating individual codes.
- *
- * @spec openspec/specs/piloting-skill-rolls/spec.md
- *   Requirement: PSR Reason Category Bucket Helper
  */
 export type PSRReasonCategory = 'movement' | 'damage' | 'heat' | 'recovery';
 
@@ -77,9 +74,6 @@ export type PSRReasonCategory = 'movement' | 'damage' | 'heat' | 'recovery';
  * one of `'movement' | 'damage' | 'heat' | 'recovery'`. The lookup table
  * satisfies `Record<PSRTrigger, PSRReasonCategory>` so adding a new
  * `PSRTrigger` member fails the typechecker until it's categorised.
- *
- * @spec openspec/specs/piloting-skill-rolls/spec.md
- *   Requirement: PSR Reason Category Bucket Helper
  */
 const PSR_REASON_CATEGORY_BY_TRIGGER = {
   [PSRTrigger.PhaseDamage20Plus]: 'damage',

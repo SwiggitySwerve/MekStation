@@ -1,8 +1,6 @@
 /**
  * ReplayTimeline Component
  * Horizontal timeline scrubber with event markers and seek functionality.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React, { useMemo, useRef, useState } from 'react';
@@ -267,5 +265,3 @@ export function ReplayTimeline({
     </div>
   );
 }
-
-export default ReplayTimeline;

@@ -5,8 +5,6 @@
  * mismatches without extra store reads, then starts the per-grant
  * delivery session. Lives beside handleCampaignJoin; it does not
  * replace the room-code guest path.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import type { Database } from 'better-sqlite3';

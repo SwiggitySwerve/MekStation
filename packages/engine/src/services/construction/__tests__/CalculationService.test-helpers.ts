@@ -3,8 +3,6 @@
  *
  * Tests for mech calculation service covering totals, battle value, heat
  * profiles, and movement calculations.
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';

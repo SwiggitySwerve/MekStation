@@ -21,8 +21,6 @@
  *
  * Each case gathers its facts into one object and compares it with the
  * expected object, so a failure prints every diverging fact at once.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay';

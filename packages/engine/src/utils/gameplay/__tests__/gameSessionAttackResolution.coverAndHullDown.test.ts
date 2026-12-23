@@ -1,7 +1,5 @@
 import type { IWeapon } from '@/simulation/ai/types';
 /**
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Finding 5 parity suite: interactive (`resolveAttack` / `InteractiveSession`)
  * vs simulated (`SimulationRunner` `resolveWeaponHit`) hit-location handling
  * for covered and hull-down BattleMechs.
@@ -21,8 +19,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  *
  * MekStation v1 house-rule & hit-location owner contracts:
  * - `docs/CAMPAIGN-HOUSE-RULES.md:21-22` (`hullDownCover = 'replace'`)
- * - `openspec/specs/hull-down-position/spec.md:32-73`
- * - `openspec/specs/to-hit-resolution/spec.md:197-213`
  * - `packages/engine/src/utils/gameplay/hitLocation.ts:230-238,308-314`
  *   (front-arc hull-down leg hits redirect to `center_torso` before tripod/cover checks)
  */

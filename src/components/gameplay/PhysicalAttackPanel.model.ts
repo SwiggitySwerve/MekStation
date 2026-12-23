@@ -142,7 +142,7 @@ export function findPhysicalAttackTargetState(
  * Stand-in weight when the engine has no entry, matching the engine's own
  * attacker default (`buildEnginePhysicalContext`) and the commit store's.
  */
-export const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
+const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
 export interface IPhysicalAttackTonnages {
   readonly attackerTonnage: number;
@@ -154,7 +154,6 @@ export interface IPhysicalAttackTonnages {
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
  * resolves with), so row, forecast and commit agree. An explicit attacker
  * override (panel prop) wins; a missing entry uses the stand-in.
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,

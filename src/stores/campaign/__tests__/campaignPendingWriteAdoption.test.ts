@@ -13,8 +13,6 @@
  * The "reload" is: persistence state back to initial (a new document), while
  * the campaign store keeps what localStorage would keep - the copy, its cache
  * key and its marker.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { StoreApi } from 'zustand';

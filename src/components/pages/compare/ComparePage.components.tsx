@@ -1,4 +1,3 @@
-/** @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
 import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
 import { NoStockMatches } from '@/components/compare/DesignCompareNotice';

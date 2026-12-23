@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
- */
 import {
   diffDesigns,
   toComparableDesign,

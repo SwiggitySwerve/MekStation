@@ -1,7 +1,6 @@
 /**
  * Wording for the server's recovery quotes. Nothing here prices, dates or
  * judges an order; every figure is read from the quote as sent.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import type {
@@ -13,7 +12,7 @@ import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import { pilotNameFor } from '../deployment/soloDeploymentModel';
 
-export const RECOVERY_KIND_LABEL: Readonly<
+const RECOVERY_KIND_LABEL: Readonly<
   Record<ISoloRecoveryQuote['kind'], string>
 > = Object.freeze({
   repair: 'Repairs',

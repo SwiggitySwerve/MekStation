@@ -5,11 +5,6 @@
  * throw the shipped "useUnitStore must be used within a UnitStoreProvider"
  * crash, and that the infantry unit-object dispatches to the 'infantry'
  * record-sheet kind.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- *        Requirement: Preview Tab — Scenario: Preview tab opens without crashing
- * @spec openspec/specs/multi-unit-tabs/spec.md
- *        Requirement: Per-Type Preview Wiring
  */
 
 jest.mock('jspdf', () => ({
@@ -53,6 +48,17 @@ type PendingInfantryRender = {
 const pendingInfantryRenders: PendingInfantryRender[] = [];
 
 describe('InfantryPreviewTab — non-mech crash regression gate', () => {
+  // These tests only mount; a drawing still running after the last one would
+  // ask Jest for modules once the test environment is gone.
+  beforeEach(() => {
+    jest
+      .spyOn(getRecordSheetService(), 'renderPreview')
+      .mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('mounts inside the infantry store context without throwing', () => {
     const store = makeInfantryStore();
     expect(() =>

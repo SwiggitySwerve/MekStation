@@ -123,8 +123,9 @@ The catalog converter and editor share `armorKitDefinitions.json`. Resolve
 aliases to the native kit, its flags and registry divisor before applying
 augmentations or beast effects. The generic editor preset and a named native
 kit can have different divisors. A native Ablative, Standard kit has divisor
-1.0. The editor's generic Ablative preset retains the local 1.5 default in
-`openspec/specs/infantry-unit-system/spec.md:290–299`.
+1.0. The editor's generic presets use the local defaults in
+`packages/engine/src/stores/infantryStatePatches.ts`: 1.5 for Ablative, 2 for
+Clan and 1 for every other preset.
 
 `legacyInfantryUpgrade.ts` reconciles documents missing mounted installations
 with their library source. Restore omitted facts once. Respect explicit

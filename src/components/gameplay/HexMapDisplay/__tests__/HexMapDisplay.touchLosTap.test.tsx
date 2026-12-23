@@ -5,7 +5,6 @@
  * unit keep clearing it, and the tap still reaches the normal order handler.
  * Only a touch press on this map pins: a touch elsewhere or on another
  * map, a cancelled press and a later keyboard activation never do.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { within } from '@testing-library/react';
 

@@ -3,18 +3,6 @@
  * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
  * consumption + explosion seam in `runAttackPhase`.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Heat Lifecycle Events"
- *       (Scenarios: alpha-strike at heat 0 → shutdown event chain;
- *        Heat phase events fire even when heat is zero)
- *     - "Ammo Consumption and Explosion Events"
- *       (Scenarios: AC/20 cookoff from internal critical; with CASE
- *        explosion stays in source location)
- *   openspec/changes/add-combat-fidelity-suite/specs/ammo-explosion-system/spec.md
- *     - "Heat-Triggered Ammo Explosion"
- *       (Scenarios: heat 19 with seeded roller; heat 19 with safe roll)
- *
  * Determinism strategy:
  *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
  *     ammo-explosion rolls used inside the runner phases.

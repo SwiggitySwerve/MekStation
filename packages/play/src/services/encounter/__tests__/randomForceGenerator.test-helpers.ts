@@ -490,9 +490,7 @@ describe('generateRandomForce — IForce shape', () => {
 // =============================================================================
 // Spec Fix 4 — default bvTolerance is ±5%
 //
-// Spec scenario from
-// openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md:
-// generating a force with bvBudget=5000, count=3, no explicit tolerance MUST land
+// Generating a force with bvBudget=5000, count=3, no explicit tolerance MUST land
 // inside [4750, 5250].
 // =============================================================================
 

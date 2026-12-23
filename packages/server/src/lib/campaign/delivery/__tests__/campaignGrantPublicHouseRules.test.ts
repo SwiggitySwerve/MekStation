@@ -9,8 +9,6 @@
  * the same member the same view and digest, on first join, through the
  * scoped snapshot frame, and on reconnect, without the save's other material
  * or a synthetic item at the withheld cut.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { IProjectCampaignStreamPage } from '@/lib/campaign/delivery/campaignDeliveryTypes';
@@ -39,7 +37,6 @@ import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
-import { verifyScopedSnapshotEquivalenceAtEveryCut } from '../verifyScopedSnapshotEquivalence';
 import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
@@ -51,6 +48,7 @@ import {
   PARTICIPANT_GM,
   PARTICIPANT_PLAYER,
 } from './grantProjectionHarness';
+import { verifyScopedSnapshotEquivalenceAtEveryCut } from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-grant-public-rules';
 const GM_ID = 'gm-player';

@@ -11,8 +11,6 @@
  * - loaders/MtfFile.java:544-552,1189-1203,1224-1241; units/Entity.java:710,5186-5188 (`failedEquipmentList`)
  * - testresources/data/mekfiles/UnitVerifierOptions.xml:43-45 (`mek` ignore list)
  * - verifier/TestEntity.java:1624-1638; verifier/TestMek.java:763 (`showFailedEquip`)
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { readFileSync } from 'node:fs';
@@ -24,10 +22,8 @@ import {
   parseUnit,
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
-import {
-  getUnitValidationOrchestrator,
-  initializeUnitValidationRules,
-} from '@/services/validation';
+import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
+import { getUnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import {
   getUnitEditHistory,
   runUnitEditTransaction,

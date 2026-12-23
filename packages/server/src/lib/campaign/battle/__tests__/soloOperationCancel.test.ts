@@ -1,8 +1,6 @@
 /**
  * Cancelling a review releases only the staging it still owns. Assets that a
  * shared-vault consumer adopted or edited survive; the campaign is released.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';

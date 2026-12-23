@@ -6,10 +6,9 @@ import zeus from '../../../../../../public/data/units/battlemechs/4-clan-invasio
 import atlas from '../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Atlas AS8-K.json';
 import catapult from '../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Catapult II CPLT-L7L.json';
 import cerberus from '../../../../../../public/data/units/battlemechs/6-dark-age/experimental/Cerberus MR-7K.json';
-import { ARMOR_EXPORT_FAMILIES } from '../MTFArmorClassification';
 import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
-import { formatArmorType, getMTFArmorIdentities } from '../MTFVocabulary';
+import { formatArmorType } from '../MTFVocabulary';
 
 // MegaMek 48fcb2f64 ArmorType.java:521,1051,1108,1139,2069;
 // Mek.java:5385-5403; MtfFile.java:414-466. Expectations are independent
@@ -25,24 +24,13 @@ const addedArmorNames = [
 const exporter = new MTFExportService();
 
 describe('MTF armor coverage of the loader contract', () => {
-  it('classifies exactly every accepted loader identity', () => {
-    const identities = schema.$defs.standardArmorType.enum;
-    expect(Object.keys(ARMOR_EXPORT_FAMILIES).sort()).toEqual(
-      [...identities].sort(),
-    );
-    for (const type of identities) {
+  it('accepts every loader identity through the unit contract', () => {
+    for (const type of schema.$defs.standardArmorType.enum) {
       expect(
         UnitContract.safeParse({ ...jenner, armor: { ...jenner.armor, type } })
           .success,
       ).toBe(true);
     }
-  });
-
-  it('has exact vocabulary equality with the classified mech identities', () => {
-    const mechIdentities = Object.entries(ARMOR_EXPORT_FAMILIES)
-      .filter(([, family]) => family === 'MTF:mech')
-      .map(([type]) => type);
-    expect([...getMTFArmorIdentities()].sort()).toEqual(mechIdentities.sort());
   });
 
   it.each(addedArmorNames)('uses the pinned name for %s', (type, name) => {

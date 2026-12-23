@@ -1,8 +1,6 @@
 /**
  * Server enrollment accepts every wizard stock card exactly as RosterStep
  * submits it (name, tonnage and unitRef from WIZARD_REPRESENTATIVE_UNITS).
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

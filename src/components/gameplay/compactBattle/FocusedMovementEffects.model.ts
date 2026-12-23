@@ -3,8 +3,6 @@
  * its real draft through the composer's own decision. Any other visible ally
  * shows the move it applied this turn, priced by the shared to-hit rules.
  * Enemies, hidden units and units without real figures show nothing.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import {
   GameEventType,

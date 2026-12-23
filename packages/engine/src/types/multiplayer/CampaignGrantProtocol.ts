@@ -8,8 +8,6 @@
  * Wire law: delivery frames carry deliverySequence plus the projected
  * event (no source sequence) and the epoch baseline. They MUST NOT
  * carry journal position, revision, commitPosition, or eventDigest.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import { z } from 'zod';
@@ -26,37 +24,31 @@ const tsSchema = z.string().min(1);
  * Replica resume cursor. afterSequence is exclusive: the source
  * delivers items with deliverySequence greater than this value.
  */
-export const CampaignGrantDeliveryCursorSchema = z
+const CampaignGrantDeliveryCursorSchema = z
   .object({
     deliveryEpochId: z.string().min(1),
     afterSequence: z.number().int().nonnegative(),
   })
   .strict();
-export type ICampaignGrantDeliveryCursor = z.infer<
-  typeof CampaignGrantDeliveryCursorSchema
->;
 
 /**
  * Epoch baseline returned on a successful page or a stale-epoch
  * rebaseline. effectiveGeneration is the privacy-owned generation
  * already stored with the epoch; it is not a journal revision.
  */
-export const CampaignGrantEpochBaselineSchema = z
+const CampaignGrantEpochBaselineSchema = z
   .object({
     deliveryEpochId: z.string().min(1),
     effectiveGeneration: z.number().int(),
   })
   .strict();
-export type ICampaignGrantEpochBaseline = z.infer<
-  typeof CampaignGrantEpochBaselineSchema
->;
 
 /**
  * Campaign event as delivered to one grant. Source stream sequence is
  * omitted so a consumer cannot count withheld global positions.
  * `.strict()` rejects journal fields smuggled onto the event.
  */
-export const CampaignGrantProjectedEventSchema = z
+const CampaignGrantProjectedEventSchema = z
   .object({
     type: CampaignEventTypeSchema,
     campaignId: z.string().min(1),
@@ -72,23 +64,17 @@ export const CampaignGrantProjectedEventSchema = z
       ),
   })
   .strict();
-export type ICampaignGrantProjectedEventWire = z.infer<
-  typeof CampaignGrantProjectedEventSchema
->;
 
 /**
  * One delivered row. Ordering authority is deliverySequence inside
  * the grant's epoch, never a journal field.
  */
-export const CampaignGrantDeliveryItemSchema = z
+const CampaignGrantDeliveryItemSchema = z
   .object({
     deliverySequence: z.number().int().positive(),
     event: CampaignGrantProjectedEventSchema,
   })
   .strict();
-export type ICampaignGrantDeliveryItemWire = z.infer<
-  typeof CampaignGrantDeliveryItemSchema
->;
 
 /**
  * Replica join on the existing campaign WebSocket path. `token` is
@@ -105,7 +91,6 @@ export const CampaignGrantJoinSchema = z.object({
   token: z.unknown(),
   cursor: z.union([CampaignGrantDeliveryCursorSchema, z.null()]),
 });
-export type ICampaignGrantJoin = z.infer<typeof CampaignGrantJoinSchema>;
 
 /**
  * A participant reporting the highest per-grant delivery sequence it has
@@ -128,7 +113,6 @@ export const CampaignGrantAckSchema = z
     ackedSequence: z.number().int().nonnegative(),
   })
   .strict();
-export type ICampaignGrantAck = z.infer<typeof CampaignGrantAckSchema>;
 
 /**
  * Backfill or live delivery. items may be empty on the join handshake
@@ -165,9 +149,6 @@ export const CampaignGrantRebaselineSchema = z
     baseline: CampaignGrantEpochBaselineSchema,
   })
   .strict();
-export type ICampaignGrantRebaseline = z.infer<
-  typeof CampaignGrantRebaselineSchema
->;
 
 /**
  * Late-join scoped snapshot. asOfDeliverySequence is the per-grant
@@ -188,6 +169,3 @@ export const CampaignGrantSnapshotSchema = z
     event: CampaignGrantProjectedEventSchema,
   })
   .strict();
-export type ICampaignGrantSnapshot = z.infer<
-  typeof CampaignGrantSnapshotSchema
->;

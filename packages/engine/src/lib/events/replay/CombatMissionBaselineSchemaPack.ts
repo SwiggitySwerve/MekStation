@@ -24,8 +24,6 @@
  * (`CommandScreenDomain` ends in `(string & {})`), so it is a string.
  *
  * Not wired to production replay until the task-11 composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

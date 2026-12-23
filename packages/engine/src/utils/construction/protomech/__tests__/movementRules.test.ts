@@ -5,8 +5,6 @@
  * `TestProtoMek.correctMovement` (MegaMek 48fcb2f64, TestProtoMek.java:443-470) run by
  * `fixtures/ProtoMekMovementProbe.java` over synthetic variants text-edited from the
  * pinned Hydra 2. Every variant must get Java's verdict and Java's message.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import {

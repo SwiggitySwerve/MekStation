@@ -9,8 +9,6 @@
  * in Node regardless of the DOM emulation layer. The service's `baseDir`
  * constructor argument is left undefined so it resolves against the actual
  * project root, where `public/data/units/battlemechs/` lives.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';

@@ -6,8 +6,6 @@
  *
  * Per `add-replay-timeline-markers` (combat-analytics delta —
  * "Replay Timeline Key-Moment Markers Contract").
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -89,5 +87,3 @@ export function PhaseChangeMarkers({
     </div>
   );
 }
-
-export default PhaseChangeMarkers;

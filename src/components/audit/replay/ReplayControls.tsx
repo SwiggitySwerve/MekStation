@@ -1,8 +1,6 @@
 /**
  * ReplayControls Component
  * VCR-style playback control buttons for replaying game events.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React from 'react';
@@ -241,5 +239,3 @@ export function ReplayControls({
     </div>
   );
 }
-
-export default ReplayControls;

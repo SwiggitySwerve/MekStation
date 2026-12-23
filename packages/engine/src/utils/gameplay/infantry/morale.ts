@@ -9,9 +9,6 @@
  *   roll ≥ TN               → pass (stay in fight)
  *   roll = TN − 1            → pinned (skip firing/movement next phase)
  *   roll ≤ TN − 2            → routed (retreat off-board, no further combat)
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Morale Rule
  */
 
 import { defaultD6Roller, type D6Roller } from '../diceTypes';

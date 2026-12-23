@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
@@ -57,7 +56,6 @@ describe('Guided Battle integration on a wide display', () => {
     expect(useAnimationQueue.getState()).toBe(before);
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   it('scrubs movement and shooting locks and distinguishes a review from new fire', async () => {
     const { props } = await getStaticProps();
     render(<GuidedBattlePage {...props} />);

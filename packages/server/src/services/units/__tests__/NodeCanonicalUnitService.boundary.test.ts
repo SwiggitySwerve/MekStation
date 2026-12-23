@@ -9,8 +9,6 @@
  * The tests build a throwaway catalog directory under the OS temp dir with a
  * hand-written `index.json` and unit files, then point the service's
  * `baseDir` at it.
- *
- * @spec openspec/specs/validation-patterns/spec.md
  */
 
 import * as fs from 'fs';

@@ -1,8 +1,6 @@
 /**
  * Hex Grid Interfaces
  * Core type definitions for the hex grid system.
- *
- * @spec openspec/specs/hex-coordinate-system/spec.md
  */
 
 // =============================================================================

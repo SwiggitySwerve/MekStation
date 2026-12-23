@@ -1,6 +1,5 @@
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 
-/** @spec openspec/specs/unit-validation-framework/spec.md */
 import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import {
   COCKPIT_DEFINITIONS,
@@ -60,7 +59,7 @@ function resolveCatalogEquipmentTechBase(
 }
 
 /** One live date accessor; catalog date corrections need no validator changes. */
-export function getMechComponentIntroductionDates(
+function getMechComponentIntroductionDates(
   unit: IValidatableUnit,
 ): readonly { name: string; introductionYear?: number }[] {
   const mixed = unit.techBaseMode === TechBaseMode.MIXED;

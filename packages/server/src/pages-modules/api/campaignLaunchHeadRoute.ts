@@ -25,8 +25,6 @@
  *   resolver throws `no-effective-branch` rather than answering
  *   `no-authoritative-stream`, which would name no head for a campaign
  *   the journal holds.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

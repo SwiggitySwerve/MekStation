@@ -1,6 +1,5 @@
 /**
  * The recovery section passes axe while choosing, reviewing and when blocked.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

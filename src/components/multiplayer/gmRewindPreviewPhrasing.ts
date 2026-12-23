@@ -24,8 +24,6 @@
  * a disabled button is a no-op in the browser and in jsdom either way. The
  * enable decision lives here as a value, the dispatch consults it before
  * calling anything, and the rows call both directly.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
@@ -61,7 +59,7 @@ type AnyRewindRefused = {
  * One GM-facing sentence per refusal. Total over the commit union by type,
  * so a commit-only member cannot ship without a sentence of its own.
  */
-export const GM_REWIND_REFUSAL_PHRASING: Readonly<
+const GM_REWIND_REFUSAL_PHRASING: Readonly<
   Record<GmCombatRewindCommitRefusal, string>
 > = Object.freeze({
   'gm-role-required':
@@ -116,7 +114,7 @@ export const GM_REWIND_REFUSAL_REASONS: readonly GmCombatRewindCommitRefusal[] =
   );
 
 /** Shown when the server could not be asked, or did not answer in kind. */
-export const PREVIEW_UNAVAILABLE_PHRASING =
+const PREVIEW_UNAVAILABLE_PHRASING =
   'The match server could not answer the preview request. Nothing was changed; you can ask again.';
 
 /** The refusal sentence for this reason. The server `detail` is dropped. */

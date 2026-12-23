@@ -4,8 +4,6 @@
  * hex of a last-known contact, and nothing for a hidden contact or a
  * last-known one with no recorded hex. A fogged token's `position` is still
  * its live hex, so no layer may fall back to it.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import React from 'react';

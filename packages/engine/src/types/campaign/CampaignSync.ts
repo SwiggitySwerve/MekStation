@@ -4,7 +4,7 @@
  * Co-op campaign state is a transactional ledger, not a CRDT. Per the
  * `add-shared-campaign-state` design (D1) it rides the same
  * server-authoritative `intent → validate → commit → broadcast` loop
- * the combat `ServerMatchHost` uses, NOT the Yjs `useSyncedVaultStore`.
+ * the combat `ServerMatchHost` uses, NOT a Yjs document.
  *
  * This module defines the wire contracts:
  *   - `ICampaignEvent` — one ordered, typed, replayable committed
@@ -19,9 +19,6 @@
  * Every shape is JSON-safe — `JSON.parse(JSON.stringify(x))` reproduces
  * it without loss — so events survive the WebSocket transport and the
  * persisted log round-trip.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D2, D3, D8)
  */
 
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
@@ -365,12 +362,6 @@ export type ICampaignEventOf<T extends CampaignEventType> =
  */
 export type ICampaignEvent<T extends CampaignEventType = CampaignEventType> =
   T extends CampaignEventType ? ICampaignEventOf<T> : never;
-
-/** Narrowed alias for a `FundsChanged` campaign event. */
-export type ICampaignFundsChangedEvent = ICampaignEvent<'FundsChanged'>;
-/** Narrowed alias for a `CampaignSnapshotPublished` campaign event. */
-export type ICampaignSnapshotEvent =
-  ICampaignEvent<'CampaignSnapshotPublished'>;
 
 /**
  * True iff `value` is a closed-vocabulary campaign event scope. Rejects

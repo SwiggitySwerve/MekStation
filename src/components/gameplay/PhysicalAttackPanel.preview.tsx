@@ -6,9 +6,6 @@
  *
  * To-hit and damage come from the engine helpers. Hit chance comes from the
  * shared 2d6 table in `toHit/forecast`, the same one the weapon forecast uses.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 import React from 'react';
 

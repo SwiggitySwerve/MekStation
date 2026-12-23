@@ -64,11 +64,10 @@ const {
 const packageMap = require('../qc/boundaries/packages.json');
 
 /**
- * The one switch for tests in PR Checks. Off during the repository split
- * (owner, 2026-12-23: "skip tests altogether for now"); only a manual run then
- * runs them. docs/ci/tests.md says how to turn them on again.
+ * The one switch for tests in PR Checks. When off, only a manual run runs them
+ * (docs/ci/tests.md).
  */
-export const TESTS_ON = false;
+export const TESTS_ON = true;
 
 export const GATES = [
   ...TEST_PACKAGES,
@@ -146,7 +145,7 @@ const PACKAGING = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
-  /^scripts\/ci\/(budget-(artifacts|census|config)\.mjs|zip\.cjs)$/,
+  /^scripts\/ci\/(package-contents\.mjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];
@@ -158,7 +157,7 @@ const WEB_TESTS_ONLY = [
   /^docs\/(?!data\/)/,
   /^e2e\/(?!flows\/|helpers\/|scenario-packs\/)/,
   /^desktop\/(?!electron\/)/,
-  /^(openspec|playtest|tools|\.github|\.husky|\.storybook)\//,
+  /^(playtest|\.github|\.husky|\.storybook)\//,
   /^scripts\/(e2e|miniatures|playwright)\//,
   /^public\/(miniatures|miniature-mounts)\//,
   /^[^/]+\.md$/,
@@ -191,12 +190,7 @@ const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
 // These paths have a known role in this repository. For Storybook, code is
 // mapped through its import closure and asset rules below. Unrecognized paths
 // may introduce build tooling or inputs, so they must not silently skip it.
-const STORYBOOK_MAPPED = [
-  ...CODE,
-  ...E2E,
-  /^(docs|openspec|playtest)\//,
-  /^[^/]+\.md$/,
-];
+const STORYBOOK_MAPPED = [...CODE, ...E2E, /^(docs|playtest)\//, /^[^/]+\.md$/];
 
 const COMBAT_SCRIPT = 'scripts/validate-combat-suite.mjs';
 const COMBAT_TEST_RE = new RegExp(
@@ -224,27 +218,14 @@ export const CLOSURE_GATES = {
       /^public\/data\/(equipment|units)\//,
     ],
   },
-  // Validate Combat Suite: the Jest files listed in validate-combat-suite.mjs,
-  // the gap printer, and OpenSpec strict validation of the combat change/spec.
+  // Validate Combat Suite: the Jest files listed in validate-combat-suite.mjs.
   combat: {
     entries(root) {
       const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
       const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
-      return [
-        COMBAT_SCRIPT,
-        'scripts/print-combat-validation-gaps.ts',
-        ...tests,
-      ];
+      return [COMBAT_SCRIPT, ...tests];
     },
-    data: [
-      // combatValidationScope/combatEventCatalog read runner sources by path.
-      /^src\/simulation\//,
-      /^public\/data\//,
-      /^openspec\/(specs|changes)\//,
-      /^scripts\/lib\//,
-      // The pinned OpenSpec CLI it spawns.
-      /^tools\/openspec\//,
-    ],
+    data: [/^public\/data\//, /^scripts\/lib\//],
   },
   // Corpus Tests: the whole-catalog Jest suites (Lane B's `corpus` project,
   // config/jest/corpus-suites.js). They replay the committed catalog and the
@@ -361,8 +342,8 @@ function srcPathLiterals(root, files) {
 // One process decides once, but the tests call decide() many times.
 const closureCache = new Map();
 
-// Repo files a closure file names by path in its text, e.g. catalog source
-// references ('src/x.ts#L10-L20') that tests read to check line anchors.
+// Repo files a closure file names by path in its text, e.g. a source file
+// ('src/x.ts') that a test reads as text.
 const SRC_PATH_RE = new RegExp(
   `${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+?\\.(?:tsx?|mjs|cjs|js|json)\\b`,
   'g',
@@ -376,7 +357,7 @@ export function referencedFiles(root, files) {
     if (!fs.existsSync(path.join(root, file))) continue;
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     for (const m of text.matchAll(SRC_PATH_RE)) {
-      // Kept even when missing: deleting a cited file breaks its anchor.
+      // Kept even when missing: deleting a cited file breaks its reader.
       found.add(m[0]);
     }
   }
@@ -478,8 +459,7 @@ export function decide(root, changed) {
     ),
   };
   for (const [name, gate] of Object.entries(CLOSURE_GATES)) {
-    // Runtime data rules apply whether or not code changed (an OpenSpec-only
-    // change to the combat spec still runs Validate Combat Suite).
+    // Runtime data rules apply whether or not code changed.
     const closure = gateClosure(root, name, gate);
     gates[name] = changed.some(
       (file) => closure.has(file) || matchesAny(file, gate.data),

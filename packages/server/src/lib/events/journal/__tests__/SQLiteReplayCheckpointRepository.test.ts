@@ -14,8 +14,6 @@
  * selection is SELECT-only - journal authority rows, the store
  * high-water, and the full-replay fallback are byte-identical before
  * and after.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

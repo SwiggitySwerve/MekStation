@@ -1,9 +1,6 @@
 /**
  * Phase 1 of `add-always-on-event-log` — integration test for task 1.4.
  *
- * Spec contract: openspec/changes/add-always-on-event-log/specs/
- *   quick-session/spec.md → "CLI Swarm Runner Catalog Hydration"
- *
  * The CLI swarm runner MUST pass a `UnitHydrationMap` to
  * `SimulationRunner` so the synthetic single-medium-laser fallback at
  * `createMinimalUnitState` no longer applies. The runtime contract is
@@ -25,6 +22,7 @@
 
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionInterfaces';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
@@ -57,12 +55,14 @@ async function buildAtlasMirrorSwarmHydration(): Promise<
   // 4× medium-laser + AC/20 + LRM-20 + SRM-6 = 7 mounts.
   expect(aiWeapons).toHaveLength(7);
 
+  // Slow enough to open the match outside the LRM-20's minimum range.
+  const fullUnit = { ...atlas, movement: { walk: 1, jump: 0 } };
   const map = new Map<string, IHydratedUnitData>();
   map.set('player-1', {
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
-    fullUnit: atlas,
+    fullUnit,
     gunnery: 4,
     piloting: 5,
   });
@@ -70,7 +70,7 @@ async function buildAtlasMirrorSwarmHydration(): Promise<
     runnerUnitId: 'opponent-1',
     side: GameSide.Opponent,
     position: { q: 0, r: 0 },
-    fullUnit: atlas,
+    fullUnit,
     gunnery: 4,
     piloting: 5,
   });
@@ -80,80 +80,60 @@ async function buildAtlasMirrorSwarmHydration(): Promise<
 describe('add-always-on-event-log Phase 1 — swarm runner catalog hydration', () => {
   it('Atlas-on-side-A swarm run emits hydrated multi-weapon AttackDeclared coverage', async () => {
     // Build hydration the same way the CLI does (per-side runner-internal IDs,
-    // both 1-indexed) and run explicit seeded 1v1 matches at mapRadius 4
-    // with the real Atlas AS7-D 3/5 MP:
-    // - Seed 2 stays inside the LRM-20 minimum range, exercising `ac-20`,
-    //   `srm-6`, and `medium-laser`.
-    // - Seed 9 also opens the range, exercising all four Atlas weapon families
-    //   (`ac-20`, `lrm-20`, `srm-6`, `medium-laser`).
+    // both 1-indexed) and run seeded 1v1 matches with the Atlas AS7-D.
+    // The match is long enough for the Atlases to close to laser range.
     const hydration = await buildAtlasMirrorSwarmHydration();
+    const ATLAS_WEAPONS = [
+      'atlas-as7-d-ac-20',
+      'atlas-as7-d-lrm-20',
+      'atlas-as7-d-medium-laser',
+      'atlas-as7-d-srm-6',
+    ];
 
-    const runSeed = (seed: number) => {
-      const config: ISimulationConfig = {
-        seed,
-        turnLimit: 10,
-        unitCount: { player: 1, opponent: 1 },
-        mapRadius: 4,
-      };
-      const runner = new SimulationRunner(
-        config.seed,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        hydration,
-      );
-      const result = runner.run(config);
+    const { result, declaredWeaponBaseIds } = await findBattle({
+      needs: 'player-1 firing all four of its weapon types',
+      firstSeed: 1,
+      play: (seed) => {
+        const config: ISimulationConfig = {
+          seed,
+          turnLimit: 20,
+          unitCount: { player: 1, opponent: 1 },
+          mapRadius: 12,
+        };
+        const result = new SimulationRunner(
+          config.seed,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          hydration,
+        ).run(config);
 
-      // The simulation must actually advance. If hydration broke the turn
-      // pipeline this would fall to 0 immediately.
-      expect(result.turns).toBeGreaterThan(0);
-
-      // Collect every AttackDeclared event whose actor is `player-1`.
-      const playerAttackEvents = result.events.filter(
-        (event): event is typeof event & { payload: IAttackDeclaredPayload } =>
-          event.type === GameEventType.AttackDeclared &&
-          event.actorId === 'player-1',
-      );
-
-      // The synthetic fallback emits exactly 1 weapon id (`player-1-
-      // weapon-1`) for every shot. With hydration, the AI declares all
-      // valid mounts each turn and the per-mount loop in
-      // `weaponAttack.ts` emits one event per mount.
-      expect(playerAttackEvents.length).toBeGreaterThan(0);
-
-      // Strip the per-mount index suffix (`-0`, `-1`, ...) the
-      // hydration step appends so each catalog mount gets a stable
-      // base id — `atlas-as7-d-medium-laser`, `atlas-as7-d-ac-20`.
-      const declaredWeaponBaseIds = new Set<string>();
-      for (const event of playerAttackEvents) {
-        for (const weaponId of event.payload.weapons) {
-          const baseId = weaponId.replace(/-\d+$/, '');
-          declaredWeaponBaseIds.add(baseId);
+        // The per-mount index suffix (`-0`, `-1`, ...) is stripped, so each
+        // catalog weapon has one base id, such as `atlas-as7-d-ac-20`.
+        const declaredWeaponBaseIds = new Set<string>();
+        for (const event of result.events) {
+          if (
+            event.type !== GameEventType.AttackDeclared ||
+            event.actorId !== 'player-1'
+          )
+            continue;
+          for (const id of (event.payload as IAttackDeclaredPayload).weapons)
+            declaredWeaponBaseIds.add(id.replace(/-\d+$/, ''));
         }
-      }
+        // The synthetic-fallback id MUST NOT appear in any match when
+        // hydration is wired. This catches the hydration arg getting lost
+        // mid-pipeline and the runner falling back to
+        // `createMinimalUnitState`.
+        expect(declaredWeaponBaseIds).not.toContain('player-1-weapon');
+        return { result, declaredWeaponBaseIds };
+      },
+      fits: ({ declaredWeaponBaseIds: ids }) =>
+        ATLAS_WEAPONS.every((id) => ids.has(id)),
+    });
 
-      // The synthetic-fallback id MUST NOT appear when hydration is wired.
-      // This is the explicit guard against a regression where the
-      // hydration arg is lost mid-pipeline and the runner silently falls
-      // back to `createMinimalUnitState`.
-      expect(declaredWeaponBaseIds).not.toContain('player-1-weapon');
-
-      return declaredWeaponBaseIds;
-    };
-
-    const seed2BaseIds = runSeed(2);
-    expect(seed2BaseIds).toContain('atlas-as7-d-ac-20');
-    expect(seed2BaseIds).toContain('atlas-as7-d-srm-6');
-    expect(seed2BaseIds).toContain('atlas-as7-d-medium-laser');
-    expect(seed2BaseIds.size).toBeGreaterThanOrEqual(3);
-
-    const seed9BaseIds = runSeed(9);
-    expect(seed9BaseIds).toContain('atlas-as7-d-ac-20');
-    expect(seed9BaseIds).toContain('atlas-as7-d-lrm-20');
-    expect(seed9BaseIds).toContain('atlas-as7-d-srm-6');
-    expect(seed9BaseIds).toContain('atlas-as7-d-medium-laser');
-    expect(seed9BaseIds.size).toBe(4);
+    expect(result.turns).toBeGreaterThan(0);
+    expect(Array.from(declaredWeaponBaseIds).sort()).toEqual(ATLAS_WEAPONS);
   });
 
   it('hydration map keys match the runner-internal ID convention', async () => {

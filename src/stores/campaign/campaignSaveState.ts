@@ -1,8 +1,6 @@
 /**
  * Pure owner of campaign persistence transitions. Effects remain in
  * useCampaignPersistenceStore; see campaignSaveState.RULES.md for ordering.
- * @spec openspec/changes/extract-campaign-save-reducer/specs/campaign-persistence/spec.md
- * @spec openspec/changes/route-campaign-save-writers/specs/campaign-persistence/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -23,7 +21,6 @@ import type {
 export {
   type CampaignFlushSkipReason,
   type CampaignSaveEvent,
-  type CampaignSavePosture,
   type CampaignSaveSnapshot,
   type CampaignSaveState,
   type ICampaignFlushSkip,

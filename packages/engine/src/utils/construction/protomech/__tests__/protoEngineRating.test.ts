@@ -13,7 +13,6 @@ import {
   computeProtoWalkMPForRating,
 } from '../index';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 describe('Pinned ProtoMek engine rating', () => {
   // Direct TestProtoMek.calcEngineRating observations from MegaMek48fcb2f6,
   // TestProtoMek.java:548-562. These are ratings, not complete engine weights.

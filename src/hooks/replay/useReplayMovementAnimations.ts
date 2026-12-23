@@ -4,8 +4,6 @@
  *
  * The pure replay projection keeps token positions correct at every cursor;
  * this hook queues the visual transition between cursors.
- *
- * @spec openspec/changes/add-replay-step-and-effect-animations/specs/tactical-map-interface/spec.md
  */
 
 import { useEffect, useRef } from 'react';

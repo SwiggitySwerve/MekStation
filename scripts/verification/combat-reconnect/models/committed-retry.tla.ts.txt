@@ -1,6 +1,5 @@
 // Committed order on a live connection while the mirror is down. One seat, one
 // order, one outage, no disconnect and no restart.
-// @spec openspec/specs/multiplayer-server/spec.md
 // The order reaches the server and commits durably to the event store, but the
 // mirror (live host session and journal) is unavailable, so the client gets an
 // error. The connection keeps ticking and the mirror eventually returns.

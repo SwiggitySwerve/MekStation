@@ -4,8 +4,6 @@
  * Base class for unit type handlers that provides common logic for
  * parsing, validation, and conversion. Concrete handlers extend this
  * class to implement unit-type-specific behavior.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3.4
  */
 
 import { IBlkDocument, BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
@@ -556,19 +554,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
 // Helper Functions
 // ============================================================================
 
-/**
- * Create a successful parse result
- */
-export function createSuccessResult<T extends IBaseUnit>(
-  unit: T,
-  warnings: string[] = [],
-): IUnitParseResult<T> {
-  return {
-    success: true,
-    data: { unit, warnings },
-  };
-}
-
 export function createFailureResult<T extends IBaseUnit>(
   errors: string[],
   warnings: string[] = [],
@@ -577,14 +562,4 @@ export function createFailureResult<T extends IBaseUnit>(
     success: false,
     error: { errors, warnings },
   };
-}
-
-/**
- * Parse an array field from BLK tags
- */
-export function parseArrayField(
-  tags: Record<string, string[]>,
-  field: string,
-): readonly string[] {
-  return tags[field] || [];
 }

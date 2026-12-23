@@ -1,12 +1,10 @@
 /**
  * Scenario objective lifecycle event payloads.
  *
- * Per `add-scenario-objective-engine` (design.md D7): the control-
+ * The control-
  * detection pass emits `ObjectiveCaptured` / `ObjectiveLost` /
  * `ObjectiveProgress` as deterministic functions of unit positions, so
  * replaying the event log reconstructs objective state exactly.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';

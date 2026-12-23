@@ -4,9 +4,6 @@
  * Covers `selectInfantryTemplate` (per-unit block key) and
  * `bindInfantry` (catalogued text IDs, platoon `PipCounts`, and the
  * 30-value damage row).
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry and Battle Armor Record Sheet Adapters)
  */
 
 import type { IInfantryRecordSheetData } from '@/types/printing';

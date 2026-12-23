@@ -10,8 +10,6 @@
  *    trooper (no random selection).
  *  - Flamer damage is doubled per the TW anti-infantry/anti-BA rule.
  *  - No mech-style crits — trooper death is the only structural consequence.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import type {

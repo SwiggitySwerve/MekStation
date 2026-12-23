@@ -4,7 +4,6 @@ import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { hasBVTargetingComputer } from '@/utils/construction/battleValueWeapons';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 const cases = [
   {
     name: 'Chalchiuhtotolin Support Tank (Bombast Laser)',

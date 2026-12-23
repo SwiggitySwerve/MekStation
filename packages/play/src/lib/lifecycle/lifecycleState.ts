@@ -46,12 +46,6 @@ export type LifecycleProjectionSignal =
   | 'PROJECTION_REWOUND'
   | 'PROJECTION_REBUILDING';
 
-/** What every surface's derivation resolves to. */
-export interface ILifecyclePosture {
-  readonly state: LifecycleState;
-  readonly message: string;
-}
-
 /**
  * Tone per posture, using palette classes already used by sibling
  * surfaces. Keyed by the shared state so a posture cannot pick up a

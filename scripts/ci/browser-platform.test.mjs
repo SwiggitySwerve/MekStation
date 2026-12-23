@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import { cachePlatform } from '../../.github/actions/setup-node-and-install/cache-platform.mjs';
-import { expandJob, readWorkflow } from './budget-workflow.mjs';
+import { expandJob, readWorkflow } from './workflow-graph.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const readYaml = (file) =>
@@ -16,14 +16,12 @@ const readYaml = (file) =>
 const workflows = {
   pr: readWorkflow(root),
   nightly: readYaml('.github/workflows/nightly-validation.yml'),
-  camp: readYaml('.github/workflows/camp01-live-adversarial.yml'),
 };
 const browserJobs = [
   ['pr', 'e2e'],
   ['nightly', 'e2e-full-shard'],
   ['nightly', 'scenario-pack-recapture'],
   ['nightly', 'subsystem-lanes'],
-  ['camp', 'publish-live-evidence'],
 ];
 
 test('Linux native/browser namespaces separate both OS releases and architectures', () => {
@@ -79,21 +77,16 @@ test('Windows and macOS keep existing namespaces without reading Linux metadata'
 });
 
 test('all Linux browser legs use supported Ubuntu 24.04', () => {
-  let linux = 0;
-  let windows = 0;
+  let legs = 0;
   for (const [workflow, id] of browserJobs) {
     const job = workflows[workflow].jobs[id];
     for (const row of expandJob(id, job)) {
       const runner = row.matrix.os ?? job['runs-on'];
-      if (runner === 'windows-latest') windows++;
-      else {
-        assert.equal(runner, 'ubuntu-24.04', `${workflow}/${id}`);
-        linux++;
-      }
+      assert.equal(runner, 'ubuntu-24.04', `${workflow}/${id}`);
+      legs++;
     }
   }
-  assert.equal(linux, 19);
-  assert.equal(windows, 1);
+  assert.equal(legs, 18);
 });
 
 test('browser caches consume the same release-scoped namespace as native modules', () => {
@@ -129,10 +122,7 @@ test('browser caches consume the same release-scoped namespace as native modules
       (step) => step.uses === './.github/actions/setup-node-and-install',
     );
     assert.equal(setup.id, 'setup');
-    assert.equal(
-      setup.with['verify-native-modules'],
-      workflow === 'camp' ? "${{ runner.os == 'Linux' }}" : 'true',
-    );
+    assert.equal(setup.with['verify-native-modules'], 'true');
     const cache = job.steps.find((step) => step.id === 'playwright-cache');
     assert.equal(
       cache.with.key,

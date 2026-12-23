@@ -1,7 +1,5 @@
 /**
  * OpFor Generator Service Tests
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { Faction } from '@/constants/scenario/rats';

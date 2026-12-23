@@ -58,5 +58,3 @@ export function SourceFilters({
     </div>
   );
 }
-
-export default SourceFilters;

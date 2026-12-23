@@ -16,9 +16,6 @@
  * The component is fully presentational — derivation runs in the
  * parent so the panel can be reused by post-battle / campaign
  * surfaces in later phases.
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
  */
 
 import React, { useMemo, useState } from 'react';

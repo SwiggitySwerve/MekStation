@@ -1,7 +1,5 @@
 /**
  * Platoon barrage firepower tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §6 (Platoon Fire Resolution)
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

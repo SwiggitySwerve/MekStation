@@ -215,7 +215,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
   // Each case renders the read-only /e2e/tactical-map harness with no shared
   // mutable state, so cases run safely across parallel workers and CI shards.
 
-  /** @spec openspec/specs/tactical-map-interface/spec.md */
   test('Tabletop keeps alternate routes on hover and restores full rules with Details', async ({
     page,
   }) => {
@@ -258,7 +257,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
   });
 
-  /** @spec openspec/specs/tactical-map-interface/spec.md */
   test('the player view fits the urban roster in measured name plates', async ({
     page,
   }) => {
@@ -2544,7 +2542,9 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'data-movement-mode',
       'walk',
     );
-    await expect(blockedDestination).toHaveAttribute('data-mp-cost', '2');
+    // With a leg gone the 'Mech has 1 MP left, and standing then costs 1
+    // (MegaMek 48fcb2f64, GetUpStep.java:61-62).
+    await expect(blockedDestination).toHaveAttribute('data-mp-cost', '1');
     await expect(blockedDestination).toHaveAttribute(
       'data-stand-up-required',
       'true',
@@ -2553,7 +2553,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'data-stand-up-mode',
       'normal',
     );
-    await expect(blockedDestination).toHaveAttribute('data-stand-up-cost', '2');
+    await expect(blockedDestination).toHaveAttribute('data-stand-up-cost', '1');
     await expect(blockedDestination).toHaveAttribute(
       'data-stand-up-psr-required',
       'true',
@@ -2579,7 +2579,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
     await expect(standBadge).toHaveAttribute(
       'aria-label',
-      /Cannot stand before moving: Cannot stand with a destroyed leg and both arms destroyed; stand-up cost 2 MP; PSR impossible/,
+      /Cannot stand before moving: Cannot stand with a destroyed leg and both arms destroyed; stand-up cost 1 MP; PSR impossible/,
     );
 
     const invalidBadge = page.getByTestId('hex-movement-invalid-badge-1-0');

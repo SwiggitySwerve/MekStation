@@ -39,6 +39,7 @@ const FITTED = [
   'muzzle',
   'heelDepth',
   'coveredLengths',
+  'lensLengths',
   'weaponLayouts',
 ] as const;
 /** What a file may state of a seat which keeps its place: the muzzle of a
@@ -149,6 +150,7 @@ function fittedAfterMove(
     muzzle,
     heelDepth: point.heelDepth,
     coveredLengths: point.coveredLengths,
+    lensLengths: point.lensLengths,
     weaponLayouts,
   };
 }

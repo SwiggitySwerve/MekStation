@@ -3,8 +3,6 @@
  *
  * Renders record sheets using MegaMek SVG templates.
  * Fills in template placeholders with unit data and loads armor/structure pips.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import {
@@ -203,12 +201,4 @@ export class SVGRecordSheetRenderer {
   ): Promise<void> => {
     await this.core.renderToCanvas(canvas, dpiMultiplier, paperSize);
   };
-}
-
-export async function createSVGRenderer(
-  templatePath: string,
-): Promise<SVGRecordSheetRenderer> {
-  const renderer = new SVGRecordSheetRenderer();
-  await renderer.loadTemplate(templatePath);
-  return renderer;
 }

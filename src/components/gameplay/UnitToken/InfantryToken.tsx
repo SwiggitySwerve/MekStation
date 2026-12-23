@@ -10,11 +10,6 @@
  * platoonCount > 1 (set by the parent based on stacking rules).
  *
  * Counter decrements as troopers are lost (infantryCount drives the label).
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Infantry renders stack icon with count
- *        §Per-Type Facing Rules — Infantry has no facing
- *        §Per-Type Stacking Rules — Infantry platoons stack to 4
  */
 
 import React from 'react';
@@ -38,8 +33,8 @@ import {
   tokenSideBodyColor,
 } from './tokenVisuals';
 
-export const INF_TOKEN_RADIUS = HEX_SIZE * 0.38;
-export const INF_RING_RADIUS = HEX_SIZE * 0.5;
+const INF_TOKEN_RADIUS = HEX_SIZE * 0.38;
+const INF_RING_RADIUS = HEX_SIZE * 0.5;
 
 /** Short 2-char label for each motive type shown in the badge. */
 function motiveLabel(m: InfantryMotiveType | undefined): string {

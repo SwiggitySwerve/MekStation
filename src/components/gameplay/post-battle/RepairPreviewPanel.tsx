@@ -8,7 +8,6 @@
  * Pure presentational — caller fetches the tickets from the repair
  * queue builder before render.
  *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  * @module components/gameplay/post-battle/RepairPreviewPanel
  */
 
@@ -166,5 +165,3 @@ export function RepairPreviewPanel({
     </Card>
   );
 }
-
-export default RepairPreviewPanel;

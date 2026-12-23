@@ -6,9 +6,6 @@
  * tier5-audit-cleanup, the rule is being LANDED (not de-scoped) since the
  * 360° chin-turret arc shipped with the parent change and the penalty is
  * canonical (mirrors MegaMek `Tank.java` chin-turret handling).
- *
- * @spec openspec/changes/tier5-audit-cleanup/specs/firing-arc-calculation/spec.md
- *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -1,7 +1,6 @@
 /**
  * Verified game events on the effective replacement branch. Read-only
  * with the supplied database so restart, retry and offline checks agree.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type Database from 'better-sqlite3';
 

@@ -310,5 +310,3 @@ export function SPAPicker({
     </div>
   );
 }
-
-export default SPAPicker;

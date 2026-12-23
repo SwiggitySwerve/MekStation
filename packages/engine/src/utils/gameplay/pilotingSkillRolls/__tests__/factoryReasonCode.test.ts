@@ -6,9 +6,6 @@
  * existing free-form `reason: string`. These tests are a one-per-family
  * regression net for the factory migration; they don't enumerate every
  * factory in every family.
- *
- * @spec openspec/changes/structure-psr-reason-as-discriminated-code/specs/piloting-skill-rolls/spec.md
- *   Requirement: PSR Reason Code Discriminated Field — Scenario "Factory populates reasonCode alongside reason"
  */
 import {
   // combat family

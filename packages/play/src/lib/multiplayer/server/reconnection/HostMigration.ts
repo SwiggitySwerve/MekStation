@@ -31,8 +31,6 @@
  * migration is refused, `hostPlayerId` never changes, and that same
  * GM reconnecting still holds host-gm authority. Ordinary non-campaign
  * matches are unchanged.
- *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';

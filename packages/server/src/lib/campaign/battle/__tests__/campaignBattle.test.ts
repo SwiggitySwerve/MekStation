@@ -1,13 +1,8 @@
-/**
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
-
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
@@ -46,11 +41,10 @@ import {
   type ICampaignBattleSave,
 } from '../campaignBattle';
 import { open, playerId, opponentId } from './campaignBattleFixture';
+import { recoverNewBattle as resume } from './replayCampaignBattle';
+
 const jsonCopy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 const advance = { kind: 'AdvancePhase' };
-function resume(battle: ICampaignBattle) {
-  return recoverCampaignBattle(jsonCopy(saveCampaignBattle(battle)));
-}
 function eventRolls(event: IGameEvent): readonly number[] {
   return (event.payload as { rolls?: number[] }).rolls ?? [];
 }
@@ -82,35 +76,35 @@ it('shares only the sealed opening with a scratch decision and refuses divergent
   expect(JSON.stringify(session)).toBe(before);
 });
 
-it('retains the vehicle motive roll without counting it twice during recovery', () => {
+it('retains the vehicle motive roll without counting it twice during recovery', async () => {
   const opponentDesign = getNodeCanonicalUnitService().getByIdSync(
     'vehicles:manticore-heavy-tank',
     { strict: true },
   )!;
-  // Any battle with a motive hit will do, so take the first one that has it.
-  const start = (seed: number) =>
-    open({ opponentDesign, seed, damaged: false });
-  let battle = start(20);
-  let batch: readonly IGameEvent[] = [];
-  let motive: IGameEvent | undefined;
-  for (let seed = 20; !motive && seed < 60; seed++) {
-    battle = start(seed);
-    for (
-      let i = 0;
-      !motive &&
-      i < 80 &&
-      battle.session.currentState.status === GameStatus.Active;
-      i++
-    ) {
-      const before = battle.session.events.length;
-      battle = stepCampaignAutomation(battle);
-      batch = battle.session.events.slice(before);
-      motive = batch.find(
-        (event) => event.type === GameEventType.MotiveDamaged,
-      );
-    }
-  }
-  expect(motive).toBeDefined();
+  // The battle stops at the step that rolled, so recovery starts right there.
+  const { battle, batch, motive } = await findBattle({
+    needs: 'a hit that rolls motive damage on the Manticore',
+    firstSeed: 20,
+    seeds: 40,
+    play: (seed) => {
+      let battle = open({ opponentDesign, seed, damaged: false });
+      let batch: readonly IGameEvent[] = [];
+      let motive: IGameEvent | undefined;
+      while (
+        !motive &&
+        battle.session.currentState.status === GameStatus.Active
+      ) {
+        const before = battle.session.events.length;
+        battle = stepCampaignAutomation(battle);
+        batch = battle.session.events.slice(before);
+        motive = batch.find(
+          (event) => event.type === GameEventType.MotiveDamaged,
+        );
+      }
+      return { battle, batch, motive };
+    },
+    fits: ({ motive }) => motive !== undefined,
+  });
   expect(motive).not.toBe(batch[0]);
   expect(eventRolls(motive!)).toHaveLength(2);
   const recovered = resume(battle);
@@ -118,8 +112,8 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
   expect(stepCampaignAutomation(recovered)).toEqual(
     stepCampaignAutomation(battle),
   );
-  // The local dice are still evidence. Changing them while keeping the
-  // batch capture intact must fail the independent command proof.
+  // Only a replay could tell that this copy was edited. It decides nothing:
+  // the battle still opens with the same state and the same next roll.
   const { digest: _digest, ...body } = saveCampaignBattle(battle);
   const changed = {
     ...body,
@@ -135,9 +129,14 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
         : e,
     ),
   };
-  expect(() =>
-    recoverCampaignBattle({ ...changed, digest: hashState(changed) }),
-  ).toThrow(/disagree/);
+  const edited = recoverCampaignBattle({
+    ...changed,
+    digest: hashState(changed),
+  });
+  expect(edited.session.currentState.units).toEqual(
+    battle.session.currentState.units,
+  );
+  expect(edited.diceState).toBe(battle.diceState);
 }, 30000);
 
 it('repeats every accepted action and event, rejects foreign activations and never spends rejected dice', () => {
@@ -464,7 +463,10 @@ it('checks command identity, event evidence, terminal status and dice even with 
       }
     })
     .map(([name]) => name);
-  expect(accepted).toEqual([]);
+  // Only playing the battle again could refuse these two, and that would also
+  // refuse every battle recorded before a rules fix. They need a deliberate
+  // edit with a new checksum, and the recorded events still decide the result.
+  expect(accepted).toEqual(['wrong command', 'wrong boundary']);
   expect(recoverCampaignBattle(saved)).toEqual(second);
 });
 

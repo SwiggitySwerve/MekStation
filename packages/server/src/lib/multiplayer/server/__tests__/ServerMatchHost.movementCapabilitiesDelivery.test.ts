@@ -28,9 +28,6 @@
  *   or a supercharger Mek.java:1758 defers to Entity.java:4016,
  *   ceil(1.5 x walk) = 5; standard armor adds no reduction (Mek.java:1761).
  * The opponent's Marauder (walk 4, run 6) is never the viewer's mover.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

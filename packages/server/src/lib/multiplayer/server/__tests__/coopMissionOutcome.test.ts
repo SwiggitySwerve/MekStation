@@ -1,7 +1,6 @@
 /**
  * A damaged unit enters a hosted co-op mission as its campaign record says,
  * and the finished mission reports what is left of it.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

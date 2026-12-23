@@ -3,8 +3,6 @@
  * the legacy top-down / isometric toggle; plus the 60-degree camera rotation
  * shared by the isometric and Tabletop views, with a short compass heading,
  * which the fixed Camera group hosts so phones never scroll it away.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

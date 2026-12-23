@@ -10,13 +10,11 @@
  * Lookups, private export, erase, and redact MUST recheck through
  * authorizeHumanAction kind 'private-audit' and then require role gm.
  * No exported function returns payload without that gate pass.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-export const PRIVATE_RECORD_KINDS = [
+const PRIVATE_RECORD_KINDS = [
   'gm-reason',
   'gm-draft',
   'hidden-impact',
@@ -24,25 +22,21 @@ export const PRIVATE_RECORD_KINDS = [
 ] as const;
 export type PrivateRecordKind = (typeof PRIVATE_RECORD_KINDS)[number];
 
-export const PRIVATE_PAYLOAD_STATES = [
-  'present',
-  'erased',
-  'redacted',
-] as const;
+const PRIVATE_PAYLOAD_STATES = ['present', 'erased', 'redacted'] as const;
 export type PrivatePayloadState = (typeof PRIVATE_PAYLOAD_STATES)[number];
 
-export const PRIVATE_RETENTION_CLASSES = [
+const PRIVATE_RETENTION_CLASSES = [
   'session',
   'campaign',
   'audit-hold',
 ] as const;
 export type PrivateRetentionClass = (typeof PRIVATE_RETENTION_CLASSES)[number];
 
-export const PRIVATE_RETENTION_POLICIES = ['keep', 'erase-on-expiry'] as const;
+const PRIVATE_RETENTION_POLICIES = ['keep', 'erase-on-expiry'] as const;
 export type PrivateRetentionPolicy =
   (typeof PRIVATE_RETENTION_POLICIES)[number];
 
-export const PRIVATE_ACCESS_PURPOSES = [
+const PRIVATE_ACCESS_PURPOSES = [
   'write',
   'lookup',
   'export-attempt',
@@ -52,10 +46,10 @@ export const PRIVATE_ACCESS_PURPOSES = [
 ] as const;
 export type PrivateAccessPurpose = (typeof PRIVATE_ACCESS_PURPOSES)[number];
 
-export const PRIVATE_ACCESS_RESULTS = ['granted', 'denied'] as const;
+const PRIVATE_ACCESS_RESULTS = ['granted', 'denied'] as const;
 export type PrivateAccessResult = (typeof PRIVATE_ACCESS_RESULTS)[number];
 
-export const PRIVATE_ACCESS_REASON_CODES = [
+const PRIVATE_ACCESS_REASON_CODES = [
   'invalid-request',
   'no-viewer',
   'scope-escalation',
@@ -67,7 +61,7 @@ export const PRIVATE_ACCESS_REASON_CODES = [
 export type PrivateAccessReasonCode =
   (typeof PRIVATE_ACCESS_REASON_CODES)[number];
 
-export const PRIVATE_RECORD_ACTOR_ROLES = ['gm', 'player'] as const;
+const PRIVATE_RECORD_ACTOR_ROLES = ['gm', 'player'] as const;
 export type PrivateRecordActorRole =
   (typeof PRIVATE_RECORD_ACTOR_ROLES)[number];
 

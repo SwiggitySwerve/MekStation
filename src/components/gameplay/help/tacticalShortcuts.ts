@@ -8,9 +8,6 @@
  * Space, +/-), so one keystroke never both pans the camera and edits the
  * movement composition. The composer listener, the palette chips, the dock's
  * Evade command and the help overlay all read the keys from here.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import type { PostureActionType } from '@/types/gameplay';
@@ -86,7 +83,7 @@ const HOTKEY_HELP_SELECTOR = `[role="dialog"][aria-labelledby="${HOTKEY_HELP_TIT
 const INTERACTION_MODAL_SELECTOR = `[role="dialog"][aria-modal="true"]:not([aria-labelledby="${HOTKEY_HELP_TITLE_ID}"]), [role="alertdialog"][aria-modal="true"], dialog[open][aria-modal="true"]`;
 
 /** True while the shortcuts help dialog is rendered. */
-export function isHotkeyHelpOpen(): boolean {
+function isHotkeyHelpOpen(): boolean {
   return document.querySelector(HOTKEY_HELP_SELECTOR) !== null;
 }
 

@@ -3,8 +3,6 @@
  *
  * Calculates variable equipment properties using the formula registry.
  * Supports both built-in and custom equipment formulas.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import {
@@ -201,15 +199,6 @@ const equipmentCalculatorServiceFactory: SingletonFactory<EquipmentCalculatorSer
 
 export function getEquipmentCalculatorService(): EquipmentCalculatorService {
   return equipmentCalculatorServiceFactory.get();
-}
-
-export function resetEquipmentCalculatorService(): void {
-  equipmentCalculatorServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetEquipmentCalculatorService(): void {
-  equipmentCalculatorServiceFactory.reset();
 }
 
 /**

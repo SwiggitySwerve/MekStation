@@ -2,8 +2,6 @@
  * SmallCraftUnitHandler Tests
  *
  * Tests for Small Craft BLK parsing and validation
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { SmallCraftLocation } from '@/types/construction/UnitLocation';

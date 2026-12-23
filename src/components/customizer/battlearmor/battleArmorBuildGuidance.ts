@@ -2,9 +2,6 @@
  * Battle Armor build guidance: the editor's live rule results, each with the
  * control that corrects it. Every check is the existing VAL-BA-* owner the
  * construction validator runs; none is restated here.
- *
- * @spec openspec/specs/battle-armor-unit-system/spec.md
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import type { BattleArmorState } from '@/stores/battleArmorState';
@@ -39,7 +36,7 @@ export type BattleArmorGuidanceInput = Pick<
 >;
 
 /** Controls in the Battle Armor tabs (`BATTLE_ARMOR_TABS`). */
-export const BA_FIELDS = {
+const BA_FIELDS = {
   squadSize: {
     tabId: 'squad',
     tabLabel: 'Squad',

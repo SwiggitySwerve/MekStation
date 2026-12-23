@@ -2,8 +2,6 @@
  * The player's seedless copy of a producer 4 battle with a grounded
  * DropShip is accepted only when the server's opening places the ship's
  * whole footprint clear of other ground units, as the engine does.
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import type {
   IGameCreatedPayload,

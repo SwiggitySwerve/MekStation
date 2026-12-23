@@ -3,9 +3,6 @@
  * viewer does not know: credit ids, hidden shooters and hidden target state.
  * `fogOfWar.ts` owns the visibility model and passes `isKnown(unitId)` (owned
  * or visible).
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
 import {
@@ -94,6 +91,20 @@ export function withoutHiddenShooter(
   };
 }
 
+/** A critical hit names the unit that caused it; a hidden one is left out. */
+export function withoutHiddenSource(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { sourceUnitId } = event.payload as { readonly sourceUnitId?: string };
+  return redactHiddenCredit(
+    event,
+    sourceUnitId,
+    sourceUnitId !== undefined && isKnown(sourceUnitId),
+    ['sourceUnitId'],
+  );
+}
+
 /** Missile counts and cluster numbers are left out: they identify the launcher. */
 function redactAMSInterceptionPayload(
   payload: IAMSInterceptionPayload,
@@ -133,14 +144,14 @@ const HIDDEN_TARGET_SHOT_FIELDS = [
  * dropped by allow-list. Returns the original event when nothing is dropped.
  */
 function toHiddenTargetShot(event: IGameEvent): IGameEvent {
-  const record = event.payload as unknown as Readonly<Record<string, unknown>>;
+  const record = event.payload as Readonly<Record<string, unknown>>;
   const picked: Record<string, unknown> = {};
   for (const field of HIDDEN_TARGET_SHOT_FIELDS) {
     if (record[field] !== undefined) picked[field] = record[field];
   }
   return Object.keys(picked).length === Object.keys(record).length
     ? event
-    : { ...event, payload: picked as unknown as GameEventPayload };
+    : { ...event, payload: picked as GameEventPayload };
 }
 
 /**
@@ -160,7 +171,7 @@ function redactHiddenCredit(
   const payload: Record<string, unknown> = { ...event.payload };
   for (const field of fields) delete payload[field];
   return withoutForeignActor(
-    { ...event, payload: payload as unknown as GameEventPayload },
+    { ...event, payload: payload as GameEventPayload },
     (actorId) => actorId !== creditedUnitId,
   );
 }

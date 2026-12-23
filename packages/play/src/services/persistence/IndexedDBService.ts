@@ -2,8 +2,6 @@
  * IndexedDB Service
  *
  * Low-level IndexedDB operations for persistent browser storage.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import { StorageError } from '@/services/common/errors';
@@ -318,10 +316,5 @@ export function getIndexedDBService(): IndexedDBService {
 }
 
 export function resetIndexedDBService(): void {
-  indexedDBServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetIndexedDBService(): void {
   indexedDBServiceFactory.reset();
 }

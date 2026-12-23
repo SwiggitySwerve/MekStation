@@ -21,7 +21,6 @@
  * measurement correction, not new debt: 11 setups edited owned states in place,
  * which A6's collector could not see; Jest's folded-state freeze exposed them.
  * The may-only-shrink rule holds from there.
- * @spec openspec/specs/game-session-management/spec.md
  */
 export type UnownedAppendCategory =
   | 'production-path'

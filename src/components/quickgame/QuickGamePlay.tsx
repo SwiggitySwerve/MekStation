@@ -2,8 +2,6 @@
  * Quick Game Play Component
  * Launches auto-resolved battle via GameEngine and displays progress.
  * Transitions to Results step when battle completes.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { useRouter } from 'next/router';
@@ -261,7 +259,14 @@ export function QuickGamePlay(): React.ReactElement {
               Battle Error
             </h3>
             <p className="text-text-theme-muted mb-6 text-sm">{error}</p>
-            <Button onClick={() => playAgain(false)}>Start New Setup</Button>
+            <div className="flex flex-col justify-center gap-3 sm:flex-row">
+              <Button variant="primary" onClick={() => void startBattle()}>
+                Try Again
+              </Button>
+              <Button variant="secondary" onClick={() => playAgain(false)}>
+                Start New Setup
+              </Button>
+            </div>
           </div>
         </Card>
       </div>

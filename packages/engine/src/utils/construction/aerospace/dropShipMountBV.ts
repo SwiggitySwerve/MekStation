@@ -61,7 +61,7 @@ const CAPITAL_LOCATIONS: Readonly<Record<string, CapitalArc>> = {
   RBS: CapitalArc.RIGHT_BROADSIDE,
 };
 /** Native physical/rear arc mapping shared by BV and capital sheet consumers. */
-export function largeAerospaceMountArc(
+function largeAerospaceMountArc(
   mount: {
     readonly equipmentId: string;
     readonly location?: string;
@@ -109,7 +109,6 @@ export interface IDropShipMountBV {
  * DropShip/LargeAero raw mount boundary, MegaMek 48fcb2f64.
  * (B) starts a bay with this weapon; it is not an extra weapon or a bay total.
  * Absent catalog types and unsupported links remain explicit diagnostics.
- * @spec establish-all-unit-data-parity: DropShip mount valuation
  */
 export function resolveLargeAerospaceMountBV(
   mounts: NonNullable<IDropShipBVUnit['equipment']>,

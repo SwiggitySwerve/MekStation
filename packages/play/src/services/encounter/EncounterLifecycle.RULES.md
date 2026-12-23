@@ -37,5 +37,4 @@ see the change-local legacy audit guide. Configuration updates and cascades
 roll back when a guarded status write fails.
 Campaign fast-forward links and completes its encounter through the session
 route before publishing (S1b). Teardown without a terminal history never
-completes. Authoritative multiplayer completion is deferred; see
-`complete-encounters-without-page` tasks.md.
+completes. Authoritative multiplayer completion is deferred.

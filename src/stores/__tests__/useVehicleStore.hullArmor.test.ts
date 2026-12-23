@@ -1,5 +1,4 @@
 import { createDefaultVehicleState, VehicleState } from '@/stores/vehicleState';
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 import {
   SuperHeavyVehicleLocation,
   VehicleLocation,

@@ -3,9 +3,6 @@
  * The solo submit sends one validated SoloEnrollment to the server through
  * the client helper and never writes the browser campaign or pilot stores.
  * The ordinary wizard is unchanged when the choice is off.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

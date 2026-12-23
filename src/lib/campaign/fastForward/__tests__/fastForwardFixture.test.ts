@@ -3,8 +3,6 @@
  * gates (Monday, `useAtBScenarios`, per-team battle-chance roll) are open
  * BEFORE the fast-forward driver exists (task 1.3), and that the pass is
  * roll-budget-backed rather than a cherry-picked seed (design D8).
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

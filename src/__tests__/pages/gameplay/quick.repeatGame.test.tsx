@@ -358,7 +358,6 @@ describe('Quick Game entry after a genuine tactical completion', () => {
       .mocked(globalThis.fetch)
       .mock.calls.filter(([url]) => url === '/api/replay-library/quick');
     expect(calls).toHaveLength(1);
-    // @spec openspec/specs/quick-session/spec.md
     // The recorded rules bind this public history to its opening battle ID.
     const opening = terminal.events[0];
     expect(opening.type).toBe(GameEventType.GameCreated);

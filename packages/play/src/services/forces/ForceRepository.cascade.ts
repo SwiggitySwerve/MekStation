@@ -16,9 +16,6 @@
  *   - The callback keeps cascade logic owned by EncounterRepository (the
  *     module that knows how to NULL the force-id columns and recompute status)
  *     while letting ForceRepository remain agnostic.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Force-Deletion Cascade to Encounter References)
  */
 
 /**

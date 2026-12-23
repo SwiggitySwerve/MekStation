@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for the VersionHistoryRepository class
  * covering all CRUD operations and query methods.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ShareableContentType } from '@/types/vault';

@@ -2,8 +2,6 @@
  * Force Management Interfaces
  *
  * Core type definitions for force organization and pilot-mech assignments.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import type { UnitFamily } from '../unit/UnitIndex';
@@ -97,17 +95,6 @@ export interface IAssignment {
   readonly rosterUnitId?: string;
   /** The campaign that owns this roster link. Absent on legacy slots. */
   readonly campaignId?: string;
-}
-
-/**
- * Request to create a new assignment.
- */
-export interface ICreateAssignmentRequest {
-  readonly pilotId?: string;
-  readonly unitId?: string;
-  readonly position?: ForcePosition;
-  readonly slot: number;
-  readonly notes?: string;
 }
 
 /**

@@ -8,8 +8,6 @@
  * Pinned MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878:
  * - PMStructureTab.java:584-624, 754-784
  * - MovementView.java:216-222
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';

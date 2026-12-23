@@ -15,9 +15,6 @@
  * - `megamek/src/megamek/common/moves/MoveStep.java:3293,3382-3384` (jump MP)
  * - `megamek/src/megamek/common/moves/TurnStep.java:77-79` (turn MP)
  * - `megamek/src/megamek/common/pathfinder/MovePathFinder.java:55`
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it, jest } from '@jest/globals';

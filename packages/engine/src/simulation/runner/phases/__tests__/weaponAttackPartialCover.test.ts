@@ -8,9 +8,6 @@
  *
  *   FRONT hit-location table — 2d6 total 5 → right_leg, 9 → left_leg,
  *   7 → center_torso.
- *
- * @spec openspec/changes/complete-partial-cover-rules/specs/to-hit-resolution/spec.md
- *        Requirement: Partial Cover Leg-Hit Conversion
  */
 
 import type { IGameEvent } from '@/types/gameplay';

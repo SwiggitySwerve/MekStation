@@ -3,8 +3,6 @@
  *
  * Compact display of a force for list views and roster pages.
  * Shows key force information and readiness status.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import React from 'react';

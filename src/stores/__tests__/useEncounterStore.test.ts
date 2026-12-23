@@ -8,9 +8,6 @@ import { act, renderHook } from '@testing-library/react';
  *   - `getEncounterRawForceIds(id)` returns the entry or null if not loaded.
  *   - Older server builds that omit `rawForceIds` from the GET response
  *     leave the slot empty without crashing the loader.
- *
- * @spec openspec/specs/game-session-management/spec.md
- *       (Requirement: Encounter List Surfaces Broken-Reference State)
  */
 
 import {
@@ -208,7 +205,6 @@ describe('encounter store lifecycle transport', () => {
   });
 });
 
-/** @spec openspec/specs/encounter-system/spec.md */
 describe('encounter request identity', () => {
   const id = 'enc/1 #a?b%';
   it.each([
@@ -251,7 +247,6 @@ describe('encounter request identity', () => {
   );
 });
 
-/** @spec openspec/specs/encounter-system/spec.md */
 describe('encounter mutation refresh outcomes', () => {
   const encounter = makeEncounter('enc-1', 'Cached encounter');
   const session = createGameSession(

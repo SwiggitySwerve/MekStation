@@ -11,9 +11,6 @@
  *
  * Reducers are exported as standalone pure functions (unit-testable
  * without the store), mirroring `useGameplayStore.movementIntent`.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
@@ -109,7 +106,6 @@ export function toggleWeaponAssignmentReducer(
 
 /** Undo just the latest declaration in progress. Focus, twist, and the
  * order of earlier shots stay intact even after targeting another unit.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function undoLastWeaponReducer(
   state: IAttackIntentState,
@@ -267,7 +263,7 @@ export function finishCommit(
  * A refused group appends only `AttackInvalid`, with no declaration and no
  * lock, so it is not settled.
  */
-export function isVolleySettled(
+function isVolleySettled(
   before: IGameSession,
   after: IGameSession,
   attackerId: string,

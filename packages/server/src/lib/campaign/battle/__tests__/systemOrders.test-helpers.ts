@@ -1,0 +1,109 @@
+/** Campaign battles in which the player's unit may be given a system order. */
+import { findBattle } from '@/__tests__/helpers/findBattle';
+import { readCatalogUnit } from '@/engine/__tests__/catalogBattle';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
+import { GamePhase, GameSide } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+
+import { stepCampaignAutomation } from '../campaignAutomation';
+import {
+  createCampaignBattle,
+  resolveCampaignAction,
+  type ICampaignBattle,
+} from '../campaignBattle';
+import { open, opponentId, playerId } from './campaignBattleFixture';
+
+const ARCHER = 'battlemechs/4-clan-invasion/advanced/Archer ARC-7L';
+const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+
+function battleOf(player: string, opponent: string, seed = 1): ICampaignBattle {
+  const { session, deployment } = open({
+    sequencedTurns: true,
+    damaged: false,
+    mapRadius: 5,
+    seed,
+  });
+  const adapted = (file: string, side: GameSide, id: string) => {
+    const unit = adaptUnitFromData(readCatalogUnit(file), { side });
+    if (!unit) throw new Error(`Unit did not load: ${file}`);
+    return { ...unit, id };
+  };
+  return createCampaignBattle({
+    sequencedTurns: true,
+    matchId: session.id,
+    startedAt: session.createdAt,
+    config: session.config,
+    deployment: {
+      ...deployment,
+      playerAdapted: [adapted(player, GameSide.Player, playerId)],
+      opponentAdapted: [adapted(opponent, GameSide.Opponent, opponentId)],
+      gameUnits: session.units.map(
+        ({ id, name, side, unitRef, pilotRef, gunnery, piloting }) => ({
+          id,
+          name,
+          side,
+          unitRef,
+          pilotRef,
+          gunnery,
+          piloting,
+        }),
+      ),
+    },
+  });
+}
+
+/** Both sides hold until this unit's activation in this phase. */
+export function holdUntil(
+  battle: ICampaignBattle,
+  phase: GamePhase,
+  unitId: string,
+): ICampaignBattle {
+  for (let step = 0; step < 24; step++) {
+    const active = campaignActivation(battle.session);
+    if (active === unitId && battle.session.currentState.phase === phase)
+      return battle;
+    battle = resolveCampaignAction(
+      battle,
+      active
+        ? { kind: 'Pass', unitId: active }
+        : {
+            kind: 'AdvancePhase',
+            ...(pendingInitiativeWinner(battle.session)
+              ? { firstMover: GameSide.Player }
+              : {}),
+          },
+    );
+  }
+  throw new Error(`${unitId} never acted in ${phase}`);
+}
+
+export const stealthBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(ARCHER, ATLAS), GamePhase.WeaponAttack, playerId);
+
+export const enemyStealthBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(ATLAS, ARCHER), GamePhase.WeaponAttack, opponentId);
+
+export const tankBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(DEMOLISHER, ATLAS), GamePhase.WeaponAttack, playerId);
+
+const jammed = ({ session }: ICampaignBattle): boolean =>
+  mayOrderTurretJamCleared(session, playerId);
+
+/** A tank whose turret the Atlas jammed, about to shoot. */
+export const jammedTankBattle = (): Promise<ICampaignBattle> =>
+  findBattle({
+    needs: 'a jammed turret on a tank that can still shoot',
+    firstSeed: 43,
+    seeds: 400,
+    play: (seed) => {
+      let battle = battleOf(DEMOLISHER, ATLAS, seed);
+      const over = () => battle.session.currentState.status !== 'active';
+      for (let step = 0; step < 90 && !over() && !jammed(battle); step++)
+        battle = stepCampaignAutomation(battle);
+      return battle;
+    },
+    fits: jammed,
+  });

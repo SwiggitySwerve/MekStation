@@ -56,7 +56,7 @@ import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { buildWeaponLookup } from '../phases/weaponAttackContext';
 import { createWeaponAttackManifestResolver } from '../phases/weaponAttackManifest';
-import { runWeaponAttackMount } from '../phases/weaponAttackMount';
+import { declareWeaponAttackMount } from '../phases/weaponAttackMount';
 import {
   evaluateRunnerMountPreShotLegality,
   legalDeclaredTargetIdsForPrimarySelection,
@@ -795,7 +795,7 @@ describe('SimulationRunner manifest-less sibling legality roster forwarding', ()
     ).toBe(false);
   });
 
-  it('preserves existing fatal ordering, duplicate, jammed, ammo, target validation, and weaponsByUnit fallback in runWeaponAttackMount', () => {
+  it('preserves existing fatal ordering, duplicate, jammed, ammo, target validation, and weaponsByUnit fallback in declareWeaponAttackMount', () => {
     const ml0 = makeMediumLaser('medium-laser-0', {
       location: 'center_torso',
     });
@@ -966,7 +966,7 @@ describe('SimulationRunner manifest-less sibling legality roster forwarding', ()
       }),
     ]);
 
-    // 5. Direct runWeaponAttackMount caller passing weaponsByUnit (without hydratedWeapons) resolves full stable roster.
+    // 5. Direct declareWeaponAttackMount caller passing weaponsByUnit (without hydratedWeapons) resolves full stable roster.
     const directAttacker = makeUnit(
       'p1',
       GameSide.Player,
@@ -981,7 +981,7 @@ describe('SimulationRunner manifest-less sibling legality roster forwarding', ()
     const directState = makeState({ p1: directAttacker, e1: target });
     const directEvents: IGameEvent[] = [];
     const directRandom = new CountingRandom(4);
-    const directResult = runWeaponAttackMount({
+    const directResult = declareWeaponAttackMount({
       currentState: directState,
       events: directEvents,
       gameId: directState.gameId,
@@ -1000,7 +1000,7 @@ describe('SimulationRunner manifest-less sibling legality roster forwarding', ()
       d6Roller: () => Math.floor(directRandom.next() * 6) + 1,
       getOrSeedManifest: createWeaponAttackManifestResolver(undefined),
     });
-    expect(directResult.stopUnitAttack).toBe(false);
+    expect(directResult?.targetId).toBe('e1');
     expect(invalidPayloads(directEvents)).toEqual([]);
     expect(declaredPayloads(directEvents).map((p) => p.weapons)).toEqual([
       ['medium-laser-1'],

@@ -25,8 +25,6 @@
  * Until a page passes a producer, the preview control renders DISABLED
  * with the reason, and the confirm arm is disabled until a commit
  * producer is passed beside it.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import React, { useCallback, useId, useRef, useState } from 'react';
@@ -127,5 +125,3 @@ export function NetworkedGmRewindControls({
     </div>
   );
 }
-
-export default NetworkedGmRewindControls;

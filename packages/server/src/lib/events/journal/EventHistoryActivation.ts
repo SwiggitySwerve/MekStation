@@ -52,8 +52,6 @@
  * pending rows, the waiting arm for an unknown target result, the
  * higher-version replacement outbox and pending saga, and the
  * accepted-prior-receipt path.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

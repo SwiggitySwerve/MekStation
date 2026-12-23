@@ -356,7 +356,6 @@ describe('campaign commands route', () => {
   /**
    * Phase 3 keeps SetHouseRules out of shared commands; no co-op seat may
    * edit rules through this route.
-   * @spec openspec/specs/campaign-authority/spec.md
    */
   it.each(['gm', 'player'] as const)(
     'refuses SetHouseRules from a %s seat without committing',

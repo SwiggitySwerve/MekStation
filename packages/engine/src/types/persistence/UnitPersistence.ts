@@ -2,8 +2,6 @@
  * Unit Persistence Types
  *
  * Types for custom unit storage and version history.
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';
@@ -117,14 +115,6 @@ export interface IUpdateUnitRequest {
 }
 
 /**
- * Revert request
- */
-export interface IRevertRequest {
-  readonly targetVersion: number;
-  readonly notes?: string;
-}
-
-/**
  * Success data for unit operations (create, update, delete, revert)
  */
 export interface IUnitOperationData {
@@ -211,13 +201,3 @@ export interface IImportError {
  * Import result - discriminated union via ResultType
  */
 export type IImportResult = ResultType<IImportData, IImportError>;
-
-export interface IExportData {
-  readonly envelope: ISerializedUnitEnvelope;
-  readonly filename: string;
-}
-
-/**
- * Export result - discriminated union via ResultType
- */
-export type IExportResult = ResultType<IExportData, string>;

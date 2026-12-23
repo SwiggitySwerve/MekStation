@@ -7,8 +7,6 @@
  * - `TestProtoMek.java:135-178,240-243,492-507`
  * - `Entity.java:5105-5139`, `Mounted.java:272-279`, `ArmorType.java:59`
  * - `TAGWeapon.java:55`, `CLLightTAG.java:49`, `MiscType.java:9415-9455`
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

@@ -25,7 +25,6 @@
  * recorded frame, binder log line, client event and socket close. A real
  * timer captured before any test installs fake timers bounds the wait
  * and reports what was seen; it never paces the test.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { AddressInfo } from 'node:net';

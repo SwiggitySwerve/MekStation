@@ -6,8 +6,6 @@
  * - Custom: Point-buy skill configuration
  * - Random: Randomly generated skills
  * - Statblock: Quick NPC creation (no persistence)
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import React from 'react';
@@ -112,5 +110,3 @@ export function PilotCreationWizard({
     </ModalOverlay>
   );
 }
-
-export default PilotCreationWizard;

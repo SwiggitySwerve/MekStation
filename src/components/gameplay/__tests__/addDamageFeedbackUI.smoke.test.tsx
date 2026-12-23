@@ -2,17 +2,9 @@
  * Per-change smoke test for add-damage-feedback-ui.
  *
  * Asserts:
- * - ArmorPip's `justDamaged` prop renders the red-flash overlay
- *   (with diagonal-hatch pattern for colorblind safety) and clears
- *   it after the 400ms window
  * - Damage entry formatters produce human-readable strings with
  *   leading glyphs (✓ hit, ⚠ critical, ✕ destroyed) per spec § 9.5
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
-
-import { act, render, screen } from '@testing-library/react';
-import React from 'react';
 
 import type {
   ICriticalHitResolvedPayload,
@@ -21,7 +13,6 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
-import { ArmorPip } from '@/components/gameplay/ArmorPip';
 import {
   formatCriticalEntry,
   formatDamageEntry,
@@ -31,51 +22,6 @@ import {
 } from '@/components/gameplay/damageFeedback';
 
 describe('add-damage-feedback-ui — smoke test', () => {
-  describe('ArmorPip justDamaged flash overlay', () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-    });
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
-    it('does not render the flash overlay when justDamaged is false', () => {
-      render(
-        <ArmorPip state="filled" onToggle={jest.fn()} justDamaged={false} />,
-      );
-      expect(
-        screen.queryByTestId('armor-pip-damage-flash'),
-      ).not.toBeInTheDocument();
-    });
-
-    it('renders the flash overlay when justDamaged is true', () => {
-      render(
-        <ArmorPip state="filled" onToggle={jest.fn()} justDamaged={true} />,
-      );
-      const flash = screen.getByTestId('armor-pip-damage-flash');
-      expect(flash).toBeInTheDocument();
-      // Colorblind-safe pattern reinforcement (task 9.1)
-      expect(flash.style.backgroundImage).toContain(
-        'repeating-linear-gradient',
-      );
-    });
-
-    it('auto-clears the flash overlay after 400ms', () => {
-      render(
-        <ArmorPip state="filled" onToggle={jest.fn()} justDamaged={true} />,
-      );
-      expect(screen.getByTestId('armor-pip-damage-flash')).toBeInTheDocument();
-
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-
-      expect(
-        screen.queryByTestId('armor-pip-damage-flash'),
-      ).not.toBeInTheDocument();
-    });
-  });
-
   describe('humanLocation', () => {
     it('title-cases simple locations', () => {
       expect(humanLocation('center_torso')).toBe('Center Torso');
@@ -143,15 +89,25 @@ describe('add-damage-feedback-ui — smoke test', () => {
         unitId: 'mad',
         location: 'center_torso',
         slotIndex: 3,
-        componentType: 'engine',
-        componentName: 'Fusion Engine',
-        effect: 'engine_hit',
+        componentType: 'heat_sink',
+        componentName: 'Double Heat Sink',
+        effect: 'heat_sink_destroyed',
         destroyed: true,
       };
       const entry = formatCriticalEntry(payload, () => 'Marauder');
       expect(entry).toContain('⚠');
-      expect(entry).toContain('Fusion Engine');
-      expect(entry).toContain('destroyed');
+      expect(entry).toContain('Double Heat Sink destroyed');
+      // One lost slot leaves the engine running.
+      expect(
+        formatCriticalEntry(
+          {
+            ...payload,
+            componentType: 'engine',
+            componentName: 'Fusion Engine',
+          },
+          () => 'Marauder',
+        ),
+      ).toContain('Fusion Engine hit');
     });
   });
 

@@ -1,8 +1,8 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { findBattle, type IBattleSearch } from '@/__tests__/helpers/findBattle';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -73,6 +73,20 @@ export async function inSoloDatabase<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Search campaign seeds. Every try after the first gets an empty database. */
+export function findSoloBattle<T>(search: IBattleSearch<T>): Promise<T> {
+  return findBattle({
+    ...search,
+    play: (seed) => {
+      if (seed !== search.firstSeed) {
+        disposeDatabase();
+        startDatabase();
+      }
+      return search.play(seed);
+    },
+  });
+}
+
 export const defaults = {
   baseId: 'mekstation',
   baseVersion: 1,
@@ -126,6 +140,7 @@ export function setupSolo(
   campaignId = 'campaign-17',
   unitRef = 'awesome-aws-8q',
   ammoPerBin: Record<string, number> | 'unfought' = {},
+  rngSeed = 2197,
 ) {
   const base = buildPopulatedCampaign();
   const pilotId = createSoloPilot('Evelyn', 2);
@@ -204,7 +219,7 @@ export function setupSolo(
     },
   );
   const access = createSoloCampaign(
-    { ...envelope, body: { ...envelope.body, rngSeed: 2197 } },
+    { ...envelope, body: { ...envelope.body, rngSeed } },
     mode,
     nondefault,
   );

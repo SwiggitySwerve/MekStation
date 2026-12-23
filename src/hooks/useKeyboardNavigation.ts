@@ -2,8 +2,6 @@
  * Keyboard Navigation Hook
  *
  * Provides keyboard navigation support for lists and grids.
- *
- * @spec openspec/specs/confirmation-dialogs/spec.md
  */
 
 import { useCallback, useEffect } from 'react';

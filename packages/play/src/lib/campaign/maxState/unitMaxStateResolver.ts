@@ -15,8 +15,6 @@
  * a deleted / invalid custom design all resolve to `null` — the campaign
  * keeps no entry for that unit and consumers render their own explicit
  * "unavailable" branch rather than a stock maximum.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 
 import type { CustomUnitDefinitionReader, IAdaptedUnit } from '@/engine/types';

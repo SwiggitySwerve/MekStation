@@ -2,8 +2,6 @@
  * Quick Game Store
  * Zustand store for quick session mode - standalone games without campaign persistence.
  * Uses session storage to survive page refreshes but clears on tab close.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { create } from 'zustand';
@@ -34,8 +32,6 @@ import {
   getQuickGameCompletion,
 } from './useQuickGameStore.helpers';
 import { QuickGameStore, initialState } from './useQuickGameStore.types';
-
-export * from './useQuickGameStore.selectors';
 
 // =============================================================================
 // Store

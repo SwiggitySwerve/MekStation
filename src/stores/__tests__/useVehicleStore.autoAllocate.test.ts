@@ -9,7 +9,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { createVehicleStore } from '../useVehicleStore';
 
 function makeStore(overrides: Partial<VehicleState> = {}) {

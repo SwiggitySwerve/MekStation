@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for personnel validation rules (Infantry, Battle Armor).
  * Tests VAL-PERS-001 through VAL-PERS-003.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { TechBase, RulesLevel, Era } from '@/types/enums';

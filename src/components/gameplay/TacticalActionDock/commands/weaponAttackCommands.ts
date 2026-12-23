@@ -6,9 +6,6 @@
  * surfaces the same fire-volley command bound to that target. Both
  * surfaces dispatch through the SAME command (spec: "Context Menus
  * Mirror Command Registry").
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 
 import type { ITacticalCommandContext } from '@/types/gameplay';

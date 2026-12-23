@@ -2,7 +2,6 @@ import type { ICampaignCommandBatchInput } from '@/lib/campaign/sync/ICampaignEv
 /**
  * Derive a command batch from the verified source projection and compare
  * the post-append projection before a caller can acknowledge the command.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type {
   ICampaignAuthoritativeState,

@@ -15,8 +15,6 @@
  * ADDITIVE ONLY: no foreign keys into campaigns, matches, or
  * participants. A session row records what to remember, and never
  * becomes a second authority on whether the campaign exists.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

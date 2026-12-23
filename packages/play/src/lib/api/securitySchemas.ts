@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { z } from 'zod';
 
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
@@ -246,8 +245,6 @@ export type CreateCoopMissionMatchBody = z.infer<
   typeof CreateCoopMissionMatchBodySchema
 >;
 
-export type TokenIssueBody = z.infer<typeof TokenIssueBodySchema>;
-export type UnlockIdentityBody = z.infer<typeof UnlockIdentityBodySchema>;
 export type CreateMultiplayerMatchBody = z.infer<
   typeof CreateMultiplayerMatchBodySchema
 >;

@@ -37,8 +37,6 @@
  *  - "Save a campaign", "Load a saved campaign", "Load a missing campaign"
  *  - "Delete a server record"
  *  - "Clean write increments the version", "Stale write is rejected"
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

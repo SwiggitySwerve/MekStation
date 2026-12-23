@@ -39,7 +39,7 @@ const ARMOR_KIT_DAMAGE_DIVISORS: Readonly<
 };
 
 /** Get damage divisor for armor kit. */
-export function getArmorKitDivisor(kit: InfantryArmorKit): number {
+function getArmorKitDivisor(kit: InfantryArmorKit): number {
   return ARMOR_KIT_DAMAGE_DIVISORS[kit] ?? 1;
 }
 

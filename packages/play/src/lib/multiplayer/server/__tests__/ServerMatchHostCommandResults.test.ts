@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ICommandCommitResult } from '@/types/command-screen';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

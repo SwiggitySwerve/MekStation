@@ -1,7 +1,6 @@
 /**
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
 import { chooseAIPhysicalAttack } from '@/engine/aiPhysicalAttack';

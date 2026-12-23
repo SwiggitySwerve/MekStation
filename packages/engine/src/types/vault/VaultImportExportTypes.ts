@@ -2,8 +2,6 @@
  * Vault Import/Export Types
  *
  * Bundle, export, import, exportable content, and handler type definitions.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';

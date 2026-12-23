@@ -1,9 +1,6 @@
 /**
  * Reads the rules a replayed battle was frozen with. Only the validated
  * opening counts; a missing or rejected record is never filled in.
- *
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import { useMemo } from 'react';
 

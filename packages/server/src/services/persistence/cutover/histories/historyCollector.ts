@@ -1,7 +1,6 @@
 /**
  * Accumulates histories and issues. Severity is fixed per code so a
  * caller cannot soften a blocking finding.
- * @spec openspec/specs/event-store/spec.md
  */
 import type { ISqliteRecordRef } from '../links/sqliteLinkTypes';
 
@@ -18,9 +17,7 @@ const REVIEW_ONLY: ReadonlySet<SqliteHistoryIssueCode> = new Set([
   SqliteHistoryIssueCode.RewoundBranchUnverified,
 ]);
 
-export function severityOf(
-  code: SqliteHistoryIssueCode,
-): SqliteHistorySeverity {
+function severityOf(code: SqliteHistoryIssueCode): SqliteHistorySeverity {
   return REVIEW_ONLY.has(code)
     ? SqliteHistorySeverity.Review
     : SqliteHistorySeverity.Blocking;

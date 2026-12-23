@@ -2,8 +2,6 @@
  * Critical Slot Allocation Types
  *
  * Defines critical slot counts and allocation rules.
- *
- * @spec openspec/specs/critical-slot-allocation/spec.md
  */
 
 /**
@@ -15,8 +13,6 @@
  * - Tripod: HEAD, CT, LT, RT, LA, RA, LL, RL, CL (9 locations)
  * - LAM Mech: Same as Biped
  * - LAM Fighter: NOSE, LW, RW, AFT, FUSELAGE (5 locations, for armor mapping)
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 export enum MechLocation {
   // Universal locations (all configurations)
@@ -89,11 +85,6 @@ export const LOCATION_SLOT_COUNTS: Readonly<Record<MechLocation, number>> = {
 };
 
 /**
- * Total critical slots available on a mech
- */
-export const TOTAL_CRITICAL_SLOTS = 78;
-
-/**
  * Note on Superheavy Mechs:
  *
  * Superheavy mechs (105-200 tons) use the same entry count per location
@@ -102,7 +93,6 @@ export const TOTAL_CRITICAL_SLOTS = 78;
  * Equipment slot consumption is calculated via ceil(N/2) for crit entries.
  *
  * @see getLocationSlotCount in MechConfigurationSystem.ts for config-based lookup
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 
 /**
@@ -187,76 +177,6 @@ export const STANDARD_FIXED_ALLOCATIONS: readonly FixedSlotAllocation[] = [
   // Right Leg
   ...createFixedSlotAllocations(MechLocation.RIGHT_LEG, LEG_FIXED_COMPONENTS),
 ];
-
-/**
- * Get available slots for a location (after fixed components)
- */
-export function getAvailableSlots(
-  location: MechLocation,
-  engineCTSlots: number = 6,
-  gyroSlots: number = 4,
-  hasLowerArmActuator: boolean = true,
-  hasHandActuator: boolean = true,
-): number {
-  let available = LOCATION_SLOT_COUNTS[location];
-
-  switch (location) {
-    case MechLocation.HEAD:
-      // 5 fixed (life support ×2, sensors ×2, cockpit) - varies by cockpit type
-      available -= 5;
-      break;
-
-    case MechLocation.CENTER_TORSO:
-      // Engine + Gyro
-      available -= engineCTSlots;
-      available -= gyroSlots;
-      break;
-
-    case MechLocation.LEFT_ARM:
-    case MechLocation.RIGHT_ARM:
-      // Shoulder + Upper Arm are required
-      available -= 2;
-      if (hasLowerArmActuator) available -= 1;
-      if (hasHandActuator) available -= 1;
-      break;
-
-    case MechLocation.LEFT_LEG:
-    case MechLocation.RIGHT_LEG:
-      // Hip + Upper/Lower/Foot actuators are all required
-      available -= 4;
-      break;
-
-    default:
-      // Side torsos have no fixed components
-      break;
-  }
-
-  return Math.max(0, available);
-}
-
-/**
- * Get all available slots across the mech
- */
-export function getTotalAvailableSlots(
-  engineCTSlots: number = 6,
-  gyroSlots: number = 4,
-  hasLowerArmActuators: boolean = true,
-  hasHandActuators: boolean = true,
-): number {
-  let total = 0;
-
-  for (const location of Object.values(MechLocation)) {
-    total += getAvailableSlots(
-      location as MechLocation,
-      engineCTSlots,
-      gyroSlots,
-      hasLowerArmActuators,
-      hasHandActuators,
-    );
-  }
-
-  return total;
-}
 
 /**
  * Distributed component allocation rules

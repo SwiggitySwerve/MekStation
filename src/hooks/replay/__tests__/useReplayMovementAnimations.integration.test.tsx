@@ -10,8 +10,6 @@
  *   - `tokens[unit].position` reaches the expected destination hex
  *     (i.e. the pure projection still grounds-truths the position
  *     even while the side-effect adapter drives the animation).
- *
- * @spec openspec/changes/add-replay-step-and-effect-animations/specs/tactical-map-interface/spec.md
  */
 
 import { act, cleanup, render } from '@testing-library/react';

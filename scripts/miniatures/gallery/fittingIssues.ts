@@ -59,6 +59,8 @@ export const donorGaps = (issues: readonly string[]): string[] =>
 export interface IFittingGate {
   /** The fitted build's issues, or the plain ones where none were judged. */
   readonly fitted: Readonly<Record<MountLevel, readonly string[]>>;
+  /** The guns, tools and seats of the last build which was accepted. */
+  readonly own: readonly string[];
   /** Judge one level of a fitted build and keep its issues if it passes. */
   allows(
     level: MountLevel,
@@ -74,8 +76,12 @@ export function fittingGate(
   board: readonly string[] = [],
 ): IFittingGate {
   const fitted = { studio, board };
+  let held: readonly string[] = [];
   return {
     fitted,
+    get own() {
+      return held;
+    },
     allows(
       level,
       issues,
@@ -88,6 +94,7 @@ export function fittingGate(
       )
         return false;
       fitted[level] = issues;
+      held = own;
       return true;
     },
   };

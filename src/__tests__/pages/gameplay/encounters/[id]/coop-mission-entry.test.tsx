@@ -5,8 +5,6 @@
  * keeps the page it had.
  *
  * Lives under src/__tests__/pages so Next's route validator ignores it.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';

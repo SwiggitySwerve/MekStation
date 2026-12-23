@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import type { IHexTerrain, ILocomotionLeg } from '@/types/gameplay';
 
 import { Facing, GamePhase, MovementType, TerrainType } from '@/types/gameplay';

@@ -9,8 +9,6 @@
  * Per `add-damage-feedback-ui` task 4 + task 9.5: includes leading
  * glyphs (✓ hit, ⚠ critical, ✕ kill) on every entry so colorblind
  * users can distinguish entry types without relying on color.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {
@@ -119,7 +117,7 @@ export function humanLocation(location: string): string {
   return isRear ? `${titled} (Rear)` : titled;
 }
 
-function humanCause(cause: string): string {
+export function humanCause(cause: string): string {
   switch (cause) {
     case 'damage':
       return 'cumulative damage';

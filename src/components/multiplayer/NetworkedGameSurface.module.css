@@ -1,4 +1,3 @@
-/* @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 .room {
   --top: max(10px, env(safe-area-inset-top));
   --right: max(10px, env(safe-area-inset-right));

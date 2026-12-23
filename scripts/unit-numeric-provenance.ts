@@ -6,8 +6,6 @@
  * from audit-only/script-synthesized comparisons, reference-only Java
  * self-checks, verbatim projection/copy identities, and audit-script
  * reconstructions so self-checks never inflate independent coverage.
- *
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 import {
   type CalculationStatus,

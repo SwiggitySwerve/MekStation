@@ -11,8 +11,6 @@
  * `nonMechCustomizerTabMount.test.tsx`, which renders each tab with the real
  * provider stack. This file stays at the dispatch layer and asserts by element
  * type so it needs no store providers.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import type { VehicleLocation } from '@/types/construction/UnitLocation';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 

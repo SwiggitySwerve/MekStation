@@ -8,11 +8,9 @@
  * mock, so its four fail-closed guards (invalid roster source, missing
  * catalog reference, force referencing an absent roster unit, unit claimed
  * by two forces) were previously exercised nowhere. This suite imports the
- * real module and pins each guard plus the happy-path projection the frozen
- * `camp-01b` assertions read (`campaignId`, `rosterUnits[id].unitSource` /
+ * real module and pins each guard plus the happy-path projection a guest
+ * mirrors (`campaignId`, `rosterUnits[id].unitSource` /
  * `.unitRef`, and the exact `forceUnits` membership map).
- *
- * @spec openspec/changes/add-saved-custom-unit-campaign-roster/tasks.md (task 2.1)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -196,8 +194,8 @@ describe('buildCampaignAuthoritativeState roster guards', () => {
 
     const state = buildCampaignAuthoritativeState(campaign, rosterUnits);
 
-    // The exact fields the frozen camp-01b assertions compare host-side
-    // against the guest mirror: campaignId, per-unit source identity, and
+    // The fields that must be the same on the host and in the guest
+    // mirror: campaignId, per-unit source identity, and
     // a byte-stable forceUnits map (JSON.stringify equality on both ends).
     expect(state.campaignId).toBe(CAMPAIGN_ID);
     expect(state.rosterUnits).toEqual({

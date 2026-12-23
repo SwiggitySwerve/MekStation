@@ -10,8 +10,6 @@
  * relabels the axes (ground x east, y south, z up -> Orbit x, y up, z
  * south), scales Tabletop world units to Orbit units, reverses the triangle
  * order the relabelling mirrors, and offsets each unit onto its hex top.
- *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';

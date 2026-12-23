@@ -1,5 +1,4 @@
 /** ProtoMech armor identities: MegaMek 48fcb2f64 ArmorType.java:1375-1420.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 import type { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
@@ -61,7 +60,7 @@ export function isProtoEDPArmorMount(equipmentId: string): boolean {
   ].includes(id);
 }
 
-export const PROTO_EDP_MOUNT = {
+const PROTO_EDP_MOUNT = {
   equipmentId: 'clan-electric-discharge-protomech',
   name: EDP.name,
   location: ProtoMechLocation.TORSO,

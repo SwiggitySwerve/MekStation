@@ -25,8 +25,6 @@
  *
  * Waits are event-driven (see the harness); the only timer advanced is
  * the client's own reconnect delay, on Jest fake timers.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';

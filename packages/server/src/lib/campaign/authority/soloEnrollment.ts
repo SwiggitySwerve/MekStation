@@ -8,10 +8,6 @@
  * construction maxima come from that same revision. Anything unresolved,
  * unsupported or inconsistent throws, so the caller's transaction rolls back
  * the pilots it registered.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {

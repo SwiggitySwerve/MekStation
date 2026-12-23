@@ -2,7 +2,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 /**
  * Phase 5.1 hosted sessions: scenario flags and server-resolved house rules
  * from stored match metadata to the host bootstrap and the actual opening.
- * @spec docs/CAMPAIGN-HOUSE-RULES.md
+ * @see docs/CAMPAIGN-HOUSE-RULES.md
  */
 import type {
   IGameCreatedPayload,
@@ -13,7 +13,6 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import { CreateCoopMissionMatchBodySchema } from '@/lib/api/securitySchemas';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 

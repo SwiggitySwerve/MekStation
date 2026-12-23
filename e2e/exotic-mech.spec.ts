@@ -5,7 +5,6 @@
  * These tests verify that exotic mechs can be created, configured, and
  * display correctly in the customizer.
  *
- * @spec openspec/changes/add-comprehensive-e2e-tests/tasks.md - Section 11
  * @tags @customizer @exotic
  */
 

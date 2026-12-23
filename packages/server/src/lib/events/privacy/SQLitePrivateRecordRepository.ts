@@ -9,8 +9,6 @@
  *
  * Server-internal only. Not wired into live intent, export, or
  * retention-job paths; later PRs own that seam.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type Database from 'better-sqlite3';

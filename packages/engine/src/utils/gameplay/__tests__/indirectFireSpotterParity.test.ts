@@ -19,7 +19,7 @@
  * - `megamek/src/megamek/common/compute/Compute.java:2851-2875` (`getSpotterMovementModifier`: Infantry 0)
  * - `megamek/src/megamek/common/LosEffects.java:686-695` (`attacker.isOffBoard() || target.isOffBoard()`)
  * - `megamek/src/megamek/common/LosEffects.java:1536-1548` (grounded DropShips block LOS; airborne/off-board excluded)
- * - `openspec/specs/aerospace-deployment/spec.md:232` (indirect fire rejected against airborne targets)
+ * - `aerospace/groundToAir.ts` (local rule: indirect fire rejected against airborne targets)
  */
 
 import type {

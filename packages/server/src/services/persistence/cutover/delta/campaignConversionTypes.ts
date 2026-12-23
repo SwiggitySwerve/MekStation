@@ -1,7 +1,6 @@
 /**
  * Public shape of the campaign conversion proof. It names tables, campaign
  * ids, counts and hashes only: no bodies, owners, credentials or commands.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

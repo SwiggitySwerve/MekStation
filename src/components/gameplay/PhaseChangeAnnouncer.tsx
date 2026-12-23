@@ -24,7 +24,7 @@ export const PHASE_ANNOUNCE_DWELL_MS = 1600;
 export const PHASE_ANNOUNCE_FADE_MS = 300;
 
 /** Phases where the player makes a decision; the others advance on their own. */
-export const ANNOUNCED_PHASES: ReadonlySet<GamePhase> = new Set([
+const ANNOUNCED_PHASES: ReadonlySet<GamePhase> = new Set([
   GamePhase.Movement,
   GamePhase.WeaponAttack,
   GamePhase.PhysicalAttack,

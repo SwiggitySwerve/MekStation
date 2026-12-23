@@ -5,8 +5,6 @@
  * Clicks never commit, earlier assignments keep their target, and the first
  * target stays primary. A click on an enemy that is not a valid target, or
  * that fog hides from the viewer, changes nothing, so it discloses nothing.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 import { afterEach, describe, expect, it } from '@jest/globals';
 

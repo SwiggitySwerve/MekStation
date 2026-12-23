@@ -6,8 +6,6 @@
  * command identity, closed safe reason codes, lifecycle/range law, and
  * the accepted-to-published stamp; DELETE is refused; and inserts never
  * touch journal authority rows.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import Database from 'better-sqlite3';

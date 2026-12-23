@@ -26,8 +26,6 @@
  * match's first event and shift every truncation target by one against
  * the lease guard and the checkpoint read. That is why it gets a row of
  * its own rather than a comment.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

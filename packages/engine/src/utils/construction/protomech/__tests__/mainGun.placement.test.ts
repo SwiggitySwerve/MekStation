@@ -11,8 +11,6 @@
  *   hasIllegalEquipmentCombinations (296-380): a weapon without F_PROTO_WEAPON
  *   is illegal; the slot and weight limits apply per location.
  * Ultraheavy means above 9 t (MAX_STD_TONNAGE, line 65).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import {

@@ -3,8 +3,6 @@
  * contours, declared routes (pending until the server locks them) and the
  * client's own pending preview, plus the pre-submit forecast and the MP
  * budget and facing it was priced against.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 
@@ -102,7 +100,7 @@ export function NetworkedMovePanel({
  * numbers the commit check produced are shown; a missing allowance or an
  * unpriced turn is said in words.
  */
-export function NetworkedMoveBudget({
+function NetworkedMoveBudget({
   preview,
   facing,
   compact = false,

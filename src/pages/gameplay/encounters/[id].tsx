@@ -1,8 +1,6 @@
 /**
  * Encounter Detail Page
  * View and edit a single encounter configuration.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import { useRouter } from 'next/router';

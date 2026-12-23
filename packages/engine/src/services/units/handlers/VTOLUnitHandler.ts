@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing VTOL (Vertical Take-Off and Landing) units.
  * VTOLs are specialized vehicles with rotors that can hover and fly at low altitudes.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import {

@@ -6,8 +6,6 @@
  * zero-`deploy` launch is blocked with no encounter created; a mixed
  * deploy/HQ launch composes correctly; ownership validation rejects a
  * cross-player unit.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import type { IForce } from '@/types/campaign/Force';

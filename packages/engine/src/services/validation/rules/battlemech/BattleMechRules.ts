@@ -6,9 +6,6 @@
  * BattleMech-specific constraints from the TechManual.
  *
  * VAL-BM-001 through VAL-BM-013.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 import {
@@ -48,8 +45,6 @@ const ENGINE_RATING_MAX_BATTLEMECH = 500;
  * VAL-BM-001: BattleMech Tonnage Range
  * Tonnage must be 10-200 tons and divisible by 5
  * (10-15 ultralight, 20-100 standard, 105-200 superheavy)
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export const BattleMechTonnageRange: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-001',
@@ -351,5 +346,3 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechAmmoTechLevel,
   BattleMechArmorLimits,
 ];
-
-export { BattleMechArmorLimits };

@@ -36,9 +36,6 @@ export function baseGameUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
 /**
  * A complete construction record, as a recorded opening's `infantryInit`
  * requires. Typed without a cast so the compiler rejects a partial platoon.
- *
- * @spec openspec/specs/infantry-unit-system/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 export function makeInfantryUnit(): IInfantry {
   return {

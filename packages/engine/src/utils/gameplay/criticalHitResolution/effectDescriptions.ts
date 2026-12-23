@@ -12,6 +12,7 @@ const STATIC_EFFECT_DESCRIPTIONS: Partial<Record<CriticalEffectType, string>> =
   };
 
 export function describeEffect(effect: ICriticalEffect): string {
+  if (effect.crewSurvives) return 'Cockpit hit - one crew member killed';
   const staticDescription = STATIC_EFFECT_DESCRIPTIONS[effect.type];
   if (staticDescription) {
     return staticDescription;

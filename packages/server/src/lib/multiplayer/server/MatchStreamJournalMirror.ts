@@ -37,8 +37,6 @@
  * guard — a head naming an activated branch is answering ABOUT that
  * branch. Resolving it is `matchCommitJournalHead`'s job, deliberately
  * outside this transaction so two writers can race for it.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S1, S5)
  */
 
 import type Database from 'better-sqlite3';

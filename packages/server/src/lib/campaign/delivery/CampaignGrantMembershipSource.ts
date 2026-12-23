@@ -17,8 +17,6 @@
  *
  * IMembershipRecord is not widened. Grant scopes ride separately into
  * the projection filter.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4)
  */
 
 import { sha256 } from 'js-sha256';
@@ -110,7 +108,7 @@ function grantFingerprint(
  * the safe-integer range while remaining collision-resistant for change
  * detection, matching MatchSeatMembershipSource.
  */
-export function membershipRevisionFromGrants(
+function membershipRevisionFromGrants(
   grants: readonly ICampaignGrant[],
   nowIso: string,
 ): number {

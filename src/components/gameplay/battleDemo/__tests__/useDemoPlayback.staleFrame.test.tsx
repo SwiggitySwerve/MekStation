@@ -2,8 +2,6 @@
  * A browser can run a frame callback that was dispatched before the loop that
  * asked for it was cancelled. Such a frame must not move a paused, sought,
  * restarted or unmounted playback.
- *
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { act, renderHook } from '@testing-library/react';
 

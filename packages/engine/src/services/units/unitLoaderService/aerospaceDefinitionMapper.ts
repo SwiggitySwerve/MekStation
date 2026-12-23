@@ -4,8 +4,6 @@
  * Maps a validated aerospace definition, from
  * loadUnitDefinition('aerospace', id), to the existing AerospaceState for
  * aerospace fighters, conventional fighters, FixedWingSupport and small craft.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';

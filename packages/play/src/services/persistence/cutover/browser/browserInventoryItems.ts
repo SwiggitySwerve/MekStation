@@ -2,7 +2,6 @@
  * Item construction shared by the browser inventory readers. An item's
  * status is never set directly: it is the status of its worst issue, so a
  * reader cannot report `verified` while holding a problem.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { hashState } from '@/utils/events/hashUtils';
@@ -58,7 +57,7 @@ const STATUS_ORDER: readonly BrowserInventoryStatus[] = [
   BrowserInventoryStatus.Verified,
 ];
 
-export function statusOf(
+function statusOf(
   issues: readonly IBrowserInventoryIssue[],
 ): BrowserInventoryStatus {
   let worst = STATUS_ORDER.length - 1;

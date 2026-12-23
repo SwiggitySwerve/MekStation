@@ -2,9 +2,6 @@
  * The browser co-op launch links the repository encounter to the accepted
  * hosted match instead of minting a second local session
  * (complete-encounters-without-page 4.1).
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

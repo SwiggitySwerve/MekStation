@@ -9,13 +9,8 @@
  * its pinned copy. Skipping work, reloading only and full service each have a
  * distinct second opening. Both missions settle against the original revision.
  *
- * Only the campaign date and seed are pinned at enrollment.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/unit-entity-model/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/pilot-system/spec.md
+ * The campaign date is pinned at enrollment, and the seed is the first whose
+ * battle damages the custom 'Mech and spends ammunition.
  */
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
@@ -68,7 +63,9 @@ import {
   revisionLimits,
   saveBulwark,
 } from './soloCustomFixture';
+import { findSoloBattle, inSoloDatabase } from './soloFixture';
 import {
+  damagedButDeployable,
   enrollSeededCompany,
   freshAccess,
   operationSettings,
@@ -188,6 +185,41 @@ function takeOrder(
   return after;
 }
 
+let rngSeed: number;
+beforeAll(async () => {
+  const fight = async (seed: number) => {
+    restartWithLibrary();
+    const access = freshAccess();
+    enrollSeededCompany(access, 'snapshot', customCompany(saveBulwark()), {
+      currentDate: '2026-01-01T00:00:00.000Z',
+      rngSeed: seed,
+    });
+    const review = operation(soloOperationDesk(access), 'custom-first');
+    const { session } = await launchSoloOperation(
+      access,
+      prepareSoloOperation(access, review),
+    );
+    const { id, events } = session;
+    return { seed, battle: simulateSoloBattle(access, id, events.length) };
+  };
+  const found = await inSoloDatabase(() =>
+    findSoloBattle({
+      needs: 'alpha damaged and deployable, its pilot fit and ammunition used',
+      firstSeed: 1,
+      play: fight,
+      fits: ({ battle }) => {
+        const [alpha] = playerUnits(battle);
+        const { ammoState } = battle.session.currentState.units[alpha.id];
+        return (
+          damagedButDeployable(battle) &&
+          sum(bins({ ammoState })) < sum(alpha.campaignCondition!.ammo)
+        );
+      },
+    }),
+  );
+  rngSeed = found.seed;
+}, 60000);
+
 it.each(['carry damage', 'reload', 'service'] as const)(
   'plays two complete missions on the assigned custom revision in both storage modes (%s)',
   async (choice) => {
@@ -223,7 +255,7 @@ it.each(['carry damage', 'reload', 'service'] as const)(
       const enrollment = customCompany(designId);
       enrollSeededCompany(access, mode, enrollment, {
         currentDate: '2026-01-01T00:00:00.000Z',
-        rngSeed: 13,
+        rngSeed,
       });
       const source = () => readSoloSource(soloDatabase(), access);
       const enrolled = source();

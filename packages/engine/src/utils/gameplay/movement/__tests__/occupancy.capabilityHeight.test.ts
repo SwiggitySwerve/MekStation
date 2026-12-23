@@ -11,8 +11,6 @@
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 (goalPins.megamek):
  * Compute.java:567-727 (stackingViolation), VTOL.java:724-731,
  * ConvInfantry.java:2025-2027 (unit height and elevation bands).
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';

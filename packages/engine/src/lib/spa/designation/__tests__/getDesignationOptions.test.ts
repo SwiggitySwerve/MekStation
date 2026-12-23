@@ -1,8 +1,6 @@
 /**
  * getDesignationOptions — Wave 2b unit tests for the designation registry
  * that backs the picker's per-kind option lists.
- *
- * @spec openspec/changes/add-spa-designation-persistence/tasks.md
  */
 
 import type { ISPADefinition } from '@/types/spa/SPADefinition';

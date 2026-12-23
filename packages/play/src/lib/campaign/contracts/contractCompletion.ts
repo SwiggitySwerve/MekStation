@@ -1,5 +1,4 @@
 /** Pure staged completion rules. No persistence or production callers in S1.
- * @spec openspec/changes/add-contract-lifecycle-s1/specs/mission-contracts/spec.md
  */
 import type {
   ContractLifecyclePolicy,

@@ -1,8 +1,6 @@
 /**
  * Campaign Forces Page (TO&E)
  * Table of Organization and Equipment - manage force hierarchy.
- *
- * @spec openspec/changes/add-campaign-system/specs/campaign-system/spec.md
  */
 import { useState } from 'react';
 

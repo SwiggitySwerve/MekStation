@@ -1,4 +1,4 @@
-/** Shared BattleMech BV owner. Rules: openspec/specs/battle-value-system/spec.md.
+/** Shared BattleMech BV owner. Rules: the `../battleValue*.RULES.md` files.
  * Gate rules retained for numerical parity; pure scan helpers
  * remain at their compatibility paths until a separate relocation can fit the lane budget.
  */

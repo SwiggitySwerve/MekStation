@@ -27,8 +27,6 @@
  * in both directions. The operator cost is real and worth stating: there
  * is no way to ask "what is quarantined" without a sweep having run. The
  * sweep is boot, and `recoverActiveMatches` returns the verdicts.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type {

@@ -40,8 +40,6 @@
  * both surfaces at pending (SetReady answered by LobbyUpdated). This
  * row reloads once after launch.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-77)
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @conflict-pack @E2E-77
  */
 

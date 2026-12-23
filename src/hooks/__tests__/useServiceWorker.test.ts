@@ -106,7 +106,6 @@ describe('useServiceWorker', () => {
   });
 
   describe('Service Worker Registration', () => {
-    // @spec openspec/specs/pwa-offline-system/spec.md
     it('stays uninstalled if the browser blocks registration without rejecting', async () => {
       mockNavigator.serviceWorker.register.mockResolvedValueOnce(undefined);
       const { result } = await mountServiceWorker();

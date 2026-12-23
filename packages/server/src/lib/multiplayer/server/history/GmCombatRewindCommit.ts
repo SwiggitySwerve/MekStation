@@ -26,8 +26,6 @@
  * GM here means the match's current host (finding #55), the same
  * identity the preview module re-checks through
  * `evaluateGmInterventionAuthority`.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -56,15 +54,9 @@ import {
 import { matchStreamRef } from './GmCombatRewindPreview';
 
 export {
-  refuseCommit,
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
-export {
-  GM_COMBAT_REWIND_COMMIT_REFUSALS,
-  type GmCombatRewindCommitRefusal,
-  type GmCombatRewindCommitResult,
-} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 const DEFAULT_LEASE_TTL_MS = 30_000;
 

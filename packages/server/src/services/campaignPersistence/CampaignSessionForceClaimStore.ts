@@ -11,8 +11,6 @@
  * already says one claimant per force per mission, so two participants
  * racing for the same force are separated by the database rather than by
  * a read-then-write in application code that both could pass.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
 import type { ICampaignSessionForceClaim } from '@/lib/campaign/coop/campaignForceRecords';

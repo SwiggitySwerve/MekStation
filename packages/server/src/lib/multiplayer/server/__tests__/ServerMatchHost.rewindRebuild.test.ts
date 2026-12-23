@@ -10,7 +10,6 @@
  * the live head. Driving a live host first wrote extra events, an
  * outbox row, or a 14.3 lease and the commit refused before rebuild
  * could run.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';

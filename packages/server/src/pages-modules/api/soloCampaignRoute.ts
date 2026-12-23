@@ -3,8 +3,6 @@
  * cannot strand a committed campaign. A subsequent Begin never takes over
  * an existing workspace. No browser bearer, campaign body or action names
  * its own authority.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

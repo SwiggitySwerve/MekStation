@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';

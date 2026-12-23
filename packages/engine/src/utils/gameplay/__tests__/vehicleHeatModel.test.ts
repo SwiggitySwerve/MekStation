@@ -1,7 +1,5 @@
 /**
  * Vehicle heat-model tests.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/tasks.md §10
  */
 
 import { EngineType } from '@/types/construction/EngineType';

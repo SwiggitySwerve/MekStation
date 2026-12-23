@@ -4,9 +4,6 @@
  * The saved design, per-slot critical layout, mounted weapon locations and
  * ammo bin layout reach only the unit's owner. Everything else on the unit,
  * including its public `unitRef`, reaches every audience unchanged.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Replay Reflects Fog History)
  */
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import {
@@ -29,6 +26,7 @@ const OWNER_ONLY_FIELDS = [
   'criticalSlotManifest',
   'weaponLocationById',
   'ammoConstruction',
+  'caseProtection',
   'targetingComputerEquipment',
   'hasStealthArmor',
   'c3Equipment',
@@ -42,6 +40,14 @@ const OWNER_ONLY_FIELDS = [
   'rightLegHasTalons',
   'leftArmHasTalons',
   'rightArmHasTalons',
+  'caseProtection',
+  'edgePointsRemaining',
+  'gyroType',
+  'heatSinkType',
+  'heatSinks',
+  'initiativeEquipment',
+  'initiativeHQBonus',
+  'initiativeCommandBonus',
 ] as const;
 
 type OwnerOnlyField = (typeof OWNER_ONLY_FIELDS)[number];
@@ -131,6 +137,7 @@ interface IUnitSecrets {
 }
 
 const EQUIPMENT_SECRETS = {
+  caseProtection: { right_torso: 'case' },
   targetingComputerEquipment: true,
   hasStealthArmor: true,
   c3Equipment: [{ role: 'c3i', sourceEquipmentId: 'ISC3iUnit' }],

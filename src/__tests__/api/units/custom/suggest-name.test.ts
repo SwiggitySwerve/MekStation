@@ -2,8 +2,6 @@
  * Tests for Suggest Clone Name API
  *
  * POST /api/units/custom/suggest-name
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

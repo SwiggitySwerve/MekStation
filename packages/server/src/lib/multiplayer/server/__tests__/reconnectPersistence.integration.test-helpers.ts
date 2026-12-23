@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import '@/lib/p2p/localBattleHost';
 import {
   describe,
@@ -8,42 +7,6 @@ import {
   beforeEach,
   afterEach,
 } from '@jest/globals';
-
-jest.mock(
-  'src/lib/p2p/matchLogStorage',
-  () => {
-    const actual = jest.requireActual<
-      typeof import('@/lib/p2p/matchLogStorage')
-    >('@/lib/p2p/matchLogStorage');
-    return {
-      ...actual,
-      matchLogStorage: {
-        appendEvent: jest.fn(),
-        getEventsForMatch: jest.fn(),
-        getLastSequence: jest.fn(),
-      },
-    };
-  },
-  { virtual: true },
-);
-
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      appendEvent: jest.fn(),
-      getEventsForMatch: jest.fn(),
-      getLastSequence: jest.fn(),
-    },
-  };
-});
-
-jest.mock('@/components/shared/Toast', () => ({
-  toast: jest.fn(),
-}));
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {

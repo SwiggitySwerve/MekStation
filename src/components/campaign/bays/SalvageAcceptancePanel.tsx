@@ -11,7 +11,6 @@
  * `recoveredValue` across `accepted` items, so declining an item drops it
  * from the total with no incremental accumulator that could double-count.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/SalvageAcceptancePanel
  */
 
@@ -63,10 +62,7 @@ interface SalvageRowProps {
  * One Salvage Acceptance row. Shows the recovered value and disposition,
  * and exposes accept / decline actions.
  */
-export function SalvageRow({
-  item,
-  onDecide,
-}: SalvageRowProps): React.ReactElement {
+function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
   return (
     <CampaignListCard
       testId={`salvage-row-${item.partId}`}
@@ -178,5 +174,3 @@ export function SalvageAcceptancePanel({
     </div>
   );
 }
-
-export default SalvageAcceptancePanel;

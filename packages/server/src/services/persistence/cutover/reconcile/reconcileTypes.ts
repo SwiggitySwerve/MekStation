@@ -7,8 +7,7 @@
  * is copied: a browser record is named by its snapshot location, path and
  * proof, a SQLite row by its `ISqliteRecordRef`, a file by its path.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 

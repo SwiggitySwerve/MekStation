@@ -28,13 +28,13 @@ import {
 } from '@/lib/events/storeCapabilityPorts';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import { MATCH_INTENT_KINDS } from '@/lib/multiplayer/server/matchIntentKinds';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { NON_COMBAT_WIRE_INTENT_KINDS } from '@/simulation/runner/CombatActionSupport.wireIntentSupport';
 import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
@@ -193,7 +193,7 @@ describe('ServerMatchHost live branch admission', () => {
     expect(ErrorCodeSchema.options).toEqual(
       expect.arrayContaining(['STALE_BRANCH', 'GM_ONLY', 'MATCH_QUARANTINED']),
     );
-    expect(NON_COMBAT_WIRE_INTENT_KINDS).toContain('RewindRequest');
+    expect(MATCH_INTENT_KINDS.RewindRequest.route).toBe('rewind');
   });
 
   it('player intent on a non-effective branch refused STALE_BRANCH with head + resync', async () => {

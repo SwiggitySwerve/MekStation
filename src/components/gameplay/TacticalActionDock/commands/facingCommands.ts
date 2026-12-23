@@ -4,10 +4,6 @@
  * The map and dock share this list. A confirmed legacy turn ends the
  * activation. With the composer open, the map's facing picker drafts
  * the turn and the player confirms it through Lock In.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import {
@@ -16,6 +12,10 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 
+import {
+  CLEAR_TURRET_JAM_ORDER,
+  stealthArmorOrder,
+} from '../../unitSystemOrders';
 import {
   activeUnitTurnAvailability,
   commitStaticAction,
@@ -39,6 +39,22 @@ export function buildFacingCommands(
       ? []
       : [FacingRotateLeftCommand, FacingRotateRightCommand]),
     ...(attackComposerOwnsOrder ? [] : [FacingTorsoTwistCommand]),
+    ...buildUnitSystemCommands(ctx),
+  ];
+}
+
+/** Clear Turret Jam and Stealth Armor, for the unit that may be told to. */
+export function buildUnitSystemCommands(
+  ctx?: Pick<
+    ITacticalCommandContext,
+    'activeUnitCanClearTurretJam' | 'activeUnitStealthArmorOrder'
+  >,
+): readonly ITacticalCommand[] {
+  return [
+    ...(ctx?.activeUnitCanClearTurretJam ? [ClearTurretJamCommand] : []),
+    ...(ctx?.activeUnitStealthArmorOrder
+      ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
+      : []),
   ];
 }
 
@@ -83,3 +99,35 @@ const FacingTorsoTwistCommand: ITacticalCommand = {
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('torso-twist', { direction: 'left' }),
 };
+
+/** Stays beside the composer, which drafts fire and not this order. */
+const ClearTurretJamCommand: ITacticalCommand = {
+  id: 'facing.clear-turret-jam',
+  category: 'facing',
+  label: CLEAR_TURRET_JAM_ORDER.label,
+  phaseConstraints: [GamePhase.WeaponAttack],
+  requiresConfirmation: true,
+  confirmationDetail: CLEAR_TURRET_JAM_ORDER.detail,
+  undoable: false,
+  availability: activeUnitTurnAvailability,
+  commit: commitStaticAction('clear-turret-jam'),
+};
+
+function stealthArmorCommand(order: 'on' | 'off'): ITacticalCommand {
+  const { label, detail } = stealthArmorOrder(order);
+  return {
+    id: 'facing.stealth-armor',
+    category: 'facing',
+    label,
+    phaseConstraints: [
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    ],
+    requiresConfirmation: true,
+    confirmationDetail: detail,
+    undoable: false,
+    availability: activeUnitTurnAvailability,
+    commit: commitStaticAction('switch-stealth-armor'),
+  };
+}

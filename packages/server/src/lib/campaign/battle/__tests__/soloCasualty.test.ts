@@ -1,27 +1,31 @@
+import { isDeepStrictEqual } from 'node:util';
+
+import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 /**
  * A real engine battle on the reviewed operation path destroys one player
- * unit and kills its pilot. Settlement applies that loss once across an
+ * unit and kills its pilot. That unit deploys with no head armor left. Settlement applies that loss once across an
  * interrupted write, restarts and a lost acknowledgement, and the next
  * deployment accepts only the survivor.
  *
- * Only the campaign date and seed are pinned at enrollment.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/pilot-system/spec.md
+ * The campaign date is pinned at enrollment, and the seed is the first whose
+ * battle holds that casualty.
  */
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { playCampaignBattle } from '../campaignAutomation';
-import { campaignOutcome } from '../campaignBattle';
+import { campaignOutcome, type ICampaignBattle } from '../campaignBattle';
 import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
 import {
   launchSoloOperation,
@@ -29,21 +33,22 @@ import {
   soloOperationDesk,
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
-import { restart } from './soloFixture';
+import { findSoloBattle, restart } from './soloFixture';
 import {
   enrollSeededPair,
   expectSameSoloPlay,
   soloHeadPosition,
   freshAccess,
   operationSettings,
+  saveProgress,
 } from './soloOperationsFixture';
 import { legacySoloOpening } from './soloPlayFixture';
 
 const settings = {
   ...operationSettings,
   radius: 4,
-  turnLimit: 10,
-  opponentRef: 'atlas-as7-d',
+  turnLimit: 2,
+  opponentRef: 'hunchback-hbk-4g',
 };
 
 function operation(
@@ -61,16 +66,71 @@ function operation(
   };
 }
 
+/** Launch alpha's Locust and bravo's Atlas, whose head armor is already gone. */
+async function launchPair(mode: SoloMode, rngSeed: number, turnLimit = 2) {
+  const access = freshAccess();
+  enrollSeededPair(access, mode, {
+    currentDate: '2026-01-01T00:00:00.000Z',
+    rngSeed,
+  });
+  const design = adaptUnitFromData(
+    getNodeCanonicalUnitService().getByIdSync('atlas-as7-d', { strict: true })!,
+  );
+  saveProgress(access, (body) => ({
+    ...body,
+    unitCombatStates: {
+      ...body.unitCombatStates,
+      bravo: createInitialCombatState({
+        unitId: 'bravo',
+        armorPerLocation: { ...design.armor, head: 0 },
+        structurePerLocation: design.structure,
+        ammoPerBin: body.unitMaxStates!.bravo.maxAmmoPerBin,
+      }),
+    },
+  }));
+  const first = soloOperationDesk(access);
+  const review = prepareSoloOperation(access, {
+    ...operation(first, 'casualty', ['alpha', 'bravo']),
+    turnLimit,
+  });
+  return { access, first, opened: await launchSoloOperation(access, review) };
+}
+
+/** Bravo's head is destroyed and its pilot killed. Alpha can deploy again. */
+function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
+  const { roster } = campaignOutcome(final);
+  const bravo = roster.find((row) => row.rosterUnitId === 'bravo')!;
+  const alpha = roster.find((row) => row.rosterUnitId === 'alpha')!;
+  return (
+    final.session.currentState.result?.winner === 'draw' &&
+    bravo.pilotState.killed &&
+    bravo.destroyedLocations.includes('head') &&
+    !alpha.destroyed &&
+    alpha.destroyedLocations.length === 0 &&
+    alpha.destroyedComponents.length === 0 &&
+    alpha.pilotState.wounds === 0
+  );
+}
+const casualty =
+  "bravo's Atlas losing its head and pilot while alpha's Locust and pilot survive";
+
 it('plays the same casualty battle in both storage modes, credits it once and deploys only the survivor', async () => {
   await expectSameSoloPlay(async (mode) => {
-    const access = freshAccess();
-    enrollSeededPair(access, mode, {
-      currentDate: '2026-01-01T00:00:00.000Z',
-      // This seed destroys bravo's head (KIA) while alpha survives
-      // unwounded for a turn-10 draw.
-      rngSeed: 3601107450,
+    const { access, first, session, final } = await findSoloBattle({
+      needs: casualty,
+      firstSeed: 16,
+      play: async (seed) => {
+        const { opened, ...launched } = await launchPair(mode, seed);
+        const { session } = opened;
+        const final = simulateSoloBattle(
+          launched.access,
+          session.id,
+          session.events.length,
+        );
+        return { ...launched, session, final };
+      },
+      fits: onlyBravoLost,
     });
-    const first = soloOperationDesk(access);
     const assigned = (unitId: string) =>
       first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
     const alphaPilot = assigned('alpha');
@@ -78,14 +138,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     const reserve = first.pilots.find((pilot) => !pilot.assignedUnitId)!;
     expect(new Set([alphaPilot, bravoPilot, reserve.pilotId]).size).toBe(3);
 
-    const review = prepareSoloOperation(
-      access,
-      operation(first, 'casualty', ['alpha', 'bravo']),
-    );
-    const { session } = await launchSoloOperation(access, review);
-    expect(session.config.seed).toBe(1372688629);
     const { id } = session;
-    const final = simulateSoloBattle(access, id, session.events.length);
     const outcome = campaignOutcome(final);
     const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
     const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;
@@ -137,6 +190,10 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     });
     const applied = source();
     const { body } = applied.record;
+    const alphaHit = !isDeepStrictEqual(
+      body.unitCombatStates.alpha.currentArmorPerLocation,
+      body.unitMaxStates!.alpha.maxArmorPerLocation,
+    );
     expect(body.processedBattleIds).toEqual([id]);
     expect(
       body.rosterProjection!.units.map((unit) => [
@@ -145,7 +202,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
         unit.pilotId,
       ]),
     ).toEqual([
-      ['alpha', 'Ready', alphaPilot],
+      ['alpha', alphaHit ? 'Damaged' : 'Ready', alphaPilot],
       ['bravo', 'Destroyed', bravoPilot],
     ]);
     const roster = new Map(
@@ -189,7 +246,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     if (mode === 'journal') {
       expect(applied.journalState?.rosterUnits.bravo.status).toBe('destroyed');
       expect(applied.journalState?.rosterUnits.alpha.status).toBe(
-        'operational',
+        alphaHit ? 'damaged' : 'operational',
       );
     }
     const settledVault = vault();
@@ -245,23 +302,19 @@ it('plays the same casualty battle in both storage modes, credits it once and de
 
 it('still reproduces a v3 head-destruction KIA casualty on sequencedTurns=false', async () => {
   await expectSameSoloPlay(async (mode) => {
-    const access = freshAccess();
-    enrollSeededPair(access, mode, {
-      currentDate: '2026-01-01T00:00:00.000Z',
-      rngSeed: 3601107312,
+    const { first, final } = await findSoloBattle({
+      needs: casualty,
+      firstSeed: 9,
+      play: async (seed) => {
+        const { first, opened } = await launchPair(mode, seed, 3);
+        return { first, final: playCampaignBattle(legacySoloOpening(opened)) };
+      },
+      fits: onlyBravoLost,
     });
-    const first = soloOperationDesk(access);
     const assigned = (unitId: string) =>
       first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
     const alphaPilot = assigned('alpha');
     const bravoPilot = assigned('bravo');
-    const review = prepareSoloOperation(
-      access,
-      operation(first, 'casualty-v3', ['alpha', 'bravo']),
-    );
-    const opened = await launchSoloOperation(access, review);
-    expect(opened.session.config.seed).toBe(1372688511);
-    const final = playCampaignBattle(legacySoloOpening(opened));
     const outcome = campaignOutcome(final);
     const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
     const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { z } from 'zod';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';

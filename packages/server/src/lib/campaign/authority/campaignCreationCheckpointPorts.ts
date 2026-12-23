@@ -8,8 +8,6 @@
  * and those tests have none. Absence stays the structural flag - a
  * caller without ports behaves exactly as it did before the checkpoint
  * existed.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (10.1)
  */
 
 import type { ICampaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpoint';

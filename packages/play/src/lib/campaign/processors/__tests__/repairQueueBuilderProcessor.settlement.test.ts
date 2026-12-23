@@ -2,7 +2,6 @@
  * Settlement repair-queue owner: tickets built from the current full
  * deficit must not queue or charge work that active tickets from an
  * earlier match already cover.
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

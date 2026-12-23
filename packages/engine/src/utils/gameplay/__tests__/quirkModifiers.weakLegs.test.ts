@@ -20,7 +20,6 @@ import {
   weakLegsManifest,
 } from './quirkModifiers.weakLegs.fixtures';
 
-// @spec openspec/changes/establish-all-unit-data-parity/specs/quirk-combat-integration/spec.md
 // MegaMek48fcb2f64 TWGameManager.java:12869-12872,17207-17217.
 describe('native Weak Legs physical critical checks', () => {
   it('registers native Weak Legs as a critical/physical quirk', () => {

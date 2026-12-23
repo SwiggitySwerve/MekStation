@@ -4,8 +4,6 @@
  * GET /api/vault/folders/[id]/items - List items in folder
  * POST /api/vault/folders/[id]/items - Add item to folder
  * DELETE /api/vault/folders/[id]/items - Remove item from folder
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

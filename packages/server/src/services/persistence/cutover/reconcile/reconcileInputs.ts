@@ -3,7 +3,6 @@
  * the SQLite inventory must hash to its own `inventoryHash`; the campaign
  * handle must hold exactly the rows the inventory read from the tables
  * this join reads; a file report is used only when it is clean.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -26,7 +25,7 @@ import { block } from './reconcileContext';
 import { ReconcileBlockerCode } from './reconcileTypes';
 
 /** Campaign-store tables this join reads rows from. */
-export const JOINED_TABLES: readonly string[] = [
+const JOINED_TABLES: readonly string[] = [
   'custom_units',
   'unit_versions',
   'campaigns',

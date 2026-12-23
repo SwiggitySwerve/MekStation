@@ -10,8 +10,6 @@
  * Each resolved component reads its own per-type store, so it is rendered only
  * inside that type's store provider — the registry wires the mech `OverviewTab`
  * (which hard-calls `useUnitStore`) into the mech descriptor only.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

@@ -8,9 +8,6 @@
  *
  * Extracted from `VehiclePreviewTab` so the builder can be unit-tested
  * independently of React rendering.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';

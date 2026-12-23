@@ -1,7 +1,6 @@
 /**
  * Keep diagnostic details in the logger. The same drawing failure should
  * have the same remedy in Preview, Print and Download.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { ServiceError } from '@/services/common/errors';
 import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';

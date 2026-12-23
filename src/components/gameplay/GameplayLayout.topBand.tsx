@@ -5,7 +5,6 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
-import { MoraleIndicator } from './MoraleIndicator';
 import { ShellSlot } from './TacticalCommandShell';
 import {
   TacticalTurnRail,
@@ -96,27 +95,6 @@ export function GameplayTopBand({
         phaseAdvanceControl={phaseAdvanceControl}
         battleMorale={session.currentState.battleMorale}
         wrapMorale={wrapInMoraleBand}
-      />
-    </ShellSlot>
-  );
-}
-
-/**
- * @deprecated Standalone morale band kept for compatibility; GameplayTopBand
- * now mounts the `morale-band` slot inside the turn rail. Do not render both.
- */
-export function GameplayMoraleBand({
-  session,
-}: {
-  readonly session: IGameSession;
-}): React.ReactElement | null {
-  if (!session.currentState.battleMorale) return null;
-
-  return (
-    <ShellSlot id="morale-band" ownerId="MoraleIndicator">
-      <MoraleIndicator
-        battleMorale={session.currentState.battleMorale}
-        className="mx-2 mt-1"
       />
     </ShellSlot>
   );

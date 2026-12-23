@@ -11,7 +11,6 @@
  * it: the `streamGeneration` of the newest `ReplayStart`, and the highest
  * delivery index issued on that generation (-1 before any numbered
  * delivery). A new generation restarts the cursor.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';

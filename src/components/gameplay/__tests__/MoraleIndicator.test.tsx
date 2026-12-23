@@ -1,8 +1,5 @@
 /**
- * Render tests for the MoraleIndicator + ForcedWithdrawalNotice
- * components.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.4
+ * Render tests for the MoraleIndicator component.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -10,7 +7,6 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
-import { ForcedWithdrawalNotice } from '../ForcedWithdrawalNotice';
 import { MoraleIndicator } from '../MoraleIndicator';
 
 describe('MoraleIndicator', () => {
@@ -46,30 +42,5 @@ describe('MoraleIndicator', () => {
     expect(screen.getByTestId('morale-level-opponent')).toHaveTextContent(
       'Steady',
     );
-  });
-});
-
-describe('ForcedWithdrawalNotice', () => {
-  it('renders nothing when there are no entries', () => {
-    const { container } = render(<ForcedWithdrawalNotice entries={[]} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('lists each forced withdrawal with its reason', () => {
-    render(
-      <ForcedWithdrawalNotice
-        entries={[
-          { unitId: 'player-1', unitName: 'Atlas', reason: 'morale-broken' },
-          { unitId: 'player-2', reason: 'crippled' },
-        ]}
-      />,
-    );
-    expect(screen.getByTestId('forced-withdrawal-notice')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('forced-withdrawal-entry-player-1'),
-    ).toHaveTextContent('Atlas');
-    expect(
-      screen.getByTestId('forced-withdrawal-entry-player-2'),
-    ).toHaveTextContent('crippled in combat');
   });
 });

@@ -5,8 +5,6 @@
  * withdraws a record only while its rows still match exactly; timestamps
  * prove nothing because an edit can share the staging millisecond. A review
  * saved before this proof existed has none, so cancel keeps its records.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

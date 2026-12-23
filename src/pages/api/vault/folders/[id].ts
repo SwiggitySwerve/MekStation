@@ -4,8 +4,6 @@
  * GET /api/vault/folders/[id] - Get folder details
  * PATCH /api/vault/folders/[id] - Update folder
  * DELETE /api/vault/folders/[id] - Delete folder
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -17,8 +17,6 @@
  * writes is a self-consistent snapshot. Writing the campaign in two steps
  * (a mission flipped in one write and the wallet in another) tears it; that is
  * the mutant this test is built to catch.
- *
- * @spec openspec/changes/remove-local-load-campaign/specs/campaign-persistence/spec.md
  */
 import { toast } from '@/components/shared/Toast';
 import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';

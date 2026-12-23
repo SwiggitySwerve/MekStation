@@ -3,13 +3,11 @@
  *
  * Provides filtered component options based on tech base settings.
  * Handles validation and automatic selection replacement when tech base changes.
- *
- * @spec openspec/specs/component-configuration/spec.md
  */
 
 import { useMemo, useCallback } from 'react';
 
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import {
   ArmorTypeEnum,
   ARMOR_DEFINITIONS,

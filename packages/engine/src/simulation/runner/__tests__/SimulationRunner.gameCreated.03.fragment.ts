@@ -1,6 +1,5 @@
 import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
 
-/** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
   GameEventType,

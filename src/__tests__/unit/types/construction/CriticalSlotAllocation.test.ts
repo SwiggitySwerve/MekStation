@@ -1,8 +1,6 @@
 /**
  * Tests for CriticalSlotAllocation - Slot Counts and Location Definitions
  *
- * @spec openspec/changes/integrate-mm-data-assets/specs/record-sheet-export/spec.md
- *
  * Verifies that all mech locations have correct slot counts per BattleTech rules.
  */
 

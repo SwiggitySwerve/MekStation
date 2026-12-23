@@ -2,7 +2,6 @@
  * Row-level difference of one table between two handles, keyed exactly as
  * the SQLite inventory keys it. Cells keep their storage class through the
  * inventory's own encoding, so a changed type or byte is a changed row.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -34,7 +33,7 @@ function quote(name: string, columns: readonly string[]): string {
     : `"${name.replace(/"/g, '""')}"`;
 }
 
-export function readKeyedRows(
+function readKeyedRows(
   db: Database.Database,
   table: ISqliteTableInventory | undefined,
 ): Map<string, ITableRow> {

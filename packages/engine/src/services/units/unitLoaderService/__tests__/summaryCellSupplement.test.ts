@@ -3,7 +3,6 @@
  * that relies on cells for placement (RULES.md, "Shared callable recovery
  * dispatcher"). An editor document lists every installation with its slots,
  * so a source-only heat sink it writes back must not reopen as a mount.
- * @spec openspec/specs/unit-services/spec.md
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

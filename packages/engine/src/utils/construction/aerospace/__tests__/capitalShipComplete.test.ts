@@ -11,7 +11,6 @@ import {
 } from '../largeAerospaceFirePool';
 import catalogTraces from './fixtures/capitalCatalogTraces.json';
 
-/** @spec establish-all-unit-data-parity: Capital ship defensive BV dispatch */
 describe('capital offense and complete scope (MegaMek 48fcb2f64)', () => {
   it.each(catalogTraces)(
     'catalog capital trace: $path',

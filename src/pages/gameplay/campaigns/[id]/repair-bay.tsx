@@ -4,8 +4,6 @@
  * The repair-ticket queue grouped by unit, with a per-ticket
  * priority-reorder action (CP2a, design D3). Reorder writes a `priority`
  * ordinal onto the campaign's `repairQueue` via the persistence store.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import React, { useState } from 'react';

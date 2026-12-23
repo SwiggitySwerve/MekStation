@@ -1,8 +1,6 @@
 /**
  * Source for ordinary local encounters. Shared and owner-bound campaigns
  * have separate authenticated routes. No query value can supply settings.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

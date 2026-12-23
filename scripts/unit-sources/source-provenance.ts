@@ -2,7 +2,6 @@
  * Projects the immutable Git inventory into the standalone source-origin
  * contract.
  *
- * @spec unit-services: Immutable inventory provenance producer
  * No entity parsing, catalog writes or numerical-parity claims.
  */
 import { parseArgs } from 'node:util';

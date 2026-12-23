@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- */
 import { z } from 'zod';
 
 import type { ICampaignOptionMeta } from '@/types/campaign/options/campaignOptionMeta';
@@ -25,7 +21,11 @@ function choice<
   });
 }
 
-/** The keys are persistent IDs. New defaults require another version. */
+/**
+ * Approved and frozen in December 2026; the reasons are in
+ * docs/CAMPAIGN-HOUSE-RULES.md. The keys are persistent IDs. Never edit v1: new
+ * defaults require another version.
+ */
 export const MEKSTATION_V1 = Object.freeze({
   baseId: 'mekstation',
   baseVersion: 1,

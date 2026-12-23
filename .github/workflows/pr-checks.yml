@@ -46,8 +46,8 @@ jobs:
   # detect-changes gates the jobs that a PR may not need at all
   # (scripts/ci/ci-changes.mjs). Static Checks and E2E run the same script
   # themselves (about 2 s) to gate their steps.
-  # Docs/openspec-only PRs no-op the build, browser, and code-only checks;
-  # lint, format, the web package's tests (some read openspec/docs files) and
+  # Docs-only PRs no-op the build, browser, and code-only checks;
+  # lint, format, the web package's tests (some read docs files) and
   # desktop tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
   # that change desktop packaging inputs, and is 'false' outside pull
   # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
@@ -146,25 +146,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
 
-      - name: Install pinned OpenSpec CLI
-        uses: ./.github/actions/setup-openspec-cli
-
       - name: Run static checks
         env:
           CI_GATES: ${{ toJSON(steps.changes.outputs) }}
           PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BUDGET_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci/static-checks.mjs
-
-      - name: Upload deterministic budget census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-repository
-          path: ${{ runner.temp }}/budget-output/repository.json
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Upload schema-bridge report
         if: ${{ always() && steps.changes.outputs.code == 'true' }}
@@ -189,8 +176,8 @@ jobs:
   # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
   # runs after the budgets, so they still measure an idle runner). The
   # win/mac legs pack the `web-build` job's build instead. Code-only; the
-  # 100-game proof runs only outside pull requests. Last, the advisory
-  # budget reporter and the tsrs side-check run here, off Static's path.
+  # 100-game proof runs only outside pull requests. Last, the tsrs
+  # side-check runs here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
@@ -202,8 +189,6 @@ jobs:
     # compilers.
     permissions:
       contents: read
-      actions: read
-      pull-requests: read
     env:
       electron_config_cache: ${{ github.workspace }}/.cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
@@ -303,7 +288,6 @@ jobs:
           --runTestsByPath
           packages/engine/src/simulation/__tests__/knownLimitations.test.ts
           packages/engine/src/simulation/__tests__/simulation.test.ts
-          packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
           --collectCoverageFrom='packages/*/src/simulation/**/*.{ts,tsx}'
@@ -333,18 +317,9 @@ jobs:
         working-directory: desktop
         run: npm run build
 
-      - name: Census complete web artifact bytes (advisory)
+      - name: Check the web build is complete
         if: ${{ !cancelled() }}
-        run: node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"
-
-      - name: Upload complete package census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-web
-          path: ${{ runner.temp }}/budget-output/web.json
-          if-no-files-found: error
-          retention-days: 7
+        run: node scripts/ci/package-contents.mjs web
 
       # The rebuild script keeps its own content-keyed cache in
       # desktop/.electron-native-cache (Electron and Node versions, runner
@@ -420,10 +395,8 @@ jobs:
           # The scheduled run keeps 9 so the release compression path stays
           # exercised; level 3 measured 34x faster than 9 with an identical
           # unpacked tar, and level 1 was no faster (C7 build-2x C1).
-          # $GITHUB_ENV carries it to the installer census, which records it.
           if [ "$GITHUB_EVENT_NAME" != 'schedule' ]; then
             export ELECTRON_BUILDER_COMPRESSION_LEVEL=3
-            echo "ELECTRON_BUILDER_COMPRESSION_LEVEL=3" >> "$GITHUB_ENV"
           fi
           # @electron/get fetches fresh checksums even for cached Electron zips.
           for attempt in 1 2 3; do
@@ -468,50 +441,9 @@ jobs:
           mkdir -p desktop/release-upload
           cp desktop/release/*.tar.gz desktop/release-upload/
 
-      - name: Census complete Linux installer bytes (advisory)
+      - name: Check the Linux installer is complete
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
-        shell: bash
-        run: node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"
-
-      - name: Upload complete installer census
-        if: ${{ always() && needs.detect-changes.outputs.packaging == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-installers
-          path: ${{ runner.temp }}/budget-output/installers.json
-          if-no-files-found: error
-          retention-days: 7
-
-      # Advisory budget reports, moved here from Static Checks (off its
-      # critical path), after the timing budgets, build and pack so they
-      # change none of them. They run on main pushes / scheduled / manual runs
-      # only (skipped on pull_request to keep PR critical path under 5
-      # minutes). continue-on-error keeps the reporter from ever failing this
-      # job.
-      - name: Prepare source-head graphs and prove advisory reporting read-only
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/budget-github.mjs
-
-      - name: Upload canonical reporter inputs
-        if: ${{ always() && github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-inputs
-          path: ${{ runner.temp }}/budget-output/inputs.json
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload in-Actions reporter dry-run proof
-        if: ${{ always() && github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-report-proof
-          path: ${{ runner.temp }}/budget-output/report-dry-run.json
-          if-no-files-found: warn
-          retention-days: 7
+        run: node scripts/ci/package-contents.mjs installers
 
       # next-env.d.ts imports the generated route types, so both compilers
       # need them, as they had after Static Checks generated them; typegen
@@ -523,7 +455,7 @@ jobs:
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
-      # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
+      # (docs/ci/tsrs-side-check.md). `compilers` is on outside pull requests,
       # and on a pull request that changes package.json, package-lock.json, a
       # tsconfig*.json or the script itself.
       - name: Compare Microsoft TypeScript and tsrs diagnostics
@@ -636,6 +568,27 @@ jobs:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
           JEST_SPLIT_CORPUS: 'true'
 
+      # Runners are on UTC, where a date read in local time still looks right;
+      # west of UTC it lands a day early. One shard, because the web tests run
+      # for a change in any package. TZ has to be set before Node starts.
+      - name: Run campaign calendar tests west of UTC
+        if: ${{ !cancelled() && env.TEST_PACKAGE == 'web' && matrix.shard == 1 }}
+        run: >-
+          npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath
+          packages/engine/src/lib/finances/__tests__/loanService.test.ts
+          packages/play/src/lib/campaign/__tests__/campaignDayCalendar.test.ts
+          packages/play/src/lib/campaign/processors/__tests__/contractMoraleProcessor.test.ts
+          packages/play/src/lib/campaign/progression/__tests__/aging.test.ts
+          packages/play/src/lib/campaign/scenario/__tests__/contractMorale.test.ts
+          src/__tests__/integration/contractMoraleMonthly.test.ts
+          src/components/campaign/__tests__/DayReportPanel.test.tsx
+        env:
+          TZ: America/Denver
+          # Most of these files belong to other packages.
+          TEST_PACKAGE: ''
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
+
       # Saved straight after the tests, even if the run is then cancelled:
       # a PR's later pushes reuse its own passes, and PRs read main's.
       # Cache scoping keeps a PR's entries out of main's runs. Only passes
@@ -658,7 +611,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-budget-jest-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}
+          name: jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}
           path: jest-results-*.json
           if-no-files-found: warn
           retention-days: 7
@@ -777,12 +730,8 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # Combat catalog, test and spec consistency
+      # Combat equipment data and behavior tests
       # (scripts/validate-combat-suite.mjs).
-      - name: Install pinned OpenSpec CLI
-        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        uses: ./.github/actions/setup-openspec-cli
-
       - name: Validate Combat Suite
         if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat
@@ -817,7 +766,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-budget-jest-suites
+          name: jest-results-suites
           path: jest-results-*.json
           if-no-files-found: ignore
           retention-days: 7
@@ -855,7 +804,7 @@ jobs:
   # selection and executed reports must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
   # PLAYWRIGHT_* report env vars; its listing timings upload in e2e-timings.
-  # Step gating keeps docs- and openspec-only PRs green. A draft holds every
+  # Step gating keeps docs-only PRs green. A draft holds every
   # shard at the job-level `if`, the same condition as detect-changes' `ready`.
   # ---------------------------------------------------------------
   e2e:
@@ -1018,7 +967,7 @@ jobs:
   # draft it reports under another name, so the required check stays
   # "Expected": waiting, not red, and never passed by a partial run. Both
   # names come from the event, and a re-run keeps its event, so a draft's run
-  # can never turn into the required check later. budget-aggregate.mjs also
+  # can never turn into the required check later. required-check.mjs also
   # fails a draft run that carries the required name.
   # Runs UNCONDITIONALLY (if: always()): GitHub counts a needs-skipped
   # required check as passing, so without it a failed fan-out job would
@@ -1056,10 +1005,8 @@ jobs:
       - name: Checkout aggregator contract
         uses: actions/checkout@v6
         with:
-          # The assertion reads only these two files (Node built-ins only).
-          sparse-checkout: |
-            scripts/ci/budget-aggregate.mjs
-            config/ci/budgets.json
+          # The assertion needs only this file (Node built-ins only).
+          sparse-checkout: scripts/ci/required-check.mjs
           sparse-checkout-cone-mode: false
       - name: Assert every fan-out check succeeded or was gated off
         env:
@@ -1074,7 +1021,7 @@ jobs:
           # the retry succeeds; nothing else.
           RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/budget-aggregate.mjs
+        run: node scripts/ci/required-check.mjs
 
   # web-build builds the production app and the Electron TypeScript for the
   # win/mac Build Test legs, gated exactly like them, so they wait for this
@@ -1274,8 +1221,8 @@ jobs:
   # Test / win passed and Build Test / mac never got a runner. A real failure, a
   # timeout or a superseded run never retries. Lint and Test accepts a
   # cancelled or abandoned build-test only with this job's success, so every
-  # merge is still arm64-tested. Its 4 minutes follow the budget rule
-  # ceil(2 x median / 60) over 10 acquired mac legs (median 98 s).
+  # merge is still arm64-tested. Its 4 minutes are
+  # twice the median of 10 acquired mac legs (98 s), rounded up.
   build-test-mac-retry:
     name: Build Test / ${{ matrix.platform }} retry
     needs: [detect-changes, build-test]

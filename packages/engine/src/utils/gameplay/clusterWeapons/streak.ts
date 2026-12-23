@@ -1,8 +1,6 @@
 /**
  * Streak Weapons
  * Streak missile detection and attack resolution.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 import { FiringArc } from '@/types/gameplay';
@@ -12,11 +10,12 @@ import { weaponTypeText } from '../weaponTypeText';
 import { determineClusterHitLocations } from './resolution';
 
 /**
- * Check if a weapon is a Streak missile system.
+ * Check if a weapon locks on as a Streak does: a Streak launcher, or the
+ * improved ATM (CLIATMHandler.java:412-466, MegaMek 48fcb2f64a1b).
  * Streak missiles either all hit or none hit (no cluster roll needed).
  */
 export function isStreakWeapon(weaponId: string): boolean {
-  return weaponId.toLowerCase().includes('streak');
+  return /streak|\biatm\b|^iatm/i.test(weaponId);
 }
 
 /** True for a Streak mount. */

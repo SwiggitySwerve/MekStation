@@ -3,8 +3,6 @@
  * browser, owner token or session seat, so it fights only an ordinary
  * campaign whose committed rules this host can prove. Solo and shared
  * campaigns keep their own authenticated launch paths.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';

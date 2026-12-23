@@ -2,8 +2,6 @@
  * Personnel Unit Interfaces
  *
  * Defines interfaces for Battle Armor and Infantry units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -203,22 +201,6 @@ export interface IBattleArmor extends ISquadUnit {
 // ============================================================================
 
 /**
- * Infantry primary weapon type
- */
-export enum InfantryPrimaryWeaponType {
-  RIFLE = 'Rifle',
-  LASER = 'Laser',
-  SRM = 'SRM',
-  FLAMER = 'Flamer',
-  MACHINE_GUN = 'Machine Gun',
-  AUTO_RIFLE = 'Auto-Rifle',
-  NEEDLER = 'Needler',
-  GYROJET = 'Gyrojet',
-  SUPPORT = 'Support',
-  ARCHAIC = 'Archaic',
-}
-
-/**
  * Infantry armor kit type
  */
 export enum InfantryArmorKit {
@@ -364,8 +346,6 @@ export interface IInfantry extends ISquadUnit {
    * Optional to stay backwards-compatible with BLK-parsed units prior to the
    * calculator running. Populated by the handler after construction (or on
    * first BV-affecting store mutation) and consumed by the customizer UI.
-   *
-   * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
    */
   readonly bvBreakdown?: IInfantryBVBreakdown;
 }
@@ -453,9 +433,6 @@ export interface IProtoMech extends ISquadUnit {
    * Last-computed BV 2.0 breakdown. Populated by the ProtoMech handler when
    * `calculateBV` runs; consumed by status bars, force-level tooling, and the
    * parity harness.
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: ProtoMech BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IProtoMechBVBreakdown;
 }
@@ -463,15 +440,6 @@ export interface IProtoMech extends ISquadUnit {
 // ============================================================================
 // Type Guards
 // ============================================================================
-
-/**
- * Check if unit is Battle Armor
- */
-export function isBattleArmor(unit: {
-  unitType: UnitType;
-}): unit is IBattleArmor {
-  return unit.unitType === UnitType.BATTLE_ARMOR;
-}
 
 /**
  * Check if unit is Infantry
@@ -485,17 +453,4 @@ export function isInfantry(unit: { unitType: UnitType }): unit is IInfantry {
  */
 export function isProtoMech(unit: { unitType: UnitType }): unit is IProtoMech {
   return unit.unitType === UnitType.PROTOMECH;
-}
-
-/**
- * Check if unit is any personnel type
- */
-export function isPersonnelUnit(unit: {
-  unitType: UnitType;
-}): unit is IBattleArmor | IInfantry | IProtoMech {
-  return (
-    unit.unitType === UnitType.BATTLE_ARMOR ||
-    unit.unitType === UnitType.INFANTRY ||
-    unit.unitType === UnitType.PROTOMECH
-  );
 }

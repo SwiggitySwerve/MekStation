@@ -1,7 +1,6 @@
 /**
  * Deterministic FNV-1a over the original UTF-16 code units. Shared by
  * campaigns, stream keys, and matches with no separate random source.
- * @spec openspec/specs/game-session-management/spec.md
  */
 export function identitySeed(text: string): number {
   let hash = 0x811c9dc5;

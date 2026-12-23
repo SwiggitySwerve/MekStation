@@ -5,9 +5,6 @@
  * that reaches the engine, and only a Declare press calls it. The same draft
  * is sent at most once per session snapshot, so a repeated press cannot
  * declare an order twice.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 import { useCallback, useMemo, useRef } from 'react';
 
@@ -44,7 +41,7 @@ import { physicalAttackPreviewToggleId } from './PhysicalAttackPanel.renderers';
  * The row the staged plan points at, or null when nothing is staged or the
  * staged attack has no row (a command staged without a limb, for example).
  */
-export function findPlannedPhysicalAttackOption(
+function findPlannedPhysicalAttackOption(
   options: readonly IPhysicalAttackOption[],
   physicalAttackPlan: IPhysicalAttackPlan,
 ): IPhysicalAttackOption | null {

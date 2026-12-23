@@ -3,15 +3,12 @@
  *
  * Zustand store for managing encounter state in the UI.
  * Uses API routes for persistence to avoid bundling SQLite in the browser.
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import { create } from 'zustand';
 
 import { EncounterStatus } from '@/types/encounter';
 
-export type { RawForceIdsByEncounterId } from './useEncounterStoreTypes';
 import type { EncounterStore } from './useEncounterStoreTypes';
 
 import { createEncounterApiActions } from './useEncounterStore.apiActions';

@@ -26,8 +26,6 @@
  * `handleSessionJoin`. Every frame the host sends is recorded as raw
  * JSON. Fog is off in this duel, so concealment is checked only as the
  * absence of authority fields on refusals and acknowledgements.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import type { IIntent } from '@/types/multiplayer/Protocol';

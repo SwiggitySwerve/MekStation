@@ -189,8 +189,6 @@ describe('tactical lifecycle posture', () => {
  * Hosted review 262: the finalized notice stayed on the strip through
  * Shooting and Melee as a generic sentence, so it read as a claim about
  * the current phase. It must name the phase whose declarations it means.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 describe('finalized notice names its originating phase', () => {
   const wireEvent = (
@@ -296,9 +294,6 @@ describe('finalized notice names its originating phase', () => {
  * provenance is the public GameCreated opening's `replayFidelityVersion`
  * (read through `battleRuleEnabled(…, 'sequencedTurns')`), never an
  * ambient guess: a legacy opening keeps the whole-phase seal.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 describe('version-4 unit lock reveals the locked move only', () => {
   const opening = (sequenced: boolean) => ({

@@ -21,7 +21,6 @@ import {
  * weapon closes (the attack reveal and the phase change) offer every
  * earlier weapon order, so a viewer refused at the first is delivered at
  * the second when the fog rules allow it there.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 describe('sealed choice reveal history', () => {
   const GAME = 'reveal-history';

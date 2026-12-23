@@ -80,6 +80,16 @@ export function calculateCommandConsoleInitiativeBonus(
   return 2;
 }
 
+/**
+ * The command console's bonus, which a cockpit critical ends: it kills one of
+ * the two crew (MegaMek 48fcb2f64 Mek.java:5909-5916).
+ */
+function unitCommandConsoleBonus(unit: IGameState['units'][string]): number {
+  return unit.componentDamage?.cockpitHit
+    ? 0
+    : calculateCommandConsoleInitiativeBonus(unit.initiativeEquipment);
+}
+
 function isBattleMechTcpInitiativeUnit(
   unit: IGameState['units'][string],
 ): boolean {
@@ -97,7 +107,7 @@ function hasTcpCommandEquipment(unit: IGameState['units'][string]): boolean {
     unit.initiativeEquipment?.workingCommunicationsTonnage;
 
   return (
-    calculateCommandConsoleInitiativeBonus(unit.initiativeEquipment) > 0 ||
+    unitCommandConsoleBonus(unit) > 0 ||
     (communicationsTonnage !== undefined &&
       Number.isFinite(communicationsTonnage) &&
       communicationsTonnage > 3) ||
@@ -154,9 +164,7 @@ export function calculateSideInitiativeModifier(
   const commandBonus = Math.max(
     0,
     ...activeUnits.map((unit) => unit.initiativeCommandBonus ?? 0),
-    ...activeUnits.map((unit) =>
-      calculateCommandConsoleInitiativeBonus(unit.initiativeEquipment),
-    ),
+    ...activeUnits.map((unit) => unitCommandConsoleBonus(unit)),
   );
   const tcpBonus = Math.max(
     0,

@@ -20,8 +20,6 @@
  * the `campaign` scope tier means "every participant in this session",
  * and answering a stranger with it would silently widen the tier to
  * "everyone".
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

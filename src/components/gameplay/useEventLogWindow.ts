@@ -1,5 +1,4 @@
 /**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * Windowing for the event log (perf P3, PARITY-PLAN §204 option a).
  *
  * Mounts only the rows in view plus an overscan; the rows above and below

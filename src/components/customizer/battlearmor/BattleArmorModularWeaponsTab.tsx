@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { customizerStyles as cs } from '../styles';
@@ -25,5 +24,3 @@ export function BattleArmorModularWeaponsTab({
     </div>
   );
 }
-
-export default BattleArmorModularWeaponsTab;

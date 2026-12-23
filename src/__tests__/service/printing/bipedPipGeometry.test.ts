@@ -13,7 +13,6 @@ import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations/l
 import { logger } from '@/utils/logger';
 
 /**
- * @spec openspec/specs/record-sheet-export/spec.md
  * Pinned artwork mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985
  * templates_us/mek_biped_default.svg:2901-2938,3244-3707,6041-6200 and
  * templates_iso/mek_biped_default.svg:2903-2956,3264-3727,6050-6209.

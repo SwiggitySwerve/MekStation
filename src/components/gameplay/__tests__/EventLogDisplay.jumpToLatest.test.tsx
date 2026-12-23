@@ -3,8 +3,6 @@
  * reader scrolls away from the newest events in the open drawer, it returns
  * the log to the newest event and keeps focus inside the drawer. The inline
  * log and the closed log show no such action.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

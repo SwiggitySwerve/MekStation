@@ -9,8 +9,6 @@
  *
  * The "chassis facing" is stored as a heading in degrees (0 = +x axis,
  * CCW positive — matches `aerospace/movement.ts`).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 9)
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';

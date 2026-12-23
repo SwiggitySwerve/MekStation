@@ -1,8 +1,6 @@
 /**
  * PeerList Component
  * Displays connected peers in a P2P sync room with visual hierarchy.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React from 'react';
 
@@ -134,5 +132,3 @@ export function PeerList({
     </div>
   );
 }
-
-export default PeerList;

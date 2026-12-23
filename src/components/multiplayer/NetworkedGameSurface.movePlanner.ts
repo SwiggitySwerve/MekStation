@@ -3,8 +3,6 @@
  * the controlled mode and facing, and the pre-submit preview. Pure previews
  * from the mirror, the viewer's tokens and supplied capabilities; the
  * declaration still goes to the server, which decides.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import { useMemo } from 'react';
 

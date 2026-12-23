@@ -6,8 +6,6 @@
  *   - Walking spotter WITHOUT FO SPA → toHitPenalty=2 (base+1 + walked+1)
  *   - Walking spotter WITH FO SPA    → toHitPenalty=1 (base+1; walked add cancelled)
  *   - Stationary spotter WITH FO SPA → toHitPenalty=1 (FO is a no-op for stationary)
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md#forward-observer-spa
  */
 
 import { MovementType } from '@/types/gameplay';

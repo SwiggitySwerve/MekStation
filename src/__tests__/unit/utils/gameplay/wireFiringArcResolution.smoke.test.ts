@@ -5,8 +5,6 @@
  * facing at resolve time, surfaced on the `AttackResolved` payload, and
  * that same-hex attacker/target combinations are invalidated instead of
  * silently defaulting to Front.
- *
- * @spec openspec/changes/wire-firing-arc-resolution/tasks.md § 9
  */
 
 import { describe, it, expect } from '@jest/globals';

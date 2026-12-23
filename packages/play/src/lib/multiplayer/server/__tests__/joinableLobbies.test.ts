@@ -4,8 +4,6 @@
  * Covers design D2: a joinable lobby is `status: 'lobby'` with at least
  * one open human seat; a full lobby and a launched match are excluded.
  * Spectatable matches are `status: 'active'` only.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';

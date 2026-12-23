@@ -2,8 +2,6 @@
  * ProtoMech Partial Wing jump bonus: the pinned MegaMek 48fcb2f64
  * ProtoMek.getJumpMP table (ProtoMek.java:470-487), including the two ways it is
  * switched off (wing not working, weather ignored).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import type { AtmosphereCondition } from '@/types/gameplay/EnvironmentalConditions';

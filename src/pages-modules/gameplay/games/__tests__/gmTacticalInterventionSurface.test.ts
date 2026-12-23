@@ -195,7 +195,6 @@ describe('gmTacticalInterventionSurface', () => {
     );
   });
 
-  // @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md - Interim correction approval
   it.each([
     'gm.set-position-facing',
     'gm.set-damage',

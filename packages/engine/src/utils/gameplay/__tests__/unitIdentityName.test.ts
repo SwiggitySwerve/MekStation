@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import { nameEchoesUnitIdentity } from '../unitIdentityName';
 
 const UNIT = { id: 'unit-p1', unitRef: 'locust-lct-1v' };

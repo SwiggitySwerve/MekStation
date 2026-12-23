@@ -6,12 +6,6 @@ import {
 import { GAME_INTENT_TYPES, GamePhase } from '@/types/gameplay';
 import { IntentPayloadSchema } from '@/types/multiplayer/Protocol';
 
-import {
-  COMBAT_COMMAND_ACTION_SUPPORT,
-  COMBAT_DIRECT_UI_ACTION_SUPPORT,
-} from '../CombatActionSupport';
-import { BATTLEMECH_VALIDATION_REQUIREMENT_SUPPORT } from '../CombatValidationRequirementSupport';
-
 describe('withdrawal command intent boundary', () => {
   it('distinguishes the helper-only command from the integrated edge-picking control', () => {
     const withdrawCommand = buildUtilityCommands().find(
@@ -51,22 +45,5 @@ describe('withdrawal command intent boundary', () => {
         edge: 'north',
       }).success,
     ).toBe(true);
-
-    expect(COMBAT_COMMAND_ACTION_SUPPORT['utility.withdraw']).toMatchObject({
-      level: 'out-of-scope',
-      gap: expect.stringContaining('superseded by the integrated'),
-    });
-    expect(
-      COMBAT_DIRECT_UI_ACTION_SUPPORT['utility.withdraw-control'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('WithdrawControl collects'),
-    });
-    expect(
-      BATTLEMECH_VALIDATION_REQUIREMENT_SUPPORT['retreat-withdrawal'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('edge-selecting WithdrawControl'),
-    });
   });
 });

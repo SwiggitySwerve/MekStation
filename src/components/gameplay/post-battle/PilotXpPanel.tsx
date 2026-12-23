@@ -11,7 +11,6 @@
  * final status verbatim and approximate XP using the same scenario +
  * kill heuristic the processor uses.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 4 (Pilot Outcome Panel)
  * @module components/gameplay/post-battle/PilotXpPanel
  */
 
@@ -198,5 +197,3 @@ export function PilotXpPanel({
     </Card>
   );
 }
-
-export default PilotXpPanel;

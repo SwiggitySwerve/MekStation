@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
@@ -220,8 +219,6 @@ export interface IBindCampaignSyncConnectionDeps {
    */
   applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
-
-export type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
 
 export interface IBoundCampaignSyncConnection {
   entry: ICampaignHostRegistryEntry;

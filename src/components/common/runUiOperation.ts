@@ -6,14 +6,11 @@ interface RunUiOperationOptions<T> {
   startBusy?: boolean;
 }
 
-export function errorMessageFromUnknown(
-  error: unknown,
-  fallback: string,
-): string {
+function errorMessageFromUnknown(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export async function runUiOperation<T>({
+async function runUiOperation<T>({
   action,
   fallbackError,
   setBusy,
@@ -47,14 +44,6 @@ export function runBusyErrorOperation<T>(
   return runUiOperation({ action, fallbackError, setBusy, setError });
 }
 
-export function runErrorOperation<T>(
-  setError: (message: string | null) => void,
-  fallbackError: string,
-  action: () => T | Promise<T>,
-): Promise<T | undefined> {
-  return runUiOperation({ action, fallbackError, setError });
-}
-
 export function runFinishLoadingOperation<T>(
   setBusy: (isBusy: boolean) => void,
   setError: (message: string | null) => void,
@@ -68,11 +57,4 @@ export function runFinishLoadingOperation<T>(
     setError,
     startBusy: false,
   });
-}
-
-export function runBusyOperation<T>(
-  setBusy: (isBusy: boolean) => void,
-  action: () => T | Promise<T>,
-): Promise<T | undefined> {
-  return runUiOperation({ action, setBusy });
 }

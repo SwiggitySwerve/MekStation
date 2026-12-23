@@ -4,13 +4,9 @@
  * Shape: rectangular base (wider than tall, like a tank silhouette).
  * Indicators:
  *   - Motion-type icon overlay (Tracked / Wheeled / Hover / VTOL / Naval / WiGE)
- *   - Cardinal-direction facing arrow (8 directions)
+ *   - Front marker at the body's six-way hex facing
  *   - Optional turret arrow (rotated separately from body facing)
  *   - Destroyed state: cross overlay on a grey body
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Vehicle renders vehicle token
- *        §Per-Type Facing Rules — Vehicle uses 8-direction facing
  */
 
 import React from 'react';
@@ -18,11 +14,15 @@ import React from 'react';
 import type { IVehicleToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import { cardinal8ToRotationDeg } from '@/lib/gameplay/facingRules';
+import {
+  cardinal8ToRotationDeg,
+  hex6ToRotationDeg,
+} from '@/lib/gameplay/facingRules';
 import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_OUTLINE_COLOR,
@@ -88,10 +88,8 @@ export const VehicleToken = React.memo(function VehicleToken({
 
   const ringColor = selectionTargetRingColor(token);
 
-  // Body rotation: cardinal8 direction stored in token.facing (0-7).
-  // For vehicles the facing value reuses the Facing enum slot but represents
-  // one of 8 directions; cardinal8ToRotationDeg handles the conversion.
-  const bodyRotation = cardinal8ToRotationDeg(token.facing);
+  // The body turns with the unit's hex facing; only the turret is 8-way.
+  const bodyRotation = hex6ToRotationDeg(token.facing);
 
   // Turret facing: independent rotation if the vehicle has a turret.
   const turretRotation =
@@ -117,13 +115,11 @@ export const VehicleToken = React.memo(function VehicleToken({
           strokeWidth={TOKEN_BODY_STROKE_WIDTH}
         />
 
-        {/* 8-direction facing arrow pointing "forward" (top of rect = front) */}
-        <path
-          d={`M0,${-BODY_H / 2 - 6} L5,${-BODY_H / 2 + 2} L0,${-BODY_H / 2 - 1} L-5,${-BODY_H / 2 + 2} Z`}
-          fill="white"
-          stroke="#1e293b"
-          strokeWidth={1}
-        />
+        {!isDestroyed && (
+          <FrontMarker
+            points={tokenFrontPoints(HEX_SIZE * 0.85, BODY_H / 2 - 2)}
+          />
+        )}
       </g>
 
       {/* Motion-type label rendered after body so it stays legible */}

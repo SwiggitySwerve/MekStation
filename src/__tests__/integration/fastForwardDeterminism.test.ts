@@ -14,8 +14,6 @@
  * for the pinned seed — only that two independent runs of it agree with
  * each other. A divergence is read as a determinism bug to trace (design
  * R3), never as license to widen the comparator's exclusion list.
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

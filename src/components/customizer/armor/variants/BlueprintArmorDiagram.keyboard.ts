@@ -1,7 +1,5 @@
 /**
  * Arrow-key focus moves for the Blueprint biped armor diagram.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import { MechLocation } from '@/types/construction';

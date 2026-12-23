@@ -1,10 +1,6 @@
 /**
  * Phase 2 of `add-always-on-event-log` — integration test for task 2.4.
  *
- * Spec contract: openspec/changes/add-always-on-event-log/specs/
- *   quick-session/spec.md → "Per-Game Event Log Persistence" +
- *   simulation-system/spec.md → "Event Log Chronological Contract".
- *
  * Verifies the always-on persistence module:
  *   - Writes one NDJSON line per event (no wrapper).
  *   - Line count === events.length.

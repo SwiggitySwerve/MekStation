@@ -3,8 +3,6 @@
  *
  * Tests bundle signing operations:
  * - POST: Create and sign a bundle
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

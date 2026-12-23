@@ -5,8 +5,6 @@
  * the client prediction in `SharedUtility.java` L397-L402 has the same gate),
  * so interactive play matches the pin by not producing them. The runner no
  * longer produces them either.
- *
- * @spec openspec/changes/close-combat-psr-parity-gaps/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

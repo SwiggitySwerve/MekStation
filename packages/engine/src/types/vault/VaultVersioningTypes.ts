@@ -2,8 +2,6 @@
  * Vault Versioning Types
  *
  * Version history and offline queue type definitions.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ShareableContentType } from './VaultCoreTypes';
@@ -91,35 +89,4 @@ export interface IQueuedMessage {
   status: QueuedMessageStatus;
   priority: number;
   sizeBytes: number;
-}
-
-export interface IStoredQueuedMessage {
-  id: string;
-  target_peer_id: string;
-  message_type: P2PMessageType;
-  payload: string;
-  queued_at: string;
-  expires_at: string;
-  attempts: number;
-  last_attempt_at: string | null;
-  status: QueuedMessageStatus;
-  priority: number;
-  size_bytes: number;
-}
-
-export interface IPeerQueueSummary {
-  peerId: string;
-  pendingCount: number;
-  pendingSizeBytes: number;
-  oldestPending: string | null;
-  failedCount: number;
-  lastSuccessAt: string | null;
-}
-
-export interface IQueueStats {
-  totalMessages: number;
-  byStatus: Record<QueuedMessageStatus, number>;
-  totalSizeBytes: number;
-  targetPeerCount: number;
-  expiringSoon: number;
 }

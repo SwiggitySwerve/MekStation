@@ -1,7 +1,5 @@
 /**
  * ProtoMech point-fire tests.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §7
  */
 
 import { ProtoEventType } from '../events';

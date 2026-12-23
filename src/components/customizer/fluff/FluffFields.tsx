@@ -3,8 +3,6 @@
  *
  * Shared field pieces for the Fluff tab cards: label, auto-growing textarea,
  * plain text field, and the name + value row used by the Manufacturing card.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
@@ -32,7 +30,7 @@ export function formatSystemLabel(system: string): string {
     .join(' ');
 }
 
-export function disabledClasses(disabled: boolean): string {
+function disabledClasses(disabled: boolean): string {
   return disabled ? 'cursor-not-allowed opacity-60' : '';
 }
 

@@ -10,8 +10,6 @@
  * (`mvpUnitId`) per `add-victory-and-post-battle-summary` task 8;
  * this component is purely presentational so the same MVP record
  * can be reused in campaign / replay surfaces later.
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import React from 'react';
@@ -140,5 +138,3 @@ export function MvpDisplay({
     </div>
   );
 }
-
-export default MvpDisplay;

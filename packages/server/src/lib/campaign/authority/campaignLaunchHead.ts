@@ -40,8 +40,6 @@
  * branch store's `no-effective-branch` error, not answered: it has no
  * installed head to name, and `no-authoritative-stream` would launch a
  * journaled campaign ungated.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import type Database from 'better-sqlite3';

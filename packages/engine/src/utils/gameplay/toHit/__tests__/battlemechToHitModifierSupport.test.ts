@@ -4,7 +4,6 @@ import type {
   IToHitCalculation,
 } from '@/types/gameplay';
 
-import { RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT } from '@/simulation/runner/CombatRuleSupport';
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import {
   type ITerrainFeature,
@@ -81,28 +80,6 @@ function modifierNames(result: IToHitCalculation): readonly string[] {
 }
 
 describe('BattleMech to-hit support matrix modifiers', () => {
-  it.each(INTEGRATED_TO_HIT_MODIFIERS)(
-    '%s is tracked as runner-integrated',
-    (id) => {
-      const support = RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[id];
-
-      expect(support.level).toBe('integrated');
-      expect(support.evidence).toEqual(expect.any(String));
-      expect('gap' in support).toBe(false);
-    },
-  );
-
-  it.each(OUT_OF_SCOPE_TO_HIT_MODIFIERS)(
-    '%s is explicitly tracked outside BattleMech runtime completion blockers',
-    (id) => {
-      const support = RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[id];
-
-      expect(support.level).toBe('out-of-scope');
-      expect(support.evidence).toEqual(expect.any(String));
-      expect(support.gap).toEqual(expect.any(String));
-    },
-  );
-
   const fullToHitCases: ReadonlyArray<{
     readonly id: Exclude<
       AdvancedToHitModifierId,
@@ -234,16 +211,11 @@ describe('BattleMech to-hit support matrix modifiers', () => {
 
   it('keeps ECM integrated as guidance suppression instead of additive calculateToHit math', () => {
     const result = shortRangeBaseline();
-    const ecmSupport = RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT.ecm;
 
     expect(result.finalToHit).toBe(4);
     expect(modifierNames(result)).not.toEqual(
       expect.arrayContaining([expect.stringContaining('ECM')]),
     );
-    expect(ecmSupport.level).toBe('integrated');
-    expect(ecmSupport.evidence).toContain('suppresses');
-    expect(ecmSupport.evidence).toContain('generic ECM to-hit penalty');
-    expect('gap' in ecmSupport).toBe(false);
   });
 
   it('applies C3 by replacing the attacker range bracket with the best network bracket', () => {
@@ -293,65 +265,6 @@ describe('BattleMech to-hit support matrix modifiers', () => {
     expect(result.c3Result.bestBracket).toBe(RangeBracket.Short);
     expect(result.finalToHit).toBe(baseline.finalToHit - 4);
     expect(modifierNames(result)).toContain('C3 Network');
-  });
-
-  it('keeps ambiguous C3 network assignment edges as explicit gaps', () => {
-    const conservativeEquipmentSeedingSupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[
-        'c3-equipment-conservative-network-seeding'
-      ];
-    const denialBoundarySupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['c3-equipment-denial-boundaries'];
-    const independentSideFormationSupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[
-        'c3-equipment-independent-side-formation'
-      ];
-    const c3NetworkFormationSupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['c3-equipment-network-formation'];
-
-    expect(conservativeEquipmentSeedingSupport.level).toBe('integrated');
-    expect(conservativeEquipmentSeedingSupport.evidence).toContain(
-      'conservative single-network groups',
-    );
-    expect('gap' in conservativeEquipmentSeedingSupport).toBe(false);
-    expect(denialBoundarySupport.level).toBe('integrated');
-    expect(denialBoundarySupport.evidence).toContain(
-      'explicitly denies ambiguous multi-role equipment',
-    );
-    expect('gap' in denialBoundarySupport).toBe(false);
-    expect(independentSideFormationSupport.level).toBe('integrated');
-    expect(independentSideFormationSupport.evidence).toContain(
-      'evaluates mounted C3 equipment independently per side',
-    );
-    expect('gap' in independentSideFormationSupport).toBe(false);
-    expect(c3NetworkFormationSupport.level).toBe('out-of-scope');
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'Manual C3 network authoring UI',
-    );
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'manual C3 assignment controls',
-    );
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'automatic same-side multiple-network partitioning',
-    );
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'ambiguous multiple-master partitioning',
-    );
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'mixed C3i/master-slave family selection',
-    );
-    expect(c3NetworkFormationSupport.gap).toContain(
-      'oversized network splitting',
-    );
-    expect(c3NetworkFormationSupport.evidence).toContain(
-      'represented BattleMech C3 runtime behavior is covered by explicit session-authored IGameState.c3Network consumption',
-    );
-    expect(c3NetworkFormationSupport.evidence).toContain(
-      'this broad row intentionally does not claim authored network assignment or partitioning support',
-    );
-    expect(Object.keys(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT)).not.toContain(
-      'c3-spotter-los-hydration',
-    );
   });
 
   it('keeps terrain feature to-hit helper math covered by runner integration', () => {

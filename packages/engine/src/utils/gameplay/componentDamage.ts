@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import type { IComponentDamageState } from '@/types/gameplay';
 
 export function buildDefaultComponentDamageState(): IComponentDamageState {

@@ -24,8 +24,6 @@
  *   production seam refuses. This is a capability, not a boolean flag read
  *   from ambient state: a caller cannot create a branch without visibly
  *   holding the thing that permits it.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
@@ -51,8 +49,7 @@ export const EVENT_HISTORY_GENESIS_DEPTH = 0;
 /**
  * `waiting-effects` is reserved. No production code writes it: it is the
  * state a verified candidate would hold while an unresolved old-generation
- * effect lease or delivery blocks its activation (add-authoritative-history-
- * branches design.md, "Activation"), and the cross-stream effect-receipt
+ * effect lease or delivery blocks its activation, and the cross-stream effect-receipt
  * change that owns those leases has not started. It stays in the ladder, the
  * transition table and the storage CHECK and trigger because removing it is
  * a persisted-format migration. The combat rewind and the campaign builders

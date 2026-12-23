@@ -15,9 +15,6 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
  * (`ServerMatchHost.v4FogMovementReveal`), seat authority with no drop
  * (`ServerMatchHostUnitOwnership`), and pause/resume with no turn
  * sequence (`reconnectionFlow`).
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { ALL_AVAILABLE_WEAPONS } from '@/lib/multiplayer/gameIntentMap';
@@ -594,8 +591,6 @@ async function dropAndResumeFromCursor(
 /**
  * The ordinary-window reconnect resumes on a viewer delivery cursor, and
  * the late punch's resolution is delivered live once per viewer.
- * @spec openspec/specs/gm-authority-redaction/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 describe('version-4 rejoin between the early and ordinary physical windows', () => {
   beforeEach(() => {

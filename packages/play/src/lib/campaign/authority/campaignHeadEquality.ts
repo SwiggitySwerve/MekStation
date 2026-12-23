@@ -6,8 +6,6 @@
  *
  * A snapshot head matches only a snapshot at the same version. A branch head
  * matches only a branch head on the same branch, revision and generation.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloHead } from '@/types/campaign/SoloCampaign';
 

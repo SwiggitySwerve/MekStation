@@ -3,8 +3,6 @@
  *
  * Defines MASC, TSM, Supercharger, and other movement enhancers.
  * Static metadata only - for weight/slot calculations use EquipmentCalculatorService.
- *
- * @spec openspec/specs/movement-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';
@@ -53,7 +51,7 @@ export interface MovementEnhancementDefinition {
  * Weight and slot calculations are handled by EquipmentCalculatorService
  * using the formula registry in variableEquipmentFormulas.ts
  */
-export const MOVEMENT_ENHANCEMENT_DEFINITIONS: readonly MovementEnhancementDefinition[] =
+const MOVEMENT_ENHANCEMENT_DEFINITIONS: readonly MovementEnhancementDefinition[] =
   [
     {
       type: MovementEnhancementType.MASC,
@@ -112,33 +110,4 @@ export function getEnhancementPrototypeYear(
   if (equipmentId !== TSM_EQUIPMENT_ID) return undefined;
   const tsm = getMovementEnhancementDefinition(MovementEnhancementType.TSM);
   return tsm?.techBase === techBase ? tsm.introductionYear : undefined;
-}
-
-/**
- * Validate movement enhancement compatibility
- */
-export function validateEnhancementCombination(
-  enhancements: MovementEnhancementType[],
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-
-  // Check for duplicates
-  const uniqueTypes = new Set(enhancements);
-  if (uniqueTypes.size !== enhancements.length) {
-    errors.push('Cannot have multiple of the same movement enhancement');
-  }
-
-  // Check exclusions
-  for (const type of enhancements) {
-    const def = getMovementEnhancementDefinition(type);
-    if (def) {
-      for (const exclusion of def.exclusions) {
-        if (enhancements.includes(exclusion)) {
-          errors.push(`${type} is incompatible with ${exclusion}`);
-        }
-      }
-    }
-  }
-
-  return { isValid: errors.length === 0, errors };
 }

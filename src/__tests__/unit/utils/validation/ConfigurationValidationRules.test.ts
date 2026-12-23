@@ -1,1 +1,0 @@
-import './ConfigurationValidationRules.test-helpers';

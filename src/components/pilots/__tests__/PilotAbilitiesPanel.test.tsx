@@ -4,9 +4,6 @@
  * Verifies the happy path (open modal, select SPA, confirm purchase) and
  * the creation-flow removal flow. The pilot store + toast + modal
  * overlay are mocked so the panel renders headlessly.
- *
- * @spec openspec/changes/add-pilot-spa-editor-integration/tasks.md
- * @spec openspec/changes/establish-all-unit-data-parity/specs/spa-ui/spec.md
  */
 
 import {

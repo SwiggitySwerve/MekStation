@@ -3,8 +3,6 @@
  *
  * Configuration of infantry platoon settings, weapons, armor, and field guns.
  * Binds to InfantryMotive, IPlatoonComposition, weapon table, and field gun catalog.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import React from 'react';

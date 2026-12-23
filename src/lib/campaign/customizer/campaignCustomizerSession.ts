@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { UnitState } from '@/stores/unitState';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';

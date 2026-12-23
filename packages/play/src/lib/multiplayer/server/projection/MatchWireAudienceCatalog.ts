@@ -14,8 +14,6 @@
  * (`satisfies Record<GameEventType, IPublicAudienceDecision>`).
  * Lobby / Error / Pong / Heartbeat control frames are not events and
  * stay outside this catalog.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -34,7 +32,7 @@ import { ViewerAudienceProjector } from './ViewerAudienceProjector';
 export const MATCH_WIRE_PROJECTOR_VERSION = 2;
 
 /** Stream type used when this catalog is registered as a projector. */
-export const MATCH_WIRE_STREAM_TYPE = 'match-wire';
+const MATCH_WIRE_STREAM_TYPE = 'match-wire';
 
 /**
  * Identity projector for match-wire events.
@@ -43,7 +41,7 @@ export const MATCH_WIRE_STREAM_TYPE = 'match-wire';
  * same payload reference keeps stamps on the envelope byte-identical
  * to the raw host frame. Do not clone, destamp, or reshape here.
  */
-export function projectMatchWirePayloadUnchanged(
+function projectMatchWirePayloadUnchanged(
   payload: unknown,
   _viewer: IAuthorizedViewer,
 ): JsonValue {
@@ -54,11 +52,10 @@ export function projectMatchWirePayloadUnchanged(
  * The single public decision reused for ordinary catalog entries.
  * Frozen so a caller cannot swap kind after module load.
  */
-export const MATCH_WIRE_PUBLIC_IDENTITY: IPublicAudienceDecision =
-  Object.freeze({
-    kind: 'public',
-    project: projectMatchWirePayloadUnchanged,
-  });
+const MATCH_WIRE_PUBLIC_IDENTITY: IPublicAudienceDecision = Object.freeze({
+  kind: 'public',
+  project: projectMatchWirePayloadUnchanged,
+});
 
 const PUBLIC = MATCH_WIRE_PUBLIC_IDENTITY;
 const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
@@ -84,6 +81,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.RuntimeMovementStateChanged]: PUBLIC,
   [GameEventType.MovementEnhancementActivated]: PUBLIC,
   [GameEventType.FacingChanged]: PUBLIC,
+  [GameEventType.StealthArmorSwitched]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,

@@ -137,7 +137,6 @@ export function useMovementAnimationsByUnit(
 /**
  * Raised boards paint from back to front. Selection and animation break
  * depth ties only. A withheld contact (no known hex) gets no entry.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function useOrderedTokens({
   tokens,
@@ -390,25 +389,4 @@ export function useIsometricOccluderInfo({
     }
     return deriveIsometricTerrainOccluderInfo(isometricTerrainOcclusionInfos);
   }, [isIsometricView, isometricTerrainOcclusionInfos]);
-}
-
-export function useHoverUnreachableReason({
-  hoverUnreachable,
-  hoveredHex,
-  movementRangeLookup,
-}: {
-  readonly hoverUnreachable: boolean;
-  readonly hoveredHex: IHexCoordinate | null;
-  readonly movementRangeLookup: ReadonlyMap<string, IMovementRangeHex>;
-}): string | undefined {
-  return useMemo(() => {
-    if (!hoverUnreachable || !hoveredHex) return undefined;
-    const movementInfo = movementRangeLookup.get(coordToKey(hoveredHex));
-    if (!movementInfo || movementInfo.reachable) return undefined;
-    return (
-      movementInfo.movementInvalidDetails ??
-      movementInfo.blockedReason ??
-      movementInfo.movementInvalidReason
-    );
-  }, [hoverUnreachable, hoveredHex, movementRangeLookup]);
 }

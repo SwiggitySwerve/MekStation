@@ -4,8 +4,8 @@
  * Hit-location table coverage: 11 outcomes (2d6 = 2..12) × 4 firing arcs
  * (Front / Left / Right / Rear) = 44 tests.
  *
- * Spec anchor: `combat-resolution/spec.md` "Hit Location Determination"
- * Requirement.
+ * Covers "Hit Location Determination"
+ *
  *
  * **Golden oracle**: MegaMek's `Mek.innerRollHitLocation` switch tables at
  * `E:/Projects/megamek/megamek/src/megamek/common/units/Mek.java` lines

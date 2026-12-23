@@ -10,12 +10,14 @@ import type {
   ISeatHardpoint,
 } from '../../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
+import type { ModuleStyle } from '../weapons';
 
 import { IDENTITY_FRAME, invertFrame } from '../../miniatureHierarchy/frames';
 import {
   ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
+  HEEL_INSET,
 } from '../../miniatureHierarchy/hardpoints';
 import { SectionId as S } from '../../miniatureHierarchy/sectionHierarchy';
 import {
@@ -27,6 +29,7 @@ import { loadoutSizing } from '../loadoutSizing';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { LEVELS, transformByFrame, type MountLevel } from '../weaponGeometry';
+import { gunBox, standsOut } from '../weaponSize';
 
 const TONNAGE = 55;
 const PLACES = {
@@ -290,10 +293,10 @@ describe('the same weapon on one mech', () => {
     expect(got.ra).toBeCloseTo(plainLength(), 4);
   });
 
-  it('takes nothing from a flush lens, a face of ports or a recorded muzzle', () => {
+  it('takes nothing from a lens it was not measured with, a face of ports or a recorded muzzle', () => {
     for (const more of [
-      measured(0.4),
-      estimated(0.4),
+      measured(1.8),
+      estimated(1.8),
       measured(1, { sleeveWells: 5 }),
       { muzzle: 21 },
       { ...measured(9), muzzle: 21 },
@@ -395,5 +398,181 @@ describe('the same weapon on one mech', () => {
       S.LEFT_UPPER_ARM,
     ]);
     expect(got).toEqual({ ra: expect.closeTo(8, 2) });
+  });
+});
+
+describe('a gun which would follow a flush lens', () => {
+  const inset = (scale: number) => HEEL_INSET * scale;
+  /** The thickness of a gun: the larger of both levels, then the smaller side. */
+  const thickness = (style: ModuleStyle) => {
+    const { width, height } = gunBox(style, { tonnage: TONNAGE });
+    return Math.min(width, height);
+  };
+  /** A lens which reaches so far from its seat, in body units. */
+  const lens = (reach: number, scale = 2) =>
+    measured(reach / scale, { width: 9, height: 9 });
+  /** Leave to take the lens on a seat, as preparation stores it. */
+  const suits = (id: string, ...styles: ModuleStyle[]) => ({
+    lensLengths: { [id]: styles },
+  });
+  /** Whether the gun on a plain seat may take its twin's lens length. Where it
+   * may, it is drawn so. */
+  function follows(
+    reach: number,
+    {
+      name = LASER,
+      style = 'laser.s2' as ModuleStyle,
+      lensScale = 2,
+      scale = 2,
+      collarFront = undefined as number | undefined,
+      level = LEVELS[0] as MountLevel,
+    } = {},
+  ): boolean {
+    const plain = seat('ra', { collarFront }, { scale });
+    if (!standsOut(plain, style, reach, { tonnage: TONNAGE })) return false;
+    const taker = { ...plain, ...suits('la', style) };
+    const giver = seat('la', lens(reach, lensScale), { scale: lensScale });
+    const got = muzzles([taker, giver], pair(name), level).ra;
+    // A collar moves a short gun forward until its muzzle shows.
+    const lip = collarFront === undefined ? 0 : (collarFront + 0.65) * scale;
+    expect(got).toBeCloseTo(Math.max(reach, lip), 2);
+    return true;
+  }
+
+  it.each(LEVELS)('stands out by a quarter of its thickness on %s', (level) => {
+    const limit = inset(2) + thickness('laser.s2') / 4;
+    expect(follows(limit + 0.01, { level })).toBe(true);
+    expect(follows(limit - 0.01, { level })).toBe(false);
+  });
+
+  it('counts from the seat which takes the length, not from the lens', () => {
+    const limit = inset(1) + thickness('laser.s2') / 4;
+    for (const lensScale of [0.5, 1, 3]) {
+      expect(follows(limit + 0.01, { lensScale, scale: 1 })).toBe(true);
+      expect(follows(limit - 0.01, { lensScale, scale: 1 })).toBe(false);
+    }
+  });
+
+  // The studio's fluid gun is 7 percent thicker than the board's.
+  it('is decided alike where the levels draw different thicknesses', () => {
+    const limit = inset(2) + thickness('flamer.fluid.s1') / 4;
+    for (const level of LEVELS) {
+      const gun = {
+        name: 'Fluid Gun',
+        style: 'flamer.fluid.s1',
+        level,
+      } as const;
+      expect(follows(limit + 0.01, gun)).toBe(true);
+      expect(follows(limit - 0.01, gun)).toBe(false);
+    }
+  });
+
+  it('keeps its back in the armor where a collar moves it forward', () => {
+    const gun = {
+      name: 'Machine Gun',
+      style: 'machine-gun.s1',
+      collarFront: 1,
+    } as const;
+    // Shorter than this, the collar pushes the back out of the armor.
+    const attached = (1 + 0.65 - HEEL_INSET) * 2;
+    const visible = inset(2) + thickness('machine-gun.s1') / 4;
+    expect(visible).toBeLessThan(attached - 0.01);
+    expect(follows(attached + 0.01, gun)).toBe(true);
+    expect(follows(attached - 0.01, gun)).toBe(false);
+  });
+
+  it.each([measured(6), estimated(6)])(
+    'takes a barrel before a nearer lens (%o)',
+    (barrel) => {
+      const got = muzzles(
+        [
+          { ...seat('ra', lens(4)), id: 'ra-0' },
+          seat('ra', suits('ra-0', 'laser.s2')),
+          seat('la', barrel),
+        ],
+        [['ra', LASER], ...pair(LASER)],
+      );
+      expect(got).toEqual({
+        'ra-0': expect.closeTo(4, 2),
+        ra: expect.closeTo(12, 2),
+        la: expect.closeTo(12, 2),
+      });
+    },
+  );
+
+  it('reads only its own list, whatever the lens is called', () => {
+    const named = { ...seat('la', lens(4)), id: 'constructor' };
+    const { anchor } = named;
+    const giver = { ...named, anchor: { ...anchor, seatId: 'constructor' } };
+    const got = muzzles(
+      [seat('ra', suits('lt', 'laser.s2')), giver],
+      pair(LASER),
+    );
+    expect(got.ra).toBeCloseTo(plainLength(), 4);
+  });
+
+  it('passes over a lens for a farther one it was measured with', () => {
+    const got = muzzles(
+      [
+        seat('ra', suits('lt', 'laser.s2')),
+        seat('la', lens(3)),
+        seat('lt', lens(4)),
+      ],
+      [...pair(LASER), ['lt', LASER]],
+    );
+    expect(got.ra).toBeCloseTo(4, 2);
+  });
+
+  // As on a Preta with two guns swapped: its head laser hung 0.8 in the air.
+  it.each([
+    ['nothing was measured', {}],
+    ['another weapon was measured', suits('la', 'pulse.s2', 'laser.er.s2')],
+    ['another lens was measured', suits('lt', 'laser.s2')],
+  ])('has the length of the table where %s', (_name, more) => {
+    const got = muzzles([seat('ra', more), seat('la', lens(4))], pair(LASER));
+    expect(got.ra).toBeCloseTo(plainLength(), 4);
+    expect(got.la).toBeCloseTo(4, 2);
+  });
+
+  it('is never a lens or a gun on an estimated barrel', () => {
+    const got = muzzles(
+      [
+        seat('ra', { ...lens(4), ...suits('la', 'laser.s2') }),
+        seat('la', lens(3)),
+        seat('lt', { ...estimated(6), ...suits('la', 'laser.s2') }),
+      ],
+      [...pair(LASER), ['lt', LASER]],
+    );
+    expect(got).toEqual({
+      ra: expect.closeTo(4, 2),
+      la: expect.closeTo(3, 2),
+      lt: expect.closeTo(12, 2),
+    });
+  });
+
+  // From the prints: the reach of the lens, the scale of the other seat, the
+  // tonnage and the style of the gun. Those which keep the table's length are
+  // the known mechs with two lengths for one weapon because of a flat lens.
+  it.each([
+    ['Mantis', 1.026, 0.361, 30, 'laser.er.s2', true],
+    ['Rifleman', 1.187, 0.847, 50, 'laser.s2', true],
+    ['Pouncer', 1.108, 0.744, 40, 'laser.er.s2', true],
+    ['Orion, left lens', 1.138, 0.89, 75, 'pulse.s2', true],
+    ['Preta', 1.089, 0.838, 45, 'pulse.s2', true],
+    ['Thorn', 0.977, 0.768, 20, 'laser.s2', false],
+    ['Orion, right lens', 0.997, 0.89, 75, 'pulse.s2', false],
+    ['Sunder', 0.775, 0.549, 90, 'laser.er.s2', false],
+    ['Firestarter', 0.665, 0.384, 45, 'pulse.s2', false],
+    ['Bandersnatch', 0.896, 1.027, 75, 'laser.s2', false],
+    ['Tundra Wolf', 0.603, 0.448, 75, 'laser.er.s2', false],
+    ['Juggernaut', 0.691, 0.572, 100, 'pulse.x-pulse.s2', false],
+    ['Dervish', 0.73, 1.065, 55, 'laser.er.s2', false],
+    ['Mongoose II', 0.584, 0.802, 40, 'laser.er.s2', false],
+    ['Hauptmann', 0.627, 0.924, 95, 'ppc.plasma.s2', false],
+    ['Titan II', 0.652, 1.166, 100, 'laser.s2', false],
+    ['Ares', 0.41, 0.876, 60, 'pulse.s3', false],
+  ] as const)('on the %s', (_name, reach, scale, tonnage, style, gives) => {
+    const taker = seat('ra', {}, { scale });
+    expect(standsOut(taker, style, reach, { tonnage })).toBe(gives);
   });
 });

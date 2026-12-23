@@ -17,8 +17,6 @@
  * Lifetime: one tracker per `ServerMatchHost`. `closeMatch()` MUST
  * call `clearAll()` so dangling timers don't keep Node alive after a
  * match finishes.
- *
- * @spec openspec/changes/add-reconnection-and-session-rehydration/proposal.md
  */
 
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';

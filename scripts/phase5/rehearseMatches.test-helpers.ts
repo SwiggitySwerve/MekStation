@@ -1,6 +1,5 @@
 /**
  * Create the paired local and hosted sessions on disposable databases.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import assert from 'node:assert/strict';
 

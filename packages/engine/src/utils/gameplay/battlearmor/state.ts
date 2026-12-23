@@ -4,8 +4,6 @@
  * Per-unit combat state carried by BA squads during a battle. Construction-
  * time BA data (`IBattleArmorUnit`) stays immutable — this module owns the
  * per-trooper armor pool, anti-mech attach state, and per-turn flags.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/battle-armor-unit-system/spec.md
  */
 
 import type {

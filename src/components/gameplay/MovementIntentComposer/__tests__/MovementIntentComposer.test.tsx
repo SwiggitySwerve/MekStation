@@ -10,8 +10,6 @@
  *
  * The store's `commitComposedMovement` is spied (it needs an interactiveSession
  * to run end-to-end; that path is covered by the store-level commit test).
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

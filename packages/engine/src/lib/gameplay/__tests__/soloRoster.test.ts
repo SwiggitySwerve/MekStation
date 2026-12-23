@@ -1,7 +1,6 @@
 /**
  * The solo battle board's roster discloses only the player's own combat
  * profiles, with the movement and tonnage the engine starts the session with.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 

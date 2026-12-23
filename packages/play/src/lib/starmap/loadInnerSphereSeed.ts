@@ -7,8 +7,6 @@
  * payload so a regression in the JSON surfaces immediately in the
  * `seedDataset.test.ts` unit-test seed-shape assertion rather than
  * silently producing a starmap with blank dots.
- *
- * @spec openspec/changes/wire-starmap-into-campaign/specs/starmap-interface/spec.md
  */
 
 import { type IStarSystem, isStarSystem } from '@/types/starmap/StarSystem';

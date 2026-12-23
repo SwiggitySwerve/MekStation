@@ -3,8 +3,6 @@
  *
  * DELETE /api/vault/shared/received/[id] - Remove this vault's grant
  * DELETE /api/vault/shared/mine/[id] - Revoke outgoing grants for an item
- *
- * @spec openspec/specs/unit-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

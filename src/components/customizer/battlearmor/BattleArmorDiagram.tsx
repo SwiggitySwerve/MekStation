@@ -10,9 +10,6 @@
  * from the new files.
  *
  * @deprecated Import {@link BattleArmorPipGrid} directly.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: BattleArmor Per-Trooper Grid
  */
 
 import React from 'react';
@@ -28,5 +25,3 @@ export function BattleArmorDiagram({
 }: BattleArmorDiagramProps): React.ReactElement {
   return <BattleArmorPipGrid className={className} />;
 }
-
-export default BattleArmorDiagram;

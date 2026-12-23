@@ -14,8 +14,6 @@
  * committed command, one `CampaignEvent` frame on every connected
  * arm, and the same scope boundary and convergence bookkeeping applied
  * to all of them.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';

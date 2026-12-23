@@ -1,7 +1,6 @@
 /**
  * Compliance test for `add-bot-retreat-behavior` — covers per-task scenarios
- * called out in design.md "Apply-Wave Note" plus the unchecked tasks in
- * tasks.md. Distinct from `addBotRetreatBehavior.smoke.test.ts` which
+ * for bot retreat. Distinct from `addBotRetreatBehavior.smoke.test.ts` which
  * pins the pure helpers; this file pins the WIRING through `BotPlayer` +
  * the session reducer + the GameEngine phase functions.
  *
@@ -19,8 +18,6 @@
  *   - Task 8.2: immobilized retreating unit doesn't emit UnitRetreated
  *   - Task 8.3: dual-trigger one-time latch
  *   - Task 8.4: single-turn retreat valid
- *
- * @spec openspec/changes/add-bot-retreat-behavior/specs/simulation-system/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

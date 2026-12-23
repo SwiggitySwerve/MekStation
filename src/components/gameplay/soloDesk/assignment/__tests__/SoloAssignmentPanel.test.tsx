@@ -1,14 +1,20 @@
 /**
  * The assignment control offers only deployable reserves, sends one
  * proposal, and stays locked while an operation is pending or a send runs.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { fullDesk, pilot } from '../../roster/__tests__/soloRosterFixture';
+import {
+  atlasLimits,
+  combatState,
+  fullDesk,
+  pilot,
+  projection,
+  rosterUnit,
+} from '../../roster/__tests__/soloRosterFixture';
 import { SoloAssignmentPanel } from '../SoloAssignmentPanel';
 
 // Ana flies the Atlas and Kai the Wasp. Ivo is wounded, Sol retired.
@@ -30,7 +36,7 @@ function setup(overrides: Partial<ISoloOperationDesk> = {}, busy = false) {
 }
 
 const unitSelect = () => screen.getByLabelText('Unit');
-const pilotSelect = () => screen.getByLabelText('Reserve Pilot');
+const pilotSelect = () => screen.getByLabelText('Available Pilot');
 const assignButton = () => screen.getByRole('button', { name: 'Assign Pilot' });
 const optionLabels = (select: HTMLElement) =>
   Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
@@ -46,7 +52,7 @@ describe('SoloAssignmentPanel', () => {
       'Wasp · Kai Moreno',
     ]);
     expect(optionLabels(pilotSelect())).toEqual([
-      'Choose a reserve pilot',
+      'Choose an available pilot',
       'Rio Tan',
     ]);
     expect(assignButton()).toBeDisabled();
@@ -80,7 +86,7 @@ describe('SoloAssignmentPanel', () => {
     pending.unmount();
     setup({ pilots: fullDesk.pilots });
     expect(screen.getByRole('status')).toHaveTextContent(
-      'No deployable reserve pilots.',
+      'No pilot is free to take a unit.',
     );
     expect(pilotSelect()).toBeDisabled();
   });
@@ -107,7 +113,7 @@ describe('SoloAssignmentPanel', () => {
       <SoloAssignmentPanel desk={reloaded} busy={false} onAssign={onAssign} />,
     );
     expect(optionLabels(pilotSelect())).toEqual([
-      'Choose a reserve pilot',
+      'Choose an available pilot',
       'Ned Hale',
     ]);
     expect(pilotSelect()).toHaveValue('');
@@ -115,5 +121,33 @@ describe('SoloAssignmentPanel', () => {
     expect(assignButton()).toBeDisabled();
     await user.click(assignButton());
     expect(onAssign).not.toHaveBeenCalled();
+  });
+
+  it('offers a survivor whose unit is destroyed another unit, but never the wreck', async () => {
+    const user = userEvent.setup();
+    const { onAssign } = setup({
+      pilots: fullDesk.pilots,
+      units: [
+        rosterUnit(
+          projection('u-atlas', 'Atlas', 'AS7-D', 'p-ana'),
+          combatState('u-atlas', { combatReady: false }),
+          atlasLimits,
+        ),
+        ...fullDesk.units.slice(1),
+      ],
+    });
+    expect(optionLabels(unitSelect())).toEqual([
+      'Choose a unit',
+      'Locust · No pilot',
+      'Wasp · Kai Moreno',
+    ]);
+    expect(optionLabels(pilotSelect())).toEqual([
+      'Choose an available pilot',
+      'Ana Ruiz · Atlas Destroyed',
+    ]);
+    await user.selectOptions(unitSelect(), 'u-locust');
+    await user.selectOptions(pilotSelect(), 'p-ana');
+    await user.click(assignButton());
+    expect(onAssign).toHaveBeenCalledWith('u-locust', 'p-ana');
   });
 });

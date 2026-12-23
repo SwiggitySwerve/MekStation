@@ -7,8 +7,6 @@
  * - Replaces incompatible selections
  * - Updates critical slot calculations
  * - Maintains state integrity across stores
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { act } from '@testing-library/react';
@@ -22,7 +20,7 @@ import {
   createAndRegisterUnit,
   duplicateUnit,
 } from '@/stores/unitStoreRegistry';
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import {
   useTabManagerStore,
   UNIT_TEMPLATES,

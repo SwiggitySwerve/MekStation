@@ -30,8 +30,6 @@
  * one `commitEvents` path, so the log is always totally ordered with no
  * gaps — the `IMatchStore` transactional-append guarantee, reused for
  * the campaign tier (design D2 / risk mitigation).
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type {
@@ -102,9 +100,6 @@ import {
  * registers one subscriber per socket; tests register a buffer.
  */
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
-
-export type { CampaignOutcomeConsequenceResult } from './CampaignMatchHostOutcomeInbox';
-export { CampaignMissionLaunchRefusal } from './CampaignMatchHost.doors';
 
 /** Construction input for a `CampaignMatchHost`. */
 export interface ICampaignMatchHostOptions {

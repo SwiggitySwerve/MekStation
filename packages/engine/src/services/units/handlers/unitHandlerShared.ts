@@ -365,7 +365,6 @@ function pureRulesPolicy(unitType: UnitType) {
   return { fallback, experimental };
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 export function decodeBlkTechnologyHeader(
   type: string,
   unitType: UnitType,

@@ -2,7 +2,12 @@
 
 This adapter carries replay logs, replay indexes, simulation snapshots and vault exports. These records live as files outside SQLite and IndexedDB. It serves Phase 5 of [the cutover rules](../RULES.md): back up, convert into staging and reconcile every record without deleting originals. It also applies the "Multiplayer and exports" and "Battles and replay" rows of [the records table](../RULES.md), which say to preserve simulation recordings separately from live match history and to test older vault exports separately.
 
-Current specs: `openspec/specs/replay-library/spec.md` (Filesystem Partition Layout, Central Replay Index Reader, Backfill Scan), `openspec/specs/vault-sync/spec.md` (Bundle Export, Bundle Import) and `openspec/specs/simulation-system/spec.md` (Event Log Chronological Contract).
+What the carried files look like:
+
+- A replay log is `simulation-reports/<source>/<gameId>.jsonl`, one folder per `ReplaySource`. One `replay-index.json` sits beside those folders. Older swarm logs are in `simulation-reports/games/<timestamp>/`. Nothing writes there now, and the backfill scan still reads them.
+- The index can be rebuilt. If it is missing, the reader scans the logs. The writer replaces it with a temporary file and a rename.
+- Each line of a log is the event exactly as the game made it, without a wrapper. Within one game the sequence numbers only rise, so readers do not sort.
+- A `.mekbundle` is a signed vault export of units, pilots or forces.
 
 ## Scope
 

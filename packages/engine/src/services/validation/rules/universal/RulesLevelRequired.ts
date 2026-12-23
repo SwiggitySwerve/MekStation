@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-005: Rules Level Required
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { RulesLevel } from '@/types/enums';

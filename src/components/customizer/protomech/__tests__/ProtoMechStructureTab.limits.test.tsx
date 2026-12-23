@@ -7,8 +7,6 @@
  *     (`PMChassisView.java:230-231`), so the "(Light / Medium only)" label has no pin;
  *   - the motive combo is Biped, Quad, Glider (`PMChassisView.java:75-77,135-139`), with
  *     no "Light Only" qualifier on the glider.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

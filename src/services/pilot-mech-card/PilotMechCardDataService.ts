@@ -3,8 +3,6 @@
  *
  * Aggregates pilot and mech data into a unified format for PilotMechCard display.
  * Handles calculation of effective combat statistics.
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import { IUnitCardData } from '@/services/unit-card';
@@ -82,9 +80,7 @@ export function getStatusDisplayName(status: PilotStatus): string {
  * @param unitData - Full unit card data
  * @returns Mech data for pilot-mech card display
  */
-export function extractMechData(
-  unitData: IUnitCardData,
-): IPilotMechCardMechData {
+function extractMechData(unitData: IUnitCardData): IPilotMechCardMechData {
   return {
     unitId: unitData.id,
     name: unitData.name,

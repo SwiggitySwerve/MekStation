@@ -205,6 +205,9 @@ export interface IHardpoint {
   /** Seats whose barrel length no gun here takes, because its muzzle would be
    * covered: the seat of a twin, or this one for its own estimate. */
   readonly coveredLengths?: readonly string[];
+  /** The flush lenses, by seat, whose length a gun here may take, each with
+   * the weapon styles it was measured to suit at this place. */
+  readonly lensLengths?: Readonly<Record<string, readonly string[]>>;
   /** The flat body face under a measured printed barrel. */
   readonly coverPlate?: ICoverPlate;
   /** A corrected position from a points file. */

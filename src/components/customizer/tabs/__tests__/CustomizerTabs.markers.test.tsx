@@ -6,8 +6,6 @@
  *     – Scenario: Dirty marker appears on edit
  *   Spec § Requirement: Validation Error Markers
  *     – Scenario: Error marker on validation failure
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

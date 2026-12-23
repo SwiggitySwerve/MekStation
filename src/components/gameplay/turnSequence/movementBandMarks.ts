@@ -3,8 +3,6 @@
  * mark looks for a spot along a threshold side it labels that leaves every
  * compact cost chip readable, comparing both in the screen-upright frame
  * the chips are drawn in.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import type {
   IHexCoordinate,

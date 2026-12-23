@@ -2,8 +2,6 @@
  * Cockpit Type Definitions
  *
  * Defines all standard BattleTech cockpit types.
- *
- * @spec openspec/specs/cockpit-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';
@@ -34,9 +32,9 @@ export enum CockpitType {
   SUPER_HEAVY_TRIPOD_INDUSTRIAL = 'Superheavy Tripod Industrial',
 }
 
-export const INTERFACE_COCKPIT_SOURCE_TAG = 'INTERFACE';
-export const VRRP_COCKPIT_SOURCE_TAG = 'VRRP';
-export const PRIMITIVE_INDUSTRIAL_COCKPIT_SOURCE_TAG = 'PRIMITIVE_INDUSTRIAL';
+const INTERFACE_COCKPIT_SOURCE_TAG = 'INTERFACE';
+const VRRP_COCKPIT_SOURCE_TAG = 'VRRP';
+const PRIMITIVE_INDUSTRIAL_COCKPIT_SOURCE_TAG = 'PRIMITIVE_INDUSTRIAL';
 
 /**
  * Fixed cockpit system positions (0-based) for the selected cockpit, shared by

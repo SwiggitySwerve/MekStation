@@ -2,10 +2,9 @@
  * Customizer Type Descriptor Registry — SINGLE SOURCE OF TRUTH for everything
  * the customizer dispatches by `UnitType`.
  *
- * Before this module, six independent surfaces each carried their own
- * `switch (unitType)` / per-type `if` ladder — `UnitTypeRouter` and the four
- * `*ForType` dispatchers (`OverviewTabForType`, `PreviewTabForType`,
- * `ArmorDiagramForType`, `RecordSheetPreviewForType`). Nothing tied them
+ * Before this module, independent surfaces each carried their own
+ * `switch (unitType)` / per-type `if` ladder — `UnitTypeRouter` and the
+ * `*ForType` dispatchers (`OverviewTabForType`, `PreviewTabForType`). Nothing tied them
  * together, so a unit type could be wired in one ladder and missing/stale in
  * another — the exact bug class that crashed non-mech customizers with
  * `useUnitStore must be used within a UnitStoreProvider`.
@@ -19,9 +18,6 @@
  * Building the descriptor array at module-evaluation time would capture
  * half-initialised component bindings; a lazy memoised build runs only after
  * every module in the cycle has fully evaluated.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import type { StoreApi } from 'zustand';
@@ -172,9 +168,9 @@ export interface CustomizerTypeDescriptor {
   readonly OverviewComponent: React.ComponentType<DispatchedOverviewProps>;
   /** Component rendered by `PreviewTabForType`. */
   readonly PreviewComponent: React.ComponentType<DispatchedPreviewProps>;
-  /** Component rendered by `ArmorDiagramForType`. */
+  /** Armor diagram the non-mech shell renders. */
   readonly ArmorDiagramComponent: React.ComponentType<DispatchedArmorDiagramProps>;
-  /** Component rendered by `RecordSheetPreviewForType`. */
+  /** Record-sheet preview canvas for the family. No screen reads it. */
   readonly RecordSheetPreviewComponent: React.ComponentType<DispatchedRecordSheetPreviewProps>;
 }
 
@@ -266,10 +262,8 @@ function MechShell({
 MechShell.displayName = 'MechShell';
 
 /**
- * Placeholder armor diagram for mech types. The mech `ArmorDiagram` needs props
- * (armorData, callbacks) the dispatcher cannot supply, so mech Armor tabs use
- * `<ArmorDiagram>` directly — this preserves the pre-refactor `default` branch
- * of `ArmorDiagramForType`.
+ * Placeholder armor diagram for the mech descriptor. The mech shell never
+ * renders it: the mech Armor tab builds its own diagram.
  */
 function MechArmorDiagramPlaceholder({
   className = '',

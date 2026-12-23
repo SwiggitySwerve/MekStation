@@ -22,7 +22,6 @@ import {
   sourcePrototypeQuirks,
 } from './quirkModifiers.prototypeRanged.fixtures';
 
-// @spec openspec/changes/establish-all-unit-data-parity/specs/quirk-combat-integration/spec.md
 // MegaMek48fcb2f64 TWGameManager.java:23257-23258,23290-23308.
 describe('native Prototype BattleMech ranged critical determination', () => {
   it('registers the native id without aliases or duplicated penalties', () => {

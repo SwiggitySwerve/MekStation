@@ -12,8 +12,6 @@
  * union verbatim (200 preview / 403 / 404 / 409 refusals), with transport
  * failures carrying no `kind` at all - which is why a producer that throws
  * lands here as `unavailable` rather than as a domain refusal.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import '@testing-library/jest-dom';

@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
- */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 

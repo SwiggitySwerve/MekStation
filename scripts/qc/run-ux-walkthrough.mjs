@@ -24,17 +24,11 @@
  * failing journey is itself an audit finding, and the reviewer needs the
  * partial catalog to see where the user path broke.
  */
-// allow: SIZE_OK - legacy runner is wiring-only here; decomposition is outside PROOF-4B's cap and ownership.
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { captureEnvironment } from './camp01-capture-transaction.mjs';
-import { selectOrdinaryExitNormalizer } from './camp01-h-report-normalizer.mjs';
-import { createCamp01RunnerIsolation } from './camp01-runner-isolation.mjs';
-import { prepareCamp01UxReport } from './camp01-ux-report-normalizer.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -42,8 +36,7 @@ const repoRoot = path.resolve(
   '..',
 );
 
-// Authority-split statement (journey-qc delta: "Interactive Evidence and CI
-// Authority Split" -- spec: Flow Audits Are Evidence, Never CI Gates). Stamped
+// Flow audits are evidence for a reviewer, never a CI gate. Stamped
 // into every generated catalog's manifest.json, index.html, and REVIEW.md so
 // a green evidence run is never mistaken for merge authority. `run-flow-audit.mjs`
 // imports `aggregateManifest`/`writeIndexHtml`/`writeReviewSkeleton` from this
@@ -55,8 +48,6 @@ export const AUTHORITY_SPLIT_NOTICE =
   'remain the source of permanent authority for CI. Graded findings recorded here inform ' +
   'review and backlog triage; they never flip a PR-blocking check.';
 const rawArgs = process.argv.slice(2);
-const campIsolation = createCamp01RunnerIsolation(process.env, { repoRoot });
-const campReport = prepareCamp01UxReport(process.env, campIsolation);
 const prod = rawArgs.includes('--prod');
 const deep = rawArgs.includes('--deep');
 const extraArgs = rawArgs.filter((arg) => arg !== '--prod' && arg !== '--deep');
@@ -66,13 +57,16 @@ const isDirectRun =
 const shellSpec = 'e2e/ux-walkthrough-audit.spec.ts';
 const deepSpec = 'e2e/ux-deep-play-audit.spec.ts';
 const specArgs = deep ? [deepSpec] : [shellSpec, deepSpec];
-const campCaptureEnvironment = captureEnvironment(process.env);
 
 // Filesystem-safe local-time run id, e.g. 2026-07-04T18-22-33.
 const runId = localRunId();
-const runDir =
-  campIsolation.paths.uxWalkthrough ??
-  path.join(repoRoot, '.sisyphus', 'evidence', 'ux-walkthrough', runId);
+const runDir = path.join(
+  repoRoot,
+  '.sisyphus',
+  'evidence',
+  'ux-walkthrough',
+  runId,
+);
 
 const runnerArgs = [
   path.join(repoRoot, 'scripts', 'playwright', 'run-playwright.mjs'),
@@ -100,35 +94,24 @@ function run() {
     cwd: repoRoot,
     env: {
       ...process.env,
-      ...campIsolation.environment,
-      ...campCaptureEnvironment,
       MEKSTATION_UX_WALKTHROUGH_RUN_DIR: runDir,
       MEKSTATION_UX_WALKTHROUGH_BUILD_MODE: prod ? 'production' : 'development',
     },
     stdio: 'inherit',
   });
 
-  child.on('error', async (error) => {
+  child.on('error', (error) => {
     console.error(error);
-    await campIsolation.finish();
     process.exit(1);
   });
 
-  child.on('exit', async (code, signal) => {
+  child.on('exit', (code, signal) => {
     let exitCode = signal ? 1 : (code ?? 1);
     try {
-      const publishCatalog = () => {
-        const manifest = aggregateManifest();
-        writeIndexHtml(manifest);
-        writeReviewSkeleton(manifest);
-        printSummary(manifest);
-        return campReport.normalize(manifest);
-      };
-      await campIsolation.finish(
-        campReport.active
-          ? selectOrdinaryExitNormalizer(code, signal, publishCatalog)
-          : publishCatalog,
-      );
+      const manifest = aggregateManifest();
+      writeIndexHtml(manifest);
+      writeReviewSkeleton(manifest);
+      printSummary(manifest);
     } catch (error) {
       console.error('[qc:ux-audit] catalog generation failed:', error);
       exitCode = exitCode || 1;

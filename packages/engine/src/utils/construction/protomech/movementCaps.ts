@@ -5,9 +5,6 @@
  * rating and weight. The editor's input limits are in `movementLimits.ts` and the
  * verifier's movement rules in `movementRules.ts`; there is no weight-class walk or
  * jump cap, because the pinned verifier and MegaMekLab have none.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
- * @spec openspec/changes/add-protomech-construction/tasks.md §4, §7, §8
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -84,7 +81,7 @@ export function hasProtoPartialWing(
 // =============================================================================
 
 /** Normal ProtoMech engine mass below rating 40 (tons per rating point). */
-export const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;
+const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;
 
 /**
  * Pinned TestProtoMek.java:548-562 (MegaMek 48fcb2f6).

@@ -2,7 +2,7 @@
  * Task 6.2a-3 (design D13): the SOURCE RECORD follows the accepted contract
  * in the same committed transaction as the journal append.
  *
- * `spec.md:184-185` requires that "the source's own campaign record -- its
+ * The rule: "the source's own campaign record -- its
  * missions and its reduced remaining contract market -- and the compact
  * accepted-contract ledger SHALL both follow from that single committed
  * acceptance", and declares the halfway state ("the compact ledger records
@@ -38,9 +38,6 @@
  * Real SQLite on a temp file, with a cold reopen, because the property under
  * test is transactional and durable: an in-memory journal has no transaction
  * for the row write to share and no file for the reopen to prove.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12, D13)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import Database from 'better-sqlite3';

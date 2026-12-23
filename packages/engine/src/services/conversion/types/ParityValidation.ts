@@ -2,8 +2,6 @@
  * Parity Validation Types
  *
  * Types for MTF round-trip validation system.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 /**

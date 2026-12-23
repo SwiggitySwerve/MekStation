@@ -24,8 +24,6 @@
  * projections) use tolerant checkpoints plus structured findings so the flow
  * still completes with evidence rather than aborting — the same capture-tolerant
  * discipline the umbrella journey specs use.
- *
- * @spec openspec/changes/add-flow-audit-routines/specs/flow-audit-routines/spec.md
  */
 
 import {
@@ -934,6 +932,26 @@ async function executeFlow(
 // =============================================================================
 // Generated tests (one per manifest flow, title = flow id)
 // =============================================================================
+
+/** Fails while tests are being listed, before any browser starts. */
+function assertStagesMatchManifest(): void {
+  const stages = Object.entries(FLOW_STAGES).flatMap(([id, runners]) =>
+    Object.keys(runners).map((name) => `${id}/${name}`),
+  );
+  const declared = FLOW_MANIFEST.flatMap((flow) =>
+    flow.checkpoints.map(({ name }) => `${flow.id}/${name}`),
+  );
+  const unmatched = [
+    ...declared.filter((name) => !stages.includes(name)),
+    ...stages.filter((name) => !declared.includes(name)),
+  ];
+  if (unmatched.length > 0) {
+    throw new Error(
+      `FLOW_STAGES and e2e/flows/manifest.ts differ: ${unmatched.join(', ')}`,
+    );
+  }
+}
+assertStagesMatchManifest();
 
 test.describe('flow audits', () => {
   for (const flow of FLOW_MANIFEST) {

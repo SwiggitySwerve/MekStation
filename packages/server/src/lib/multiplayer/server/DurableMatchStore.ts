@@ -35,8 +35,6 @@
  * retention policy from the unit-vault / campaign tables. Keeping it in
  * its own file avoids WAL contention and lets a deploy nuke the match
  * store without touching campaign data.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';

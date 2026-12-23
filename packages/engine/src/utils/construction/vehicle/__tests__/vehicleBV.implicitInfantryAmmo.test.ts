@@ -15,7 +15,6 @@ import { toVehicleBVInputFromUnit } from '../vehicleBVAdapter';
 import { calculateVehicleBV } from '../vehicleBVCalculator';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('implicit infantry ammunition on vehicles (MegaMek 48fcb2f64)', () => {
   it.each([boreas, prime, monocycle, limpet, rover])(
     '$id has one zero-valued availability group without a launcher cap',

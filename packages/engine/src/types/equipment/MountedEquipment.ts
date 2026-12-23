@@ -3,8 +3,6 @@
  *
  * Defines equipment instances mounted on a unit.
  * Each instance represents a single piece of equipment added to the unit.
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -73,8 +71,6 @@ export interface IMountedEquipmentInstance {
    * Actual crit entries consumed on a superheavy mech.
    * Equal to criticalSlots for standard mechs, ceil(criticalSlots / 2) for superheavy.
    * Only set when the unit is a superheavy mech.
-   *
-   * @spec openspec/specs/superheavy-mech-system/spec.md
    */
   readonly critEntries?: number;
 }
@@ -113,15 +109,6 @@ export function createMountedEquipment(
     isRemovable,
     isOmniPodMounted,
   };
-}
-
-/**
- * Calculate total equipment weight
- */
-export function getTotalEquipmentWeight(
-  equipment: readonly IMountedEquipmentInstance[],
-): number {
-  return equipment.reduce((total, item) => total + item.weight, 0);
 }
 
 /**

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 
 import { getCatalogHeatNeutralWeaponHeat } from '../../vehicle/supportPayload';

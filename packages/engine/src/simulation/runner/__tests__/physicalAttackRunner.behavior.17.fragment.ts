@@ -3,83 +3,26 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
   IGameEvent,
-  IGameState,
-  IHex,
-  IHexGrid,
-  IDamageAppliedPayload,
-  ICriticalHitResolvedPayload,
-  IMinefieldChangedPayload,
-  IRepresentedMinefieldState,
-  IPhysicalAttackDeclaredPayload,
-  IMovementCapability,
-  IPilotHitPayload,
   IPhysicalAttackResolvedPayload,
-  IUnitDestroyedPayload,
-  IUnitFellPayload,
-  IUnitGameState,
-  LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  buildCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import {
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackINarcPodSelection,
-  type PhysicalAttackLimb,
-  type PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import type {
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '../../ai/IAIPlayer';
 import type { IViolation } from '../../invariants/types';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import {
-  DISPLACEMENT_DOMINO_SECONDARY_FALLOUT_UNSUPPORTED_IDS,
-  PHYSICAL_LEGALITY_GATE_SUPPORT,
-} from '../CombatPhysicalLegalityGateSupport';
 import { runPhysicalAttackPhase } from '../phases/physicalAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
-  EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES,
   DeclaresMappedPhysicalAttackAI,
-  createUnit,
-  createState,
-  scriptedD6Random,
   createPhysicalGrid,
-  createSameHexPhysicalGrid,
-  createBreakGrapplePhysicalGrid,
-  createGroundedDropShipDfaGrid,
   createSamePhaseDisplacementState,
   createSamePhaseDisplacementGrid,
-  createDominoChargeGrid,
-  createBlockedDominoChargeGrid,
-  createFriendlyDfaMissGrid,
   runPhase,
-  runPhaseWithState,
-  runAutomaticPhase,
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
@@ -159,7 +102,8 @@ it('moves a missed charge attacker without queuing a normal charge-miss PSR', ()
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'charge',
     roll: 8,
-    toHitNumber: 14,
+    // Piloting 12 against 5 adds 7 (ChargeAttackAction.java:305).
+    toHitNumber: 21,
     hit: false,
   });
   expect(resolvedPayload(events).displacements).toEqual([
@@ -239,7 +183,7 @@ it('applies source-backed DFA Battle Armor target-class to-hit modifier', () => 
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 9,
+    toHitNumber: 12,
     hit: false,
   });
 });

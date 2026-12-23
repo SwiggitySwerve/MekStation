@@ -3,8 +3,6 @@
  *
  * Derives default compositions, movement points, and effective trooper
  * counts from motive type per TechManual tables.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
@@ -17,7 +15,6 @@ import {
   IInfantryMP,
   IInfantryMotiveProfile,
   INFANTRY_MOTIVE_PROFILES,
-  PLATOON_DEFAULTS,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -34,16 +31,6 @@ import { getInfantryBVWeapon } from './infantryWeaponResolver';
 // ============================================================================
 
 /**
- * Return the TechManual default composition for a given motive type.
- * Callers may override individual fields after calling this.
- */
-export function getDefaultComposition(
-  motive: InfantryMotive,
-): IPlatoonComposition {
-  return PLATOON_DEFAULTS[motive];
-}
-
-/**
  * Calculate total trooper count from a composition.
  */
 export function totalTroopers(composition: IPlatoonComposition): number {
@@ -55,7 +42,7 @@ export function totalTroopers(composition: IPlatoonComposition): number {
  * The store may store these as editable overrides; this is the canonical
  * source of truth before any override.
  */
-export function getMotiveMP(motive: InfantryMotive): IInfantryMP {
+function getMotiveMP(motive: InfantryMotive): IInfantryMP {
   return MOTIVE_MP[motive];
 }
 

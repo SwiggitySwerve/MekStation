@@ -1,6 +1,5 @@
 import type { IToHitModifierDetail } from '@/types/gameplay';
 
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   DEFAULT_HOUSE_RULES,
   HISTORICAL_RANGED_RULES,
@@ -49,8 +48,7 @@ export interface ITargetCoverDefenseModifiers {
  *   `los.getTargetCover() > COVER_NONE` (stacking to +3).
  *
  * Deliberate MekStation v1 default (pending published rulebook verification;
- * see `docs/CAMPAIGN-HOUSE-RULES.md:22,26`, and
- * `openspec/specs/hull-down-position/spec.md:32-48`):
+ * see `docs/CAMPAIGN-HOUSE-RULES.md:22,26`):
  * - Real LOS/terrain partial cover is required for hull-down to apply
  *   (`hullDown && !partialCover` yields no modifier).
  * - When `hullDown && partialCover`, hull-down `+2` replaces ordinary

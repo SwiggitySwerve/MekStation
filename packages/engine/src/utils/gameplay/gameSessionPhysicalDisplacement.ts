@@ -35,8 +35,6 @@ interface IResolvedPhysicalDisplacementOutcome {
  * (Compute.java:638 at 48fcb2f64). No displacement then ends with two
  * independent ground units in one hex. Without `liveUnits`, legacy and
  * simulation callers keep the supplied grid and their exact outcomes.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 export function computeResolvedPhysicalDisplacementOutcome(options: {
   readonly grid?: IHexGrid;

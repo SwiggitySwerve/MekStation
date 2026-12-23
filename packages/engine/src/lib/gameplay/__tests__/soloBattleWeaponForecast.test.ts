@@ -2,7 +2,6 @@
  * The solo battle board's weapon forecast previews the committed attack
  * projection the engine stamps on the declaration it records, and names why
  * a weapon cannot fire.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type { IGameSession, IHexGrid, IUnitGameState } from '@/types/gameplay';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
@@ -178,6 +177,7 @@ describe('weaponOptions', () => {
     const adjacent = withUnit(battle.session, playerId, {
       position: { q: enemy.q, r: enemy.r - 1 },
       facing: Facing.South,
+      secondaryFacing: Facing.South,
     });
     const options = forecast(adjacent);
     expect(notes(options)).toEqual({

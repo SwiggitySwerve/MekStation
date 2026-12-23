@@ -2,8 +2,6 @@
  * Compact unit grid in the battle header: one short unique name per cell,
  * fill shows availability, a checked square marks a finished activation and
  * status words stay out of sight (but in the accessible name).
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -94,7 +92,6 @@ describe('shortUnitLabels', () => {
       ]);
     }
   });
-  // @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md
   it('keeps the chassis in the wider unit pill and the compact code on the rail', () => {
     const units = [
       { id: 't', name: 'Thunderbolt TDR-5S' },

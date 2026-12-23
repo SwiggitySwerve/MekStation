@@ -16,8 +16,6 @@
  * This isn't a general event bus — it carries one event type. If we
  * grow more session-scoped events we'll generalize, but for the Phase 3
  * round-trip a single channel is the right surface area.
- *
- * @spec openspec/changes/wire-encounter-to-campaign-round-trip/specs/game-session-management/spec.md
  */
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';

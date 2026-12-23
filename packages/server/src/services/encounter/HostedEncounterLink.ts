@@ -5,9 +5,6 @@
  * never updated or deleted, so a match id can never be linked twice.
  * Completion lives in `hostedEncounterCompletion.ts`, which the match host
  * graph imports; keep this module's solo-battle imports out of that graph.
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md (section 4)
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 
@@ -31,7 +28,6 @@ import {
 export {
   completeHostedEncounter,
   HOSTED_ENCOUNTER_LINKS_TABLE,
-  type HostedEncounterCompletion,
 } from './hostedEncounterCompletion';
 
 /** Everything the link binds. Values come from the verified durable match. */
@@ -112,7 +108,7 @@ export function hostedEncounterLinkDigest(
 }
 
 /** The stored match must have been created from this encounter's settings. */
-export function hostedEncounterConfigError(
+function hostedEncounterConfigError(
   encounter: IEncounter,
   match: Pick<
     IMatchConfig,

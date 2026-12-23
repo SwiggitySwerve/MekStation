@@ -3,8 +3,6 @@
  *
  * Covers: a player can pick deploy or command-hq; the picker surfaces
  * the launch-blocking warning when both players are in command-hq.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

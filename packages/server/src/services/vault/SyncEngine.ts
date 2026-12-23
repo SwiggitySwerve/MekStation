@@ -3,8 +3,6 @@
  *
  * Manages synchronization of vault content between peers.
  * Handles change tracking, reconciliation, and conflict detection.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {
@@ -48,18 +46,6 @@ import {
 // =============================================================================
 
 /**
- * Sync result for a single peer
- */
-export interface ISyncResult {
-  success: boolean;
-  peerId: string;
-  changesSent: number;
-  changesReceived: number;
-  conflictsDetected: number;
-  errors: string[];
-}
-
-/**
  * Reconciliation result
  */
 export interface IReconciliationResult {
@@ -71,7 +57,7 @@ export interface IReconciliationResult {
 // Re-exported from SyncEngine.types so existing consumers that import these
 // callback types from `@/services/vault/SyncEngine` (or via the vault barrel
 // index) keep working unchanged.
-export type { ContentHashFn, ContentDataFn, ItemNameFn, ContentApplyFn };
+export type { ContentHashFn, ContentDataFn };
 
 // =============================================================================
 // Service

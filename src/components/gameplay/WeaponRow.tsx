@@ -240,5 +240,3 @@ export function WeaponRow({
     </div>
   );
 }
-
-export default WeaponRow;

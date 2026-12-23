@@ -5,9 +5,6 @@
  * `templateKey`, mirroring MegaMekLab `PrintProtoMek.getSVGFileName()`:
  * a quad selects `protomek_quad`, a glider selects `protomek_glider`,
  * everything else selects `protomek_biped`.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters — protomech keys)
  */
 
 import type { IProtoMechRecordSheetData } from '@/types/printing';

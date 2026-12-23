@@ -1,7 +1,5 @@
 /**
  * Remembered equipment lookups must follow every catalog and alias change.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { EquipmentCatalogEntry } from '../types';

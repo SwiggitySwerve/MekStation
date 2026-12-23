@@ -9,8 +9,6 @@
  *   - WeaponAttack-phase context surfaces weapon + utility + torso-twist
  *     + end-phase; movement / facing-rotate / physical absent.
  *   - GM family is filtered out unless shellMode === 'gm'.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { GM_TACTICAL_COMMAND_IDS } from '@/lib/interventions';
@@ -114,7 +112,6 @@ describe('buildCommandRegistry', () => {
     }
   });
 
-  // @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md - Interim correction availability
   it.each([
     'gm.set-position-facing',
     'gm.set-damage',

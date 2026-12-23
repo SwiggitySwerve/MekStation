@@ -1,8 +1,6 @@
 /**
  * Audit Replay Components
  * Components for replaying game events with VCR-style controls.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 // Playback controls (VCR-style buttons)

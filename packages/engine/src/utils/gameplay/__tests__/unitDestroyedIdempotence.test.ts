@@ -3,8 +3,6 @@
  * UnitDestroyed events (seq 270/274/281) and the report showed "Kills 3".
  * Emission is now idempotent per unit, and the report credits each destroyed
  * unit once so stored logs with duplicates replay to kills: 1.
- *
- * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
 
 import {

@@ -1,5 +1,4 @@
 import { createDefaultVehicleState } from '@/stores/vehicleState';
-/** @spec openspec/changes/preserve-combat-vehicle-turret-source-facts/specs/vehicle-unit-system/spec.md */
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { TurretType } from '@/types/unit/VehicleInterfaces';

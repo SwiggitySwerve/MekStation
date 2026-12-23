@@ -13,8 +13,6 @@
  *   - `base=custom:<savedId>[&baseVersion=<n>]`: another saved design.
  *
  * Browser-safe and pure.
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import {
   isSavedDesignVersion,
@@ -24,7 +22,7 @@ import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
 
 import { readRecordFamily } from './recordFamily';
 
-export const DESIGN_COMPARE_PATH = '/compare';
+const DESIGN_COMPARE_PATH = '/compare';
 
 export interface ISavedDesignRef {
   readonly id: string;

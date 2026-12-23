@@ -11,8 +11,6 @@
  * (an invariant proof, never a golden trace).
  *
  * @tags @game @determinism @smoke
- * @spec openspec/specs/game-engine-orchestration/spec.md#requirement-single-player-launch-seed-threading
- * @spec openspec/specs/encounter-system/spec.md#requirement-explicit-restart-and-visible-launch-refusal
  */
 
 import { expect, test, type Page } from '@playwright/test';

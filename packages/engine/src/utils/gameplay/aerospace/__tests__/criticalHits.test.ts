@@ -1,7 +1,5 @@
 /**
  * Aerospace critical-hit tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 5)
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

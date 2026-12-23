@@ -8,8 +8,6 @@
  * it. A row that only asserted "approve sends the reason" would pass with
  * the same string also sitting in the preview request, in a store, or in
  * a rendered line - which is the failure this unit exists to prevent.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import '@testing-library/jest-dom';

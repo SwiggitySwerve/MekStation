@@ -1,59 +1,17 @@
 import {
-  ActuatorType,
-  Facing,
-  GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  TerrainType,
-  UnitType,
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-  createEnvironmentalConditions,
-  calculateLOS,
-  getTerrainToHitModifier,
   SeededRandom,
   InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
   runAttackPhase,
-  DEFAULT_COMPONENT_DAMAGE,
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
   IGameEvent,
   IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
   IViolation,
   MEDIUM_LASER_ID,
-  LRM_ID,
-  BASE_ARMOR,
-  BASE_STRUCTURE,
   DeclaresWeaponAttackAI,
-  createLrm,
   createMediumLaser,
   createUnit,
-  createHex,
   createGrid,
   createWeaponAttackState,
-  runModifierScenario,
-  attackDeclaredPayload,
   attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
@@ -140,14 +98,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: -1,
       source: 'spa',
     });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['secondary-target'],
-    ).toMatchObject({
-      level: 'integrated',
-    });
-    expect(SPA_COMBAT_SUPPORT['multi-tasker']).toMatchObject({
-      level: 'integrated',
-    });
   });
 
   it('does not consume local Multi-Target as source-backed Multi-Tasker relief', () => {
@@ -224,15 +174,5 @@ describe('runAttackPhase to-hit modifier integration', () => {
         (modifier) => modifier.name === 'Multi-Tasker',
       ),
     ).toBe(false);
-    expect(SPA_COMBAT_SUPPORT['multi-target']).toMatchObject({
-      level: 'out-of-scope',
-    });
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-        'multi-target-penalty-application'
-      ],
-    ).toMatchObject({
-      level: 'integrated',
-    });
   });
 });

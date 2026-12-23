@@ -4,10 +4,6 @@
  *
  * Covers `add-ai-resource-planning` Requirements "Crit-Seeking Target
  * Weighting" and "Ammo-Runway Projection" (the selection-priority half).
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Crit-Seeking Target Weighting
- *   Requirement: Ammo-Runway Projection
  */
 
 import { Facing, MovementType } from '@/types/gameplay';

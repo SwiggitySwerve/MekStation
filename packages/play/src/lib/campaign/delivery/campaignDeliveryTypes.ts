@@ -7,8 +7,6 @@
  * the projected campaign event; journal positions, global revision,
  * commitPosition, and eventDigest stay off this surface so withheld
  * activity cannot be counted or timed.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {
@@ -134,5 +132,5 @@ export type CampaignGrantNullCursorBackfill =
   | 'full-stream'
   | 'snapshot-plus-tail';
 
-export type { IDeliveryCursor, IDeliveryEpochBaseline };
+export type { IDeliveryCursor };
 export { DELIVERY_EPOCH_STALE_MESSAGE };

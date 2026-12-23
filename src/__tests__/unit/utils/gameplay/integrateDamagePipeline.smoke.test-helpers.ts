@@ -7,8 +7,6 @@
  * spill-over hits a transfer target) → `CriticalHit`/`CriticalHitResolved`
  * → `ComponentDestroyed` (on component destruction), driven through
  * `resolveDamagePipeline` — not the old `applySimpleDamage` shortcut.
- *
- * @spec openspec/changes/integrate-damage-pipeline/tasks.md § 14
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -3,8 +3,6 @@
  * (wire-interactive-terrain-psrs PR5). Before this, runToCompletion queued
  * PSRs (kicks, critical hits, terrain) and the next turn boundary dropped
  * them unresolved.
- *
- * @spec openspec/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -122,7 +120,6 @@ const raisedByEngineHit = (event: IGameEvent): boolean =>
     PSRTrigger.EngineHit;
 
 describe('GameEngine.runToCompletion End-phase PSR drain', () => {
-  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it('resolves queued checks before the last alternating round ends', () => {
     const opponent = adapted('opponent', GameSide.Opponent);
     const player = adapted('player', GameSide.Player);

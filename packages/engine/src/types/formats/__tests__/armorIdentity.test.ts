@@ -1,5 +1,4 @@
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
-import { ARMOR_EXPORT_FAMILIES } from '@/services/conversion/MTFArmorClassification';
 import { getMTFArmorIdentities } from '@/services/conversion/MTFVocabulary';
 import { parseArmorType as registryParse } from '@/services/units/EnumParserRegistry';
 import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipView';
@@ -26,8 +25,6 @@ import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
  * a change to one without the other fails here. The names that the
  * catalog converter accepts are checked in
  * scripts/unit-conversion/__tests__/battlemech-names.test.ts.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
 import { mapArmorType as bvArmorKey } from '@/utils/construction/validate-bv-unit-derived';
@@ -90,10 +87,7 @@ describe('owner rows against the MTF names', () => {
     expect(new Set(spellings).size).toBe(spellings.length);
   });
 
-  it('exposes the same families and MTF identities through the derived modules', () => {
-    expect(
-      Object.fromEntries(rows.map((row) => [row.tag, row.family])),
-    ).toEqual(ARMOR_EXPORT_FAMILIES);
+  it('exposes the same MTF identities through the derived module', () => {
     expect([...getMTFArmorIdentities()]).toEqual(
       mechRows.map((row) => row.tag),
     );

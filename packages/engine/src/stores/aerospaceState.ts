@@ -7,9 +7,6 @@ import type { StoreEquipmentCollectionActions } from '@/stores/equipmentStoreAct
  * Parallels VehicleState but with aerospace-specific properties.
  * Extended by add-aerospace-construction with fuel tonnage, fuel points,
  * heat sink pool, sub-type discriminant, and crew fields.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.1
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';

@@ -9,9 +9,8 @@
  * runs against it (D3). This module is the small set of pure helpers
  * the React layer uses to build and advance that mirror.
  *
- * Why this exists alongside `src/lib/p2p/mirrorSession.ts`: the P2P
- * mirror is fed by y-webrtc and constructs the session from a config
- * snapshot the host ships separately. The *networked-server* mirror is
+ * Unlike a P2P guest, which is fed by y-webrtc and builds its session
+ * from a config snapshot the host ships separately, this mirror is
  * fed by the WebSocket `Event` stream where the very first event
  * (`GameCreated`) already carries the `IGameConfig` + `IGameUnit[]`
  * snapshot — so the mirror is rebuilt directly from the event log via
@@ -24,8 +23,6 @@
  * contiguous range, so an omitted event simply leaves the affected unit
  * at its last-known state — exactly the "last seen" contract. Redacted
  * payloads (`{ unitId }` stubs) pass through `deriveState` untouched.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {

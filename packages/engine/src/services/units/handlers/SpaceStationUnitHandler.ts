@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing Space Station units.
  * Space stations are large orbital or deep-space installations, typically immobile.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
@@ -51,7 +49,6 @@ import {
 // `./SpaceStationUnitHandler.types` to break the orchestrator <->
 // leaf circular import.
 export { SpaceStationType };
-export type { ISpaceStation };
 
 // ============================================================================
 // Space Station Unit Handler

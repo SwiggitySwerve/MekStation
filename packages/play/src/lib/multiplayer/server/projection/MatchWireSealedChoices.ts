@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- */
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import {
@@ -12,7 +8,6 @@ import {
 import { type IGameEvent, type IGameState } from '@/types/gameplay';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 export {
-  MATCH_WIRE_SEALED_DECLARATION_TYPES,
   isMatchWireSealedDeclaration,
   sealedDeclarationsRevealedBy,
 } from '@/lib/gameplay/sealedChoices';

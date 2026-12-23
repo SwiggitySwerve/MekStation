@@ -4,7 +4,6 @@
  * Aggregates all per-trooper mass contributions (armor, manipulators,
  * weapons, equipment) and validates the total against the weight class range.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Trooper Mass Validation
  */
 
@@ -45,8 +44,6 @@ export interface TrooperMassBreakdown {
   /**
    * Mass consumed by extra movement points beyond the free base 1 MP
    * (groundMP/jumpMP/umuMP — highest track billed, see `extraMPMassKg`).
-   *
-   * @spec openspec/changes/add-battlearmor-construction/tasks.md §4.5
    */
   readonly movementMass: number;
   /** Total trooper mass (kg) */
@@ -89,7 +86,6 @@ export interface MassValidationResult {
  * keeps the legacy 5-field behaviour (movementMass = 0) for callers that
  * have not been migrated yet.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Trooper Mass Validation (and tasks §4.5 — extra MP mass cost)
  */
 export function computeTrooperMass(

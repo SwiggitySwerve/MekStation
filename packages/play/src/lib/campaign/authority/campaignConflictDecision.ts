@@ -28,8 +28,6 @@
  * not in conflict but its DERIVATION is out of step - re-deriving
  * against the active head is the fix, and telling such a client to
  * resync would throw away a command that was never in conflict.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/coop-campaign-sync/spec.md
  */
 
 import {

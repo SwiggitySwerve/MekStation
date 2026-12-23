@@ -24,9 +24,6 @@
  *
  * Every shape is JSON-safe so a proposal / decision survives the
  * WebSocket transport and the persisted log round-trip.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D2, D4, D5, D6, D9)
  */
 
 import type { ICampaignIntent } from './CampaignSync';

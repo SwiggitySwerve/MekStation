@@ -1,8 +1,6 @@
 /**
  * Keep the five personnel statistics together. The checks button shares the
  * section row, including when the phone picker replaces the full tab list.
- * @spec openspec/specs/customizer-responsive-layout/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 import React from 'react';
 

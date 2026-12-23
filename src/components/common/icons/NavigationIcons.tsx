@@ -15,7 +15,6 @@ import { SvgIcon, type IconSize } from '@/components/ui/SvgIcon';
 // Brand Icons
 // =============================================================================
 
-/** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
 export function MekStationIcon({
   className = '',
   size = 20,
@@ -113,14 +112,6 @@ export function CompareIcon(): React.ReactElement {
 // =============================================================================
 // UI Control Icons
 // =============================================================================
-
-export function ChevronLeftIcon(): React.ReactElement {
-  return <AppIcon name="chevron-left" />;
-}
-
-export function ChevronRightIcon(): React.ReactElement {
-  return <AppIcon name="chevron-right" />;
-}
 
 export function GithubIcon(): React.ReactElement {
   return (

@@ -1,7 +1,6 @@
 /**
  * Enabled journal authority: a mirror failure after the store commits a
  * command fails closed, and an exact retry heals the journal AND the host.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';

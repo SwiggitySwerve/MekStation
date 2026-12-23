@@ -6,8 +6,7 @@
  * missing, conflicting, unsupported or ambiguous piece of evidence is a
  * blocker; the report is clean only when there are none.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import {
   BrowserInventoryKind as Kind,
@@ -46,15 +45,14 @@ import {
   ReconcileBlockerCode,
 } from './reconcileTypes';
 
-export const BROWSER_LINK_RECONCILIATION_LIMITS: readonly string[] =
-  Object.freeze([
-    'Canonical catalog designs are outside every joined store and are reported as catalog-not-checked.',
-    'Campaign bodies are compared by hashState of the parsed body; any representation difference between the browser and SQLite envelopes blocks as divergent.',
-    'SQLite match logs, hosted matches and solo saves carry no replay surface digest in the link inventory, so a browser log sharing their id blocks as not comparable.',
-    'Browser match logs are checked review-exact through the gated history reader; no session is hydrated and no seeded continuation is proven.',
-    'Vault pilots held by both stores block: no shared content hash exists for them.',
-    'Only the campaign handle is read; match-store rows are taken from the link inventory as given.',
-  ]);
+const BROWSER_LINK_RECONCILIATION_LIMITS: readonly string[] = Object.freeze([
+  'Canonical catalog designs are outside every joined store and are reported as catalog-not-checked.',
+  'Campaign bodies are compared by hashState of the parsed body; any representation difference between the browser and SQLite envelopes blocks as divergent.',
+  'SQLite match logs, hosted matches and solo saves carry no replay surface digest in the link inventory, so a browser log sharing their id blocks as not comparable.',
+  'Browser match logs are checked review-exact through the gated history reader; no session is hydrated and no seeded continuation is proven.',
+  'Vault pilots held by both stores block: no shared content hash exists for them.',
+  'Only the campaign handle is read; match-store rows are taken from the link inventory as given.',
+]);
 
 function tally<K extends string>(
   keys: readonly K[],

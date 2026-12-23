@@ -2,9 +2,6 @@
  * Build Status trigger and panel for the aerospace, Battle Armor, infantry and
  * ProtoMech editors. It lists the family's rule results and offers each
  * correction as a button that opens the tab and focuses the control.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import React, { useMemo } from 'react';

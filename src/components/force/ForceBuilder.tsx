@@ -4,8 +4,6 @@
  * Main component for building and managing a force.
  * Displays all assignment slots with pilot/unit selection,
  * force statistics, and validation warnings.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import React, { useState, useCallback, useMemo } from 'react';

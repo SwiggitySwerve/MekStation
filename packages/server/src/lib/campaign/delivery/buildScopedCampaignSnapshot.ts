@@ -27,8 +27,6 @@
  * withheld the snapshot that committed them (`campaignGrantPageView`). A
  * cut below the head never carries a commit made after the grant's next
  * delivered item; the tail's reader applies the page's rules after it.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {
@@ -63,15 +61,7 @@ import {
   projectCampaignStreamForGrant,
 } from './projectCampaignStreamForGrant';
 
-export type {
-  IScopedCampaignSnapshot,
-  IServedScopedCampaignSnapshot,
-  ISnapshotCutRejected,
-  ISnapshotGrantMismatch,
-} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 export {
-  CAMPAIGN_GRANT_SNAPSHOT_AUTHOR,
-  SNAPSHOT_CUT_INVALID_REASON,
   SNAPSHOT_CUT_PAST_HEAD_REASON,
   SNAPSHOT_GRANT_MISMATCH_REASON,
 } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
@@ -115,7 +105,7 @@ export function projectedHeadDeliverySequence(
  * Splits a projected page into the prefix encoded by the snapshot and
  * the tail the replica must still apply. asOf 0 yields an empty prefix.
  */
-export function sliceProjectedPageAtSequence(
+function sliceProjectedPageAtSequence(
   items: readonly ICampaignGrantDeliveryItem[],
   asOfDeliverySequence: number,
 ): {
@@ -151,7 +141,7 @@ function snapshotScopeFromGrant(grant: ICampaignGrant): CampaignEventScope {
  * that already have a page (the channel join) must use this rather than
  * projecting a second time over a moving journal.
  */
-export function scopedSnapshotFromProjectedPage(args: {
+function scopedSnapshotFromProjectedPage(args: {
   readonly grant: ICampaignGrant;
   readonly page: IProjectCampaignStreamPage;
   readonly asOfDeliverySequence: number;

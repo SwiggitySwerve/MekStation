@@ -181,7 +181,6 @@ describe('BattleArmor mounted-on-mech badge', () => {
     },
   );
 
-  // @spec openspec/specs/tactical-map-interface/spec.md
   it('keeps only a neutral mark at the recorded hex when the passenger has left sight', () => {
     const host = makeToken({
       unitId: 'mech-host',

@@ -1,8 +1,6 @@
 /**
  * Award System Interfaces
  * Type definitions for the pilot awards and achievements system.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import type { IAutoGrantCriteria } from '../campaign/awards/autoAwardTypes';
@@ -220,24 +218,6 @@ export interface IPilotStats {
 // =============================================================================
 // Store Interfaces
 // =============================================================================
-
-/**
- * Award notification for UI display.
- */
-export interface IAwardNotification {
-  /** Unique notification ID */
-  readonly id: string;
-  /** The award that was earned */
-  readonly award: IAward;
-  /** Pilot who earned it */
-  readonly pilotId: string;
-  /** Pilot name for display */
-  readonly pilotName: string;
-  /** When notification was created */
-  readonly createdAt: string;
-  /** Whether notification has been dismissed */
-  dismissed: boolean;
-}
 
 /**
  * Result of checking award criteria.

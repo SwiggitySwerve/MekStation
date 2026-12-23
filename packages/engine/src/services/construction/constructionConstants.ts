@@ -1,6 +1,5 @@
 /**
  * Construction constants from TechManual
- * @spec openspec/specs/phase-2-construction/
  */
 
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
@@ -9,34 +8,14 @@ import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 export const HEAT_SINK_CAPACITY_SINGLE = 1;
 export const HEAT_SINK_CAPACITY_DOUBLE = 2;
 
-// Engine heat sink integration
-export const ENGINE_INTEGRAL_HEAT_SINK_DIVISOR = 25;
-
 // Validation limits
 export const ENGINE_RATING_MIN = 10;
-export const ENGINE_RATING_MAX = 400;
+
 export const ENGINE_RATING_INCREMENT = 5;
 
 // Weight calculation
 export const STRUCTURE_WEIGHT_PERCENT = 0.1;
 export const COCKPIT_WEIGHT_STANDARD = 3;
-
-// Armor limits
-export const HEAD_ARMOR_MAX = 9;
-export const ARMOR_TO_STRUCTURE_RATIO = 2;
-
-// Critical slot limits per location
-export const CRITICAL_SLOTS = {
-  head: 6,
-  centerTorso: 12,
-  leftTorso: 12,
-  rightTorso: 12,
-  leftArm: 12,
-  rightArm: 12,
-  leftLeg: 6,
-  rightLeg: 6,
-} as const;
-export const CRITICAL_SLOTS_DEFAULT = 12;
 
 // =====================================================
 // UNIT TONNAGE RANGES - Canonical per-unit-type limits
@@ -47,18 +26,8 @@ export const CRITICAL_SLOTS_DEFAULT = 12;
  * BattleMech tonnage range (10-200, step 5).
  * Ultralight: 10-15, Standard: 20-100, Superheavy: 105-200.
  * MegaMek 48fcb2f64: TestMek.java:1814-1820; Mek.java:1068-1069.
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export const BATTLEMECH_TONNAGE = { min: 10, max: 200, step: 5 } as const;
-
-/** OmniMech tonnage range (same as BattleMech) */
-export const OMNIMECH_TONNAGE = BATTLEMECH_TONNAGE;
-
-/** IndustrialMech tonnage range (10-100, step 5) */
-export const INDUSTRIALMECH_TONNAGE = { min: 10, max: 100, step: 5 } as const;
-
-/** ProtoMech tonnage range (2-15) */
-export const PROTOMECH_TONNAGE = { min: 2, max: 15, step: 1 } as const;
 
 /**
  * Heaviest combat vehicle MegaMek accepts for a motion type, ordinary or
@@ -170,33 +139,3 @@ export const CONVENTIONAL_FIGHTER_TONNAGE = {
 
 /** Small Craft tonnage range (100-200) */
 export const SMALL_CRAFT_TONNAGE = { min: 100, max: 200, step: 100 } as const;
-
-/** DropShip tonnage range (200-100,000) */
-export const DROPSHIP_TONNAGE = { min: 200, max: 100000, step: 100 } as const;
-
-/** JumpShip tonnage range (50,000-500,000) */
-export const JUMPSHIP_TONNAGE = {
-  min: 50000,
-  max: 500000,
-  step: 1000,
-} as const;
-
-/** WarShip tonnage range (100,000-2,500,000) */
-export const WARSHIP_TONNAGE = {
-  min: 100000,
-  max: 2500000,
-  step: 1000,
-} as const;
-
-/** Space Station tonnage range (5,000-2,500,000) */
-export const SPACE_STATION_TONNAGE = {
-  min: 5000,
-  max: 2500000,
-  step: 1000,
-} as const;
-
-/** Infantry tonnage range (0-10) */
-export const INFANTRY_TONNAGE = { min: 0, max: 10, step: 0.5 } as const;
-
-/** Battle Armor tonnage range (0.4-2) */
-export const BATTLE_ARMOR_TONNAGE = { min: 0.4, max: 2, step: 0.1 } as const;

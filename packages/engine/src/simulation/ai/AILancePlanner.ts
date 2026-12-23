@@ -11,9 +11,6 @@
  * plan is a pure deterministic function of the unit set and consumes no
  * `SeededRandom` (design D6), so a `SimulationRunner` seed sequence is
  * unaffected by whether the planner ran.
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Per-Lance Turn Plan
  */
 
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';

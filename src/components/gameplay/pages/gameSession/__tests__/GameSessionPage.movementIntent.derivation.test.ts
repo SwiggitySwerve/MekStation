@@ -12,8 +12,6 @@
  *    the composed ledger.
  *  - 3.3 Click appends a waypoint; clicking the last waypoint pops; an
  *    unreachable click is ignored (blocked at the source).
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

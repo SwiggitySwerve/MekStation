@@ -1,5 +1,4 @@
 /** Fresh squad actions and capabilities from installed Battle Armor equipment.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
@@ -50,7 +49,6 @@ export function isBAPersonnelMountItem(equipName: string): boolean {
 /**
  * Fresh squad capabilities, before temporary combat effects. The loader
  * adds attack actions independently of the BV calculation's burden check.
- * @spec openspec/specs/record-sheet-export/spec.md
  * MegaMek 48fcb2f64, BattleArmor.java:1360-1387, MekFileParser.java:710-807,
  * MiscType.java:11935-11946. MegaMekLab 62bf1936, BattleArmorUtil.java:127-144,
  * PrintBattleArmor.java:112-115.

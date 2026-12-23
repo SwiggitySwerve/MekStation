@@ -3,8 +3,6 @@
  *
  * Generic formula evaluation engine for variable equipment calculations.
  * Supports arithmetic operations and MIN/MAX combinators.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import {

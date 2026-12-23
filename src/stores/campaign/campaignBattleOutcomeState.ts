@@ -3,7 +3,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import type { CampaignStore } from './useCampaignStore.types';
 
-/** Battle-ledger rules: openspec/changes/fix-campaign-outcome-ledgers. */
+/** The campaign's record of battle results, waiting and applied. */
 interface IBattleOutcomeLedgers {
   readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
   readonly processedBattleIds?: readonly string[];

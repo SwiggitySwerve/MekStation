@@ -12,8 +12,6 @@
  * indirect-fire decisions survive validation byte-for-byte (task 6.3);
  * unknown discriminants fail closed; the pack's runtime module graph
  * imports no catalog, clock, or RNG surface.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import * as fs from 'node:fs';

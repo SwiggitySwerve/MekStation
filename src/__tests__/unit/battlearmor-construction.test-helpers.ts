@@ -3,8 +3,6 @@
  *
  * Covers all VAL-BA-* rule IDs from the construction pipeline.
  * Each describe block maps to one area of the spec delta.
- *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';
@@ -545,7 +543,6 @@ describe('End-to-end: valid unit passes all construction rules', () => {
 
 // ---------------------------------------------------------------------------
 // 10. Stealth armor camo body slot reservation
-//     (Requirement 2 "Armor Points per Trooper" / tasks.md §5.3)
 // ---------------------------------------------------------------------------
 
 describe('Stealth armor camo body slot (VAL-BA-CLASS)', () => {
@@ -666,7 +663,7 @@ describe('Stealth armor camo body slot (VAL-BA-CLASS)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. Heavy-weapon weight-class gate (tasks.md §7.1)
+// 11. Heavy-weapon weight-class gate
 //     Direct tests for validateHeavyWeaponClass and the integrated pipeline.
 // ---------------------------------------------------------------------------
 
@@ -811,7 +808,7 @@ describe('Heavy weapon weight-class gate (VAL-BA-CLASS / §7.1)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 12. Squad loadout homogeneity (tasks.md §3.4)
+// 12. Squad loadout homogeneity
 // ---------------------------------------------------------------------------
 
 describe('Squad loadout homogeneity (VAL-BA-SQUAD / §3.4)', () => {

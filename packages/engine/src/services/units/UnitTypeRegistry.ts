@@ -3,8 +3,6 @@
  *
  * Central registry for unit type handlers. Provides polymorphic dispatch
  * to the appropriate handler based on unit type.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3
  */
 
 import { logger } from '@/utils/logger';

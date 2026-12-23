@@ -4,8 +4,6 @@
  * On mount, fetches `/api/replay-library` and renders the manifest
  * entries as a card grid. Each row shows shared fields (id, createdAt,
  * turns, winner, bvTotal) plus source-specific metadata.
- *
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import dynamic from 'next/dynamic';
@@ -192,7 +190,7 @@ function useReplayViewer(): ReplayViewerController {
   return { viewer, handleBackToList, handleWatch };
 }
 
-export function ReplayLibraryPage(): React.ReactElement {
+function ReplayLibraryPage(): React.ReactElement {
   const router = useRouter();
   const [filter, setFilter] = useState<SourceFilter>('all');
   const { entries, loading, error } = useReplayManifestEntries();

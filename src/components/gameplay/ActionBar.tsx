@@ -1,9 +1,6 @@
 /**
  * Action Bar Component
  * Phase-specific action buttons for the gameplay view.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import React, { useCallback } from 'react';
@@ -37,8 +34,6 @@ export interface ActionBarProps {
    * Optional content rendered in the top-right of the bar (e.g. the
    * always-visible Concede button). Kept as an opaque slot so the
    * action bar does not need to know about session/router internals.
-   *
-   * @spec openspec/changes/add-victory-and-post-battle-summary
    */
   trailingActions?: React.ReactNode;
   /** Optional className for styling */
@@ -201,5 +196,3 @@ export function ActionBar({
     </div>
   );
 }
-
-export default ActionBar;

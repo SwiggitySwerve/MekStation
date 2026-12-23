@@ -31,8 +31,6 @@
  * The accepted inbox row is never updated (21.3: a correction is a new
  * fact). Do not call appendCampaignCombatOutcomeBatch — it is not
  * branch-aware and would answer outcome-version-conflict.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-combat-loop/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -77,9 +75,7 @@ import {
 export {
   CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE,
   coordinatedCorrectionConsequenceCommandId,
-  migrateCampaignCombatOutcomeReplacement,
   readReplacementReceipt,
-  type ICampaignCombatOutcomeReplacementReceipt,
 } from './CoordinatedOutcomeCorrectionTarget.steps';
 
 export interface ICoordinatedCorrectionTargetStores {

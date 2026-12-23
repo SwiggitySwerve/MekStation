@@ -3,8 +3,6 @@
  *
  * Modal dialog for managing desktop application settings.
  * Organized into tabs: General, Data, Updates, Advanced.
- *
- * @spec openspec/changes/add-desktop-qol-features/specs/desktop-experience/spec.md
  */
 
 import React from 'react';

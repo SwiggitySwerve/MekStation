@@ -8,6 +8,7 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
+import { MAP_COVER_RIM } from '@/constants/mapOverlays';
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
 
 import {
@@ -38,7 +39,6 @@ import {
 } from './renderHelpers';
 
 // Terrain surcharges sit off centre, leaving the route price and facing clear.
-// @spec openspec/specs/tactical-map-interface/spec.md
 const TERRAIN_SLOT_X = 14;
 const TERRAIN_SLOT_Y = 16;
 const INK = '#0a1823';
@@ -88,6 +88,7 @@ export const MovementCostOverlay = React.memo(function MovementCostOverlay({
     <g
       pointerEvents="none"
       data-testid={`movement-cost-overlay-hex-${hex.q}-${hex.r}`}
+      data-map-key={`cost-${costBand}`}
       data-terrain-movement-cost={cost}
       data-terrain-extra-mp={extra}
       data-terrain-features={
@@ -192,6 +193,7 @@ export const CoverOverlay = React.memo(function CoverOverlay({
     <g
       pointerEvents="none"
       data-testid={`cover-overlay-hex-${hex.q}-${hex.r}`}
+      data-map-key={partial ? 'cover-partial' : 'cover-full'}
       data-cover-level={coverLevel}
       data-terrain-cover-level={terrainCoverLevel}
       data-cover-source-terrain={primaryTerrain}
@@ -207,14 +209,14 @@ export const CoverOverlay = React.memo(function CoverOverlay({
         <path
           d={rim}
           fill="none"
-          stroke="var(--color-slate-950)"
+          stroke={MAP_COVER_RIM.under}
           strokeOpacity={0.8}
           strokeWidth={4.5}
         />
         <path
           d={rim}
           fill="none"
-          stroke="var(--color-emerald-50)"
+          stroke={MAP_COVER_RIM.over}
           strokeWidth={2.25}
         />
       </g>

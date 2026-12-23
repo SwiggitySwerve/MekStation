@@ -29,7 +29,6 @@ import {
   assertReplayFidelityRuleRelease,
   isReplayFidelityRuleEnabled,
 } from '@/types/gameplay/ReplayFidelityVersion';
-/** @spec openspec/specs/replay-library/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';

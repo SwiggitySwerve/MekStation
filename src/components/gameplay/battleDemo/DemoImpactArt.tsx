@@ -1,6 +1,5 @@
 /** Seekable contact art. Each spark follows a fixed launch vector, gravity
  * and fade. No timers, animation queues, random seeds or external assets.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useId } from 'react';
 

@@ -7,8 +7,6 @@
  * warm hue into a navy surface cancels it to grey. Every fill keeps primary
  * text at 6:1 or better, and families that share a grid differ by at least
  * 6 OKLab units (ammunition also carries stripes).
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 export const SLOT_FILLS: Readonly<Record<string, string>> = {

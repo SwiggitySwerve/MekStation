@@ -98,7 +98,7 @@ export interface VehicleMountedWeightState
 }
 
 /** One owner for Basic/Advanced Fire Control catalog identities. */
-export function isFireControlMountId(id: string): boolean {
+function isFireControlMountId(id: string): boolean {
   return id === 'basic-fire-control' || id === 'advanced-fire-control';
 }
 
@@ -266,7 +266,6 @@ function isClanCaseMount(
   );
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 export function computeVehicleMountedWeightFigures(
   state: VehicleMountedWeightState,
   resolve: EquipmentResolver,

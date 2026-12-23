@@ -1,4 +1,3 @@
-/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
 
 import type { IFormattedEvent, IGameEvent } from '@/types/gameplay';

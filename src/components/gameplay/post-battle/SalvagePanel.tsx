@@ -8,7 +8,6 @@
  * Pure presentational — caller is responsible for fetching the
  * `ISalvageReport` from the salvage engine before render.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 5 (Salvage Panel)
  * @module components/gameplay/post-battle/SalvagePanel
  */
 
@@ -182,5 +181,3 @@ export function SalvagePanel({
     </Card>
   );
 }
-
-export default SalvagePanel;

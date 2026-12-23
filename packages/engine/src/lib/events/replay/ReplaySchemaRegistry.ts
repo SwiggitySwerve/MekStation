@@ -1,4 +1,3 @@
-/** @spec openspec/specs/event-store/spec.md */
 import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
 import {
   canonicalImage,
@@ -16,7 +15,7 @@ import {
   indexReplayTransitions,
   type IndexedReplayEvent,
 } from './ReplaySchemaRegistryIndex';
-export type { IHistoricalEventVersion } from './ReplayPipelineFingerprint';
+
 export type ReplaySchemaRegistrationErrorCode =
   | 'ambiguous-transition'
   | 'conflicting-schema-registration'

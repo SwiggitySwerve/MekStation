@@ -3,7 +3,6 @@
  * (`rosterUnitId`) to the assignment service only when the request carries
  * one; a request without it calls the service exactly as before (pinned in
  * forces.test-helpers.ts). Same mocking as that suite.
- * @spec openspec/specs/force-management/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

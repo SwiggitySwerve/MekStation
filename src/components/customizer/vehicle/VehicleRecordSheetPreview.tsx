@@ -6,9 +6,6 @@
  * vehicle store (`useVehicleStore`), builds an `IVehicleUnitConfig`-shaped
  * object, and renders it through `RecordSheetService.extractData` →
  * `renderPreview` onto a canvas.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Record Sheet Preview Component Is Unit-Type Aware
  */
 
 import React from 'react';

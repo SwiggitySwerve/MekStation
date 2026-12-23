@@ -12,7 +12,6 @@ import {
   ConnectorPath,
   LayoutResolveOptions,
   MechLayoutConfig,
-  ResolvedAnchor,
   ResolvedLayout,
   ResolvedPosition,
 } from './LayoutTypes';
@@ -60,8 +59,6 @@ function generateConnectors(
 
   return connectors;
 }
-
-export { calculateViewBox } from './LayoutEngine.geometry';
 
 export function resolveLayout(
   config: MechLayoutConfig,
@@ -180,20 +177,4 @@ export function resolveLayout(
     },
     scale,
   };
-}
-
-export function getPosition(
-  layout: ResolvedLayout,
-  location: MechLocation,
-): ResolvedPosition | undefined {
-  return layout.positions[location];
-}
-
-export function getAnchor(
-  layout: ResolvedLayout,
-  location: MechLocation,
-  anchorId: string,
-): ResolvedAnchor | undefined {
-  const position = layout.positions[location];
-  return position?.anchors[anchorId];
 }

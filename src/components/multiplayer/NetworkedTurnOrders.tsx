@@ -1,5 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import React, { useId } from 'react';
 
 import {
@@ -44,6 +42,7 @@ import {
   type IMoveDraftControl,
 } from './NetworkedMoveOrder';
 import { OrderSelect } from './NetworkedOrderSelect';
+import { UnitSystemOrders } from './NetworkedUnitSystemOrders';
 
 export type { IMoveDraftControl } from './NetworkedMoveOrder';
 
@@ -138,6 +137,7 @@ export function NetworkedTurnOrders({
         />
       )}
       {!passReason && earlyMelee}
+      <UnitSystemOrders context={context} id={id} />
       <Button
         type="button"
         size="sm"

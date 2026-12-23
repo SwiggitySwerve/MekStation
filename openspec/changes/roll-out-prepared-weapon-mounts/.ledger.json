@@ -1,6 +1,0 @@
-{
-  "name": "roll-out-prepared-weapon-mounts",
-  "status": "in progress",
-  "reason": "Extend prepared weapon mounts from the nine-model pilot to every biped gallery body, gated on each viewer's disclosed stock roster, and deliver the model files outside git. 42 mounts installed on 19 December 2026.",
-  "lastReviewed": "2026-12-19"
-}

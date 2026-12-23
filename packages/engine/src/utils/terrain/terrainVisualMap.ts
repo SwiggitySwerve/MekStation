@@ -4,9 +4,6 @@
  * Resolves a terrain `(type, level)` pair to a visual key identifying the
  * art asset and to the public URL of the homemade SVG asset.
  *
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-rendering/spec.md
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-system/spec.md
- *
  * Design note (D1): the `TerrainType` enum has single `Building` and
  * `Water` entries with a numeric `level` field; we derive density-based
  * visual keys from (type, level) so we don't have to widen the enum.
@@ -89,9 +86,7 @@ export const TERRAIN_ART_BASE_FILLS: Readonly<
  * performance; this URL exists to satisfy the spec contract and as a
  * fallback loader.
  */
-export const TERRAIN_VISUAL_ASSET_URLS: Readonly<
-  Record<TerrainVisualKey, string>
-> = {
+const TERRAIN_VISUAL_ASSET_URLS: Readonly<Record<TerrainVisualKey, string>> = {
   clear: '/sprites/terrain/clear.svg',
   'light-woods': '/sprites/terrain/light-woods.svg',
   'heavy-woods': '/sprites/terrain/heavy-woods.svg',

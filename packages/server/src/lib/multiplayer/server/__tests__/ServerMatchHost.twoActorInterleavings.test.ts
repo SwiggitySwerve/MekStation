@@ -69,7 +69,6 @@
  * Requirements exercised: Combat Command Retry Is Idempotent, Combat
  * Orders Name the Viewer's Current History, Pause on Pending Human Seat
  * and Private intent refusals.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';

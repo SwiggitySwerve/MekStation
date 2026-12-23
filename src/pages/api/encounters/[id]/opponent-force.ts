@@ -3,8 +3,6 @@
  *
  * PUT /api/encounters/[id]/opponent-force - Set opponent force
  * DELETE /api/encounters/[id]/opponent-force - Clear opponent force
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

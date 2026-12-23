@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { useCallback, useEffect, useState } from 'react';
 
 import type { IResolvedLaunchCampaign } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';

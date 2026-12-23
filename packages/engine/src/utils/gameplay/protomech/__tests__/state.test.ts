@@ -1,8 +1,5 @@
 /**
  * ProtoMech combat state — construction + lookup helpers.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/protomech-unit-system/spec.md
- *   #requirement protomech-combat-state
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

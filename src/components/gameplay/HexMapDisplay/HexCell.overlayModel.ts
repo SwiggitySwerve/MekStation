@@ -4,12 +4,13 @@ import type {
   TacticalMapCombatProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
-import { HEX_COLORS } from '@/constants/hexMap';
-
 import {
-  resolveMovementBandMode,
-  type MovementBandMode,
-} from '../turnSequence/movementBands';
+  MAP_FILL_STRENGTHS,
+  MAP_HEX_PAINT,
+  type MapFillStrengths,
+} from '@/constants/mapOverlays';
+
+import { resolveMovementBandMode } from '../turnSequence/movementBands';
 
 export type HexOverlayKind =
   | 'selected'
@@ -29,11 +30,14 @@ export interface HexOverlayState {
   readonly movementNonColorEncoding?:
     | 'blocked-cross-hatch'
     | 'run-dashed-border';
+  /** Fill opacity; the edge is always drawn at full strength. */
   readonly opacity: number;
+  readonly paint: keyof typeof MAP_HEX_PAINT | null;
 }
 
 interface HexOverlayStateOptions {
   readonly combatInfo?: ICombatRangeHex;
+  readonly strengths?: MapFillStrengths;
   readonly isHovered: boolean;
   readonly isInAttackRange: boolean;
   readonly isInPath: boolean;
@@ -44,16 +48,20 @@ interface HexOverlayStateOptions {
 }
 
 function createOverlayState(
-  options: Omit<HexOverlayState, 'hasOverlay'>,
+  paint: HexOverlayState['paint'],
+  options: Omit<HexOverlayState, 'hasOverlay' | 'paint' | 'fill'>,
 ): HexOverlayState {
   return {
     ...options,
+    paint,
+    fill: paint && MAP_HEX_PAINT[paint].fill,
     hasOverlay: options.kind !== null,
   };
 }
 
 export function deriveHexOverlayState({
   combatInfo,
+  strengths = MAP_FILL_STRENGTHS.standard,
   isHovered,
   isInAttackRange,
   isInPath,
@@ -69,20 +77,18 @@ export function deriveHexOverlayState({
     hasLegacyAttackRangeSource(tacticalProjectionSourceReferences);
 
   if (isSelected) {
-    return createOverlayState({
-      fill: HEX_COLORS.hexSelected,
+    return createOverlayState('selected', {
       isLegacyAttackRangeFallback,
       kind: 'selected',
-      opacity: 0.7,
+      opacity: strengths.selected,
     });
   }
 
   if (isInPath) {
-    return createOverlayState({
-      fill: HEX_COLORS.pathHighlight,
+    return createOverlayState('path', {
       isLegacyAttackRangeFallback,
       kind: 'path',
-      opacity: 0.6,
+      opacity: strengths.path,
     });
   }
 
@@ -91,12 +97,7 @@ export function deriveHexOverlayState({
     // walk tint inside a merged run overlay.
     const band = resolveMovementBandMode(movementInfo);
     const legal = band !== null || movementInfo.reachable;
-    return createOverlayState({
-      fill: band
-        ? colorForBand(band)
-        : legal
-          ? HEX_COLORS.movementRange
-          : HEX_COLORS.movementRangeUnreachable,
+    return createOverlayState(band ?? (legal ? 'reach' : 'blockedMovement'), {
       isLegacyAttackRangeFallback,
       kind: legal ? 'movement-legal' : 'movement-blocked',
       movementNonColorEncoding: !legal
@@ -104,65 +105,52 @@ export function deriveHexOverlayState({
         : band === 'run'
           ? 'run-dashed-border'
           : undefined,
-      opacity: 0.5,
+      opacity: strengths.movement,
     });
   }
 
   if (combatInfo?.inRange || combatInfo?.hasTarget) {
-    return createOverlayState({
-      fill: combatInfo.attackable
-        ? HEX_COLORS.attackRange
-        : HEX_COLORS.movementRangeUnreachable,
-      isLegacyAttackRangeFallback,
-      kind: combatInfo.attackable ? 'combat-attackable' : 'combat-blocked',
-      opacity: combatInfo.attackable ? 0.5 : 0.45,
-    });
+    return createOverlayState(
+      combatInfo.attackable ? 'attack' : 'blockedAttack',
+      {
+        isLegacyAttackRangeFallback,
+        kind: combatInfo.attackable ? 'combat-attackable' : 'combat-blocked',
+        opacity: combatInfo.attackable
+          ? strengths.attack
+          : strengths.attackBlocked,
+      },
+    );
   }
 
   if (isLegacyAttackRangeFallback) {
-    return createOverlayState({
-      fill: HEX_COLORS.attackRangeFallback,
+    return createOverlayState('legacyRange', {
       isLegacyAttackRangeFallback,
       kind: 'legacy-range',
-      opacity: 0.24,
+      opacity: strengths.legacyRange,
     });
   }
 
   if (isInAttackRange) {
-    return createOverlayState({
-      fill: HEX_COLORS.attackRange,
+    return createOverlayState('attack', {
       isLegacyAttackRangeFallback,
       kind: 'combat-attackable',
-      opacity: 0.5,
+      opacity: strengths.attack,
     });
   }
 
   if (isHovered) {
-    return createOverlayState({
-      fill: HEX_COLORS.hexHover,
+    return createOverlayState('hover', {
       isLegacyAttackRangeFallback,
       kind: 'hover',
-      opacity: 0.4,
+      opacity: strengths.hover,
     });
   }
 
-  return createOverlayState({
-    fill: null,
+  return createOverlayState(null, {
     isLegacyAttackRangeFallback,
     kind: null,
-    opacity: 0.5,
+    opacity: 0,
   });
-}
-
-function colorForBand(band: MovementBandMode): string {
-  switch (band) {
-    case 'walk':
-      return HEX_COLORS.movementRangeWalk;
-    case 'run':
-      return HEX_COLORS.movementRangeRun;
-    case 'jump':
-      return HEX_COLORS.movementRangeJump;
-  }
 }
 
 function hasLegacyAttackRangeSource(

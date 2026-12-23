@@ -614,7 +614,6 @@ describe('GameOutcomeCalculator', () => {
       expect(isGameEnded(state, config)).toBe(true);
     });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
     it('plays the last alternating round through heat while earlier releases retain their recorded cutoff', () => {
       const state = createMockState(
         [{ id: 'p1', destroyed: false }],

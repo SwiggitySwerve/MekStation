@@ -1,7 +1,6 @@
 /**
  * The desk can refresh the rules and head of a review. Its deployment,
  * scenario and launch identity stay fixed until cancellation or settlement.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { SavedSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';

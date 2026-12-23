@@ -6,8 +6,6 @@
  * rendered state, and a control is never clicked again until the state it
  * changes has visibly moved, so a slow broadcast cannot turn into a stale
  * second intent.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';

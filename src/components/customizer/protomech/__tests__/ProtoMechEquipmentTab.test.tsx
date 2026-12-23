@@ -7,8 +7,6 @@
  * ProtoMekUtil.isProtoMekEquipment, and a loadout list without jump jets, MASC,
  * partial wing, magnetic clamp and UMU. Slot and weight limits per location come
  * from TestProtoMek (MegaMek 48fcb2f64) through getProtoPlacementErrors.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

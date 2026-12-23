@@ -1,7 +1,5 @@
 /**
  * Tests for armor auto-allocation algorithm
- *
- * @spec openspec/specs/armor-system/spec.md
  */
 
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

@@ -1,4 +1,3 @@
-// @spec openspec/specs/campaign-persistence/spec.md
 // A discarded document sent edit 1. A later edit can reach the cached
 // copy before adoption, while the old flush marker still names edit 1.
 // One campaign on a known server, one best-effort request, one reload.

@@ -2,8 +2,6 @@
  * Version Rollback API
  *
  * POST /api/vault/versions/rollback - Rollback to a specific version
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

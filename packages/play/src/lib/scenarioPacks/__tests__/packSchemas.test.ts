@@ -1,7 +1,5 @@
 /**
  * Tests for the scenario-pack zod schemas (design D3).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
  */
 
 import type {

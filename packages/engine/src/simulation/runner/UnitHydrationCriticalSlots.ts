@@ -177,8 +177,6 @@ function isSuperHeavyMechFullUnit(fullUnit: IFullUnit): boolean | undefined {
  * units persist only player-placed equipment, so a layout naming no engine
  * slot is laid over the engine-aware base, not the XL-shaped legacy default
  * (L0-06: Standard Fusion custom mechs took side-torso engine crits).
- *
- * @spec openspec/specs/critical-slot-allocation/spec.md (Side Torso Engine Slots)
  */
 export function hydrateCriticalSlotManifestFromFullUnit(
   fullUnit: IFullUnit,
@@ -261,5 +259,5 @@ export function hydrateCriticalSlotManifestFromFullUnit(
 
   return Object.keys(customSlots).length > 0
     ? buildCriticalSlotManifest(customSlots, baseManifest)
-    : undefined;
+    : structuralBase;
 }

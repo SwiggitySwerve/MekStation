@@ -9,7 +9,6 @@ import { toVehicleBVInput } from '../vehicleBVAdapter';
 import { getVehicleDefensiveTypeModifier } from '../vehicleBVTypeModifier';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned MegaMek vehicle defensive type modifier', () => {
   it('applies Tamerlane (Flamer) hover type modifier to the defensive pool', () => {
     const result = calculateBattleValueForUnit(

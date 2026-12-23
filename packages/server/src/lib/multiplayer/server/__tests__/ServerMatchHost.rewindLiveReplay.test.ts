@@ -14,7 +14,6 @@
  * rows. The privacy rows pin that the push is each viewer's own
  * projection through the per-socket join path: no fog-hidden fact, no
  * authority-only field and no GM-private reason reaches a player.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';

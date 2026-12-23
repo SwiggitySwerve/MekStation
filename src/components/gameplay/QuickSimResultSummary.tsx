@@ -9,8 +9,6 @@
  *
  * Navigation target is `/gameplay/encounters/[encounterId]/sim` per the
  * spec scenario "Summary navigates to full panel".
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import Link from 'next/link';
@@ -148,5 +146,3 @@ export function QuickSimResultSummary({
     </div>
   );
 }
-
-export default QuickSimResultSummary;

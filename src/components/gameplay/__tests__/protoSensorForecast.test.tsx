@@ -9,7 +9,7 @@ import {
   laser,
   missile,
 } from '@/engine/__tests__/rangedProtoMechFixtures';
-import { weaponStatusForAttack } from '@/engine/InteractiveSession.actions.attackProjectionInputs';
+import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';

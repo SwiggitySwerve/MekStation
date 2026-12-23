@@ -2,8 +2,6 @@
  * Capital Ship Interfaces
  *
  * Defines interfaces for DropShips, JumpShips, WarShips, and Space Stations.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
@@ -193,65 +191,6 @@ export enum KFDriveType {
   COMPACT = 'Compact',
 }
 
-/**
- * Interface for JumpShips
- */
-export interface IJumpShip extends IAerospaceUnit {
-  readonly unitType: UnitType.JUMPSHIP;
-
-  /** Always spheroid */
-  readonly motionType: AerospaceMotionType.SPHEROID;
-
-  /** K-F Drive type */
-  readonly kfDriveType: KFDriveType;
-
-  /** Has Lithium-Fusion battery */
-  readonly hasLFBattery: boolean;
-
-  /** Sail area (square meters) */
-  readonly sailArea: number;
-
-  /** Jump range (light years) */
-  readonly jumpRange: number;
-
-  /** Docking hardpoints */
-  readonly dockingHardpoints: number;
-
-  /** Armor per arc */
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly frontLeftSide: number;
-    readonly frontRightSide: number;
-    readonly aftLeftSide: number;
-    readonly aftRightSide: number;
-    readonly aft: number;
-  };
-
-  /** Equipment mounted by firing arc */
-  readonly equipment: readonly ICapitalMountedEquipment[];
-
-  /** Transport bays */
-  readonly transportBays: readonly ITransportBay[];
-
-  /** Crew quarters */
-  readonly quarters: readonly ICrewQuarters[];
-
-  /** Crew configuration */
-  readonly crewConfiguration: ICapitalCrewConfiguration;
-
-  /** Escape pods */
-  readonly escapePods: number;
-
-  /** Life boats */
-  readonly lifeBoats: number;
-
-  /** Has HPG */
-  readonly hasHPG: boolean;
-
-  /** HPG class (A, B, or none) */
-  readonly hpgClass?: string;
-}
-
 // ============================================================================
 // WarShip Interface
 // ============================================================================
@@ -332,103 +271,6 @@ export interface IWarShip extends IAerospaceUnit {
 // Space Station Interface
 // ============================================================================
 
-/**
- * Interface for Space Stations
- */
-export interface ISpaceStation extends IAerospaceUnit {
-  readonly unitType: UnitType.SPACE_STATION;
-
-  /** Always spheroid */
-  readonly motionType: AerospaceMotionType.SPHEROID;
-
-  /** Station has no drive - SI represents hull integrity */
-  readonly hullIntegrity: number;
-
-  /** Docking hardpoints */
-  readonly dockingHardpoints: number;
-
-  /** Gravity decks */
-  readonly gravityDecks: readonly IGravityDeck[];
-
-  /** Armor per arc */
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly frontLeftSide: number;
-    readonly frontRightSide: number;
-    readonly aftLeftSide: number;
-    readonly aftRightSide: number;
-    readonly aft: number;
-  };
-
-  /** Equipment mounted by firing arc */
-  readonly equipment: readonly ICapitalMountedEquipment[];
-
-  /** Transport bays */
-  readonly transportBays: readonly ITransportBay[];
-
-  /** Crew quarters */
-  readonly quarters: readonly ICrewQuarters[];
-
-  /** Crew configuration */
-  readonly crewConfiguration: ICapitalCrewConfiguration;
-
-  /** Escape pods */
-  readonly escapePods: number;
-
-  /** Life boats */
-  readonly lifeBoats: number;
-
-  /** Has HPG */
-  readonly hasHPG: boolean;
-
-  /** HPG class */
-  readonly hpgClass?: string;
-}
-
 // ============================================================================
 // Type Guards
 // ============================================================================
-
-/**
- * Check if unit is a DropShip
- */
-export function isDropShip(unit: { unitType: UnitType }): unit is IDropShip {
-  return unit.unitType === UnitType.DROPSHIP;
-}
-
-/**
- * Check if unit is a JumpShip
- */
-export function isJumpShip(unit: { unitType: UnitType }): unit is IJumpShip {
-  return unit.unitType === UnitType.JUMPSHIP;
-}
-
-/**
- * Check if unit is a WarShip
- */
-export function isWarShip(unit: { unitType: UnitType }): unit is IWarShip {
-  return unit.unitType === UnitType.WARSHIP;
-}
-
-/**
- * Check if unit is a Space Station
- */
-export function isSpaceStation(unit: {
-  unitType: UnitType;
-}): unit is ISpaceStation {
-  return unit.unitType === UnitType.SPACE_STATION;
-}
-
-/**
- * Check if unit is any capital ship type
- */
-export function isCapitalShip(unit: {
-  unitType: UnitType;
-}): unit is IDropShip | IJumpShip | IWarShip | ISpaceStation {
-  return (
-    unit.unitType === UnitType.DROPSHIP ||
-    unit.unitType === UnitType.JUMPSHIP ||
-    unit.unitType === UnitType.WARSHIP ||
-    unit.unitType === UnitType.SPACE_STATION
-  );
-}

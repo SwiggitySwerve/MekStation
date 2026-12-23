@@ -1,7 +1,5 @@
 /**
  * Command receipt storage and read-only projections for offline recovery.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type Database from 'better-sqlite3';
 

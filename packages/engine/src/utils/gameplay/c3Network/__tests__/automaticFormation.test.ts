@@ -1,4 +1,3 @@
-import { RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT } from '@/simulation/runner/CombatRuleSupport';
 import {
   Facing,
   GameSide,
@@ -301,49 +300,6 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
         roles: ['slave'],
       }),
     ]);
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['c3-equipment-denial-boundaries']
-        .evidence,
-    ).toContain('incomplete pairs');
-  });
-
-  it('keeps the broad C3 equipment formation catalog row bounded to out-of-scope residual coverage', () => {
-    const denialBoundarySupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['c3-equipment-denial-boundaries'];
-    const independentSideFormationSupport =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[
-        'c3-equipment-independent-side-formation'
-      ];
-    const support =
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['c3-equipment-network-formation'];
-
-    expect(denialBoundarySupport).toMatchObject({
-      id: 'c3-equipment-denial-boundaries',
-      level: 'integrated',
-      evidence: expect.stringContaining(
-        'explicitly denies ambiguous multi-role equipment, mixed C3i/master-slave families, multiple masters, oversized master/slave groups, oversized C3i groups, incomplete pairs, and singleton C3i without guessing player intent',
-      ),
-    });
-    expect(independentSideFormationSupport).toMatchObject({
-      id: 'c3-equipment-independent-side-formation',
-      level: 'integrated',
-      evidence: expect.stringContaining(
-        'evaluates mounted C3 equipment independently per side',
-      ),
-    });
-    expect(support).toMatchObject({
-      id: 'c3-equipment-network-formation',
-      level: 'out-of-scope',
-      evidence: expect.stringContaining(
-        'represented BattleMech C3 runtime behavior is covered by explicit session-authored IGameState.c3Network consumption, mounted equipment role hydration, conservative single-network seeding, unambiguous per-side C3/C3i formation, independent side-by-side formation/denial evaluation, and fail-closed denial boundaries',
-      ),
-      gap: expect.stringContaining(
-        'Manual C3 network authoring UI, manual C3 assignment controls, automatic same-side multiple-network partitioning, ambiguous multiple-master partitioning, mixed C3i/master-slave family selection, and authoritative oversized network splitting are outside this BattleMech runtime to-hit validation slice',
-      ),
-    });
-    expect(support.evidence).toContain(
-      'this broad row intentionally does not claim authored network assignment or partitioning support',
-    );
   });
 
   it('explicitly denies oversized mounted C3i groups instead of splitting networks', () => {

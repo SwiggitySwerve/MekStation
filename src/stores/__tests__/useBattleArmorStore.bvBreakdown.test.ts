@@ -6,9 +6,6 @@
  * to update live as the user edits BV inputs. The store is the source of
  * truth — these tests verify the reactive derivation fires whenever any BV
  * input changes (squad size, armor, manipulators, equipment, etc.).
- *
- * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
- *       Requirement: BA BV Breakdown on Unit State
  */
 
 import { StoreApi } from 'zustand';

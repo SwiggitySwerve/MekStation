@@ -2,8 +2,6 @@
  * Equipment Query and Calculation Types
  *
  * Domain types for equipment filtering, context, and property calculations.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import { RulesLevel } from '@/types/enums/RulesLevel';

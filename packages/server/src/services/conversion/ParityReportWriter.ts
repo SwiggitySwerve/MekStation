@@ -2,8 +2,6 @@
  * Parity Report Writer
  *
  * Generates validation reports: per-unit issue files, manifest, and console output.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 import * as fs from 'fs';

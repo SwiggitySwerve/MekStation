@@ -14,9 +14,6 @@
  * the post-load action makes the repair-bay assertion fail"). Blocking
  * `expect`s only — no capture-tolerant findings, no `@smoke` tag (spec:
  * Parity Binding).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D6, D8, D9)
  */
 
 import { expect, test } from '@playwright/test';
@@ -41,6 +38,12 @@ const DAMAGED_UNIT_SESSION_ID = 'ff-roster-unit-3';
 
 /** Every repair-ticket ROW testid — `repair-ticket-${ticketId}` where `ticketId` itself starts with the literal `ticket-` prefix, distinguishing the row from its `repair-ticket-hours-*`/`repair-ticket-parts-*`/`repair-ticket-up-*`/`repair-ticket-down-*` sibling testids (all of which ALSO start with `repair-ticket-` but never `repair-ticket-ticket-`). */
 const REPAIR_TICKET_ROW_PREFIX = 'repair-ticket-ticket-';
+
+/**
+ * The status of a ticket someone has worked on. An untouched one reads Parts
+ * Needed, or Queued while the stores hold its parts.
+ */
+const WORKED_ON = /In Progress|Completed/;
 
 test.describe(
   'scenario pack parity: maintenance-repairbay',
@@ -73,14 +76,14 @@ test.describe(
 
       // The documented day-N+1 state (design D8: "repair hours partially
       // applied") — AFTER the post-load advance-day action, at least one
-      // ticket has moved off its minted `parts-needed` status (the
+      // ticket has been worked on (the
       // `partsInventory` stitched into the pack — see the minter's module
       // doc — is now available to `repairProgressProcessor` for the FIRST
       // time). Never asserted as "all tickets" — the daily repair-hours
       // budget (8h) may not clear every ticket in one day.
       const rowTexts = await ticketRows.allTextContents();
-      const progressedCount = rowTexts.filter(
-        (text) => !text.includes('parts-needed'),
+      const progressedCount = rowTexts.filter((text) =>
+        WORKED_ON.test(text),
       ).length;
       expect(progressedCount).toBeGreaterThan(0);
     });
@@ -132,13 +135,11 @@ test.describe(
         const ticketCount = await ticketRows.count();
         expect(ticketCount).toBeGreaterThan(0);
 
-        // No advance-day ran — every ticket is exactly the minted,
-        // untouched `parts-needed` status (the same tickets the main test
-        // above asserts move OFF this status once the post-load action
-        // runs).
+        // No advance-day ran, so nobody has worked on any of the tickets the
+        // main test above sees progress on.
         const rowTexts = await ticketRows.allTextContents();
-        const progressedCount = rowTexts.filter(
-          (text) => !text.includes('parts-needed'),
+        const progressedCount = rowTexts.filter((text) =>
+          WORKED_ON.test(text),
         ).length;
         expect(progressedCount).toBe(0);
       } finally {

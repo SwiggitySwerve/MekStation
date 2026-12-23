@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 export function BrowseEquipmentButton({
   onClick,
 }: {

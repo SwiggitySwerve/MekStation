@@ -1,8 +1,6 @@
 /**
  * RulesLevel - Rules complexity enumeration
  * Defines the complexity/availability level of equipment.
- *
- * @spec core-enumerations/spec.md
  */
 
 /**
@@ -58,26 +56,6 @@ export const RULES_LEVEL_ORDER: Readonly<Record<RulesLevel, number>> =
  */
 export function compareRulesLevels(a: RulesLevel, b: RulesLevel): number {
   return RULES_LEVEL_ORDER[a] - RULES_LEVEL_ORDER[b];
-}
-
-/**
- * Check if a rules level is at or below a maximum level
- */
-export function isWithinRulesLevel(
-  level: RulesLevel,
-  maxLevel: RulesLevel,
-): boolean {
-  return RULES_LEVEL_ORDER[level] <= RULES_LEVEL_ORDER[maxLevel];
-}
-
-/**
- * Get all rules levels up to and including the specified level
- */
-export function getRulesLevelsUpTo(maxLevel: RulesLevel): RulesLevel[] {
-  const maxOrder = RULES_LEVEL_ORDER[maxLevel];
-  return ALL_RULES_LEVELS.filter(
-    (level) => RULES_LEVEL_ORDER[level] <= maxOrder,
-  );
 }
 
 /**

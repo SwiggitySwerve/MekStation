@@ -2,7 +2,6 @@
  * Create from the validated wizard once. The browser has already received
  * its owner cookie before this transaction starts, so losing the response
  * is recoverable without exposing or rotating a credential.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 

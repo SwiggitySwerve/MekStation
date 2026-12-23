@@ -12,8 +12,6 @@
  *
  * Fuel hits bleed 5 fuel points + carry an ignition chance (simplified here
  * to a deterministic "5 fuel lost" consequence).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 5)
  */
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
@@ -119,7 +117,8 @@ const categoryStateAppliers: Partial<
   catastrophic: (state) => ({ ...state, destroyed: true, currentSI: 0 }),
 };
 
-function applyCategory(
+/** What one critical result does, when it lands and when it is carried on. */
+export function applyAerospaceCritical(
   state: IAerospaceCombatState,
   category: AerospaceCritCategory,
 ): IAerospaceCombatState {
@@ -159,7 +158,7 @@ export function resolveAerospaceCriticalHit(
   const cargoOrFuel = tiebreak % 2 === 1; // odd → fuel, even → cargo
   const category = categoriseCritRollDeterministic(roll.total, cargoOrFuel);
 
-  const newState = applyCategory(params.state, category);
+  const newState = applyAerospaceCritical(params.state, category);
   const events: AerospaceEvent[] = [];
 
   const component = categoryToEventComponent(category);

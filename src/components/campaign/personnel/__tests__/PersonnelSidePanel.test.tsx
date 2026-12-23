@@ -5,8 +5,6 @@
  * fallback. Mocks the underlying `usePilotById` selector + the wrapped
  * Progression / Abilities panels so this suite stays focused on the side
  * panel's own behavior (tab switch, close, missing-pilot guard).
- *
- * @spec openspec/changes/add-pilot-xp-spend-from-campaign/specs/campaign-ui/spec.md
  */
 
 import '@testing-library/jest-dom';

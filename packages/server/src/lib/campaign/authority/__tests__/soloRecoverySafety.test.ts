@@ -2,8 +2,6 @@
  * Pilot recovery between deployments: care, training and practice change the
  * campaign and the vault once, refuse anything stale or unauthorised, and
  * leave every saved fact untouched when they fail.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type {

@@ -4,7 +4,6 @@
  * Tests for the event store system including event recording,
  * timeline display, and event querying.
  *
- * @spec openspec/specs/e2e-testing/spec.md
  * @tags @events @audit
  */
 

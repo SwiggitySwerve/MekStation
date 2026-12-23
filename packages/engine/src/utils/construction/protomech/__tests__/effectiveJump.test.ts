@@ -4,8 +4,6 @@
  * Partial Wing bonus (+2 in a standard atmosphere, ProtoMek.java:470-487); a glider
  * has no bonus of its own. MML 62bf193 MovementView.java:456-465 shows the same
  * "+2 (Partial wing)" for a ProtoMech.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

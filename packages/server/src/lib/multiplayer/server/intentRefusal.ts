@@ -2,7 +2,6 @@ import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 /** Hosted intent refusal wording and server-only diagnostics.
- * @spec openspec/specs/multiplayer-server/spec.md (Private intent refusals)
  */
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 

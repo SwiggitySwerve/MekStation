@@ -3,8 +3,6 @@
  *
  * Color mappings and visual properties for terrain rendering on hex maps.
  * Uses Tailwind-inspired colors for consistency with the design system.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { TerrainType } from '../types/gameplay/TerrainTypes';

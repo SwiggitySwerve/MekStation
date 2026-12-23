@@ -7,8 +7,6 @@ import type { IGameEvent } from '@/types/gameplay';
  *
  * Business logic layer for encounter management.
  * Provides high-level operations for encounter setup and launch.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
@@ -105,11 +103,6 @@ async function resolveEncounterCustomCombatReader(
 // =============================================================================
 // Service Interface
 // =============================================================================
-
-/** Public service contract; private hydration/persistence details stay hidden. */
-export type IEncounterService = Pick<EncounterService, keyof EncounterService>;
-
-export type { IEncounterWithForces } from './encounterHydration';
 
 // =============================================================================
 // Service Implementation

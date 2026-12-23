@@ -4,9 +4,6 @@
  * Covers `add-ai-resource-planning` Requirement "Multi-Turn Heat Projection":
  * scenarios "Rising heat curve flags the shutdown turn", "Sustainable fire
  * list reports no risk", and the `heatLookaheadTurns: 0` skip path.
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Multi-Turn Heat Projection
  */
 
 import {

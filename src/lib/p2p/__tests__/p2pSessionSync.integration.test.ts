@@ -2,7 +2,7 @@
  * P2P session sync integration tests (§ 9 of `add-p2p-game-session-sync`).
  *
  * The host broadcasts events and the guest mirrors them through
- * `applyMirrorEvent`. Direct broadcasts in §9.1 use a shared Y.Doc;
+ * `appendEvent`. Direct broadcasts in §9.1 use a shared Y.Doc;
  * intent round trips in §9.2 use separate linked docs so events appended
  * inside the host's intent observer reach the guest's observer.
  *
@@ -12,8 +12,6 @@
  *   §9.2 guest intent → host-appended events → guest mirror convergence.
  *   §9.3 host disconnect → guest's local match status falls into
  *        `hostPending` (matches Wave 4's reconnect-grace contract).
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 9
  */
 
 import * as Y from 'yjs';
@@ -53,7 +51,6 @@ import {
   buildStandIntent,
   translateIntentToEvents,
 } from '../intentTranslation';
-import { applyMirrorEvent, createMirrorSession } from '../mirrorSession';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 // =============================================================================
@@ -146,7 +143,7 @@ describe('§9.1 host + guest sessions converge under shared Y.Doc', () => {
       guestPeerId: GUEST_PEER,
       sideOwners: fixtureSideOwners(),
     });
-    let guestSession = createMirrorSession(fixtureConfig(), fixtureUnits(), {
+    let guestSession = createGameSession(fixtureConfig(), fixtureUnits(), {
       id: 'match-mirror-1',
       createdAt: FIXED_TIMESTAMP,
       hostPeerId: HOST_PEER,
@@ -169,7 +166,7 @@ describe('§9.1 host + guest sessions converge under shared Y.Doc', () => {
     const guestObserved: IGameEvent[] = [];
     const unsubscribe = guestChannel.onPeerEvent((event) => {
       guestObserved.push(event);
-      guestSession = applyMirrorEvent(guestSession, event);
+      guestSession = appendEvent(guestSession, event);
     });
 
     // Host plays GameStarted. Skip startGame() because we want to keep
@@ -256,7 +253,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       fixtureUnits(),
       sessionOptions,
     );
-    let guestSession = createMirrorSession(
+    let guestSession = createGameSession(
       fixtureConfig(),
       fixtureUnits(),
       sessionOptions,
@@ -274,7 +271,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     const guestObserved: IGameEvent[] = [];
     const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
       guestObserved.push(event);
-      guestSession = applyMirrorEvent(guestSession, event);
+      guestSession = appendEvent(guestSession, event);
     });
 
     // Both peers reach Movement through the same host-authored events.
@@ -500,7 +497,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
 describe('§9.3 host disconnect leaves the guest in hostPending', () => {
   it('awareness loss for the host transitions the guest from live to hostPending', () => {
     // Reuse the existing awareness-derive helper that production
-    // wiring (`useSyncRoom`) consumes — same code path as the live
+    // wiring (`useP2PPeerPresence`) consumes — same code path as the live
     // `setLocalMatchStatus('hostPending')` call when host disconnect
     // is detected.
     const liveStates: IGameSessionAwarenessState[] = [

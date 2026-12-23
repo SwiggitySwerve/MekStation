@@ -16,10 +16,6 @@
  * The legacy `vehicleCritFromRoll` generic table remains for direct callers;
  * committed session attacks pass a location context to `rollVehicleCrit` so
  * Tank / VTOL critical results follow the struck location table.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-critical-hit-table
- * @spec openspec/changes/align-vehicle-critical-location-tables/specs/combat-resolution/spec.md
  */
 
 import { EngineType } from '@/types/construction/EngineType';
@@ -135,7 +131,6 @@ const noStateEffectKinds = new Set<VehicleCritKind>([
   'cargo_hit',
   'stabilizer_hit',
   'sensor_hit',
-  'turret_jammed',
   'flight_stabilizer',
 ]);
 
@@ -151,6 +146,9 @@ const vehicleCritEffectHandlers: Partial<
     state: { ...state, destroyed: true, destructionCause: 'crew_killed' },
   }),
   engine_hit: (state) => ({ state: applyEngineHit(state) }),
+  turret_jammed: (state, ctx) => ({
+    state: applyTurretJam(state, ctx.secondaryTurret === true),
+  }),
   turret_locked: (state, ctx) => ({
     state: applyTurretLocked(state, ctx.secondaryTurret === true),
   }),
@@ -264,6 +262,17 @@ export function applyTurretLocked(
       : { ...state.turretLock, primaryLocked: true },
     motive: secondary ? state.motive : { ...state.motive, turretLocked: true },
   };
+}
+
+/** A second jam of the same turret locks it (TWGameManager.java:22590). */
+export function applyTurretJam(
+  state: IVehicleCombatState,
+  secondary = false,
+): IVehicleCombatState {
+  const jammed = secondary ? 'secondaryJammed' : 'primaryJammed';
+  return state.turretLock[jammed] === undefined
+    ? { ...state, turretLock: { ...state.turretLock, [jammed]: true } }
+    : applyTurretLocked(state, secondary);
 }
 
 // =============================================================================

@@ -3,8 +3,6 @@ import type { IGeneratedScenario } from '@/types/scenario';
 /**
  * Generate Scenario Modal
  * Modal dialog for generating a battle scenario with full configuration options.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { Button } from '@/components/ui';
@@ -83,5 +81,3 @@ export function GenerateScenarioModal({
     </ModalOverlay>
   );
 }
-
-export default GenerateScenarioModal;

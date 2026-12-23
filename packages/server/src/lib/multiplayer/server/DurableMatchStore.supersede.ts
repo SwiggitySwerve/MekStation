@@ -17,7 +17,6 @@
  * 15.2 checkpoint law is unchanged: an old-head checkpoint is already
  * unattested by digest against the activated prefix. Read superseded
  * bytes from the sibling table, never from the live log.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -37,12 +36,6 @@ export { RECEIPTS_SUPERSEDED_TABLE };
 
 export const MATCH_STORE_SUPERSESSION_USER_VERSION = 1;
 
-/**
- * Live tables hold only live rows. Older `AND ${LIVE_ROW_SQL}` filters
- * stay valid as a tautology; do not add superseded_at back to live.
- */
-export const LIVE_ROW_SQL = '1';
-
 /** Payload and delivery metadata shared by the live and archived outcome. */
 export const COMBAT_OUTCOME_COLUMNS = `
     outcome_id     TEXT NOT NULL,
@@ -53,10 +46,10 @@ export const COMBAT_OUTCOME_COLUMNS = `
 `;
 
 export const EVENTS_SUPERSEDED_TABLE = 'mp_match_events_superseded';
-export const OUTBOX_SUPERSEDED_TABLE = 'mp_match_outbox_superseded';
-export const OUTCOMES_SUPERSEDED_TABLE = 'mp_combat_outcome_outbox_superseded';
+const OUTBOX_SUPERSEDED_TABLE = 'mp_match_outbox_superseded';
+const OUTCOMES_SUPERSEDED_TABLE = 'mp_combat_outcome_outbox_superseded';
 
-export const SUPERSESSION_SIBLING_SCHEMA_SQL = `
+const SUPERSESSION_SIBLING_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS ${EVENTS_SUPERSEDED_TABLE} (
     match_id       TEXT NOT NULL,
     sequence       INTEGER NOT NULL,

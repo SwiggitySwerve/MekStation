@@ -32,6 +32,7 @@ import {
   launcher,
   launcherSleeves,
   heelSurface,
+  pairedFaces,
 } from './seatParts';
 import { groupBounds } from './surfaces';
 import {
@@ -44,7 +45,7 @@ import { sculptModule } from './weapons';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { artistReach, gunFactors } from './weaponSize';
+import { artistReach, collarTravel, gunFactors } from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -109,6 +110,24 @@ export function seatHardware(
   return added.length
     ? { ...built, supports: [...built.supports, ...added] }
     : built;
+}
+
+/** Table tube opening in the units of a face drawn at this scale. */
+const faceMouth = (style: ModuleStyle, scale: number, sizing: IGunSizing) =>
+  isLauncherStyle(style)
+    ? (gunFactors(style, sizing).mouth ?? 0) / scale || undefined
+    : undefined;
+
+/** Whether a printed bay has a way to hold these two launchers. */
+export function bayPairs(
+  seat: ISeatHardpoint,
+  styles: readonly ModuleStyle[],
+  sizing: IGunSizing,
+): boolean {
+  const mouth = faceMouth(styles[0], seat.anchor.rest.scale, sizing);
+  return !!(
+    pairedPodRows(seat, styles, mouth) ?? pairedFaces(seat, styles, mouth)
+  );
 }
 
 /** Whether the guns here take only a layout's pose, not its slot: a gun alone
@@ -216,11 +235,8 @@ function buildSeat(
       origin: applyFrame(frame, at),
       scale: 1,
     });
-  /** Table tube opening in the units of a face drawn at this scale. */
   const mouth = (style: ModuleStyle, scale: number) =>
-    isLauncherStyle(style)
-      ? (gunFactors(style, sizing).mouth ?? 0) / scale || undefined
-      : undefined;
+    faceMouth(style, scale, sizing);
   if (!styles.length) {
     if (emptyCover && needsEmptyCover(seat)) {
       const spec = podFace
@@ -306,6 +322,17 @@ function buildSeat(
     }
   }
 
+  const halves = pairedFaces(seat, styles, mouth(styles[0], rest.scale));
+  if (halves) {
+    for (const [i, { at, pod }] of halves.entries()) {
+      const tube = mouth(styles[i], rest.scale);
+      const mesh = build((f) => launcher(f, styles[i], seat, pod, tube));
+      const origin = applyFrame(rest, at);
+      weapons.push(transformByFrame(mesh, { ...rest, origin }));
+    }
+    return { supports, weapons };
+  }
+
   // Full-size guns never share a point by being narrowed or lined up.
   if (styles.length > 1)
     throw Error('One gun per connection point: ' + seat.id);
@@ -345,13 +372,7 @@ function buildSeat(
   // only enough forward travel to expose the muzzle past the lip.
   let y = 0;
   if (backed) y = podFace.front - 0.12;
-  else if (
-    seat.collarFront !== undefined &&
-    (!seat.barrelFit || isLauncherStyle(style))
-  ) {
-    const reach = groupBounds(mesh, seat.group).hi[1] / rest.scale;
-    y = Math.max(0, seat.collarFront + 0.65 - reach);
-  }
+  else y = collarTravel(seat, style, groupBounds(mesh, seat.group).hi[1]);
   if (podFace && emptyCover && !backed)
     // The rear of a gun plug is forward of the recessed pod wall.
     support(

@@ -46,7 +46,6 @@ export const GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON =
 
 /**
  * Live tactical support boundary until D-8 R10 supplies correction events.
- * @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md
  */
 export function getGmTacticalCorrectionBlockReason(
   commandId: string,

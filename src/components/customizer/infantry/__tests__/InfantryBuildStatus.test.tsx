@@ -1,7 +1,5 @@
 /**
  * Infantry Build Status: field-level guidance in the live editor.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 jest.mock('jspdf', () => ({

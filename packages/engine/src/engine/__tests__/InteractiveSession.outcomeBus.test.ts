@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import type { IWeapon } from '@/simulation/ai/types';

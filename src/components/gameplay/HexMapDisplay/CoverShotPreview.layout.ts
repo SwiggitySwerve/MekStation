@@ -1,7 +1,6 @@
 /**
  * Put prices around the same silhouettes and name plates the map drew.
  * All placements are local to one render, in projected CSS pixels.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { useContext } from 'react';
 

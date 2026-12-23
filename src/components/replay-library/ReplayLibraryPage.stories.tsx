@@ -11,8 +11,6 @@
  * because it pulls in the hex-map renderer and the audit timeline. The
  * stories cover the LIST and FILTER affordances, which is where this
  * page differs from the existing in-app replay tab.
- *
- * @spec openspec/changes/add-replay-library/specs/replay-library/spec.md
  */
 
 import type { Decorator, Meta, StoryObj } from '@storybook/react';

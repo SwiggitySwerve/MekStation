@@ -7,8 +7,6 @@
  * The chip keeps a readable on-screen size: its font holds 10 to 13 screen
  * pixels across camera zoom. When that size no longer fits inside the hex,
  * the cell shows no chip and the movement band outlines carry the range.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IMovementRangeHex,
@@ -26,13 +24,13 @@ import { movementCostCode } from './HexCell.movementOptionSummaries';
 import { TABLETOP_DEPTH } from './projection';
 import { tabletopFrontNeighbour } from './tabletopProjection';
 
-export const COMPACT_MOVEMENT_CHIP_HEIGHT = 14;
+const COMPACT_MOVEMENT_CHIP_HEIGHT = 14;
 const MIN_WIDTH = 24;
 const GLYPH_PX = 7;
 const PAD_PX = 8;
 const TEXT_BASELINE = 3.5;
 /** Design font in world units at 1:1, and its on-screen pixel bounds. */
-export const COMPACT_MOVEMENT_CHIP_FONT = 10;
+const COMPACT_MOVEMENT_CHIP_FONT = 10;
 const FONT_BOUNDS: IScreenSizeBounds = {
   min: 10,
   max: 13,

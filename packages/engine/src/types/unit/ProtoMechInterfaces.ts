@@ -3,8 +3,6 @@
  *
  * Canonical data shapes for ProtoMech units (Clan-only per BattleTech canon).
  * Covers chassis type, weight class, armor-by-location, movement, and main gun.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
  */
 
 import type { IBlkProtoEquipmentSource } from '@/types/formats/BlkProtoEquipmentSource';
@@ -93,17 +91,6 @@ export interface IProtoArmorByLocation {
   [ProtoLocation.LEFT_ARM]: number;
   [ProtoLocation.RIGHT_ARM]: number;
   [ProtoLocation.LEGS]: number;
-  [ProtoLocation.MAIN_GUN]: number;
-}
-
-/**
- * Legacy quad construction allocation. Combat requires a single Legs value.
- */
-export interface IProtoQuadArmorByLocation {
-  [ProtoLocation.HEAD]: number;
-  [ProtoLocation.TORSO]: number;
-  [ProtoLocation.FRONT_LEGS]: number;
-  [ProtoLocation.REAR_LEGS]: number;
   [ProtoLocation.MAIN_GUN]: number;
 }
 
@@ -203,9 +190,6 @@ export interface IProtoMechUnit {
    * status bars, force-level tools, and the parity harness can read the
    * breakdown without recomputing. Optional because legacy fixtures and
    * freshly-parsed units may not yet have a breakdown attached.
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: ProtoMech BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IProtoMechBVBreakdown;
 

@@ -1,7 +1,6 @@
 /**
  * Source-private development matches and their original launch bindings.
  * All writes borrow the encounter transaction.
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

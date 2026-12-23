@@ -7,9 +7,6 @@
  * Uses the existing routes only: `GET /api/units/custom/:id`,
  * `GET /api/units/custom/:id/versions/:version` and `GET /api/units?id=`.
  * Every failure becomes a typed state the page can explain.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -34,7 +31,7 @@ import {
 } from './designDiff';
 import { recordFamily } from './recordFamily';
 
-export type { CompareFetch, IFetchReply } from './compareFetch';
+export type { CompareFetch } from './compareFetch';
 
 export type CompareLoadErrorKind =
   | 'not-found'

@@ -10,9 +10,6 @@
  *
  * STRUCTURAL LAW: like the item stream, this writes only
  * `campaign-replica` rows on the consuming device.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import { z } from 'zod';

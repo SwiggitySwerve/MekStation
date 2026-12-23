@@ -163,7 +163,6 @@ describe('Physical Attack Phase', () => {
     expect(result.turns).toBeGreaterThan(0);
   });
 
-  // @spec openspec/specs/simulation-system/spec.md
   it('records a refusal when a synthetic unit fired from an unknown mount', () => {
     /** Declares its kick without asking the rules, unlike the computer. */
     class Careless extends BotPlayer {

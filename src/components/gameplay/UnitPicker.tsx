@@ -5,9 +5,6 @@
  * canonical units from `CanonicalUnitService.getIndex()`, supports
  * filter-by-name and tonnage range, and emits add/remove events as the
  * user fills (or empties) two slots per side.
- *
- * @spec openspec/changes/add-skirmish-setup-ui/tasks.md § 2 (Per-side Unit Picker)
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 
 import { useMemo, useState } from 'react';

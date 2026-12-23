@@ -1,7 +1,5 @@
 /**
  * Shared helpers for Universal Validation Rules
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { RulesLevel } from '@/types/enums';
@@ -9,7 +7,7 @@ import { RulesLevel } from '@/types/enums';
 /**
  * Rules level hierarchy for comparison
  */
-export const RULES_LEVEL_HIERARCHY: Record<RulesLevel, number> = {
+const RULES_LEVEL_HIERARCHY: Record<RulesLevel, number> = {
   [RulesLevel.INTRODUCTORY]: 0,
   [RulesLevel.STANDARD]: 1,
   [RulesLevel.ADVANCED]: 2,

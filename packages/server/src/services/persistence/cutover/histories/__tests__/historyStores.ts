@@ -6,8 +6,7 @@
  * built from those recorded events under new match ids: a completed match,
  * an active match, and an active match whose opening is rewritten to the
  * older v2 form that records no rules. Nothing else is authored.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/event-store/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { copyFileSync } from 'node:fs';
@@ -104,10 +103,8 @@ export async function buildHistoryStores(
     soloDone = done.battle.session.id;
     simulateSoloBattle(access, soloDone, done.battle.session.events.length);
     applySoloBattle(access, soloDone);
-    const live = await archiveDeployment(access, 'suspended', [
-      'alpha',
-      'bravo',
-    ]);
+    // Bravo alone: alpha's pilot may come out of the first battle wounded.
+    const live = await archiveDeployment(access, 'suspended', ['bravo']);
     soloLive = live.battle.session.id;
     const rolled = commitSoloAction(
       access,

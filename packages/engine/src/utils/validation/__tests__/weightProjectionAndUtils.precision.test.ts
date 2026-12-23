@@ -10,10 +10,9 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import { projectMechWeight } from '@/utils/validation/mechValidationProjection';
 import {
-  getRemainingWeight,
-  getWeightOverflow,
-  isWithinWeightLimit,
-} from '@/utils/validation/weightValidationUtils';
+  assessUnitWeight,
+  type IUnitOverweightContext,
+} from '@/utils/validation/unitWeight';
 
 function mount(instanceId: string, weight: number): IMountedEquipmentInstance {
   return {
@@ -131,7 +130,23 @@ describe('projectMechWeight precision and raw-sum preservation', () => {
   });
 });
 
-describe('weightValidationUtils hundredths boundary and NaN handling', () => {
+const getRemainingWeight = (maxWeight: number, used: number): number =>
+  assessUnitWeight(used, maxWeight).remaining;
+const isWithinWeightLimit = (
+  maxWeight: number,
+  used: number,
+  context?: IUnitOverweightContext,
+): boolean => !assessUnitWeight(used, maxWeight, context).overweight;
+const getWeightOverflow = (
+  maxWeight: number,
+  used: number,
+  context?: IUnitOverweightContext,
+): number => {
+  const { excess } = assessUnitWeight(used, maxWeight, context);
+  return Number.isFinite(excess) ? Math.max(0, excess) : Number.NaN;
+};
+
+describe('assessUnitWeight hundredths boundary and NaN handling', () => {
   it('treats sub-hundredth drift as within limit with zero overflow and zero remaining', () => {
     expect(getRemainingWeight(50, 50.004)).toBe(0);
     expect(Object.is(getRemainingWeight(50, 50.004), -0)).toBe(false);

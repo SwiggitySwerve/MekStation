@@ -11,8 +11,6 @@
  * - megamek/src/megamek/common/units/Entity.java:1819-1829,1884-1886,1906-1918
  * - megamek/src/megamek/common/units/ProtoMek.java:345-355
  * - megamek/src/megamek/common/verifier/TestEntity.java:1512-1554
- *
- * @spec openspec/specs/armor-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';
@@ -33,10 +31,6 @@ export const JAVA_APPROXIMATE_MARGIN = 5;
 export const JAVA_PATCHWORK_ARMOR_CODE = 7;
 /** MegaMek 48fcb2f64 EquipmentType.java:124 (T_ARMOR_PRIMITIVE_FIGHTER). */
 export const JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE = 39;
-export {
-  JAVA_SV_BAR_MIN_CODE,
-  JAVA_SV_BAR_MAX_CODE,
-} from './SupportArmorCodes';
 
 export type JavaArmorTechBase = 'IS' | 'CLAN' | 'ALL';
 

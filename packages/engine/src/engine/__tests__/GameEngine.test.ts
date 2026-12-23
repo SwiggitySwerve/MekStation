@@ -28,6 +28,8 @@ import {
   type IAttackResolvedPayload,
   type IPSRTriggeredPayload,
   type IGameEndedPayload,
+  type IMovementDeclaredPayload,
+  type IUnitStoodPayload,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -43,7 +45,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
-/** @spec openspec/specs/game-session-management/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
@@ -322,10 +323,6 @@ describe('GameEngine', () => {
       },
     );
 
-    /**
-     * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
-     * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
-     */
     it('opens recorded battles at v4 for both interactive and automatic play and preserves standalone simulation', () => {
       const engine = new GameEngine({
         seed: 21,
@@ -590,40 +587,28 @@ describe('GameEngine', () => {
             type === GameEventType.AttackDeclared ||
             type === GameEventType.PhysicalAttackDeclared,
         );
-        if (seed === 42) {
-          expect(declarations).toHaveLength(0);
-          expect(
-            events.some((event) => event.type === GameEventType.PSRTriggered),
-          ).toBe(false);
-        } else {
-          expect(
-            declarations.filter(
-              (event) => event.type === GameEventType.AttackDeclared,
-            ),
-          ).toHaveLength(4);
-          expect(
-            declarations.filter(
-              (event) => event.type === GameEventType.PhysicalAttackDeclared,
-            ),
-          ).toHaveLength(4);
-          expect(
-            events.filter((event) => event.type === GameEventType.PSRResolved),
-          ).toHaveLength(5);
-          expect(events[218]).toMatchObject({
-            type: GameEventType.UnitStood,
-            turn: 11,
-            payload: { unitId: 'opponent-1', roll: 10, targetNumber: 5 },
-          });
-          expect(events[219]).toMatchObject({
-            type: GameEventType.MovementDeclared,
-            turn: 11,
-            payload: {
-              unitId: 'opponent-1',
-              mpUsed: 3,
-              standUpSucceeded: true,
-            },
-          });
-        }
+        // Both battles shoot, kick, and knock a 'Mech down that stands up again
+        // as the first part of its move.
+        expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
+        const stood = events.findIndex(
+          (event) => event.type === GameEventType.UnitStood,
+        );
+        const { unitId } = events[stood].payload as IUnitStoodPayload;
+        expect(events.slice(0, stood)).toContainEqual(
+          expect.objectContaining({
+            type: GameEventType.UnitFell,
+            actorId: unitId,
+          }),
+        );
+        expect(events[stood + 1]).toMatchObject({
+          type: GameEventType.MovementDeclared,
+          turn: events[stood].turn,
+          payload: { unitId, standUpSucceeded: true },
+        });
+        // Standing up alone costs two.
+        expect(
+          (events[stood + 1].payload as IMovementDeclaredPayload).mpUsed,
+        ).toBeGreaterThanOrEqual(2);
         const strippedEvents = JSON.parse(
           JSON.stringify(events),
         ) as typeof events;
@@ -635,8 +620,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'a0f50cd55e5094bae3a3d942bce90426844b4952a573d55f365b441e0ad6b0aa'
-            : '78a8437212386477d81846eb92cfde8ae4c3e94d82699a21978db7a07ea97454',
+            ? '6966b29db2eb087a6800db022208ca515d24a089e923b36ea5fa7f7c94b3f57a'
+            : '660000401c26c8e361c0d4e09c8b8ba51b8fb0d4c88d2409a47bebde11f45a87',
         );
         const actual = {
           seed,
@@ -649,35 +634,37 @@ describe('GameEngine', () => {
             JSON.parse(JSON.stringify(session.currentState.units)) as unknown,
           ),
         };
-        // Seed 42 never comes to blows; seed 111 shoots, kicks, falls and
-        // stands up again.
+        // Recorded again on 2026-12-23: the computer player moves toward the
+        // enemy, and a kick counts how far both 'Mechs moved.
+        // Seed 42 once more: a location a fall destroys says whether damage
+        // moved into it (`viaTransfer`). Nothing else in the battle changed.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 0,
+              declarations: 49,
               events:
-                '4895ba870ef43d028f60624d51795a22d589ed0d25b5719e907ba5b71a9b7684',
+                '7bc0bcc634ff9056e6462ecae125ce55f99cfe792de5d3223b880531d5269832',
               outcome: {
-                winner: 'draw',
-                reason: 'turn_limit',
-                turns: 20,
+                winner: 'player',
+                reason: 'destruction',
+                turns: 16,
               },
               units:
-                'c249839b85b2a54b83fbb0d996421449e513094aa03d643e98c46c71645e620e',
+                'ef1bd99d519af3cd98eb89bef0d026993a40277047b935184560a6db7f6378bf',
             },
             '111': {
               seed: 111,
               declarations: 8,
               events:
-                '9bfec6cdc51db4488713481c558e05eb4e5fd3fa108520bcf92d1007465b1581',
+                '4c3b0a42638073ebe004852521edfb063b1f17b874ac6b56c8aee7bebbd5a74d',
               outcome: {
-                winner: 'draw',
-                reason: 'turn_limit',
-                turns: 20,
+                winner: 'player',
+                reason: 'destruction',
+                turns: 4,
               },
               units:
-                'ecc5a4de15372f2d9dcd179ff52813ab6d28223a89ac1b94bd364b61e28ee16c',
+                '5c75e40790043cdf1826c6b8fba13adfd873439970212bc72d5c681b300fde27',
             },
           }[seed],
         );

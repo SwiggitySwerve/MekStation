@@ -1,8 +1,6 @@
 /**
  * ITemporalEntity - Temporal availability interface
  * Components with introduction dates SHALL implement ITemporalEntity.
- *
- * @spec core-entity-types/spec.md
  */
 
 import { Era } from '../enums/Era';
@@ -35,18 +33,6 @@ export interface ITemporalEntity {
    * Only applicable if extinctionYear is defined.
    */
   readonly reintroductionYear?: number;
-}
-
-/**
- * Type guard to check if an object implements ITemporalEntity
- */
-export function isTemporalEntity(obj: unknown): obj is ITemporalEntity {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as ITemporalEntity).introductionYear === 'number' &&
-    typeof (obj as ITemporalEntity).era === 'string'
-  );
 }
 
 /**

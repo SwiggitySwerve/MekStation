@@ -133,5 +133,3 @@ export function useDeviceType(): DeviceType {
 
   return deviceType;
 }
-
-export default useDeviceType;

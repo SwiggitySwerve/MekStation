@@ -7,8 +7,6 @@
  * NDJSON) and rebuilds the same state. Hostile nested payloads fail closed,
  * historical BattleMech payloads still parse, and the revised schemaId
  * invalidates checkpoints cut under the previous parser.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import type { z } from 'zod';

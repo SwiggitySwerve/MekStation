@@ -1,14 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.6.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events"
- *     - "Critical Hit Events Emitted by Runner"
- *     - "Heat Lifecycle Events"
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-analytics/spec.md
- *     - "Event Log Replay Determinism Audit" (10-turn variant)
- *
  * Goal: a 10-turn 1v1 Atlas-vs-Atlas mirror, deterministically seeded,
  * exercises the full event chain emitted across P2–P5 and asserts:
  *   - Full event chain emitted (AttackDeclared / AttackResolved /
@@ -46,6 +38,7 @@ import {
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 import { type IHydratedUnitData } from '../runner/UnitHydration';
+import { expectDeclaredThenResolved } from './declaredThenResolved';
 
 jest.setTimeout(60_000);
 
@@ -202,7 +195,7 @@ describe('Scenario: Atlas-vs-Atlas mirror (P6b — task 6.6)', () => {
   });
 
   it('deterministic event log — two replays of the same seed are byte-identical (10-turn)', async () => {
-    // Per `combat-analytics/spec.md` "Event Log Replay Determinism
+    // "Event Log Replay Determinism
     // Audit" — 10-turn variant. The 100-turn byte-identical contract
     // lives in `replay-determinism.integration.test.ts` (active after
     // the seeded-roller determinism fix).
@@ -219,44 +212,6 @@ describe('Scenario: Atlas-vs-Atlas mirror (P6b — task 6.6)', () => {
   });
 
   it('causal ordering — AttackDeclared precedes AttackResolved precedes DamageApplied (per shot)', async () => {
-    // Local invariant: between two successive AttackDeclared events
-    // for the same attacker, the events MUST follow:
-    //   AttackDeclared → (resolution chain) → AttackResolved →
-    //   (damage chain — DamageApplied / LocationDestroyed / TransferDamage)
-    // Damage events MUST appear AFTER AttackResolved, never before.
-    const result = await runAtlasMirror(5);
-
-    let pendingResolved = false;
-
-    for (const event of result.events) {
-      if (event.type === GameEventType.AttackDeclared) {
-        // The previous shot (if any) MUST have closed via AttackResolved
-        // before a new declaration opens. pendingResolved must be false
-        // here.
-        expect(pendingResolved).toBe(false);
-        pendingResolved = true;
-        continue;
-      }
-      if (event.type === GameEventType.AttackResolved) {
-        pendingResolved = false;
-        continue;
-      }
-      // Damage chain events emitted in the weapon-attack phase MUST be
-      // post-resolution (pendingResolved must be false). Physical-attack
-      // phase emits its own DamageApplied under PhysicalAttackDeclared/
-      // Resolved pairs — those are scoped to a different phase string.
-      if (
-        event.type === GameEventType.DamageApplied ||
-        event.type === GameEventType.LocationDestroyed ||
-        event.type === GameEventType.TransferDamage
-      ) {
-        if (event.phase === 'weapon_attack') {
-          expect(pendingResolved).toBe(false);
-        }
-      }
-    }
-
-    // End-of-run: every declared shot has its matching resolved.
-    expect(pendingResolved).toBe(false);
+    expectDeclaredThenResolved((await runAtlasMirror(5)).events);
   });
 });

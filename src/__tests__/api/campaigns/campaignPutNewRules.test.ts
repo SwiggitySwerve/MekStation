@@ -4,8 +4,6 @@
  * transition in the creation transaction. Direct service saves, legacy
  * adoption, replicas and established histories are never pinned, and no
  * caller-supplied selection is trusted. Both storage modes, across restart.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -7,10 +7,6 @@
  *   - Velocity vector omitted when landed (altitude === 0)
  *   - Altitude badge shows "GND" when landed, numeric value otherwise
  *   - Destroyed overlay renders
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Aerospace renders aerospace token
- *        §Aerospace Velocity + Altitude Indicators
  */
 
 import { render, screen } from '@testing-library/react';

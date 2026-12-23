@@ -6,9 +6,6 @@
  * helper maps a typed rule result (never its wording) to the control that
  * corrects it; this module owns the shape, the status text and the one
  * behavior that follows a correction: open the tab and focus that control.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

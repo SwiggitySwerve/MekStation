@@ -2,8 +2,6 @@
  * Local battle-rule templates. A preset is a copy of a draft selection saved on
  * this device; applying one copies it into a campaign draft, so renaming or
  * deleting it never changes a campaign. Unreadable data is reported and kept.
- *
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { z } from 'zod';
 
@@ -14,7 +12,7 @@ import {
 import { resolveHouseRules } from '@/utils/gameplay/houseRules';
 
 export const BATTLE_RULE_PRESETS_STORAGE_KEY = 'mekstation.battleRulePresets';
-export const BATTLE_RULE_PRESET_FORMAT_VERSION = 1;
+const BATTLE_RULE_PRESET_FORMAT_VERSION = 1;
 export const BATTLE_RULE_PRESET_NAME_MAX_LENGTH = 60;
 
 export interface IBattleRulePresetStorage {

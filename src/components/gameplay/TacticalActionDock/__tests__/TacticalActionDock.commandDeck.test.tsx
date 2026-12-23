@@ -5,8 +5,6 @@
  * orders move into a labelled disclosure that shows each reason, and
  * irreversible orders sit in their own cluster. When the top rail hosts
  * the phase advance, the dock leaves it out.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -209,7 +207,6 @@ describe('describeDockInstruction', () => {
   // Live sequenced play: the rail's advance reads `Lock movement` /
   // `Lock shooting`, not End Phase, and declared shots only resolve when
   // shooting locks, so the dock names the rail's action and says why.
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   describe('sequenced phase completion', () => {
     const done = (phase: GamePhase, phaseAdvanceLabel?: string) =>
       describeDockInstruction({

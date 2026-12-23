@@ -1,13 +1,77 @@
-import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameUnit,
+  IUnitGameState,
+  MotiveDamageSeverity,
+} from '@/types/gameplay';
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
+import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
+import {
+  applyAerospaceCritical,
+  type AerospaceCritCategory,
+} from '@/utils/gameplay/aerospace/criticalHits';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
+import { applyMotiveDamageToState } from '../motiveDamage';
 import { applyCriticalHitToUnit } from './damageResolution';
+
+/** One carried hit, folded by the owner of the damage it did. */
+function applyCarriedHit(
+  unit: IUnitGameState,
+  hit: CarriedCriticalHit,
+): IUnitGameState {
+  const { combatState } = unit;
+  if (combatState?.kind === 'aero')
+    return {
+      ...unit,
+      combatState: {
+        kind: 'aero',
+        state: applyAerospaceCritical(
+          combatState.state,
+          hit.effect as AerospaceCritCategory,
+        ),
+      },
+    };
+  if (combatState?.kind === 'vehicle' && hit.componentType === MOTIVE_SYSTEM)
+    return {
+      ...unit,
+      combatState: {
+        kind: 'vehicle',
+        state: {
+          ...combatState.state,
+          motive: applyMotiveDamageToState(combatState.state.motive, {
+            severity: hit.effect as MotiveDamageSeverity,
+            mpPenalty: hit.mpPenalty ?? 0,
+          }),
+        },
+      },
+    };
+  return applyCriticalHitToUnit(unit, { ...hit, unitId: unit.id });
+}
+
+/** A crew hit stuns the crew for that battle only. */
+function withCrewAwake(unit: IUnitGameState): IUnitGameState {
+  const { combatState } = unit;
+  if (
+    combatState?.kind !== 'vehicle' ||
+    combatState.state.motive.crewStunnedPhases === 0
+  )
+    return unit;
+  const { state } = combatState;
+  return {
+    ...unit,
+    combatState: {
+      kind: 'vehicle',
+      state: { ...state, motive: { ...state.motive, crewStunnedPhases: 0 } },
+    },
+  };
+}
 
 /**
  * The unit with the locations it had lost and the critical hits it had taken
  * before this battle. Each hit folds the way it did when it landed, so a
- * damaged engine, gyro or weapon starts the battle as it ended the last one.
+ * damaged engine, gyro, weapon, motive system or avionics starts the battle as
+ * it ended the last one.
  */
 export function applyCarriedDamage(
   unit: IUnitGameState,
@@ -34,8 +98,5 @@ export function applyCarriedDamage(
     },
     lost,
   );
-  return hits.reduce(
-    (state, hit) => applyCriticalHitToUnit(state, { ...hit, unitId: unit.id }),
-    without,
-  );
+  return withCrewAwake(hits.reduce(applyCarriedHit, without));
 }

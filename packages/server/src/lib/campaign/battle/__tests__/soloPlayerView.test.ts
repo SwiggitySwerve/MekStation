@@ -1,8 +1,3 @@
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- */
 import type {
   IGameEvent,
   IGameCreatedPayload,

@@ -60,7 +60,7 @@ import {
   type AerospaceIntroYearFamily,
 } from './sourceIntroductionComponents';
 
-export { javaAerospaceCockpitIntroduction, type AerospaceIntroYearFamily };
+export { javaAerospaceCockpitIntroduction };
 
 const VGL_FACING_SUFFIX = /\s*\((?:FL|FR|RL|RR)\)$/i;
 

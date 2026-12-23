@@ -8,8 +8,6 @@
  * Engine evidence (`validateCommittedMovement`, path [start]): a standing Mek
  * pays 1 MP per hexside; a Stationary declaration is rejected; turning after
  * standing is free (MegaMek 48fcb2f64 `GetUpStep.java:63`, `TurnStep.java:78`).
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

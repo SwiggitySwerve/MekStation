@@ -4,7 +4,7 @@
  *   node --import tsx scripts/format-event-log.ts <path-to-game.jsonl>
  *
  * Writes `<input without .jsonl>.readable.txt`; the source is only read, and
- * events keep their file order. Column layout: `openspec/specs/quick-session`.
+ * events keep their file order.
  */
 import fs from 'node:fs';
 import path from 'node:path';

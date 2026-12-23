@@ -106,7 +106,9 @@ describe('CanonicalUnitService', () => {
         ],
       };
 
+      // The dropped request and the one repeat of it.
       (global.fetch as jest.Mock)
+        .mockRejectedValueOnce(new Error('Network error'))
         .mockRejectedValueOnce(new Error('Network error'))
         .mockResolvedValueOnce({
           ok: true,
@@ -117,7 +119,7 @@ describe('CanonicalUnitService', () => {
 
       const retriedIndex = await service.getIndex();
 
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch).toHaveBeenCalledTimes(3);
       expect(retriedIndex).toHaveLength(1);
       expect(retriedIndex[0]).toMatchObject({
         id: 'locust-lct-1v',

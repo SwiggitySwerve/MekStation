@@ -16,9 +16,6 @@
  * primary target, projected heat), the blocked hint and any refusal travel
  * with them so the decision reads beside Fire. The desktop band already
  * shows those panels next to Fire and gets no duplicate summary.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
@@ -219,5 +216,3 @@ function CommitSummary({
     </p>
   );
 }
-
-export default VolleyResolver;

@@ -25,11 +25,6 @@
  * Wave 7.0 Gate 4 invariant (MUST NOT be violated):
  *   Rail clicks call `onUnitSelect` → `setSelectedUnit` ONLY.
  *   `setActiveUnit` is owned exclusively by the game engine.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- *   "Tactical Turn Order Rail" ADDED requirement
- *   "Phase Progression Controls" ADDED requirement
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -360,5 +355,3 @@ export function TacticalTurnRail({
     </div>
   );
 }
-
-export default TacticalTurnRail;

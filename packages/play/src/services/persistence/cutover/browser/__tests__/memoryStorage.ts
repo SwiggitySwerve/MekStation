@@ -1,5 +1,4 @@
 /** A disposable local profile, with optional write interruption.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 export interface ITestStorage extends Storage {
   failAfterWrites: number | null;

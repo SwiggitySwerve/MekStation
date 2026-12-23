@@ -25,9 +25,6 @@
  * the ephemeral adapter everywhere, production included - an operator who
  * names the downgrade has accepted it, which is exactly the distinction
  * the production refusal is drawn on.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/design.md (Migration Plan)
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';

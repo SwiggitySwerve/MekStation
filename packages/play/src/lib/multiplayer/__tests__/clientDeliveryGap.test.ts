@@ -666,10 +666,6 @@ function openJoiningClient() {
   return { inject, sent, errors, applied };
 }
 
-/**
- * @spec openspec/specs/multiplayer-sync/spec.md (Combat Synchronization
- * Resumes from Durable Committed History: Replay overlaps live delivery)
- */
 describe('from-zero replay of a late sealed declaration', () => {
   it('never acknowledges an early high stamp over a missing receipt and requests the true gap once', () => {
     const { inject, sent, errors, applied } = openJoiningClient();

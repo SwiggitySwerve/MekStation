@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
- */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
@@ -22,6 +18,7 @@ import {
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
   GamePhase,
   GameSide,
@@ -47,6 +44,10 @@ function size(width: number, height: number) {
     value: height,
   });
 }
+// These tests press each step themselves.
+beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
+afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
+
 beforeEach(() => size(390, 844));
 afterEach(() => size(original.width, original.height));
 

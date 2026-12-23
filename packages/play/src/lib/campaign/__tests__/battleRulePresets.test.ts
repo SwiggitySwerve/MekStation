@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- */
 import {
   BATTLE_RULE_PRESETS_STORAGE_KEY,
   deleteBattleRulePreset,

@@ -7,7 +7,6 @@
  *
  * The legacy GameCreated is the first line of the committed deep-swamp capture,
  * a real production event that the strict replay pipeline accepts.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

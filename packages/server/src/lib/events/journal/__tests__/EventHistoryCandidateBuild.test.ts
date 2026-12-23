@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

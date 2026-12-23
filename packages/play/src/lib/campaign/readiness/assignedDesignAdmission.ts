@@ -9,8 +9,6 @@
  * with the combat parsers. The resulting verdicts are keyed by roster
  * `unitId` with the identity they were read for, so one bound instance
  * never admits a different instance that shares its ref.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type {
@@ -31,10 +29,7 @@ import {
   type IAssignedDesignEntry,
 } from './assignedDesignVerdict';
 
-export type {
-  AssignedDesignVerdict,
-  IAssignedDesignAdmissions,
-} from './assignedDesignVerdict';
+export type { IAssignedDesignAdmissions } from './assignedDesignVerdict';
 
 export type AssignedDesignReader = (
   campaignId: string,

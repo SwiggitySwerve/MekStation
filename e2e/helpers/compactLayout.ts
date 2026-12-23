@@ -1,6 +1,4 @@
 /** Browser checks shared by phone layouts.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 

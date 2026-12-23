@@ -2,8 +2,6 @@
  * Special Awards
  *
  * Awards for exceptional or unusual achievements.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import {

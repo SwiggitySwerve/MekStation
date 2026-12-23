@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
 import { battleArmorInventory } from '@/services/printing/recordsheet/battleArmorInventory';
@@ -48,5 +47,3 @@ export function BattleArmorAPWeaponsTab({
     </div>
   );
 }
-
-export default BattleArmorAPWeaponsTab;

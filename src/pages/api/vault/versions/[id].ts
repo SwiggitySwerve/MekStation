@@ -3,8 +3,6 @@
  *
  * GET /api/vault/versions/[id] - Get a specific version
  * DELETE /api/vault/versions/[id] - Delete a version
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

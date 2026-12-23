@@ -2,7 +2,6 @@
  * The waypoint tip and its price share one screen-space footprint with the
  * unit-name layout. Each is projected from the last leg, never from the raw
  * axial heading, so a camera turn also turns the free side of the route.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import type { Facing, ILocomotionLeg } from '@/types/gameplay';
 
@@ -52,7 +51,7 @@ export function waypointRouteDescription(total: IWaypointRouteTotal): string {
 }
 
 export const LAST_WAYPOINT_RADIUS = 11;
-export const COST_CHIP_MIN_ZOOM = 0.75;
+const COST_CHIP_MIN_ZOOM = 0.75;
 
 export interface IWaypointPath {
   readonly legs: readonly ILocomotionLeg[];

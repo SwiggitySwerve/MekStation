@@ -18,7 +18,7 @@ import { createInitialUnitState } from '../gameState/initialization';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 
 // MegaMek 48fcb2f64 Entity.java:14126-14148,15944-15948;
-// IAero.java:945-979. @spec establish-all-unit-data-parity/quirk-combat-integration
+// IAero.java:945-979.
 const config = {
   mapRadius: 8,
   turnLimit: 0,

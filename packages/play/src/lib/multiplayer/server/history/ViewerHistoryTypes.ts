@@ -8,8 +8,6 @@
  * payload keys on the player path. committedFirstRevision and
  * committedLastRevision exist only on the GM timeline variant because
  * those values are raw authority positions (design D2).
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type {

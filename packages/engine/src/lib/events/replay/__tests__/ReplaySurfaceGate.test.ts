@@ -11,9 +11,6 @@
  * through `hydrateRecoverableSessionWithReport` throws the typed
  * corrupt error on a blocked gate (no partial baseline) while a
  * healthy CONTROL match in the same storage keeps recovering.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';

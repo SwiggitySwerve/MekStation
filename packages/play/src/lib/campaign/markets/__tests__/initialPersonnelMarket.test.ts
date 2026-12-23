@@ -23,7 +23,6 @@ function campaign(patch: Partial<ICampaign> = {}): ICampaign {
   };
 }
 
-/** @spec openspec/changes/seed-initial-personnel-market/specs/markets-system/spec.md */
 describe('personnel offer identity and rolls', () => {
   afterEach(() => jest.restoreAllMocks());
 

@@ -7,9 +7,6 @@
  * disabled reason MUST surface in a tooltip OR detail pane. This
  * component is the tooltip surface; the dock's per-command button
  * shows it on hover/focus.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.3
  */
 
 import React from 'react';
@@ -56,39 +53,6 @@ export function CommandTooltip({
         <div
           className="text-tactical-primary mt-1 text-xs"
           data-testid={`command-disabled-reason-${command.id}`}
-        >
-          {tooltip.disabledReason}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Inline detail-pane variant of the tooltip — used by the right-tray
- * inspector to show the focused command's full reason without
- * requiring hover. Identical content, different layout container.
- */
-export function CommandDetailPane({
-  command,
-  availability,
-}: CommandTooltipProps): React.ReactElement {
-  const tooltip = buildCommandTooltip(command, availability);
-  return (
-    <div
-      data-testid={`command-detail-${command.id}`}
-      className="border-border-theme bg-surface-raised rounded border p-3"
-    >
-      <div className="text-text-theme-primary font-medium">{tooltip.label}</div>
-      {tooltip.hotkey && (
-        <div className="text-text-theme-secondary mt-1 text-sm">
-          Hotkey: <kbd className="font-mono">{tooltip.hotkey}</kbd>
-        </div>
-      )}
-      {tooltip.disabledReason && (
-        <div
-          className="text-warning mt-2 text-sm"
-          data-testid={`command-detail-reason-${command.id}`}
         >
           {tooltip.disabledReason}
         </div>

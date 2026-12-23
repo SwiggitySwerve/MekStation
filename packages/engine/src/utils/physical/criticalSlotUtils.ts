@@ -2,8 +2,6 @@
  * Critical Slot Utilities
  *
  * Utilities for working with critical slots per BattleTech rules.
- *
- * @spec openspec/specs/physical-properties-system/spec.md
  */
 
 /**
@@ -119,8 +117,6 @@ export function canAllocateSlots(
  * This function splits on `|` and returns both names.
  *
  * For non-pipe entries, returns a single-element array.
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function parsePipeSeparatedCritEntry(
   entry: string,
@@ -130,12 +126,4 @@ export function parsePipeSeparatedCritEntry(
     return [parts[0].trim(), parts[1].trim()] as const;
   }
   return [entry] as const;
-}
-
-/**
- * Count the number of individual items in a critical slot entry.
- * Pipe-separated entries (superheavy double-slot) count as 2.
- */
-export function countCritItems(entry: string): number {
-  return entry.includes('|') ? 2 : 1;
 }

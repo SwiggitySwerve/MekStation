@@ -12,8 +12,6 @@
  *
  * The loader is purely client-side — no network calls, no server-side
  * upload. The file's bytes are processed in-browser via `FileReader`.
- *
- * @spec openspec/specs/quick-session/spec.md
  */
 
 import React, { useCallback, useRef, useState } from 'react';

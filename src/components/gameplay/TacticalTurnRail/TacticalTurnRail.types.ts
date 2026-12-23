@@ -3,15 +3,11 @@
  *
  * Separated from the component so tests and stories can import them without
  * pulling in React, which keeps the type surface clean.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- *   "Tactical Turn Order Rail" ADDED requirement
- *   "Phase Progression Controls" ADDED requirement
  */
 
 import type { ReactNode } from 'react';
 
-import type { IPhaseQueueProjection, IPhaseBlocker } from '@/hooks/gameplay';
+import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type {
   GamePhase,
   GameSide,
@@ -21,7 +17,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-export type { IPhaseQueueProjection, IPhaseBlocker };
+export type { IPhaseQueueProjection };
 
 /**
  * Classification of a unit's current activation status within the rail.

@@ -9,11 +9,6 @@
  *   - Low-zoom glyph collapse (< 0.6) swaps in the archetype glyph
  *   - Destroyed units render with the destroyed tint, not the side tint
  *   - Sprite id resolves to the right archetype × weight
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
- *        §Built-in Facing Indicator
- *        §Sprite Scaling
- *        §Side Tint and Selection Ring
  */
 
 import { render } from '@testing-library/react';

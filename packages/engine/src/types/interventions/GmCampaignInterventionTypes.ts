@@ -18,8 +18,6 @@ export type GmCampaignInterventionDomain =
   | 'repair'
   | 'salvage';
 
-export type GmCampaignLedgerDomain = GmCampaignInterventionDomain | 'time';
-
 export type GmCampaignCorrectionFamily =
   | 'salvage-allocation'
   | 'repair-ticket'
@@ -105,13 +103,6 @@ export interface IGmCampaignProjectedTransaction {
   readonly date: string;
   readonly description: string;
 }
-
-export type GmCampaignProjectedEffectType =
-  | 'gm.campaign.salvage_allocation_corrected'
-  | 'gm.campaign.repair_ticket_corrected'
-  | 'gm.campaign.funds_transaction_corrected'
-  | 'gm.campaign.inventory_lot_corrected'
-  | 'gm.campaign.base_unit_state_corrected';
 
 export interface IGmCampaignProjectedEffectBase<TType extends string> {
   readonly type: TType;

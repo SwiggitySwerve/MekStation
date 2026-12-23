@@ -1,8 +1,6 @@
 /**
  * The roster panel shows the desk's saved roster, condition and repair facts
  * as given. Missing saved condition is reported as missing, never as damage.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';

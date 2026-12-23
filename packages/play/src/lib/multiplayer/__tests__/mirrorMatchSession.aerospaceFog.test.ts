@@ -2,7 +2,6 @@ import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 /**
  * Exercise the projection beneath fog admission and feed its actual JSON
  * frames through the client and replay gate. Private fog reads stay closed.
- * @spec openspec/specs/fog-of-war/spec.md
  */
 import {
   GameEventType,

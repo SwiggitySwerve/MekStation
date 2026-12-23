@@ -21,9 +21,6 @@
  *     that set's unit type; the dispatcher switches on `UnitType` and renders
  *     the mech component for mechs and the per-type component for everything
  *     else.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/multi-unit-tabs/spec.md
  */
 
 import React from 'react';

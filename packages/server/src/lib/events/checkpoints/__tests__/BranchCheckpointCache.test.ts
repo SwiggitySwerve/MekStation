@@ -9,8 +9,6 @@
  * one survives), a READER that hands out an OFFER and never state, and
  * the cache-only law - deleting every checkpoint changes the recovered
  * state and digest not at all, only the number of events replayed.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -289,20 +287,21 @@ describe('branch checkpoint cache', () => {
     expect(rows(db)).toEqual(before);
   });
 
-  it('refuses a different claim in an occupied slot and leaves it intact', () => {
+  it('keeps an occupied slot: same history from other reducer code is fine, another history is refused', () => {
     const db = database();
     cache(db).record(PIPELINE, 4, CHAIN[4] as string, stateAt(4), RECORDED_AT);
     const before = rows(db);
 
-    expect(() =>
+    const recordAs = (sourceTailDigest: string) =>
       cache(db).record(
         PIPELINE,
         4,
-        CHAIN[4] as string,
+        sourceTailDigest,
         { damage: 999, applied: [] },
         RECORDED_AT,
-      ),
-    ).toThrow(ReplayCheckpointError);
+      );
+    expect(recordAs(CHAIN[4] as string).kind).toBe('already-recorded');
+    expect(() => recordAs(CHAIN[3] as string)).toThrow(ReplayCheckpointError);
     expect(rows(db)).toEqual(before);
   });
 

@@ -4,8 +4,6 @@
  * Equipment browser and management for vehicles.
  * Wraps the shared EquipmentBrowser and displays mounted equipment
  * with vehicle-specific options (turret mounting, location selection).
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.3
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -304,5 +302,3 @@ function MountedEquipmentRow({
     </div>
   );
 }
-
-export default VehicleEquipmentTab;

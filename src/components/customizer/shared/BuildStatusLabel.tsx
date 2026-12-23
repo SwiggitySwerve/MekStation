@@ -10,8 +10,6 @@ import {
   type BuildStatusSummary,
 } from './buildStatusSummary';
 
-export type { BuildState } from './buildStatusSummary';
-
 /**
  * The one look of each severity, shared by the status button, the panel,
  * the Overview readiness rows, the section-tab dots and the readouts

@@ -1,4 +1,3 @@
-// @spec openspec/specs/multiplayer-game-surface/spec.md
 import { cleanup } from '@testing-library/react';
 
 /**

@@ -16,10 +16,6 @@
  * journal-authority command has committed; afterwards the campaign uses a
  * compatible journal reader or enters a truthful `blocked` state — never a
  * silent legacy fallback. Journal rows are never deleted by any transition.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8, D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/event-store/spec.md
  */
 
 import type {
@@ -87,11 +83,6 @@ export function campaignSchemaPipelineFingerprint(): string {
     );
   }
   return memoizedFingerprint;
-}
-
-/** Test seam: clear the fingerprint memo (pack contents never change at runtime). */
-export function resetCampaignSchemaPipelineFingerprintForTests(): void {
-  memoizedFingerprint = null;
 }
 
 function baseMarker(

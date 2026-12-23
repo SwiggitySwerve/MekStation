@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import {
   act,
   fireEvent,
@@ -257,7 +256,6 @@ it('keeps both side armor values when editing the Flatbed Railcar within the sam
   expect(bindVehicle(after).pipCounts).toEqual(bindVehicle(before).pipCounts);
 });
 
-// @spec openspec/specs/record-sheet-export/spec.md
 // MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintTank.java:169-180,
 // PrintAero.java:158-163. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
 // Engine.java:518-528 and Tank.java:387-418.

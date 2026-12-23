@@ -2,7 +2,6 @@
  * Browser-side oracle for the private campaign loop. Observe only the public
  * response delivered to this player. No app imports, local store seeding or
  * simulation shortcuts.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import {
   expect,

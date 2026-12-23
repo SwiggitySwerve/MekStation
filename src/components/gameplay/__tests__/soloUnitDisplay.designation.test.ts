@@ -4,8 +4,6 @@
  * stock design. The solo board, feed, targets and replay table name the
  * stock design and its mass, keep the pilot as the distinguishing cue, and
  * leave the recorded session untouched.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 

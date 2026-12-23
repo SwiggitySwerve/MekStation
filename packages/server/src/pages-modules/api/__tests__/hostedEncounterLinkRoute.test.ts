@@ -1,9 +1,6 @@
 /**
  * Hosted encounter link route through real auth, campaign session, co-op
  * mission create and SQLite (complete-encounters-without-page 4.1).
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

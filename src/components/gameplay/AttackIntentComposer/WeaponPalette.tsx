@@ -14,8 +14,6 @@
  *
  * Toggling calls `onToggleWeapon(weaponId)` — assignment routing (against
  * the focused target) lives in the store reducer, never here.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React, { useId } from 'react';
@@ -408,5 +406,3 @@ export function WeaponPalette({
     </div>
   );
 }
-
-export default WeaponPalette;

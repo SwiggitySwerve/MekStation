@@ -14,8 +14,6 @@
  * "shape-of-distribution" cue without inflating the result payload. A
  * visually hidden `<table>` lists the bucket counts as a screen-reader
  * fallback.
- *
- * @spec openspec/changes/add-quick-sim-result-display/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -267,5 +265,3 @@ export function TurnCountHistogram({
     </div>
   );
 }
-
-export default TurnCountHistogram;

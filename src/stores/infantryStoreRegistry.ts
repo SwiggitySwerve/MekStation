@@ -3,8 +3,6 @@
  *
  * Manages all active infantry store instances.
  * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- *
- * @spec openspec/changes/add-personnel-customizer/tasks.md
  */
 
 import { StoreApi } from 'zustand';
@@ -44,18 +42,6 @@ export function getInfantryStore(
   return infantryRegistry.get(infantryId);
 }
 
-export function hasInfantryStore(infantryId: string): boolean {
-  return infantryRegistry.has(infantryId);
-}
-
-export function getAllInfantryIds(): string[] {
-  return infantryRegistry.getAllIds();
-}
-
-export function getInfantryStoreCount(): number {
-  return infantryRegistry.getCount();
-}
-
 export function createAndRegisterInfantry(
   options: CreateInfantryOptions,
 ): StoreApi<InfantryStore> {
@@ -75,10 +61,6 @@ export function hydrateOrCreateInfantry(
 
 export function unregisterInfantryStore(infantryId: string): boolean {
   return infantryRegistry.unregister(infantryId);
-}
-
-export function deleteInfantry(infantryId: string): boolean {
-  return infantryRegistry.delete(infantryId);
 }
 
 export function clearAllInfantryStores(clearStorage = false): void {

@@ -1,8 +1,8 @@
-/* @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 /* Preserve reach contours, terrain deltas and the chosen path. The ordinary
    range colors and per-destination totals would obscure the sight area. */
 .planningSight path[data-hex-overlay-kind^='movement-'] {
-  opacity: 0.12;
+  fill-opacity: 0.12;
+  stroke-opacity: 0.12;
 }
 .planningSight [data-movement-badge-mp-cost],
 .planningSight [data-movement-step-terrain-cost] {

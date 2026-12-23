@@ -17,8 +17,6 @@
  * layer (`useHostIntentRouter`, server harness, integration tests)
  * passes a session snapshot in and gets translated host events, a
  * host-owned command, or a structured rejection back.
- *
- * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import type {
@@ -100,9 +98,7 @@ export {
   type IEjectIntentPayload,
   type IEndPhaseIntentPayload,
   type IGoProneIntentPayload,
-  type IRequestSpotIntentPayload,
   type IStandIntentPayload,
-  type ITorsoTwistIntentPayload,
   type IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
 

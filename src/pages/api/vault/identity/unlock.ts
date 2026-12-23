@@ -2,8 +2,6 @@
  * Vault Identity Unlock API
  *
  * POST - Unlock identity with password
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -5,6 +5,7 @@
  */
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import {
   LEVELS,
@@ -131,6 +132,32 @@ export async function prepareBody(
   return withOutcomes(chosen, outcomes);
 }
 
+/** Both levels of a print. A gun which the length of a lens does not suit at
+ * either level passes it over at both, and the print is measured again. */
+async function measureLevels(
+  input: Parameters<typeof measureLevel>[0],
+  print: Readonly<Record<MountLevel, Parameters<typeof measureLevel>[2]>>,
+) {
+  const lensless = new Set<string>();
+  const measured = (level: MountLevel, studio?: readonly ISeatHardpoint[]) =>
+    withContext(`${input.asset.id} ${level}`, async () => {
+      const passed = { ...input, lensless: Array.from(lensless) };
+      const found = await measureLevel(passed, level, print[level], studio);
+      for (const id of found.unsuited) {
+        if (lensless.has(id)) throw Error(id + ' is unsuited without a lens');
+        lensless.add(id);
+      }
+      return found;
+    });
+  for (;;) {
+    const before = lensless.size;
+    const high = await measured(MountLevel.Studio);
+    if (lensless.size > before) continue;
+    const low = await measured(MountLevel.Board, high.ownSeats);
+    if (lensless.size === before) return { high, low };
+  }
+}
+
 async function fitPrint(
   body: IGalleryJob['body'],
   choice: IGalleryPrint,
@@ -165,24 +192,14 @@ async function fitPrint(
     assassinPods: pairedAssassinPods(choice),
     pointsDirectory,
   };
-  const high = await withContext(asset.id + ' studio', () =>
-    measureLevel(input, MountLevel.Studio, arm?.studio ?? choice.studio),
-  );
-  const low = await withContext(asset.id + ' board', () =>
-    measureLevel(
-      input,
-      MountLevel.Board,
-      arm?.board ?? choice.board,
-      high.ownSeats,
-    ),
-  );
+  const { high, low } = await measureLevels(input, arm ?? choice);
   onMeasured?.({
     modelId: asset.id,
     geometry,
     surfaces: { studio: high.surfaces, board: low.surfaces },
     paired: {
-      studio: (arm?.studio ?? choice.studio).paired,
-      board: (arm?.board ?? choice.board).paired,
+      studio: (arm ?? choice).studio.paired,
+      board: (arm ?? choice).board.paired,
     },
   });
   const { levels, details } = registerPreviewContacts(
@@ -209,6 +226,12 @@ async function fitPrint(
     });
     const { roster, status } = attachment ?? item;
     const fitted = attachment ?? { studio, board };
+    // A back the fitting holds itself was never measured.
+    const own = attachment?.own ?? [];
+    const backs = ({ stockBacks }: typeof high) =>
+      stockBacks[i].filter(
+        (h) => !own.includes(h.seat) && !own.includes(h.gun),
+      );
     const { weapons, disagreement } = status;
     const warnings = [...roster.warnings];
     if (disagreement) warnings.push('roster-disagreement:' + id);
@@ -222,6 +245,7 @@ async function fitPrint(
       ...attachment?.evidence,
       studio: [...fitted.studio],
       board: [...fitted.board],
+      hanging: { studio: backs(high), board: backs(low) },
       clear: placementClear(status, fitted.studio, fitted.board),
     };
   });

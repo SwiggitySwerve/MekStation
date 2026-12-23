@@ -16,8 +16,6 @@
  *
  * Fog: hidden and last-known contacts draw no raised model, so they never
  * yield and neither their live position nor their fitted parts are read.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 
@@ -77,7 +75,7 @@ export function raisedArtYieldClipPath(
 }
 
 /** Keys of cells whose projected movement is a legal (reachable) move. */
-export function legalDestinationKeys(
+function legalDestinationKeys(
   lookup: ReadonlyMap<string, ITacticalMapHexProjection> | undefined,
 ): readonly string[] {
   if (!lookup) return [];

@@ -1,8 +1,7 @@
 /**
  * Mixed vehicle chin-turret + body/side volley to-hit agreement tests.
  *
- * Local rule authority: `openspec/specs/firing-arc-calculation/spec.md`
- * (Requirement: Vehicle Chin Turret Pivot Penalty, lines 183-200) charges +1
+ * Local rule, in `weaponAttackBuilder.RULES.md`: charges +1
  * (`Chin Turret Pivot`) only on weapons mounted in a pivoted `TurretType.CHIN`
  * turret, never on body or sponson weapons, unpivoted turrets, or non-chin
  * turrets.
@@ -16,8 +15,8 @@
  *   mounts (`LOC_FRONT`/`LOC_LEFT`/`LOC_RIGHT`/`LOC_REAR`).
  * - `megamek/src/megamek/common/units/VTOL.java:80-86` places the VTOL chin
  *   turret on `LOC_TURRET`.
- * Note: the +1 chin-turret pivot to-hit penalty is a local MekStation OpenSpec
- * policy, not a MegaMek Java to-hit modifier.
+ * Note: the +1 chin-turret pivot to-hit penalty is a local MekStation
+ * rule, not a MegaMek Java to-hit modifier.
  */
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';

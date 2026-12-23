@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/campaign-persistence/spec.md
  * Functions Playwright serializes into the page. Each is self-contained and
  * reaches storage only through the handles captured by the loader before
  * the owner bundle ran (see pageBundle.ts).

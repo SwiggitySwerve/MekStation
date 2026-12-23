@@ -1,5 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
-
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 /** Side with the higher total. `rollInitiative` rerolls ties before asking. */

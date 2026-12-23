@@ -2,8 +2,6 @@
  * `deriveBattleSeed` — proves the per-battle engine seed is a pure
  * function of the campaign's resolved seed and the scenario's stable id,
  * with no wall-clock input, per design D4 (task 3.1).
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

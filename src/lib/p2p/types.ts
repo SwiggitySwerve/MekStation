@@ -2,8 +2,6 @@
  * P2P Vault Sync Types
  *
  * Type definitions for peer-to-peer synchronization infrastructure.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 import type { IndexeddbPersistence } from 'y-indexeddb';
@@ -187,36 +185,6 @@ export interface ISyncRoomActions {
   setLocalPeerName: (name: string) => void;
   /** Clear error state */
   clearError: () => void;
-}
-
-/**
- * Synced vault store state.
- */
-export interface ISyncedVaultState {
-  /** Vault items indexed by ID */
-  items: Record<string, ISyncableVaultItem>;
-  /** Sync metadata indexed by item ID */
-  metadata: Record<string, ISyncMetadata>;
-}
-
-/**
- * Synced vault store actions.
- */
-export interface ISyncedVaultActions {
-  /** Add an item to the synced vault */
-  addItem: (item: ISyncableVaultItem) => void;
-  /** Remove an item from the synced vault */
-  removeItem: (id: string) => void;
-  /** Update an item in the synced vault */
-  updateItem: (id: string, data: Partial<ISyncableVaultItem>) => void;
-  /** Enable or disable sync for an item */
-  toggleSync: (id: string, enabled: boolean) => void;
-  /** Get all items of a specific type */
-  getItemsByType: (type: SyncableItemType) => readonly ISyncableVaultItem[];
-  /** Get sync state for an item */
-  getSyncState: (id: string) => SyncState;
-  /** Import an item from a peer (one-time copy, sync disabled) */
-  importFromPeer: (item: ISyncableVaultItem) => string;
 }
 
 // =============================================================================

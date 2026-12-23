@@ -153,15 +153,6 @@ export interface IGmCombatInterventionCommandPayload {
   readonly visibleToPlayerIds?: readonly string[];
 }
 
-export type GmCombatProjectedEffectType =
-  | 'gm.combat.reposition_facing_corrected'
-  | 'gm.combat.damage_critical_corrected'
-  | 'gm.combat.heat_ammo_corrected'
-  | 'gm.combat.turn_order_corrected'
-  | 'gm.combat.lifecycle_corrected'
-  | 'gm.combat.attack_resolution_corrected'
-  | 'gm.combat.objective_state_corrected';
-
 export interface IGmCombatProjectedEffectBase<TType extends string> {
   readonly type: TType;
   readonly family: GmCombatCorrectionFamily;

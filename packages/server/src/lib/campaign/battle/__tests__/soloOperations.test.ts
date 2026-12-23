@@ -1,5 +1,4 @@
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import {
   readSoloSource,
   soloDatabase,

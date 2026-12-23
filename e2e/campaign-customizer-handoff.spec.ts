@@ -6,7 +6,6 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
-import { createHash } from 'node:crypto';
 
 import warhammer from '../public/data/units/battlemechs/1-age-of-war/standard/Warhammer WHM-6R.json';
 import { persistCampaignThroughDashboard } from './fixtures/campaign';
@@ -16,7 +15,6 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
-import { captureCamp01AttestedPng } from './helpers/uxWalkthrough';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 const persistedCampaignIds = new Set<string>();
@@ -434,7 +432,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await waitForCampaignStores(page);
     await putLocalOnlyDesign(page, localOnly);
     await page.goto('/gameplay/campaigns/create');
-    await page.getByTestId('campaign-name-input').fill('CAMP-01E Saved Picker');
+    await page.getByTestId('campaign-name-input').fill('Saved Picker');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
@@ -468,16 +466,6 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       String(saved.revision),
     );
     expect(await selected.getAttribute('data-testid')).not.toContain(saved.id);
-    if (process.env.CAMP01_INVOCATION_ID === 'camp-01e-picker-browser') {
-      await page.evaluate(() =>
-        (document.activeElement as HTMLElement | null)?.blur(),
-      );
-      await page.waitForTimeout(1000);
-      await captureCamp01AttestedPng(page, 'desktop.png');
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(1000);
-      await captureCamp01AttestedPng(page, 'mobile-390x844.png');
-    }
   });
 
   test('creates a saved custom unit campaign through accepted server persistence', async ({
@@ -535,7 +523,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       });
     });
     await page.goto('/gameplay/campaigns/create');
-    await page.getByTestId('campaign-name-input').fill('CAMP-01F Persist Co.');
+    await page.getByTestId('campaign-name-input').fill('Persist Co.');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
@@ -582,14 +570,6 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       unitSource: 'custom',
       sourceVersion: saved.revision,
     });
-    // prettier-ignore
-    if (process.env.CAMP01_INVOCATION_ID === 'camp-01f-persistence-browser') {
-      const digest = (kind: string, raw: string) => `sha256:${createHash('sha256').update(`camp01-entity/v1\0${kind}\0${raw}`).digest('hex')}`;
-      const campaign = digest('campaign', campaignId);
-      const roster = digest('roster-instance', accepted?.unitId ?? '');
-      const unitRef = digest('unit-ref', savedId);
-      await testInfo.attach('camp01-campaign-persistence-authority/v1', { body: JSON.stringify({ requestMethod: 'PUT', acceptedResult: 'saved', acceptedCampaignId: campaign, persistedCampaignId: campaign, acceptedRosterInstanceId: roster, persistedRosterInstanceId: roster, acceptedUnitRef: unitRef, persistedUnitRef: unitRef, acceptedUnitSource: 'custom', persistedUnitSource: 'custom', acceptedRootForceContainsInstance: true, persistedRootForceContainsInstance: true, acceptedConstructionPayloadAbsent: true, persistedConstructionPayloadAbsent: true, successSuppressedOnFailure: true, retryCampaignIdMatched: true, conflictRetryCampaignIdMatched: true, conflictOverwritePrevented: true }), contentType: 'application/json' });
-    }
   });
 
   test('cold reloads a saved custom unit into Mech Bay without source substitution', async ({
@@ -600,7 +580,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     const savedId = saved.id;
     const savedName = saved.name;
     await page.goto('/gameplay/campaigns/create');
-    await page.getByTestId('campaign-name-input').fill('CAMP-01G Mech Bay Co.');
+    await page.getByTestId('campaign-name-input').fill('Mech Bay Co.');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
@@ -668,14 +648,6 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(page.getByTestId(`mech-bay-row-${instanceId}`)).toHaveText(
       /70 tons/,
     );
-    // prettier-ignore
-    if (process.env.CAMP01_INVOCATION_ID === 'camp-01g-mech-bay-browser') {
-      const digest = (kind: string, raw: string) => `sha256:${createHash('sha256').update(`camp01-entity/v1\0${kind}\0${raw}`).digest('hex')}`;
-      const roster = digest('roster-instance', instanceId ?? '');
-      const unitRef = digest('unit-ref', savedId);
-      const name = digest('saved-design', savedName);
-      await testInfo.attach('camp01-mech-bay-authority/v1', { body: JSON.stringify({ coldReloaded: true, persistedResolvedRosterInstanceId: roster, displayedResolvedRosterInstanceId: roster, persistedResolvedUnitRef: unitRef, authorityResolvedUnitRef: unitRef, resolvedUnitSource: 'custom', resolvedCachedNameDigest: name, resolvedDisplayedNameDigest: name, resolvedCachedTonnage: 70, resolvedDisplayedTonnage: 70, bvStatus: 'unavailable', bvAvailabilityHonest: true, persistedUnresolvedRosterInstanceId: roster, displayedUnresolvedRosterInstanceId: roster, persistedUnresolvedUnitRef: unitRef, displayedUnresolvedUnitRef: unitRef, unresolvedUnitSource: 'custom', unresolvedCachedNameDigest: name, unresolvedDisplayedNameDigest: name, unresolvedCachedTonnage: 70, unresolvedDisplayedTonnage: 70, unresolvedSourceVisible: true, stockSubstitutionAbsent: true }), contentType: 'application/json' });
-    }
   });
 
   test('fights with the refitted design once Advance Day finishes the refit', async ({

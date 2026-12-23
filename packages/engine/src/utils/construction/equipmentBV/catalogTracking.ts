@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-services/spec.md */
 import type { EquipmentCatalogEntry } from './types';
 
 function freezeReadonlyEntryField(
@@ -22,7 +21,7 @@ function freezeReadonlyEntryField(
  * or frozen, while freezing copies of the interface's explicitly readonly
  * nested fields (`special`, `allowedUnitTypes`, `ranges`).
  */
-export function cloneEntryWithFrozenReadonlyFields(
+function cloneEntryWithFrozenReadonlyFields(
   entry: EquipmentCatalogEntry,
 ): EquipmentCatalogEntry {
   const copy: EquipmentCatalogEntry = { ...entry };

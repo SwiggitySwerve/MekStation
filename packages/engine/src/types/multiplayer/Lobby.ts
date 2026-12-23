@@ -16,8 +16,6 @@
  *   - Seats are flat (one array on the meta) rather than nested by side
  *     so producers/consumers don't have to walk a 2-level tree to find
  *     a slot by id.
- *
- * @spec openspec/changes/add-multiplayer-lobby-and-matchmaking-2-8/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';
@@ -30,7 +28,7 @@ import { PlayerRefSchema, type IPlayerRef } from './Player';
 
 /**
  * The complete enumeration of supported team layouts. Wave 3b ships every
- * variant in `tasks.md`; future expansion (e.g., `5v5`) would add a
+ * planned variant; future expansion (e.g., `5v5`) would add a
  * literal here AND a matching entry in `LAYOUT_SPECS` below.
  */
 export type TeamLayout =

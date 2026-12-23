@@ -9,8 +9,6 @@
  * Mirrors the WarShip handler's topology, where types live in
  * `@/types/unit/CapitalShipInterfaces` and the leaves never import
  * from the orchestrator.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import {

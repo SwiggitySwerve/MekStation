@@ -1,8 +1,6 @@
 /**
  * Read-only view of the desk roster. Every value comes from the server desk;
  * a missing saved value stays "not recorded" and is never counted as damage.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';

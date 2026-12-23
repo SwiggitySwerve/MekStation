@@ -4,9 +4,6 @@
  * `/compare` compares stock catalog units side by side; `/compare?design=...`
  * (or `?mode=design`) compares a saved library design with a base. The URL
  * contract lives in `src/pages-modules/compare/designCompareRoute.ts`.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
