@@ -14,10 +14,15 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { unitSaleValue } from '@/lib/campaign/markets/unitSale';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
+import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 
@@ -138,6 +143,43 @@ it('shows the player the quirks of a check in the Mech Bay', async () => {
   expect(screen.getByTestId('mech-bay-maintenance-rugged')).toHaveTextContent(
     'Rugged: checked every 0.75 days',
   );
+});
+
+it('leaves the quirks out of a campaign that plays without them', async () => {
+  seed(['easy', 'rugged'], { playWithoutQuirks: true });
+  await advance();
+  expect(check('easy')?.targetNumber).toBe(6);
+  expect(check('easy')?.quirks).toBeUndefined();
+  expect(live().unitMaintenance?.rugged.cycleLength).toBeUndefined();
+  const famous = unitSaleValue(
+    live(),
+    'famous',
+    catalog(DESIGNS.famous),
+    1_000_000,
+  );
+  expect(famous.quirks).toEqual([]);
+});
+
+it('loads a campaign saved with the old Use Quirks option, with quirks on', async () => {
+  seed(['easy']);
+  const saved = JSON.parse(JSON.stringify(serializeCampaign(live())));
+  saved.options.useQuirks = false;
+  delete saved.options.playWithoutQuirks;
+  const loaded = deserializeCampaignBody(saved);
+  campaignStore().getState().updateCampaign({ options: loaded.options });
+  await advance();
+  expect(check('easy')?.quirks).toEqual(['Easy to Maintain -1']);
+});
+
+it('offers the switch on the campaign options page', () => {
+  seed([]);
+  const field = campaignOptionSections(live().options)
+    .flatMap(({ fields }) => fields)
+    .find(({ meta }) => meta.key === 'playWithoutQuirks');
+  expect(field).toMatchObject({
+    value: false,
+    meta: { label: 'Play Without Quirks', type: 'boolean' },
+  });
 });
 
 it('sells a well regarded unit for more and an obsolete one for less', () => {

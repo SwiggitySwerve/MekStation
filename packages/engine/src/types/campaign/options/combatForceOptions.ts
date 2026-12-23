@@ -65,13 +65,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.trackAmmunition,
   },
-  useQuirks: {
-    key: 'useQuirks',
+  playWithoutQuirks: {
+    key: 'playWithoutQuirks',
     group: OptionGroupId.Combat,
-    label: 'Use Quirks',
-    description: 'Whether to use quirks system',
+    label: 'Play Without Quirks',
+    description:
+      "Turns off unit quirks in this campaign's battles, maintenance checks and sale prices.",
     type: 'boolean',
-    defaultValue: defaults.useQuirks,
+    defaultValue: defaults.playWithoutQuirks ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

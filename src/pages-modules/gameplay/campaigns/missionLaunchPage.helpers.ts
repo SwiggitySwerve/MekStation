@@ -8,6 +8,7 @@ import type { IEncounter } from '@/types/encounter';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -126,7 +127,7 @@ export function buildLaunchEncounter(
       opponentDeploymentZone: 'north',
     },
     victoryConditions: [],
-    optionalRules: [],
+    optionalRules: campaignOptionalRules(campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {

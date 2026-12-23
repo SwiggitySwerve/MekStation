@@ -519,6 +519,42 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     );
   });
 
+  it('launches a co-op mission without quirks when the campaign plays without them', async () => {
+    const baseCampaign = createCampaign('Co-op Without Quirks', 'mercenary');
+    const rootForce = makeForce(baseCampaign.rootForceId, ['u-host-1']);
+    const mission = createMission({
+      id: 'mission-alpha',
+      name: 'Selected mission',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...baseCampaign,
+      id: 'campaign-coop-1',
+      options: { ...baseCampaign.options, playWithoutQuirks: true },
+      missions: new Map([[mission.id, mission]]),
+      forces: new Map([[rootForce.id, rootForce]]),
+      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+    });
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      force: makeForce('force-guest', ['u-guest-1']),
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const launchButton = await screen.findByTestId('coop-launch-mission');
+    await waitFor(() => expect(launchButton).not.toBeDisabled());
+    await act(async () => {
+      launchButton.click();
+    });
+    expect(mockLaunchCoopMission.mock.calls[0][0]).toMatchObject({
+      optionalRules: ['quirks_off'],
+    });
+  });
+
   it('materializes non-co-op mission launch before routing to the encounter', async () => {
     const campaign = makeSoloLaunchCampaign('Solo Launch Probe');
     mockGetCampaign.mockReturnValue(campaign);

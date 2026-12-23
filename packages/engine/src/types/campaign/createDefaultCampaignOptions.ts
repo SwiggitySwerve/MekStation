@@ -66,7 +66,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     pilotDeathChance: 0.1,
     autoEject: true,
     trackAmmunition: true,
-    useQuirks: false,
+    playWithoutQuirks: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

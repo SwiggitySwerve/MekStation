@@ -163,6 +163,10 @@ const SECTIONS: readonly {
     ],
   },
   {
+    title: 'Rules Of Battle',
+    options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
     title: 'Display',
     options: [{ key: 'enableDayReportNotifications' }],
   },

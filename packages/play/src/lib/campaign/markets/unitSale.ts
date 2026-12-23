@@ -19,7 +19,10 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
-import { saleQuirkModifiers } from '@/utils/gameplay/quirkModifiers';
+import {
+  campaignUnitQuirks,
+  saleQuirkModifiers,
+} from '@/utils/gameplay/quirkModifiers';
 
 import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { localMarketRefusal } from './offerLifecycle';
@@ -76,7 +79,7 @@ export function unitSaleValue(
     campaign.unitMaintenance?.[unitId] ?? NEW_UNIT_MAINTENANCE;
   const damaged = isUnitDamagedForSale(campaign, unitId);
   const quirks = saleQuirkModifiers(
-    design.quirks ?? [],
+    campaignUnitQuirks(options, design.quirks),
     campaign.currentDate.getUTCFullYear(),
   );
   return {

@@ -3,8 +3,28 @@
  * (Part.java:1220-1232, Maintenance.java:121-130) and the price a unit sells
  * for (Mek.java:4022-4028, Unit.java:1998-2003).
  */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
+import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
+
+type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
+
+/** The optional rules every battle the campaign starts takes from it. */
+export function campaignOptionalRules(
+  options: QuirkOption | undefined,
+): readonly string[] {
+  return options?.playWithoutQuirks ? [QUIRKS_OFF] : [];
+}
+
+/** A unit's quirks as this campaign's own rules see them. */
+export function campaignUnitQuirks(
+  options: QuirkOption,
+  quirks: readonly string[] | undefined,
+): readonly string[] {
+  return options.playWithoutQuirks ? [] : (quirks ?? []);
+}
 
 /** The quirks a campaign keeps with a unit's limits for its day steps. */
 const MAINTENANCE_QUIRKS = [

@@ -77,7 +77,8 @@ export interface ICampaignOptions {
   readonly pilotDeathChance: number;
   readonly autoEject: boolean;
   readonly trackAmmunition: boolean;
-  readonly useQuirks: boolean;
+  /** Set to turn unit quirks off in this campaign; they apply otherwise. */
+  readonly playWithoutQuirks?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

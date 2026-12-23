@@ -11,6 +11,8 @@ export {
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
 export {
+  campaignOptionalRules,
+  campaignUnitQuirks,
   maintenanceCycleMultiplier,
   maintenanceQuirkModifiers,
   maintenanceQuirksOf,
