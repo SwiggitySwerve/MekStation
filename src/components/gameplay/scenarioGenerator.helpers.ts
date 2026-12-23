@@ -35,10 +35,10 @@ export const BIOME_OPTIONS = [
 export const DIFFICULTY_OPTIONS = [
   { value: '0.5', label: 'Easy (50% BV)' },
   { value: '0.75', label: 'Normal-Easy (75% BV)' },
-  { value: '1.0', label: 'Normal (100% BV)' },
+  { value: '1', label: 'Normal (100% BV)' },
   { value: '1.25', label: 'Hard (125% BV)' },
   { value: '1.5', label: 'Very Hard (150% BV)' },
-  { value: '2.0', label: 'Extreme (200% BV)' },
+  { value: '2', label: 'Extreme (200% BV)' },
 ];
 
 export const SKILL_LEVEL_OPTIONS = [
