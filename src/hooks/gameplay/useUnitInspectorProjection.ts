@@ -10,7 +10,6 @@
  */
 
 import type {
-  IComponentDamageState,
   IGameSession,
   IGameUnit,
   IUnitGameState,
@@ -41,6 +40,7 @@ import {
   getVehicleWeightClass,
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -151,10 +151,14 @@ function buildInspectorWeapons(
   });
 }
 
-function collectCriticalEffects(
-  componentDamage: IComponentDamageState | undefined,
-  destroyedLocations: readonly string[],
-): readonly string[] {
+function collectCriticalEffects({
+  componentDamage,
+  destroyedLocations,
+  pilotWounds,
+}: Pick<
+  IUnitGameState,
+  'componentDamage' | 'destroyedLocations' | 'pilotWounds'
+>): readonly string[] {
   const effects: string[] = [];
 
   if (!componentDamage) {
@@ -180,7 +184,12 @@ function collectCriticalEffects(
     effects.push(`Sensor Hit ×${componentDamage.sensorHits}`);
   }
   if (componentDamage.cockpitHit) {
-    effects.push('Cockpit Destroyed');
+    // Losing the only pilot is lethal; a two-seat cockpit has one more.
+    effects.push(
+      pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+        ? 'Cockpit Destroyed'
+        : 'Cockpit Hit, One Crew Member Killed',
+    );
   }
   if (componentDamage.heatSinksDestroyed > 0) {
     effects.push(`Heat Sinks Destroyed ×${componentDamage.heatSinksDestroyed}`);
@@ -311,10 +320,7 @@ function buildFriendlyProjection(
         unitState,
       ),
     ),
-    criticalEffects: collectCriticalEffects(
-      unitState.componentDamage,
-      unitState.destroyedLocations,
-    ),
+    criticalEffects: collectCriticalEffects(unitState),
     movementThisTurn: unitState.movementThisTurn,
     hexesMoved: unitState.hexesMovedThisTurn,
   };

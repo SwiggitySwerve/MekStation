@@ -63,7 +63,7 @@ export interface IComponentDamageState {
   readonly sensorHits: number;
   /** Life support hits: 0-2. Enables pilot heat damage when damaged. */
   readonly lifeSupport: number;
-  /** Cockpit destroyed = pilot killed. */
+  /** A cockpit was hit: its pilot is dead, or one of two crew members. */
   readonly cockpitHit: boolean;
   /** Actuator destruction state per actuator type. */
   readonly actuators: Partial<Record<ActuatorType, boolean>>;
