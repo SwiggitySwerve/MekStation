@@ -13,8 +13,8 @@ import { describe, expect, it } from '@jest/globals';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydration';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
@@ -505,8 +505,7 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
   });
 
   it('end-to-end Atlas AS7-D CT crits destroy slot 10 (atlas-as7-d-medium-laser-3) then slot 11 (atlas-as7-d-medium-laser-4) independently', async () => {
-    const service = getNodeCanonicalUnitService();
-    const atlas = await service.getById('atlas-as7-d');
+    const atlas = catalogUnitById('atlas-as7-d');
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 

@@ -1,4 +1,4 @@
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
@@ -9,7 +9,6 @@ import { baseInput } from './vehicleBV.test.helpers';
 // Each row below cites battleValue.total under expected-reference-policy.json:
 // MegaMek 48fcb2f64, MML 62bf193, mm-data 50f7efe; ignore C3/skill/TAG.
 describe('Canonical vehicles (pinned MegaMek BV)', () => {
-  const catalog = new NodeCanonicalUnitService(process.cwd());
   it.each([
     // Row 8283: vehicles/3039u/Demolisher Heavy Tank (Mk. I).blk
     ['demolisher-heavy-tank-mk-i', 981],
@@ -22,7 +21,7 @@ describe('Canonical vehicles (pinned MegaMek BV)', () => {
     // Row 8330: vehicles/3039u/LRM Carrier.blk
     ['lrm-carrier', 833],
   ] as const)('%s matches its pinned reference BV', (id, expectedBV) => {
-    const unit = catalog.getByIdSync(id, { family: 'vehicles', strict: true });
+    const unit = catalogUnitById(id, 'vehicles');
     if (!unit) throw new Error(`Missing canonical vehicle ${id}`);
     expect(calculateUnitBV(unit)).toBe(expectedBV);
   });

@@ -36,9 +36,10 @@ export function readCatalogIndex(
 /**
  * One committed catalogue unit, read from disk as a fresh object. The engine
  * itself never reads files, so its tests use this and not the server's reader.
+ * A test that knows the file name reads it with `readCatalogUnit` (catalogBattle.ts).
  * Throws when the catalogue has no such unit.
  */
-export function readCatalogUnit(
+export function catalogUnitById(
   reference: string,
   family?: UnitFamily,
 ): IFullUnit {

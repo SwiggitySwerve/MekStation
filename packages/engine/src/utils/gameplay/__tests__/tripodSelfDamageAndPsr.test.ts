@@ -19,11 +19,11 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { standUpCapabilityFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementProfiles';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
 import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
@@ -64,10 +64,8 @@ import {
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-const catalog = getNodeCanonicalUnitService();
-
 function loadCatalogUnit(id: string) {
-  const unit = catalog.getByIdSync(id);
+  const unit = catalogUnitById(id);
   if (!unit) throw new Error(`Missing catalog fixture: ${id}`);
   return unit;
 }

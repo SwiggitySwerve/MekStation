@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 
 import { isDirectFireBVWeapon } from '../battleValueWeapons';
 import { calculateUnitBV } from '../bvAdapter';
@@ -10,9 +10,7 @@ describe('targeting computer eligibility from native weapon flags', () => {
     (id) => expect(isDirectFireBVWeapon(id)).toBe(false),
   );
   it('matches pinned Java for Partisan 3134 Upgrade', () => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:partisan-aa-vehicle-3134-upgrade',
-    );
+    const unit = catalogUnitById('vehicles:partisan-aa-vehicle-3134-upgrade');
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(553);
   });

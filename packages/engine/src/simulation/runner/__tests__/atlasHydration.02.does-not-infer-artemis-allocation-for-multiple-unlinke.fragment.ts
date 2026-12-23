@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -76,8 +76,7 @@ it('hydrates prototype Artemis IV guidance from matching FCS and Artemis-capable
 });
 
 it('hydrates Artemis V guidance from matching FCS and Artemis V-capable ammo', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('alpha-wolf-b');
+  const fullUnit = catalogUnitById('alpha-wolf-b');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -93,8 +92,7 @@ it('hydrates Artemis V guidance from matching FCS and Artemis V-capable ammo', a
 });
 
 it('hydrates Atlas armor: per-location map sums to 304 across 11 locations', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -121,8 +119,7 @@ it('hydrates Atlas armor: per-location map sums to 304 across 11 locations', asy
 });
 
 it('hydrates Atlas internal structure: 100t profile (HD=3, CT=31, ST=21, arm=17, leg=21)', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -140,8 +137,7 @@ it('hydrates Atlas internal structure: 100t profile (HD=3, CT=31, ST=21, arm=17,
 });
 
 it('hydrates Atlas heat sinks from the catalog', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 

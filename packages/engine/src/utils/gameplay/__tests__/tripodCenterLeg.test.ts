@@ -25,9 +25,9 @@ import type {
   IWeaponAttack,
 } from '@/types/gameplay';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { resolveWeaponHit as resolveRunnerWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import {
@@ -87,10 +87,8 @@ import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamag
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks/resolution';
 import { destroyedLegAndArmsStandBlock } from '@/utils/gameplay/standUpRules';
 
-const catalog = getNodeCanonicalUnitService();
-
 function loadCatalogUnit(id: string) {
-  const unit = catalog.getByIdSync(id);
+  const unit = catalogUnitById(id);
   if (!unit) throw new Error(`Missing catalog fixture: ${id}`);
   return unit;
 }

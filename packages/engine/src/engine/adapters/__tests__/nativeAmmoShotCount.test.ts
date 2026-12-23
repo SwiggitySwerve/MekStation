@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
 import { resolveNativeAmmoBin } from '@/utils/construction/battleValueAmmo';
 
@@ -8,9 +8,7 @@ it.each([
   'IS Ammo LRM-20:shots3#:OMNI',
   'IS Ammo LRM-20:OMNI:Shots3#',
 ])('retains the declared shot count in %s through hydration', (id) => {
-  const source = getNodeCanonicalUnitService().getByIdSync(
-    'vehicles:ac-2-carrier',
-  );
+  const source = catalogUnitById('vehicles:ac-2-carrier');
   if (!source) throw new Error('Missing AC/2 Carrier fixture');
   const bins = Object.values(
     hydrateAmmoStateFromFullUnit({

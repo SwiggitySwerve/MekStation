@@ -7,14 +7,13 @@
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { GameSide } from '@/types/gameplay';
 
-const catalog = getNodeCanonicalUnitService();
 function load(ref: string): IFullUnit {
-  const unit = catalog.getByIdSync(ref);
+  const unit = catalogUnitById(ref);
   if (!unit) throw new Error(`Missing fixture ${ref}`);
   return unit;
 }

@@ -1,12 +1,12 @@
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { infantryCatalogFacts } from '@/utils/construction/infantry/infantrySourceMounts';
 
 // Catalog counts share the enhancement's key; BV reads them as `<key>Count`.
 it('keeps catalog prosthetic enhancement names apart from their counts', () => {
-  const unit = new NodeCanonicalUnitService().getByIdSync(
+  const unit = catalogUnitById(
     'manei-domini-attack-squad-tau-zombie',
-    { family: 'infantry', strict: true },
+    'infantry',
   );
   if (!unit) throw new Error('Missing catalog unit');
   expect(infantryCatalogFacts(unit)?.tags).toMatchObject({
