@@ -43,7 +43,6 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'utility.eject': 'upload',
   'utility.withdraw': 'undo',
   'utility.concede': 'stop',
-  'movement.stabilize': 'location',
   'movement.cancel': 'close',
   'movement.activate-masc': 'chevrons-right',
   'movement.activate-supercharger': 'flame',

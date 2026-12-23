@@ -1,6 +1,6 @@
 /**
  * Movement command family - walk, run, sprint, evade, jump, stand-up,
- * posture transitions, MASC/Supercharger activation, stabilize, cancel.
+ * posture transitions, MASC/Supercharger activation, cancel.
  *
  * Wave 7.2 PR-D: command adapters bind to `activeUnitId` (whose turn it is)
  * from the tactical shell. Availability predicates are PURE - same input,
@@ -59,7 +59,6 @@ export function buildMovementCommands(
       ...(showSupercharger ? (['Supercharger'] as const) : []),
     ]),
     ...buildRuntimeMovementStateCommands(ctx),
-    MovementStabilizeCommand,
     MovementCancelCommand,
   ];
 }
@@ -110,22 +109,6 @@ const MovementActivateSuperchargerCommand: ITacticalCommand = {
   },
   commit() {
     return { actionId: 'activate-supercharger', payload: {} };
-  },
-};
-
-const MovementStabilizeCommand: ITacticalCommand = {
-  ...movementSupportCommandBase(true),
-  id: 'movement.stabilize',
-  label: 'Stabilize',
-  availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
-    return unavailable
-      ? { available: false, reason: unavailable }
-      : { available: true };
-  },
-  commit() {
-    return { actionId: 'stabilize', payload: {} };
   },
 };
 
