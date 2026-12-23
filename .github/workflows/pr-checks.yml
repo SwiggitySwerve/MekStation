@@ -306,6 +306,14 @@ jobs:
           npm run qc:agent-invariants
           npm run test:agent-invariants
 
+      # Imports between engine, play, server and web. The exception list is
+      # compared with main's, so this needs the full history checked out above.
+      - name: Check and test package boundaries
+        if: ${{ !cancelled() }}
+        run: |
+          npm run qc:boundaries
+          npm run test:boundaries
+
       - name: Generate Next.js route types
         if: ${{ !cancelled() }}
         run: npx next typegen
