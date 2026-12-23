@@ -100,6 +100,41 @@ describe('/api/equipment/catalog', () => {
     });
   });
 
+  describe('GET countOnly', () => {
+    it.each(['true', '1'])(
+      'returns the count of the full list without the items for %s',
+      async (countOnly) => {
+        mockGetAllEquipment.mockReturnValue([
+          { id: 'medium-laser', name: 'Medium Laser' },
+          { id: 'heat-sink', name: 'Heat Sink' },
+        ]);
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query: { countOnly },
+        });
+
+        await handler(req, res);
+
+        expect(res._getStatusCode()).toBe(200);
+        const data = parseSuccessResponse(res);
+        expect(data.count).toBe(2);
+        expect(data).not.toHaveProperty('data');
+      },
+    );
+
+    it('rejects an invalid value', async () => {
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { countOnly: 'yes' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(parseErrorResponse(res).error).toBe('Invalid countOnly parameter');
+    });
+  });
+
   describe('GET weapons only', () => {
     it('should return only weapons when type=weapons', async () => {
       const mockWeapons = [
