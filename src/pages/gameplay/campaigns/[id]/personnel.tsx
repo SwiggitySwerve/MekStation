@@ -23,6 +23,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSidePanel';
+import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
 import { Card, EmptyState, PageLayout } from '@/components/ui';
 import {
   getLoadedCampaign,
@@ -37,12 +38,14 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 
 interface PilotRosterRowProps {
   pilot: ICampaignRosterEntry;
+  unitName?: string;
   isSelected: boolean;
   onClick: () => void;
 }
 
 function PilotRosterRow({
   pilot,
+  unitName,
   isSelected,
   onClick,
 }: PilotRosterRowProps): React.ReactElement {
@@ -64,8 +67,8 @@ function PilotRosterRow({
           </p>
         </div>
         {pilot.assignedUnitId && (
-          <span className="text-text-theme-muted font-mono text-xs">
-            {pilot.assignedUnitId}
+          <span className="text-text-theme-muted text-xs">
+            {unitName ?? pilot.assignedUnitId}
           </span>
         )}
       </div>
@@ -80,6 +83,7 @@ function PilotRosterRow({
 export default function PersonnelPage(): React.ReactElement {
   const shell = useCampaignPageShell('Personnel');
   const pilots = useCampaignRosterStore((state) => state.pilots);
+  const units = useCampaignRosterStore((state) => state.units);
   const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
 
   const pending = renderPendingCampaignPage(shell, {
@@ -89,6 +93,7 @@ export default function PersonnelPage(): React.ReactElement {
   if (pending) return pending;
 
   const campaign = getLoadedCampaign(shell);
+  const { intent, unit: intentUnitId } = shell.query;
 
   return (
     <PageLayout
@@ -107,6 +112,9 @@ export default function PersonnelPage(): React.ReactElement {
         campaign={campaign}
         routeId="personnel"
       />
+      {intent === 'assign-pilot' && typeof intentUnitId === 'string' && (
+        <UnitPilotPicker unitId={intentUnitId} />
+      )}
       {pilots.length === 0 ? (
         <EmptyState
           title="No pilots in this campaign roster"
@@ -120,6 +128,10 @@ export default function PersonnelPage(): React.ReactElement {
               <PilotRosterRow
                 key={pilot.pilotId}
                 pilot={pilot}
+                unitName={
+                  units.find((unit) => unit.unitId === pilot.assignedUnitId)
+                    ?.unitName
+                }
                 isSelected={selectedPilotId === pilot.pilotId}
                 onClick={() => setSelectedPilotId(pilot.pilotId)}
               />

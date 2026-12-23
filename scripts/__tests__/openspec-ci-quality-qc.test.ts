@@ -23,9 +23,10 @@ const e2eTimeoutMinutes: number = JSON.parse(
  */
 const GATE_JOB = 'e2e';
 const CHANGE_GATE_IF =
-  "needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'";
+  "steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'";
 // Drafts hold the shards until the PR is ready (Lint and Test accepts it).
-const DRAFT_HOLD_IF = "needs.detect-changes.outputs.ready == 'true'";
+const DRAFT_HOLD_IF =
+  "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 const GATE_COMMAND =
   'run: node scripts/playwright/run-ci-e2e.mjs test ' +
   'e2e/active-session-recovery.spec.ts ' +
@@ -37,7 +38,7 @@ const GATE_COMMAND =
   'e2e/customizer-mech-crew-roster.spec.ts ' +
   'e2e/gm-campaign-ledger-control-plane.spec.ts ' +
   '--project=chromium --retries=0 --trace=retain-on-failure ' +
-  '--workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/gates';
+  '--workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/gates';
 
 interface ValidatorManifest {
   status: string;
@@ -72,6 +73,13 @@ function mutateJob(
   const mutated = mutate(block);
   expect(mutated).not.toBe(block);
   return workflow.slice(0, start) + mutated + workflow.slice(end);
+}
+
+/** Rewrite only the gates step: the data specs above it use the same server. */
+function mutateGateStep(block: string, mutate: (step: string) => string) {
+  const at = block.indexOf('      - name: Run seam anchor');
+  expect(at).toBeGreaterThan(-1);
+  return block.slice(0, at) + mutate(block.slice(at));
 }
 
 function jobErrors(manifest: ValidatorManifest): ValidatorManifest['errors'] {
@@ -122,7 +130,7 @@ describe('OpenSpec CI quality QC validator', () => {
     const result = runValidator();
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('workflowContracts=10/10');
+    expect(result.stdout).toContain('workflowContracts=4/4');
     expect(result.stdout).toContain('protectedContexts=1');
     expect(result.stdout).toMatch(/activeOpenSpecChanges=\d+/);
     expect(result.stdout).toMatch(/accountedActiveOpenSpecChanges=\d+/);
@@ -384,22 +392,6 @@ describe('OpenSpec CI quality QC validator', () => {
     );
   });
 
-  it('rejects a workflow that drops the jest-dom skip list check', () => {
-    const workflow = readWorkflow();
-    const mutated = workflow.replace(
-      'run: node scripts/jest/jest-dom-usage.js --check',
-      'run: node scripts/jest/jest-dom-usage.js',
-    );
-    expect(mutated).not.toBe(workflow);
-    const mutatedPath = path.join(tempDir, 'pr-checks.yml');
-    writeText(mutatedPath, mutated);
-    const result = runValidator(['--json'], {
-      MEKSTATION_PR_WORKFLOW_PATH: mutatedPath,
-    });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain('jest-dom-skip-list-is-safe');
-  });
-
   describe('per-PR browser regression gates', () => {
     function runWithWorkflow(workflow: string): ValidatorManifest {
       const mutatedPath = path.join(tempDir, 'pr-checks.yml');
@@ -573,16 +565,23 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/6)',
-            '    name: E2E Gate (${{ matrix.shard }}/6)',
+            '    name: E2E (${{ matrix.shard }}/8)',
+            '    name: E2E Gate (${{ matrix.shard }}/8)',
           ),
         'workflow-job-token-missing',
       ],
       [
-        'required needs',
+        // Without its id every gate is empty and the shard skips its browser.
+        'change detection id',
+        GATE_JOB,
+        (block: string) => block.replace('        id: changes\n', ''),
+        'workflow-job-condition-invalid',
+      ],
+      [
+        'change detection command',
         GATE_JOB,
         (block: string) =>
-          block.replace('    needs: detect-changes', '    needs: []'),
+          block.replace('run: node scripts/ci/ci-changes.mjs', 'run: echo'),
         'workflow-job-token-missing',
       ],
       [
@@ -590,7 +589,7 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            "        if: needs.detect-changes.outputs.code != 'true' && needs.detect-changes.outputs.e2e != 'true'",
+            "        if: steps.changes.outputs.code != 'true' && steps.changes.outputs.e2e != 'true'",
             '        if: false',
           ),
         'workflow-job-condition-invalid',
@@ -675,8 +674,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4, 5, 6]',
-            '        shard: [1, 2, 3, 4, 5]',
+            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]',
+            '        shard: [1, 2, 3, 4, 5, 6, 7]',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -685,8 +684,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4, 5, 6]',
-            '        shard: [1, 2, 3, 4, 5, 6]\n        exclude:\n          - shard: 6',
+            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]',
+            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n        exclude:\n          - shard: 8',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -762,18 +761,15 @@ describe('OpenSpec CI quality QC validator', () => {
         'widened draft hold',
         GATE_JOB,
         (block: string) =>
-          block.replace(
-            '    if: ' + DRAFT_HOLD_IF,
-            "    if: needs.detect-changes.outputs.ready != 'false'",
-          ),
+          block.replace('    if: ' + DRAFT_HOLD_IF, '    if: always()'),
       ],
       [
         'ignored job failure expression',
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/6)',
-            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/6)',
+            '    name: E2E (${{ matrix.shard }}/8)',
+            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/8)',
           ),
       ],
       [
@@ -799,11 +795,10 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '      - name: Setup Node + caches + install deps\n        if: ' +
-              CHANGE_GATE_IF,
+            '      - name: Setup Node + caches + install deps\n',
             '      - name: Setup Node + caches + install deps\n        if: false && (' +
               CHANGE_GATE_IF +
-              ')',
+              ')\n',
           ),
       ],
       [
@@ -828,13 +823,17 @@ describe('OpenSpec CI quality QC validator', () => {
         'development server substituted',
         GATE_JOB,
         (block: string) =>
-          block.replace('node .next/standalone/server.js', 'node server.js'),
+          mutateGateStep(block, (step) =>
+            step.replace('node .next/standalone/server.js', 'node server.js'),
+          ),
       ],
       [
         'invalid standalone hostname',
         GATE_JOB,
         (block: string) =>
-          block.replace("HOSTNAME: '127.0.0.1'", "HOSTNAME: 'localhost'"),
+          mutateGateStep(block, (step) =>
+            step.replace("HOSTNAME: '127.0.0.1'", "HOSTNAME: 'localhost'"),
+          ),
       ],
       [
         // The library-smoke suite runs next and writes its own report folder.
@@ -927,7 +926,9 @@ describe('OpenSpec CI quality QC validator', () => {
       [
         'runs one shard for every matrix leg',
         (block: string) =>
-          block.replace(' --shard=${{ matrix.shard }}/6', ' --shard=1/6'),
+          mutateGateStep(block, (step) =>
+            step.replace(' --shard=${{ matrix.shard }}/8', ' --shard=1/8'),
+          ),
       ],
     ] as const)('rejects a browser gate that %s', (_label, mutate) => {
       const manifest = runWithWorkflow(

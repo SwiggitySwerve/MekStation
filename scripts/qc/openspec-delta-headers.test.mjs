@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
 
 import { installHint, openspecBin } from '../../tools/openspec/run.mjs';
+import { STATIC_CHECKS } from '../ci/static-checks.mjs';
+import { requiredStaticChecks } from './openspec-ci-contracts.mjs';
+import { validateStaticChecks } from './openspec-workflow-contracts.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const validator = path.join(
@@ -110,95 +113,96 @@ test('accepts the current repository deltas through the CI validator', () => {
   assert.deepEqual(manifest.errors, []);
 });
 
-test('CI runs the validator and Node tests without a docs-only change gate', () => {
-  const workflow = parse(
+const readWorkflow = () =>
+  parse(
     fs.readFileSync(
       path.join(repoRoot, '.github/workflows/pr-checks.yml'),
       'utf8',
     ),
   );
+
+test('CI runs the strict and delta-header checks on docs-only pull requests', () => {
+  const workflow = readWorkflow();
   assert.equal(workflow.on.pull_request.paths, undefined);
   assert.equal(workflow.on.pull_request['paths-ignore'], undefined);
-  const job = workflow.jobs['static-checks'];
-  assert.equal(job.needs, 'detect-changes');
-  assert.equal(job.if, undefined);
-  assert.equal(job['continue-on-error'], undefined);
-  const step = job.steps.find(
-    (entry) =>
-      entry.name === 'Validate OpenSpec delta headers and regression tests',
+  const errors = [];
+  validateStaticChecks(
+    workflow.jobs,
+    STATIC_CHECKS,
+    requiredStaticChecks,
+    errors,
   );
-  assert.ok(step, 'static checks must contain the OpenSpec step');
-  assert.equal(step.if, '${{ !cancelled() }}');
-  assert.equal(step['continue-on-error'], undefined);
-  assert.equal(
-    step.run.trim(),
-    'node --test scripts/qc/openspec-delta-headers.test.mjs\nnpm run qc:openspec-ci:validate',
-  );
-  const strict = job.steps.find(
-    (entry) => entry.name === 'Validate OpenSpec specs (strict)',
-  );
-  assert.ok(
-    strict,
-    'static checks must contain the separate strict OpenSpec step',
-  );
-  assert.equal(strict.run, 'npm run openspec:validate');
-  assert.equal(strict.if, '${{ !cancelled() }}');
-  assert.equal(strict['continue-on-error'], undefined);
-  assert.ok(job.steps.indexOf(strict) < job.steps.indexOf(step));
+  assert.deepEqual(errors, []);
   assert.ok(workflow.jobs['lint-and-test'].needs.includes('static-checks'));
 });
 
+const STRICT = 'Validate OpenSpec specs (strict)';
+for (const [label, mutate] of [
+  ['deleted strict check', (list, at) => list.splice(at, 1)],
+  ['strict check without its command', (list, at) => (list[at].run = [])],
+  ['renamed strict check', (list, at) => (list[at].name = 'Other')],
+  ['code-gated strict check', (list, at) => (list[at].gates = ['code'])],
+  ['strict check listed twice', (list, at) => list.push(list[at])],
+]) {
+  test(`CI validator rejects a list with a ${label}`, () => {
+    const list = structuredClone(STATIC_CHECKS);
+    mutate(
+      list,
+      list.findIndex(({ name }) => name === STRICT),
+    );
+    const errors = [];
+    validateStaticChecks(
+      readWorkflow().jobs,
+      list,
+      requiredStaticChecks,
+      errors,
+    );
+    assert.match(errors[0]?.message ?? '', /Validate OpenSpec specs/);
+  });
+}
+
 for (const [label, mutate] of [
   [
-    'deleted strict step',
-    (_workflow, job, strict) => {
-      job.steps.splice(job.steps.indexOf(strict), 1);
+    'deleted list step',
+    (_workflow, job, step) => {
+      job.steps.splice(job.steps.indexOf(step), 1);
     },
   ],
   [
-    'strict step without !cancelled()',
-    (_workflow, _job, strict) => {
-      delete strict.if;
+    'list step that runs only some checks',
+    (_workflow, _job, step) => {
+      step.run += ' --only Lint';
     },
   ],
   [
-    'deleted strict command',
-    (_workflow, _job, strict) => {
-      delete strict.run;
+    'list step only in another job',
+    (workflow, job, step) => {
+      job.steps.splice(job.steps.indexOf(step), 1);
+      workflow.jobs['detect-changes'].steps.push(step);
     },
   ],
   [
-    'strict command only in another job',
-    (workflow, _job, strict) => {
-      delete strict.run;
-      workflow.jobs['detect-changes'].steps.push({
-        run: 'npm run openspec:validate',
-      });
+    'code-gated list step',
+    (_workflow, _job, step) => {
+      step.if = "steps.changes.outputs.code == 'true'";
     },
   ],
   [
-    'renamed strict step',
-    (_workflow, _job, strict) => {
-      strict.name = 'Other';
+    'list step without the detected gates',
+    (_workflow, _job, step) => {
+      step.env.CI_GATES = '{}';
     },
   ],
   [
-    'code-gated strict step',
-    (_workflow, _job, strict) => {
-      strict.if =
-        "${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}";
+    'list step continuing on error',
+    (_workflow, _job, step) => {
+      step['continue-on-error'] = true;
     },
   ],
   [
-    'strict step continuing on error',
-    (_workflow, _job, strict) => {
-      strict['continue-on-error'] = true;
-    },
-  ],
-  [
-    'strict step using an unsafe shell',
-    (_workflow, _job, strict) => {
-      strict.shell = 'python';
+    'list step using an unsafe shell',
+    (_workflow, _job, step) => {
+      step.shell = 'python';
     },
   ],
   [
@@ -214,13 +218,6 @@ for (const [label, mutate] of [
     },
   ],
   [
-    'strict step after regression tests',
-    (_workflow, job, strict) => {
-      job.steps.splice(job.steps.indexOf(strict), 1);
-      job.steps.push(strict);
-    },
-  ],
-  [
     'static job dropped from aggregator',
     (workflow) => {
       workflow.jobs['lint-and-test'].needs = workflow.jobs[
@@ -231,18 +228,11 @@ for (const [label, mutate] of [
 ]) {
   test(`CI validator rejects ${label}`, (t) => {
     const env = fixture(t, {});
-    const workflow = parse(
-      fs.readFileSync(
-        path.join(repoRoot, '.github/workflows/pr-checks.yml'),
-        'utf8',
-      ),
-    );
+    const workflow = readWorkflow();
     const job = workflow.jobs['static-checks'];
-    const strict = job.steps.find(
-      (step) => step.name === 'Validate OpenSpec specs (strict)',
-    );
-    assert.ok(strict, 'mutation requires the strict step');
-    mutate(workflow, job, strict);
+    const step = job.steps.find(({ run }) => run === requiredStaticChecks.run);
+    assert.ok(step, 'mutation requires the list step');
+    mutate(workflow, job, step);
     const file = path.join(
       path.dirname(env.MEKSTATION_OPENSPEC_CHANGES_DIR),
       'workflow.yml',
@@ -252,11 +242,7 @@ for (const [label, mutate] of [
       ...env,
       MEKSTATION_PR_WORKFLOW_PATH: file,
     });
-    assert.equal(
-      status,
-      1,
-      'weakened strict validation must fail the CI contract',
-    );
+    assert.equal(status, 1, 'a weakened static job must fail the CI contract');
     assert.ok(
       manifest.errors.some((error) => error.jobId === 'static-checks'),
       JSON.stringify(manifest.errors),

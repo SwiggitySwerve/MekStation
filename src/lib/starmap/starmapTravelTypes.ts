@@ -1,5 +1,4 @@
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
-import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Money } from '@/types/campaign/Money';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
@@ -25,6 +24,7 @@ export interface IStarmapProgressSummary {
   readonly medicalSummary: string;
 }
 
+/** An estimate of a journey's time and cost. Nothing commits it. */
 export interface IStarmapTravelPreview {
   readonly status: StarmapTravelPreviewStatus;
   readonly reasons: readonly string[];
@@ -44,6 +44,5 @@ export interface IStarmapTravelPreview {
   readonly progressSummary: IStarmapProgressSummary;
   readonly generatedEvents: readonly IDayEvent[];
   readonly routeAssumptions: readonly string[];
-  readonly afterCampaign?: ICampaign;
   readonly generatedAt: string;
 }

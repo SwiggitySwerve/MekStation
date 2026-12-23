@@ -39,6 +39,23 @@ export function addCampaignDays(date: Date, count: number): Date {
 }
 
 /**
+ * `count` calendar months later, on the same day of the month or the target
+ * month's last day when it is shorter (31 January + 1 is 28 February).
+ */
+export function addCampaignMonths(date: Date, count: number): Date {
+  const next = new Date(date.getTime());
+  next.setDate(1);
+  next.setMonth(next.getMonth() + count);
+  const lastDay = new Date(
+    next.getFullYear(),
+    next.getMonth() + 1,
+    0,
+  ).getDate();
+  next.setDate(Math.min(date.getDate(), lastDay));
+  return next;
+}
+
+/**
  * Whole calendar days between two dates, never negative.
  *
  * Both ends are normalised to local midnight first, so the result counts

@@ -153,6 +153,17 @@ function binsFor(
   return [...exact, ...sameType];
 }
 
+/** Whether a bin of any of these types feeds the weapon, spent or not. */
+export function hasBinFor(
+  ammoState: Readonly<Record<string, IAmmoSlotState>>,
+  weaponTypes: readonly string[],
+  weaponId?: string,
+): boolean {
+  return weaponTypes.some(
+    (type) => binsFor(ammoState, type, weaponId).length > 0,
+  );
+}
+
 function isSameAmmunition(first: string, second: string): boolean {
   const a = ammunitionTypeOf(first);
   const b = ammunitionTypeOf(second);

@@ -17,6 +17,7 @@
  * @spec openspec/specs/repair-maintenance/spec.md
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
   IUnitCombatState,
@@ -73,6 +74,97 @@ export function subtractOutstandingRepairWork(
       state.destroyedComponents,
     ),
   };
+}
+
+/**
+ * The queue with every active battle ticket cancelled that repeats another
+ * battle's ticket and whose damage is no longer there, or is wholly covered
+ * by newer tickets. Older saves queued the full shortage again after each
+ * battle, so the newest ticket covers it all. A ticket with no counterpart,
+ * manual and maintenance orders, and units whose condition or limits are not
+ * recorded, are left alone. Returns the same queue when nothing is surplus.
+ */
+export function cancelSurplusRepairTickets(
+  campaign: Pick<
+    ICampaign,
+    'repairQueue' | 'unitCombatStates' | 'unitMaxStates'
+  >,
+): readonly IRepairTicket[] | undefined {
+  const queue = campaign.repairQueue;
+  if (!queue) return queue;
+  const open = new Map<string, IUnitCombatState>();
+  const surplus = new Set<IRepairTicket>();
+  for (const ticket of [...queue].reverse()) {
+    const { unitId, kind } = ticket;
+    const state = open.get(unitId) ?? campaign.unitCombatStates[unitId];
+    const maxState = campaign.unitMaxStates?.[unitId];
+    if (
+      ticket.source !== 'combat' ||
+      kind === 'heat-recovery' ||
+      !isActiveRepairTicket(ticket) ||
+      !state?.combatReady ||
+      !maxState ||
+      !queue.some((other) => repeatsRepair(ticket, other))
+    )
+      continue;
+    const rest = subtractOutstandingRepairWork(state, maxState, [ticket]);
+    if (hasWorkFor(ticket, state, maxState)) open.set(unitId, rest);
+    else surplus.add(ticket);
+  }
+  if (surplus.size === 0) return queue;
+  return queue.map((ticket) =>
+    surplus.has(ticket) ? { ...ticket, status: 'cancelled' } : ticket,
+  );
+}
+
+/** Two battles' tickets for the same place or part of one unit. */
+function repeatsRepair(ticket: IRepairTicket, other: IRepairTicket): boolean {
+  return (
+    other.source === 'combat' &&
+    other.matchId !== ticket.matchId &&
+    other.unitId === ticket.unitId &&
+    other.kind === ticket.kind &&
+    other.location === ticket.location &&
+    other.ammoBinId === ticket.ammoBinId &&
+    other.componentName === ticket.componentName
+  );
+}
+
+/** Unrecorded values count as work: only a known repair is a finished one. */
+function hasWorkFor(
+  ticket: IRepairTicket,
+  state: IUnitCombatState,
+  maxState: IUnitMaxState,
+): boolean {
+  const short = (
+    current: number | undefined,
+    max: number | undefined,
+  ): boolean => current == null || max === undefined || current < max;
+  switch (ticket.kind) {
+    case 'armor':
+      return short(
+        state.currentArmorPerLocation[ticket.location ?? ''],
+        maxState.maxArmorPerLocation[ticket.location ?? ''],
+      );
+    case 'structure':
+      return short(
+        state.currentStructurePerLocation[ticket.location ?? ''],
+        maxState.maxStructurePerLocation[ticket.location ?? ''],
+      );
+    case 'ammo':
+      return short(
+        state.ammoRemaining[ticket.ammoBinId ?? ''],
+        maxState.maxAmmoPerBin[ticket.ammoBinId ?? ''],
+      );
+    case 'component':
+      return (
+        !ticket.componentName ||
+        withoutReplacedComponent(state.destroyedComponents, ticket) !==
+          state.destroyedComponents
+      );
+    case 'heat-recovery':
+      return true;
+  }
 }
 
 function committedKey(ticket: IRepairTicket, field: PointField): string | null {

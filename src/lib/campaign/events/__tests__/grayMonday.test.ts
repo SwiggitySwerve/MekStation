@@ -142,7 +142,7 @@ describe('grayMonday', () => {
       expect(event?.effects).toContainEqual(
         expect.objectContaining({
           type: 'notification',
-          message: 'Contract payments suspended - employer cannot pay',
+          message: 'Employers are begging for more time to pay',
           severity: 'critical',
         }),
       );

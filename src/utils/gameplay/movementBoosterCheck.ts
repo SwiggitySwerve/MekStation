@@ -26,6 +26,7 @@ import {
   type CriticalHitEvent,
   selectCriticalSlot,
 } from './criticalHitResolution';
+import { defaultD6Roller } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import {
@@ -110,12 +111,12 @@ export function movementBoosterPsr(
 export function appendMovementBoosterChecks<Log extends ICombatLog>(
   session: Log,
   move: IBoostedMove,
-  d6Roller: () => D6Roller,
+  d6Roller: () => D6Roller | undefined,
 ): { readonly session: Log; readonly mayMove: boolean } {
   const checks = movementBoosterChecks(move);
   if (checks.length === 0) return { session, mayMove: true };
 
-  const roller = d6Roller();
+  const roller = d6Roller() ?? defaultD6Roller;
   const { unit, optionalRules } = move;
   const { resolutions, passed } = resolveMovementEnhancementChecks({
     checks,

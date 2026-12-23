@@ -67,7 +67,7 @@ export interface CampaignRosterActions {
 
   /** Replace a bound roster atomically; refuse wrong campaigns or duplicate ids. */
   replaceUnitsForCampaign: (
-    campaignId: string,
+    campaignId: string | null,
     units: IRosterUnitProjection[],
   ) => boolean;
 
@@ -102,8 +102,11 @@ export interface CampaignRosterActions {
     patches: ReadonlyMap<string, Partial<ICampaignRosterEntry>>,
   ) => void;
 
-  /** Assign a pilot to a unit */
+  /** Seat a pilot in a unit; they leave any unit they had. */
   assignPilot: (unitId: string, pilotId: string) => void;
+
+  /** Take a pilot out of their unit. */
+  unassignPilot: (pilotId: string) => void;
 
   /** Get unit readiness status */
   getUnitReadiness: (unitId: string) => UnitReadiness;

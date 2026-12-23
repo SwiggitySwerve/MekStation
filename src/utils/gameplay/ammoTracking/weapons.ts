@@ -15,6 +15,7 @@ import {
   findAvailableAmmoBin,
   getTotalAmmo,
   hasAmmoForWeapon,
+  hasBinFor,
   normalizeAmmoWeaponType,
 } from './state';
 
@@ -147,14 +148,18 @@ export function isAmmoDependent(weapon: IWeaponAmmoData): boolean {
   return weapon.ammoPerTon > 0 || requiresExplicitAmmo(weapon);
 }
 
-/** Preserve the AI's legacy unknown-count allowance. */
+/**
+ * An unknown count does not hold the computer player back, except on a missile
+ * of unknown capacity. A count of zero does, whatever the catalog capacity: a
+ * rocket launcher has none there and one round of its own.
+ */
 export function hasAmmoForAI(
   weapon: IWeaponAmmoData,
   remaining: number | undefined,
 ): boolean {
   if (requiresExplicitAmmo(weapon)) return isUsableRoundCount(remaining);
   return !(
-    isAmmoDependent(weapon) &&
+    (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name)) &&
     remaining !== undefined &&
     remaining <= 0
   );
@@ -173,7 +178,10 @@ export function hasAmmoForDamagePreview(
   );
 }
 
-/** Project current compatible-bin totals without inventing quantities. */
+/**
+ * Rounds left for every weapon that draws on ammunition: those with a catalog
+ * capacity, and any other non-energy weapon that has a bin, spent or not.
+ */
 export function ammoFromWeapons<
   TWeapon extends IWeaponAmmoData & { readonly id: string },
 >(
@@ -190,18 +198,24 @@ export function ammoFromWeapons<
       if (personal !== 'personal') ammo[weapon.id] = personal.remaining;
       continue;
     }
-    if (isAmmoDependent(weapon)) {
-      const families = new Set(
+    const families = [
+      ...new Set(
         [
           baseAmmoFamily(weapon),
           ...(weapon.firingModes?.modes.flatMap((mode) =>
             mode.ammoWeaponType === undefined ? [] : [mode.ammoWeaponType],
           ) ?? []),
         ].map(normalizeAmmoWeaponType),
-      );
+      ),
+    ];
+    if (
+      isAmmoDependent(weapon) ||
+      (!isEnergyWeapon(weapon.name) &&
+        hasBinFor(ammoState, families, weapon.id))
+    ) {
       ammo[weapon.id] = getTotalAmmo(
         ammoState,
-        [...families].filter(
+        families.filter(
           (family) =>
             !requiresExplicitAmmo(weapon) ||
             hasAmmoForAttack(ammoState, weapon, family),

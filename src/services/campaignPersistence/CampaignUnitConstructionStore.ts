@@ -11,7 +11,9 @@
  * - Every read recomputes the sha256 over identity, version and bytes;
  *   a mismatch throws `corrupt` rather than handing back altered bytes.
  * - Writing the same record again is a no-op; any other record for a
- *   recorded unit throws `conflict`. There is no replace path.
+ *   recorded unit throws `conflict`.
+ * - Only a finished refit replaces a unit's copy, with the copy held for its
+ *   order (`captureAssignedConstructions.ts`).
  *
  * The caller supplies the SQLite handle (its own transaction included);
  * this module never opens or looks up another.
@@ -267,6 +269,23 @@ export function writeCampaignUnitConstruction(
       record.data,
       digest,
     );
+  })();
+}
+
+/** Remove one recorded construction, with its assignment. */
+export function deleteCampaignUnitConstruction(
+  db: Database.Database,
+  campaignId: string,
+  unitId: string,
+): void {
+  db.transaction(() => {
+    for (const table of [
+      'campaign_unit_construction',
+      'campaign_unit_assignment',
+    ])
+      db.prepare(
+        `DELETE FROM ${table} WHERE campaign_id = ? AND unit_id = ?`,
+      ).run(campaignId, unitId);
   })();
 }
 

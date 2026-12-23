@@ -10,6 +10,13 @@ use its predicates instead of repeating status classifications.
   Completed and cancelled orders are terminal no-ops. Hours, validation
   history, estimates and targets remain intact. Cancelled orders cannot
   advance, consume hours or apply their target configuration.
+- An order names the complete design the unit becomes (`targetDesign`), saved
+  to the library when it is ordered. The server keeps a copy from that save on,
+  so later library edits cannot change or stop the refit. On completion the
+  roster unit, its repair limits and its stored copy move to that design
+  together. Damage from before the refit stays.
+- Orders from before designs were recorded cannot be finished without guessing
+  weapons and armor placement. The day step cancels them with a warning.
 - Orders record no payments or parts reservations. Cancellation cannot
   refund an estimate or invent inventory. Future purchasing/reservation
   work must use existing finance and inventory owners.

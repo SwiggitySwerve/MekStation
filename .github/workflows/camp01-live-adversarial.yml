@@ -2,11 +2,19 @@ name: CAMP-01 Live Adversarial Evidence
 on:
   push:
     branches: [main]
-    # Documentation-only merges cannot change live probe behavior.
-    paths-ignore:
-      - 'docs/**'
-      - 'playtest/**'
-      - '*.md'
+    # The probes test this tooling on real hosts, never the app itself.
+    paths:
+      - '.github/workflows/camp01-live-adversarial.yml'
+      - '.github/actions/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.ts'
+      - 'scripts/playwright/**'
+      - 'scripts/qc/**'
+  schedule:
+    # Daily at 09:30 UTC, with PR Checks' daily run: the hosts and the GitHub
+    # API the probes read change without a push.
+    - cron: '30 9 * * *'
   workflow_dispatch:
     inputs:
       strict-skips:

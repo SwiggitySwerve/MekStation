@@ -14,7 +14,6 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -274,7 +273,7 @@ function rollAIBoosterChecks(
       heatPenalty: getHeatMovementPenalty(unit.heat),
       optionalRules: input.session.config.optionalRules,
     },
-    () => input.d6Roller ?? defaultD6Roller,
+    () => input.d6Roller,
   );
   if (mayMove) return { session };
   const next = session.currentState.units[unitId];

@@ -60,14 +60,17 @@ export function processGrayMonday(
   }
 
   if (matchesDate(currentDate, GRAY_MONDAY.BANKRUPTCY)) {
-    const loss = Math.floor(currentBalance * 0.99);
+    // A company with nothing in its accounts has nothing to lose.
+    const loss = Math.max(0, Math.floor(currentBalance * 0.99));
     return {
       id: generateGrayMondayId(),
       category: RandomEventCategory.HISTORICAL,
       severity: RandomEventSeverity.CRITICAL,
       title: 'Gray Monday - Financial Collapse',
       description:
-        'The HPG network has collapsed. Your accounts have been seized. 99% of your balance has been debited.',
+        loss > 0
+          ? 'The HPG network has collapsed. Your accounts have been seized. 99% of your balance has been debited.'
+          : 'The HPG network has collapsed. Your accounts have been seized, but there was nothing in them to take.',
       effects: [
         {
           type: 'financial',
@@ -86,11 +89,11 @@ export function processGrayMonday(
       severity: RandomEventSeverity.CRITICAL,
       title: 'Gray Monday - Employer Begging',
       description:
-        'Your employer cannot pay. Contract payments suspended indefinitely.',
+        'Employers across the Inner Sphere are begging for more time to pay. Your contract payments continue.',
       effects: [
         {
           type: 'notification',
-          message: 'Contract payments suspended - employer cannot pay',
+          message: 'Employers are begging for more time to pay',
           severity: 'critical',
         },
       ],

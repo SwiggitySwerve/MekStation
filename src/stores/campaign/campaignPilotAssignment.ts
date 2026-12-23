@@ -1,0 +1,51 @@
+/** The player's pilot assignments on the live campaign roster. */
+import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+
+import type { ICommandActionResult } from './campaignCommandActions';
+
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from './useCampaignStore';
+
+function rosterRefusal(): string | undefined {
+  const { campaign, dayAdvanceInFlight } = getCampaignStore().getState();
+  if (!campaign) return 'No campaign loaded';
+  if (campaign.id !== useCampaignRosterStore.getState().campaignId)
+    return 'The roster belongs to another campaign.';
+  if (campaign.coopSession?.mode === 'guest')
+    return 'Only the campaign host may assign pilots.';
+  if (dayAdvanceInFlight)
+    return 'Wait for the campaign clock to finish advancing.';
+  return undefined;
+}
+
+/** Seat a pilot in a unit, leaving any unit they had. */
+export function assignCampaignPilot(
+  unitId: string,
+  pilotId: string,
+): ICommandActionResult {
+  const refusal = rosterRefusal();
+  if (refusal) return { applied: false, reason: refusal };
+  const roster = useCampaignRosterStore.getState();
+  if (!roster.units.some((unit) => unit.unitId === unitId))
+    return { applied: false, reason: 'That unit is not on the roster.' };
+  const pilot = roster.pilots.find((entry) => entry.pilotId === pilotId);
+  if (!pilot)
+    return { applied: false, reason: 'That pilot is not on the roster.' };
+  if (!isRosterPilotDeployable(pilot))
+    return { applied: false, reason: `${pilot.pilotName} cannot deploy.` };
+  if (roster.getUnitReadiness(unitId) === 'Destroyed')
+    return { applied: false, reason: 'That unit is destroyed.' };
+  roster.assignPilot(unitId, pilotId);
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}
+
+/** Take a pilot out of their unit. They stay on the roster. */
+export function unassignCampaignPilot(pilotId: string): ICommandActionResult {
+  const refusal = rosterRefusal();
+  if (refusal) return { applied: false, reason: refusal };
+  useCampaignRosterStore.getState().unassignPilot(pilotId);
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}

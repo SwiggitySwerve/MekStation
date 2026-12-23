@@ -50,6 +50,8 @@ function statusClasses(status: IRepairBayItem['status']): string {
 interface RepairTicketRowProps {
   /** The repair-bay line item. */
   readonly ticket: IRepairBayItem;
+  /** True when the campaign's stores can fill this ticket's parts. */
+  readonly inStores: boolean;
   /** True when this is the first ticket in its unit group. */
   readonly isFirst: boolean;
   /** True when this is the last ticket in its unit group. */
@@ -62,16 +64,29 @@ interface RepairTicketRowProps {
 
 /**
  * One repair ticket. The kind / location / expected-hours / parts-ready
- * fields are read-only projections; the up/down controls are the only
- * mutation (priority reorder, design D3).
+ * fields are read-only projections. A ticket the stores can fill says so and
+ * shows as queued rather than parts-needed, without changing what is saved.
+ * The up/down controls are the only mutation (priority reorder, design D3).
  */
 export function RepairTicketRow({
   ticket,
+  inStores,
   isFirst,
   isLast,
   onMoveUp,
   onMoveDown,
 }: RepairTicketRowProps): React.ReactElement {
+  const fromStores = !ticket.partsReady && inStores;
+  const status =
+    fromStores && ticket.status === 'parts-needed' ? 'queued' : ticket.status;
+  const partsText = fromStores
+    ? status === 'in-progress'
+      ? 'Parts in stores'
+      : 'Parts in stores, fitted when work starts'
+    : ticket.partsReady
+      ? 'Parts ready'
+      : 'Parts needed';
+
   return (
     <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
       <div className="flex items-center justify-between gap-4">
@@ -94,16 +109,16 @@ export function RepairTicketRow({
 
           <span
             className={
-              ticket.partsReady ? 'text-emerald-400' : 'text-amber-400'
+              ticket.partsReady || fromStores
+                ? 'text-emerald-400'
+                : 'text-amber-400'
             }
             data-testid={`repair-ticket-parts-${ticket.ticketId}`}
           >
-            {ticket.partsReady ? 'Parts ready' : 'Parts needed'}
+            {partsText}
           </span>
 
-          <Badge className={statusClasses(ticket.status)}>
-            {ticket.status}
-          </Badge>
+          <Badge className={statusClasses(status)}>{status}</Badge>
 
           {/* Priority reorder controls — the only mutation (design D3). */}
           <div className="flex items-center gap-1">
@@ -143,6 +158,8 @@ interface RepairUnitGroupProps {
   readonly unitId: string;
   /** The tickets for this unit, in current work order. */
   readonly tickets: readonly IRepairBayItem[];
+  /** Ids of the tickets the campaign's stores can fill. */
+  readonly inStores?: ReadonlySet<string>;
   /**
    * Reorder callback — receives the full post-move ticket-id order for
    * this unit group.
@@ -157,6 +174,7 @@ interface RepairUnitGroupProps {
 export function RepairUnitGroup({
   unitId,
   tickets,
+  inStores,
   onReorder,
 }: RepairUnitGroupProps): React.ReactElement {
   /** Swap the tickets at `index` and `index + delta`, then persist. */
@@ -181,6 +199,7 @@ export function RepairUnitGroup({
         <RepairTicketRow
           key={ticket.ticketId}
           ticket={ticket}
+          inStores={inStores?.has(ticket.ticketId) ?? false}
           isFirst={index === 0}
           isLast={index === tickets.length - 1}
           onMoveUp={() => move(index, -1)}
@@ -198,6 +217,8 @@ export function RepairUnitGroup({
 export interface RepairBayProps {
   /** The repair-bay line items from the campaign inventory. */
   readonly repairBay: readonly IRepairBayItem[];
+  /** Ids of the tickets the campaign's stores can fill. */
+  readonly inStores?: ReadonlySet<string>;
   /**
    * Persist a reorder — receives the new ticket-id order for one unit
    * group. The page wires this to `reorderRepairTicketPriority`.
@@ -217,6 +238,7 @@ export interface RepairBayProps {
  */
 export function RepairBay({
   repairBay,
+  inStores,
   onReorder,
   focusUnitId,
 }: RepairBayProps): React.ReactElement {
@@ -245,6 +267,7 @@ export function RepairBay({
           key={unitId}
           unitId={unitId}
           tickets={grouped.get(unitId) ?? []}
+          inStores={inStores}
           onReorder={onReorder}
         />
       ))}

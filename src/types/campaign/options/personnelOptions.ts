@@ -58,6 +58,15 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     enumValues: Object.values(MedicalSystem),
     defaultValue: defaults.medicalSystem,
   },
+  tougherHealing: {
+    key: 'tougherHealing',
+    group: OptionGroupId.Medical,
+    label: 'Tougher Healing',
+    description:
+      'Standard medical checks get harder with each injury beyond two',
+    type: 'boolean',
+    defaultValue: defaults.tougherHealing,
+  },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
     group: OptionGroupId.Medical,

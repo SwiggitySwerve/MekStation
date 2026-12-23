@@ -1,6 +1,7 @@
 import type { OwnedForceMaterializationResult } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
 import type { CampaignArtifactUseConsult } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
@@ -307,6 +308,57 @@ describe('materializeCampaignMissionEncounter', () => {
       calls.map((call) => `${call.init?.method ?? 'GET'} ${call.url}`),
     ).toEqual(expect.arrayContaining(['POST /api/encounters']));
   });
+
+  it.each([
+    ['still names the old design', 'locust-lct-1v', false],
+    ['already names the new design', 'custom-refit', true],
+  ])(
+    'after a refit, an encounter whose force %s',
+    async (_label, fieldedRef, reused) => {
+      const unit = {
+        ...makeRoster()[0],
+        unitRef: 'custom-refit',
+        unitSource: 'custom' as const,
+        sourceVersion: 1,
+      };
+      const materializeFetch = makeMaterializationFetch([], 'enc-fresh');
+      const fetchImpl = jest.fn(async (input, init) => {
+        const url = requestUrl(input);
+        if (url === '/api/encounters/enc-existing')
+          return jsonResponse({
+            encounter: { id: url, playerForce: { forceId: 'force-old' } },
+          });
+        if (url === '/api/encounters/enc-existing/validate')
+          return jsonResponse({
+            validation: { valid: true, errors: [], warnings: [] },
+          });
+        if (url === '/api/forces/force-old')
+          return jsonResponse({
+            force: {
+              assignments: [{ rosterUnitId: unit.unitId, unitId: fieldedRef }],
+            },
+          });
+        return materializeFetch(input, init);
+      }) as unknown as typeof fetch;
+
+      const result = await materializeCampaignMissionEncounter({
+        campaign: {
+          ...makeCampaign(['enc-existing']),
+          refitOrders: [
+            { unitId: unit.unitId, status: 'completed' } as IRefitOrder,
+          ],
+        },
+        missionId: 'contract-1',
+        rosterUnits: [unit],
+        catalog: readyCanonicalCatalog([], ['custom-refit']),
+        fetchImpl,
+      });
+      expect(result).toMatchObject({
+        encounterId: reused ? 'enc-existing' : 'enc-fresh',
+        reused,
+      });
+    },
+  );
 
   it.each([
     ['missing arrays', { valid: false }],

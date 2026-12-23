@@ -184,12 +184,7 @@ export function purchaseAbilityLogic(
 export function purchaseSPALogic(
   pilotId: string,
   spaId: string,
-  options:
-    | {
-        designation?: IPilotAbilityDesignation;
-        isCreationFlow?: boolean;
-      }
-    | undefined,
+  options: { designation?: IPilotAbilityDesignation } | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
@@ -201,7 +196,6 @@ export function purchaseSPALogic(
       body: JSON.stringify({
         spaId,
         designation: options?.designation,
-        isCreationFlow: options?.isCreationFlow,
       }),
     },
     'Failed to purchase SPA',
@@ -213,7 +207,6 @@ export function purchaseSPALogic(
 export function removeSPALogic(
   pilotId: string,
   spaId: string,
-  options: { isCreationFlow?: boolean } | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
@@ -222,10 +215,7 @@ export function removeSPALogic(
     {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        spaId,
-        isCreationFlow: options?.isCreationFlow,
-      }),
+      body: JSON.stringify({ spaId }),
     },
     'Failed to remove SPA',
     set,

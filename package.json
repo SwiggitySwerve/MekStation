@@ -22,6 +22,7 @@
     "miniatures:review-stock": "node --import tsx scripts/miniatures/reviewStock.ts",
     "miniatures:mounts:build": "node --import tsx scripts/miniatures/mounts/build.ts",
     "miniatures:verify": "node --import tsx scripts/miniatures/verify.ts",
+    "check:static": "node scripts/ci/static-checks.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "lint:units": "node scripts/qc/lint-units.mjs",

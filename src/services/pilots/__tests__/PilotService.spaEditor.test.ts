@@ -84,6 +84,10 @@ const mockRepo = {
 
   exists: jest.fn((id: string): boolean => mockPilots.has(id)),
 
+  // Whether the stored records show a pilot still being created. The real
+  // rule is proven over SQLite in purchaseAbilityCreationWindow.test.ts.
+  isInCreation: jest.fn((_id: string): boolean => false),
+
   update: jest.fn(
     (id: string, updates: Partial<IPilot>): IPilotOperationResult => {
       const pilot = mockPilots.get(id);
@@ -242,6 +246,7 @@ beforeEach(() => {
   mockPilots.clear();
   idCounter = 0;
   jest.clearAllMocks();
+  mockRepo.isInCreation.mockReturnValue(false);
 });
 
 // =============================================================================
@@ -330,15 +335,14 @@ describe('PilotService.purchaseSPA', () => {
   });
 
   it('credits XP when purchasing a flaw inside the creation flow', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
     const flaw = getFlaw();
     expect(flaw).toBeDefined();
     const grant = Math.abs(flaw!.xpCost!);
     const pilot = makePilot(0);
     const service = new PilotService();
 
-    const result = service.purchaseSPA(pilot.id, flaw!.id, {
-      isCreationFlow: true,
-    });
+    const result = service.purchaseSPA(pilot.id, flaw!.id);
 
     expect(result.success).toBe(true);
     const updated = mockPilots.get(pilot.id)!;
@@ -374,13 +378,12 @@ describe('PilotService.purchaseSPA', () => {
   });
 
   it('accepts origin-only entries inside the creation flow', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
     const origin = getOriginOnly();
     const pilot = makePilot(500);
     const service = new PilotService();
 
-    const result = service.purchaseSPA(pilot.id, origin!.id, {
-      isCreationFlow: true,
-    });
+    const result = service.purchaseSPA(pilot.id, origin!.id);
 
     expect(result.success).toBe(true);
     expect(
@@ -528,6 +531,7 @@ describe('PilotService.removeSPA', () => {
   });
 
   it('refunds the recorded XP when removing inside the creation flow', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
     const spa = getCheapPurchasable();
     const cost = spa.xpCost!;
     const pilot = makePilot(cost + 100);
@@ -536,9 +540,7 @@ describe('PilotService.removeSPA', () => {
     service.purchaseSPA(pilot.id, spa.id);
     expect(mockPilots.get(pilot.id)!.career!.xp).toBe(100);
 
-    const result = service.removeSPA(pilot.id, spa.id, {
-      isCreationFlow: true,
-    });
+    const result = service.removeSPA(pilot.id, spa.id);
 
     expect(result.success).toBe(true);
     // XP should be back to (initial - cost) + cost = initial.
@@ -547,17 +549,16 @@ describe('PilotService.removeSPA', () => {
   });
 
   it('claws back credit when removing a flaw inside the creation flow', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
     const flaw = getFlaw();
     const grant = Math.abs(flaw!.xpCost!);
     const pilot = makePilot(0);
     const service = new PilotService();
 
-    service.purchaseSPA(pilot.id, flaw!.id, { isCreationFlow: true });
+    service.purchaseSPA(pilot.id, flaw!.id);
     expect(mockPilots.get(pilot.id)!.career!.xp).toBe(grant);
 
-    const result = service.removeSPA(pilot.id, flaw!.id, {
-      isCreationFlow: true,
-    });
+    const result = service.removeSPA(pilot.id, flaw!.id);
 
     expect(result.success).toBe(true);
     expect(mockPilots.get(pilot.id)!.career!.xp).toBe(0);

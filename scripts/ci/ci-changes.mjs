@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Decides which PR Checks gates a change needs. Detect Changes runs it and
-// passes each gate to the jobs as an output ('true' or 'false').
+// Decides which PR Checks gates a change needs, each 'true' or 'false'. Detect
+// Changes passes them to the jobs a PR may not need at all; Static Checks, the
+// unit shards and the E2E shards run it themselves to gate their steps.
 //
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
@@ -16,8 +17,9 @@
 // when the diff cannot be read, or when a change touches a file that can
 // change every check (dependencies, compiler and test config, CI itself).
 //
-// Usage: node scripts/ci/ci-changes.mjs [<base> [<head>]]
+// Usage: node scripts/ci/ci-changes.mjs [--no-annotations] [<base> [<head>]]
 //        node scripts/ci/ci-changes.mjs --write-packaging-server-inputs
+// --no-annotations: the notes stay in the log; Detect Changes annotates them.
 // Defaults: base HEAD^1, head HEAD. On a pull_request run actions/checkout
 // checks out the merge commit, so HEAD^1 is the base branch tip.
 
@@ -91,7 +93,7 @@ const COMPILERS = [
   /^scripts\/qc\/tsrs-side-check\.mjs$/,
 ];
 
-const DESKTOP = [
+export const DESKTOP = [
   /^desktop\//,
   /^(electron-builder\.yml|package(-lock)?\.json|server\.js)$/,
   /^next\.config\.[^/]+$/,
@@ -197,7 +199,7 @@ export const CLOSURE_GATES = {
   },
   // Miniature model tests: the pr part of the Jest files that read model bytes
   // (they import modelFiles.test-support). Git holds only the two pack
-  // manifests, so unit shard 4 fetches the pack and runs that part with the
+  // manifests, so unit shard 8 fetches the pack and runs that part with the
   // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
   // runs the gallery part, so a change only that part can exercise leaves the
   // gate off.
@@ -499,7 +501,9 @@ if (
   console.log(`ci-changes: wrote ${PACKAGING_SERVER_INPUTS}`);
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
-  const [base, head] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const annotate = !argv.includes('--no-annotations');
+  const [base, head] = argv.filter((arg) => arg !== '--no-annotations');
   const { gates, reason } = detect(root, process.env, base, head);
   // Selection errors fail Detect Changes: a broken lookup must not report
   // a successful empty selection. Existing path-gate failure policy is unchanged.
@@ -528,13 +532,16 @@ if (
   for (const spec of flows.dropped)
     console.log(`  ${spec}: this map change takes it off PR selection`);
   // An annotation, so the PR checks page shows it, not only this job's log.
+  const nightlyNote = annotate
+    ? '::warning title=Branch Nightly required::'
+    : '  Branch Nightly required: ';
   for (const { id, file } of flows.nightly)
     console.log(
-      `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+      `${nightlyNote}nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
     );
   if (data.nightly.length)
     console.log(
-      `::warning title=Branch Nightly required::changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
+      `${nightlyNote}changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
     );
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).

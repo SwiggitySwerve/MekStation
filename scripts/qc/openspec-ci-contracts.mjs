@@ -11,13 +11,13 @@
  *   named parsed YAML job. A gate that names the job it belongs to cannot be
  *   satisfied by the same command existing in a different lane (or in a
  *   comment), which is the failure mode the loose form allows.
- * - `requiredOpenSpecStaticChecks` — named, unconditional OpenSpec steps in
- *   static-checks, including strict validation and its regression tests.
+ * - `requiredStaticChecks` — entries of the static check list
+ *   (scripts/ci/static-checks.mjs) and the one step that runs the list.
  */
 import { loadBudgets } from '../ci/budget-config.mjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 
-const prShards = [1, 2, 3, 4, 5, 6];
+const prShards = [1, 2, 3, 4, 5, 6, 7, 8];
 const prShard = '${{ matrix.shard }}/' + prShards.length;
 const gates = CI_SUITES.find(({ name }) => name === 'gates');
 
@@ -44,20 +44,58 @@ export const requiredAggregatorNeeds = [
   'e2e',
 ];
 
-export const requiredOpenSpecStaticChecks = {
-  id: 'openspec-static-checks',
+export const requiredStaticChecks = {
+  id: 'required-static-checks',
   jobId: 'static-checks',
-  steps: [
+  run: 'node scripts/ci/static-checks.mjs',
+  gatesEnv: '${{ toJSON(steps.changes.outputs) }}',
+  // Exact entries of STATIC_CHECKS: a check without `gates` must have none.
+  checks: [
+    { name: 'Lint', run: ['npm run lint'] },
+    { name: 'Format Check', run: ['npm run format:check'] },
+    { name: 'Type Check', run: ['npx next typegen', 'npm run typecheck'] },
+    {
+      name: 'Audit Math.random() in combat pipeline',
+      run: ['node scripts/qc/audit-combat-determinism.mjs'],
+    },
+    {
+      name: 'Check jest-dom skip list safety',
+      run: ['node scripts/jest/jest-dom-usage.js --check'],
+    },
     {
       name: 'Validate OpenSpec specs (strict)',
-      run: 'npm run openspec:validate',
+      run: ['npm run openspec:validate'],
     },
     {
       name: 'Validate OpenSpec delta headers and regression tests',
-      run: 'node --test scripts/qc/openspec-delta-headers.test.mjs\nnpm run qc:openspec-ci:validate',
+      run: [
+        'node --test scripts/qc/openspec-delta-headers.test.mjs',
+        'npm run qc:openspec-ci:validate',
+      ],
+    },
+    {
+      name: 'Verify generated Zod matches JSON Schema',
+      run: ['npm run schema:gen-check'],
+      gates: ['code'],
+    },
+    {
+      name: 'Validate full corpus (all 6 shapes, strict)',
+      run: ['npm run units:validate'],
+      gates: ['code'],
+    },
+    {
+      // Includes the resolution snapshot, additive-only and category guards
+      // of the equipment catalog (#2580).
+      name: 'Test equipment catalog generator and resolution guards',
+      run: ['node --test scripts/equipment-catalog/*.test.mjs'],
+      gates: ['code', 'equipment'],
+    },
+    {
+      name: 'Validate BV Parity',
+      run: ['npm run validate:bv'],
+      gates: ['code'],
     },
   ],
-  stepIf: '${{ !cancelled() }}',
 };
 
 export const requiredWorkflowTokens = [
@@ -66,49 +104,8 @@ export const requiredWorkflowTokens = [
     tokens: ['pull_request:', 'branches:', '- main'],
   },
   {
-    id: 'lint-runs-package-script',
-    tokens: ['name: Lint', 'run: npm run lint'],
-  },
-  {
-    id: 'format-check-runs-package-script',
-    tokens: ['name: Format Check', 'run: npm run format:check'],
-  },
-  {
-    id: 'typecheck-runs-typescript',
-    tokens: ['name: Type Check', 'run: npm run typecheck'],
-  },
-  {
-    id: 'jest-dom-skip-list-is-safe',
-    tokens: [
-      'name: Check jest-dom skip list safety',
-      'run: node scripts/jest/jest-dom-usage.js --check',
-    ],
-  },
-  {
-    id: 'schema-bridge-is-strict',
-    tokens: [
-      'name: Verify generated Zod matches JSON Schema',
-      'npm run schema:gen-check',
-      'npm run units:validate',
-    ],
-  },
-  {
-    // The generator tests include the resolution snapshot, additive-only and
-    // category guards for the equipment catalog (#2580).
-    id: 'equipment-catalog-generator-tests-run',
-    tokens: [
-      'name: Test equipment catalog generator and resolution guards',
-      'node --test scripts/equipment-catalog/*.test.mjs',
-    ],
-  },
-  {
-    id: 'combat-and-bv-gates-run',
-    tokens: [
-      'name: Validate BV Parity',
-      'run: npm run validate:bv',
-      'name: Validate Combat Suite',
-      'run: npm run validate:combat',
-    ],
+    id: 'combat-gate-runs',
+    tokens: ['name: Validate Combat Suite', 'run: npm run validate:combat'],
   },
   {
     id: 'browser-smoke-runs-playwright',
@@ -155,21 +152,25 @@ export const requiredWorkflowTokens = [
  *   `trace: 'on-first-retry'` produces nothing at zero retries.
  */
 const E2E_CHANGE_GATE_IF =
-  "needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'";
+  "steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'";
+const E2E_DATA_IF =
+  "${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}";
 
 export const requiredWorkflowJobContracts = [
   {
     id: 'customizer-regressions-gate',
     jobId: 'e2e',
     jobName: `E2E (${prShard})`,
-    requiredNeeds: ['detect-changes'],
+    // No needs: the shards start at once and detect the changes themselves.
+    requiredNeeds: [],
     // Drafts hold the shards; the aggregator accepts that skip only while
     // Detect Changes reports the run's PR as a draft.
-    jobIf: "needs.detect-changes.outputs.ready == 'true'",
+    jobIf:
+      "github.event_name != 'pull_request' || !github.event.pull_request.draft",
     timeoutMinutes: budgets.timeouts.e2e.minutes,
     matrixShards: prShards,
     skipIf:
-      "needs.detect-changes.outputs.code != 'true' && needs.detect-changes.outputs.e2e != 'true'",
+      "steps.changes.outputs.code != 'true' && steps.changes.outputs.e2e != 'true'",
     changeGateIf: E2E_CHANGE_GATE_IF,
     // cancelled() too: a job cut off at its timeout after a failed step must still upload the
     // trace and screenshot (failure() is false under cancellation; main-push 44249913235).
@@ -184,10 +185,14 @@ export const requiredWorkflowJobContracts = [
       'playwright-report-data',
     ],
     extraStepIfs: {
+      // These come before the gates exist, so they always run.
+      'Checkout code': undefined,
+      'Setup Node + caches + install deps': undefined,
+      'Detect changes': undefined,
       'Upload E2E durations and test census': `always() && (${E2E_CHANGE_GATE_IF})`,
       'Run customizer library and tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
-      'Run data- and flow-keyed regression specs':
-        "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
+      'Start data- and flow-keyed regression specs': E2E_DATA_IF,
+      'Run data- and flow-keyed regression specs': E2E_DATA_IF,
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
       'Report E2E retry-passes': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
     },
@@ -196,6 +201,14 @@ export const requiredWorkflowJobContracts = [
       with: { 'fetch-assets': 'true' },
     },
     requiredRuns: [
+      {
+        // Every gate below reads this step's outputs. Under another id they
+        // would all be empty and the shard would pass without a browser.
+        id: 'detect-changes',
+        run: 'node scripts/ci/ci-changes.mjs --no-annotations',
+        stepId: 'changes',
+        if: undefined,
+      },
       {
         id: 'strict-record-sheet-assets',
         run: 'npm run validate:assets:strict',

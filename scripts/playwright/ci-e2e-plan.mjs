@@ -59,7 +59,16 @@ export function suitesForDataSpecs(dataSpecs = []) {
   return files.length
     ? [
         ...CI_SUITES,
-        { name: 'data', workers: 1, options: [], fileWeights: true, files },
+        {
+          name: 'data',
+          workers: 1,
+          options: [],
+          fileWeights: true,
+          // Whole files, except one whose independent tests take longer than
+          // everything else a shard runs.
+          splitFiles: ['customizer.spec.ts'],
+          files,
+        },
       ]
     : CI_SUITES;
 }
@@ -145,15 +154,15 @@ export function parseNightlyInvocation(argv) {
 }
 
 /**
- * PR mode: one suite's exact argv with `--shard=<i>/<n>`, n from 2 to 6. The
+ * PR mode: one suite's exact argv with `--shard=<i>/<n>`, n from 2 to 8. The
  * shard count is always explicit, so a workflow typo cannot change it.
  */
 export function parseInvocation(argv, dataSpecs = []) {
   const shard = argv.find((arg) => arg.startsWith('--shard='));
-  const match = /^--shard=([1-6])\/([2-6])$/.exec(shard ?? '');
+  const match = /^--shard=([1-8])\/([2-8])$/.exec(shard ?? '');
   if (!match || Number(match[1]) > Number(match[2]))
     throw new Error(
-      'Expected --shard=<i>/<n> with 1 <= i <= n and 2 <= n <= 6',
+      'Expected --shard=<i>/<n> with 1 <= i <= n and 2 <= n <= 8',
     );
   const suite = argv.includes('--data-specs')
     ? suitesForDataSpecs(dataSpecs).find(({ name }) => name === 'data')
@@ -311,7 +320,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     // Keep file-level suites (data, nightly) intact; gates and library-smoke
     // split at test boundaries so their independent cases balance evenly across
     // all shards.
-    const groupKey = suite.split === 'test' ? test.key : test.file;
+    const splitsTests =
+      suite.split === 'test' || suite.splitFiles?.includes(test.file);
+    const groupKey = splitsTests ? test.key : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,
       suite: suite.name,
