@@ -42,6 +42,45 @@ export {
 
 const { Armor: blue, Frame: graphite, Weapon: steel } = M;
 
+/** A table tube never shrinks: a face too small for its tubes grows. The
+ * frame stands outside the tubes, or its bars would cross them. */
+function faceRoom(
+  n: number,
+  cols: number,
+  w: number,
+  h: number,
+  split: boolean,
+  mouth?: number,
+) {
+  const pitch = (mouth ?? 0) / MIN_PITCH;
+  const rows = Math.ceil(n / cols);
+  const across = cols * pitch + (split ? 0.23 : 0),
+    up = rows * pitch;
+  if (mouth !== undefined) {
+    w = Math.max(w, across + 2 * FACE_RIM);
+    h = Math.max(h, up + 2 * FACE_RIM);
+  }
+  const width = Math.max(w - 2 * FACE_RIM, across),
+    height = Math.max(h - 2 * FACE_RIM, up);
+  // From the front of the face to the shoulder of its core.
+  const shoulder = Math.min(width / cols, height / rows) * 0.456;
+  return { w, h, width, height, shoulder };
+}
+
+const CORE_DEPTH = 0.33;
+
+/** The outer size of an unsplit face, and how far its core reaches back. */
+export function faceSize(
+  n: number,
+  cols: number,
+  w: number,
+  h: number,
+  mouth?: number,
+): { readonly w: number; readonly h: number; readonly depth: number } {
+  const room = faceRoom(n, cols, w, h, false, mouth);
+  return { w: room.w, h: room.h, depth: room.shoulder + CORE_DEPTH };
+}
+
 /** A launcher face with `n` openings in `cols` columns, centred on the
  * plug. `split` divides the plate into two separately identified racks. */
 export function face(
@@ -56,26 +95,15 @@ export function face(
   visibleDepth?: number,
   mouth?: number,
 ): void {
-  const perimeter = FACE_RIM;
-  // A table tube never shrinks: a bay too small for its tubes is overflowed.
-  const pitch = (mouth ?? 0) / MIN_PITCH;
-  const rows = Math.ceil(n / cols);
-  const across = cols * pitch + (split ? 0.23 : 0),
-    up = rows * pitch;
-  // The frame stands outside the tubes, or its bars would cross them.
-  if (mouth !== undefined) {
-    w = Math.max(w, across + 2 * perimeter);
-    h = Math.max(h, up + 2 * perimeter);
-  }
-  const width = Math.max(w - 2 * perimeter, across),
-    height = Math.max(h - 2 * perimeter, up);
-  const r = Math.min(width / cols, height / rows);
-  const shoulder = front - r * 0.456;
+  const room = faceRoom(n, cols, w, h, split, mouth);
+  const { width, height } = room;
+  ({ w, h } = room);
+  const shoulder = front - room.shoulder;
   plate(
     f,
     'core',
     graphite,
-    Math.min(shoulder - 0.33, front - minimumDepth),
+    Math.min(shoulder - CORE_DEPTH, front - minimumDepth),
     shoulder,
     w - 0.102,
     h - 0.102,
