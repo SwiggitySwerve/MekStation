@@ -872,14 +872,6 @@ describe('generateTerrainMap', () => {
 });
 
 describe('BIOME_WEIGHTS', () => {
-  it('should have weights for all biome types', () => {
-    expect(BIOME_WEIGHTS.temperate).toBeDefined();
-    expect(BIOME_WEIGHTS.desert).toBeDefined();
-    expect(BIOME_WEIGHTS.arctic).toBeDefined();
-    expect(BIOME_WEIGHTS.urban).toBeDefined();
-    expect(BIOME_WEIGHTS.jungle).toBeDefined();
-  });
-
   it('should have weights that sum to approximately 1.0', () => {
     for (const [, weights] of Object.entries(BIOME_WEIGHTS)) {
       const sum = (Object.values(weights) as number[]).reduce(

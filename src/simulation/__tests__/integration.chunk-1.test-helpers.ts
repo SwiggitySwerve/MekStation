@@ -41,21 +41,6 @@ function readPositiveIntEnv(name: string, fallback: number): number {
 
 // Test configuration
 const STATISTICAL_GAME_COUNT = readPositiveIntEnv('SIMULATION_COUNT', 100);
-const PROFILE_GAME_COUNT = readPositiveIntEnv(
-  'SIMULATION_PROFILE_GAME_COUNT',
-  100,
-);
-// Default widened 750 → 2250 (3× per the repo perf-budget convention; see
-// the dominance-ceiling widening in swarm-pilot-skills-batch.test.ts).
-// Reason: a single STANDARD_LANCE run measures a consistent ~930-950 ms
-// under Jest on a current dev box (3 consecutive runs, 2026-06-10) — the
-// 750 ms default predates the audit-wave W0-W3 restorations of full combat
-// fidelity (crit cascades, PSR chains, consciousness checks). The CI
-// perf-smoke lane pins its own budget via env (4000 ms) and is unaffected.
-const PROFILE_RUNNER_BUDGET_MS = readPositiveIntEnv(
-  'SIMULATION_PROFILE_RUNNER_BUDGET_MS',
-  2250,
-);
 // Default widened 1500 -> 2500 (3x the isolated measurement, per the repo
 // perf-budget convention used by PROFILE_RUNNER_BUDGET_MS above). Reason:
 // this assertion is explicitly a CONTENDED ceiling, but 1500 did not
@@ -68,10 +53,6 @@ const PROFILE_RUNNER_BUDGET_MS = readPositiveIntEnv(
 const PROFILE_AVG_GAME_BUDGET_MS = readPositiveIntEnv(
   'SIMULATION_PROFILE_AVG_GAME_BUDGET_MS',
   2500,
-);
-const PROFILE_TIME_BUDGET_MS = readPositiveIntEnv(
-  'SIMULATION_PROFILE_TIME_BUDGET_MS',
-  120000,
 );
 
 // Wall-clock budgets are asserted where a perf lane pins them: the PR "Perf
@@ -268,9 +249,13 @@ describe('Simulation System Integration', () => {
       const config: ISimulationConfig = { ...STANDARD_LANCE, seed: 50000 };
       const batchRunner = new BatchRunner();
 
-      const startTime = Date.now();
-      batchResults = batchRunner.runBatch(STATISTICAL_GAME_COUNT, config);
-      const elapsed = Date.now() - startTime;
+      batchResults = batchRunner.runBatch(
+        STATISTICAL_GAME_COUNT,
+        config,
+        undefined,
+        undefined,
+        createInvariantRunner(),
+      );
 
       metricsCollector = new MetricsCollector();
       for (const result of batchResults) {
@@ -442,13 +427,12 @@ describe('Simulation System Integration', () => {
       const result2 = runner2.run(config2);
 
       // At least one property should differ
-      const _isDifferent =
+      const isDifferent =
         result1.winner !== result2.winner ||
         result1.turns !== result2.turns ||
         result1.events.length !== result2.events.length;
 
-      // Allow for occasional identical results due to chance
-      expect(result1.seed).not.toBe(result2.seed);
+      expect(isDifferent).toBe(true);
     });
 
     it('should allow replaying violations from saved snapshot', () => {
