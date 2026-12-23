@@ -66,6 +66,12 @@ export function buildUnitFellPayload(
     ...(input.location !== undefined ? { location: input.location } : {}),
     ...(input.reason !== undefined ? { reason: input.reason } : {}),
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
+    ...(input.edgeRerolls !== undefined
+      ? {
+          edgeRerolls: input.edgeRerolls,
+          edgePointsRemaining: input.edgePointsRemaining,
+        }
+      : {}),
   };
 }
 

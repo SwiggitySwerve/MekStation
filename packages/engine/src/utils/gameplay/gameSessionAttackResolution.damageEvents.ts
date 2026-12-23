@@ -46,6 +46,16 @@ export type CriticalEdgeOptionsFactory = () => Parameters<
   typeof resolveCriticalHits
 >[7];
 
+/**
+ * A head hit's knock-out reroll is recorded with the wound, after the
+ * criticals, so both sides of that gap take the smaller Edge count.
+ */
+function edgeLeft(recorded?: number, spent?: number): number | undefined {
+  return recorded === undefined || spent === undefined
+    ? recorded
+    : Math.min(recorded, spent);
+}
+
 function newlyDestroyedLocations(
   previousDestroyedLocations: readonly CombatLocation[],
   currentDestroyedLocations: readonly CombatLocation[],
@@ -192,6 +202,16 @@ export function emitDamageCriticalEvents(input: {
     input.damageResult.componentDamage ??
     input.targetStateForDamage.componentDamage ??
     buildDefaultComponentDamageState();
+  const criticalEdgeOptions = () => {
+    const options = input.buildTargetCriticalEdgeOptions();
+    return {
+      ...options,
+      edgePointsRemaining: edgeLeft(
+        options?.edgePointsRemaining,
+        input.damageResult.result.pilotDamage?.edgePointsRemaining,
+      ),
+    };
+  };
 
   for (const locationDamage of input.damageResult.result.locationDamages) {
     if (locationDamage.structureDamage > 0 && !locationDamage.destroyed) {
@@ -203,7 +223,7 @@ export function emitDamageCriticalEvents(input: {
         input.d6Roller,
         undefined,
         undefined,
-        input.buildTargetCriticalEdgeOptions(),
+        criticalEdgeOptions(),
       );
       currentSession = emitCriticalEvents(
         currentSession,
@@ -240,7 +260,7 @@ export function emitDamageCriticalEvents(input: {
   ) {
     const tacLocation = checkTACTrigger(2, input.arcString);
     if (tacLocation) {
-      const edgeOptions = input.buildTargetCriticalEdgeOptions();
+      const edgeOptions = criticalEdgeOptions();
       const tacResult = processTAC(
         input.targetId,
         tacLocation,
@@ -368,7 +388,11 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
           edgeReroll: pilotDamage.edgeReroll,
           edgeSuperseded: pilotDamage.edgeSuperseded,
           edgeTrigger: pilotDamage.edgeTrigger,
-          edgePointsRemaining: pilotDamage.edgePointsRemaining,
+          edgePointsRemaining: edgeLeft(
+            pilotDamage.edgePointsRemaining,
+            currentSession.currentState.units[input.targetId]
+              ?.edgePointsRemaining,
+          ),
         },
       ),
     );

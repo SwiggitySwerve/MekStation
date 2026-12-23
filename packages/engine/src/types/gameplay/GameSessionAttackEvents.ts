@@ -112,6 +112,9 @@ export interface IWeaponAttackData {
   readonly damage: number;
   /** Heat generated */
   readonly heat: number;
+  /** Range brackets, recorded only for a Sandblaster, whose bonus reads them. */
+  readonly shortRange?: number;
+  readonly mediumRange?: number;
   /** Per-weapon override; absent legacy events use the volley target number. */
   readonly toHitNumber?: number;
   /** Modifier details for a per-weapon target number. */
@@ -256,10 +259,17 @@ export interface IAttackInvalidPayload {
   readonly details?: string;
 }
 
+/** What an Edge reroll of a hit location records on the damage it moved. */
+export interface IHitLocationEdgeSpend {
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededLocation?: string;
+}
+
 /**
  * Damage applied event payload.
  */
-export interface IDamageAppliedPayload {
+export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   /** Resolved family state/events: replay never rerolls aerospace control or crit dice. */
   readonly aerospaceState?: import('@/utils/gameplay/aerospace/state').IAerospaceCombatState;
   readonly aerospaceEvents?: readonly import('@/utils/gameplay/aerospace/events').AerospaceEvent[];
@@ -587,6 +597,12 @@ interface IPSRResolvedDetails {
 
 export interface IUnitFellPayload {
   readonly unitId: string;
+  /** The Edge rerolls of this fall's hit locations, and the points left. */
+  readonly edgeRerolls?: readonly Pick<
+    IHitLocationEdgeSpend,
+    'edgeTrigger' | 'edgeSupersededLocation'
+  >[];
+  readonly edgePointsRemaining?: number;
   readonly fallDamage: number;
   readonly newFacing: Facing;
   readonly pilotDamage: number;

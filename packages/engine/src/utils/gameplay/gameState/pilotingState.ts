@@ -105,6 +105,9 @@ export function applyUnitFell(
     ...applyFallPosture(unit),
     facing: payload.newFacing,
     pendingPSRs: [],
+    ...(payload.edgePointsRemaining !== undefined
+      ? { edgePointsRemaining: payload.edgePointsRemaining }
+      : {}),
   }));
 }
 

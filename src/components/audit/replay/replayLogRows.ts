@@ -19,6 +19,7 @@ import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
 import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
+  initiativeRerolls,
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
@@ -153,7 +154,12 @@ function rowParts(
     case GameEventType.InitiativeRolled: {
       const roll = event.payload as IInitiativeRolledPayload;
       const { player, opponent } = initiativeScores(roll);
-      return { icon: 'status', text: `Initiative ${player} vs ${opponent}` };
+      return {
+        icon: 'status',
+        text: [`Initiative ${player} vs ${opponent}`, initiativeRerolls(roll)]
+          .filter(Boolean)
+          .join(' · '),
+      };
     }
     case GameEventType.MovementDeclared: {
       const move = event.payload as IMovementDeclaredPayload;

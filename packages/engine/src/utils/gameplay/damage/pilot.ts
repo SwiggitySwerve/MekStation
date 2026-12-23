@@ -13,7 +13,9 @@ import {
   PilotDamageSource,
 } from './types';
 
-const PILOT_KO_EDGE_TRIGGER = 'edge_when_ko' as const;
+/** Either trigger rerolls a knock-out, once per hit (RulesPilot.java:108-109). */
+const PILOT_KO_EDGE_TRIGGERS = ['edge_when_ko', 'edge_when_aero_ko'] as const;
+type PilotKoEdgeTrigger = (typeof PILOT_KO_EDGE_TRIGGERS)[number];
 
 export interface IPilotConsciousnessEdgeOptions {
   readonly edgePointsRemaining?: number;
@@ -30,7 +32,7 @@ export interface IPilotConsciousnessCheckResult {
   readonly conscious?: boolean;
   readonly edgeReroll?: boolean;
   readonly edgeSuperseded?: boolean;
-  readonly edgeTrigger?: typeof PILOT_KO_EDGE_TRIGGER;
+  readonly edgeTrigger?: PilotKoEdgeTrigger;
   readonly edgePointsRemaining?: number;
   readonly supersededConsciousnessRoll?: ReturnType<typeof roll2d6>;
 }
@@ -122,10 +124,13 @@ function rollConsciousnessForHit(
   );
   const consciousnessRoll = roll2d6(roller);
   const firstRollPassed = consciousnessRoll.total >= consciousnessTarget;
-  if (!firstRollPassed) {
+  const trigger = PILOT_KO_EDGE_TRIGGERS.find((id) =>
+    pilotAbilities.includes(id),
+  );
+  if (!firstRollPassed && trigger) {
     const edgePointsRemaining = edgeOptions.edgePointsRemaining ?? 0;
     const edgeResolution = resolveEdgeBattleMechTrigger({
-      trigger: PILOT_KO_EDGE_TRIGGER,
+      trigger,
       edgeState:
         edgePointsRemaining > 0
           ? createEdgeState(edgePointsRemaining)
@@ -145,7 +150,7 @@ function rollConsciousnessForHit(
         conscious: reroll.total >= consciousnessTarget,
         edgeReroll: true,
         edgeSuperseded: true,
-        edgeTrigger: PILOT_KO_EDGE_TRIGGER,
+        edgeTrigger: trigger,
         edgePointsRemaining: edgeResolution.edgePointsRemaining,
         supersededConsciousnessRoll: consciousnessRoll,
       };

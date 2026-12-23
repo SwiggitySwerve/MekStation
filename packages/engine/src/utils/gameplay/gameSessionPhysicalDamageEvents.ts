@@ -2,6 +2,7 @@ import type {
   IHexGrid,
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import {
   CombatLocation,
@@ -27,7 +28,7 @@ import {
 import {
   chargeAttackerHitArc,
   determineDfaAttackerLegLocation,
-  determinePhysicalHitLocation,
+  rollMeleeHitLocation,
   type IPhysicalAttackResult,
   splitPhysicalDamageIntoClusters,
 } from './physicalAttacks';
@@ -46,6 +47,8 @@ interface IAppendDamageAppliedEventsOptions {
   readonly sourceUnitId: string;
   /** Version 4 only: injected roller for the critical determinations. */
   readonly d6Roller: D6Roller;
+  /** An Edge reroll that moved the damage here. */
+  readonly edge?: IHitLocationEdgeSpend;
 }
 
 interface IAppendPhysicalAttackDamageEventsOptions {
@@ -98,7 +101,10 @@ export function appendPhysicalLocationDamage(
   let currentSession = options.session;
   const sequenced = currentSession.currentState.sequencedTurns === true;
 
-  for (const locationDamage of options.damageResult.result.locationDamages) {
+  for (const [
+    index,
+    locationDamage,
+  ] of options.damageResult.result.locationDamages.entries()) {
     currentSession = appendEvent(
       currentSession,
       createDamageAppliedEvent({
@@ -113,6 +119,7 @@ export function appendPhysicalLocationDamage(
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
+        ...(index === 0 ? { edge: options.edge } : {}),
       }),
     );
   }
@@ -149,6 +156,16 @@ export function appendPhysicalLocationDamage(
     d6Roller: options.d6Roller,
     locations: criticalCheckLocations(options.damageResult),
   });
+}
+
+/** The unit as its damage rolls see it, after a location's Edge reroll. */
+function withEdgeSpent(
+  unit: SessionUnitState,
+  edge: IHitLocationEdgeSpend | undefined,
+): SessionUnitState {
+  return edge
+    ? { ...unit, edgePointsRemaining: edge.edgePointsRemaining }
+    : unit;
 }
 
 /**
@@ -207,16 +224,16 @@ function appendTargetPhysicalDamageEvents(
 
   let currentSession = options.session;
   for (const [clusterIndex, clusterDamage] of clusters.entries()) {
-    const clusterHitLocation =
+    const { location, edge } =
       clusterIndex === 0
-        ? result.hitLocation
-        : determinePhysicalHitLocation(
+        ? { location: result.hitLocation, edge: result.hitLocationEdge }
+        : rollMeleeHitLocation(
             result.hitTable ??
               (payload.attackType === 'kick' ? 'kick' : 'punch'),
-            options.d6Roller,
             {
-              isTripod: targetState.isTripod,
-              isQuad: targetState.isQuad,
+              defender: currentSession.currentState.units[payload.targetId],
+              turn: options.turn,
+              d6Roller: options.d6Roller,
               arc: result.hitArc,
             },
           );
@@ -227,10 +244,14 @@ function appendTargetPhysicalDamageEvents(
       unitId: payload.targetId,
       sourceUnitId: payload.attackerId,
       d6Roller: options.d6Roller,
+      edge,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        currentSession.currentState.units[payload.targetId],
-        clusterHitLocation as CombatLocation,
+        withEdgeSpent(
+          currentSession.currentState.units[payload.targetId],
+          edge,
+        ),
+        location,
         clusterDamage,
         options.d6Roller,
       ),
@@ -259,9 +280,10 @@ function appendBrushOffAttackerDamageEvents(
     unitId: payload.attackerId,
     sourceUnitId: payload.attackerId,
     d6Roller: options.d6Roller,
+    edge: result.hitLocationEdge,
     damageResult: resolvePhysicalLocationDamage(
       options.session,
-      options.attackerState,
+      withEdgeSpent(options.attackerState, result.hitLocationEdge),
       result.hitLocation,
       result.attackerDamage,
       options.d6Roller,
@@ -334,24 +356,27 @@ function appendChargeAttackerDamageEvents(
   );
   if (native) return native;
   for (const clusterDamage of attackerClusters) {
+    const attacker = currentSession.currentState.units[payload.attackerId];
+    const { location, edge } = rollMeleeHitLocation(
+      result.hitTable ?? 'punch',
+      {
+        defender: attacker,
+        turn: options.turn,
+        d6Roller: options.d6Roller,
+        arc,
+      },
+    );
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
       unitId: payload.attackerId,
       sourceUnitId: payload.attackerId,
       d6Roller: options.d6Roller,
+      edge,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        currentSession.currentState.units[payload.attackerId],
-        determinePhysicalHitLocation(
-          result.hitTable ?? 'punch',
-          options.d6Roller,
-          {
-            arc,
-            isTripod: options.attackerState.isTripod,
-            isQuad: options.attackerState.isQuad,
-          },
-        ) as CombatLocation,
+        withEdgeSpent(attacker, edge),
+        location,
         clusterDamage,
         options.d6Roller,
       ),

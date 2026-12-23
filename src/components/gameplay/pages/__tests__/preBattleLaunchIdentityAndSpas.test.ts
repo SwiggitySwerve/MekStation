@@ -600,6 +600,10 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
         },
         { abilityId: 'toString', acquiredDate: '2026-12-13T00:00:00.000Z' },
         { abilityId: '__proto__', acquiredDate: '2026-12-13T00:00:00.000Z' },
+        {
+          abilityId: 'edge_when_headhit',
+          acquiredDate: '2026-12-13T00:00:00.000Z',
+        },
       ],
     });
 
@@ -617,6 +621,7 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
       'maneuvering_ace',
       'forward_observer',
       'cool-under-fire',
+      'edge_when_headhit',
     ]);
     expect(prepared.gameUnits[0]?.designatedWeaponType).toBe('Medium Laser');
     expect(prepared.gameUnits[0]).not.toHaveProperty(
@@ -638,8 +643,10 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
       'maneuvering_ace',
       'forward_observer',
       'cool-under-fire',
+      'edge_when_headhit',
     ]);
     expect(unitState?.designatedWeaponType).toBe('Medium Laser');
+    expect(unitState?.edgePointsRemaining).toBe(1);
   });
 
   it('preserves toughness and iron-will without collapsing into source-backed pain_resistance or iron_man relief', async () => {
