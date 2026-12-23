@@ -12,6 +12,12 @@ export {
 } from './pilot';
 export { checkUnitDestruction } from './destruction';
 export { resolveDamage, resolveInternalDamage } from './resolve';
+export {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  phaseDamageField,
+  phaseDamageOf,
+} from './specialArmor';
 export { applyDamageWithTerrainEffects } from './terrain';
 export {
   createDamageState,

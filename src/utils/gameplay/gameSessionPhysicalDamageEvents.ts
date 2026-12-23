@@ -95,6 +95,7 @@ export function appendPhysicalLocationDamage(
         ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

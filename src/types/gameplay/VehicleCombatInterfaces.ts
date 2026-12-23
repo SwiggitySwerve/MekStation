@@ -231,6 +231,8 @@ export interface IVehicleLocationDamage {
   readonly structureDamage: number;
   readonly armorRemaining: number;
   readonly structureRemaining: number;
+  /** Damage counted this phase, when special armor changed it. */
+  readonly phaseDamage?: number;
   readonly destroyed: boolean;
   /** Whether the damage broke into structure (triggers motive roll). */
   readonly structureExposed: boolean;

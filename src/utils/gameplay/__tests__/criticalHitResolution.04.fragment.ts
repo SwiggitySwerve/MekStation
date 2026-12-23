@@ -1,12 +1,9 @@
 import {
-  ArmorTypeEnum,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
   buildDefaultCriticalSlotManifest,
   buildCriticalSlotManifest,
   resolveCriticalHits,
-  isFerroLamellorArmor,
-  halveCritCount,
 } from './criticalHitResolution.test-helpers';
 
 describe('resolveCriticalHits', () => {
@@ -183,51 +180,5 @@ describe('resolveCriticalHits', () => {
 
     expect(result.unitDestroyed).toBe(true);
     expect(result.updatedComponentDamage.engineHits).toBe(3);
-  });
-});
-
-describe('isFerroLamellorArmor', () => {
-  it('returns true for FERRO_LAMELLOR armor type', () => {
-    expect(isFerroLamellorArmor(ArmorTypeEnum.FERRO_LAMELLOR)).toBe(true);
-  });
-
-  it('returns false for STANDARD armor type', () => {
-    expect(isFerroLamellorArmor(ArmorTypeEnum.STANDARD)).toBe(false);
-  });
-
-  it('returns false for undefined', () => {
-    expect(isFerroLamellorArmor(undefined)).toBe(false);
-  });
-
-  it('returns false for HARDENED armor type', () => {
-    expect(isFerroLamellorArmor(ArmorTypeEnum.HARDENED)).toBe(false);
-  });
-
-  it('returns false for other armor types', () => {
-    expect(isFerroLamellorArmor(ArmorTypeEnum.FERRO_FIBROUS_IS)).toBe(false);
-    expect(isFerroLamellorArmor(ArmorTypeEnum.REACTIVE)).toBe(false);
-    expect(isFerroLamellorArmor(ArmorTypeEnum.STEALTH)).toBe(false);
-  });
-});
-
-describe('halveCritCount', () => {
-  it('returns 0 for 0 crits', () => {
-    expect(halveCritCount(0)).toBe(0);
-  });
-
-  it('returns 1 for 1 crit (minimum 1 rule)', () => {
-    expect(halveCritCount(1)).toBe(1);
-  });
-
-  it('returns 1 for 2 crits', () => {
-    expect(halveCritCount(2)).toBe(1);
-  });
-
-  it('returns 1 for 3 crits (floor(3/2)=1)', () => {
-    expect(halveCritCount(3)).toBe(1);
-  });
-
-  it('returns 0 for negative input', () => {
-    expect(halveCritCount(-1)).toBe(0);
   });
 });

@@ -20,6 +20,8 @@ import { IVehicleCritRollResult, VehicleCritKind } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 export interface IVehicleCriticalTableContext {
+  /** Added to the 2d6 roll, such as the -2 of hardened armor. */
+  readonly rollModifier?: number;
   readonly location: VehicleLocation | VTOLLocation;
   readonly motionType: GroundMotionType;
   readonly engineType?: EngineType | string | number;
@@ -51,7 +53,7 @@ export function vehicleCritFromRollForLocation(
   context: IVehicleCriticalTableContext,
 ): IVehicleCritRollResult {
   const [d1, d2] = dice;
-  const roll = Math.max(2, Math.min(12, d1 + d2));
+  const roll = Math.max(2, Math.min(12, d1 + d2 + (context.rollModifier ?? 0)));
   const kind = roll < 6 ? 'none' : vehicleCritKindFromRoll(roll, context);
   return { dice: [d1, d2], roll, kind };
 }

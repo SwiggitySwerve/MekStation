@@ -269,6 +269,7 @@ export function buildDamageStateFromUnit(
     },
     structure: structureRecord,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
+    armorTypeByLocation: unit.armorTypeByLocation,
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,

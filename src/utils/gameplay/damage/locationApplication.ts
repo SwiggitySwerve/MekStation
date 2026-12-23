@@ -12,6 +12,7 @@ import {
   getRearArmorLocation,
   isLocationDestroyed,
 } from './helpers';
+import { absorbWithArmor } from './specialArmor';
 import {
   ILocationDamageResult,
   IUnitDamageState,
@@ -36,6 +37,7 @@ interface ArmorDamageApplication {
   readonly workingState: DamageWorkingState;
   readonly armorDamage: number;
   readonly remainingDamage: number;
+  readonly armorPhaseDamage?: number;
 }
 
 interface StructureDamageApplication {
@@ -66,6 +68,7 @@ export function applyDamageToLocationCore(
     context,
     getCurrentArmor(state, context),
     damage,
+    state.armorTypeByLocation?.[location],
   );
   const structureApplication = applyStructureDamage(
     armorApplication.workingState,
@@ -87,6 +90,13 @@ export function applyDamageToLocationCore(
       structureRemaining: structureApplication.workingState.structure[
         context.structureKey
       ] as number,
+      ...(armorApplication.armorPhaseDamage !== undefined
+        ? {
+            phaseDamage:
+              armorApplication.armorPhaseDamage +
+              structureApplication.structureDamage,
+          }
+        : {}),
       destroyed: structureApplication.destroyed,
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
@@ -162,17 +172,11 @@ function applyArmorDamage(
   context: DamageLocationContext,
   currentArmor: number,
   damage: number,
+  armorType: string | undefined,
 ): ArmorDamageApplication {
-  if (currentArmor <= 0) {
-    return {
-      workingState,
-      armorDamage: 0,
-      remainingDamage: damage,
-    };
-  }
-
-  const armorDamage = Math.min(currentArmor, damage);
-  const remainingDamage = damage - armorDamage;
+  const absorption = absorbWithArmor(currentArmor, damage, armorType);
+  const { armorDamage } = absorption;
+  if (armorDamage === 0) return { workingState, ...absorption };
 
   if (context.rearArmorLocation) {
     return {
@@ -183,8 +187,7 @@ function applyArmorDamage(
           [context.rearArmorLocation]: currentArmor - armorDamage,
         },
       },
-      armorDamage,
-      remainingDamage,
+      ...absorption,
     };
   }
 
@@ -196,8 +199,7 @@ function applyArmorDamage(
         [context.location]: currentArmor - armorDamage,
       },
     },
-    armorDamage,
-    remainingDamage,
+    ...absorption,
   };
 }
 

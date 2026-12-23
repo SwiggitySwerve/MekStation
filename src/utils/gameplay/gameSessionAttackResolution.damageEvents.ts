@@ -13,7 +13,11 @@ import {
   resolveCriticalHits,
   buildDefaultCriticalSlotManifest,
 } from './criticalHitResolution';
-import { resolveDamage as resolveDamagePipeline } from './damage';
+import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  resolveDamage as resolveDamagePipeline,
+} from './damage';
 import { type D6Roller } from './diceTypes';
 import {
   createDamageAppliedEvent,
@@ -90,17 +94,18 @@ export function emitLocationDamageEvents(input: {
   for (const locationDamage of input.damageResult.result.locationDamages) {
     currentSession = appendEvent(
       currentSession,
-      createDamageAppliedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        input.turn,
-        input.targetId,
-        locationDamage.location,
-        locationDamage.damage,
-        locationDamage.armorRemaining,
-        locationDamage.structureRemaining,
-        locationDamage.destroyed,
-      ),
+      createDamageAppliedEvent({
+        gameId: currentSession.id,
+        sequence: currentSession.events.length,
+        turn: input.turn,
+        unitId: input.targetId,
+        location: locationDamage.location,
+        damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
+        armorRemaining: locationDamage.armorRemaining,
+        structureRemaining: locationDamage.structureRemaining,
+        locationDestroyed: locationDamage.destroyed,
+      }),
     );
 
     if (locationDamage.destroyed) {
@@ -212,9 +217,11 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
-  if (input.hitLocationRollTotal === 2) {
+  const [firstHit] = input.damageResult.result.locationDamages;
+  if (input.hitLocationRollTotal === 2 && !armorNegatedHit(firstHit)) {
     const tacLocation = checkTACTrigger(2, input.arcString);
     if (tacLocation) {
+      const edgeOptions = input.buildTargetCriticalEdgeOptions();
       const tacResult = processTAC(
         input.targetId,
         tacLocation,
@@ -222,7 +229,15 @@ export function emitDamageCriticalEvents(input: {
         targetComponentDamage,
         input.d6Roller,
         undefined,
-        input.buildTargetCriticalEdgeOptions(),
+        {
+          ...edgeOptions,
+          criticalHitModifier:
+            (edgeOptions?.criticalHitModifier ?? 0) +
+            hardenedCriticalModifier(
+              firstHit,
+              input.targetStateForDamage.armorTypeByLocation,
+            ),
+        },
       );
       currentSession = emitCriticalEvents(
         currentSession,

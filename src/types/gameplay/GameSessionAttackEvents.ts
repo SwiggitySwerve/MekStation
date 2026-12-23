@@ -249,7 +249,12 @@ export interface IDamageAppliedPayload {
   readonly location: string;
   /** Damage amount */
   readonly damage: number;
-  /** Armor remaining after damage */
+  /**
+   * Damage counted toward the 20 point piloting roll, recorded only when
+   * hardened or Ferro-Lamellor armor makes it differ from `damage`.
+   */
+  readonly phaseDamage?: number;
+  /** Armor remaining after damage (hardened armor can keep a half point) */
   readonly armorRemaining: number;
   /** Structure remaining after damage */
   readonly structureRemaining: number;

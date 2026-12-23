@@ -168,7 +168,7 @@ export function useUnitCalculations(
       tonnage,
       selections.cockpitType,
     );
-    const runMP = calculateRunMP(walkMP);
+    const runMP = calculateRunMP(walkMP, selections.armorType);
 
     return {
       ...weights,

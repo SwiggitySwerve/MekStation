@@ -155,6 +155,7 @@ export function dispatchVibroClawAttack(
           unitId: input.targetUnitId,
           location: locationDamage.location,
           damage: locationDamage.damage,
+          phaseDamage: locationDamage.phaseDamage,
           armorRemaining: locationDamage.armorRemaining,
           structureRemaining: locationDamage.structureRemaining,
           locationDestroyed: locationDamage.destroyed,

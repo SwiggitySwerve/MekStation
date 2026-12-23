@@ -208,19 +208,19 @@ function appendAirMekLandingFallDamageClusters(
     for (const locationDamage of damageResult.result.locationDamages) {
       currentSession = appendEvent(
         currentSession,
-        createDamageAppliedEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
+        createDamageAppliedEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: currentSession.currentState.turn,
           unitId,
-          locationDamage.location,
-          locationDamage.damage,
-          locationDamage.armorRemaining,
-          locationDamage.structureRemaining,
-          locationDamage.destroyed,
-          undefined,
+          location: locationDamage.location,
+          damage: locationDamage.damage,
+          phaseDamage: locationDamage.phaseDamage,
+          armorRemaining: locationDamage.armorRemaining,
+          structureRemaining: locationDamage.structureRemaining,
+          locationDestroyed: locationDamage.destroyed,
           phase,
-        ),
+        }),
       );
       if (locationDamage.destroyed) {
         const cascadedArm = airMekFallCascadedArm(

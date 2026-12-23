@@ -16,7 +16,10 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
-import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
+import {
+  hydrateArmorTypeByLocationFromFullUnit,
+  mechStructureByLocation,
+} from '@/simulation/runner/UnitHydrationArmor';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
@@ -41,6 +44,7 @@ import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
 import {
   applyInitialDamageToArmor,
   extractArmor,
+  recordedArmorTypes,
 } from './CompendiumAdapter.armor';
 import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import { recordField, stringField } from './CompendiumAdapter.fields';
@@ -75,6 +79,7 @@ function adaptedUnitOptionalState(
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
   const {
+    hardenedLegArmor,
     movementMode,
     movementHeatProfile,
     movementTerrainProfile,
@@ -87,6 +92,7 @@ function adaptedUnitOptionalState(
   } = movement;
 
   return {
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
@@ -147,6 +153,10 @@ export function adaptUnitFromData(
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
+  const armorTypes = recordedArmorTypes(
+    vehicle?.armorTypeByLocation ??
+      hydrateArmorTypeByLocationFromFullUnit(fullUnit, armor),
+  );
 
   const structure =
     vehicle?.structure ??
@@ -201,6 +211,7 @@ export function adaptUnitFromData(
     heatSinks: heatSinks.count,
     heatSinkType: heatSinks.kind,
     armor,
+    ...armorTypes,
     structure,
     startingInternalStructure: { ...structure },
     destroyedLocations: [],

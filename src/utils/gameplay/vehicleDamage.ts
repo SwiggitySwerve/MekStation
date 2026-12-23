@@ -28,6 +28,10 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import {
+  absorbWithArmor,
+  type ArmorTypeByLocation,
+} from './damage/specialArmor';
 import { D6Roller, defaultD6Roller } from './diceTypes';
 import {
   applyMotiveDamageToState,
@@ -106,6 +110,7 @@ export function applyVehicleDamageToLocation(
   state: IVehicleCombatState,
   location: VehicleLocation | VTOLLocation,
   damage: number,
+  armorType?: string,
 ): { state: IVehicleCombatState; result: IVehicleLocationDamage } {
   const alreadyDestroyed = state.destroyedLocations.includes(location);
   if (alreadyDestroyed || damage <= 0) {
@@ -130,8 +135,9 @@ export function applyVehicleDamageToLocation(
   const currentArmor = armorBag[location] ?? 0;
   const currentStructure = structureBag[location] ?? 0;
 
-  let remaining = damage;
-  let armorDamage = 0;
+  const absorption = absorbWithArmor(currentArmor, damage, armorType);
+  const { armorDamage, armorPhaseDamage } = absorption;
+  let remaining = absorption.remainingDamage;
   let structureDamage = 0;
   let structureExposed = false;
   let destroyed = false;
@@ -140,11 +146,7 @@ export function applyVehicleDamageToLocation(
   const newStructure: Record<string, number> = { ...structureBag };
   let newDestroyedLocations = state.destroyedLocations;
 
-  if (currentArmor > 0) {
-    armorDamage = Math.min(currentArmor, remaining);
-    remaining -= armorDamage;
-    newArmor[location] = currentArmor - armorDamage;
-  }
+  if (armorDamage > 0) newArmor[location] = currentArmor - armorDamage;
 
   if (remaining > 0 && currentStructure > 0) {
     structureDamage = Math.min(currentStructure, remaining);
@@ -173,6 +175,9 @@ export function applyVehicleDamageToLocation(
       structureDamage,
       armorRemaining: newArmor[location] ?? 0,
       structureRemaining: newStructure[location] ?? 0,
+      ...(armorPhaseDamage !== undefined
+        ? { phaseDamage: armorPhaseDamage + structureDamage }
+        : {}),
       destroyed,
       structureExposed,
     },
@@ -237,6 +242,8 @@ export interface IVehicleResolveDamageOptions {
   readonly forceMotiveRoll?: boolean;
   /** Flat modifier applied to the motive 2d6 roll before table lookup. */
   readonly motiveRollModifier?: number;
+  /** Armor type per location; absent locations have standard armor. */
+  readonly armorTypeByLocation?: ArmorTypeByLocation;
 }
 
 /**
@@ -264,6 +271,7 @@ export function vehicleResolveDamage(
     state,
     armorKey,
     damage,
+    options.armorTypeByLocation?.[armorKey],
   );
 
   // Decide if we need a motive-damage roll. Per spec:

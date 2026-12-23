@@ -1,7 +1,6 @@
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 
 import { D6Roller } from '../hitLocation';
-import { halveCritCount, isFerroLamellorArmor, isHardenedArmor } from './armor';
 import { LETHAL_PILOT_WOUNDS } from './constants';
 import { applyCriticalHitEffect } from './effects';
 import {
@@ -32,6 +31,7 @@ type ResolveCriticalHitsArgs = [
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
   forceCrits?: number,
+  /** Not read: armor acts on the damage and the roll modifier (damage/specialArmor.ts). */
   armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
@@ -42,6 +42,7 @@ type ProcessTacArgs = [
   manifest: CriticalSlotManifest,
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
+  /** Not read, as in `ResolveCriticalHitsArgs`. */
   armorType?: ArmorTypeEnum,
   edgeOptions?: ICriticalEdgeOptions,
 ];
@@ -53,7 +54,6 @@ interface ICriticalHitsResolutionInput {
   readonly componentDamage: IComponentDamageState;
   readonly diceRoller: D6Roller;
   readonly forceCrits?: number;
-  readonly armorType?: ArmorTypeEnum;
   readonly edgeOptions: ICriticalEdgeOptions;
 }
 
@@ -63,7 +63,6 @@ interface ITacResolutionInput {
   readonly manifest: CriticalSlotManifest;
   readonly componentDamage: IComponentDamageState;
   readonly diceRoller: D6Roller;
-  readonly armorType?: ArmorTypeEnum;
   readonly edgeOptions: ICriticalEdgeOptions;
 }
 
@@ -114,18 +113,6 @@ export function checkTACTrigger(
 
 export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
   const input = createTacInput(args);
-  if (isHardenedArmor(input.armorType)) {
-    return {
-      hits: [],
-      events: [],
-      updatedManifest: input.manifest,
-      updatedComponentDamage: input.componentDamage,
-      locationBlownOff: false,
-      headDestroyed: false,
-      unitDestroyed: false,
-    };
-  }
-
   return resolveCriticalHits(
     input.unitId,
     input.tacLocation,
@@ -133,7 +120,7 @@ export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
     input.componentDamage,
     input.diceRoller,
     1,
-    input.armorType,
+    undefined,
     input.edgeOptions,
   );
 }
@@ -148,7 +135,7 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    armorType,
+    ,
     edgeOptions = {},
   ] = args;
 
@@ -159,7 +146,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    armorType,
     edgeOptions,
   };
 }
@@ -171,7 +157,7 @@ function createTacInput(args: ProcessTacArgs): ITacResolutionInput {
     manifest,
     componentDamage,
     diceRoller,
-    armorType,
+    ,
     edgeOptions = {},
   ] = args;
 
@@ -181,7 +167,6 @@ function createTacInput(args: ProcessTacArgs): ITacResolutionInput {
     manifest,
     componentDamage,
     diceRoller,
-    armorType,
     edgeOptions,
   };
 }
@@ -197,46 +182,12 @@ function determineCriticalHits(
     };
   }
 
-  if (isHardenedArmor(input.armorType)) {
-    return determineHardenedArmorCriticalHits(input);
-  }
-
   const determination = rollCriticalHits(
     input.location,
     input.diceRoller,
     input.edgeOptions.criticalHitModifier,
   );
-  return {
-    ...determination,
-    critCount:
-      isFerroLamellorArmor(input.armorType) && determination.criticalHits > 0
-        ? halveCritCount(determination.criticalHits)
-        : determination.criticalHits,
-  };
-}
-
-function determineHardenedArmorCriticalHits(
-  input: ICriticalHitsResolutionInput,
-): ICriticalHitDetermination {
-  const roll1 = rollCriticalHits(
-    input.location,
-    input.diceRoller,
-    input.edgeOptions.criticalHitModifier,
-  );
-  const roll2 = rollCriticalHits(
-    input.location,
-    input.diceRoller,
-    input.edgeOptions.criticalHitModifier,
-  );
-
-  return {
-    critCount:
-      roll1.criticalHits === 0 || roll2.criticalHits === 0
-        ? 0
-        : Math.min(roll1.criticalHits, roll2.criticalHits),
-    limbBlownOff: roll1.limbBlownOff && roll2.limbBlownOff,
-    headDestroyed: roll1.headDestroyed && roll2.headDestroyed,
-  };
+  return { ...determination, critCount: determination.criticalHits };
 }
 
 function resolveBlownOffLocation(

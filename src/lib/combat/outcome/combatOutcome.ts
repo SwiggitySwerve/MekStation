@@ -193,7 +193,14 @@ function unitToDelta(
     // their persisted bytes.
     ...(exitReason !== null ? { exitReason } : {}),
     finalStatus: state ? computeUnitFinalStatus(state) : UnitFinalStatus.Intact,
-    armorRemaining: { ...armor },
+    // A half-spent point of hardened armor is still a point (MegaMek 48fcb2f64
+    // TWDamageManager.java:3646).
+    armorRemaining: Object.fromEntries(
+      Object.entries(armor).map(([location, points]) => [
+        location,
+        Math.ceil(points),
+      ]),
+    ),
     internalsRemaining: { ...structure },
     destroyedLocations: state?.destroyedLocations ?? [],
     destroyedComponents: state?.destroyedEquipment ?? [],

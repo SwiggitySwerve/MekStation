@@ -77,7 +77,7 @@ export const MEKSTATION_EDGE_EXPLOSION_SOURCE_REFS = [
   ),
   edgeMekStationRef(
     'MekStation critical-hit resolution carries remaining Edge points through repeated critical-slot selection and returns the final Edge total to callers.',
-    'src/utils/gameplay/criticalHitResolution/resolver.ts#L304-L360',
+    'src/utils/gameplay/criticalHitResolution/resolver.ts#L255-L311',
   ),
   edgeMekStationRef(
     'MekStation critical-hit tests prove edge_when_explosion avoids an ammo critical when another slot is hittable and does not spend Edge without the trigger or alternate slot.',

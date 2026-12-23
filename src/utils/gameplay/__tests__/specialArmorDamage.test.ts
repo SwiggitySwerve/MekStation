@@ -1,0 +1,516 @@
+/**
+ * Hardened and Ferro-Lamellor armor in live battles, from the catalog unit to
+ * the damage each battle path applies.
+ * Rules: MegaMek 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IWeapon } from '@/simulation/ai/types';
+
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
+import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
+import { resolveWeaponHit as resolveRunnerWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
+import { hydrateMovementCapabilityFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  FiringArc,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IGameSession,
+  type IGameUnit,
+  type IUnitGameState,
+  MovementType,
+} from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
+import { toMovementCapability } from '../adaptedUnitProjection';
+import { buildCriticalSlotManifest } from '../criticalHitResolution';
+import { createGameSession, startGame } from '../gameSession';
+import { resolveWeaponHit } from '../gameSessionAttackResolution.hit';
+import {
+  appendPhysicalLocationDamage,
+  resolvePhysicalLocationDamage,
+} from '../gameSessionPhysicalDamageEvents';
+import { createDiceRoll } from '../hitLocation';
+import {
+  applyActiveMPBoosters,
+  calculateRunMP,
+  getMaxMP,
+} from '../movement/movementCapability';
+
+interface IScenario {
+  readonly type: string;
+  readonly armor: number;
+  readonly structure?: number;
+  readonly damage: number;
+  readonly location?: 'center_torso' | 'head';
+}
+
+interface IOutcome {
+  readonly unit: IUnitGameState;
+  readonly events: readonly IGameEvent[];
+}
+
+const locationOf = (scenario: IScenario) => scenario.location ?? 'center_torso';
+
+function sessionFor(scenario: IScenario): IGameSession {
+  const location = locationOf(scenario);
+  const legs = { left_leg: scenario.armor, right_leg: scenario.armor };
+  const unit = (id: string, side: GameSide): IGameUnit => ({
+    id,
+    name: id,
+    side,
+    unitRef: id,
+    pilotRef: id,
+    gunnery: 4,
+    piloting: 5,
+    armorByLocation: { ...legs, [location]: scenario.armor },
+    structureByLocation: {
+      left_leg: scenario.structure ?? 21,
+      right_leg: scenario.structure ?? 21,
+      center_torso: 31,
+      [location]: scenario.structure ?? 21,
+    },
+    armorTypeByLocation: {
+      left_leg: scenario.type,
+      right_leg: scenario.type,
+      [location]: scenario.type,
+    },
+    criticalSlotManifest: buildCriticalSlotManifest({
+      center_torso: [
+        {
+          slotIndex: 0,
+          componentType: 'heat_sink',
+          componentName: 'Heat Sink',
+          destroyed: false,
+        },
+      ],
+    }),
+  });
+  return startGame(
+    createGameSession(
+      {
+        mapRadius: 5,
+        turnLimit: 0,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+      },
+      [unit('attacker', GameSide.Player), unit('target', GameSide.Opponent)],
+    ),
+    GameSide.Player,
+  );
+}
+
+/** The listed dice, then ones. */
+function d6Stream(dice: readonly number[]): () => number {
+  let index = 0;
+  return () => dice[index++] ?? 1;
+}
+
+const HIT_LOCATION_DICE = { center_torso: [3, 4], head: [6, 6] } as const;
+
+function sessionWeaponHit(
+  session: IGameSession,
+  damage: number,
+  dice: readonly number[],
+): IOutcome {
+  const d6 = d6Stream(dice);
+  const weaponData = {
+    weaponId: 'test-gun',
+    weaponName: 'Test Gun',
+    damage,
+    heat: 0,
+  };
+  const next = resolveWeaponHit({
+    session,
+    payload: {
+      attackerId: 'attacker',
+      targetId: 'target',
+      weapons: ['test-gun'],
+      weaponAttacks: [weaponData],
+      toHitNumber: 4,
+      modifiers: [],
+    },
+    attackerId: 'attacker',
+    targetId: 'target',
+    weaponId: 'test-gun',
+    weaponName: 'Test Gun',
+    weaponData,
+    attackRollTotal: 9,
+    weaponToHitNumber: 4,
+    firingArc: FiringArc.Front,
+    arcString: 'front',
+    ammoBinIdForResolved: null,
+    targetState: session.currentState.units.target,
+    turn: session.currentState.turn,
+    diceRoller: () => createDiceRoll(d6(), d6()),
+  });
+  return {
+    unit: next.currentState.units.target,
+    events: next.events.slice(session.events.length),
+  };
+}
+
+const GUN: IWeapon = {
+  id: 'test-gun',
+  name: 'Test Gun',
+  shortRange: 3,
+  mediumRange: 6,
+  longRange: 9,
+  damage: 0,
+  heat: 0,
+  minRange: 0,
+  ammoPerTon: -1,
+  destroyed: false,
+};
+
+type Site = (scenario: IScenario, dice?: readonly number[]) => IOutcome;
+
+const interactiveWeapon: Site = (scenario, dice) =>
+  sessionWeaponHit(
+    sessionFor(scenario),
+    scenario.damage,
+    dice ?? HIT_LOCATION_DICE[locationOf(scenario)],
+  );
+
+const runnerWeapon: Site = (scenario, dice) => {
+  const events: IGameEvent[] = [];
+  const state = sessionFor(scenario).currentState;
+  const manifest = state.units.target.criticalSlotManifest!;
+  const next = resolveRunnerWeaponHit({
+    currentState: state,
+    events,
+    gameId: state.gameId,
+    unitId: 'attacker',
+    targetId: 'target',
+    weaponId: 'test-gun',
+    weapon: { ...GUN, damage: scenario.damage },
+    attackRoll: 9,
+    toHitNumber: 4,
+    firingArc: 'front',
+    partialCover: false,
+    d6Roller: d6Stream(dice ?? HIT_LOCATION_DICE[locationOf(scenario)]),
+    getOrSeedManifest: () => manifest,
+  });
+  return { unit: next.units.target, events };
+};
+
+const interactivePhysical: Site = (scenario) => {
+  const session = sessionFor(scenario);
+  const d6Roller = d6Stream([]);
+  const next = appendPhysicalLocationDamage({
+    session,
+    turn: 1,
+    unitId: 'target',
+    sourceUnitId: 'attacker',
+    d6Roller,
+    damageResult: resolvePhysicalLocationDamage(
+      session,
+      session.currentState.units.target,
+      locationOf(scenario),
+      scenario.damage,
+      d6Roller,
+    ),
+  });
+  return {
+    unit: next.currentState.units.target,
+    events: next.events.slice(session.events.length),
+  };
+};
+
+const runnerPhysical: Site = (scenario) => {
+  const events: IGameEvent[] = [];
+  const state = sessionFor(scenario).currentState;
+  const next = applyPhysicalDamage({
+    state,
+    events,
+    gameId: state.gameId,
+    unitId: 'target',
+    hitLocation: locationOf(scenario),
+    damage: scenario.damage,
+    d6Roller: d6Stream([]),
+  });
+  return { unit: next.units.target, events };
+};
+
+const WEAPON_SITES: ReadonlyArray<readonly [string, Site]> = [
+  ['interactive weapon', interactiveWeapon],
+  ['runner weapon', runnerWeapon],
+];
+const SITES: ReadonlyArray<readonly [string, Site]> = [
+  ...WEAPON_SITES,
+  ['interactive physical', interactivePhysical],
+  ['runner physical', runnerPhysical],
+];
+
+const damageApplied = (outcome: IOutcome) =>
+  outcome.events
+    .filter((event) => event.type === GameEventType.DamageApplied)
+    .map((event) => event.payload as IDamageAppliedPayload);
+
+describe.each(SITES)('special armor: %s', (_name, hit) => {
+  it.each([
+    // [damage, armor left, structure left, damage toward the 20 point roll]
+    [10, 15, 21, 5],
+    [7, 16.5, 21, 3],
+    [40, 0, 21, 20],
+    [45, 0, 16, 45],
+  ])(
+    'hardened armor of 20 against %i damage keeps %f armor and %i structure',
+    (damage, armor, structure, phaseDamage) => {
+      const outcome = hit({ type: 'HARDENED', armor: 20, damage });
+
+      expect(outcome.unit.armor.center_torso).toBe(armor);
+      expect(outcome.unit.structure.center_torso).toBe(structure);
+      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
+    },
+  );
+
+  it('hardened armor spends a half point left by an earlier hit', () => {
+    const outcome = hit({ type: 'Hardened', armor: 7.5, damage: 16 });
+
+    expect(outcome.unit.armor.center_torso).toBe(0);
+    expect(outcome.unit.structure.center_torso).toBe(20);
+  });
+
+  it.each([
+    [10, 12, 21, 8],
+    [7, 15, 21, 5],
+    // Reduced to 24: 20 armor (counted twice toward the roll) and 4 structure.
+    [30, 0, 17, 44],
+  ])(
+    'Ferro-Lamellor armor of 20 against %i damage keeps %i armor and %i structure',
+    (damage, armor, structure, phaseDamage) => {
+      const outcome = hit({ type: 'FERRO_LAMELLOR', armor: 20, damage });
+
+      expect(outcome.unit.armor.center_torso).toBe(armor);
+      expect(outcome.unit.structure.center_torso).toBe(structure);
+      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
+    },
+  );
+
+  it('leaves Ferro-Lamellor protection behind once the armor is gone', () => {
+    const outcome = hit({ type: 'FERRO_LAMELLOR', armor: 0, damage: 10 });
+
+    expect(outcome.unit.structure.center_torso).toBe(11);
+  });
+
+  it('does not hurt the pilot when Ferro-Lamellor stops a one point head hit', () => {
+    const scenario = {
+      type: 'FERRO_LAMELLOR',
+      armor: 9,
+      structure: 3,
+      location: 'head',
+    } as const;
+
+    expect(hit({ ...scenario, damage: 1 }).unit).toMatchObject({
+      armor: { head: 9 },
+      pilotWounds: 0,
+    });
+    expect(hit({ ...scenario, damage: 2 }).unit.armor.head).toBe(8);
+  });
+
+  it('records nothing extra for standard armor', () => {
+    const [payload] = damageApplied(
+      hit({ type: 'STANDARD', armor: 20, damage: 10 }),
+    );
+
+    expect(payload.armorRemaining).toBe(10);
+    expect(payload).not.toHaveProperty('phaseDamage');
+  });
+});
+
+describe.each(WEAPON_SITES)('through-armor hits: %s', (_name, hit) => {
+  const criticals = (outcome: IOutcome) =>
+    outcome.events.filter(
+      (event) => event.type === GameEventType.CriticalHitResolved,
+    ).length;
+  // Hit location 2, then sixes for any critical roll and slot.
+  const throughArmor = [1, 1, 6, 6, 6, 6, 6, 6];
+
+  it('hardened armor does not make a unit immune', () => {
+    const outcome = hit(
+      { type: 'HARDENED', armor: 20, damage: 10 },
+      throughArmor,
+    );
+
+    expect(outcome.unit.armor.center_torso).toBe(15);
+    expect(criticals(outcome)).toBe(1);
+  });
+
+  it('Ferro-Lamellor armor that stops the whole hit stops the critical', () => {
+    expect(
+      criticals(
+        hit({ type: 'FERRO_LAMELLOR', armor: 20, damage: 1 }, throughArmor),
+      ),
+    ).toBe(0);
+    expect(
+      criticals(
+        hit({ type: 'FERRO_LAMELLOR', armor: 20, damage: 5 }, throughArmor),
+      ),
+    ).toBe(1);
+  });
+});
+
+describe('special armor: runner mines', () => {
+  it('halves mine damage on hardened legs', () => {
+    const events: IGameEvent[] = [];
+    const state = sessionFor({
+      type: 'HARDENED',
+      armor: 20,
+      damage: 0,
+    }).currentState;
+    const { target } = applyMineDamageToBattleMech({
+      currentState: state,
+      events,
+      gameId: state.gameId,
+      unitId: 'target',
+      damagePerLeg: 5,
+      phase: GamePhase.Movement,
+    }).units;
+
+    expect(target.armor).toMatchObject({ left_leg: 17.5, right_leg: 17.5 });
+    expect(target.damageThisPhase).toBe(4);
+  });
+});
+
+const vehiclePoints = (
+  front: number,
+): Partial<Record<VehicleLocation, number>> => ({
+  [VehicleLocation.FRONT]: front,
+  [VehicleLocation.LEFT]: 5,
+  [VehicleLocation.RIGHT]: 5,
+  [VehicleLocation.REAR]: 5,
+});
+
+describe('special armor: vehicles', () => {
+  it.each([
+    ['HARDENED', 10, 15],
+    ['FERRO_LAMELLOR', 10, 12],
+  ])(
+    '%s front armor of 20 against %i damage keeps %i',
+    (type, damage, left) => {
+      const session = sessionFor({ type, armor: 20, damage });
+      const vehicle: IGameUnit = {
+        ...session.units[1],
+        unitType: 'Vehicle' as IGameUnit['unitType'],
+        armorTypeByLocation: { [VehicleLocation.FRONT]: type },
+        vehicleInit: {
+          motionType: GroundMotionType.TRACKED,
+          originalCruiseMP: 4,
+          armor: vehiclePoints(20),
+          structure: vehiclePoints(5),
+        },
+      };
+      const started = startGame(
+        createGameSession(session.config, [session.units[0], vehicle]),
+        GameSide.Player,
+      );
+      const outcome = sessionWeaponHit(started, damage, [3, 4]);
+
+      expect(damageApplied(outcome)).toMatchObject([
+        { location: 'Front', armorRemaining: left },
+      ]);
+    },
+  );
+});
+
+describe('special armor: units from the catalog', () => {
+  const catalog = (file: string): IFullUnit =>
+    JSON.parse(readFileSync(join('public/data/units', file), 'utf8'));
+  const titan = catalog(
+    "battlemechs/3-succession-wars/standard/Titan TI-1Ak 'Highshooter'.json",
+  );
+  const cephalus = catalog('battlemechs/5-civil-war/standard/Cephalus A.json');
+
+  function seeded(fullUnit: IFullUnit): IUnitGameState {
+    const adapted = { ...adaptUnitFromData(fullUnit), id: 'target' };
+    const { armorByLocation, armorTypeByLocation, ...unit } = sessionFor({
+      type: 'STANDARD',
+      armor: 1,
+      damage: 0,
+    }).units[1];
+    expect([armorByLocation, armorTypeByLocation]).toBeDefined();
+    const units = gameUnitsWithAdaptedCombatSeeds([unit], [adapted], []);
+    return createGameSession(
+      {
+        mapRadius: 5,
+        turnLimit: 0,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+      },
+      units,
+    ).currentState.units.target;
+  }
+
+  it.each([
+    ['HARDENED', titan],
+    ['FERRO_LAMELLOR', cephalus],
+  ])('gives interactive units their %s armor, front and rear', (type, unit) => {
+    expect(seeded(unit).armorTypeByLocation).toMatchObject({
+      center_torso: type,
+      center_torso_rear: type,
+      left_leg: type,
+    });
+  });
+
+  it('records no armor types for a unit without special armor', () => {
+    const standard = { ...titan, armor: { ...titan.armor, type: 'STANDARD' } };
+
+    expect(
+      seeded(standard as unknown as IFullUnit).armorTypeByLocation,
+    ).toBeUndefined();
+  });
+
+  it('reads patchwork armor per location', () => {
+    const patchwork = {
+      ...titan,
+      armor: {
+        ...titan.armor,
+        type: 'PATCHWORK',
+        typeByLocation: { LEFT_LEG: 0, CENTER_TORSO: 4, HEAD: 16 },
+      },
+    } as unknown as IFullUnit;
+
+    expect(seeded(patchwork).armorTypeByLocation).toMatchObject({
+      left_leg: 'Standard',
+      center_torso: 'Hardened',
+      center_torso_rear: 'Hardened',
+      head: 'Ferro-Lamellor',
+    });
+    // Only hardened legs slow a unit down.
+    expect(adaptUnitFromData(patchwork).runMP).toBe(5);
+  });
+
+  it('takes one MP off the run of a unit with hardened legs', () => {
+    const capabilities = [
+      toMovementCapability(adaptUnitFromData(titan)),
+      hydrateMovementCapabilityFromFullUnit(titan)!,
+    ];
+
+    for (const capability of capabilities) {
+      expect(capability).toMatchObject({ walkMP: 3, runMP: 4 });
+      expect(getMaxMP(capability, MovementType.Sprint)).toBe(5);
+      // Two MP of heat: walk 1, run 2 - 1.
+      expect(getMaxMP(capability, MovementType.Run, 2)).toBe(1);
+      expect(applyActiveMPBoosters(capability, true, false)).toMatchObject({
+        runMP: 5,
+        sprintMP: 7,
+      });
+      expect(applyActiveMPBoosters(capability, true, true)).toMatchObject({
+        runMP: 7,
+        sprintMP: 8,
+      });
+    }
+    expect(adaptUnitFromData(cephalus).runMP).toBe(
+      calculateRunMP(adaptUnitFromData(cephalus).walkMP),
+    );
+  });
+});

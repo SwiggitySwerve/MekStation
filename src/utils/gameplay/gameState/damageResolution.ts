@@ -72,7 +72,8 @@ export function applyDamageApplied(
   // The family resolver has already performed every roll and calculation.
   const aerospace =
     unit.combatState?.kind === 'aero' ? payload.aerospaceState : undefined;
-  const damageThisPhase = (unit.damageThisPhase ?? 0) + payload.damage;
+  const damageThisPhase =
+    (unit.damageThisPhase ?? 0) + (payload.phaseDamage ?? payload.damage);
   // A fogged shooter receives the shot without the target's native snapshot.
   // Keep the last visible hull. An arc label cannot index the armor or SI
   // maps. Legacy and physical hits keep their original location semantics.
