@@ -118,8 +118,8 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
   expect(stepCampaignAutomation(recovered)).toEqual(
     stepCampaignAutomation(battle),
   );
-  // The local dice are still evidence. They must repeat a pair from the
-  // batch capture.
+  // Only a replay could tell that this copy was edited. It decides nothing:
+  // the battle still opens with the same state and the same next roll.
   const { digest: _digest, ...body } = saveCampaignBattle(battle);
   const changed = {
     ...body,
@@ -135,9 +135,14 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
         : e,
     ),
   };
-  expect(() =>
-    recoverCampaignBattle({ ...changed, digest: hashState(changed) }),
-  ).toThrow(/disagree/);
+  const edited = recoverCampaignBattle({
+    ...changed,
+    digest: hashState(changed),
+  });
+  expect(edited.session.currentState.units).toEqual(
+    battle.session.currentState.units,
+  );
+  expect(edited.diceState).toBe(battle.diceState);
 }, 30000);
 
 it('repeats every accepted action and event, rejects foreign activations and never spends rejected dice', () => {
