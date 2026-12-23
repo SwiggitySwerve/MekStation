@@ -26,7 +26,7 @@ import type {
 } from '@/types/gameplay';
 
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
-import { getWeightClass } from '@/types/enums/WeightClass';
+import { getWeightClass, type WeightClass } from '@/types/enums/WeightClass';
 import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -130,6 +130,20 @@ function isRepresentedMechTonnage(
   );
 }
 
+/**
+ * The size a BattleMech is drawn at: the weight class its tonnage implies.
+ * Undefined for other unit types and for missing or unsupported tonnage, so
+ * the sprite keeps its default medium size. Every map token builder uses this.
+ */
+export function mechWeightClass(
+  unitType: string | undefined,
+  tonnage: number | undefined,
+): WeightClass | undefined {
+  return isBattleMechLikeUnitType(unitType) && isRepresentedMechTonnage(tonnage)
+    ? getWeightClass(tonnage)
+    : undefined;
+}
+
 type MechMiniatureDescriptors = Pick<IMechToken, 'weightClass' | 'isQuad'>;
 
 /**
@@ -141,14 +155,14 @@ function mechMiniatureDescriptors(
   state: IUnitGameState,
   unitInfo: IUnitTokenInfo,
 ): MechMiniatureDescriptors {
-  if (!isBattleMechLikeUnitType(state.unitType ?? unitInfo.unitType)) {
-    return {};
-  }
-  const tonnage = state.tonnage ?? unitInfo.tonnage;
+  const unitType = state.unitType ?? unitInfo.unitType;
+  if (!isBattleMechLikeUnitType(unitType)) return {};
+  const weightClass = mechWeightClass(
+    unitType,
+    state.tonnage ?? unitInfo.tonnage,
+  );
   return {
-    ...(isRepresentedMechTonnage(tonnage)
-      ? { weightClass: getWeightClass(tonnage) }
-      : {}),
+    ...(weightClass !== undefined ? { weightClass } : {}),
     ...(state.isQuad === true ? { isQuad: true } : {}),
   };
 }

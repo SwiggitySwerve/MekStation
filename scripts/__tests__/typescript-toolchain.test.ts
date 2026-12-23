@@ -35,12 +35,53 @@ describe('TypeScript compiler gates', () => {
     );
   });
 
-  it('checks both root and scripts projects with the explicit compiler', () => {
+  it('checks the root, scripts and script-test projects with the explicit compiler', () => {
     expect(manifest().scripts.typecheck).toBe(
-      `${compiler} --noEmit --skipLibCheck && ${compiler} -p scripts/tsconfig.json --noEmit`,
+      `${compiler} --noEmit --skipLibCheck && ${compiler} -p scripts/tsconfig.json --noEmit && ${compiler} -p scripts/tsconfig.test.json --noEmit`,
     );
     // `--fast` and TSRS_FAST do not promise the same errors for every program.
     expect(manifest().scripts.typecheck).not.toMatch(/fast/i);
+  });
+
+  it('leaves no TypeScript file outside every project', () => {
+    const run = (command: string, args: string[]): string[] => {
+      const result = spawnSync(command, args, {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      expect(result.status).toBe(0);
+      return result.stdout.split(/\r?\n/).filter(Boolean);
+    };
+    const posix = (file: string): string =>
+      path.relative(root, path.resolve(root, file)).split(path.sep).join('/');
+    const checked = new Set(
+      ['tsconfig.json', 'scripts/tsconfig.json', 'scripts/tsconfig.test.json']
+        .flatMap((project) =>
+          run(process.execPath, [
+            'node_modules/tsrs/bin/tsrs',
+            '-p',
+            project,
+            '--listFilesOnly',
+          ]),
+        )
+        .map(posix),
+    );
+    const tracked = run('git', [
+      'ls-files',
+      '*.ts',
+      '*.tsx',
+      '*.mts',
+      '*.cts',
+    ]).filter(
+      (file) =>
+        // Desktop has its own compiler and projects. The miniature tests move
+        // to their own repository.
+        !file.startsWith('desktop/') &&
+        !file.startsWith('scripts/miniatures/__tests__/'),
+    );
+    expect(tracked.length).toBeGreaterThan(1000);
+    expect(tracked.filter((file) => !checked.has(file))).toEqual([]);
   });
 
   it('routes root gates without the ambiguous TypeScript 6 binary', () => {

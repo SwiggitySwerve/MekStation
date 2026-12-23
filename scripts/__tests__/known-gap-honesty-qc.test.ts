@@ -23,7 +23,7 @@ function writeJson(filePath: string, value: unknown): void {
   writeText(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function writeFixtureSet(tempDir: string): NodeJS.ProcessEnv {
+function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
   const packageJsonPath = path.join(tempDir, 'package.json');
   const registryPath = path.join(tempDir, 'registry.json');
   const graphPath = path.join(tempDir, 'graph.json');
@@ -146,7 +146,10 @@ function writeFixtureSet(tempDir: string): NodeJS.ProcessEnv {
   };
 }
 
-function runValidator(args: string[] = [], env: NodeJS.ProcessEnv = {}) {
+function runValidator(
+  args: string[] = [],
+  env: Partial<NodeJS.ProcessEnv> = {},
+) {
   return spawnSync(NODE, [validatorPath, ...args], {
     cwd: repoRoot,
     encoding: 'utf-8',
