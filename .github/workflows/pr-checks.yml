@@ -1008,8 +1008,9 @@ jobs:
         uses: ./.github/actions/setup-node-and-install
         with:
           node-version: '22'
-          # The Turbopack build never reads .next/cache (Next 16 defaults
-          # turbopackFileSystemCacheForBuild to false) and E2E packs no Electron.
+          # next.config.ts sets turbopackFileSystemCacheForBuild to false (on by
+          # default since Next 16.3), so the Turbopack build never reads
+          # .next/cache, and E2E packs no Electron.
           build-caches: 'false'
           verify-native-modules: 'true'
           fetch-assets: 'true'
