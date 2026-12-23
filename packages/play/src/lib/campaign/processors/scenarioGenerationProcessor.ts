@@ -116,7 +116,7 @@ function deriveCombatTeamsFromForces(
  * @param contract - The contract to get teams for
  * @returns Array of combat teams for this contract
  */
-function getCombatTeamsForContract(
+export function getCombatTeamsForContract(
   campaign: ICampaign,
   _contract: IContract,
 ): readonly ICombatTeam[] {
@@ -140,6 +140,21 @@ function getCombatTeamsForContract(
  */
 function calculatePlayerBV(team: ICombatTeam): number {
   return team.battleChance * 10;
+}
+
+/**
+ * An enemy Battle Value as a percentage of the player's. High enemy morale adds
+ * 5 points a level; low morale takes them off.
+ */
+export function enemyStrengthPercent(
+  contract: IContract,
+  opForBV: number,
+  playerBV: number,
+): number {
+  return (
+    Math.round((opForBV / playerBV) * 100) +
+    5 * MORALE_VALUES[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE]
+  );
 }
 
 /**
@@ -298,10 +313,7 @@ function runScenarioGeneration(
         conditions,
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.
-        // High enemy morale adds 5 points a level; low morale takes them off.
-        strengthPercent:
-          Math.round((opForBV / playerBV) * 100) +
-          5 * MORALE_VALUES[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],
+        strengthPercent: enemyStrengthPercent(contract, opForBV, playerBV),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

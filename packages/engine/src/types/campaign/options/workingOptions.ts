@@ -40,6 +40,7 @@ const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
 const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
   readonly title: string;
@@ -141,6 +142,10 @@ const SECTIONS: readonly {
     options: [
       { key: 'useAtBScenarios' },
       { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
+      { key: 'useContractEvents', appliesWhen: weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
     ],
   },
   {

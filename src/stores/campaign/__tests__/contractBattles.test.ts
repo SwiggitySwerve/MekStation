@@ -52,7 +52,9 @@ function sign({ weekly = true, seed = 7 } = {}): void {
   state().createCampaign('Gray Dawn', 'mercenary', {
     ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
     ...(weekly ? {} : { useAtBScenarios: false }),
-    // Nothing but the contract moves money.
+    // Nothing but the contract moves money, and only the weekly roll offers
+    // battles.
+    useContractEvents: false,
     payForSalaries: false,
     payForMaintenance: false,
     useRoleBasedSalaries: false,

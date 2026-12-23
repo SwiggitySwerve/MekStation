@@ -26,6 +26,7 @@ export type MissionTransitionCause =
   | 'post-battle'
   | 'expiry'
   | 'accept'
+  | 'ended-by-choice'
   | 'repair-merge';
 
 export type MissionTransitionResult<T extends IMission> =

@@ -10,7 +10,7 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 
-/** A battle can be fought for a week, its first day included. */
+/** A battle offered as a day closes can be fought on the seven days after it. */
 const BATTLE_DAYS = 7;
 
 export const campaignDay = (date: Date): string =>
@@ -18,7 +18,7 @@ export const campaignDay = (date: Date): string =>
 
 export function lastBattleDay(offeredOn: Date): string {
   const last = new Date(offeredOn);
-  last.setUTCDate(last.getUTCDate() + BATTLE_DAYS - 1);
+  last.setUTCDate(last.getUTCDate() + BATTLE_DAYS);
   return campaignDay(last);
 }
 
@@ -87,13 +87,13 @@ export function refuseBattle<T extends IMission>(
     : mission;
 }
 
-/** Refuses every open battle whose last day has passed. */
+/** As `today` closes, refuses every open battle that had to be fought by it. */
 export function refuseOverdueBattles(
   contract: IContract,
   today: Date,
 ): { readonly contract: IContract; readonly missed: number } {
   const overdue = openBattles(contract).filter(
-    ({ dueOn }) => dueOn < campaignDay(today),
+    ({ dueOn }) => dueOn <= campaignDay(today),
   );
   return {
     contract: overdue.reduce(

@@ -2,8 +2,6 @@ import {
   ContractEventType,
   BetrayalSubType,
   checkMonthlyEvents,
-  getAllEventTypes,
-  getAllBetrayalSubTypes,
   EVENT_CHECK_CHANCE,
   type RandomFn,
 } from '../contractEvents';
@@ -38,9 +36,9 @@ function createSeededRandom(seed: number): RandomFn {
 // =============================================================================
 
 describe('ContractEventType enum', () => {
-  it('should have exactly 10 event types', () => {
+  it('should have exactly 8 event types', () => {
     const types = Object.values(ContractEventType);
-    expect(types).toHaveLength(10);
+    expect(types).toHaveLength(8);
   });
 
   it('should contain all expected event type values', () => {
@@ -50,9 +48,7 @@ describe('ContractEventType enum', () => {
     expect(ContractEventType.REBELLION).toBe('rebellion');
     expect(ContractEventType.BETRAYAL).toBe('betrayal');
     expect(ContractEventType.TREACHERY).toBe('treachery');
-    expect(ContractEventType.LOGISTICS_FAILURE).toBe('logistics_failure');
     expect(ContractEventType.REINFORCEMENTS).toBe('reinforcements');
-    expect(ContractEventType.SPECIAL_EVENTS).toBe('special_events');
     expect(ContractEventType.BIG_BATTLE).toBe('big_battle');
   });
 });
@@ -62,13 +58,12 @@ describe('ContractEventType enum', () => {
 // =============================================================================
 
 describe('BetrayalSubType enum', () => {
-  it('should have exactly 6 betrayal sub-types', () => {
+  it('should have exactly 5 betrayal sub-types', () => {
     const subTypes = Object.values(BetrayalSubType);
-    expect(subTypes).toHaveLength(6);
+    expect(subTypes).toHaveLength(5);
   });
 
   it('should contain all expected betrayal sub-type values', () => {
-    expect(BetrayalSubType.SUPPLY_CUTOFF).toBe('supply_cutoff');
     expect(BetrayalSubType.FALSE_INTEL).toBe('false_intel');
     expect(BetrayalSubType.REDIRECT_REINFORCEMENTS).toBe(
       'redirect_reinforcements',
@@ -102,7 +97,7 @@ describe('checkMonthlyEvents', () => {
   it('should allow multiple events to occur in same month', () => {
     const random = fixedRandom(0.01); // Always below 5%
     const events = checkMonthlyEvents(random);
-    expect(events).toHaveLength(10); // All 10 event types should trigger
+    expect(events).toHaveLength(8); // All 8 event types should trigger
   });
 
   it('should have valid event structure', () => {
@@ -139,21 +134,6 @@ describe('Event effects by type', () => {
     );
     expect(moraleEffect).toBeDefined();
     expect(moraleEffect).toEqual({ type: 'morale_change', value: 1 });
-  });
-
-  it('LOGISTICS_FAILURE should have parts_modifier -1', () => {
-    const random = fixedRandom(0.01);
-    const events = checkMonthlyEvents(random);
-    const logisticsEvent = events.find(
-      (e) => e.type === ContractEventType.LOGISTICS_FAILURE,
-    );
-
-    expect(logisticsEvent).toBeDefined();
-    const partsEffect = logisticsEvent!.effects.find(
-      (e) => e.type === 'parts_modifier',
-    );
-    expect(partsEffect).toBeDefined();
-    expect(partsEffect).toEqual({ type: 'parts_modifier', value: -1 });
   });
 
   it('REINFORCEMENTS should have morale_change -1', () => {
@@ -293,27 +273,6 @@ describe('Betrayal events', () => {
     );
   });
 
-  it('SUPPLY_CUTOFF should have parts_modifier -2', () => {
-    let found = false;
-    for (let seed = 0; seed < 5000; seed++) {
-      const random = createSeededRandom(seed);
-      const events = checkMonthlyEvents(random);
-      const betrayalEvent = events.find(
-        (e) => e.type === ContractEventType.BETRAYAL,
-      );
-
-      if (betrayalEvent?.betrayalSubType === BetrayalSubType.SUPPLY_CUTOFF) {
-        const partsEffect = betrayalEvent.effects.find(
-          (e) => e.type === 'parts_modifier',
-        );
-        expect(partsEffect).toEqual({ type: 'parts_modifier', value: -2 });
-        found = true;
-        break;
-      }
-    }
-    expect(found).toBe(true);
-  });
-
   it('CONTRACT_BREACH should have payment_modifier 0.5', () => {
     let found = false;
     for (let seed = 0; seed < 5000; seed++) {
@@ -370,7 +329,7 @@ describe('Betrayal events', () => {
     expect(found).toBe(true);
   });
 
-  it('should have 6 different betrayal sub-types with different effects', () => {
+  it('should have 5 different betrayal sub-types with different effects', () => {
     const subTypesFound = new Set<BetrayalSubType>();
 
     for (let seed = 0; seed < 1000; seed++) {
@@ -385,49 +344,7 @@ describe('Betrayal events', () => {
       }
     }
 
-    expect(subTypesFound.size).toBe(6);
-  });
-});
-
-// =============================================================================
-// Helper Function Tests
-// =============================================================================
-
-describe('getAllEventTypes', () => {
-  it('should return 10 event types', () => {
-    const types = getAllEventTypes();
-    expect(types).toHaveLength(10);
-  });
-
-  it('should return all ContractEventType values', () => {
-    const types = getAllEventTypes();
-    expect(types).toContain(ContractEventType.BONUS_ROLL);
-    expect(types).toContain(ContractEventType.SPECIAL_SCENARIO);
-    expect(types).toContain(ContractEventType.CIVIL_DISTURBANCE);
-    expect(types).toContain(ContractEventType.REBELLION);
-    expect(types).toContain(ContractEventType.BETRAYAL);
-    expect(types).toContain(ContractEventType.TREACHERY);
-    expect(types).toContain(ContractEventType.LOGISTICS_FAILURE);
-    expect(types).toContain(ContractEventType.REINFORCEMENTS);
-    expect(types).toContain(ContractEventType.SPECIAL_EVENTS);
-    expect(types).toContain(ContractEventType.BIG_BATTLE);
-  });
-});
-
-describe('getAllBetrayalSubTypes', () => {
-  it('should return 6 betrayal sub-types', () => {
-    const subTypes = getAllBetrayalSubTypes();
-    expect(subTypes).toHaveLength(6);
-  });
-
-  it('should return all BetrayalSubType values', () => {
-    const subTypes = getAllBetrayalSubTypes();
-    expect(subTypes).toContain(BetrayalSubType.SUPPLY_CUTOFF);
-    expect(subTypes).toContain(BetrayalSubType.FALSE_INTEL);
-    expect(subTypes).toContain(BetrayalSubType.REDIRECT_REINFORCEMENTS);
-    expect(subTypes).toContain(BetrayalSubType.POSITION_LEAKED);
-    expect(subTypes).toContain(BetrayalSubType.AMBUSH_SETUP);
-    expect(subTypes).toContain(BetrayalSubType.CONTRACT_BREACH);
+    expect(subTypesFound.size).toBe(5);
   });
 });
 

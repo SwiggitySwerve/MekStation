@@ -26,7 +26,7 @@ it is and no build that does not know it acts on it.
   list exists only on a contract signed while the option was on, or one that was
   offered a battle later; without it nothing below applies. On Mondays
   `scenarioGenerationProcessor` may offer each force one battle, by its role. A
-  battle can be fought for seven days. Declining it or letting it pass is a
+  battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
   refused engagement: -2, like a defeat, and it counts towards enemy morale. A
   result that arrives later still replaces the refusal. A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
@@ -44,8 +44,22 @@ it is and no build that does not know it acts on it.
 
 Solo operations close after one battle and keep the old rules.
 
-Not built: prisoners after a rout, victory-point targets, and ending a contract
-early by choice.
+- **Ending early** (`endContract`) is a breach. Payments already received stay,
+  nothing more is paid, and standing falls. It is final, and refused while a
+  battle result of the contract waits to be applied.
+- **Monthly events** (`contractEventsProcessor.ts`) come on the 1st, on contracts
+  with weekly battles whose enemy is not routed. Each kind in
+  `contractEvents.ts` has a 5% chance. The list is our own: MekHQ at the pin has
+  none. A bonus or cut is a share of one month's base pay, in its own ledger
+  entry; the settlement does not count it.
+- **Prisoners** (`../prisoners/`) come from won contract battles. A contract that
+  ends brings a ransom offer for the ones it took.
+- **Standing** (`../factionStanding/contractStanding.ts`) moves once for each
+  contract, whichever way it ends.
+- **Salvage** follows the negotiated clause: level 0 gives nothing, a higher
+  level the rolled share (`negotiatedContractTerms`).
+
+Not built: prisoners after a rout and victory-point targets.
 
 ## Money
 

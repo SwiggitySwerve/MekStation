@@ -39,7 +39,7 @@ export function ForceRolePicker({
       <label className="text-text-theme-secondary flex flex-wrap items-center gap-2 text-sm">
         Contract Role
         <select
-          className="border-border-theme bg-surface-deep text-text-theme-primary rounded border px-3 py-2 text-sm"
+          className="border-border-theme bg-surface-deep text-text-theme-primary rounded border py-2 pr-9 pl-3 text-sm"
           value={role}
           disabled={campaign.coopSession?.mode === 'guest'}
           data-testid={`force-role-${force.id}`}
