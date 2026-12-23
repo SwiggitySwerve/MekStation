@@ -209,13 +209,13 @@ export async function seedMatch(
 /**
  * Keeps every other program from opening a file until the returned release is
  * called. Denying access would not do: an administrator can bypass that.
- * PowerShell because Node always opens files shared; its standard input is not
- * used, because PowerShell reads that itself.
+ * PowerShell because Node always opens files shared. It opens the file for
+ * writing too: on the hosted runner, Node could still read it otherwise.
  */
 export async function lockFile(file: string): Promise<() => Promise<void>> {
   const script = [
     "$ErrorActionPreference = 'Stop'",
-    "$file = [IO.File]::Open($env:FILE_TO_LOCK, 'Open', 'Read', 'None')",
+    "$file = [IO.File]::Open($env:FILE_TO_LOCK, 'Open', 'ReadWrite', 'None')",
     "[Console]::Out.WriteLine('locked')",
     'while ($file.CanRead) { Start-Sleep -Milliseconds 500 }',
   ].join('; ');

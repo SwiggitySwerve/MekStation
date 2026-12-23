@@ -1,12 +1,12 @@
 /** Throwaway: proves lockFile on a hosted Windows runner. */
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
-import { log } from './machine.ts';
+import { lockFile, log } from './machine.ts';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lock-proof-'));
 const source = path.join(root, 'source');
@@ -63,70 +63,28 @@ const cmdCopy = () =>
   spawnSync('cmd', ['/c', 'copy', '/y', wal, path.join(root, 'cmd-copy')])
     .status;
 
-const wide = (command: string): string => {
-  const { status, stdout, stderr } = spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-Command', command],
-    { encoding: 'utf8', env: { ...process.env, FILE_TO_LOCK: wal } },
-  );
-  return `${status} ${(stdout + stderr).trim().replace(/\s+/g, ' ').slice(0, 300)}`;
-};
-const nodeOpen = (flags: string): string => {
-  try {
-    fs.closeSync(fs.openSync(wal, flags));
-    return 'works';
-  } catch (error) {
-    return String((error as NodeJS.ErrnoException).code);
-  }
-};
-function look(name: string): void {
-  log(
-    JSON.stringify({
-      name,
-      nodeRead: reading(),
-      nodeOpenR: nodeOpen('r'),
-      nodeOpenRw: nodeOpen('r+'),
-      cmdCopy: cmdCopy(),
-      nsis: nsisCopy(),
-      powershellRead: wide('[IO.File]::ReadAllBytes($env:FILE_TO_LOCK).Length'),
-    }),
-  );
-}
+log(`unlocked: reading ${reading()}, ${JSON.stringify(nsisCopy())}`);
+assert.equal(nsisCopy().status, 0);
+assert.equal(cmdCopy(), 0);
 
-log(`file ${wal}, real path ${fs.realpathSync.native(wal)}`);
-log(wide('Get-Volume | Format-Table DriveLetter,FileSystem | Out-String'));
-log(wide('whoami /priv | Out-String'));
-log(wide('fltmc filters | Out-String'));
-look('unlocked');
+const unlock = await lockFile(wal);
+assert.equal(reading(), 'EBUSY');
+await sleep(20_000);
+assert.equal(reading(), 'EBUSY', 'still locked after 20 s');
+const locked = nsisCopy();
+log(`locked for 20 s: reading ${reading()}, ${JSON.stringify(locked)}`);
+assert.equal(locked.status, 20, 'CopyFiles fails, after the probe passed');
+assert.ok(locked.copied.includes('multiplayer-matches.db'));
+assert.ok(!locked.copied.includes('multiplayer-matches.db-wal'));
+assert.notEqual(cmdCopy(), 0, 'cmd copy fails');
+await unlock();
 
-const OPEN = "$f = [IO.File]::Open($env:FILE_TO_LOCK, 'Open',";
-const holders: Record<string, string> = {
-  'share none, read': `${OPEN} 'Read', 'None')`,
-  'share none, read-write': `${OPEN} 'ReadWrite', 'None')`,
-  'byte range': `${OPEN} 'ReadWrite', 'ReadWrite'); $f.Lock(0, 1GB)`,
-  'share none and byte range': `${OPEN} 'ReadWrite', 'None'); $f.Lock(0, 1GB)`,
-};
-for (const [name, command] of Object.entries(holders)) {
-  const child = spawn(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-Command',
-      `$ErrorActionPreference = 'Stop'; ${command}; ` +
-        "[Console]::Out.WriteLine('locked ' + $PID + ' ' + $f.Name + ' closed=' + $f.SafeFileHandle.IsClosed); " +
-        'while ($true) { Start-Sleep 1 }',
-    ],
-    {
-      env: { ...process.env, FILE_TO_LOCK: wal },
-      stdio: ['ignore', 'pipe', 'inherit'],
-    },
-  );
-  const [line] = await once(child.stdout, 'data');
-  log(`${name}: ${String(line).trim()}`);
-  look(name);
-  log(`${name}: helper exit code ${child.exitCode}`);
-  const exited = once(child, 'exit');
-  child.kill();
-  await exited;
-}
-look('unlocked again');
+assert.equal(reading(), 'works');
+assert.equal(nsisCopy().status, 0);
+
+// A helper that dies early must not go unnoticed.
+const dead = await lockFile(wal);
+spawnSync('taskkill', ['/F', '/IM', 'powershell.exe']);
+await sleep(1000);
+await assert.rejects(dead(), /was locked until now/);
+log('PASS lock proof');
