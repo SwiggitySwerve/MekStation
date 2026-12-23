@@ -1,4 +1,4 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { resolveEquipmentBV } from '../../src/utils/construction/equipmentBVResolver';
 import { calculateUnitBV } from '../validate-bv-calculator';

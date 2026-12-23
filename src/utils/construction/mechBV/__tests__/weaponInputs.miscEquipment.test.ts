@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitData } from '../../../../../scripts/validate-bv-types';
+import type { UnitData } from '../../validate-bv-types';
 
 import { mechBVTerms } from '../bvTrace';
 import { calculateUnitBV } from '../calculator';

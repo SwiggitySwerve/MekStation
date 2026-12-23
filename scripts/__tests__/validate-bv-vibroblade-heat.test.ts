@@ -1,10 +1,10 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { calculateUnitBV } from '../../src/utils/construction/mechBV/calculator';
 import { buildMechBVWeapons } from '../../src/utils/construction/mechBV/weaponInputs';
-import { scanCrits } from '../validate-bv-crit-scan';
-import { createEmptyCritScan } from '../validate-bv-crit-scan-types';
-import { calculatePhysicalBVTotal } from '../validate-bv-physical-weapons';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+import { createEmptyCritScan } from '../../src/utils/construction/validate-bv-crit-scan-types';
+import { calculatePhysicalBVTotal } from '../../src/utils/construction/validate-bv-physical-weapons';
 
 const unit: UnitData = {
   id: 'vibroblade-heat',

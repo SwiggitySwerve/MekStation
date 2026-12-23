@@ -1,8 +1,8 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { buildMechBVWeapons } from '../../src/utils/construction/mechBV/weaponInputs';
-import { scanCrits } from '../validate-bv-crit-scan';
-import { countCritWeaponMounts } from '../validate-bv-crit-weapon-mounts';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+import { countCritWeaponMounts } from '../../src/utils/construction/validate-bv-crit-weapon-mounts';
 
 const unit: UnitData = {
   id: 'marked-weapon-identity',

@@ -1,7 +1,7 @@
-import type { MechLocation } from '../src/utils/construction/battleValueCalculations';
+import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
+import { getLocationAbbreviation } from '@/types/construction/mechConfigHelpers';
 
-import { mapMechLocation } from '../src/services/units/unitLoaderService/componentMappers';
-import { getLocationAbbreviation } from '../src/types/construction/mechConfigHelpers';
+import type { MechLocation } from './battleValueCalculations';
 
 /** Keep physical locations distinct when joining saved, native and editor facts. */
 export function mechBVLocationCode(key: string): string {

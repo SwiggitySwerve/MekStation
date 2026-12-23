@@ -3,11 +3,11 @@
  * HVAC weapon the reduced 1-point penalty, and :252-253 counts it once per
  * mounted weapon regardless of slot count (Temax Cat Ninjabolt TMC-NB: 31).
  */
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { EngineType } from '../../src/types/construction/EngineType';
 import { calculateExplosivePenalties } from '../../src/utils/construction/battleValueExplosivePenalties';
-import { scanCrits } from '../validate-bv-crit-scan';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
 
 const HVAC10 = 'Hyper Velocity Auto Cannon/10';
 

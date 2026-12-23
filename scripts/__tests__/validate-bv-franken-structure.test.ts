@@ -2,7 +2,7 @@
  * FrankenMek internal structure: each location takes the internal points of its
  * own structure tonnage (MegaMek 48fcb2f6 Mek.java:1062-1087, MtfFile.java:669-691).
  */
-import { calcTotalStructure } from '../validate-bv-unit-derived';
+import { calcTotalStructure } from '../../src/utils/construction/validate-bv-unit-derived';
 
 describe('FrankenMek per-location internal structure', () => {
   it('sums each location at its own tonnage (Schwerer Gustav: 132, not 152)', () => {

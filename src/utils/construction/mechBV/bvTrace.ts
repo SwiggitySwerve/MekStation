@@ -1,7 +1,7 @@
-import type { ValidationResult } from '../../../../scripts/validate-bv-types';
+import type { ValidationResult } from '../validate-bv-types';
 
-import { mechBVLocationCode } from '../../../../scripts/validate-bv-normalizers';
 import { projectMechAmmoBVPools } from '../battleValueAmmo';
+import { mechBVLocationCode } from '../validate-bv-normalizers';
 
 /** Per-mount weapon values keyed like the Java trace's weapon.<n>.<loc>.<name>;
  * the index is MekStation's processing order, not MegaMek's equipment number.

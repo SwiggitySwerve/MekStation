@@ -1,10 +1,10 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { EngineType } from '../../src/types/construction/EngineType';
 import { calculateOffensiveBVWithHeatTracking } from '../../src/utils/construction/battleValueHeatTracking';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+import { deriveBvHeatAndMovement } from '../../src/utils/construction/validate-bv-movement-derived';
 import { calculateUnitBV } from '../validate-bv-calculator';
-import { scanCrits } from '../validate-bv-crit-scan';
-import { deriveBvHeatAndMovement } from '../validate-bv-movement-derived';
 
 const unit: UnitData = {
   id: 'declared-sinks',

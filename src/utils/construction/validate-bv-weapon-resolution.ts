@@ -1,11 +1,12 @@
-import { EquipmentCategory } from '../src/types/equipment/EquipmentCategory';
-import { loadAmmunitionCatalog } from '../src/utils/construction/equipmentBV/catalogLoader';
-import { applyOneShotBVHeat } from '../src/utils/construction/equipmentBV/weaponHeat';
+import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+
+import { loadAmmunitionCatalog } from './equipmentBV/catalogLoader';
+import { applyOneShotBVHeat } from './equipmentBV/weaponHeat';
 import {
   getEquipmentEntry,
   normalizeEquipmentId,
   resolveEquipmentBV,
-} from '../src/utils/construction/equipmentBVResolver';
+} from './equipmentBVResolver';
 
 const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'plasma-rifle': { bv: 210, heat: 10 },
@@ -499,4 +500,4 @@ export function isWeaponEquip(
   return resolveWeaponForUnit(id, 'CLAN').resolved;
 }
 
-export { isMechDefensiveEquipment as isDefEquip } from '../src/utils/construction/battleValueEquipment';
+export { isMechDefensiveEquipment as isDefEquip } from './battleValueEquipment';

@@ -16,8 +16,8 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
 import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
+import { calcTotalStructure } from '@/utils/construction/validate-bv-unit-derived';
 
-import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
 import {
   CalculationService,
   getCalculationService,

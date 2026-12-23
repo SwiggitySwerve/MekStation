@@ -1,7 +1,8 @@
-import type { CockpitType } from '../src/utils/construction/battleValueCalculations';
+import { EngineType } from '@/types/construction/EngineType';
+
+import type { CockpitType } from './battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
 
-import { EngineType } from '../src/types/construction/EngineType';
 import { toMechLoc } from './validate-bv-normalizers';
 import {
   calcTotalArmor,

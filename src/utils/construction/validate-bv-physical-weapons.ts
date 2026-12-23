@@ -1,6 +1,6 @@
 import type { CritScan } from './validate-bv-crit-scan-types';
 
-import { hasBVActuatorEnhancement } from '../src/utils/construction/battleValueWeapons';
+import { hasBVActuatorEnhancement } from './battleValueWeapons';
 export type PhysicalWeaponType =
   | 'backhoe'
   | 'buzzsaw'

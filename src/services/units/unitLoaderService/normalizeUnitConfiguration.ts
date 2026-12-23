@@ -25,12 +25,12 @@ import {
   normalizeMechCrewSeats,
 } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IRawSerializedUnit } from './types';
 
-import { deriveEffectiveConfiguration } from '../../../../scripts/validate-bv-calculator-setup';
 import { calculateArmorTonnage } from './armorCalculations';
 import {
   mapEngineType,

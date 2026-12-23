@@ -1,4 +1,4 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import {
   getNativeAmmoBVGroup,
@@ -6,8 +6,8 @@ import {
 } from '../../src/utils/construction/battleValueAmmo';
 import { resolveAmmoBV } from '../../src/utils/construction/equipmentBVResolver';
 import { mechBVTerms } from '../../src/utils/construction/mechBV/bvTrace';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
 import { calculateUnitBV } from '../validate-bv-calculator';
-import { scanCrits } from '../validate-bv-crit-scan';
 
 const unit: UnitData = {
   id: 'inarc-projection',

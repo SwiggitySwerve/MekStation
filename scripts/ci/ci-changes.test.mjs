@@ -367,14 +367,6 @@ test('each packaging input turns the packaging gate on', () => {
   }
 });
 
-test('a file server.js imports outside src and public turns the packaging gate on', () => {
-  // hydrate copies these into the packed server (capital-bv.json by way of src).
-  assert.equal(
-    decide(root, ['scripts/equipment-catalog/capital-bv.json']).gates.packaging,
-    true,
-  );
-});
-
 test('the committed packaging server inputs match the server.js import closure', () => {
   const committed = JSON.parse(
     fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
@@ -389,7 +381,7 @@ test('a packaging server inputs list missing one closure file fails the check', 
   const committed = JSON.parse(
     fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
   );
-  const dropped = 'scripts/equipment-catalog/capital-bv.json';
+  const dropped = 'server.js';
   assert.ok(committed.includes(dropped));
   const drift = packagingServerInputsDrift(
     root,

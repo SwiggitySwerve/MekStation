@@ -1,4 +1,4 @@
-import type { MechLocation } from '../src/utils/construction/battleValueCalculations';
+import type { MechLocation } from './battleValueCalculations';
 import type { CritScan } from './validate-bv-crit-scan-types';
 
 import {
@@ -6,12 +6,9 @@ import {
   getNativeAmmoBVGroup,
   normalizeMechBVSourceName,
   resolveNativeAmmoBin,
-} from '../src/utils/construction/battleValueAmmo';
-import { isNonExplosiveAmmo } from '../src/utils/construction/battleValueExplosivePenalties';
-import {
-  getAmmunitionEntry,
-  resolveAmmoBV,
-} from '../src/utils/construction/equipmentBVResolver';
+} from './battleValueAmmo';
+import { isNonExplosiveAmmo } from './battleValueExplosivePenalties';
+import { getAmmunitionEntry, resolveAmmoBV } from './equipmentBVResolver';
 import {
   normalizeWeaponKey,
   resolveAmmoByPattern,

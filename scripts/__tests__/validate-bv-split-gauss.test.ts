@@ -1,4 +1,4 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { EngineType } from '../../src/types/construction/EngineType';
 import { calculateExplosivePenalties } from '../../src/utils/construction/battleValueExplosivePenalties';

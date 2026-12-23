@@ -1,4 +1,4 @@
-import type { ISerializedUnit } from '../src/types/unit/UnitSerialization';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { CLAN_CHASSIS_MIXED_UNITS } from './validate-bv-known-units';
 

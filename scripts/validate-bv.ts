@@ -2,7 +2,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { UnitData, ValidationResult } from './validate-bv-types';
+import type {
+  UnitData,
+  ValidationResult,
+} from '../src/utils/construction/validate-bv-types';
 
 import { calculateUnitBV } from './validate-bv-calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
