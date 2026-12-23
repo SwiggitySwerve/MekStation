@@ -164,7 +164,7 @@ npm run storybook
 
 - `/` - Home page
 - `/compendium` - Unit browser
-- `/equipment` - Equipment database
+- `/compendium/equipment` - Equipment database
 
 ## Understanding the Codebase
 
