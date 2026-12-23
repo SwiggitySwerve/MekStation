@@ -1,5 +1,11 @@
 # CI gardening rules and integration
 
+**Since 2026-12-22 the Guard uploads no observation and no workflow checks budget
+raises.** The weekly run therefore finds no new evidence and is expected to fail
+until step 3 of `openspec/council-decisions/2026-12-22-repository-split.md`
+removes it. The Guard-producer and budget-raise rules below describe code that
+stays until then.
+
 G3's `scripts/ci/garden-*` modules own weekly evidence selection, issue/ratchet
 publication and budget-raise approval. G1 owns all workflow wiring, budget
 definitions, metric projections and budget serialization. G2 owns observation

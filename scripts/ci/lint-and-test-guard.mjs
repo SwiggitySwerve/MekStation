@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // A completed PR Checks run can miss its required aggregator (41817202190).
 // Report absence as a commit status: Guard check-runs are copied into later
-// Actions attempts (42672743745), retaining stale failures. PR success statuses
-// belong to the trusted budget publisher. Push runs may clear their own failure.
+// Actions attempts (42672743745), retaining stale failures. A push or
+// pull-request run whose real aggregator passed clears the guard's own failure.
 // Usage: --repo <owner/name> --run <id> --attempt <number> --sha <sha>
 //        --conclusion <conclusion> [--event <event>] [--dry-run]
 // Needs GH_TOKEN with actions:read, checks:read and statuses:write (unless dry).
@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 export const AGGREGATOR = 'Lint and Test';
+const CLEARING_EVENTS = new Set(['push', 'pull_request']);
 const RETRY_DELAYS = [0, 20000, 40000];
 const DEADLINE_MS = 90000;
 
@@ -195,7 +196,7 @@ export async function runGuard(
       `Run ${run} attempt ${attempt}: no failure; real ${AGGREGATOR} reported.`,
     );
     if (
-      event === 'push' &&
+      CLEARING_EVENTS.has(event) &&
       conclusion === 'success' &&
       jobs.some(
         (job) =>
@@ -207,7 +208,7 @@ export async function runGuard(
       const statuses = await paginate(
         `repos/${repo}/commits/${sha}/statuses?per_page=100`,
       );
-      // Never overwrite a newer budget decision or another writer's status.
+      // Never overwrite a status this guard did not write.
       if (
         isGuardFailure(
           statuses.find((status) => status.context === AGGREGATOR),
@@ -221,8 +222,7 @@ export async function runGuard(
       }
     }
   } catch (error) {
-    // Exit normally: an unavailable API proves nothing missing, and the trusted
-    // budget publisher's implicit success() must still reach that later step.
+    // Exit normally: an unavailable API proves nothing missing.
     warn(
       `::warning::${String(error.message).replace(/[\r\n]/g, ' ')}; no missing-aggregator failure established.`,
     );
