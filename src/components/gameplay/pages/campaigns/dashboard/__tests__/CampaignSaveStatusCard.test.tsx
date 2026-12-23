@@ -20,6 +20,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { registerCampaignStoreAccessor } from '@/stores/campaign/campaignStoreAccessor';
@@ -321,7 +322,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     currentDate: new Date('3025-09-14T00:00:00.000Z'),
   };
   const dateText = (value: Date | string) =>
-    new Date(value).toLocaleDateString();
+    formatCampaignDate(new Date(value));
 
   beforeEach(() => {
     useCampaignStore().getState().switchCampaign(localCampaign);
