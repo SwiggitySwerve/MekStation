@@ -14,20 +14,24 @@ import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
 import { CompactFacingGlyphIcon } from '../overlays/CompactFacingGlyphIcon';
 import styles from './CompactShooting.module.css';
 
-/** The three twist choices as facing glyphs that follow the board's turn. */
+/** The twist or turret choices as facing glyphs that follow the board's turn. */
 export function CompactTorsoControl({
   unit,
   options,
   onSetTwist,
+  turret,
 }: TwistControlProps & {
   readonly unit: IUnitGameState;
 }): React.ReactElement | null {
   const step = useTabletopProjection()?.rotationStep;
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   if (
+    !turret &&
     !attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit))
   )
     return null;
+  const testId = turret?.testId ?? 'twist';
+  const count = options.length;
   function choose(i: number) {
     onSetTwist(options[i].facing);
     refs.current[i]?.focus({ preventScroll: true });
@@ -38,17 +42,17 @@ export function CompactTorsoControl({
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowUp':
-        next = (index + 2) % 3;
+        next = (index + count - 1) % count;
         break;
       case 'ArrowRight':
       case 'ArrowDown':
-        next = (index + 1) % 3;
+        next = (index + 1) % count;
         break;
       case 'Home':
         next = 0;
         break;
       case 'End':
-        next = 2;
+        next = count - 1;
         break;
       default:
         return;
@@ -60,13 +64,14 @@ export function CompactTorsoControl({
   return (
     <div
       role="radiogroup"
-      aria-label="Torso twist"
-      className={styles.torso}
-      data-testid="attack-twist-control"
+      aria-label={turret?.label ?? 'Torso twist'}
+      className={turret ? styles.turret : styles.torso}
+      data-testid={`attack-${testId}-control`}
       data-map-fit-inset
     >
-      {options.map(({ active, facing, key: direction, label }, i) => {
-        const shown: Facing = facing ?? unit.facing;
+      {turret && <span aria-hidden="true">{turret.label}</span>}
+      {options.map(({ active, facing, key: direction, label, points }, i) => {
+        const shown: Facing = points ?? facing ?? unit.facing;
         return (
           <button
             key={direction}
@@ -79,7 +84,7 @@ export function CompactTorsoControl({
             title={label}
             tabIndex={active ? 0 : -1}
             aria-checked={active}
-            data-testid={'twist-option-' + direction}
+            data-testid={testId + '-option-' + direction}
             data-twist-active={active || undefined}
             onClick={() => choose(i)}
             onKeyDown={(e) => key(e, i)}

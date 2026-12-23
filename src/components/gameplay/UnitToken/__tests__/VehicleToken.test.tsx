@@ -166,48 +166,43 @@ describe('VehicleToken altitude badge', () => {
 // -----------------------------------------------------------------------------
 
 describe('VehicleToken turret indicator', () => {
-  it('omits turret group when turretFacing is undefined', () => {
-    const token = makeVehicleToken({ turretFacing: undefined });
-    const { container } = renderInSvg(
-      <VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />,
+  const draw = (overrides: Partial<IVehicleToken>) =>
+    renderInSvg(
+      <VehicleToken
+        token={makeVehicleToken(overrides)}
+        eventState={EMPTY_EVENT_STATE}
+      />,
     );
-    // A vehicle without a turret has exactly one rotated group: the body.
-    // When a turret is present there should be two rotated groups.
-    const rotatedGroups = Array.from(container.querySelectorAll('g')).filter(
-      (g) => (g.getAttribute('transform') ?? '').includes('rotate'),
-    );
-    expect(rotatedGroups.length).toBe(1);
+
+  it('omits the turret when the vehicle has none', () => {
+    draw({ turretFacing: undefined });
+    expect(screen.queryByTestId('vehicle-turret')).toBeNull();
+    expect(screen.queryByTestId('vehicle-front-turret')).toBeNull();
   });
 
-  it('renders turret group when turretFacing is provided', () => {
-    const token = makeVehicleToken({
-      facing: Facing.North,
-      turretFacing: 2, // East in cardinal8
-    });
-    const { container } = renderInSvg(
-      <VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />,
-    );
-    const rotatedGroups = Array.from(container.querySelectorAll('g')).filter(
-      (g) => (g.getAttribute('transform') ?? '').includes('rotate'),
-    );
-    // Body + turret → two rotated groups.
-    expect(rotatedGroups.length).toBe(2);
+  it.each([
+    [Facing.North, 0],
+    [Facing.Northeast, 60],
+    [Facing.Southeast, 120],
+    [Facing.South, 180],
+    [Facing.Southwest, 240],
+    [Facing.Northwest, 300],
+  ])('points the turret at hex side %s', (turretFacing, degrees) => {
+    draw({ turretFacing });
+    expect(
+      screen.getByTestId('vehicle-turret').getAttribute('transform'),
+    ).toContain(`rotate(${degrees})`);
   });
 
-  it('turret rotates independently from body facing', () => {
-    const token = makeVehicleToken({
-      facing: Facing.North, // body rotation = 0
-      turretFacing: 4, // cardinal8 index 4 = South → rotation 180
-    });
-    const { container } = renderInSvg(
-      <VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />,
+  it('draws a front turret pointing its own way', () => {
+    draw({ turretFacing: Facing.South, frontTurretFacing: Facing.Northeast });
+    expect(screen.getByTestId('vehicle-turret')).toHaveAttribute(
+      'data-turret-facing',
+      `${Facing.South}`,
     );
-    const rotatedGroups = Array.from(container.querySelectorAll('g'))
-      .map((g) => g.getAttribute('transform'))
-      .filter((t): t is string => !!t && t.includes('rotate'));
-    // Distinct rotations: body = 0 and turret = 180.
-    expect(rotatedGroups.some((t) => t.includes('rotate(0)'))).toBe(true);
-    expect(rotatedGroups.some((t) => t.includes('rotate(180)'))).toBe(true);
+    expect(
+      screen.getByTestId('vehicle-front-turret').getAttribute('transform'),
+    ).toContain(`rotate(${60})`);
   });
 });
 

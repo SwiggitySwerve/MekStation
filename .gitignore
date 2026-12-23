@@ -52,7 +52,6 @@ yarn-error.log*
 *-demo.tsx
 *-test.tsx
 *debug*
-!/scripts/debug-bv.ts
 temp-*
 *_results.json
 *_analysis_*.json

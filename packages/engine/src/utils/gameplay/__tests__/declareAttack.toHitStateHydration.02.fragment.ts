@@ -181,17 +181,16 @@ describe('declareAttack to-hit state hydration', () => {
     );
 
     const payload = latestAttackDeclaredPayload(result);
-    expect(payload.toHitNumber).toBe(2);
+    // Dodge Maneuver is against physical attacks only (Compute.java:2907).
+    expect(payload.toHitNumber).toBe(0);
+    expect(payload.modifiers).not.toContainEqual(
+      expect.objectContaining({ name: 'Dodge Maneuver' }),
+    );
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           name: 'Weapon Specialist',
           value: -2,
-          source: 'spa',
-        }),
-        expect.objectContaining({
-          name: 'Dodge Maneuver',
-          value: 2,
           source: 'spa',
         }),
         expect.objectContaining({

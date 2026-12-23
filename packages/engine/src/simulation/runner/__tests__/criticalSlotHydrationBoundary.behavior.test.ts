@@ -7,8 +7,8 @@ import type {
   CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
 import {
   buildCriticalSlotManifest,
@@ -64,8 +64,7 @@ function battleMechFuelOrIncendiarySlotNames(): readonly string[] {
 
 describe('catalog critical-slot hydration boundary', () => {
   it('hydrates Atlas catalog critical slots into the runner manifest while keeping lifecycle gaps explicit', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('atlas-as7-d');
+    const fullUnit = catalogUnitById('atlas-as7-d');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
@@ -174,8 +173,7 @@ describe('catalog critical-slot hydration boundary', () => {
   });
 
   it('hydrates mounted CASE protection from catalog critical slots', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('emperor-emp-6a-nerran');
+    const fullUnit = catalogUnitById('emperor-emp-6a-nerran');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
@@ -200,8 +198,7 @@ describe('catalog critical-slot hydration boundary', () => {
   });
 
   it('hydrates source-backed plasma cannon ammo from legacy Clan critical-slot aliases', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('dasher-j');
+    const fullUnit = catalogUnitById('dasher-j');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 

@@ -38,6 +38,9 @@ export function applyPSRTriggered(
           ...(payload.fallDrop !== undefined
             ? { fallDrop: payload.fallDrop }
             : {}),
+          ...(payload.terrainLevel !== undefined
+            ? { terrainLevel: payload.terrainLevel }
+            : {}),
           ...projectPsrTriggerTarget(payload),
         },
       ],
@@ -61,6 +64,24 @@ export function applyPSRResolved(
       payload.reasonCode === PSRTrigger.SuperchargerFailure
     ) {
       return applyBoosterCheck(resolved, payload);
+    }
+    if (
+      payload.outOfControl !== undefined &&
+      resolved.combatState?.kind === 'aero'
+    ) {
+      const { state } = resolved.combatState;
+      return {
+        ...resolved,
+        combatState: {
+          kind: 'aero' as const,
+          state: {
+            ...state,
+            outOfControl: payload.outOfControl,
+            controlRollsFailed:
+              state.controlRollsFailed + (payload.passed ? 0 : 1),
+          },
+        },
+      };
     }
     // A passed movement-start swamp recovery roll frees the unit (MegaMek
     // TWGameManager.doTryUnstuck); a failed one leaves it stuck.
@@ -105,6 +126,9 @@ export function applyUnitFell(
     ...applyFallPosture(unit),
     facing: payload.newFacing,
     pendingPSRs: [],
+    ...(payload.edgePointsRemaining !== undefined
+      ? { edgePointsRemaining: payload.edgePointsRemaining }
+      : {}),
   }));
 }
 

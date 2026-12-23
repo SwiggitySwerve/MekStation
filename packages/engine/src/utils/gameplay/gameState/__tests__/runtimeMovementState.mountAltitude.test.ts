@@ -1,12 +1,5 @@
 import {
-  tacticalMapInfantryMountStateCapability,
-  tacticalMapInfantryMountStateDestination,
-  tacticalMapInfantryMountStateGrid,
-  tacticalMapInfantryMountStateUnit,
-} from '@/testing/tactical-map.infantry-mount-state-scenario';
-import {
   Facing,
-  GameEventType,
   MovementType,
   type IMovementCapability,
 } from '@/types/gameplay';
@@ -30,59 +23,6 @@ import {
 } from './runtimeMovementState.helpers';
 
 describe('runtime movement mount and altitude replay', () => {
-  it('replays infantry dismount state into projection and commit validation', () => {
-    const mountedUnit = {
-      ...tacticalMapInfantryMountStateUnit(true),
-      unitHeight: 1,
-    };
-    const event = createRuntimeMovementStateChangedEvent(
-      'game-1',
-      1,
-      1,
-      mountedUnit.id,
-      { source: 'infantry_mount_action', infantryMounted: false },
-    );
-
-    const nextState = applyEvent(stateWithUnit(mountedUnit), event);
-    const dismounted = nextState.units[mountedUnit.id];
-    const capability = tacticalMapInfantryMountStateCapability();
-    const grid = tacticalMapInfantryMountStateGrid();
-    const destination = tacticalMapInfantryMountStateDestination;
-    const projection = deriveMovementRangeHexForDestination(
-      dismounted,
-      MovementType.Walk,
-      grid,
-      capability,
-      destination,
-    );
-
-    expect(event.type).toBe(GameEventType.RuntimeMovementStateChanged);
-    expect(dismounted).toMatchObject({ infantryMounted: false, unitHeight: 1 });
-    expect(projection).toMatchObject({
-      reachable: true,
-      movementType: 'walk',
-      movementMode: 'naval',
-      mpCost: 1,
-    });
-
-    const committed = validateCommittedMovement({
-      grid,
-      unit: dismounted,
-      to: destination,
-      facing: Facing.Southeast,
-      movementType: MovementType.Walk,
-      capability,
-      path: projection?.path,
-    });
-
-    expect(committed.valid).toBe(true);
-    if (!committed.valid) {
-      throw new Error(committed.details);
-    }
-    expect(committed.mpCost).toBe(projection?.mpCost);
-    expect(committed.path).toEqual(projection?.path);
-  });
-
   it('can clear stale runtime height when replaying conversion state', () => {
     const unit = runtimeMovementUnit({
       id: 'lam-1',

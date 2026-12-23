@@ -15,7 +15,7 @@ import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 export enum AerospaceEventType {
   /** SI value changed (usually decreased). */
   SI_REDUCED = 'SIReduced',
-  /** Control roll resolved (pass or fail). */
+  /** Only in old recordings; control rolls are now End phase PSRResolved events. */
   CONTROL_ROLL = 'ControlRoll',
   /** An aerospace unit flew off the board edge. */
   AEROSPACE_EXITED = 'AerospaceExited',

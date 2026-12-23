@@ -179,10 +179,10 @@ function assertJestStepsModeled(
   );
   assert.equal(
     scripts['validate:combat'],
-    'node scripts/validate-combat-suite.mjs',
+    'node scripts/qc/validate-combat-suite.mjs',
   );
   assert.match(
-    readFile('scripts/validate-combat-suite.mjs'),
+    readFile('scripts/qc/validate-combat-suite.mjs'),
     /'node_modules\/jest\/bin\/jest\.js',\s*'--runTestsByPath',\s*\.\.\.COMBAT_VALIDATION_TESTS,?\s*\]/,
   );
   assert.ok(
@@ -430,7 +430,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         clocked(['if (on) expect(elapsed).toBeLessThan(5);']),
       ].join('\n'),
-      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts':
+      'src/components/customizer/tabs/__tests__/realCatalog.families.test.ts':
         orPerfIt + gatedBudget, // 7
       'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts':
         clocked([
@@ -440,8 +440,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts:7',
       'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts:5',
+      'src/components/customizer/tabs/__tests__/realCatalog.families.test.ts:7',
       'src/ui/__tests__/panel.a11y.test.tsx:5',
     ]);
   });
@@ -483,19 +483,20 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // No entry is seen to load it, so every job env applies.
       'src/sim/__tests__/orphan.test-helpers.ts': orPerfIt + gatedBudget, // 7
       // Closed in the corpus shard, open in Nightly coverage.
-      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts':
+      'src/components/customizer/tabs/__tests__/realCatalog.battlemechs.1.test.ts':
         clocked([
           "if (process.env.JEST_SPLIT_CORPUS !== 'true') expect(elapsed).toBeLessThan(5);", // 5
         ]),
       // Static Checks' bv-provenance lane sets no perf env.
-      'scripts/__tests__/unit-bv-provenance.test.ts': orPerfIt + gatedBudget, // 7
+      'scripts/unit-parity/__tests__/unit-bv-provenance.test.ts':
+        orPerfIt + gatedBudget, // 7
       // Loaded only by an ordinary unit test: closed in its jobs.
       'src/sim/__tests__/loader.test.ts': "import './loaded.test-helpers';\n",
       'src/sim/__tests__/loaded.test-helpers.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
-      'scripts/__tests__/unit-bv-provenance.test.ts:7',
+      'scripts/unit-parity/__tests__/unit-bv-provenance.test.ts:7',
+      'src/components/customizer/tabs/__tests__/realCatalog.battlemechs.1.test.ts:5',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);
@@ -655,7 +656,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           {
             ...scripts,
             'validate:combat':
-              'node scripts/validate-combat-suite.mjs && npx jest --ci',
+              'node scripts/qc/validate-combat-suite.mjs && npx jest --ci',
           },
           readRepoFile,
         ),

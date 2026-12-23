@@ -66,7 +66,11 @@ export function deriveUnitStatus(
   const state = unitStates[unitId];
   if (state?.destroyed) return 'destroyed';
   if (state?.hasRetreated || state?.isWithdrawing) return 'withdrawn';
-  if (state?.shutdown || state?.hasEjected || state?.pilotConscious === false)
+  // A unit shut down by order still acts in movement, to start up.
+  const down =
+    state?.shutdown &&
+    !(state.manualShutdown && queue.phase === GamePhase.Movement);
+  if (down || state?.hasEjected || state?.pilotConscious === false)
     return 'skipped';
 
   const progress = queueStatus(unitId, queue);

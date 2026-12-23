@@ -97,9 +97,13 @@ export function withArmedBoosters(
   unit: IUnitGameState,
   capability: IMovementCapability,
 ): IMovementCapability {
-  return applyActiveMPBoosters(
+  const boosted = applyActiveMPBoosters(
     capability,
     unit.activeMASC && hasWorkingMASC(unit),
     unit.activeSupercharger && hasWorkingSupercharger(unit),
   );
+  // A vehicle sprints no further than it runs (Tank.java:1583-1594).
+  return unit.combatState?.kind === 'vehicle' && boosted !== capability
+    ? { ...boosted, sprintMP: boosted.runMP }
+    : boosted;
 }

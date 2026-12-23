@@ -10,7 +10,7 @@ import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 
-import { captureMechValidity } from '../../../../../../scripts/unit-construction-validity';
+import { captureMechValidity } from '../../../../../../scripts/unit-parity/unit-construction-validity';
 import { MTFParserService } from '../MTFParserService';
 import fixtures from './MTFParser.fidelity-sources.json';
 

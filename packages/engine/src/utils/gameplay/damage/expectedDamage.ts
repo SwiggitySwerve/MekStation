@@ -32,9 +32,17 @@ import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
 import {
   getATMClusterBonus,
   getMRMClusterModifier,
+  getPilotClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
 import { damageAtRange } from './rangeDamage';
+
+/** The mount facts a cluster profile reads. */
+type ClusterWeaponFields = Pick<
+  IWeapon,
+  'id' | 'name' | 'damage' | 'hasApollo'
+> &
+  Partial<Pick<IWeapon, 'shortRange' | 'mediumRange'>>;
 
 /**
  * 2d6 probability mass (rolls 2..12). Hard-coded as the canonical
@@ -150,7 +158,7 @@ export const clusterHitsVariance: Readonly<Record<number, number>> =
  * id list), then to common name patterns, then to `null` for plain
  * single-shot weapons.
  */
-function resolveClusterSize(weapon: IWeapon): number | null {
+function resolveClusterSize(weapon: ClusterWeaponFields): number | null {
   const catalogHit = getClusterSizeForWeapon(weapon.id);
   if (catalogHit !== undefined) return catalogHit;
 
@@ -177,8 +185,9 @@ function resolveClusterSize(weapon: IWeapon): number | null {
  * autocannons are not listed: a player fires them one shot at a time.
  */
 function clusterProfile(
-  weapon: IWeapon,
+  weapon: ClusterWeaponFields,
   range?: number,
+  pilot?: IExpectedDamageOptions['pilot'],
 ): {
   rackSize: number;
   modifier: number;
@@ -195,7 +204,15 @@ function clusterProfile(
           weaponTypeText(weapon.id, weapon.name),
           weapon.hasApollo,
         ) +
-        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}),
+        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}) +
+        getPilotClusterModifier({
+          ...pilot,
+          weaponId: weapon.id,
+          weaponName: weapon.name,
+          range,
+          shortRange: weapon.shortRange,
+          mediumRange: weapon.mediumRange,
+        }),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,
     };
@@ -217,7 +234,7 @@ function clusterProfile(
  * `expectedDamage = P(hit) × totalDamage` (the hydrated total already
  * is rackSize × damagePerMissile).
  */
-function isStreak(weapon: IWeapon): boolean {
+function isStreak(weapon: ClusterWeaponFields): boolean {
   return isStreakLauncher(weapon.id, weapon.name);
 }
 
@@ -281,6 +298,11 @@ export interface IExpectedDamageOptions {
   readonly remainingShots?: number;
   /** Hexes to the target; some weapons lose damage or hits with it. */
   readonly range?: number;
+  /** Abilities of the firing pilot that move the cluster roll. */
+  readonly pilot?: {
+    readonly abilities?: readonly string[];
+    readonly designatedClusterWeaponType?: string;
+  };
 }
 
 /**
@@ -310,7 +332,7 @@ export function expectedDamage(
   }
 
   const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range);
+  const cluster = clusterProfile(weapon, options.range, options.pilot);
 
   if (cluster !== null) {
     if (isStreak(weapon)) {
@@ -359,7 +381,7 @@ export function damageVariance(
   }
 
   const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range);
+  const cluster = clusterProfile(weapon, options.range, options.pilot);
 
   if (cluster !== null && !isStreak(weapon)) {
     const meanHits = expectedClusterHitsForSize(
@@ -400,10 +422,12 @@ export interface IClusterHitStats {
 }
 
 export function clusterHitStats(
-  weapon: IWeapon,
+  weapon: ClusterWeaponFields,
   range?: number,
+  pilot?: IExpectedDamageOptions['pilot'],
 ): IClusterHitStats {
-  const { rackSize = null, modifier = 0 } = clusterProfile(weapon, range) ?? {};
+  const { rackSize = null, modifier = 0 } =
+    clusterProfile(weapon, range, pilot) ?? {};
   if (rackSize === null || isStreak(weapon)) {
     if (isStreak(weapon) && rackSize !== null) {
       // Streak: all missiles hit on a lock — mean = rackSize, stddev = 0.

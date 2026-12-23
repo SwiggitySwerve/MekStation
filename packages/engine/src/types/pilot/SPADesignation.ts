@@ -43,6 +43,7 @@ export const SPA_DESIGNATION_KINDS = [
   'target',
   'terrain',
   'skill',
+  'unit_type',
 ] as const;
 
 export type SPADesignationKind = (typeof SPA_DESIGNATION_KINDS)[number];
@@ -52,7 +53,7 @@ export type SPADesignationKind = (typeof SPA_DESIGNATION_KINDS)[number];
 // =============================================================================
 
 /**
- * Weapon type designation — Weapon Specialist, Sandblaster, Human TRO.
+ * Weapon type designation — Weapon Specialist, Sandblaster.
  * Stores the canonical equipment id (lowercase, no spaces) so the combat
  * layer can match against `attacker.weaponType` directly. `displayLabel`
  * is preserved so the UI can render "Weapon Specialist (Medium Laser)"
@@ -120,6 +121,22 @@ export interface ISkillDesignation {
   readonly displayLabel: string;
 }
 
+/** The kinds of unit Human TRO can be taken for (MegaMek 48fcb2f64a1b Crew.java, HUMAN_TRO_*). */
+export const SPA_UNIT_TYPES = [
+  'mek',
+  'aero',
+  'vehicle',
+  'battle_armor',
+] as const;
+export type SPAUnitType = (typeof SPA_UNIT_TYPES)[number];
+
+/** Unit type designation, for Human TRO. */
+export interface IUnitTypeDesignation {
+  readonly kind: 'unit_type';
+  readonly unitType: SPAUnitType;
+  readonly displayLabel: string;
+}
+
 // =============================================================================
 // Discriminated union
 // =============================================================================
@@ -137,7 +154,8 @@ export type ISPADesignation =
   | IRangeBracketDesignation
   | ITargetDesignation
   | ITerrainDesignation
-  | ISkillDesignation;
+  | ISkillDesignation
+  | IUnitTypeDesignation;
 
 // =============================================================================
 // Type guards
@@ -177,6 +195,12 @@ export function isSkillDesignation(
   d: ISPADesignation | null | undefined,
 ): d is ISkillDesignation {
   return d?.kind === 'skill';
+}
+
+export function isUnitTypeDesignation(
+  d: ISPADesignation | null | undefined,
+): d is IUnitTypeDesignation {
+  return d?.kind === 'unit_type';
 }
 
 // =============================================================================
@@ -221,6 +245,12 @@ const skillSchema = z.object({
   displayLabel: z.string().min(1),
 });
 
+const unitTypeSchema = z.object({
+  kind: z.literal('unit_type'),
+  unitType: z.enum(SPA_UNIT_TYPES),
+  displayLabel: z.string().min(1),
+});
+
 /** Runtime schema mirroring `ISPADesignation`. */
 export const SPA_DESIGNATION_SCHEMA = z.discriminatedUnion('kind', [
   weaponTypeSchema,
@@ -229,6 +259,7 @@ export const SPA_DESIGNATION_SCHEMA = z.discriminatedUnion('kind', [
   targetSchema,
   terrainSchema,
   skillSchema,
+  unitTypeSchema,
 ]);
 
 // =============================================================================

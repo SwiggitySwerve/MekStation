@@ -108,6 +108,12 @@ export function createInitialUnitState(
     designatedTargetId: unit.designatedTargetId,
     designatedRangeBracket: unit.designatedRangeBracket,
     designatedEnvironment: unit.designatedEnvironment,
+    ...(unit.designatedClusterWeaponType !== undefined && {
+      designatedClusterWeaponType: unit.designatedClusterWeaponType,
+    }),
+    ...(unit.designatedUnitType !== undefined && {
+      designatedUnitType: unit.designatedUnitType,
+    }),
     leftArmCarryingCargo: unit.leftArmCarryingCargo,
     rightArmCarryingCargo: unit.rightArmCarryingCargo,
     initiativeHQBonus: unit.initiativeHQBonus,

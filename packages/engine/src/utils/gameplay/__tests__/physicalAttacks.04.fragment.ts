@@ -214,6 +214,7 @@ describe('physicalAttacks', () => {
           }),
         ),
       ).toBe(5);
+      // The arm halves the weapon; Melee Specialist is added after that.
       expect(
         calculateWreckingBallDamage(
           makeInput({
@@ -222,7 +223,7 @@ describe('physicalAttacks', () => {
             isUnderwater: true,
           }),
         ),
-      ).toBe(4);
+      ).toBe(5);
     });
 
     it('does not apply Melee Master as flat constant weapon damage', () => {

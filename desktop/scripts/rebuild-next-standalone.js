@@ -235,6 +235,7 @@ async function main() {
       path.join(
         rootDir,
         'scripts',
+        'next',
         'hydrate-next-standalone-multiplayer-server.mjs',
       ),
     ],

@@ -16,22 +16,19 @@ import {
   calculateOptimalArmorAllocation,
   getArmorCriticalSlots,
   getArmorFillPercent,
+  getExpectedArmorCapacity,
   getMaxArmorForLocation,
   getMaxTotalArmor,
+  getRecommendedArmorDistribution,
   MAX_HEAD_ARMOR,
   validateLocationArmor,
 } from '../armorCalculations';
-
-describe('MAX_HEAD_ARMOR contract', () => {
-  it('is exactly 9 (BattleTech rule)', () => {
-    expect(MAX_HEAD_ARMOR).toBe(9);
-  });
-});
 
 describe('calculateArmorPoints / calculateArmorWeight', () => {
   it('Standard armor: 16 pts per ton', () => {
     expect(calculateArmorPoints(10, ArmorTypeEnum.STANDARD)).toBe(160);
     expect(calculateArmorWeight(160, ArmorTypeEnum.STANDARD)).toBe(10);
+    expect(calculateArmorWeight(8, ArmorTypeEnum.STANDARD)).toBe(0.5);
   });
 
   it('Ferro-Fibrous IS: 17.92 pts/t (math truncates point count)', () => {
@@ -47,6 +44,13 @@ describe('calculateArmorPoints / calculateArmorWeight', () => {
   it('weight rounds UP to nearest 0.5 ton', () => {
     // 161 / 16 = 10.0625 → ceil 0.5 → 10.5
     expect(calculateArmorWeight(161, ArmorTypeEnum.STANDARD)).toBe(10.5);
+  });
+
+  it('treats an unknown armor type as standard', () => {
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Testing invalid input handling
+    expect(calculateArmorWeight(16, 'INVALID' as any)).toBe(1);
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Testing invalid input handling
+    expect(calculateArmorPoints(1, 'INVALID' as any)).toBe(16);
   });
 });
 
@@ -76,24 +80,73 @@ describe('getMaxArmorForLocation', () => {
     // 50t arm internal = 8 → max 16
     expect(getMaxArmorForLocation(50, 'leftArm')).toBe(16);
   });
+
+  it('scales with tonnage', () => {
+    expect(getMaxArmorForLocation(75, 'centerTorso')).toBeGreaterThan(
+      getMaxArmorForLocation(20, 'centerTorso'),
+    );
+  });
+});
+
+describe('getRecommendedArmorDistribution', () => {
+  it('returns the front and rear percentages', () => {
+    expect(getRecommendedArmorDistribution()).toMatchObject({
+      head: 0.05,
+      centerTorso: 0.2,
+      centerTorsoRear: 0.05,
+      leftTorso: 0.12,
+      leftTorsoRear: 0.03,
+      rightTorso: 0.12,
+      rightTorsoRear: 0.03,
+      leftArm: 0.1,
+      rightArm: 0.1,
+      leftLeg: 0.1,
+      rightLeg: 0.1,
+    });
+  });
 });
 
 describe('validateLocationArmor', () => {
+  it('allows head armor at the maximum', () => {
+    const r = validateLocationArmor(50, 'head', 9);
+    expect(r.isValid).toBe(true);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('rejects head armor above the maximum', () => {
+    const r = validateLocationArmor(50, 'head', 10);
+    expect(r.isValid).toBe(false);
+    expect(r.errors.length).toBeGreaterThan(0);
+  });
+
+  it('rejects torso armor one point above the maximum', () => {
+    const max = getMaxArmorForLocation(50, 'centerTorso');
+    const r = validateLocationArmor(50, 'centerTorso', max + 1, 0);
+    expect(r.isValid).toBe(false);
+  });
+
+  it('allows rear armor on a side torso', () => {
+    const r = validateLocationArmor(50, 'leftTorso', 12, 4);
+    expect(r.isValid).toBe(true);
+  });
+
+  it('rejects negative front and rear armor', () => {
+    expect(validateLocationArmor(50, 'head', -1).isValid).toBe(false);
+    expect(validateLocationArmor(50, 'centerTorso', 10, -1).isValid).toBe(
+      false,
+    );
+  });
+
+  it('rejects rear armor on non-torso locations', () => {
+    const r = validateLocationArmor(50, 'leftArm', 10, 1);
+    expect(r.isValid).toBe(false);
+    expect(r.errors[0]).toContain('does not support rear armor');
+  });
+
   it('flags total exceeding location max', () => {
     const r = validateLocationArmor(50, 'centerTorso', 30, 5);
     expect(r.isValid).toBe(false);
     expect(r.errors[0]).toMatch(/exceeds maximum/);
-  });
-
-  it('rejects negative armor values', () => {
-    const r = validateLocationArmor(50, 'centerTorso', -1, 0);
-    expect(r.isValid).toBe(false);
-  });
-
-  it('rejects rear armor on non-torso locations', () => {
-    const r = validateLocationArmor(50, 'leftArm', 10, 5);
-    expect(r.isValid).toBe(false);
-    expect(r.errors.some((e) => /rear armor/.test(e))).toBe(true);
   });
 
   it('allows rear armor on torso locations', () => {
@@ -108,6 +161,12 @@ describe('getMaxTotalArmor', () => {
     // sum = 169
     const total = getMaxTotalArmor(50, MechConfiguration.BIPED);
     expect(total).toBe(169);
+  });
+
+  it('gives a quad more armor than a biped', () => {
+    expect(getMaxTotalArmor(50, MechConfiguration.QUAD)).toBeGreaterThan(
+      getMaxTotalArmor(50, MechConfiguration.BIPED),
+    );
   });
 
   it('default configuration is biped', () => {
@@ -129,10 +188,18 @@ describe('getArmorFillPercent', () => {
   });
 });
 
+describe('getExpectedArmorCapacity', () => {
+  it('splits 75/25 front and rear', () => {
+    expect(getExpectedArmorCapacity(100)).toEqual({ front: 75, rear: 25 });
+  });
+});
+
 describe('calculateOptimalArmorAllocation (biped)', () => {
-  it('totalAllocated never exceeds availablePoints', () => {
-    const r = calculateOptimalArmorAllocation(100, 50);
+  it('allocates to head and center torso within the available points', () => {
+    const r = calculateOptimalArmorAllocation(100, 50, MechConfiguration.BIPED);
     expect(r.totalAllocated).toBeLessThanOrEqual(100);
+    expect(r.head).toBeGreaterThan(0);
+    expect(r.centerTorsoFront).toBeGreaterThan(0);
   });
 
   it('respects head cap of 9', () => {
@@ -148,6 +215,11 @@ describe('calculateOptimalArmorAllocation (biped)', () => {
     );
   });
 
+  it('allocates exactly the chassis maximum when offered more', () => {
+    const r = calculateOptimalArmorAllocation(1000, 50);
+    expect(r.totalAllocated).toBe(getMaxTotalArmor(50));
+  });
+
   it('side torsos are symmetric (LT == RT, LA == RA, LL == RL)', () => {
     const r = calculateOptimalArmorAllocation(120, 50);
     expect(r.leftTorsoFront).toBe(r.rightTorsoFront);
@@ -155,20 +227,27 @@ describe('calculateOptimalArmorAllocation (biped)', () => {
     expect(r.leftArm).toBe(r.rightArm);
     expect(r.leftLeg).toBe(r.rightLeg);
   });
-
-  it('clamps to maximum total armor for the chassis', () => {
-    // 50 t biped max = 169; ask for 500
-    const r = calculateOptimalArmorAllocation(500, 50);
-    expect(r.totalAllocated).toBeLessThanOrEqual(169);
-  });
 });
 
 describe('calculateOptimalArmorAllocation (quad)', () => {
   it('uses front/rear leg locations for quads', () => {
     const r = calculateOptimalArmorAllocation(100, 50, MechConfiguration.QUAD);
+    expect(r.totalAllocated).toBeLessThanOrEqual(100);
     expect(r.frontLeftLeg).toBeGreaterThan(0);
     expect(r.rearLeftLeg).toBeGreaterThan(0);
     expect(r.frontLeftLeg).toBe(r.frontRightLeg);
     expect(r.rearLeftLeg).toBe(r.rearRightLeg);
+  });
+});
+
+describe('calculateOptimalArmorAllocation (tripod)', () => {
+  it('allocates to the center leg within the available points', () => {
+    const r = calculateOptimalArmorAllocation(
+      100,
+      50,
+      MechConfiguration.TRIPOD,
+    );
+    expect(r.totalAllocated).toBeLessThanOrEqual(100);
+    expect(r.centerLeg).toBeGreaterThan(0);
   });
 });

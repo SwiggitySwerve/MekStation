@@ -25,6 +25,7 @@ import React from 'react';
 import type { WeaponFireMode } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { type IAttackPreview } from '@/utils/gameplay/toHit/preview';
 
 import { WeaponModeControl } from './WeaponModeControl';
@@ -86,12 +87,14 @@ function WeaponRow({
   );
   const insideMinimumRange = minimumRangePenalty > 0;
 
-  const disabled = destroyed || noAmmo || outOfRange;
+  // Listed with its ammunition, but it chooses its own targets.
+  const automatic = isAMSMount(weapon.id, weapon.name);
+  const disabled = automatic || destroyed || noAmmo || outOfRange;
 
   return (
     <li
       className={`bg-surface-base border-border-theme-subtle flex flex-col gap-1 rounded border p-2 ${
-        disabled ? 'opacity-60' : ''
+        disabled && !automatic ? 'opacity-60' : ''
       }`}
       data-testid={`weapon-row-${weapon.id}`}
       data-disabled={disabled}
@@ -157,7 +160,7 @@ function WeaponRow({
             tone="red"
           />
         )}
-        {!destroyed && outOfRange && (
+        {!destroyed && !automatic && outOfRange && (
           /*
            * Per `add-attack-phase-ui` task 4.3: out-of-range indicator
            * uses the red tone so it's visually distinct from amber
@@ -167,6 +170,13 @@ function WeaponRow({
             label="Out of range"
             testid={`weapon-out-of-range-${weapon.id}`}
             tone="red"
+          />
+        )}
+        {!destroyed && automatic && (
+          <StatusBadge
+            label="Fires Automatically"
+            testid={`weapon-automatic-${weapon.id}`}
+            tone="gray"
           />
         )}
         {!destroyed && !outOfRange && insideMinimumRange && (
@@ -185,7 +195,9 @@ function WeaponRow({
           onModeChange={onModeChange}
         />
       )}
-      {showPreview && <PreviewColumns weaponId={weapon.id} preview={preview} />}
+      {showPreview && !automatic && (
+        <PreviewColumns weaponId={weapon.id} preview={preview} />
+      )}
     </li>
   );
 }

@@ -39,6 +39,7 @@ export type ICreatePSRTriggeredEventInput =
       readonly basePilotingSkill?: number;
       readonly reasonCode?: PSRTrigger;
       readonly fallDrop?: IFallDrop;
+      readonly terrainLevel?: number;
     };
 
 type PSRResolvedEventArgs = [
@@ -66,6 +67,7 @@ export type ICreatePSRResolvedEventInput =
       | 'edgeTrigger'
       | 'edgePointsRemaining'
       | 'rolls'
+      | 'outOfControl'
     >;
 
 export function createPSRTriggeredEvent(
@@ -82,6 +84,9 @@ export function createPSRTriggeredEvent(
       : {}),
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
     ...(input.fallDrop !== undefined ? { fallDrop: input.fallDrop } : {}),
+    ...(input.terrainLevel !== undefined
+      ? { terrainLevel: input.terrainLevel }
+      : {}),
     ...projectPsrTriggerTarget(input),
   };
 
@@ -111,6 +116,9 @@ export function createPSRResolvedEvent(
         }
       : {}),
     ...(input.rolls ? { rolls: input.rolls } : {}),
+    ...(input.outOfControl !== undefined
+      ? { outOfControl: input.outOfControl }
+      : {}),
   };
   const payload: IPSRResolvedPayload = buildPsrResolvedPayload(
     input,

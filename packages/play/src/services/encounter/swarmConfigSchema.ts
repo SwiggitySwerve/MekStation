@@ -1,8 +1,8 @@
 /**
  * Swarm Configuration Schema
  *
- * Zod-validated shape for `scripts/swarm-configs/*.json` files consumed by
- * the CLI swarm runner (`scripts/run-simulation.ts --config <path>`).
+ * Zod-validated shape for `scripts/simulation/configs/*.json` files consumed by
+ * the CLI swarm runner (`scripts/simulation/run-simulation.ts --config <path>`).
  *
  * D9: JSON config file is the primary input; CLI flags override individual
  * keys. D10: sequential execution only — no worker_threads.
@@ -159,7 +159,7 @@ export const SwarmSideConfigSchema = z.object({
 
 /**
  * Top-level config for a swarm run. Consumed by
- * `scripts/run-simulation.ts --config <path>`.
+ * `scripts/simulation/run-simulation.ts --config <path>`.
  *
  * All keys except `sideA` and `sideB` have sane defaults so a minimal config
  * only needs to specify the two sides and a seed.

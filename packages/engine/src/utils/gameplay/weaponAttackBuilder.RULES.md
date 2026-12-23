@@ -115,16 +115,15 @@ See MegaMek `48fcb2f64a1b`, `Compute.java:1319,1562–1568,7863–7878`,
 `GameOptions.java:89,244`, `ComputeToHit.java:359–385,405–477` and
 `ComputeToHitIsImpossible.java:532–535`.
 
-The [vehicle pivot command](gameSessionVehiclePivot.ts) changes only the
-secondary facing of the active vehicle before it fires. A locked, destroyed
-or unchanged turret cannot pivot. [Recorded firing facts](recordedFiringFacts.ts)
-detect any such change in the current attack phase, including a pivot
-followed by a return to the starting facing. Recovery reads the same events.
-Under the MekStation rule, the chin-turret mount alone takes +1 once during that turn. Only fixtures
-set the explicit state flag. The session API records a facing event and
-recovery reads it from the log. The UI, host intents and AI do not yet
-request a pivot. Before exposing the command, decide how its active-unit
-guard should interact with simultaneous attack declarations.
+The [vehicle turret turn](gameSessionVehiclePivot.ts) changes only one
+turret's facing before the vehicle fires. Turret weapons fire into the forward
+arc of that facing, each turret turns once a turn, and a locked, jammed or
+destroyed one does not turn (`Tank.java:550-567,1259,1306`,
+`TurretFacing.java:62-68`). A front turret keeps its bearing on the hull; the
+main turret comes back with it at the next turn (`Tank.java:1124-1127`).
+[Recorded firing facts](recordedFiringFacts.ts) detect any turn in the current
+attack phase and recovery reads the same events. Under the MekStation rule, the
+chin-turret mount alone takes +1 once during that turn.
 
 Weather calculations read both ability lists through `unitAbilityIds`.
 The [AI projection](../../simulation/ai/AIShotProjection.ts) uses the same

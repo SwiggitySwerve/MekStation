@@ -1,7 +1,7 @@
 /**
  * The runner, its AI and the saved log must agree from the first hex.
  */
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   Facing,
   GameEventType,
@@ -34,10 +34,9 @@ const config = {
   mapRadius: 6,
   turnLimit: 6,
 };
-const catalog = getNodeCanonicalUnitService();
 function roster(ref?: string): UnitHydrationMap | undefined {
   if (!ref) return undefined;
-  const fullUnit = catalog.getByIdSync(ref);
+  const fullUnit = catalogUnitById(ref);
   if (!fullUnit) throw new Error('Missing test construction');
   return new Map(
     [GameSide.Player, GameSide.Opponent].map((side) => {

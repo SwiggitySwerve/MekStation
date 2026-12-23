@@ -4,7 +4,6 @@
 
 import {
   hex6ToRotationDeg,
-  cardinal8ToRotationDeg,
   velocityVectorEndpoint,
   HEX6_LABELS,
 } from '../facingRules';
@@ -40,34 +39,6 @@ describe('hex6ToRotationDeg', () => {
   it('handles negative facing values gracefully via modulo normalisation', () => {
     // (-1 % 6) * 60 = -60; (-60 + 360) % 360 = 300 (= Northwest = facing 5)
     expect(hex6ToRotationDeg(-1)).toBe(300);
-  });
-});
-
-// =============================================================================
-// cardinal8ToRotationDeg — 8 cardinal directions
-// =============================================================================
-
-describe('cardinal8ToRotationDeg', () => {
-  const cases: Array<{ dir: number; expectedDeg: number; label: string }> = [
-    { dir: 0, expectedDeg: 0, label: 'N' },
-    { dir: 1, expectedDeg: 45, label: 'NE' },
-    { dir: 2, expectedDeg: 90, label: 'E' },
-    { dir: 3, expectedDeg: 135, label: 'SE' },
-    { dir: 4, expectedDeg: 180, label: 'S' },
-    { dir: 5, expectedDeg: 225, label: 'SW' },
-    { dir: 6, expectedDeg: 270, label: 'W' },
-    { dir: 7, expectedDeg: 315, label: 'NW' },
-  ];
-
-  it.each(cases)(
-    'direction $dir ($label) → $expectedDeg°',
-    ({ dir, expectedDeg }) => {
-      expect(cardinal8ToRotationDeg(dir)).toBe(expectedDeg);
-    },
-  );
-
-  it('wraps direction 8 back to 0°', () => {
-    expect(cardinal8ToRotationDeg(8)).toBe(0);
   });
 });
 

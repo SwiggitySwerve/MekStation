@@ -101,6 +101,18 @@ export function initiativeScores(
   };
 }
 
+/** Which sides rolled initiative again with Tactical Genius, if any. */
+export function initiativeRerolls(
+  roll: IInitiativeRolledPayload,
+  name: (side: GameSide) => string = turnSideLabel,
+): string {
+  return [roll.tacticalGeniusRerollSide, roll.tacticalGeniusSecondRerollSide]
+    .flatMap((side) =>
+      side ? [`${name(side)} rolled again (Tactical Genius)`] : [],
+    )
+    .join(', ');
+}
+
 /** The side as the viewer reads it: theirs, the enemy, or its neutral name. */
 function viewedSide(side: GameSide, viewer: GameSide | null): string {
   if (!viewer) return turnSideLabel(side);
@@ -112,7 +124,7 @@ function sidesLeftToAct(state: IGameState): GameSide[] {
   const sides = new Set<GameSide>();
   for (const unit of Object.values(state.units)) {
     if (
-      isPhaseActivationEligible(unit) &&
+      isPhaseActivationEligible(unit, state.phase) &&
       (unit.lockState === LockState.Pending ||
         unit.lockState === LockState.Planning)
     )

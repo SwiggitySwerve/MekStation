@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -49,14 +49,13 @@ import {
 } from './atlasHydration.test-helpers';
 
 it('resolves Atlas AS7-D from the Node catalog with the canonical loadout', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
   expect(fullUnit.chassis).toBe('Atlas');
   // Catalog stores variant under `model` for the fetch-based loader's
-  // shape — NodeCanonicalUnitService re-wraps as IFullUnit but the raw
+  // shape — catalogUnitById types it as IFullUnit but the raw
   // `model` field passes through. Either field is acceptable for our
   // assertion as long as the variant value is "AS7-D".
   expect(fullUnit.model ?? fullUnit.variant).toBe('AS7-D');
@@ -64,8 +63,7 @@ it('resolves Atlas AS7-D from the Node catalog with the canonical loadout', asyn
 });
 
 it('hydrates BattleMech movement capability from canonical walk and jump MP', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -91,8 +89,7 @@ it('hydrates BattleMech movement capability from canonical walk and jump MP', as
 });
 
 it('hydrates Atlas weapons: 4× ML + AC/20 + LRM-20 + SRM-6 (7 mounts total)', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -315,9 +312,8 @@ it('selects hydrated arm weapons for side-arc targets while torso mounts stay ex
 });
 
 it('hydrates Artemis IV guidance only when a compatible launcher has linked FCS and Artemis-capable ammo', async () => {
-  const service = getNodeCanonicalUnitService();
-  const artemisUnit = await service.getById('longshot-lng-2');
-  const standardUnit = await service.getById('atlas-as7-d');
+  const artemisUnit = catalogUnitById('longshot-lng-2');
+  const standardUnit = catalogUnitById('atlas-as7-d');
   expect(artemisUnit).not.toBeNull();
   expect(standardUnit).not.toBeNull();
   if (!artemisUnit || !standardUnit) return;

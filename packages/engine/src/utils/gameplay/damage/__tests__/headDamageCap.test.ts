@@ -8,7 +8,7 @@
 
 import type { CombatLocation } from '@/types/gameplay';
 
-import { IUnitDamageState, resolveDamage } from '../../damage';
+import { IUnitDamageState, resolveDamage } from '..';
 
 jest.mock('../../hitLocation', () => {
   const actual =

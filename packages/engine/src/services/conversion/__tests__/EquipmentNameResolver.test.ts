@@ -9,10 +9,7 @@
 import * as EquipmentLoaderService from '@/services/equipment/EquipmentLoaderService';
 import { TechBase } from '@/types/enums/TechBase';
 
-import {
-  EquipmentNameResolver,
-  equipmentNameResolver,
-} from '../EquipmentNameResolver';
+import { EquipmentNameResolver } from '../EquipmentNameResolver';
 
 // Mock the equipment loader
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
@@ -32,13 +29,6 @@ describe('EquipmentNameResolver', () => {
     jest.clearAllMocks();
     resolver = new EquipmentNameResolver();
     resolver.initialize();
-  });
-
-  describe('initialization', () => {
-    it('should initialize without errors', () => {
-      const freshResolver = new EquipmentNameResolver();
-      expect(() => freshResolver.initialize()).not.toThrow();
-    });
   });
 
   describe('resolve', () => {
@@ -64,12 +54,6 @@ describe('EquipmentNameResolver', () => {
         expect(result.confidence).toBe('none');
         expect(result.found).toBe(false);
       });
-    });
-  });
-
-  describe('getById', () => {
-    it('should return undefined for unknown IDs', () => {
-      expect(resolver.getById('unknown-id')).toBeUndefined();
     });
   });
 
@@ -135,12 +119,6 @@ describe('EquipmentNameResolver', () => {
 
       const newMappings = resolver.getMappings();
       expect(newMappings['MediumLaser']).toBe('medium-laser');
-    });
-  });
-
-  describe('singleton instance', () => {
-    it('should export a singleton instance', () => {
-      expect(equipmentNameResolver).toBeInstanceOf(EquipmentNameResolver);
     });
   });
 
@@ -238,6 +216,8 @@ describe('EquipmentNameResolver', () => {
       expect(result.found).toBe(true);
       expect(result.equipmentId).toBe('medium-laser');
       expect(result.confidence).toBe('exact');
+      expect(result.originalName).toBe('Medium Laser');
+      expect(result.originalType).toBe('MediumLaser');
     });
 
     it('should resolve equipment by item name', () => {
@@ -259,9 +239,8 @@ describe('EquipmentNameResolver', () => {
       expect(result.equipmentId).toBe('medium-laser');
     });
 
-    it('should handle IS prefix in type', () => {
+    it('should keep the quantity prefix in originalType', () => {
       const result = resolver.resolve('1ISmediumlaser', 'Medium Laser');
-      // Should strip 1 and try ISMediumLaser
       expect(result.originalType).toBe('1ISmediumlaser');
     });
 
@@ -313,6 +292,10 @@ describe('EquipmentNameResolver', () => {
       expect(equipment).toBeDefined();
       expect(equipment?.name).toBe('Medium Laser');
     });
+
+    it('should return undefined from getById for an unknown id', () => {
+      expect(resolver.getById('non-existent-id')).toBeUndefined();
+    });
   });
 
   describe('stripQuantityPrefix edge cases', () => {
@@ -328,64 +311,9 @@ describe('EquipmentNameResolver', () => {
       resolver.initialize();
     });
 
-    it('should handle type with no prefix', () => {
-      const result = resolver.resolve('laser', 'Laser');
-      expect(result.originalType).toBe('laser');
-    });
-
-    it('should handle CL prefix', () => {
-      const result = resolver.resolve('2CLmediumlaser', 'Clan Medium Laser');
-      expect(result.originalType).toBe('2CLmediumlaser');
-    });
-
-    it('should handle Clan prefix', () => {
-      const result = resolver.resolve('3ClanLaser', 'Clan Laser');
-      expect(result.originalType).toBe('3ClanLaser');
-    });
-
     it('should handle empty type', () => {
       const result = resolver.resolve('', 'Unknown');
       expect(result.found).toBe(false);
-    });
-  });
-
-  describe('normalized name fuzzy matching', () => {
-    beforeEach(() => {
-      (EquipmentLoaderService.getEquipmentLoader as jest.Mock).mockReturnValue({
-        getIsLoaded: jest.fn().mockReturnValue(true),
-        getAllWeapons: jest.fn().mockReturnValue([
-          {
-            id: 'medium-laser',
-            name: 'Medium Laser',
-            category: 'ENERGY',
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: 1,
-            weight: 1,
-            criticalSlots: 1,
-            costCBills: 40000,
-            battleValue: 46,
-            introductionYear: 2300,
-          },
-        ]),
-        getAllAmmunition: jest.fn().mockReturnValue([]),
-        getAllElectronics: jest.fn().mockReturnValue([]),
-        getAllMiscEquipment: jest.fn().mockReturnValue([]),
-      });
-      resolver = new EquipmentNameResolver();
-      resolver.initialize();
-    });
-
-    it('should resolve by normalized type', () => {
-      // Type normalization removes IS prefix and normalizes
-      const result = resolver.resolve('ISMediumlaser', 'Different Name');
-      // Should try normalized type path
-      expect(result.originalType).toBe('ISMediumlaser');
-    });
-
-    it('should resolve by normalized name when type fails', () => {
-      const result = resolver.resolve('Unknown', 'Medium-Laser');
-      // Normalized name should match 'medium laser' -> 'mediumlaser'
-      expect(result.originalName).toBe('Medium-Laser');
     });
   });
 });

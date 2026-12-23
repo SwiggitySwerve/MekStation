@@ -2,7 +2,8 @@
  * Regression & parity proof for emergency-scale Small Craft (`<= 25 t`) with
  * zero quarters lines in `<transporters>` across load -> map -> serialize ->
  * JSON -> reopen, while keeping absent source, malformed bays, and edited crew
- * decisions honestly unavailable.
+ * decisions honestly unavailable. The store crew-edit case is in
+ * `useAerospaceStore.editorMass.smallCraftZeroQuarters.test.ts`.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `TestSmallCraft.java:69,340-342,775-778,837-855`
@@ -14,118 +15,11 @@
  * - `LACrewView.java:240-244`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
-
-import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
-import {
-  getSaveEra,
-  serializeCustomAerospaceState,
-} from '@/utils/serialization/CustomUnitSerializer';
+import { loadMapAndRoundTripCatalogAerospace } from '@/utils/construction/aerospace/__tests__/editorMass.smallCraftZeroQuarters.test-helpers';
 
-import { makeSmallCraftCrew } from '../crewCalculations';
-import {
-  computeAerospaceEditorMass,
-  type AerospaceEditorSourceOnlyFacts,
-} from '../editorMass';
+import { computeAerospaceEditorMass } from '../editorMass';
 import { mapAerospaceTransporterBays } from '../editorMassMappings';
-
-async function loadMapAndRoundTripCatalogAerospace(
-  fileName: string,
-  unitId: string,
-): Promise<{
-  mapped: AerospaceState;
-  reopened: AerospaceState;
-  savedJson: Record<string, unknown>;
-}> {
-  const raw = JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-      'utf8',
-    ),
-  ) as Record<string, unknown>;
-
-  const canonical = await loadUnitDefinition(
-    { read: async () => raw },
-    { source: 'canonical', id: unitId, family: 'aerospace' },
-  );
-  if (
-    !canonical.success ||
-    !isDefinitionForFamily('aerospace', canonical.definition)
-  ) {
-    throw new Error(`Failed canonical aerospace load for ${fileName}`);
-  }
-
-  const mapped = mapAerospaceDefinitionToState(canonical.definition, {
-    id: `mapped-${unitId}`,
-    createdAt: 1700000000000,
-  });
-
-  const saved = serializeCustomAerospaceState(mapped, {
-    id: `custom-${unitId}`,
-    chassis: mapped.chassis,
-    variant: mapped.model,
-    era: getSaveEra(mapped.year, undefined),
-  });
-  const savedJson = JSON.parse(JSON.stringify(saved)) as Record<
-    string,
-    unknown
-  >;
-
-  const reopenedLoad = await loadUnitDefinition(
-    { read: async () => savedJson },
-    { source: 'custom', id: `custom-${unitId}`, family: 'aerospace' },
-  );
-  if (
-    !reopenedLoad.success ||
-    !isDefinitionForFamily('aerospace', reopenedLoad.definition)
-  ) {
-    throw new Error(`Failed custom aerospace reopen for ${fileName}`);
-  }
-
-  const reopened = mapAerospaceDefinitionToState(reopenedLoad.definition, {
-    id: `reopened-${unitId}`,
-    createdAt: 1700000000000,
-  });
-
-  return { mapped, reopened, savedJson };
-}
-
-async function roundTripAerospaceState(
-  state: AerospaceState,
-  customId: string,
-): Promise<AerospaceState> {
-  const saved = serializeCustomAerospaceState(state, {
-    id: customId,
-    chassis: state.chassis,
-    variant: state.model,
-    era: getSaveEra(state.year, undefined),
-  });
-  const savedJson = JSON.parse(JSON.stringify(saved)) as Record<
-    string,
-    unknown
-  >;
-  const reopenedLoad = await loadUnitDefinition(
-    { read: async () => savedJson },
-    { source: 'custom', id: customId, family: 'aerospace' },
-  );
-  if (
-    !reopenedLoad.success ||
-    !isDefinitionForFamily('aerospace', reopenedLoad.definition)
-  ) {
-    throw new Error(`Failed custom aerospace reopen for ${customId}`);
-  }
-  return mapAerospaceDefinitionToState(reopenedLoad.definition, {
-    id: `reopened-${customId}`,
-    createdAt: 1700000000000,
-  });
-}
 
 describe('Small Craft zero-quarters live editor mass parity', () => {
   it('computes exact pinned-Java terms on Escape Pod through load -> map -> serialize -> JSON -> reopen', async () => {
@@ -369,70 +263,6 @@ describe('Small Craft zero-quarters live editor mass parity', () => {
       ]);
       expect(editedBay.terms?.getWeightCarryingSpace).toBeUndefined();
       expect(editedBay.terms?.getWeightQuarters).toBe(0);
-    }
-  });
-
-  it('keeps edited crew honestly incomplete on >25t Small Craft and baseline-tracked 5t sourceOnly states', async () => {
-    const { mapped: astrolux } = await loadMapAndRoundTripCatalogAerospace(
-      "'Astrolux' Staryacht LC-100.json",
-      'astrolux-staryacht-lc-100',
-    );
-    const astroluxStore = createAerospaceStore(astrolux);
-    astroluxStore.getState().setCrew(makeSmallCraftCrew(5, 2, 0));
-    const editedAstrolux = astroluxStore.getState();
-
-    // setCrew strips quarters lines while keeping cargobay in state.transporters.
-    expect(editedAstrolux.transporters).toBeDefined();
-    expect(editedAstrolux.transporters!.length).toBeGreaterThan(0);
-
-    const reopenedEditedAstrolux = await roundTripAerospaceState(
-      editedAstrolux,
-      'custom-astrolux-edited-crew',
-    );
-    for (const candidate of [editedAstrolux, reopenedEditedAstrolux]) {
-      const mass = computeAerospaceEditorMass(candidate);
-      expect(mass.available).toBe(false);
-      if (!mass.available) {
-        expect(mass.status).toBe('incomplete');
-        expect(mass.gaps.map((g) => g.code)).toContain(
-          'missing-small-craft-quarters',
-        );
-        expect(mass.terms?.getWeightQuarters).toBeUndefined();
-      }
-    }
-
-    // 5t Escape Pod with sourceOnly baselineCrew: exact when unedited, incomplete after crew edit.
-    const { mapped: escapePod } = await loadMapAndRoundTripCatalogAerospace(
-      'Escape Pod.json',
-      'escape-pod-sourceonly',
-    );
-    const sourceOnly: AerospaceEditorSourceOnlyFacts = {
-      transporters: escapePod.transporters,
-      baselineCrew: { crew: 1, passengers: 0, marines: 0 },
-      baselineBayCount: escapePod.bays?.length ?? 0,
-    };
-
-    const uneditedViaSourceOnly = computeAerospaceEditorMass(
-      { ...escapePod, transporters: undefined },
-      { sourceOnly },
-    );
-    expect(uneditedViaSourceOnly.available).toBe(true);
-    if (uneditedViaSourceOnly.available) {
-      expect(uneditedViaSourceOnly.terms.getWeightQuarters).toBe(0);
-      expect(uneditedViaSourceOnly.exact).toBe(2.98);
-    }
-
-    const editedCrewWithBaseline = computeAerospaceEditorMass(
-      { ...escapePod, crew: makeSmallCraftCrew(2, 0, 0) },
-      { sourceOnly },
-    );
-    expect(editedCrewWithBaseline.available).toBe(false);
-    if (!editedCrewWithBaseline.available) {
-      expect(editedCrewWithBaseline.status).toBe('incomplete');
-      expect(editedCrewWithBaseline.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
-      expect(editedCrewWithBaseline.terms?.getWeightQuarters).toBeUndefined();
     }
   });
 });

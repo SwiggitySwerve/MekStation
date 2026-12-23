@@ -77,6 +77,8 @@ const weaponAttackDataSchema = z
     weaponName: z.string(),
     damage: finiteNumber,
     heat: finiteNumber,
+    shortRange: finiteNumber.optional(),
+    mediumRange: finiteNumber.optional(),
     mode: z.enum(['Direct', 'Indirect', 'Heat']).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
@@ -92,6 +94,7 @@ const selectedAMSWeaponMountDataSchema = z
     ammoWeaponType: z.string().optional(),
     mountingArc: firingArcSchema.optional(),
     mountingArcs: z.array(firingArcSchema).optional(),
+    vehicleMountLocation: z.string().optional(),
     amsMultiUse: z.boolean().optional(),
   })
   .strict();
@@ -167,6 +170,7 @@ const amsInterceptionPublicSchema = z
     clusterRoll: finiteNumber.optional(),
     clusterModifier: finiteNumber.optional(),
     modifiedClusterRoll: finiteNumber.optional(),
+    heat: finiteNumber.optional(),
     ammoBinId: z.string().optional(),
     ammoRemaining: finiteNumber.optional(),
   })
@@ -237,7 +241,11 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.AttackLocked]: z
-    .object({ unitId: z.string(), clearTurretJam: z.boolean().optional() })
+    .object({
+      unitId: z.string(),
+      clearTurretJam: z.boolean().optional(),
+      clearedWeaponJam: z.string().optional(),
+    })
     .strict(),
   [GameEventType.AttacksRevealed]: z
     .object({
@@ -310,6 +318,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       turn: finiteNumber,
       location: z.string().optional(),
       teamId: z.string().optional(),
+      fromNextTurn: z.boolean().optional(),
     })
     .strict(),
 } satisfies Record<CombatRangedEventType, z.ZodType>;

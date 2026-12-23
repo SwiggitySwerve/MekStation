@@ -122,6 +122,11 @@ export function adaptVehicleConstruction(
     )
       ? { armoredMotiveSystem: true as const }
       : {}),
+    ...(vehicle.equipment.some(({ equipmentId }) =>
+      /^(is|cl)case\b/i.test(equipmentId),
+    )
+      ? { hasCase: true as const }
+      : {}),
   };
   const bv = calculateBattleValueForUnit(vehicle);
   if (bv?.kind !== 'vehicle' || !Number.isFinite(bv.breakdown.final))

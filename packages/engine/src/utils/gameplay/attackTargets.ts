@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { declaredAttacksForTurn } from './attackLegality';
+import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
   attackerArcContextFromUnitState,
   attackerTorsoArcTo,
@@ -24,6 +25,28 @@ export function primaryTargetThisTurn(
 ): string | undefined {
   for (const attack of declaredAttacksForTurn(session, attackerId))
     return attack.targetId;
+  return undefined;
+}
+
+/**
+ * The primary target of this turn's weapon fire. TAG fires in a phase of its own
+ * (gameSessionAttackResolution.designators.ts), so a TAG shot fixes none.
+ */
+export function primaryFireTargetThisTurn(
+  session: IGameSession,
+  attackerId: string,
+): string | undefined {
+  for (const { targetId, weaponAttacks } of declaredAttacksForTurn(
+    session,
+    attackerId,
+  )) {
+    const tagOnly =
+      !!weaponAttacks?.length &&
+      weaponAttacks.every(({ weaponId, weaponName }) =>
+        isTagDesignatorWeapon({ id: weaponId, name: weaponName }),
+      );
+    if (!tagOnly) return targetId;
+  }
   return undefined;
 }
 

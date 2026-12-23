@@ -56,6 +56,7 @@ import {
   unitToLosOccupantState,
   type IOccupiedLineOfSightContext,
 } from './lineOfSight.occupied';
+import { iNarcHomingTeams, narcMarkedTeams } from './missileGuidance';
 import { getUnitOperability } from './unitOperability';
 
 export type { IAirborneAeroSpottingEquipment };
@@ -289,13 +290,10 @@ export function extractTargetIndirectBeaconStatus(
   }
   const legacyTargetMarkers = targetUnit as LegacyIndirectMarkerUnitState;
   const narcMarkedByTeams: readonly string[] = [
-    ...(targetUnit.narcedBy ?? []),
+    ...narcMarkedTeams(targetUnit),
     ...(legacyTargetMarkers.narcMarkedByTeams ?? []),
   ];
-  const canonicalINarcMarkedByTeams =
-    targetUnit.iNarcPods
-      ?.filter((pod) => pod.podType === 'homing')
-      .map((pod) => pod.teamId) ?? [];
+  const canonicalINarcMarkedByTeams = iNarcHomingTeams(targetUnit);
   const inarcMarkedByTeams: readonly string[] = [
     ...canonicalINarcMarkedByTeams,
     ...(legacyTargetMarkers.iNarcMarkedByTeams ?? []),

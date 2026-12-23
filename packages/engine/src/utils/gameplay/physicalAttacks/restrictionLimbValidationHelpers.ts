@@ -100,6 +100,27 @@ export function selectedArmActuatorDestroyed(
   return input.componentDamage.actuators[actuator] === true;
 }
 
+/**
+ * The actuator is destroyed, or the arm was built without it: its slots show a
+ * shoulder but none by this name (ClubAttackAction.java:425-436, 532-539).
+ */
+export function selectedArmActuatorDown(
+  input: IPhysicalAttackInput,
+  actuator: ActuatorType,
+): boolean {
+  if (selectedArmActuatorDestroyed(input, actuator)) return true;
+
+  const slots =
+    input.attackerCriticalSlots?.[selectedArmLocation(input)]?.map((slot) =>
+      slot.componentName.toLowerCase().replace(/\([^)]*\)|[^a-z]/g, ''),
+    ) ?? [];
+  const slotName = `${actuator.toLowerCase().replace(/[^a-z]/g, '')}`;
+  return (
+    slots.some((name) => name.startsWith('shoulder')) &&
+    !slots.some((name) => name.startsWith(slotName))
+  );
+}
+
 /** Hand actuator destroyed on either arm (Zweihander checks). */
 export function eitherZweihanderHandActuatorDestroyed(
   input: IPhysicalAttackInput,

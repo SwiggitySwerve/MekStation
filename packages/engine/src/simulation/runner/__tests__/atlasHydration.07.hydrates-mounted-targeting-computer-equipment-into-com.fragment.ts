@@ -23,7 +23,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -101,8 +101,7 @@ it.each([
 );
 
 it('hydrates initiative equipment from official command-console BattleMech critical slots', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('kiso-k-3n-krhq-commandmech');
+  const fullUnit = catalogUnitById('kiso-k-3n-krhq-commandmech');
 
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
@@ -184,8 +183,7 @@ it('hydrates official command-console producer ids without granting BattleMech c
       { id: 'istankcockpitcommandconsole', location: 'BODY' },
     ],
   };
-  const service = getNodeCanonicalUnitService();
-  const remoteDroneCommandConsole = await service.getById('lament-lmt-2d');
+  const remoteDroneCommandConsole = catalogUnitById('lament-lmt-2d');
 
   expect(tankCommandConsole.id).toBe('fury-command-tank-cx-17');
   expect(packratToc.id).toBe('packrat-lrpv-pkr-t5-toc');
@@ -230,8 +228,7 @@ it('hydrates official command-console producer ids without granting BattleMech c
 });
 
 it('produces a fully-hydrated IUnitGameState with armor / structure / weapons all populated', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -280,8 +277,7 @@ it('carries a catalog WiGE vehicle into its state with its motion', () => {
 
 describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
   it('hydrates Locust weapons: 1× ML + 2× MG (3 mounts total)', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('locust-lct-1v');
+    const fullUnit = catalogUnitById('locust-lct-1v');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
@@ -301,8 +297,7 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
   });
 
   it('hydrates Locust armor: total 64 across 11 locations', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('locust-lct-1v');
+    const fullUnit = catalogUnitById('locust-lct-1v');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
@@ -312,8 +307,7 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
   });
 
   it('hydrates Locust internal structure: 20t profile', async () => {
-    const service = getNodeCanonicalUnitService();
-    const fullUnit = await service.getById('locust-lct-1v');
+    const fullUnit = catalogUnitById('locust-lct-1v');
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 

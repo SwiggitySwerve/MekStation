@@ -13,8 +13,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
@@ -34,6 +32,10 @@ import {
 import { createDailyCostsProcessor } from '../processors/dailyCostsProcessor';
 import { moraleProcessor } from '../processors/moraleProcessor';
 import { createPostBattleProcessor } from '../processors/postBattleProcessor';
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from './campaignDayStores.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 const dailyCostsProcessor = createDailyCostsProcessor(campaignDayStores);

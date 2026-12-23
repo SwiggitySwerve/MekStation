@@ -13,6 +13,7 @@ import { RangeBracket } from '@/types/gameplay';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
@@ -42,11 +43,15 @@ function sentence(reason: string): string {
   return reason.charAt(0).toUpperCase() + reason.slice(1);
 }
 
-function readyNote(option: ICombatWeaponRangeOption, toHit: number): string {
+function readyNote(
+  option: ICombatWeaponRangeOption,
+  toHit: number,
+  aptitude: boolean,
+): string {
   return [
     BRACKET_LABEL[option.rangeBracket],
     `TN ${toHit}`,
-    `${getTwoD6HitProbability(toHit)}%`,
+    `${getTwoD6HitProbability(toHit, aptitude)}%`,
     ...(option.minimumRangePenalty ? ['Minimum range'] : []),
     ...(option.ammoRemaining !== undefined
       ? [`${option.ammoRemaining} rounds`]
@@ -104,7 +109,12 @@ export function weaponOptions(
     if (legal && !legal.legal)
       return {
         ...base,
-        note: legal.reason === 'WeaponJammed' ? 'Jammed' : 'Destroyed',
+        note:
+          legal.cause === 'capacitor_charging'
+            ? 'Charging Capacitor'
+            : legal.reason === 'WeaponJammed'
+              ? 'Jammed'
+              : 'Destroyed',
       };
     if (!target) return { ...base, note: 'Choose a target' };
     const option = projection?.weaponRangeOptions.find(
@@ -129,7 +139,7 @@ export function weaponOptions(
         bracket: option.rangeBracket,
         available: true,
         toHit,
-        note: readyNote(option, toHit),
+        note: readyNote(option, toHit, hasGunneryAptitude(attacker?.abilities)),
       };
     return {
       ...base,

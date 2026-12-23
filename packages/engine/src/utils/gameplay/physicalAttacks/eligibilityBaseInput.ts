@@ -154,6 +154,7 @@ function pilotTraitFields(
 ): Partial<EligibilityBaseInput> {
   return {
     pilotAbilities: context.pilotAbilities ?? attacker.abilities,
+    neuralInterfaceActive: attacker.neuralInterfaceActive,
     unitQuirks: context.unitQuirks ?? attacker.unitQuirks,
   };
 }
@@ -236,8 +237,8 @@ export function buildEligibilityBaseInput(options: {
     targetTonnage: context.targetTonnage,
     targetEvading: target.isEvading,
     targetEvasionBonus: target.evasionBonus,
-    hasTSM: context.hasTSM,
-    hasIndustrialTSM: context.hasIndustrialTSM,
+    hasTSM: context.hasTSM ?? attacker.hasTSM,
+    hasIndustrialTSM: context.hasIndustrialTSM ?? attacker.hasIndustrialTSM,
     attackerRanThisTurn: context.attackerRanThisTurn,
     ...attackerMovementFields(attacker, context),
     limbsUsedThisTurn: context.limbsUsedThisTurn,

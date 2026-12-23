@@ -1,3 +1,5 @@
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
 import {
   CombatLocation,
   FiringArc,
@@ -28,7 +30,7 @@ import {
 } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
   determineDfaAttackerLegLocation,
-  determinePhysicalHitLocation,
+  rollMeleeHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
@@ -54,6 +56,7 @@ export function applyPhysicalDamageClusters(options: {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   firstHitLocation?: CombatLocation;
+  firstHitEdge?: IHitLocationEdgeSpend;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
   grid?: IHexGrid;
 }): IGameState {
@@ -68,20 +71,35 @@ export function applyPhysicalDamageClusters(options: {
       currentState = native;
       continue;
     }
-    const hitLocation =
+    const unit = currentState.units[options.unitId];
+    const { location, edge } =
       i === 0 && options.firstHitLocation
-        ? options.firstHitLocation
-        : determinePhysicalHitLocation(options.hitTable, options.d6Roller, {
-            isTripod: currentState.units[options.unitId]?.isTripod,
-            isQuad: currentState.units[options.unitId]?.isQuad,
+        ? { location: options.firstHitLocation, edge: options.firstHitEdge }
+        : rollMeleeHitLocation(options.hitTable, {
+            defender: unit,
+            turn: currentState.turn,
+            d6Roller: options.d6Roller,
             arc: options.hitArc,
           });
+    if (edge) {
+      currentState = {
+        ...currentState,
+        units: {
+          ...currentState.units,
+          [options.unitId]: {
+            ...unit,
+            edgePointsRemaining: edge.edgePointsRemaining,
+          },
+        },
+      };
+    }
     currentState = applyPhysicalDamage({
+      edge,
       state: currentState,
       events: options.events,
       gameId: options.gameId,
       unitId: options.unitId,
-      hitLocation,
+      hitLocation: location,
       damage: options.clusters[i],
       d6Roller: options.d6Roller,
       optionalRules: options.optionalRules,

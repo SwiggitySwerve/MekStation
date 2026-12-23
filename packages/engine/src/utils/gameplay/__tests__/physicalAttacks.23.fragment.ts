@@ -226,15 +226,15 @@ describe('physicalAttacks', () => {
       expect(result.targetDisplaced).toBe(true);
     });
 
-    it('should return melee weapon damage with punch table', () => {
+    it('should return melee weapon damage on the full table when level', () => {
       const result = calculatePhysicalDamage(
         makeInput({ attackerTonnage: 70, attackType: 'hatchet' }),
       );
       expect(result.targetDamage).toBe(14);
-      expect(result.hitTable).toBe('punch');
+      expect(result.hitTable).toBe('normal');
     });
 
-    it('should return retractable blade damage with punch table', () => {
+    it('should return retractable blade damage on the full table when level', () => {
       const result = calculatePhysicalDamage(
         makeInput({
           attackerTonnage: 70,
@@ -242,21 +242,21 @@ describe('physicalAttacks', () => {
         }),
       );
       expect(result.targetDamage).toBe(7);
-      expect(result.hitTable).toBe('punch');
+      expect(result.hitTable).toBe('normal');
     });
 
-    it('should return flail and wrecking ball damage with punch table', () => {
+    it('should return flail and wrecking ball damage on the full table when level', () => {
       expect(
         calculatePhysicalDamage(makeInput({ attackType: 'flail' })),
       ).toMatchObject({
         targetDamage: 9,
-        hitTable: 'punch',
+        hitTable: 'normal',
       });
       expect(
         calculatePhysicalDamage(makeInput({ attackType: 'wrecking-ball' })),
       ).toMatchObject({
         targetDamage: 8,
-        hitTable: 'punch',
+        hitTable: 'normal',
       });
     });
   });

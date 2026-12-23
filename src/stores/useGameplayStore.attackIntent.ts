@@ -11,6 +11,7 @@ import type {
   IGameplayUIState,
   IGameSession,
 } from '@/types/gameplay';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
@@ -159,6 +160,13 @@ export function commitComposedVolleyLogic(get: GetFn, set: SetFn): void {
   const before = interactiveSession.getSession();
   if (attackIntent.composedTwist !== null) {
     interactiveSession.torsoTwist(attackerId, attackIntent.composedTwist);
+  }
+  if (attackIntent.composedFrontTurret != null) {
+    interactiveSession.pivotTurret(
+      attackerId,
+      attackIntent.composedFrontTurret,
+      'front',
+    );
   }
 
   applyVolleyAndSettle(

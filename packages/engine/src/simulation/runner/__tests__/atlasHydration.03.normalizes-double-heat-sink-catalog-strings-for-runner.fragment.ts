@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -49,8 +49,7 @@ import {
 } from './atlasHydration.test-helpers';
 
 it('normalizes double heat sink catalog strings for runner state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -67,8 +66,7 @@ it('normalizes double heat sink catalog strings for runner state', async () => {
 });
 
 it('hydrates source-backed pilot abilities and generic Edge points from full unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -77,11 +75,6 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     id: 'edge-hydration-test',
     abilities: ['edge', 'edge_when_headhit'],
     edgePointsRemaining: 2,
-  };
-  const genericEdgeUnit: IFullUnit = {
-    ...fullUnit,
-    id: 'generic-edge-hydration-test',
-    abilities: ['edge'],
   };
   const triggerOnlyEdgeUnit: IFullUnit = {
     ...fullUnit,
@@ -94,25 +87,24 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     'edge_when_headhit',
   ]);
   expect(hydrateEdgePointsFromFullUnit(edgeUnit)).toBe(2);
-  expect(hydrateEdgePointsFromFullUnit(genericEdgeUnit)).toBe(1);
-  expect(hydrateEdgePointsFromFullUnit(triggerOnlyEdgeUnit)).toBeUndefined();
+  // One point for each owned trigger that works in a battle.
+  expect(hydrateEdgePointsFromFullUnit(triggerOnlyEdgeUnit)).toBe(1);
 
   const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
-    fullUnit: genericEdgeUnit,
+    fullUnit: triggerOnlyEdgeUnit,
     gunnery: 4,
     piloting: 5,
   }).state;
 
-  expect(unitState.abilities).toEqual(['edge']);
+  expect(unitState.abilities).toEqual(['edge_when_headhit']);
   expect(unitState.edgePointsRemaining).toBe(1);
 });
 
 it('hydrates TSM movement enhancements into runner physical damage state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -153,8 +145,7 @@ it('hydrates TSM movement enhancements into runner physical damage state', async
 });
 
 it('hydrates installed MASC and Supercharger without implicitly activating them', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -199,8 +190,7 @@ it('hydrates installed MASC and Supercharger without implicitly activating them'
 });
 
 it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -265,8 +255,7 @@ it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
 });
 
 it('hydrates BattleMech talons from leg critical slots into unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('caesar-ces-5d');
+  const fullUnit = catalogUnitById('caesar-ces-5d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -328,8 +317,7 @@ it('hydrates quad front-leg talons from arm critical slots into unit state', () 
 });
 
 it('hydrates BattleMech claws from arm critical slots into unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('mantis-mts-t3');
+  const fullUnit = catalogUnitById('mantis-mts-t3');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 

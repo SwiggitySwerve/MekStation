@@ -1,12 +1,12 @@
 import type { IContract } from '@/types/campaign/Mission';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import {
   getContractLifecyclePolicy,
   hasContractLifecycleRule,
 } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 
-import { stagedContract } from '../../contracts/__tests__/contractCompletion.fixtures';
 import {
   rehydrateCampaignMission,
   rehydrateContractMarket,

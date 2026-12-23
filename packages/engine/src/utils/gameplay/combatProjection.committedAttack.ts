@@ -21,12 +21,13 @@ import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import { primaryTargetThisTurn } from './attackTargets';
+import { primaryFireTargetThisTurn } from './attackTargets';
 import { deriveCombatRangeHexes } from './combatProjection';
 import {
   combatStateForProjection,
   combatStateWithRosterUnitTypes,
 } from './combatProjection.state';
+import { capacitorRow } from './gameState/switchedEquipmentState';
 import { coordToKey } from './hexMath';
 import { weaponRangeProfile } from './range';
 import { recordedFiringFacts } from './recordedFiringFacts';
@@ -97,6 +98,7 @@ export function weaponStatusForAttack(
       weapon.vehicleMountLocation ??
       'unknown',
     ammoRemaining: platoonAttackAmmoRemaining(unit, weapon),
+    ...capacitorRow(unit, weapon.weaponId),
     mountingArc: weapon.mountingArc,
     mountingArcs: weapon.mountingArcs,
     vehicleMountLocation: weapon.vehicleMountLocation,
@@ -148,7 +150,7 @@ export function projectCommittedAttack({
   return deriveCombatRangeHexes({
     attacker,
     targetUnitId: input.targetId,
-    primaryTargetId: primaryTargetThisTurn(input.session, input.attackerId),
+    primaryTargetId: primaryFireTargetThisTurn(input.session, input.attackerId),
     attackingUnitIds: attackingUnitIdsForState(
       input.session.currentState,
       input.session.events,

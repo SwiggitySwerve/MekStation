@@ -42,4 +42,6 @@ export interface IAttackIntentState {
   readonly focusedTargetId: string | null;
   readonly assignments: readonly IWeaponAssignment[];
   readonly composedTwist: Facing | null;
+  /** A dual-turret vehicle's front turret; `composedTwist` is its main one. */
+  readonly composedFrontTurret?: Facing | null;
 }

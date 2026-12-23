@@ -18,7 +18,7 @@ import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { shotOutcome, type IShotOutcome } from './shotOutcome';
 import { attackSentence, revealedWeaponNames } from './shotSummary';
-import { initiativeScores } from './turnPresentation';
+import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import styles from './VolleyEdge.module.css';
 
 type Names = Readonly<Record<string, string>>;
@@ -50,6 +50,17 @@ export function InitiativeDecision({
   const choosing = winner === viewer;
   const playerFirst = viewer !== GameSide.Opponent;
   const scores = roll && initiativeScores(roll);
+  const rerolls =
+    roll &&
+    initiativeRerolls(roll, (side) =>
+      viewer
+        ? side === viewer
+          ? 'Allied'
+          : 'Enemy'
+        : side === GameSide.Player
+          ? 'Player'
+          : 'Opponent',
+    );
   return (
     <section className={strip} aria-label="Initiative order">
       <div className="min-w-0 flex-auto" role="status">
@@ -68,6 +79,7 @@ export function InitiativeDecision({
             {playerFirst ? scores.opponent : scores.player}
           </p>
         )}
+        {rerolls && <p>{rerolls}</p>}
       </div>
       {choosing && (
         <>

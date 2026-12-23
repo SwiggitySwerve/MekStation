@@ -1,6 +1,6 @@
 export {
+  BATTLE_EDGE_TRIGGERS,
   EDGE_TRIGGERS,
-  GENERIC_EDGE_POINT_PRODUCER_IDS,
   OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
   REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
   canUseEdge,
@@ -31,7 +31,6 @@ export {
   checkGroundObjectLiftCapacity,
   getAnimalMimicryPSRModifier,
   getClusterHitterBonus,
-  getCoolUnderFireHeatReduction,
   getEffectiveWounds,
   getFrogmanWaterPSRModifier,
   getHeavyLifterGroundObjectLiftMultiplier,

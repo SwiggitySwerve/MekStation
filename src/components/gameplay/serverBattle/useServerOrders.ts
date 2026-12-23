@@ -73,6 +73,9 @@ export function useServerOrders(
           ...(intent.composedTwist !== null
             ? { secondaryFacing: intent.composedTwist }
             : {}),
+          ...(intent.composedFrontTurret != null
+            ? { frontTurretFacing: intent.composedFrontTurret }
+            : {}),
         });
       },
       holdFire: pass,

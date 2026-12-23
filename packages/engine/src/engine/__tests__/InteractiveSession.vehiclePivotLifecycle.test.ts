@@ -248,9 +248,9 @@ describe('InteractiveSession.pivotTurret (chin turret, local rule)', () => {
     (_order, weapons) => {
       const engine = live(baseSession());
       engine.pivotTurret('p1', Facing.Northeast);
-      // Turning back does not undo the pivot this turn.
+      // A turret turns once a turn (Tank.java:550-553), so it cannot turn back.
       engine.pivotTurret('p1', Facing.North);
-      expect(facingEvents(baseSession(), engine.getSession())).toHaveLength(2);
+      expect(facingEvents(baseSession(), engine.getSession())).toHaveLength(1);
 
       const recovered = live(reconstruct(engine.getSession()));
       expect(recovered.getState().turn).toBe(2);

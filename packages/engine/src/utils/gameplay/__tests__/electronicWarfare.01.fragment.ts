@@ -320,7 +320,7 @@ describe('ECCM Countering', () => {
           entityId: 'attacker_eccm',
           teamId: 'A',
           mode: 'eccm',
-          position: { q: 0, r: 0 },
+          position: { q: 6, r: 0 },
         }),
       ],
       [],

@@ -39,6 +39,8 @@ export interface INativeAttackHit {
   readonly attackerId: string;
   readonly targetId: string;
   readonly targetState: IUnitGameState;
+  /** The shooter of a weapon attack, whose abilities reach the criticals. */
+  readonly attackerState?: IUnitGameState;
   readonly roster?: readonly IGameUnit[];
   readonly weaponId: string;
   readonly weaponData: IWeaponAttackData;
@@ -137,8 +139,6 @@ export function resolveGroundedDropshipCoverHit(input: {
           arc: hit.arc,
           isTAC: hit.isTAC,
           damage,
-          groundedDropShip: true,
-          pilotSkill: ship.piloting,
           diceRoller: d6Roller,
         },
         output,

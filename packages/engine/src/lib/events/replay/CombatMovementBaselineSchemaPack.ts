@@ -23,6 +23,7 @@
 import { z } from 'zod';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
@@ -32,7 +33,7 @@ import {
   movementConversionModeSchema,
 } from './CombatLifecycleSharedSchemas';
 
-/** The seven movement discriminants this pack owns. */
+/** The eight movement discriminants this pack owns. */
 export type CombatMovementEventType =
   | GameEventType.MovementDeclared
   | GameEventType.MovementInvalid
@@ -40,7 +41,10 @@ export type CombatMovementEventType =
   | GameEventType.RuntimeMovementStateChanged
   | GameEventType.MovementEnhancementActivated
   | GameEventType.FacingChanged
-  | GameEventType.StealthArmorSwitched;
+  | GameEventType.StealthArmorSwitched
+  | GameEventType.UnitOrderGiven
+  | GameEventType.EquipmentSwitched
+  | GameEventType.BlueShieldChecked;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -301,18 +305,38 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.StealthArmorSwitched]: z
     .object({ unitId: z.string(), on: z.boolean() })
     .strict(),
+  [GameEventType.UnitOrderGiven]: z
+    .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
+    .strict(),
+  [GameEventType.EquipmentSwitched]: z
+    .object({
+      unitId: z.string(),
+      on: z.boolean(),
+      weaponId: z.string().optional(),
+    })
+    .strict(),
+  [GameEventType.BlueShieldChecked]: z
+    .object({
+      unitId: z.string(),
+      turnsUsed: finiteInt,
+      targetNumber: finiteInt.optional(),
+      roll: finiteInt.optional(),
+      burnedOut: z.boolean().optional(),
+    })
+    .strict(),
   [GameEventType.FacingChanged]: z
     .object({
       unitId: z.string(),
       facing: facingSchema.optional(),
       secondaryFacing: facingSchema.optional(),
+      frontTurretFacing: facingSchema.optional(),
       twist: z.enum(['left', 'right']).optional(),
       torsoTwist: z.enum(['left', 'right']).optional(),
     })
     .strict(),
 } satisfies Record<CombatMovementEventType, z.ZodType>;
 
-/** The seven runtime discriminant values this pack registers. */
+/** The eight runtime discriminant values this pack registers. */
 export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(
     Object.keys(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as GameEventType[],

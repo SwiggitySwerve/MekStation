@@ -5,9 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { setFactNames } from '../lib/runtime-parity/facts.mjs';
-import * as familyNames from '../lib/runtime-parity/family-names.mjs';
-import { baselinePath, baselineSetsPath } from '../lib/runtime-parity/gate.mjs';
+import { setFactNames } from '../runtime-parity/shared/facts.mjs';
+import * as familyNames from '../runtime-parity/shared/family-names.mjs';
+import {
+  baselinePath,
+  baselineSetsPath,
+} from '../runtime-parity/shared/gate.mjs';
 import {
   DEFAULT_FAMILY,
   DERIVER_FIELDS,

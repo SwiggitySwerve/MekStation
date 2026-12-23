@@ -2,12 +2,14 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
 
+import { amsAsWeaponBlockedReason } from './amsEligibility';
 import {
   evaluateAttackDeclaration,
   getLiveWeaponLegality,
   indirectTrajectoryBlockedReason,
 } from './attackLegality';
 import { sessionAttackLineOfSight } from './combatProjection.los';
+import { tagTargetBlockedReason } from './designatorMarkers';
 import {
   assertActiveUnit,
   isActivationComplete,
@@ -121,6 +123,19 @@ function getAttackParticipants(
   // The raw API receives an already selected batch. Refuse it intact if a
   // mount became unusable after selection, instead of committing part of it.
   for (const weapon of context.weapons) {
+    const amsReason = amsAsWeaponBlockedReason(
+      weapon.weaponId,
+      weapon.weaponName,
+    );
+    if (amsReason)
+      return appendAttackInvalid(
+        session,
+        attackerId,
+        targetId,
+        'InvalidTarget',
+        amsReason,
+        weapon.weaponId,
+      );
     const live = getLiveWeaponLegality(weapon, attackerUnit, {
       roster: context.attackerRoster,
     });
@@ -239,7 +254,13 @@ export const declareAttack: DeclareAttack = (...args) => {
   }
   // The low-level declaration is also a public entry point. A supplied
   // trajectory must agree with the live or recorded board before appending.
-  if (context.weapons.some((weapon) => weapon.mode === 'Indirect')) {
+  if (
+    context.weapons.some(
+      (weapon) =>
+        weapon.mode === 'Indirect' ||
+        tagTargetBlockedReason(targetUnit, weapon) !== undefined,
+    )
+  ) {
     const board = grid ?? recordedSessionGrid(session);
     const directLos =
       board &&

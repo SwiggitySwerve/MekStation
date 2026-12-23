@@ -1,15 +1,65 @@
-import type { IGameSession } from '@/types/gameplay';
+import type {
+  IGameSession,
+  IWeaponJamOrder,
+  MovementEnhancementActivationKind,
+  UnitOrder,
+} from '@/types/gameplay';
 
+import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
 } from '@/utils/gameplay/stealthArmorSwitch';
+import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
 /** What the player reads on the orders for a unit's own systems. */
 export const CLEAR_TURRET_JAM_ORDER = {
   label: 'Clear Turret Jam',
   detail: 'This unit fires no weapons this turn.',
 } as const;
+
+export const clearWeaponJamOrder = (
+  name: string,
+): { readonly label: string; readonly detail: string } => ({
+  label: `Clear ${name} Jam`,
+  detail: 'This unit fires no weapons this turn.',
+});
+
+/** The jammed guns the unit may be told to clear now. */
+export function weaponJamOrdersFor(
+  session: IGameSession | null,
+  unitId: string | null,
+): readonly IWeaponJamOrder[] {
+  if (!session || !unitId) return [];
+  const byLocation = session.units.find(({ id }) => id === unitId)?.vehicleInit
+    ?.criticalAvailability?.weaponsByLocation;
+  return Object.values(byLocation ?? {})
+    .flatMap((guns) => guns ?? [])
+    .filter(({ id }) => mayOrderWeaponJamCleared(session, unitId, id))
+    .map(({ id, name }) => ({ weaponId: id, name }));
+}
+
+export const UNIT_ORDER_TEXT: Readonly<
+  Record<UnitOrder, { readonly label: string; readonly detail: string }>
+> = {
+  ecm: { label: 'Switch to ECM', detail: 'Takes effect next turn.' },
+  eccm: { label: 'Switch to ECCM', detail: 'Takes effect next turn.' },
+  'ecm-off': { label: 'Switch ECM Off', detail: 'Takes effect next turn.' },
+  'shut-down': {
+    label: 'Shut Down',
+    detail:
+      'This is its movement. It cannot move or fire until you start it up in a later turn.',
+  },
+  'start-up': {
+    label: 'Start Up',
+    detail: 'This is its movement. It can fire again this turn.',
+  },
+  dodge: {
+    label: 'Dodge',
+    detail:
+      '+2 to physical attacks against it this turn. It makes no physical attack.',
+  },
+};
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({
   label: order === 'on' ? 'Stealth Armor On' : 'Stealth Armor Off',
@@ -26,4 +76,14 @@ export function stealthArmorOrderFor(
   return orderedStealthArmorOn(session.currentState.units[unitId])
     ? 'off'
     : 'on';
+}
+
+/** The boosters the unit may be told to arm now. */
+export function boosterOrdersFor(
+  session: IGameSession,
+  unitId: string | null,
+): readonly MovementEnhancementActivationKind[] {
+  return (['MASC', 'Supercharger'] as const).filter((enhancement) =>
+    mayOrderMovementEnhancement(session, unitId, enhancement),
+  );
 }

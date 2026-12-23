@@ -1,3 +1,5 @@
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
 import {
   GameEventType,
   GamePhase,
@@ -31,6 +33,8 @@ export interface ICreateDamageAppliedEventInput
   readonly locationDestroyed: boolean;
   readonly criticals?: readonly string[];
   readonly phase?: GamePhase;
+  /** An Edge reroll of the location this damage lands on. */
+  readonly edge?: IHitLocationEdgeSpend;
 }
 
 type DamageAppliedLegacyArgs = [
@@ -89,6 +93,7 @@ export function createDamageAppliedEvent(
     aerospaceEvents,
     criticals,
     damage,
+    edge,
     gameId,
     location,
     locationDestroyed,
@@ -111,6 +116,7 @@ export function createDamageAppliedEvent(
     structureRemaining,
     locationDestroyed,
     criticals,
+    ...edge,
   };
 
   return {

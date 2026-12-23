@@ -5,8 +5,8 @@ import {
   UnitType,
   unitState,
   getEligiblePhysicalAttacks,
-  type PhysicalAttackType,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+import { handWeapons } from './handWeapons.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('projects every runtime-supported physical action with rule modifiers', () => {
@@ -17,6 +17,15 @@ describe('BattleMech physical combat behavior validation lane', () => {
       {
         facing: Facing.Southeast,
         movementThisTurn: MovementType.Run,
+        criticalSlotManifest: handWeapons(
+          'Hatchet',
+          'Sword',
+          'Mace',
+          'IS Lance',
+          'Retractable Blade',
+          'IS Flail',
+          'IS Wrecking Ball',
+        ),
       },
     );
     const target = unitState(
@@ -25,23 +34,12 @@ describe('BattleMech physical combat behavior validation lane', () => {
       { q: 1, r: 0 },
       { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
     );
-    const meleeWeapons: readonly PhysicalAttackType[] = [
-      'hatchet',
-      'sword',
-      'mace',
-      'lance',
-      'retractable-blade',
-      'flail',
-      'wrecking-ball',
-    ];
-
     const options = getEligiblePhysicalAttacks(attacker, target, {
       attackerTonnage: 80,
       attackerPilotingSkill: 5,
       targetTonnage: 75,
       attackerRanThisTurn: true,
       attackerJumpedThisTurn: true,
-      meleeWeaponsEquipped: meleeWeapons,
       optionalRules: ['tacops_trip_attack', 'tacops_grappling'],
       pushDestinationValid: true,
     });
@@ -58,19 +56,20 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'push:-',
       'grapple:-',
       'trip:-',
-      'hatchet:leftArm',
       'hatchet:rightArm',
-      'sword:leftArm',
       'sword:rightArm',
-      'mace:leftArm',
       'mace:rightArm',
-      'lance:leftArm',
       'lance:rightArm',
-      'retractable-blade:leftArm',
       'retractable-blade:rightArm',
-      'flail:leftArm',
       'flail:rightArm',
-      'wrecking-ball:-',
+      'wrecking-ball:rightArm',
+      'hatchet:leftArm',
+      'sword:leftArm',
+      'mace:leftArm',
+      'lance:leftArm',
+      'retractable-blade:leftArm',
+      'flail:leftArm',
+      'wrecking-ball:leftArm',
     ]);
     expect(
       options.every((option) => option.restrictionsFailed.length === 0),
@@ -105,6 +104,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       {
         facing: Facing.Southeast,
         isSpotting: true,
+        criticalSlotManifest: handWeapons('Sword'),
         movementThisTurn: MovementType.Run,
         hexesMovedThisTurn: 5,
       },
@@ -117,7 +117,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       targetTonnage: 75,
       attackerRanThisTurn: true,
       attackerJumpedThisTurn: true,
-      meleeWeaponsEquipped: ['sword'],
       pushDestinationValid: true,
     });
     const byType = new Map(

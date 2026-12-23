@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { calculateAmmoBVWithExcessiveCap } from '@/utils/construction/battleValueAmmo';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
@@ -20,7 +20,7 @@ describe('Mek native ammo cap groups and vehicle flamers', () => {
     ['vehicles:asher-hover-scout', 386],
     ['vehicles:coolant-truck-hover', 347],
   ] as const)('%s matches pinned Java', (id, expected) => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(id);
+    const unit = catalogUnitById(id);
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(expected);
   });

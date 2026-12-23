@@ -199,19 +199,27 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
       ),
     ).toBe(false);
 
+    // A vehicle's secondary facing is its turret's.
+    expect(
+      resolveAttackerTorsoFacing(
+        mechContext({
+          facing: Facing.North,
+          secondaryFacing: Facing.Northeast,
+          combatStateKind: 'vehicle',
+        }),
+      ),
+    ).toBe(Facing.Northeast);
+
     // Unrelated represented types stay on primary facing regardless of secondaryFacing/composedTwist.
     for (const nonMech of [
-      { tokenUnitType: TokenUnitType.Vehicle },
       { tokenUnitType: TokenUnitType.Aerospace },
       { tokenUnitType: TokenUnitType.Infantry },
       { tokenUnitType: TokenUnitType.BattleArmor },
       { tokenUnitType: TokenUnitType.ProtoMech },
-      { combatStateKind: 'vehicle' },
       { combatStateKind: 'aero' },
       { combatStateKind: 'platoon' },
       { combatStateKind: 'squad' },
       { combatStateKind: 'proto' },
-      { unitType: UnitType.VEHICLE },
       { unitType: UnitType.AEROSPACE },
       { unitType: UnitType.INFANTRY },
       { unitType: UnitType.BATTLE_ARMOR },

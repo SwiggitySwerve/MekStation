@@ -9,6 +9,7 @@ import {
   IHexGrid,
 } from '@/types/gameplay';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
 import {
@@ -16,6 +17,12 @@ import {
   turretJamClearedEvent,
   withTurretJamCleared,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
+import {
+  canClearWeaponJam,
+  clearableWeaponJams,
+  weaponJamClearedEvent,
+  withWeaponJamCleared,
+} from '@/utils/gameplay/vehicleWeaponJam';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -36,7 +43,7 @@ import {
 import { declareWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
 
-/** Turn the torso as the attack asks and record it, as a session does. */
+/** Turn the torso or turrets as the attack asks and record it, as a session does. */
 function applyPlannedTorsoTwist(
   options: {
     readonly currentState: IGameState;
@@ -44,30 +51,41 @@ function applyPlannedTorsoTwist(
     readonly events: IGameEvent[];
     readonly gameId: string;
   },
-  { payload: { secondaryFacing } }: IAttackEvent,
+  { payload: { secondaryFacing, frontTurretFacing } }: IAttackEvent,
 ): IGameState {
   const { currentState, events, gameId, unitId } = options;
-  if (secondaryFacing === undefined) return currentState;
-  const payload = {
-    unitId,
-    ...torsoTwistPayload(currentState.units[unitId].facing, secondaryFacing),
-  };
-  events.push(
-    createGameEvent(
-      gameId,
-      events.length,
-      GameEventType.FacingChanged,
-      currentState.turn,
-      GamePhase.WeaponAttack,
-      payload,
-      unitId,
-    ),
-  );
-  return applyFacingChanged(currentState, payload);
+  const unit = currentState.units[unitId];
+  const turns = [
+    ...(secondaryFacing === undefined
+      ? []
+      : [
+          unit.combatState?.kind === 'vehicle'
+            ? turretTurnPayload('main', secondaryFacing)
+            : torsoTwistPayload(unit.facing, secondaryFacing),
+        ]),
+    ...(frontTurretFacing === undefined
+      ? []
+      : [turretTurnPayload('front', frontTurretFacing)]),
+  ];
+  return turns.reduce((state, turn) => {
+    const payload = { unitId, ...turn };
+    events.push(
+      createGameEvent(
+        gameId,
+        events.length,
+        GameEventType.FacingChanged,
+        state.turn,
+        GamePhase.WeaponAttack,
+        payload,
+        unitId,
+      ),
+    );
+    return applyFacingChanged(state, payload);
+  }, currentState);
 }
 
-/** A unit with nothing to fire clears its jammed turrets instead. */
-function clearTurretJamInstead(
+/** A unit with nothing to fire clears a jam instead, turret first. */
+function clearJamInstead(
   {
     currentState,
     events,
@@ -78,13 +96,23 @@ function clearTurretJamInstead(
   >,
   unit: IGameState['units'][string],
 ): IGameState {
-  if (!canClearTurretJam(unit)) return currentState;
-  events.push(
-    turretJamClearedEvent(gameId, events.length, currentState.turn, unit.id),
+  const at = [gameId, events.length, currentState.turn, unit.id] as const;
+  const gun = clearableWeaponJams(unit).find((id) =>
+    canClearWeaponJam(unit, id),
   );
+  let cleared = unit;
+  if (canClearTurretJam(unit)) {
+    events.push(turretJamClearedEvent(...at));
+    cleared = withTurretJamCleared(unit);
+  } else if (gun !== undefined) {
+    events.push(weaponJamClearedEvent(...at, gun));
+    cleared = withWeaponJamCleared(unit, gun);
+  } else {
+    return currentState;
+  }
   return {
     ...currentState,
-    units: { ...currentState.units, [unit.id]: withTurretJamCleared(unit) },
+    units: { ...currentState.units, [unit.id]: cleared },
   };
 }
 
@@ -135,7 +163,7 @@ export function declareWeaponAttacksForUnit(options: {
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
   if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
-    return { state: clearTurretJamInstead(options, unit), shots: [] };
+    return { state: clearJamInstead(options, unit), shots: [] };
   }
 
   const plannedState = applyPlannedTorsoTwist(options, attackEvent);

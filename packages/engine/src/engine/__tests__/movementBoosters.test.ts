@@ -6,6 +6,7 @@
 import type {
   Facing,
   ICriticalHitResolvedPayload,
+  IGameUnit,
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
@@ -21,6 +22,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 import { catalogTurnUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -45,7 +47,7 @@ const SUPERCHARGER = PSRTrigger.SuperchargerFailure;
 function battle(
   rel: string,
   dice: number[],
-  pilot: { abilities?: string[]; edgePointsRemaining?: number } = {},
+  pilot: Partial<Pick<IGameUnit, 'abilities' | 'edgePointsRemaining'>> = {},
 ) {
   const player = { ...catalogTurnUnit(rel), id: 'p' };
   const opponent = {
@@ -328,10 +330,15 @@ it('uses one booster for a single-boost move and both beyond it', () => {
 });
 
 it('spends Edge once to roll a failed check again', () => {
-  const session = battle(MERCURY, [1, 1, 5, 5], {
-    abilities: ['edge_when_masc_fails'],
-    edgePointsRemaining: 1,
-  });
+  const session = battle(
+    MERCURY,
+    [1, 1, 5, 5],
+    projectAssignedPilotAbilities({
+      abilities: [
+        { abilityId: 'edge_when_masc_fails', acquiredDate: '3050-01-01' },
+      ],
+    }),
+  );
   session.activateMovementEnhancement('p', 'MASC');
   const events = move(session, 16);
   expect(checks(events)).toEqual([
@@ -341,6 +348,7 @@ it('spends Edge once to roll a failed check again', () => {
   expect(criticals(events)).toEqual([]);
   expect(moved(events)).toBe(true);
   expect(session.getState().units.p.edgePointsRemaining).toBe(0);
+  expectReplaysTheSame(session);
 });
 
 it('warns of the check before the move is locked', () => {
@@ -350,11 +358,6 @@ it('warns of the check before the move is locked', () => {
   expect(boosterForecast(session, 13)).toMatchObject([
     { reasonCode: MASC, targetNumber: 3, step: 0 },
   ]);
-});
-
-it('leaves the boosters of a vehicle alone', () => {
-  const unit = catalogTurnUnit('vehicles/Buffalo BFFL Drone Bomb.json');
-  expect(unit.hasSupercharger).toBeUndefined();
 });
 
 it('ends a bot turn even when every booster check fails', () => {

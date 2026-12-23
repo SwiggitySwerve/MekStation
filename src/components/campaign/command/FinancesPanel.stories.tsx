@@ -7,14 +7,14 @@
 
 import type { Meta, StoryObj } from '@storybook/react';
 
-import { Money } from '@/types/campaign/Money';
-
-import { paddedDarkCampaignStoryParameters } from '../campaignStoryParameters';
 import {
   SAMPLE_DAILY_COST,
   SAMPLE_LOANS,
   SAMPLE_TRANSACTIONS,
-} from './__fixtures__/commandFixtures';
+} from '@/stores/campaign/__fixtures__/commandFixtures';
+import { Money } from '@/types/campaign/Money';
+
+import { paddedDarkCampaignStoryParameters } from '../campaignStoryParameters';
 import { CommandError } from './CommandStates';
 import { FinancesPanel } from './FinancesPanel';
 

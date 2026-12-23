@@ -2,6 +2,7 @@ import {
   GamePhase,
   GameStatus,
   type Facing,
+  type IFacingChangedPayload,
   type IGameSession,
 } from '@/types/gameplay';
 
@@ -13,31 +14,43 @@ import {
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
 import { isFacing } from './hexMath';
-import { getUnitOperability } from './unitOperability';
-import { hasAvailableTurret, isPrimaryTurretLocked } from './vehicleFiringArc';
+import {
+  turretFacingOf,
+  turretMayTurn,
+  type VehicleTurret,
+} from './vehicleTurretLifecycle';
+
+/** The recorded facts of one turret turn. */
+export function turretTurnPayload(
+  turret: VehicleTurret,
+  facing: Facing,
+): Omit<IFacingChangedPayload, 'unitId'> {
+  return turret === 'front'
+    ? { frontTurretFacing: facing }
+    : { secondaryFacing: facing };
+}
 
 /**
- * Record a primary turret pivot before firing. Only the secondary facing
- * changes. The current turn's log owns the pivot, even after turning back.
+ * Turn a turret to any of the six facings before firing. The hull does not
+ * move. The current turn's log owns a main turret's pivot.
  */
 export function pivotVehicleTurret(
   session: IGameSession,
   unitId: string,
-  secondaryFacing: Facing,
+  facing: Facing,
+  turret: VehicleTurret = 'main',
 ): IGameSession {
   const { phase, status, turn, units } = session.currentState;
   const unit = units[unitId];
   if (
     phase !== GamePhase.WeaponAttack ||
     status !== GameStatus.Active ||
-    !isFacing(secondaryFacing) ||
-    unit?.combatState?.kind !== 'vehicle' ||
-    !hasAvailableTurret(unit) ||
-    isPrimaryTurretLocked(unit.combatState.state) ||
-    !getUnitOperability(unit).canAct ||
+    !isFacing(facing) ||
+    !unit ||
+    !turretMayTurn(unit, turret, session.events, turn) ||
+    turretFacingOf(unit, turret) === facing ||
     isActivationComplete(unit) ||
     getActivePhaseUnitId(session) !== unitId ||
-    (unit.secondaryFacing ?? unit.facing) === secondaryFacing ||
     primaryTargetThisTurn(session, unitId) !== undefined
   )
     return session;
@@ -49,7 +62,7 @@ export function pivotVehicleTurret(
       turn,
       phase,
       unitId,
-      payload: { secondaryFacing },
+      payload: turretTurnPayload(turret, facing),
     }),
   );
 }

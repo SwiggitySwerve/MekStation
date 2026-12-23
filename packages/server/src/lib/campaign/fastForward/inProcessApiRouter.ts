@@ -10,7 +10,7 @@
  * exists to deliver. This module invokes the *exact* production handler
  * modules in-process via `node-mocks-http`, against the real SQLite
  * service (`:memory:` in jest) — the pattern proven working by
- * `src/__tests__/api/forces/forceMultiAssignment.real.test.ts`.
+ * `packages/server/src/__tests__/api/forces/forceMultiAssignment.real.test.ts`.
  *
  * Never mocked, never a parallel re-implementation of handler logic. A
  * route this router does not recognize throws naming the method and

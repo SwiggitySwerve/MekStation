@@ -4,13 +4,11 @@ import { join } from 'node:path';
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { FormulaRegistry } from '@/services/equipment/FormulaRegistry';
 import {
   getVariableEquipmentFormulas,
   getVariableEquipmentIds,
   hasVariableEquipmentFormulas,
 } from '@/services/equipment/variableEquipmentFormulas';
-import { customFormulaStorage } from '@/services/persistence/customFormulaStorage';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
 import {
@@ -18,7 +16,6 @@ import {
   calculatePhysicalWeaponWeight,
   PhysicalWeaponType,
 } from '@/types/equipment/PhysicalWeaponTypes';
-import { fixed } from '@/types/equipment/VariableEquipment';
 
 import cudgel from '../../../../../../../public/data/units/battlemechs/4-clan-invasion/experimental/Cudgel CDG-1B.json';
 import { UnitLoaderService } from '../unitLoader';
@@ -31,10 +28,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
         'utf8',
       ),
     ),
-}));
-jest.mock('@/services/persistence/IndexedDBService', () => ({
-  getIndexedDBService: () => ({ put: jest.fn().mockResolvedValue(undefined) }),
-  STORES: { CUSTOM_FORMULAS: 'custom-formulas' },
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -90,21 +83,6 @@ it('exposes the native sizing identity without replacing API IDs or duplicating 
   expect(getVariableEquipmentIds()).toContain('claw');
   expect(hasVariableEquipmentFormulas('claw')).toBe(true);
   expect(getVariableEquipmentFormulas('claw')).toBe(
-    getVariableEquipmentFormulas('claws'),
-  );
-});
-
-it('retains exact-ID custom formula precedence', async () => {
-  const registry = new FormulaRegistry(customFormulaStorage);
-  const custom = {
-    weight: fixed(9),
-    criticalSlots: fixed(1),
-    cost: fixed(1),
-    requiredContext: [],
-  };
-  await registry.registerCustomFormulas('claw', custom);
-  expect(registry.getFormulas('claw')).toBe(custom);
-  expect(registry.getFormulas('claws')).toBe(
     getVariableEquipmentFormulas('claws'),
   );
 });

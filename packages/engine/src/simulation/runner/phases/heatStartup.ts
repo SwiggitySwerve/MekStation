@@ -8,6 +8,10 @@ import {
   IUnitGameState,
 } from '@/types/gameplay';
 import {
+  hasPilotingAptitude,
+  rollSkillDice,
+} from '@/utils/gameplay/naturalAptitude';
+import {
   canAttemptHeatStartup,
   canRollHeatStartup,
 } from '@/utils/gameplay/shutdownStartup';
@@ -49,7 +53,10 @@ export function applyRunnerStartupAttempt(
   }
 
   const autoRestart = targetNumber === 0;
-  const rolls = requiresRoll && d6Roller ? [d6Roller(), d6Roller()] : [];
+  const rolls =
+    requiresRoll && d6Roller
+      ? rollSkillDice(d6Roller, hasPilotingAptitude(unit.abilities)).dice
+      : [];
   const roll = rolls.reduce((total, die) => total + die, 0);
   const success = autoRestart || roll >= targetNumber;
 

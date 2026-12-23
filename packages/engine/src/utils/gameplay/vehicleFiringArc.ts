@@ -3,9 +3,9 @@
  *
  * Ground vehicles use MegaMek's default chassis arc constants: Front/Rear are
  * the 120-degree forward/rear intervals and Left/Right are the 60-degree side
- * intervals. Turret weapons are currently represented as 360-degree coverage
- * unless locked. Sponson turrets are represented as a 180-degree front-side
- * hemisphere.
+ * intervals. A turret weapon covers the forward arc of the turret's own facing
+ * (Tank.java:1259,1266). Sponson turrets are represented as a 180-degree
+ * front-side hemisphere.
  */
 
 import {
@@ -44,16 +44,12 @@ export const VEHICLE_ARC_DEGREES: Readonly<Record<FiringArc, number>> = {
 // =============================================================================
 
 /**
- * Arc span for a turret given its type and lock state.
- *  - Single / Dual: 360° (or Front if locked).
- *  - Chin: 360° (a +1 pivot penalty fires when the turret rotated this
- *    turn — see `calculateChinTurretPivotModifier` in `toHit/vehicleModifiers.ts`).
- *  - Sponson (left/right): 180° forward-side hemisphere — modeled as two
- *    arcs (Front + same-side Side).
+ * The arcs a turret weapon reaches.
+ *  - Single / Dual / Chin: Front, measured against the turret's facing
+ *    (`resolveWeaponMountFacing`), whether or not it can still turn.
+ *  - Sponson (left/right): Front + same-side Side against the chassis, or
+ *    Front alone when locked.
  *  - None: no turret arc.
- *
- * Returns `null` for NONE; returns the set of arcs the turret weapon can
- * reach (relative to chassis facing).
  */
 export function getTurretArcs(
   turretType: TurretType | undefined,
@@ -69,7 +65,7 @@ export function getTurretArcs(
     case TurretType.SINGLE:
     case TurretType.DUAL:
     case TurretType.CHIN:
-      return [FiringArc.Front, FiringArc.Left, FiringArc.Right, FiringArc.Rear];
+      return [FiringArc.Front];
     case TurretType.SPONSON_LEFT:
       return [FiringArc.Front, FiringArc.Left];
     case TurretType.SPONSON_RIGHT:
@@ -218,6 +214,31 @@ export function hasAvailableTurret(targetState: IUnitGameState): boolean {
     !vehicleState.destroyedLocations.includes(turretKey) &&
     (armor[turretKey] !== undefined || structure[turretKey] !== undefined)
   );
+}
+
+/**
+ * The main turret's facing after the chassis turns to `facing`. It comes with
+ * the chassis; a locked or jammed one keeps its bearing on the hull
+ * (Tank.java:573-580,1124-1127).
+ */
+export function turretFacingAfterChassisTurn(
+  unit: IUnitGameState,
+  facing: Facing,
+): Facing {
+  if (
+    unit.combatState?.kind !== 'vehicle' ||
+    !isPrimaryTurretLocked(unit.combatState.state)
+  )
+    return facing;
+  const offset = (unit.secondaryFacing ?? unit.facing) - unit.facing;
+  return ((facing + offset + 6) % 6) as Facing;
+}
+
+/** The front turret's facing, for a vehicle that has one. It keeps its bearing
+ * on the hull until it is turned again (Tank.java:583-585). */
+export function frontTurretFacingOf(unit: IUnitGameState): Facing | undefined {
+  if (!hasTwoTurrets(unit)) return undefined;
+  return ((unit.facing + (unit.frontTurretOffset ?? 0)) % 6) as Facing;
 }
 
 /** True when a second turret stands beside the first (`Tank.hasNoDualTurret`). */

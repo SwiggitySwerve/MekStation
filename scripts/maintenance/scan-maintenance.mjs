@@ -130,12 +130,7 @@ function isEphemeralScriptTooling(file) {
   if (r.startsWith('scripts/qc/') || r.startsWith('scripts/maintenance/')) {
     return false;
   }
-  if (
-    r.startsWith('scripts/analysis/') ||
-    r.startsWith('scripts/data-migration/')
-  ) {
-    return true;
-  }
+  if (r.startsWith('scripts/data-migration/')) return true;
   const base = path.basename(r);
   return /^(temp-|diagnose-|correlate-|check-|debug-|trace-|analyze-|find-|deep-|catalog-|audit-|compare-|extract-|print-|accurate-|classify-|granular-|gap-|exact-|sample-|full-|reverse-|verify-ammo|verify-known|verify-pos|count-|get-result|show-|test-clan|test-small|test-ammo|test-mixed|quick-stats|cleanup-|run-simulation)/.test(
     base,

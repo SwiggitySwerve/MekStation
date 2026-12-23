@@ -30,7 +30,6 @@ import {
   getEffectiveWounds,
   getIronManModifier,
   getHotDogHeatTargetNumberModifier,
-  getCoolUnderFireHeatReduction,
   getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,
@@ -169,10 +168,6 @@ describe('spaModifiers', () => {
   });
 
   describe('Sharpshooter', () => {
-    it('returns -1 bonus for canonical Marksman', () => {
-      expect(getSharpshooterBonus(['marksman'])).toBe(-1);
-    });
-
     it('returns -1 bonus', () => {
       expect(getSharpshooterBonus(['sharpshooter'])).toBe(-1);
     });
@@ -259,7 +254,7 @@ describe('spaModifiers', () => {
       expect(result.find((m) => m.name === 'Hopping Jack')!.value).toBe(-1);
     });
 
-    it('includes dodge maneuver from target abilities', () => {
+    it('adds nothing to weapon fire for a dodging target', () => {
       const target: ITargetState = {
         ...baseTarget,
         abilities: ['dodge-maneuver'],
@@ -271,7 +266,7 @@ describe('spaModifiers', () => {
         RangeBracket.Short,
         0,
       );
-      expect(result.some((m) => m.name === 'Dodge Maneuver')).toBe(true);
+      expect(result.some((m) => m.name === 'Dodge Maneuver')).toBe(false);
     });
 
     it('includes source-backed Terrain Master defender to-hit variants from target abilities and terrain', () => {

@@ -7,7 +7,7 @@ import {
   collectBoardFiles,
   parseArgs,
   summarize,
-} from '../audit-megamek-board-import';
+} from '../mm-data/audit-megamek-board-import';
 
 function makeTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'mekstation-board-audit-'));

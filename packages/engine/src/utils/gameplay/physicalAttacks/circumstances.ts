@@ -2,13 +2,18 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import type { IPhysicalAttackInput } from './types';
 
-import { calculateJumpingJackModifier } from '../spaModifiers/abilityModifiers';
+import {
+  calculateDodgeManeuverModifier,
+  calculateJumpingJackModifier,
+} from '../spaModifiers/abilityModifiers';
+import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   calculateAttackerMovementModifier,
   calculateTargetSprintedModifier,
   calculateTMM,
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { attackerTorsoArcTo } from '../weaponMountFiringArc';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -24,8 +29,11 @@ export function physicalAttackCircumstances(
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
+  | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'attackerCriticalSlots'
+  | 'targetArcFromTorso'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -37,22 +45,32 @@ export function physicalAttackCircumstances(
       attacker.movementThisTurn,
     )?.value ?? 0);
   const attackerHasModularArmor = hasWorkingModularArmor(attacker);
-  if (!target) return { attackerMovementModifier, attackerHasModularArmor };
+  const own = {
+    attackerMovementModifier,
+    attackerHasModularArmor,
+    attackerCriticalSlots: attacker.criticalSlotManifest,
+  };
+  if (!target) return own;
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   return {
-    attackerMovementModifier,
+    ...own,
+    targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
+    targetDodgeModifier: calculateDodgeManeuverModifier(
+      unitAbilityIds(target),
+      target.isDodging,
+      target.unitType,
+    )?.value,
     // A fighter's flight is recorded in its aerospace state.
     targetIsAirborne:
       target.isAirborne === true ||
       (target.combatState?.kind === 'aero' &&
         target.combatState.state.airborneState === 'airborne'),
-    attackerHasModularArmor,
   };
 }
 

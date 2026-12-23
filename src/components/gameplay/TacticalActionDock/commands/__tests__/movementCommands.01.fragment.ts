@@ -19,7 +19,7 @@ describe('movementCommands', () => {
   // longer exposes Walk / Run / Sprint / Jump movement-verb commands — the
   // Movement Intent Composer owns movement composition + mode selection. Evade
   // REMAINS as a Posture Action (no destination) with its `E` hotkey.
-  it('exposes evade / stand / posture / MASC / supercharger / stabilize / cancel (no walk/run/sprint/jump verbs)', () => {
+  it('exposes evade / stand / posture / MASC / supercharger / cancel (no walk/run/sprint/jump verbs)', () => {
     const ids = commands.map((c) => c.id);
     expect(ids).toEqual([
       'movement.evade',
@@ -29,7 +29,6 @@ describe('movementCommands', () => {
       'movement.goProne',
       'movement.activate-masc',
       'movement.activate-supercharger',
-      'movement.stabilize',
       'movement.cancel',
     ]);
   });
@@ -47,7 +46,6 @@ describe('movementCommands', () => {
     expect(gated.map((c) => c.id)).toEqual([
       'movement.activate-masc',
       'movement.activate-supercharger',
-      'movement.stabilize',
       'movement.cancel',
     ]);
   });

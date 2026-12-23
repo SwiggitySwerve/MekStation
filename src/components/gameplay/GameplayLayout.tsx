@@ -29,9 +29,9 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
-import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -66,7 +66,10 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
-import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
+import {
+  liveFiringWeapons,
+  recordSheetHeatDissipation,
+} from './recordSheetLiveFacts';
 import {
   advanceLabel,
   attackPassReason,
@@ -253,15 +256,8 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
-  // What each unit can fire now: a machine gun array stands for its guns.
   const firingWeapons = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(unitWeapons).map(([unitId, weapons]) => [
-          unitId,
-          weaponsWithArrays(weapons, currentState.units[unitId]),
-        ]),
-      ),
+    () => liveFiringWeapons(unitWeapons, currentState.units),
     [unitWeapons, currentState.units],
   );
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
@@ -295,6 +291,7 @@ export function GameplayLayout({
             grid: combatGrid,
             playerSide,
             composedTwist: attackIntent.composedTwist,
+            composedFrontTurret: attackIntent.composedFrontTurret,
             isVisibleToViewer: (unitId) => !isHiddenFromViewer(unitId),
           })
         : {},
@@ -307,6 +304,7 @@ export function GameplayLayout({
       firingWeapons,
       playerSide,
       attackIntent.composedTwist,
+      attackIntent.composedFrontTurret,
       isHiddenFromViewer,
     ],
   );
@@ -682,7 +680,10 @@ export function GameplayLayout({
   const projectedToHit = commandPreviewInputs.combatInfo?.toHitNumber;
   const legacyHitChance =
     !attackComposerActive && activeTargetId && projectedToHit !== undefined
-      ? getTwoD6HitProbability(projectedToHit)
+      ? getTwoD6HitProbability(
+          projectedToHit,
+          hasGunneryAptitude(selectedUnitModel.selectedUnit?.abilities),
+        )
       : null;
 
   return (

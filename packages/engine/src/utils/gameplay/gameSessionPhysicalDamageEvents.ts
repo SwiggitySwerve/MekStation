@@ -2,6 +2,7 @@ import type {
   IHexGrid,
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import {
   CombatLocation,
@@ -10,7 +11,10 @@ import {
   IGameSession,
 } from '@/types/gameplay';
 
-import { resolveDamage as resolveDamagePipeline } from './damage';
+import {
+  resolveDamage as resolveDamagePipeline,
+  resolveInternalDamage,
+} from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
@@ -27,10 +31,15 @@ import {
 import {
   chargeAttackerHitArc,
   determineDfaAttackerLegLocation,
-  determinePhysicalHitLocation,
+  rollMeleeHitLocation,
   type IPhysicalAttackResult,
   splitPhysicalDamageIntoClusters,
 } from './physicalAttacks';
+import {
+  LANCE_PIERCE_CRITICAL_MODIFIER,
+  LANCE_PIERCE_DAMAGE,
+  rollLancePierce,
+} from './physicalAttacks/lancePenetration';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
@@ -46,6 +55,9 @@ interface IAppendDamageAppliedEventsOptions {
   readonly sourceUnitId: string;
   /** Version 4 only: injected roller for the critical determinations. */
   readonly d6Roller: D6Roller;
+  readonly criticalHitModifier?: number;
+  /** An Edge reroll that moved the damage here. */
+  readonly edge?: IHitLocationEdgeSpend;
 }
 
 interface IAppendPhysicalAttackDamageEventsOptions {
@@ -98,7 +110,10 @@ export function appendPhysicalLocationDamage(
   let currentSession = options.session;
   const sequenced = currentSession.currentState.sequencedTurns === true;
 
-  for (const locationDamage of options.damageResult.result.locationDamages) {
+  for (const [
+    index,
+    locationDamage,
+  ] of options.damageResult.result.locationDamages.entries()) {
     currentSession = appendEvent(
       currentSession,
       createDamageAppliedEvent({
@@ -113,6 +128,7 @@ export function appendPhysicalLocationDamage(
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
+        ...(index === 0 ? { edge: options.edge } : {}),
       }),
     );
   }
@@ -141,14 +157,24 @@ export function appendPhysicalLocationDamage(
     targetId: options.unitId,
     phase: GamePhase.PhysicalAttack,
     damageResult: options.damageResult,
-    includeNeuralFeedback: true,
   });
   return appendPhysicalCriticalChecks(currentSession, {
     unitId: options.unitId,
     sourceUnitId: options.sourceUnitId,
     d6Roller: options.d6Roller,
     locations: criticalCheckLocations(options.damageResult),
+    criticalHitModifier: options.criticalHitModifier,
   });
+}
+
+/** The unit as its damage rolls see it, after a location's Edge reroll. */
+function withEdgeSpent(
+  unit: SessionUnitState,
+  edge: IHitLocationEdgeSpend | undefined,
+): SessionUnitState {
+  return edge
+    ? { ...unit, edgePointsRemaining: edge.edgePointsRemaining }
+    : unit;
 }
 
 /**
@@ -188,7 +214,7 @@ function appendNativeMeleeDamage(
 function appendTargetPhysicalDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
-  const { payload, result, targetState } = options;
+  const { payload, result } = options;
   if (!result.hit || result.targetDamage <= 0) return options.session;
 
   const usesClusters =
@@ -207,16 +233,16 @@ function appendTargetPhysicalDamageEvents(
 
   let currentSession = options.session;
   for (const [clusterIndex, clusterDamage] of clusters.entries()) {
-    const clusterHitLocation =
+    const { location, edge } =
       clusterIndex === 0
-        ? result.hitLocation
-        : determinePhysicalHitLocation(
+        ? { location: result.hitLocation, edge: result.hitLocationEdge }
+        : rollMeleeHitLocation(
             result.hitTable ??
               (payload.attackType === 'kick' ? 'kick' : 'punch'),
-            options.d6Roller,
             {
-              isTripod: targetState.isTripod,
-              isQuad: targetState.isQuad,
+              defender: currentSession.currentState.units[payload.targetId],
+              turn: options.turn,
+              d6Roller: options.d6Roller,
               arc: result.hitArc,
             },
           );
@@ -227,29 +253,58 @@ function appendTargetPhysicalDamageEvents(
       unitId: payload.targetId,
       sourceUnitId: payload.attackerId,
       d6Roller: options.d6Roller,
+      edge,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        currentSession.currentState.units[payload.targetId],
-        clusterHitLocation as CombatLocation,
+        withEdgeSpent(
+          currentSession.currentState.units[payload.targetId],
+          edge,
+        ),
+        location,
         clusterDamage,
         options.d6Roller,
       ),
     });
   }
 
-  return currentSession;
+  return appendLancePierceEvents(
+    { ...options, session: currentSession },
+    result.hitLocation,
+  );
 }
 
-function appendBrushOffAttackerDamageEvents(
+function appendLancePierceEvents(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+  location: CombatLocation,
+): IGameSession {
+  const { d6Roller, payload, session } = options;
+  const target = session.currentState.units[payload.targetId];
+  if (!rollLancePierce(payload.attackType, target, location, d6Roller)) {
+    return session;
+  }
+  return appendPhysicalLocationDamage({
+    session,
+    turn: options.turn,
+    unitId: payload.targetId,
+    sourceUnitId: payload.attackerId,
+    d6Roller,
+    criticalHitModifier: LANCE_PIERCE_CRITICAL_MODIFIER,
+    damageResult: resolveInternalDamage(
+      { ...buildDamageStateFromUnit(target), turn: session.currentState.turn },
+      location,
+      LANCE_PIERCE_DAMAGE,
+      d6Roller,
+      { rollCriticalHits: false },
+    ),
+  });
+}
+
+/** A missed brush-off or own flail or wrecking ball hits the attacker. */
+function appendMissSelfDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   const { payload, result } = options;
-  if (
-    result.hit ||
-    payload.attackType !== 'brush-off' ||
-    result.attackerDamage <= 0 ||
-    !result.hitLocation
-  ) {
+  if (result.hit || result.attackerDamage <= 0 || !result.hitLocation) {
     return options.session;
   }
 
@@ -259,9 +314,10 @@ function appendBrushOffAttackerDamageEvents(
     unitId: payload.attackerId,
     sourceUnitId: payload.attackerId,
     d6Roller: options.d6Roller,
+    edge: result.hitLocationEdge,
     damageResult: resolvePhysicalLocationDamage(
       options.session,
-      options.attackerState,
+      withEdgeSpent(options.attackerState, result.hitLocationEdge),
       result.hitLocation,
       result.attackerDamage,
       options.d6Roller,
@@ -334,24 +390,27 @@ function appendChargeAttackerDamageEvents(
   );
   if (native) return native;
   for (const clusterDamage of attackerClusters) {
+    const attacker = currentSession.currentState.units[payload.attackerId];
+    const { location, edge } = rollMeleeHitLocation(
+      result.hitTable ?? 'punch',
+      {
+        defender: attacker,
+        turn: options.turn,
+        d6Roller: options.d6Roller,
+        arc,
+      },
+    );
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
       unitId: payload.attackerId,
       sourceUnitId: payload.attackerId,
       d6Roller: options.d6Roller,
+      edge,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        currentSession.currentState.units[payload.attackerId],
-        determinePhysicalHitLocation(
-          result.hitTable ?? 'punch',
-          options.d6Roller,
-          {
-            arc,
-            isTripod: options.attackerState.isTripod,
-            isQuad: options.attackerState.isQuad,
-          },
-        ) as CombatLocation,
+        withEdgeSpent(attacker, edge),
+        location,
         clusterDamage,
         options.d6Roller,
       ),
@@ -369,7 +428,7 @@ export function appendPhysicalAttackDamageEvents(
     { ...options, session: currentSession },
     'target',
   );
-  currentSession = appendBrushOffAttackerDamageEvents({
+  currentSession = appendMissSelfDamageEvents({
     ...options,
     session: currentSession,
   });

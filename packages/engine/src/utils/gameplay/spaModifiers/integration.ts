@@ -38,21 +38,24 @@ import {
   isRangeBracketDesignation,
   isTargetDesignation,
   isTerrainDesignation,
+  isUnitTypeDesignation,
   isWeaponCategoryDesignation,
   isWeaponTypeDesignation,
+  type SPAUnitType,
 } from '@/types/pilot/SPADesignation';
 
 import { infantryKind } from '../infantry/identity';
 import { calculateBloodStalkerModifier } from './abilityModifiers';
 import { calculateMultiTaskerModifier } from './abilityModifiers';
 import { calculateJumpingJackModifier } from './abilityModifiers';
-import { calculateDodgeManeuverModifier } from './abilityModifiers';
 import { calculateShakyStickModifier } from './abilityModifiers';
 import { calculateTerrainMasterDefensiveToHitModifier } from './abilityModifiers';
 import { calculateVdniRangedToHitModifier } from './abilityModifiers';
+import { calculateSensoryImplantModifier } from './abilityModifiers';
 import { hasSPA } from './canonicalize';
 import { calculateWeaponSpecialistModifier } from './weaponSpecialists';
 import { calculateGunnerySpecialistModifier } from './weaponSpecialists';
+import { calculateGunneryClassModifier } from './weaponSpecialists';
 import { calculateRangeMasterModifier } from './weaponSpecialists';
 import { calculateSniperModifier } from './weaponSpecialists';
 
@@ -62,6 +65,8 @@ interface IAttackerDesignationFields {
   designatedTargetId?: string;
   designatedRangeBracket?: RangeBracket;
   designatedEnvironment?: string;
+  designatedClusterWeaponType?: string;
+  designatedUnitType?: SPAUnitType;
 }
 
 export function calculateAttackerSPAModifiers(
@@ -87,13 +92,22 @@ export function calculateAttackerSPAModifiers(
   );
   if (weaponSpecMod) modifiers.push(weaponSpecMod);
 
-  // Gunnery Specialist
-  const gunnSpecMod = calculateGunnerySpecialistModifier(
+  // Gunnery Specialist, unless Weapon Specialist supersedes it on this shot
+  // (ComputeAbilityMods.java:124-127).
+  const gunnSpecMod = weaponSpecMod
+    ? null
+    : calculateGunnerySpecialistModifier(
+        attackerAbilities,
+        attacker.weaponCategory,
+        attacker.designatedWeaponCategory,
+      );
+  if (gunnSpecMod) modifiers.push(gunnSpecMod);
+
+  const gunnClassMod = calculateGunneryClassModifier(
     attackerAbilities,
     attacker.weaponCategory,
-    attacker.designatedWeaponCategory,
   );
-  if (gunnSpecMod) modifiers.push(gunnSpecMod);
+  if (gunnClassMod) modifiers.push(gunnClassMod);
 
   // Blood Stalker
   const bloodMod = calculateBloodStalkerModifier(
@@ -103,23 +117,25 @@ export function calculateAttackerSPAModifiers(
   );
   if (bloodMod) modifiers.push(bloodMod);
 
-  // Range Master
-  const rangeMasterMod = calculateRangeMasterModifier(
+  // Range Master. A platoon's weapons use their own range table, which no
+  // range ability changes (Compute.java:1679-1686).
+  const rangeMasterMod =
+    infantryKind(attacker) === 'platoon'
+      ? null
+      : calculateRangeMasterModifier(
+          attackerAbilities,
+          rangeBracket,
+          attacker.designatedRangeBracket,
+          currentRangeModifier,
+        );
+  if (rangeMasterMod) modifiers.push(rangeMasterMod);
+
+  // Sniper halves what Range Master leaves.
+  const sniperMod = calculateSniperModifier(
     attackerAbilities,
-    rangeBracket,
-    attacker.designatedRangeBracket,
-    currentRangeModifier,
+    currentRangeModifier + (rangeMasterMod?.value ?? 0),
   );
-  if (rangeMasterMod) {
-    modifiers.push(rangeMasterMod);
-  } else {
-    // Sniper (only if Range Master didn't fire)
-    const sniperMod = calculateSniperModifier(
-      attackerAbilities,
-      currentRangeModifier,
-    );
-    if (sniperMod) modifiers.push(sniperMod);
-  }
+  if (sniperMod) modifiers.push(sniperMod);
 
   // Multi-Tasker
   if (attacker.secondaryTarget?.isSecondary) {
@@ -135,13 +151,6 @@ export function calculateAttackerSPAModifiers(
     );
     if (jumpMod) modifiers.push(jumpMod);
   }
-
-  const dodgeMod = calculateDodgeManeuverModifier(
-    targetAbilities,
-    target.isDodging,
-    target.unitType,
-  );
-  if (dodgeMod) modifiers.push(dodgeMod);
 
   const terrainMasterDefensiveMod =
     calculateTerrainMasterDefensiveToHitModifier(
@@ -164,10 +173,17 @@ export function calculateAttackerSPAModifiers(
   );
   if (vdniMod) modifiers.push(vdniMod);
 
+  const sensoryMod = calculateSensoryImplantModifier(
+    attackerAbilities,
+    infantryKind(attacker) === 'platoon',
+    attacker.neuralInterfaceActive,
+  );
+  if (sensoryMod) modifiers.push(sensoryMod);
+
   return modifiers;
 }
 
-function collectAttackerDesignations(
+export function collectAttackerDesignations(
   abilities: readonly IPilotAbilityRef[],
 ): IAttackerDesignationFields {
   const designations: IAttackerDesignationFields = {};
@@ -186,9 +202,19 @@ function applyAttackerDesignation(
   const designation = ability.designation;
   if (!designation) return;
 
+  if (isUnitTypeDesignation(designation)) {
+    designations.designatedUnitType = designation.unitType;
+    return;
+  }
+
   if (isWeaponTypeDesignation(designation)) {
-    designations.designatedWeaponType =
-      designation.displayLabel || designation.weaponTypeId;
+    const weapon = designation.displayLabel || designation.weaponTypeId;
+    // A pilot may own both abilities, each for its own gun.
+    if (hasSPA([ability.abilityId], 'sandblaster')) {
+      designations.designatedClusterWeaponType = weapon;
+    } else {
+      designations.designatedWeaponType = weapon;
+    }
     return;
   }
 

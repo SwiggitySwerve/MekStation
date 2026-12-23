@@ -1,6 +1,7 @@
 import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
+import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
@@ -41,6 +42,13 @@ export interface IPhysicalAttackInput {
   readonly targetHitArc?: FiringArc;
   /** The target is not a 'Mech and picks its own hit location with its damage. */
   readonly targetHasNativeHitTable?: boolean;
+  /**
+   * The attacker's critical slots. When given, a hand weapon attack needs the
+   * weapon, undamaged, in the swinging arm.
+   */
+  readonly attackerCriticalSlots?: CriticalSlotManifest;
+  /** The arc of the attacker's torso facing that the target lies in. */
+  readonly targetArcFromTorso?: FiringArc;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -134,6 +142,8 @@ export interface IPhysicalAttackInput {
    */
   readonly targetMovementComplete?: boolean;
   readonly targetImmobile?: boolean;
+  /** What a dodging target's Dodge Maneuver adds. */
+  readonly targetDodgeModifier?: number;
   /**
    * Source-backed shared physical legality: a physical attack must have an
    * existing target unit.
@@ -393,6 +403,8 @@ export interface IPhysicalAttackInput {
    * restriction behavior.
    */
   readonly pilotAbilities?: readonly string[];
+  /** Explicit false switches the pilot's neural interface off. */
+  readonly neuralInterfaceActive?: boolean;
   readonly unitQuirks?: readonly string[];
   /**
    * Source-backed Environmental Specialist physical to-hit gate. MegaMek's

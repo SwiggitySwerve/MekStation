@@ -16,9 +16,10 @@ import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
-import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
+import { checkName } from '@/components/gameplay/pilotingReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
+  initiativeRerolls,
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
@@ -153,7 +154,12 @@ function rowParts(
     case GameEventType.InitiativeRolled: {
       const roll = event.payload as IInitiativeRolledPayload;
       const { player, opponent } = initiativeScores(roll);
-      return { icon: 'status', text: `Initiative ${player} vs ${opponent}` };
+      return {
+        icon: 'status',
+        text: [`Initiative ${player} vs ${opponent}`, initiativeRerolls(roll)]
+          .filter(Boolean)
+          .join(' · '),
+      };
     }
     case GameEventType.MovementDeclared: {
       const move = event.payload as IMovementDeclaredPayload;
@@ -237,7 +243,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: boosterCheckName(check.reasonCode) ?? 'Piloting check',
+        text: checkName(check.reasonCode),
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

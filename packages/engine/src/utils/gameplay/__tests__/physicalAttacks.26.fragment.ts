@@ -1,3 +1,4 @@
+import { handWeapons } from './handWeapons.test-helpers';
 import {
   ActuatorType,
   GamePhase,
@@ -51,7 +52,7 @@ describe('physicalAttacks', () => {
 
     it('should consider melee weapon', () => {
       const result = chooseBestPhysicalAttack(80, 5, DEFAULT_COMPONENT_DAMAGE, {
-        hasMeleeWeapon: 'mace',
+        attackerCriticalSlots: handWeapons('Mace'),
       });
       // Mace for 80t = ceil(80/4) = 20 > kick = 16
       expect(result).toBe('mace');
@@ -89,7 +90,7 @@ describe('physicalAttacks', () => {
         canReachForCharge: true,
         hexesMoved: 6,
         isJumping: true,
-        hasMeleeWeapon: 'mace',
+        attackerCriticalSlots: handWeapons('Mace'),
       });
       expect(result).toBeNull();
     });

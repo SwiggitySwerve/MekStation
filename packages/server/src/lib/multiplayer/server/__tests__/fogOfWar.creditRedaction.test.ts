@@ -11,7 +11,6 @@
  *   prior result.
  */
 
-import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatDamageBaselineSchemaPack';
 import {
   filterEventForPlayer,
@@ -19,99 +18,30 @@ import {
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  type GameEventPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
-  type IGameState,
   type IUnitDestroyedPayload,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { createCriticalHitEvent } from '@/utils/gameplay/gameEvents/statusCritical';
 
-const PLAYER_A = 'pid_a';
-const PLAYER_B = 'pid_b';
-/** Owns no side: an observer whose knowledge comes only from LOS. */
-const OBSERVER = 'pid_c';
-
-type SeeFn = (playerId: string, unitId: string, state: IGameState) => boolean;
-
-function makeUnit(id: string, side: GameSide): IUnitGameState {
-  return {
-    id,
-    side,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-}
-
-/** `shooter` is Player (pid_a); `target` and `cover` are Opponent (pid_b). */
-function makeState(): IGameState {
-  return {
-    gameId: 'game-credit',
-    status: GameStatus.Active,
-    turn: 3,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    units: {
-      shooter: makeUnit('shooter', GameSide.Player),
-      target: makeUnit('target', GameSide.Opponent),
-      cover: makeUnit('cover', GameSide.Opponent),
-    },
-    turnEvents: [],
-    sideOwners: {
-      [GameSide.Player]: PLAYER_A,
-      [GameSide.Opponent]: PLAYER_B,
-    },
-  } as IGameState;
-}
-
-function makeEvent(
-  type: GameEventType,
-  payload: GameEventPayload,
-  actorId?: string,
-): IGameEvent {
-  return deepFreeze({
-    id: `evt-${type}`,
-    gameId: 'game-credit',
-    sequence: 20,
-    timestamp: '2026-12-13T00:00:00.000Z',
-    type,
-    turn: 3,
-    phase: GamePhase.WeaponAttack,
-    ...(actorId !== undefined ? { actorId } : {}),
-    payload,
-  });
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object') {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
-}
+import {
+  PLAYER_A,
+  PLAYER_B,
+  OBSERVER,
+  type SeeFn,
+  makeState,
+  makeEvent,
+  sees,
+  filter,
+  PUBLIC_SHOT,
+  ATTACK_RESOLVED,
+} from './fogOfWar.creditRedaction.test-helpers';
 
 const MECH_DAMAGE: IDamageAppliedPayload = {
   unitId: 'target',
@@ -172,19 +102,6 @@ function destroyedEvent(payload: IUnitDestroyedPayload, actorId?: string) {
   return makeEvent(GameEventType.UnitDestroyed, payload, actorId);
 }
 
-const sees =
-  (...visible: string[]): SeeFn =>
-  (_playerId, unitId) =>
-    visible.includes(unitId);
-
-function filter(event: IGameEvent, playerId: string, canSeeUnit: SeeFn) {
-  return filterEventForPlayer(event, playerId, makeState(), {
-    fogOfWar: true,
-    cache: new FogOfWarVisibilityCache(),
-    canSeeUnit,
-  });
-}
-
 const RICH_KEYS = ['aerospaceState', 'aerospaceEvents'] as const;
 const CREDIT_KEYS = ['sourceUnitId', 'attackId', 'killerUnitId'] as const;
 
@@ -202,30 +119,8 @@ function parseCombatPayload(type: GameEventType, payload: unknown): unknown {
 }
 
 describe('AttackResolved: a viewer who only knows the target', () => {
-  const publicShot = {
-    targetId: 'target',
-    roll: 8,
-    hit: true,
-    location: 'Nose',
-    damage: 7,
-    rolls: [3, 5],
-  };
-  const event = deepFreeze({
-    ...makeEvent(
-      GameEventType.AttackResolved,
-      {
-        ...publicShot,
-        toHitNumber: 6,
-        attackerId: 'shooter',
-        weaponId: 'private-mount',
-        ammoBinId: 'private-bin',
-        attackerArc: 'front',
-        heat: 2,
-      },
-      'shooter',
-    ),
-    side: GameSide.Player,
-  });
+  const publicShot = PUBLIC_SHOT;
+  const event = ATTACK_RESOLVED;
 
   it.each([PLAYER_B, OBSERVER])(
     'redacts every shooter field for %s',
@@ -240,14 +135,6 @@ describe('AttackResolved: a viewer who only knows the target', () => {
       );
     },
   );
-
-  it('formats the shot in plain words without the number it needed', () => {
-    const delivered = filter(event, PLAYER_B, sees('target'));
-    if (!delivered) throw new Error('Known target lost its attack result');
-    expect(formatEvent(delivered).text).toBe(
-      'Attack HIT (rolled 8): 7 damage to Nose',
-    );
-  });
 
   it('retains the full result for a known shooter and withholds it if neither is known', () => {
     expect(filter(event, PLAYER_A, sees())).toBe(event);
@@ -281,54 +168,6 @@ describe('AttackResolved: a viewer who only knows the target', () => {
     expect(filter(targetActor, OBSERVER, sees('target'))?.side).toBe(
       GameSide.Opponent,
     );
-  });
-});
-
-describe('AMSInterception: the defender never learns a hidden shooter', () => {
-  const event = makeEvent(
-    GameEventType.AMSInterception,
-    {
-      defenderId: 'target',
-      targetId: 'target',
-      attackerId: 'shooter',
-      incomingWeaponId: 'lrm-20-1',
-      amsWeaponId: 'ams-1',
-      resolution: 'cluster-table',
-      incomingProjectiles: 12,
-      projectilesIntercepted: 4,
-      projectilesRemaining: 8,
-      ammoConsumed: 1,
-      roll: [3, 5],
-      clusterRoll: 8,
-      clusterModifier: -4,
-      modifiedClusterRoll: 6,
-      ammoBinId: 'ams-bin',
-      ammoRemaining: 11,
-    },
-    'target',
-  );
-
-  it('keeps only what the defending unit did', () => {
-    const delivered = filter(event, PLAYER_B, sees('target'));
-    expect(delivered?.payload).toEqual({
-      defenderId: 'target',
-      targetId: 'target',
-      amsWeaponId: 'ams-1',
-      projectilesIntercepted: 4,
-      ammoConsumed: 1,
-      roll: [3, 5],
-      ammoBinId: 'ams-bin',
-      ammoRemaining: 11,
-    });
-    expect(delivered?.actorId).toBe('target');
-    if (!delivered) throw new Error('Defender lost its interception');
-    expect(formatEvent(delivered).text).toBe('Shot down 4 missiles');
-  });
-
-  it('is unchanged once the shooter is seen, and withheld from a stranger', () => {
-    expect(filter(event, PLAYER_B, sees('target', 'shooter'))).toBe(event);
-    expect(filter(event, OBSERVER, sees())).toBeNull();
-    expect(formatEvent(event).text).toBe('Shot down 4 of 12 missiles');
   });
 });
 

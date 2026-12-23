@@ -149,7 +149,7 @@ describe('cluster weapons of a catalog unit in battle', () => {
 
 /** MegaMek gives these no damage of their own; each has another effect. */
 const WITHOUT_DAMAGE =
-  /narc|anti-missile|\bams\b|tag|plasma cannon|tsemp|grenade launcher|c3 remote|centurion/i;
+  /narc|anti-missile|\bams\b|tag|plasma cannon|tsemp|grenade launcher|c3 (?:remote|master computer|boosted master)|centurion/i;
 /** Damage a unit file or catalog record cannot tell yet (catalog changes). */
 const RECORD_IS_WRONG = /^(?:Fluid Gun|Nail\/Rivet Gun)$/;
 

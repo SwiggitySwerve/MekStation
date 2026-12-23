@@ -1,6 +1,8 @@
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import {
+  GameEventType,
   GamePhase,
+  IAMSInterceptionPayload,
   IAttackDeclaredPayload,
   IEnvironmentalConditions,
   IGameEvent,
@@ -25,6 +27,7 @@ import {
   createHeatGeneratedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
 import {
   getWaterCoolingBonus,
   workingHeatSinkCapacity,
@@ -162,7 +165,18 @@ function firingHeatForUnit(
     }
   }
 
-  return heatFromWeapons;
+  // Anti-missile fire has no declaration; its event carries the heat.
+  for (const event of turnEvents) {
+    if (
+      event.turn !== context.turn ||
+      event.type !== GameEventType.AMSInterception
+    )
+      continue;
+    const { defenderId, heat } = event.payload as IAMSInterceptionPayload;
+    if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
+  }
+
+  return heatFromWeapons + ppcCapacitorHeat(context.unitState);
 }
 
 function collectHeatSourceTotals(

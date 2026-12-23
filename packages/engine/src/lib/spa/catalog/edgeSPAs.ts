@@ -35,11 +35,13 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   }),
   edge({
     id: 'edge_when_aero_alt_loss',
+    missingSystem: 'aircraft_maneuvers',
     displayName: 'Edge: Aero Altitude Loss',
     description: 'Reroll an atmospheric altitude-loss check.',
   }),
   edge({
     id: 'edge_when_aero_explosion',
+    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Critical Explosion',
     description: 'Reroll an aero critical explosion.',
   }),
@@ -50,16 +52,19 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   }),
   edge({
     id: 'edge_when_aero_lucky_crit',
+    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Lucky Crit',
     description: 'Reroll an aerospace crit triggered by a natural 12.',
   }),
   edge({
     id: 'edge_when_aero_nuke_crit',
+    missingSystem: 'aircraft_maneuvers',
     displayName: 'Edge: Aero Nuke Crit',
     description: 'Reroll a nuclear missile SI damage roll.',
   }),
   edge({
     id: 'edge_when_aero_unit_cargo_lost',
+    missingSystem: 'aircraft_maneuvers',
     displayName: 'Edge: Transport Cargo Lost',
     description:
       'Reroll a transported-unit-loss check (DropShip / JumpShip / WarShip / Space Station).',

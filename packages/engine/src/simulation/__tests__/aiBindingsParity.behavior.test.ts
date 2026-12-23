@@ -171,7 +171,7 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
       expect(event?.payload.weapons).toEqual(['ct-front']);
     });
 
-    it('threads combatStateKind for vehicles, omits twist for vehicles/prone Mechs, and blocks hull-down vehicle front fire even without unitType', () => {
+    it('threads combatStateKind for vehicles, omits a torso twist for vehicles/prone Mechs, and blocks hull-down vehicle front fire even without unitType', () => {
       const vehicleState = createVehicleCombatState({
         unitId: 'player-veh',
         motionType: GroundMotionType.TRACKED,
@@ -215,7 +215,7 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
       ]);
 
       expect(aiVehicle.combatStateKind).toBe('vehicle');
-      expect(aiVehicle.secondaryFacing).toBeUndefined();
+      expect(aiVehicle.secondaryFacing).toBe(Facing.Northeast);
       expect(aiVehicle.torsoTwist).toBeUndefined();
 
       const frontTarget = toAIUnitState(

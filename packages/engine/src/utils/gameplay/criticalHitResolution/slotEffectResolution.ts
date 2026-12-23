@@ -158,6 +158,23 @@ function resolveWeaponCriticalSlot(
     return createPlaytestAutocannonFirstCritResolution(slot, componentDamage);
   }
 
+  // One charge explodes once, whichever of the gun's slots is hit.
+  if (
+    slot.chargedCapacitor !== undefined &&
+    slot.weaponId !== undefined &&
+    slot.explosionDamage !== undefined &&
+    !componentDamage.weaponsDestroyed.includes(slot.weaponId)
+  ) {
+    return createExplosionResolution(
+      slot,
+      {
+        ...componentDamage,
+        weaponsDestroyed: [...componentDamage.weaponsDestroyed, slot.weaponId],
+      },
+      slot.explosionDamage,
+    );
+  }
+
   if (hotLoadedExplosionDamage !== undefined) {
     return createExplosionResolution(
       slot,

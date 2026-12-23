@@ -114,12 +114,6 @@ export interface PilotStoreActions {
   applyWound: (pilotId: string) => Promise<boolean>;
   /** Heal pilot wounds */
   healWounds: (pilotId: string) => Promise<boolean>;
-  /** Purchase an ability for a pilot */
-  purchaseAbility: (
-    pilotId: string,
-    abilityId: string,
-    xpCost: number,
-  ) => Promise<boolean>;
   /**
    * Purchase a Phase 5 SPA. Hits the unified endpoint with `spaId`,
    * forwarding the designation; the server decides whether the pilot is

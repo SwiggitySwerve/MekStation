@@ -24,6 +24,7 @@ import React, { useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { RangeBracket } from '@/types/gameplay';
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { forecastWeaponRange } from '@/utils/gameplay/toHit/forecast';
 import {
@@ -171,7 +172,8 @@ export function WeaponSelector({
             className="text-text-theme-muted ml-1 font-normal normal-case"
             data-testid="weapon-selector-count"
           >
-            ({selectedCount}/{weapons.length} selected)
+            ({selectedCount}/
+            {weapons.filter((w) => !isAMSMount(w.id, w.name)).length} selected)
           </span>
         </button>
         {onTogglePreview && (

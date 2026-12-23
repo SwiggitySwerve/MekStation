@@ -18,6 +18,7 @@ import {
   type ICriticalHitResolvedPayload,
   type IComponentDestroyedPayload,
   type IDamageAppliedPayload,
+  type IAttackLockedPayload,
   type IFormattedEvent,
   type IHeatPayload,
   type IHitGroup,
@@ -47,6 +48,7 @@ import {
 } from './turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
+  initiativeRerolls,
   initiativeScores,
   moraleLabel,
   phaseEntryStage,
@@ -64,6 +66,31 @@ interface IEventFormatParts {
   readonly text: string;
   readonly unitId?: string;
   readonly side?: GameSide;
+}
+
+/** What an event says about the Edge point spent on it. */
+function edgeNote({ type, payload }: IGameEvent): string {
+  const spent = payload as Partial<IDamageAppliedPayload> &
+    Partial<IPilotHitPayload> &
+    Partial<IUnitFellPayload>;
+  const left = spent.edgePointsRemaining;
+  // A piloting line already names its Edge reroll and the roll it replaced.
+  if (type === GameEventType.PSRResolved)
+    return left === undefined || spent.edgeSuperseded
+      ? ''
+      : ` · ${left} Edge left`;
+  const locations = [spent, ...(spent.edgeRerolls ?? [])].flatMap((reroll) =>
+    reroll.edgeSupersededLocation ? [reroll.edgeSupersededLocation] : [],
+  );
+  const note = locations.length
+    ? locations
+        .map((at) => `Edge: a ${humanLocation(at)} hit was rolled again`)
+        .join(' · ')
+    : spent.edgeReroll || left !== undefined
+      ? 'Edge reroll'
+      : '';
+  if (!note) return '';
+  return ` · ${note}${left === undefined ? '' : `, ${left} Edge left`}`;
 }
 
 type EventFormatter = (
@@ -137,8 +164,9 @@ function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as IInitiativeRolledPayload;
   const { player, opponent, tied } = initiativeScores(payload);
   const winner = turnSideLabel(payload.winner);
+  const rerolls = initiativeRerolls(payload);
   return {
-    text: `Initiative: Player ${player} vs Opponent ${opponent}. ${winner} wins${tied ? ' the tie' : ''}.`,
+    text: `Initiative: Player ${player} vs Opponent ${opponent}. ${winner} wins${tied ? ' the tie' : ''}.${rerolls ? ` ${rerolls}.` : ''}`,
   };
 }
 
@@ -496,12 +524,17 @@ function orderLock(text: string): EventFormatter {
   });
 }
 
-const formatAttackLocked: EventFormatter = (event, context) =>
-  orderLock(
-    'clearTurretJam' in event.payload && event.payload.clearTurretJam
-      ? 'Turret jam cleared'
-      : 'Shooting locked',
+const formatAttackLocked: EventFormatter = (event, context) => {
+  const { clearTurretJam, clearedWeaponJam } =
+    event.payload as IAttackLockedPayload;
+  return orderLock(
+    clearedWeaponJam
+      ? 'Weapon jam cleared'
+      : clearTurretJam
+        ? 'Turret jam cleared'
+        : 'Shooting locked',
   )(event, context);
+};
 
 const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.TurnStarted]: formatTurnStarted,
@@ -562,7 +595,7 @@ export function formatEvent(
     id: event.id,
     turn: event.turn,
     phase: event.phase,
-    text: formatted.text,
+    text: formatted.text + edgeNote(event),
     icon: formatted.icon ?? getEventIcon(event.type),
     side: formatted.side,
     unitId: formatted.unitId,

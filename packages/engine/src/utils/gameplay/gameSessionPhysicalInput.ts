@@ -96,6 +96,8 @@ export function buildPhysicalAttackInput(
     ...buildTacOpsFields(options, attackerWeaponUsage),
     ...buildTargetGeometryFields(options),
     ...buildPilotEnvironmentFields(options),
+    // A declared attack is checked against the slots even when there are none.
+    attackerCriticalSlots: options.attackerState.criticalSlotManifest ?? {},
     hitTableOverride: options.hitTableOverride,
   };
 }
@@ -399,6 +401,7 @@ function buildPilotEnvironmentFields(
   const { attackerState, context, session } = options;
   return {
     pilotAbilities: context.pilotAbilities ?? attackerState.abilities,
+    neuralInterfaceActive: attackerState.neuralInterfaceActive,
     unitQuirks: context.unitQuirks ?? attackerState.unitQuirks,
     designatedEnvironment:
       context.designatedEnvironment ?? attackerState.designatedEnvironment,

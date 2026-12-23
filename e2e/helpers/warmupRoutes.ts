@@ -11,7 +11,7 @@
  * These routes are DECLARED here rather than derived from the inventory on
  * purpose: a derived list would agree with the specs by construction and
  * prove nothing. The Jest guard
- * (`src/__tests__/unit/e2eHarness/warmupDeclaration.test.ts`) is what holds
+ * (`src/__tests__/browser-tests/warmupDeclaration.test.ts`) is what holds
  * this list against the routes the suites actually navigate first, so a
  * reorder that changes which route pays the compile turns the guard red
  * instead of a spec.

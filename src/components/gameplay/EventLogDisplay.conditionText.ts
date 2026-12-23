@@ -19,6 +19,10 @@ import {
   type IEmpMinefieldEffectAppliedPayload,
   type IFacingChangedPayload,
   type IStealthArmorSwitchedPayload,
+  type IUnitOrderGivenPayload,
+  type UnitOrder,
+  type IEquipmentSwitchedPayload,
+  type IBlueShieldCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -136,6 +140,15 @@ function flightText(p: IVTOLCrashCheckPayload): string {
   return `Crashed from altitude ${p.altitude}: ${p.fallDamage} damage${roll}`;
 }
 
+const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
+  ecm: 'ECM suite on ECM from next turn',
+  eccm: 'ECM suite on ECCM from next turn',
+  'ecm-off': 'ECM suite off from next turn',
+  'shut-down': 'Shut down',
+  'start-up': 'Started up',
+  dodge: 'Dodging: +2 to physical attacks against it this turn',
+};
+
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TurnEnded]: {
     label: 'Turn ended',
@@ -149,12 +162,30 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.MovementEnhancementActivated]: condition(
     'Movement boost activated',
   ),
+  [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
+    'Equipment order',
+    (p, name) =>
+      p.weaponId
+        ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+        : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+  ),
+  [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
+    'Blue Shield',
+    (p, name) =>
+      p.roll === undefined
+        ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
+        : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
+  ),
   [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
     'Stealth armor order',
     (p) =>
       p.on
         ? 'Stealth armor on from next turn'
         : 'Stealth armor off from next turn',
+  ),
+  [GameEventType.UnitOrderGiven]: condition<IUnitOrderGivenPayload>(
+    'Unit order',
+    (p) => UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
@@ -179,7 +210,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
   >(
-    'Missiles intercepted',
+    'Anti-missile system fired',
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
@@ -190,7 +221,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     condition<IDesignatorMarkerAppliedPayload>(
       'Target marked',
       (p, name) =>
-        `Marked ${name(p.targetId)} with ${{ tag: 'TAG', narc: 'Narc', inarc: 'iNarc' }[p.marker]}`,
+        p.marker === 'tag'
+          ? `Designated ${name(p.targetId)} with TAG`
+          : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next turn' : ''}`,
       'attackerId',
     ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(

@@ -41,6 +41,7 @@ import {
   rollInitiative,
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
+import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
@@ -305,6 +306,10 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
+    );
+    session = rollSessionControlRolls(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     session = rollSessionPilotWakeUps(
       session,

@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 
-import { QUIRK_SUMMARY_UNITS } from '@/__tests__/fixtures/quirkSummaryUnits';
+import { QUIRK_SUMMARY_UNITS } from '@/components/units/__tests__/quirkSummaryUnits';
 import CanonicalUnitDetailPage from '@/pages/compendium/units/[id]';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 

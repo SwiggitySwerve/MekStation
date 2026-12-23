@@ -38,6 +38,9 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'movement_enhancement_activated',
   'facing_changed',
   'stealth_armor_switched',
+  'unit_order_given',
+  'equipment_switched',
+  'blue_shield_checked',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -95,6 +98,21 @@ const MUTATIONS: Readonly<
   stealth_armor_switched: [
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  unit_order_given: [
+    (p) => delete p['order'],
+    (p) => (p['order'] = 'jump'),
+    (p) => (p['pending'] = true),
+  ],
+  equipment_switched: [
+    (p) => delete p['on'],
+    (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  blue_shield_checked: [
+    (p) => delete p['turnsUsed'],
+    (p) => (p['roll'] = 'low'),
     (p) => (p['pending'] = true),
   ],
 };

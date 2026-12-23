@@ -100,7 +100,7 @@ export function getPhaseActivationOrder(session: IGameSession): string[] {
     if (
       !locked.has(gameUnit.id) &&
       (resolving ||
-        !isPhaseActivationEligible(unit) ||
+        !isPhaseActivationEligible(unit, phase) ||
         (phase === GamePhase.PhysicalAttack &&
           !participatesInPhysicalWindow(session, unit, early)))
     )
@@ -110,7 +110,9 @@ export function getPhaseActivationOrder(session: IGameSession): string[] {
     else if (side === opposingSide) opposingUnits.push(gameUnit.id);
   }
   const order = alternatingOrder(firstMoverUnits, opposingUnits);
-  return order.filter((unitId) => isPhaseActivationEligible(units[unitId]));
+  return order.filter((unitId) =>
+    isPhaseActivationEligible(units[unitId], phase),
+  );
 }
 
 /** Lock state identifies unfinished work; a shrinking roster cannot skip it. */

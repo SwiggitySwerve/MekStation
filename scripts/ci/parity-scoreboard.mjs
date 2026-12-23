@@ -434,7 +434,7 @@ export function runCensus({
     const pipeline = execute('pipeline', [
       '--require',
       'tsx/cjs',
-      'scripts/unit-bv-pipeline.ts',
+      'scripts/unit-parity/unit-bv-pipeline.ts',
       '--mekfiles',
       mekfiles,
       '--reference',
@@ -464,7 +464,7 @@ export function runCensus({
     const detailed = execute('detailed', [
       '--max-old-space-size=8192',
       'node_modules/tsx/dist/cli.mjs',
-      'scripts/vehicle-aero-bv-delta-cli.ts',
+      'scripts/unit-parity/vehicle-aero-bv-delta-cli.ts',
       '--converted',
       out + '/sources.ndjson',
       '--mekfiles',

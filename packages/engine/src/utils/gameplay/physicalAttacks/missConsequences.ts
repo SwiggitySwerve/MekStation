@@ -32,6 +32,12 @@ const PHYSICAL_MISS_CONSEQUENCE_RESOLVERS = {
     attackerPSRModifier: DFA_MISS_PSR_MODIFIER,
     attackerDamage: 0,
   }),
+  // TWGameManager.java:14466-14475, TWRulesPhysical.getMaceMissedPSR.
+  mace: () => ({
+    attackerPSR: true,
+    attackerPSRModifier: 2,
+    attackerDamage: 0,
+  }),
   'brush-off': (input) => ({
     attackerPSR: false,
     attackerPSRModifier: 0,

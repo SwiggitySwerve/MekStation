@@ -42,6 +42,7 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
@@ -86,6 +87,7 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'destroyedLocations'
     | 'destroyedEquipment'
     | 'jammedWeapons'
+    | 'ppcCapacitors'
     | 'weaponLocationById'
     | 'criticalSlotManifest'
     | 'ammoState'
@@ -119,6 +121,7 @@ export type LiveWeaponInoperableCause =
   | 'equipment_destroyed'
   | 'location_destroyed'
   | 'jammed'
+  | 'capacitor_charging'
   | 'no_working_guns'
   | 'linked_to_array';
 
@@ -241,7 +244,11 @@ const FAILURE_REASONS: Partial<
     LiveWeaponInoperableCause,
     Extract<LiveWeaponLegalityResult, { readonly legal: false }>['reason']
   >
-> = { jammed: 'WeaponJammed', linked_to_array: 'InvalidTarget' };
+> = {
+  jammed: 'WeaponJammed',
+  linked_to_array: 'InvalidTarget',
+  capacitor_charging: 'InvalidTarget',
+};
 
 function weaponFailure(
   cause: LiveWeaponInoperableCause,
@@ -324,6 +331,14 @@ function evaluateSingleWeaponLegality(
       'jammed',
       id,
       `Weapon '${id}' is jammed and cannot fire`,
+    );
+  }
+  // ComputeToHitIsImpossible.java:1842.
+  if (unit.ppcCapacitors?.[id] === 'charging') {
+    return weaponFailure(
+      'capacitor_charging',
+      id,
+      `Weapon '${id}' is charging its capacitor and cannot fire`,
     );
   }
   return { legal: true };
@@ -614,7 +629,7 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Apply the airborne restriction before testing a clear ground line. */
+/** Apply the target restrictions of TAG, then of an indirect trajectory. */
 export function indirectTrajectoryBlockedReason(
   attacker: IUnitGameState | undefined,
   target: IUnitGameState | undefined,
@@ -628,6 +643,8 @@ export function indirectTrajectoryBlockedReason(
   },
   hasDirectLos: boolean | undefined,
 ): string | undefined {
+  const tagBlocked = tagTargetBlockedReason(target, weapon);
+  if (tagBlocked) return tagBlocked;
   if (weapon.mode !== 'Indirect') return undefined;
   const airborne =
     attacker &&

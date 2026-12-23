@@ -69,9 +69,11 @@ const UNIT_FIELDS = {
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
   customUnitDefinition: 'owner',
+  designatedClusterWeaponType: 'owner',
   designatedEnvironment: 'owner',
   designatedRangeBracket: 'owner',
   designatedTargetId: 'owner',
+  designatedUnitType: 'owner',
   designatedWeaponCategory: 'owner',
   designatedWeaponType: 'owner',
   ecmSuites: 'owner',
@@ -83,6 +85,7 @@ const UNIT_FIELDS = {
   hasIndustrialTSM: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
+  hasBlueShield: 'owner',
   hasSupercharger: 'owner',
   hasTSM: 'owner',
   heatSinkType: 'owner',
@@ -119,6 +122,7 @@ const VEHICLE_FIELDS = {
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
   criticalAvailability: 'owner',
+  hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;
 
 /** Damage taken before this battle. Armour and lost locations show on the map. */

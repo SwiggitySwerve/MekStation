@@ -11,11 +11,11 @@
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
-import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {

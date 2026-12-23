@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -18,9 +18,7 @@ describe('vehicle and aerospace pilot BV rounding', () => {
   ] as const)(
     '%s rounds before and after the 3/4 skill multiplier',
     (id, base, adjusted) => {
-      const unit = UnitContract.parse(
-        getNodeCanonicalUnitService().getByIdSync(id),
-      );
+      const unit = UnitContract.parse(catalogUnitById(id));
       if (
         unit.unitType !== UnitType.VEHICLE &&
         unit.unitType !== UnitType.AEROSPACE &&

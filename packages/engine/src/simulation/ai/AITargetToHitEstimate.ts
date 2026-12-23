@@ -30,6 +30,7 @@ import type {
 
 import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
+import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
@@ -51,6 +52,7 @@ import {
   terrainUnit,
   resolveTargetCoverOptionsForAI,
   collectBoardTerrainModifiers,
+  enhancedImagingFor,
   buildAttackerToHitState,
   buildTargetToHitState,
 } from './AIShotProjection';
@@ -166,17 +168,34 @@ function evaluateShot(
         abilities: ctx.attacker.abilities ?? base?.abilities,
         pilotSpas: shooter.pilotSpas,
         designatedEnvironment: base?.designatedEnvironment,
+        neuralInterfaceActive: base?.neuralInterfaceActive,
       },
       targetUnit: target,
     }),
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
   if (altitude) modifiers.push(altitude);
+  const homing =
+    weapon &&
+    iNarcHomingModifier({
+      attackerTeamId: ctx.attacker.side,
+      homingTeams: ctx.target.iNarcHomingTeams ?? [],
+      weapon,
+      ammoState: ctx.attacker.ammoState,
+    });
+  if (homing) modifiers.push(homing);
   if (indirect) {
     const terrain = calculateInterveningTerrainModifier(
       indirect.spotterLos?.interveningTerrainEffects ?? [],
     );
     if (terrain) modifiers.push(terrain);
+    const imaging = enhancedImagingFor(
+      ctx.attacker,
+      ctx.target,
+      [],
+      indirect.spotterLos?.interveningTerrainEffects ?? [],
+    );
+    if (imaging) modifiers.push(imaging);
     if (indirect.penalty > 0)
       modifiers.push({
         name: 'Indirect fire',
@@ -327,6 +346,7 @@ export function estimateAIAttackToHit(
       los,
       target,
       usesIndirectFire,
+      attacker,
     ),
   });
 

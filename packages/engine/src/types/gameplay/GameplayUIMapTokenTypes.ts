@@ -328,8 +328,10 @@ export interface IVehicleToken extends IUnitTokenBase {
   readonly unitType: TokenUnitType.Vehicle;
   /** Vehicle motion type — used for icon overlay. */
   readonly vehicleMotionType?: VehicleMotionType;
-  /** Turret facing in 8-directions (0=N, 1=NE, …, 7=NW). Absent if no turret. */
-  readonly turretFacing?: number;
+  /** Hex facing (0-5) of the main turret. Absent without a turret. */
+  readonly turretFacing?: Facing;
+  /** Hex facing of a dual-turret vehicle's front turret. */
+  readonly frontTurretFacing?: Facing;
   /**
    * Current altitude level for altitude-tracked vehicle motives such as VTOL
    * and WiGE. Undefined for ground-only vehicles or callers that have not

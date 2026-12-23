@@ -15,17 +15,10 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { buildUtilityCommands } from '@/components/gameplay/TacticalActionDock/commands/utilityCommands';
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter';
 import { WEAPON_DATABASE } from '@/engine/adapters/CompendiumWeaponData';
 import { getSPADefinition } from '@/lib/spa';
-import { isKnownLimitation } from '@/simulation/core/knownLimitations';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GAME_INTENT_TYPES,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
@@ -42,7 +35,6 @@ import {
   hasAmmoForWeapon,
   initializeAmmoState,
 } from '@/utils/gameplay/ammoTracking';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
@@ -1337,9 +1329,6 @@ export {
   EXPECTED_STRING_DAMAGE_RESOLUTIONS,
   EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS,
-  GAME_INTENT_TYPES,
-  GameEventType,
-  GamePhase,
   GameSide,
   SPA_CATALOG,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
@@ -1349,11 +1338,9 @@ export {
   ammoCompatibilityGapClass,
   ammoIdsByGapClass,
   ammoItems,
-  buildUtilityCommands,
   consumeAmmo,
   countBy,
   createMinimalUnitState,
-  createUnitEjectedEvent,
   electronicsItems,
   familyItems,
   getSPADefinition,
@@ -1364,7 +1351,6 @@ export {
   ids,
   initializeAmmoState,
   isAMS,
-  isKnownLimitation,
   isLBXAC,
   isNarc,
   isRotaryAC,

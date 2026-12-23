@@ -32,3 +32,11 @@ This adapter does not establish native mode/hardware parity.
 Current PSR transport carries SPA ids and the represented flag, but no native
 mode/hardware inputs. Full native quirk integration needs that producer contract;
 do not label it ready from the adapter, a catalog entry or a zero piloting bonus.
+
+## Enhanced imaging
+
+`hasRepresentedActiveEI` is the EI form of the same adapter. A BattleMech with
+it rolls piloting at -1, which stacks with the DNI bonus (`Mek.java:4146-4165`).
+Internal structure damage rolls 2D6 and wounds the pilot under 7; an Artificial
+Pain Shunt stops the roll (`TWDamageManager.java:447-558`). `damage/neuralFeedback.ts`
+owns that roll and VDNI's. EI shutdown and cockpit hardware are not represented.

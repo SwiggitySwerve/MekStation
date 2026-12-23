@@ -1,6 +1,7 @@
 import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { displayCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
@@ -55,7 +56,7 @@ export function EquipmentCatalogCard({
   const mobileRange = range.replaceAll(' ', '');
   const minimumRange = weapon?.ranges?.minimum || '—';
   // Damage belongs to weapons; ammunition shows its capacity as its own field.
-  const damage = weapon?.damage ?? '—';
+  const damage = displayCatalogDamage(weapon?.damage ?? '—', equipment.id);
   // The browser's unified item drops the data's "Variable weight/slots"
   // notes, so read them from the loaded electronics/misc record.
   const loader = getEquipmentLoader();

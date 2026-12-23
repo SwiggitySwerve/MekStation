@@ -4,6 +4,11 @@ import {
   isZweihanderPhysicalAttackType,
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
+import {
+  LANCE_PIERCE_CRITICAL_MODIFIER,
+  LANCE_PIERCE_DAMAGE,
+  rollLancePierce,
+} from '@/utils/gameplay/physicalAttacks/lancePenetration';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
@@ -13,6 +18,7 @@ import {
   applyPhysicalCriticalHits,
   applyPhysicalDamageClusters,
 } from './physicalAttackDamage';
+import { applyPhysicalDamage } from './physicalAttackDamageApplication';
 import {
   clearBrushOffSwarmingState,
   removeOneBrushOffINarcPod,
@@ -38,7 +44,7 @@ export function applyPhysicalDamageEffects(
     ...options,
     state: currentState,
   });
-  currentState = applyBrushOffMissAttackerDamage({
+  currentState = applyMissSelfDamage({
     ...options,
     state: currentState,
   });
@@ -88,7 +94,7 @@ function applyTargetPhysicalDamage(
     options.attackType === 'charge' || options.attackType === 'dfa'
       ? splitPhysicalDamageIntoClusters(options.result.targetDamage)
       : [options.result.targetDamage];
-  return applyPhysicalDamageClusters({
+  const state = applyPhysicalDamageClusters({
     state: options.state,
     grid: options.grid,
     events: options.events,
@@ -103,6 +109,35 @@ function applyTargetPhysicalDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
+    manifestsByUnit: options.manifestsByUnit,
+  });
+  return applyLancePierce({ ...options, state });
+}
+
+function applyLancePierce(
+  options: PhysicalAttackResolutionOptions,
+): IGameState {
+  const { attackType, d6Roller, result, state, target } = options;
+  const location = result.hitLocation;
+  if (
+    location === undefined ||
+    !rollLancePierce(attackType, state.units[target.id], location, d6Roller)
+  ) {
+    return state;
+  }
+  return applyPhysicalDamage({
+    state,
+    events: options.events,
+    gameId: options.gameId,
+    unitId: target.id,
+    sourceUnitId: options.unitId,
+    hitLocation: location,
+    damage: LANCE_PIERCE_DAMAGE,
+    internal: true,
+    criticalHitModifier: LANCE_PIERCE_CRITICAL_MODIFIER,
+    d6Roller,
+    optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
   });
 }
@@ -164,12 +199,11 @@ function applyTwoHandedZweihanderCriticals(
   });
 }
 
-function applyBrushOffMissAttackerDamage(
+function applyMissSelfDamage(
   options: PhysicalAttackResolutionOptions,
 ): IGameState {
   if (
     options.result.hit ||
-    options.attackType !== 'brush-off' ||
     options.result.attackerDamage <= 0 ||
     !options.result.hitLocation
   ) {
@@ -187,6 +221,7 @@ function applyBrushOffMissAttackerDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
   });
 }

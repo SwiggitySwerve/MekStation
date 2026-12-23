@@ -1,3 +1,4 @@
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
@@ -9,7 +10,6 @@ import {
   type ReadinessAuthority,
   type ReadinessCampaignFacts,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
@@ -17,15 +17,14 @@ import {
   type IUnitCombatState,
 } from '@/types/campaign/UnitCombatState';
 
+import catapult from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Catapult CPLT-C1.json';
 import {
   selectSoloUnitReadiness,
   soloDeploymentBlocker,
 } from '../soloUnitReadiness';
 
 const CATAPULT = 'catapult-cplt-c1';
-const design = adaptUnitFromData(
-  getNodeCanonicalUnitService().getByIdSync(CATAPULT, { strict: true })!,
-);
+const design = adaptUnitFromData(catapult as unknown as IFullUnit);
 const limits = unitMaxStateFromAdapted('bravo', design);
 const unit: IRosterUnitProjection = {
   unitId: 'bravo',

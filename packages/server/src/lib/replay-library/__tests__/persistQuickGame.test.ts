@@ -16,7 +16,6 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { toRecordableGameCreatedFixture } from '@/__tests__/helpers/replayWriterFixtures';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import {
   GameEventType,
@@ -30,6 +29,7 @@ import {
 } from '@/types/gameplay';
 
 import { buildQuickManifestEntry, persistQuickGame } from '../persistQuickGame';
+import { toRecordableGameCreatedFixture } from './replayWriterFixtures';
 
 const FIXTURE_GAME_ID = 'quick-test-1';
 

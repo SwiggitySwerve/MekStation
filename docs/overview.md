@@ -138,7 +138,7 @@ The code and its `RULES.md` files are the documentation. Construction rules are 
 2. Check [Open Work](OPEN-WORK.md) for what is wanted and not built.
 3. Implement with concrete types from `packages/engine/src/types/`.
 4. Add a test that fails without the change.
-5. Validate with `npm run validate:refactor`.
+5. Validate with `npm run verify`.
 
 ### Code Standards (highlights)
 

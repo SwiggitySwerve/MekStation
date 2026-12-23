@@ -24,6 +24,11 @@ import {
   buildC3TargetingOptions,
   buildEnvironmentalAttackModifiers,
 } from './combatProjection.conditions';
+import {
+  boardINarcHomingModifiers,
+  isTagDesignatorWeapon,
+} from './designatorMarkers';
+import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export {
   deriveIndirectFireProjection,
@@ -36,10 +41,11 @@ import {
 } from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
-import { isSemiGuidedLRM } from './specialWeaponMechanics';
+import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import {
+  calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
@@ -48,7 +54,6 @@ import {
   buildWeaponAttackTargetToHitState,
   combineAttackModifiers,
 } from './toHit/stateHydration';
-import { weaponTypeText } from './weaponTypeText';
 
 interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
@@ -108,6 +113,7 @@ export function buildAttackContextModifiers({
   attackerUnit,
   targetUnit,
   targetTerrainModifier,
+  targetTerrainFeatures = [],
   interveningTerrainEffects,
   environmentalConditions,
   weapon,
@@ -115,6 +121,7 @@ export function buildAttackContextModifiers({
   readonly attackerUnit: IGameState['units'][string];
   readonly targetUnit: IGameState['units'][string];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
+  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
@@ -122,6 +129,13 @@ export function buildAttackContextModifiers({
   return [
     calculateInterveningTerrainModifier(interveningTerrainEffects),
     filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
+    calculateEnhancedImagingTerrainModifier({
+      abilities: unitAbilityIds(attackerUnit),
+      neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
+      targetTerrain: targetTerrainFeatures,
+      target: targetUnit,
+      interveningEffects: interveningTerrainEffects,
+    }),
     calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
@@ -226,9 +240,7 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided: isSemiGuidedLRM(
-      weaponTypeText(primaryWeapon.id, primaryWeapon.name),
-    ),
+    isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
     targetTagDesignated: targetUnit.tagDesignated,
     targetEcmProtected: targetEcmProtectedForProjection(input),
     isIndirectFire: indirectFire?.available === true,
@@ -253,12 +265,24 @@ function calculateProjectionToHit(
   const primaryWeapon = weapons[0];
   const attackerState = buildProjectionAttackerState({
     ...input,
-    secondaryTarget: buildSecondaryTargetState(
-      combatState,
-      attacker.unitId,
-      targetUnitId,
-      input.primaryTargetId,
-    ),
+    contextModifiers: [
+      ...input.contextModifiers,
+      ...boardINarcHomingModifiers(
+        combatState.units,
+        attacker.unitId,
+        targetUnitId,
+        primaryWeapon,
+      ),
+    ],
+    // TAG fires in a phase of its own, so it is no secondary target.
+    secondaryTarget: isTagDesignatorWeapon(primaryWeapon)
+      ? undefined
+      : buildSecondaryTargetState(
+          combatState,
+          attacker.unitId,
+          targetUnitId,
+          input.primaryTargetId,
+        ),
   });
   const resolvedTargetTerrainFeatures =
     input.targetTerrainFeatures ??
@@ -369,6 +393,9 @@ export function deriveToHitProjection(
       attackerUnit,
       targetUnit,
       targetTerrainModifier,
+      targetTerrainFeatures:
+        input.targetTerrainFeatures ??
+        terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
       weapon: weapons[0],

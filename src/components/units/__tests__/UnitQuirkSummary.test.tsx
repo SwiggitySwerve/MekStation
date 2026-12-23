@@ -2,8 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 
 import type { IUnitContract } from '@/types/contracts';
 
-import { QUIRK_SUMMARY_UNITS } from '@/__tests__/fixtures/quirkSummaryUnits';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
+
+import { QUIRK_SUMMARY_UNITS } from './quirkSummaryUnits';
 
 const emptyMaps: IUnitContract['weaponQuirks'][] = [
   undefined,

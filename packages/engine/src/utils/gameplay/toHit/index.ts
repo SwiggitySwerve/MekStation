@@ -27,6 +27,7 @@ export {
   calculateHeatModifier,
   calculatePartialCoverModifier,
   calculateHullDownModifier,
+  calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,

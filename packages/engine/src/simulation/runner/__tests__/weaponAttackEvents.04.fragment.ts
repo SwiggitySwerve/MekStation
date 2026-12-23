@@ -174,7 +174,10 @@ it('NARC pod attaches when single-missile AMS fails its interception roll', () =
     heat: 0,
     projectileCount: 1,
   });
-  expect(result.state.units['opponent-1'].narcedBy).toContain(GameSide.Player);
+  // The pod works from the next turn (Entity.java:8555-8567).
+  expect(result.state.units['opponent-1'].pendingPods).toEqual([
+    expect.objectContaining({ marker: 'narc', teamId: GameSide.Player }),
+  ]);
   expect(amsInterception?.payload).toMatchObject({
     resolution: 'single-missile',
     projectilesIntercepted: 0,
@@ -231,8 +234,9 @@ it('iNARC homing pod hits attach variant marker state without standard NARC stat
     persistent: true,
     teamId: GameSide.Player,
   });
-  expect(result.state.units['opponent-1'].iNarcPods).toEqual([
+  expect(result.state.units['opponent-1'].pendingPods).toEqual([
     expect.objectContaining({
+      marker: 'inarc',
       teamId: GameSide.Player,
       podType: 'homing',
     }),

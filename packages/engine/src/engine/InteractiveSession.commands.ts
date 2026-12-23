@@ -9,6 +9,7 @@ import type {
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
@@ -202,10 +203,11 @@ export function activateInteractiveSessionMovementEnhancement(
 export function pivotInteractiveSessionTurret(
   context: IInteractiveSessionRuntimeContext,
   unitId: string,
-  secondaryFacing: Facing,
+  facing: Facing,
+  turret?: VehicleTurret,
 ): void {
   const session = context.getSession();
-  const next = pivotVehicleTurret(session, unitId, secondaryFacing);
+  const next = pivotVehicleTurret(session, unitId, facing, turret);
   if (next === session) return;
   context.setSession(next);
   tryFinalizeAndPublishInteractiveSession(context);

@@ -1,6 +1,5 @@
 import { IGameState, IToHitModifier } from '@/types/gameplay';
-import { isNarcCompatibleMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
-import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
+import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -15,21 +14,15 @@ export function iNarcHomingToHitModifier(options: {
   targetINarcedBy: readonly string[];
   targetEcmProtected?: boolean;
   weapon: IWeapon;
+  ammoState?: IGameState['units'][string]['ammoState'];
 }): IToHitModifier | null {
-  const { attackerTeamId, targetEcmProtected, targetINarcedBy, weapon } =
-    options;
-  if (attackerTeamId === undefined) return null;
-  if (targetEcmProtected === true) return null;
-  if (!targetINarcedBy.includes(attackerTeamId)) return null;
-  if (!isNarcCompatibleMissileWeapon(weaponTypeText(weapon.id, weapon.name))) {
-    return null;
-  }
-
-  return {
-    name: 'iNARC Homing',
-    value: -1,
-    source: 'equipment',
-  };
+  return iNarcHomingModifier({
+    attackerTeamId: options.attackerTeamId,
+    homingTeams: options.targetINarcedBy,
+    targetEcmProtected: options.targetEcmProtected,
+    weapon: options.weapon,
+    ammoState: options.ammoState,
+  });
 }
 
 export function iNarcHaywireToHitModifier(

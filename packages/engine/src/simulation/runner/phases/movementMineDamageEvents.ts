@@ -4,6 +4,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IPendingPSR,
+  type IUnitGameState,
   type GamePhase,
 } from '@/types/gameplay';
 import {
@@ -17,6 +18,7 @@ import {
   createLegDamagePSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 
+import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
 import { emitCritEvents } from './weaponAttackCriticalEvents';
 
@@ -28,6 +30,8 @@ export function emitMovementDamageChainEvents(options: {
   unitId: string;
   damageResult: IResolveDamageResult;
   previouslyDestroyed: readonly CombatLocation[];
+  /** The unit after this damage. */
+  target: IUnitGameState;
 }): void {
   const {
     damageResult,
@@ -127,6 +131,16 @@ export function emitMovementDamageChainEvents(options: {
     targetId: unitId,
     critEvents: damageResult.criticalEvents ?? [],
     targetAlreadyDestroyed: false,
+    phase,
+  });
+  emitNeuralFeedbackPilotEvent({
+    events,
+    gameId,
+    turn,
+    attackerId: unitId,
+    targetId: unitId,
+    damageResult,
+    target: options.target,
     phase,
   });
 }

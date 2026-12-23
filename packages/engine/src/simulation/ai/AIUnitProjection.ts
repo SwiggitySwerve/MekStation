@@ -7,15 +7,20 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
+import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
+import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { frontTurretFacingOf } from '@/utils/gameplay/vehicleFiringArc';
+import { turretMayTurn } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
   applyLiveVehicleMountArcsToWeapons,
   effectiveWeaponLocation,
@@ -83,8 +88,15 @@ export function projectAIUnit(
     attackerArcContextFromUnitState(unit.id, unit),
   );
   const torsoTwist = supportsTorsoTwist ? unit.torsoTwist : undefined;
-  const twistRange =
-    supportsTorsoTwist && !unit.isBracing ? torsoTwistRange(unit) : 0;
+  const vehicle = unit.combatState?.kind === 'vehicle';
+  // A turret turns to any facing, so three hexsides each way reaches them all.
+  const twistRange = vehicle
+    ? turretMayTurn(unit, 'main')
+      ? 3
+      : 0
+    : supportsTorsoTwist && !unit.isBracing
+      ? torsoTwistRange(unit)
+      : 0;
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -96,12 +108,23 @@ export function projectAIUnit(
     }),
     position: unit.position,
     facing: unit.facing,
-    ...(unit.secondaryFacing !== undefined && supportsTorsoTwist
+    ...(unit.secondaryFacing !== undefined && (supportsTorsoTwist || vehicle)
       ? { secondaryFacing: unit.secondaryFacing }
+      : {}),
+    ...(frontTurretFacingOf(unit) !== undefined
+      ? {
+          frontTurretFacing: frontTurretFacingOf(unit),
+          frontTurretMayTurn: turretMayTurn(unit, 'front'),
+        }
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
     ...(twistRange > 0 ? { torsoTwistRange: twistRange } : {}),
     heat: unit.heat,
+    ...(unit.iNarcPods?.length
+      ? { iNarcHomingTeams: iNarcHomingTeams(unit) }
+      : {}),
+    side: unit.side,
+    ammoState: unit.ammoState,
     heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
@@ -110,6 +133,8 @@ export function projectAIUnit(
         applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+          // It does no damage, and the computer does not plan around a mark.
+          .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) =>
             workingMachineGunArray(weapon, locatedWeapons, unit),
           ),
@@ -143,6 +168,7 @@ export function projectAIUnit(
       : {}),
     ...(unit.isEvading === true ? { isEvading: true } : {}),
     abilities: unit.abilities,
+    ...(pilotMovementFacts(unit).animalMimicGait && { animalMimicGait: true }),
     estimatedShotContext: {
       attackerState,
       targetState,

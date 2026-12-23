@@ -6,6 +6,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
 import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { pivotVehicleTurret } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { stageAttackGroups } from './InteractiveSession.actions.attack';
@@ -109,11 +110,15 @@ export function declareAuthoritativeAIAttack(input: {
       (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
-  const { secondaryFacing } = attackEvent.payload;
-  const aimed =
+  const { secondaryFacing, frontTurretFacing } = attackEvent.payload;
+  const turned =
     secondaryFacing === undefined
       ? session
       : torsoTwist(session, attackerId, secondaryFacing);
+  const aimed =
+    frontTurretFacing === undefined
+      ? turned
+      : pivotVehicleTurret(turned, attackerId, frontTurretFacing, 'front');
   const result = stageAttackGroups(
     {
       session: aimed,

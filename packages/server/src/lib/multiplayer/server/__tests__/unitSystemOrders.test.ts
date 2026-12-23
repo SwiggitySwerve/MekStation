@@ -8,8 +8,13 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GamePhase,
+  GameSide,
+  type UnitOrder,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
 import {
@@ -38,12 +43,15 @@ afterEach(async () => {
 });
 
 /** `unit-guest` pilots the design; its commander is `guest`. */
-async function deploy(design: string): Promise<void> {
+async function deploy(
+  design: string,
+  phase: GamePhase = GamePhase.WeaponAttack,
+): Promise<void> {
   battle = await CrewBattle.open({
     authority: false,
     unitRefs: { 'unit-guest': design },
   });
-  await battle.untilPhase(GamePhase.WeaponAttack);
+  await battle.untilPhase(phase);
 }
 
 /** The order changes nothing in the stored battle and the player is told. */
@@ -117,6 +125,77 @@ describe('clearing a jammed turret', () => {
   });
 });
 
+describe('clearing a jammed gun', () => {
+  const weaponId = 'manticore-heavy-tank-srm-6-1';
+  const clear = {
+    kind: 'ClearWeaponJam',
+    unitId: 'unit-guest',
+    weaponId,
+  } as const;
+  const jammed = () => battle.state.units['unit-guest'].jammedWeapons;
+
+  function jam(): void {
+    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    recordEvent(session, ({ id, currentState: { turn } }, sequence) =>
+      createCriticalHitResolvedEvent(
+        id,
+        sequence,
+        turn,
+        GamePhase.WeaponAttack,
+        'unit-guest',
+        VehicleLocation.TURRET,
+        0,
+        'weapon',
+        'SRM 6',
+        'weapon_jammed',
+        false,
+        undefined,
+        undefined,
+        weaponId,
+      ),
+    );
+  }
+
+  it('frees the gun and ends the fire of the unit', async () => {
+    await deploy('vehicles:manticore-heavy-tank');
+    jam();
+    await battle.untilActive('unit-guest');
+    expect(jammed()).toEqual([weaponId]);
+    expect(refusals(await battle.order('guest', clear))).toEqual([]);
+    expect(jammed()).toEqual([]);
+    expect(battle.activeUnitId).not.toBe('unit-guest');
+  });
+
+  it("is refused for another player's unit", async () => {
+    await deploy('vehicles:manticore-heavy-tank');
+    jam();
+    await battle.untilActive('unit-guest');
+    await expectRefused('ally', clear, 'unit-not-owned');
+    expect(jammed()).toEqual([weaponId]);
+  });
+});
+
+describe('charging a PPC capacitor', () => {
+  it('charges from the order, and only for its owner', async () => {
+    await deploy('colossus-cls-5s');
+    await battle.untilActive('unit-guest');
+    const weaponId = Object.values(
+      battle.state.units['unit-guest'].criticalSlotManifest?.left_arm ?? [],
+    ).find((slot) => slot.componentName === 'PPC')?.weaponId;
+    const charge = {
+      kind: 'SwitchEquipment',
+      unitId: 'unit-guest',
+      on: true,
+      weaponId,
+    } as const;
+    await expectRefused('ally', charge, 'unit-not-owned');
+    expect(refusals(await battle.order('guest', charge))).toEqual([]);
+    expect(battle.state.units['unit-guest'].ppcCapacitors).toEqual({
+      [weaponId!]: 'charging',
+    });
+  });
+});
+
 describe('switching stealth armor', () => {
   const off = {
     kind: 'SwitchStealthArmor',
@@ -154,5 +233,64 @@ describe('switching stealth armor', () => {
     await battle.untilActive('unit-guest');
     await expectRefused('ally', off, 'unit-not-owned');
     expect(archer().pendingStealthArmorOn).toBeUndefined();
+  });
+});
+
+describe('ECM, shutdown and dodge orders', () => {
+  const given = (order: UnitOrder) =>
+    ({ kind: 'UnitOrder', unitId: 'unit-guest', order }) as const;
+  const guest = () => battle.state.units['unit-guest'];
+
+  it('switches an ECM suite to ECCM from the next turn', async () => {
+    await deploy(ARCHER);
+    await battle.untilActive('unit-guest');
+    expect(refusals(await battle.order('guest', given('eccm')))).toEqual([]);
+    expect(guest().pendingECMMode).toBe('eccm');
+    expect(battle.activeUnitId).toBe('unit-guest');
+    const { turn } = battle.state;
+    await battle.nextPhase('host');
+    while (battle.state.turn === turn) await battle.nextPhase('host');
+    expect(guest().ecmMode).toBe('eccm');
+  });
+
+  it('shuts a unit down in place of moving and starts it up later', async () => {
+    await deploy(ARCHER, GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    expect(refusals(await battle.order('guest', given('shut-down')))).toEqual(
+      [],
+    );
+    expect(guest().shutdown).toBe(true);
+    expect(battle.activeUnitId).not.toBe('unit-guest');
+    const { turn } = battle.state;
+    await battle.nextPhase('host');
+    while (battle.state.turn === turn) await battle.nextPhase('host');
+    // Roll the next initiative; its winner says who moves first.
+    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    for (let i = 0; i < 2 && battle.state.phase !== GamePhase.Movement; i += 1)
+      await battle.order('host', {
+        kind: 'AdvancePhase',
+        ...(pendingInitiativeWinner(session.getSession())
+          ? { firstMover: GameSide.Player }
+          : {}),
+      });
+    await battle.untilActive('unit-guest');
+    expect(battle.state.phase).toBe(GamePhase.Movement);
+    expect(refusals(await battle.order('guest', given('start-up')))).toEqual(
+      [],
+    );
+    expect(guest().shutdown).toBe(false);
+  });
+
+  it('is refused for a dodge without the ability', async () => {
+    await deploy(ARCHER);
+    await battle.untilActive('unit-guest');
+    await expectRefused('guest', given('dodge'));
+  });
+
+  it("is refused for another player's unit", async () => {
+    await deploy(ARCHER);
+    await battle.untilActive('unit-guest');
+    await expectRefused('ally', given('eccm'), 'unit-not-owned');
+    expect(guest().pendingECMMode).toBeUndefined();
   });
 });

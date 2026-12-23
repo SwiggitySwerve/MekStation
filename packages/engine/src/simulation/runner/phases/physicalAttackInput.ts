@@ -15,6 +15,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -62,7 +63,9 @@ export function buildPhysicalAttackInput(options: {
     target.isAirborne,
   );
   const effectiveLimb =
-    selection.declaredLimb ?? defaultPhysicalAttackLimb(attackType);
+    selection.declaredLimb ??
+    carriedWeaponLimb(unit.criticalSlotManifest, attackType) ??
+    defaultPhysicalAttackLimb(attackType);
 
   return {
     attackInput: {
@@ -207,6 +210,7 @@ export function buildPhysicalAttackInput(options: {
         target.position,
       ),
       pilotAbilities: unit.abilities,
+      neuralInterfaceActive: unit.neuralInterfaceActive,
       unitQuirks: unit.unitQuirks,
       elevationDifference,
       terrainContext: grid && buildPhysicalTerrainContext(unit, target, grid),

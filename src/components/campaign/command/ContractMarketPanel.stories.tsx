@@ -7,8 +7,9 @@
 
 import type { Meta, StoryObj } from '@storybook/react';
 
+import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
+
 import { paddedDarkCampaignStoryParameters } from '../campaignStoryParameters';
-import { SAMPLE_OFFERS } from './__fixtures__/commandFixtures';
 import { CommandError } from './CommandStates';
 import { ContractMarketPanel } from './ContractMarketPanel';
 

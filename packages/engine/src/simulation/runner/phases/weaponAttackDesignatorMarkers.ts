@@ -3,94 +3,15 @@ import {
   GamePhase,
   IGameEvent,
   IGameState,
-  type IINarcPodState,
+  type IDesignatorMarkerAppliedPayload,
 } from '@/types/gameplay';
 import { hexLine } from '@/utils/gameplay/hexMath';
 import { hasINarcPodType } from '@/utils/gameplay/missileGuidance';
-import {
-  isEquivalentINarcPod,
-  isNarc,
-  isTAG,
-} from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 import { appendAttackResolvedEvent, createGameEvent } from './utils';
-
-export function isNarcBeaconWeapon(weapon: IWeapon): boolean {
-  const text = weaponTypeText(weapon.id, weapon.name).toLowerCase();
-  if (/\bi[-\s]?narc\b/.test(text) || text.includes('inarc')) {
-    return false;
-  }
-  return isNarc(text);
-}
-
-export function isINarcBeaconWeapon(weapon: IWeapon): boolean {
-  const text = weaponTypeText(weapon.id, weapon.name).toLowerCase();
-  return /\bi[-\s]?narc\b/.test(text) || text.includes('inarc');
-}
-
-export function iNarcPodTypeFromAmmoWeaponType(
-  ammoWeaponType: string | undefined,
-): IINarcPodState['podType'] | undefined {
-  const normalized = (ammoWeaponType ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-');
-
-  if (/(?:^|-)ecm(?:-|$)/.test(normalized)) return 'ecm';
-  if (/(?:^|-)haywire(?:-|$)/.test(normalized)) return 'haywire';
-  if (/(?:^|-)nemesis(?:-|$)/.test(normalized)) return 'nemesis';
-  if (/(?:^|-)explosive(?:-|$)/.test(normalized)) return undefined;
-  if (
-    /(?:^|-)homing(?:-|$)/.test(normalized) ||
-    /(?:^|-)i?narc(?:-|$)/.test(normalized)
-  ) {
-    return 'homing';
-  }
-  return undefined;
-}
-
-export function isINarcExplosiveAmmoWeaponType(
-  ammoWeaponType: string | undefined,
-): boolean {
-  const normalized = (ammoWeaponType ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-');
-
-  return (
-    /(?:^|-)i?narc(?:-|$)/.test(normalized) &&
-    /(?:^|-)explosive(?:-|$)/.test(normalized)
-  );
-}
-
-export function isTagDesignatorWeapon(weapon: IWeapon): boolean {
-  return isTAG(weaponTypeText(weapon.id, weapon.name));
-}
-
-export function markTargetNarcedBy(options: {
-  currentState: IGameState;
-  targetId: string;
-  attackerTeamId: string | undefined;
-}): IGameState {
-  const { attackerTeamId, targetId } = options;
-  const target = options.currentState.units[targetId];
-  if (!target || !attackerTeamId) return options.currentState;
-
-  const narcedBy = target.narcedBy ?? [];
-  if (narcedBy.includes(attackerTeamId)) return options.currentState;
-
-  return {
-    ...options.currentState,
-    units: {
-      ...options.currentState.units,
-      [targetId]: {
-        ...target,
-        narcedBy: [...narcedBy, attackerTeamId],
-      },
-    },
-  };
-}
 
 export {
   iNarcHomingTeams,
@@ -185,107 +106,21 @@ export function findINarcNemesisRedirectTarget(options: {
     )[0]?.id;
 }
 
-export function markTargetINarcPod(options: {
-  currentState: IGameState;
-  targetId: string;
-  attackerTeamId: string | undefined;
-  location?: string;
-  podType: IINarcPodState['podType'];
-}): IGameState {
-  const { attackerTeamId, location, podType, targetId } = options;
-  const target = options.currentState.units[targetId];
-  if (!target || !attackerTeamId) return options.currentState;
-
-  const iNarcPods = target.iNarcPods ?? [];
-  const incomingPod = { teamId: attackerTeamId, podType };
-  const alreadyAttached = iNarcPods.some((pod) =>
-    isEquivalentINarcPod(pod, incomingPod),
-  );
-  if (alreadyAttached) return options.currentState;
-
-  const pod: IINarcPodState = {
-    teamId: attackerTeamId,
-    podType,
-    ...(location !== undefined ? { location } : {}),
-  };
-
-  return {
-    ...options.currentState,
-    units: {
-      ...options.currentState.units,
-      [targetId]: {
-        ...target,
-        iNarcPods: [...iNarcPods, pod],
-      },
-    },
-  };
-}
-
-export function markTargetTagDesignated(
-  currentState: IGameState,
-  targetId: string,
-): IGameState {
-  const target = currentState.units[targetId];
-  if (!target || target.tagDesignated === true) return currentState;
-
-  return {
-    ...currentState,
-    units: {
-      ...currentState.units,
-      [targetId]: {
-        ...target,
-        tagDesignated: true,
-      },
-    },
-  };
-}
-
 export function emitDesignatorMarkerApplied(options: {
   events: IGameEvent[];
   gameId: string;
-  turn: number;
-  unitId: string;
-  targetId: string;
-  weaponId: string;
-  marker: 'inarc' | 'narc' | 'tag';
-  podType?: IINarcPodState['podType'];
-  persistent: boolean;
-  location?: string;
-  teamId?: string;
+  payload: IDesignatorMarkerAppliedPayload;
 }): void {
-  const {
-    events,
-    gameId,
-    location,
-    marker,
-    persistent,
-    podType,
-    targetId,
-    teamId,
-    turn,
-    unitId,
-    weaponId,
-  } = options;
-
+  const { events, gameId, payload } = options;
   events.push(
     createGameEvent(
       gameId,
       events.length,
       GameEventType.DesignatorMarkerApplied,
-      turn,
+      payload.turn,
       GamePhase.WeaponAttack,
-      {
-        attackerId: unitId,
-        targetId,
-        weaponId,
-        marker,
-        ...(podType !== undefined ? { podType } : {}),
-        persistent,
-        turn,
-        ...(location !== undefined ? { location } : {}),
-        ...(teamId !== undefined ? { teamId } : {}),
-      },
-      unitId,
+      payload,
+      payload.attackerId,
     ),
   );
 }

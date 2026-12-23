@@ -12,6 +12,7 @@ import type {
   IWeaponAssignment,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -116,9 +117,11 @@ export function setAssignmentModeReducer(
 export function setComposedTwistReducer(
   state: IAttackIntentState,
   twist: Facing | null,
+  turret?: VehicleTurret,
 ): IAttackIntentState {
-  if (state.composedTwist === twist) return state;
-  return { ...state, composedTwist: twist };
+  const key = turret === 'front' ? 'composedFrontTurret' : 'composedTwist';
+  if ((state[key] ?? null) === twist) return state;
+  return { ...state, [key]: twist };
 }
 
 /** Reset the whole composition (unit change, phase change, post-commit). */

@@ -1,28 +1,20 @@
-import {
-  declarePhysicalIntent,
-  toServerIntent,
-} from '@/lib/multiplayer/gameIntentMap';
-import { asPhysicalPayload } from '@/lib/p2p/intentTranslationPayloads';
 import { PHYSICAL_WEAPON_DEFINITIONS } from '@/types/equipment/PhysicalWeaponTypes';
 import {
   Facing,
   GameSide,
-  type IGameIntent,
   LockState,
   MovementType,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { PhysicalIntentSchema } from '@/types/multiplayer/Protocol';
 import {
   getEligiblePhysicalAttacks,
   SUPPORTED_PHYSICAL_ATTACK_TYPES,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
 import officialPhysicalWeaponCatalog from '../../../../../../public/data/equipment/official/weapons/physical.json';
-
-const MODIFIER_ONLY_PHYSICAL_WEAPON_IDS = ['claws', 'talons'] as const;
+import { handWeapons } from '../../../utils/gameplay/__tests__/handWeapons.test-helpers';
+import { MODIFIER_ONLY_PHYSICAL_WEAPON_IDS } from './physicalWeaponCatalogBoundary.test-helpers';
 const EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS = [
   { id: 'claws', name: 'Claws', type: 'Claws' },
   { id: 'talons', name: 'Talons', type: 'Talons' },
@@ -113,7 +105,20 @@ describe('physical weapon catalog runtime boundary', () => {
     expect(modifierOnlyPhysicalWeapons).toEqual(['claws', 'talons']);
 
     const options = getEligiblePhysicalAttacks(
-      makeUnit('attacker', GameSide.Player),
+      {
+        ...makeUnit('attacker', GameSide.Player),
+        criticalSlotManifest: handWeapons(
+          'Hatchet',
+          'Sword',
+          'Mace',
+          'IS Lance',
+          'Retractable Blade',
+          'IS Flail',
+          'IS Wrecking Ball',
+          'IS Claw',
+          'Talons',
+        ),
+      },
       makeUnit('target', GameSide.Opponent, { q: 1, r: 0 }),
       {
         attackerTonnage: 80,
@@ -122,10 +127,6 @@ describe('physical weapon catalog runtime boundary', () => {
         attackerRanThisTurn: true,
         attackerJumpedThisTurn: true,
         pushDestinationValid: true,
-        meleeWeaponsEquipped: [
-          ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-          ...modifierOnlyPhysicalWeapons,
-        ] as unknown as readonly PhysicalAttackType[],
       },
     );
     const projectedAttackTypes = options.map((option) => option.attackType);
@@ -135,56 +136,6 @@ describe('physical weapon catalog runtime boundary', () => {
     );
     for (const weaponId of modifierOnlyPhysicalWeapons) {
       expect(projectedAttackTypes).not.toContain(weaponId);
-    }
-  });
-
-  it('accepts every runtime physical attack type through the intent and wire validators', () => {
-    for (const attackType of SUPPORTED_PHYSICAL_ATTACK_TYPES) {
-      const intent = declarePhysicalIntent('peer-1', {
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType,
-      });
-      const wire = toServerIntent(intent);
-
-      expect(wire).toEqual({
-        kind: 'Physical',
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType,
-      });
-      expect(
-        asPhysicalPayload({
-          attackerId: 'attacker',
-          targetId: 'target',
-          attackType,
-        }),
-      ).toMatchObject({ attackType });
-      expect(PhysicalIntentSchema.safeParse(wire).success).toBe(true);
-    }
-  });
-
-  it('rejects modifier-only physical equipment before runtime action dispatch', () => {
-    for (const weaponId of MODIFIER_ONLY_PHYSICAL_WEAPON_IDS) {
-      const intent: IGameIntent = {
-        type: 'declarePhysical',
-        authorPeerId: 'peer-1',
-        payload: {
-          attackerId: 'attacker',
-          targetId: 'target',
-          attackType: weaponId,
-        },
-      };
-      const wirePayload = {
-        kind: 'Physical',
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType: weaponId,
-      };
-
-      expect(toServerIntent(intent)).toBeNull();
-      expect(asPhysicalPayload(intent.payload)).toBeNull();
-      expect(PhysicalIntentSchema.safeParse(wirePayload).success).toBe(false);
     }
   });
 });

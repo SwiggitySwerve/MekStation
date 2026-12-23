@@ -69,6 +69,7 @@ export const aerospaceCombatStateSchema = z
     heatSinks: amount,
     fuelRemaining: amount,
     controlRollsFailed: count,
+    outOfControl: z.boolean().optional(),
     thrustPenalty: count,
     engineHits: count.optional(),
     offMap: z.boolean(),

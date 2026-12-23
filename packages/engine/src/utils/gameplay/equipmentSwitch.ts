@@ -1,0 +1,225 @@
+/** The orders that charge a PPC capacitor or switch a Blue Shield. */
+import {
+  GameEventType,
+  GamePhase,
+  GameStatus,
+  type IAttackDeclaredPayload,
+  type IEquipmentOrder,
+  type IGameSession,
+  type IUnitGameState,
+} from '@/types/gameplay';
+
+import type { DiceRoller } from './diceTypes';
+
+import { getLiveWeaponLegality } from './attackLegality';
+import { createEventBase } from './gameEvents/base';
+import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
+import {
+  getActivePhaseUnitId,
+  isActivationComplete,
+  PHASE_LOCK_EVENTS,
+} from './gameSessionActivation';
+import { appendEvent } from './gameSessionEvents';
+import {
+  blueShieldActive,
+  blueShieldIntact,
+  holdsCharge,
+  ppcCapacitorMounts,
+} from './gameState/switchedEquipmentState';
+import { getUnitOperability } from './unitOperability';
+
+const LOCATION_LABEL: Readonly<Record<string, string>> = {
+  head: 'Head',
+  center_torso: 'Center Torso',
+  left_torso: 'Left Torso',
+  right_torso: 'Right Torso',
+  left_arm: 'Left Arm',
+  right_arm: 'Right Arm',
+  left_leg: 'Left Leg',
+  right_leg: 'Right Leg',
+};
+
+function capacitorOrders(
+  session: IGameSession,
+  unit: IUnitGameState,
+): readonly IEquipmentOrder[] {
+  const { turn } = session.currentState;
+  const declared = session.events
+    .filter(
+      (event) =>
+        event.turn === turn && event.type === GameEventType.AttackDeclared,
+    )
+    .flatMap(
+      (event) => (event.payload as IAttackDeclaredPayload).weapons ?? [],
+    );
+  return ppcCapacitorMounts(unit).flatMap(
+    ({ weaponId, location, working }): IEquipmentOrder[] => {
+      const charge = unit.ppcCapacitors?.[weaponId];
+      // A charging PPC cannot fire, so ask about the gun without its charge.
+      const usable = getLiveWeaponLegality(
+        { id: weaponId, location },
+        { ...unit, ppcCapacitors: undefined },
+      ).legal;
+      if (!working || !usable || charge === 'fired') return [];
+      const on = charge === undefined || charge === 'discharging';
+      if (charge === undefined && declared.includes(weaponId)) return [];
+      return [
+        {
+          weaponId,
+          on,
+          label: `${on ? 'Charge PPC Capacitor' : 'PPC Capacitor Off'} (${LOCATION_LABEL[location] ?? location})`,
+          detail: on
+            ? 'The PPC cannot fire this turn. Makes 5 heat a turn; the charged shot does 5 more damage.'
+            : charge === 'charging'
+              ? 'Stops charging.'
+              : 'The charge is let go when the turn ends.',
+        },
+      ];
+    },
+  );
+}
+
+/**
+ * What the unit may be told to switch now: in its own activation. The damper
+ * needs to be whole; a burned out one is gone for the battle.
+ */
+export function equipmentOrders(
+  session: IGameSession | null | undefined,
+  unitId: string | null | undefined,
+): readonly IEquipmentOrder[] {
+  if (!session) return [];
+  const { phase, status, units } = session.currentState;
+  const unit = unitId ? units[unitId] : undefined;
+  if (
+    !unit ||
+    status !== GameStatus.Active ||
+    PHASE_LOCK_EVENTS[phase] === undefined ||
+    !getUnitOperability(unit).canAct ||
+    isActivationComplete(unit) ||
+    getActivePhaseUnitId(session) !== unit.id
+  )
+    return [];
+  const shield: IEquipmentOrder[] = [];
+  if (
+    unit.hasBlueShield &&
+    !unit.blueShieldBurnedOut &&
+    blueShieldIntact(unit)
+  ) {
+    const on = !(unit.pendingBlueShieldOn ?? unit.blueShieldOn === true);
+    shield.push({
+      on,
+      label: on ? 'Blue Shield On' : 'Blue Shield Off',
+      detail: 'Takes effect next turn.',
+    });
+  }
+  return [...shield, ...capacitorOrders(session, unit)];
+}
+
+export function mayOrderEquipmentSwitch(
+  session: IGameSession,
+  unitId: string,
+  on: boolean,
+  weaponId?: string,
+): boolean {
+  return equipmentOrders(session, unitId).some(
+    (order) => order.on === on && order.weaponId === weaponId,
+  );
+}
+
+/** The session with the order recorded, or unchanged if it may not be given. */
+export function orderEquipmentSwitch(
+  session: IGameSession,
+  unitId: string,
+  on: boolean,
+  weaponId?: string,
+): IGameSession {
+  if (!mayOrderEquipmentSwitch(session, unitId, on, weaponId)) return session;
+  const { turn, phase } = session.currentState;
+  return appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.EquipmentSwitched,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+  });
+}
+
+/**
+ * A charged PPC whose attack roll is a 2 is destroyed (PPCHandler.java:226-232,
+ * TWRulesWeapons.java:150-170).
+ */
+export function loseChargedPpcOnTwo(
+  session: IGameSession,
+  unitId: string,
+  weaponId: string,
+  attackRoll: number,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  if (attackRoll !== 2 || !holdsCharge(unit?.ppcCapacitors?.[weaponId]))
+    return session;
+  const slot = Object.entries(unit.criticalSlotManifest ?? {})
+    .flatMap(([location, entries]) =>
+      entries.map((entry) => ({ ...entry, location })),
+    )
+    .find((entry) => entry.weaponId === weaponId && !entry.destroyed);
+  if (!slot) return session;
+  return appendEvent(
+    session,
+    createCriticalHitResolvedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId,
+      location: slot.location,
+      slotIndex: slot.slotIndex,
+      componentType: 'weapon',
+      componentName: slot.componentName,
+      effect: 'PPC capacitor failure',
+      destroyed: true,
+      weaponId,
+    }),
+  );
+}
+
+/**
+ * Count a turn of an active damper and, from the sixth on, roll 2d6 against
+ * turns - 3 for it to hold (TWGameManager.java:18020,
+ * TWRulesEquipment.java:124). Aircraft never roll. The roll ends the turn,
+ * where MegaMek rolls as the next one starts.
+ */
+export function checkBlueShield(
+  session: IGameSession,
+  unitId: string,
+  diceRoller: DiceRoller,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  if (!unit || !blueShieldActive(unit)) return session;
+  const turnsUsed = (unit.blueShieldTurns ?? 0) + 1;
+  const rolls =
+    turnsUsed >= 6 &&
+    unit.pendingBlueShieldOn !== false &&
+    unit.combatState?.kind !== 'aero';
+  const targetNumber = turnsUsed - 3;
+  const roll = rolls ? diceRoller().total : undefined;
+  return appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.BlueShieldChecked,
+      session.currentState.turn,
+      GamePhase.Heat,
+      unitId,
+    ),
+    payload: {
+      unitId,
+      turnsUsed,
+      ...(roll === undefined ? {} : { targetNumber, roll }),
+      burnedOut: roll !== undefined && roll < targetNumber,
+    },
+  });
+}

@@ -16,7 +16,7 @@ import {
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type Facing } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -24,8 +24,10 @@ import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targe
 import { deriveToHitProjection } from '@/utils/gameplay/combatProjection.toHit';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { loadedStatus } from '@/utils/gameplay/mmlRounds';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { markTurretPivoted } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
@@ -41,6 +43,7 @@ function buildComposerProjectionInputs({
   attackerId,
   attackerUnit,
   composedTwist,
+  composedFrontTurret,
   targetId,
   gunnery,
 }: {
@@ -49,6 +52,7 @@ function buildComposerProjectionInputs({
   readonly attackerId: string;
   readonly attackerUnit: IUnitGameState;
   readonly composedTwist: IAttackIntentState['composedTwist'];
+  readonly composedFrontTurret?: IAttackIntentState['composedFrontTurret'];
   readonly targetId: string;
   readonly gunnery: number;
 }): {
@@ -86,6 +90,7 @@ function buildComposerProjectionInputs({
             }),
           ),
           torsoTwist: undefined,
+          ...draftedTurrets(patchedState, composedTwist, composedFrontTurret),
         }
       : patchedState;
     patchedUnits[unitId] = projectedState;
@@ -114,6 +119,31 @@ function buildComposerProjectionInputs({
     units: patchedUnits,
   };
   return { attacker, tokens, combatState };
+}
+
+/** What firing will have recorded for the drafted turret turns: the front
+ * turret's bearing, and a chin turret's pivot penalty. */
+function draftedTurrets(
+  unit: IUnitGameState,
+  main: Facing | null,
+  front: Facing | null | undefined,
+): Partial<IUnitGameState> {
+  if (unit.combatState?.kind !== 'vehicle') return {};
+  const turnsMain =
+    main !== null && main !== (unit.secondaryFacing ?? unit.facing);
+  return {
+    ...(front != null
+      ? { frontTurretOffset: (front - unit.facing + 6) % 6 }
+      : {}),
+    ...(turnsMain
+      ? {
+          combatState: {
+            kind: 'vehicle',
+            state: markTurretPivoted(unit.combatState.state),
+          },
+        }
+      : {}),
+  };
 }
 
 type ForecastRows = Map<
@@ -304,6 +334,7 @@ function projectVolleyGroups(
       attackerId,
       attackerUnit: unit,
       composedTwist: intent.composedTwist,
+      composedFrontTurret: intent.composedFrontTurret,
       targetId,
       gunnery: context.gunnery,
     });
@@ -339,7 +370,11 @@ function projectVolleyGroups(
         ) {
           forecasts.set(
             option.weaponId,
-            forecastRow(option.toHitNumber, option.damage),
+            forecastRow(
+              option.toHitNumber,
+              option.damage,
+              hasGunneryAptitude(unit.abilities),
+            ),
           );
           if (projection.indirectFireAvailable) indirect.add(option.weaponId);
         } else {
@@ -384,6 +419,7 @@ function projectVolleyGroups(
             shot.toHitNumber,
             weaponImpactForStatus(weapon, distance, combatState.units[targetId])
               .damage,
+            hasGunneryAptitude(unit.abilities),
           ),
         );
     }
@@ -391,10 +427,10 @@ function projectVolleyGroups(
   return result;
 }
 
-function forecastRow(finalToHit: number, damage: number) {
+function forecastRow(finalToHit: number, damage: number, aptitude: boolean) {
   return {
     finalToHit,
-    hitProbability: getTwoD6HitProbability(finalToHit),
+    hitProbability: getTwoD6HitProbability(finalToHit, aptitude),
     damage,
   };
 }

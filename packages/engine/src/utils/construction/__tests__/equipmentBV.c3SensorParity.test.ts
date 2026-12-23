@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   getEquipmentEntry,
@@ -24,9 +24,7 @@ describe('C3 remote sensor launcher identity', () => {
     });
   });
   it('matches Java for Hi-Scout Cunnington without changing C3 Master', () => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:hi-scout-drone-carrier-cunnington',
-    );
+    const unit = catalogUnitById('vehicles:hi-scout-drone-carrier-cunnington');
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(515);
     expect(resolveEquipmentBV('c3-master').battleValue).toBe(0);

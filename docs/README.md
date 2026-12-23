@@ -21,7 +21,6 @@ Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 - [Open Work](./OPEN-WORK.md) - What is not built yet and still wanted
 - [Owner Decisions](./OWNER-DECISIONS.md) - Decisions that still bind
 - [Campaign House Rules](./CAMPAIGN-HOUSE-RULES.md) - The rules a game master can change
-- [Repository Split](./repository-split/2026-12-22-repository-split.md) - The plan for smaller projects and faster checks
 
 ### Development
 
@@ -34,6 +33,7 @@ Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 ### Architecture
 
 - [Packages](../packages/README.md) - What the engine, play, server and web app hold and may import
+- [Scripts](../scripts/README.md) - What each folder of tools is for and how to run it
 - [Campaign Combat Loop](./architecture/campaign-combat-loop.md) - End-to-end round trip from contract to campaign state (Wave 5 closure)
 - [Aerospace Combat 2D](./architecture/aerospace-combat-2d.md) - Aerospace-specific combat layer
 

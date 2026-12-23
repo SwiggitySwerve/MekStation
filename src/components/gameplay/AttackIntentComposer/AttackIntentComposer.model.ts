@@ -19,7 +19,9 @@ import type { IAttackComposerContext } from '@/lib/battle-session/planning/attac
 import type {
   Facing,
   IAttackIntentState,
+  IGameSession,
   IGameState,
+  IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -39,14 +41,23 @@ import {
   intentWeaponGeometry,
   type IVolleyLedgerTotals,
 } from '@/lib/battle-session/planning/attackIntent.derive';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
   isMultiMissileLauncher,
   loadedStatus,
 } from '@/utils/gameplay/mmlRounds';
+import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
+import {
+  turretFacingOf,
+  turretMayTurn,
+  type VehicleTurret,
+} from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
+import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
   IListedWeaponStats,
@@ -128,6 +139,7 @@ function listedWeaponStats(weapon: IWeaponStatus): IListedWeaponStats | null {
 }
 
 interface IWeaponPaletteRowBuildContext {
+  readonly turrets: readonly ITurretControl[];
   readonly intent: IAttackIntentState;
   readonly context: IAttackComposerContext;
   readonly geometry: ReturnType<typeof intentWeaponGeometry>;
@@ -172,9 +184,12 @@ function buildWeaponPaletteRow(
   // illegal at source, never auto-deselect).
   const togglesOff =
     assignment !== undefined && assignment.targetId === intent.focusedTargetId;
+  // An anti-missile system answers missiles by itself; nobody aims it.
+  const automatic = isAMSMount(weapon.id, weapon.name);
   const toggleDisabled =
-    !togglesOff &&
-    (intent.focusedTargetId === null || legality?.available !== true);
+    automatic ||
+    (!togglesOff &&
+      (intent.focusedTargetId === null || legality?.available !== true));
   const previewForecast =
     assignment === undefined && !toggleDisabled
       ? rowContext.preview.get(weapon.id)
@@ -197,18 +212,27 @@ function buildWeaponPaletteRow(
         }
       : null,
     toggleDisabled,
-    toggleDisabledReason: toggleDisabledReason({
-      toggleDisabled,
-      focusedTargetId: intent.focusedTargetId,
-      blockedReason: legality?.blockedReason,
-    }),
-    awaitingTarget: toggleDisabled && intent.focusedTargetId === null,
+    toggleDisabledReason: automatic
+      ? 'Fires automatically'
+      : toggleDisabledReason({
+          toggleDisabled,
+          focusedTargetId: intent.focusedTargetId,
+          blockedReason: turretHint(
+            legality?.blockedReason,
+            weapon,
+            rowContext.turrets,
+          ),
+        }),
+    awaitingTarget:
+      !automatic && toggleDisabled && intent.focusedTargetId === null,
     blockedDestinationName:
-      toggleDisabled && intent.focusedTargetId !== null
+      !automatic && toggleDisabled && intent.focusedTargetId !== null
         ? (unitName(context, intent.focusedTargetId) ?? undefined)
         : undefined,
-    assignmentBlockedReason: rowContext.projection.blockedReasons.get(
-      weapon.id,
+    assignmentBlockedReason: turretHint(
+      rowContext.projection.blockedReasons.get(weapon.id),
+      weapon,
+      rowContext.turrets,
     ),
     mode:
       assignment?.mode ??
@@ -253,6 +277,7 @@ export function buildWeaponPaletteRows(
           ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
+          composedFrontTurret: intent.composedFrontTurret,
           grid,
           minimumRangeApplies: true,
         })
@@ -268,12 +293,14 @@ export function buildWeaponPaletteRows(
     ].map((option) => [option.weaponId, option]),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
+  const turrets = buildTurretControls(unit, session, intent);
   const assignmentByWeaponId = new Map(
     intent.assignments.map((assignment) => [assignment.weaponId, assignment]),
   );
 
   return context.weapons.map((weapon) =>
     buildWeaponPaletteRow(weapon, {
+      turrets,
       intent,
       context,
       geometry,
@@ -414,10 +441,12 @@ export function anyLegalAssignment(
 
 /** One Twist Control option (Left / Straight / Right). */
 export interface ITwistOption {
-  readonly key: 'left' | 'none' | 'right';
+  readonly key: string;
   readonly label: string;
   /** Absolute secondary facing this option composes (null = no twist). */
   readonly facing: Facing | null;
+  /** Where the choice points, when that is not `facing` or the hull's front. */
+  readonly points?: Facing;
   readonly active: boolean;
 }
 
@@ -452,4 +481,76 @@ export function buildTwistOptions(
       active: composedTwist === right,
     },
   ];
+}
+
+/** One turret the player may turn now, with the six facings it can take. */
+export interface ITurretControl {
+  readonly turret: VehicleTurret;
+  readonly label: string;
+  readonly testId: 'turret' | 'front-turret';
+  readonly options: readonly ITwistOption[];
+}
+
+/** The facings as hexsides clockwise from the hull, laid out as a dial. */
+const TURRET_DIAL = [
+  ['left-front', 'Left Front', 5],
+  ['forward', 'Forward', 0],
+  ['right-front', 'Right Front', 1],
+  ['left-rear', 'Left Rear', 4],
+  ['rear', 'Rear', 3],
+  ['right-rear', 'Right Rear', 2],
+] as const;
+
+/**
+ * The turret controls of a vehicle: none for a turret that cannot turn now.
+ * Choosing the facing it already has drafts no turn.
+ */
+export function buildTurretControls(
+  unit: IUnitGameState,
+  session: IGameSession | null,
+  intent: Pick<IAttackIntentState, 'composedTwist' | 'composedFrontTurret'>,
+): readonly ITurretControl[] {
+  const dual = hasTwoTurrets(unit);
+  return (['main', 'front'] as const)
+    .filter((turret) =>
+      turretMayTurn(unit, turret, session?.events, session?.currentState.turn),
+    )
+    .map((turret) => {
+      const current = turretFacingOf(unit, turret);
+      const chosen =
+        (turret === 'front'
+          ? intent.composedFrontTurret
+          : intent.composedTwist) ?? current;
+      return {
+        turret,
+        label:
+          turret === 'front' ? 'Front Turret' : dual ? 'Rear Turret' : 'Turret',
+        testId: turret === 'front' ? 'front-turret' : 'turret',
+        options: TURRET_DIAL.map(([key, label, hexsides]) => {
+          const facing = ((unit.facing + hexsides) % 6) as Facing;
+          return {
+            key,
+            label,
+            facing: facing === current ? null : facing,
+            points: facing,
+            active: facing === chosen,
+          };
+        }),
+      };
+    });
+}
+
+/** Tells the player that turning the turret would bring a gun to bear. */
+function turretHint(
+  reason: string | undefined,
+  weapon: IWeaponStatus,
+  turrets: readonly ITurretControl[],
+): string | undefined {
+  if (!reason?.endsWith(' arc') || !isVehicleTurretMount(weapon)) return reason;
+  const turret =
+    weapon.vehicleMountLocation === VehicleLocation.TURRET_2 ? 'front' : 'main';
+  const control = turrets.find((entry) => entry.turret === turret);
+  return control
+    ? `${reason}: turn the ${control.label.toLowerCase()}`
+    : reason;
 }

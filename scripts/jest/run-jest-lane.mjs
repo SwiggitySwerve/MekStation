@@ -22,7 +22,7 @@ const perfSensitiveTests = [
   'packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
-  'src/__tests__/performance.test.tsx',
+  'src/components/simulation-viewer/__tests__/performance.test.tsx',
   'packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts',
 ];
 

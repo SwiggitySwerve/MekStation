@@ -58,8 +58,10 @@ export interface IAttackEvent {
     calledShots?: Readonly<Record<string, boolean>>;
     /** Optional per-weapon teammate-assisted called shots keyed by weapon id. */
     teammateCalledShots?: Readonly<Record<string, boolean>>;
-    /** Turn the torso to this facing before firing; absent for no twist. */
+    /** Turn the torso, or a tank's main turret, to this facing before firing. */
     secondaryFacing?: Facing;
+    /** Turn a tank's front turret to this facing before firing. */
+    frontTurretFacing?: Facing;
   };
 }
 

@@ -23,7 +23,10 @@ import {
   validateSuppliedMovementPath,
   type ISuppliedMovementPathValidation,
 } from './commitValidationPath';
-import { movementCostContextForCapability } from './costContext';
+import {
+  movementCostContextForCapability,
+  pilotMovementFacts,
+} from './costContext';
 import { buildMovementEventPath } from './eventPath';
 import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
@@ -435,7 +438,7 @@ function committedMovementCostContext(
     {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
-      pilotAbilities: input.unit.abilities,
+      ...pilotMovementFacts(input.unit),
       lateralShiftUnit: lateralShiftUnitContextForUnit(
         input.unit,
         context.movementCapability,
@@ -470,7 +473,7 @@ function validateCommittedSuppliedPath(input: {
     reservedCostLabel: input.context.reservedCostLabel,
     environmentalConditions: originalInput.environmentalConditions,
     optionalRules: originalInput.optionalRules,
-    pilotAbilities: originalInput.unit.abilities,
+    ...pilotMovementFacts(originalInput.unit),
     lateralShiftUnit: lateralShiftUnitContextForUnit(
       originalInput.unit,
       input.context.movementCapability,
@@ -537,7 +540,7 @@ function resolveValidatorRejection(input: {
     pendingAltitudeControlCost: context.pendingAltitudeControl.mpCost,
     environmentalConditions: originalInput.environmentalConditions,
     optionalRules: originalInput.optionalRules,
-    pilotAbilities: originalInput.unit.abilities,
+    ...pilotMovementFacts(originalInput.unit),
   });
   if (directBlockedStep) {
     return {

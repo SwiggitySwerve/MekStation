@@ -50,10 +50,13 @@ const GROUPS = {
   },
   'save-conversion': {
     tests: [/^src\/services\/persistence\/cutover\//],
-    keepWhen: [/^src\/services\/persistence\//, /^scripts\/phase[45]\//],
+    keepWhen: [
+      /^src\/services\/persistence\//,
+      /^scripts\/(campaign-cutover|e2e\/solo-copy)\//,
+    ],
   },
   'record-sheets': {
-    tests: [/^src\/__tests__\/service\/printing\//],
+    tests: [/^src\/services\/printing\/__tests__\//],
     keepWhen: [
       /^src\/services\/(printing|assets)\//,
       /^src\/utils\/construction\//,
@@ -63,6 +66,7 @@ const GROUPS = {
   tooling: {
     tests: [
       new RegExp(`^scripts/__tests__/(?!(?:${KEPT_TOOLING.join('|')})\\.)`),
+      /^scripts\/(campaign-cutover|e2e\/solo-copy|simulation|unit-parity|validate-units)\/__tests__\//,
     ],
     keepWhen: [/^(scripts|config|desktop|docs|\.github|\.husky)\//, /^[^/]+$/],
   },

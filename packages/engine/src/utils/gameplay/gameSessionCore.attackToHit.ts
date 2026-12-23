@@ -16,22 +16,27 @@ import type {
 import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
 import {
   buildSecondaryTargetState,
-  primaryTargetThisTurn,
+  primaryFireTargetThisTurn,
 } from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
+import { boardINarcHomingModifiers } from './designatorMarkers';
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from './electronicWarfare';
+import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
   getWeaponRangeBracket,
   weaponRangeProfile,
 } from './range';
 import { recordedFiringFacts } from './recordedFiringFacts';
+import { terrainFeaturesAt } from './sessionTerrain';
+import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { isSemiGuidedLRM } from './specialWeaponMechanics';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -40,9 +45,11 @@ import {
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import { filterTargetTerrainModifierForTarget } from './toHit/environmentModifiers';
+import {
+  calculateEnhancedImagingTerrainModifier,
+  filterTargetTerrainModifierForTarget,
+} from './toHit/environmentModifiers';
 import { sessionCombatState } from './unitRosterTypes';
-import { weaponTypeText } from './weaponTypeText';
 
 export function normalizeIndirectFireResolution(
   input: IndirectFireResolutionInput,
@@ -72,9 +79,10 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      isSemiGuidedLRM(
-        weaponTypeText(primaryWeapon.weaponId, primaryWeapon.weaponName),
-      ),
+      loadedSemiGuided(participants.attackerUnit.ammoState, {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      }),
     targetTagDesignated: participants.targetUnit.tagDesignated,
     targetEcmProtected,
     isIndirectFire:
@@ -106,12 +114,15 @@ function buildBaseToHit(
         }
       : undefined,
     context.targetId,
-    buildSecondaryTargetState(
-      context.session.currentState,
-      context.attackerId,
-      context.targetId,
-      primaryTargetThisTurn(context.session, context.attackerId),
-    ),
+    // TAG fires in a phase of its own, so it is no secondary target.
+    primaryWeapon && isTagShot(primaryWeapon.weaponId, primaryWeapon.weaponName)
+      ? undefined
+      : buildSecondaryTargetState(
+          context.session.currentState,
+          context.attackerId,
+          context.targetId,
+          primaryFireTargetThisTurn(context.session, context.attackerId),
+        ),
     {
       volley: context.weapons,
       firingFacts:
@@ -133,12 +144,23 @@ function buildBaseToHit(
       ),
     },
   );
-  const attackerToHitState = groundToAirAltitudeModifier
+  const shotModifiers = [
+    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(primaryWeapon
+      ? boardINarcHomingModifiers(
+          context.session.currentState.units,
+          context.attackerId,
+          context.targetId,
+          { id: primaryWeapon.weaponId, name: primaryWeapon.weaponName },
+        )
+      : []),
+  ];
+  const attackerToHitState = shotModifiers.length
     ? {
         ...baseAttackerToHitState,
         damageModifiers: combineAttackModifiers(
           baseAttackerToHitState.damageModifiers,
-          [groundToAirAltitudeModifier],
+          shotModifiers,
         ),
       }
     : baseAttackerToHitState;
@@ -206,7 +228,7 @@ function buildBaseToHit(
 function addTerrainModifiers(
   modifiers: IToHitModifier[],
   context: IDeclareAttackContext,
-  targetUnit: IAttackParticipants['targetUnit'],
+  { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
   for (const terrainEffect of context.interveningTerrainEffects) {
     if (terrainEffect.modifier === 0) continue;
@@ -230,6 +252,15 @@ function addTerrainModifiers(
       description: effectiveTargetTerrainModifier.description,
     });
   }
+
+  const imagingModifier = calculateEnhancedImagingTerrainModifier({
+    abilities: unitAbilityIds(attackerUnit),
+    neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
+    targetTerrain: terrainFeaturesAt(context.grid, targetUnit.position),
+    target: targetUnit,
+    interveningEffects: context.interveningTerrainEffects,
+  });
+  if (imagingModifier) modifiers.push(imagingModifier);
 }
 
 function addIndirectFireModifier(
@@ -269,7 +300,7 @@ function buildAttackToHit(
     source: modifier.source,
     description: modifier.description,
   }));
-  addTerrainModifiers(modifiers, context, participants.targetUnit);
+  addTerrainModifiers(modifiers, context, participants);
   addIndirectFireModifier(modifiers, indirectFireResolution);
   return {
     finalToHit: rangedTargetNumber(modifiers),

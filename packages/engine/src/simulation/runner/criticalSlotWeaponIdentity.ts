@@ -18,6 +18,7 @@ import { FiringArc } from '@/types/gameplay';
 import type { IWeapon } from '../ai/types';
 
 import {
+  catalogCriticalSlotsForSlotText,
   catalogCriticalSlotsForWeapon,
   stripSlotTagMarkers,
   TRAILING_SLOT_TAG_REGEX,
@@ -113,6 +114,36 @@ export function weaponCriticalSlotAliases(weapon: IWeapon): readonly string[] {
   return Array.from(aliases);
 }
 
+/**
+ * MegaMek builds each mount from the name in its slot (EquipmentType.get,
+ * MtfFile.java:1052-1056). These lookup names spell a weapon differently from
+ * the unit file's equipment id, keyed as `normalizeCriticalSlotText` reads
+ * them. Every other name is that id without its tech prefix and punctuation.
+ */
+const MOUNT_ID_BY_SLOT_NAME: Readonly<Record<string, string>> = {
+  isimprovednarc: 'inarc',
+  clheavymg: 'heavy-machine-gun',
+  clwerppc: 'enhanced-ppc',
+  clermediumlaserprototype: 'prototype-er-medium-laser',
+  clersmalllaserprototype: 'prototype-er-small-laser',
+  clstreaksrm4prototype: 'prototype-streak-srm-4',
+  clstreaksrm6prototype: 'prototype-streak-srm-6',
+  clultraac10prototype: 'prototype-ultra-autocannon-10',
+  clnarcbeaconios: 'narc-i-os',
+  autocannon10primitive: 'ac-10p',
+};
+
+/** Whether the slot names exactly the equipment the weapon was mounted from. */
+function slotNamesMount(slotText: string, weapon: IWeapon): boolean {
+  if (weapon.mountId === undefined) return false;
+  const identity = (name: string): string =>
+    normalizedWithoutTechPrefix(normalizeCriticalSlotText(name));
+  const slot = normalizeCriticalSlotText(stripSlotTagMarkers(slotText));
+  return (
+    identity(MOUNT_ID_BY_SLOT_NAME[slot] ?? slot) === identity(weapon.mountId)
+  );
+}
+
 export function criticalSlotMatchesWeapon(
   slotText: string,
   weapon: IWeapon,
@@ -132,6 +163,7 @@ export function criticalSlotMatchesWeapon(
   if (normalized.includes('ammo')) return false;
   const normalizedWithoutPrefix = normalizedWithoutTechPrefix(normalized);
   return (
+    slotNamesMount(slotText, weapon) ||
     weaponCriticalSlotAliases(weapon).some(
       (alias) => alias === normalized || alias === normalizedWithoutPrefix,
     ) ||
@@ -185,9 +217,12 @@ export function matchingWeaponsForCriticalSlot(
   sourceLocation: string,
   aiWeapons: readonly IWeapon[],
 ): readonly IWeapon[] {
-  const matches = aiWeapons.filter((weapon) =>
+  const alike = aiWeapons.filter((weapon) =>
     criticalSlotMatchesWeapon(slotText, weapon, sourceLocation),
   );
+  // A plain launcher's slot is never a one-shot's, though their names agree.
+  const named = alike.filter((weapon) => slotNamesMount(slotText, weapon));
+  const matches = named.length > 0 ? named : alike;
   if (matches.length === 0)
     return splitWeaponsForCriticalSlot(slotText, sourceLocation, aiWeapons);
   if (matches.length === 1) return matches;
@@ -207,6 +242,27 @@ function candidateGroupKey(candidates: readonly IWeapon[]): string {
   return candidates.map((weapon) => weapon.id).join('\0');
 }
 
+/**
+ * The size of the mounted weapon, read from its own record or the one its slot
+ * names. A lookup by name can land on a battle armor record, three slots for an
+ * ER Medium Laser or an SRM 6.
+ */
+function catalogSlotsForMount(
+  weapon: IWeapon,
+  slotText: string | undefined,
+): number | undefined {
+  // A torpedo launcher's ammunition type names no launcher of its size.
+  const records = [
+    weapon.isTorpedo ? undefined : weapon.ammoWeaponType,
+    slotCatalogWeaponId(slotText ?? ''),
+  ];
+  for (const record of records) {
+    const slots = record && catalogCriticalSlotsForSlotText(record);
+    if (slots) return slots;
+  }
+  return catalogCriticalSlotsForWeapon(weapon, slotText);
+}
+
 function effectiveCatalogSlotsForInstall(
   weapon: IWeapon,
   slotText: string | undefined,
@@ -222,7 +278,7 @@ function effectiveCatalogSlotsForInstall(
   ) {
     return override;
   }
-  const catalogSlots = catalogCriticalSlotsForWeapon(weapon, slotText);
+  const catalogSlots = catalogSlotsForMount(weapon, slotText);
   if (catalogSlots === undefined) return undefined;
   return options?.isSuperHeavy ? Math.ceil(catalogSlots / 2) : catalogSlots;
 }
@@ -234,10 +290,7 @@ function resolveGroupSlotsPerInstall(
   installCount: number,
   options?: IBindLocationCriticalSlotWeaponsOptions,
 ): number | undefined {
-  const rawCatalogSlots = catalogCriticalSlotsForWeapon(
-    weapon,
-    representativeSlotText,
-  );
+  const rawCatalogSlots = catalogSlotsForMount(weapon, representativeSlotText);
   const configuredSlots = effectiveCatalogSlotsForInstall(
     weapon,
     representativeSlotText,

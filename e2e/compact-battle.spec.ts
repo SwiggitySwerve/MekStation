@@ -909,7 +909,7 @@ test('one map and one order survive touch, inspection and rotation @game', async
   await tool('Unit actions');
   await expect(posture).toBeHidden();
   await expect(
-    page.getByRole('button', { name: 'Stabilize', exact: true }),
+    panel(page).getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeInViewport({ ratio: 1 });
   await tool('Map key');
   await expect(page.getByTestId('mp-legend')).toBeVisible();

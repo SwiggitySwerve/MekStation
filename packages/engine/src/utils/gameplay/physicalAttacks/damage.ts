@@ -95,10 +95,28 @@ function strengthenedWeaponDamage(
   input: IPhysicalAttackInput,
   base: number,
 ): number {
-  const damage =
-    (base + twoHandedZweihanderDamageBonus(input)) * tsmMultiplier(input) +
-    physicalDamageBonus(input);
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+  return finishedWeaponDamage(
+    input,
+    (base + twoHandedZweihanderDamageBonus(input)) * tsmMultiplier(input),
+  );
+}
+
+/** A standing Mek's torso and arms are under water only from depth 2. */
+function upperBodyWet(input: IPhysicalAttackInput): boolean {
+  const depth =
+    input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth;
+  return depth === undefined ? input.isUnderwater === true : depth > 1;
+}
+
+/** Halved in a wet arm, then Melee Specialist (ClubAttackAction.java:206-214). */
+function finishedWeaponDamage(
+  input: IPhysicalAttackInput,
+  damage: number,
+): number {
+  return (
+    applyUnderwaterModifier(damage, upperBodyWet(input)) +
+    physicalDamageBonus(input)
+  );
 }
 
 function footActuatorWorksForLeg(
@@ -262,12 +280,9 @@ export function calculateChargeDamageToTarget(
   );
 }
 
-// TWRulesPhysical.java:262-266,291. A standing Mek's torso stays dry at depth one.
+// TWRulesPhysical.java:262-266,291.
 function chargeWaterFactor(input: IPhysicalAttackInput): number {
-  const depth =
-    input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth;
-  const wet = depth === undefined ? input.isUnderwater : depth > 1;
-  return wet ? 0.5 : 1;
+  return upperBodyWet(input) ? 0.5 : 1;
 }
 
 export function calculateChargeDamageToAttacker(
@@ -365,21 +380,21 @@ export function calculateLanceDamage(
 }
 
 export function calculateFlailDamage(input: IPhysicalAttackInput): number {
-  const damage =
+  return finishedWeaponDamage(
+    input,
     handWeaponBaseDamage('flail', input.attackerTonnage) +
-    twoHandedZweihanderDamageBonus(input) +
-    physicalDamageBonus(input);
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+      twoHandedZweihanderDamageBonus(input),
+  );
 }
 
 export function calculateWreckingBallDamage(
   input: IPhysicalAttackInput,
 ): number {
-  const damage =
+  return finishedWeaponDamage(
+    input,
     handWeaponBaseDamage('wrecking-ball', input.attackerTonnage) +
-    twoHandedZweihanderDamageBonus(input) +
-    physicalDamageBonus(input);
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+      twoHandedZweihanderDamageBonus(input),
+  );
 }
 
 export function calculateThrashDamage(input: IPhysicalAttackInput): number {

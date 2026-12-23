@@ -44,7 +44,15 @@ import {
 } from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
-import { turretJamClearedEvent } from './vehicleTurretLifecycle';
+import {
+  mayOrderTurretJamCleared,
+  turretJamClearedEvent,
+} from './vehicleTurretLifecycle';
+import {
+  clearableWeaponJams,
+  mayOrderWeaponJamCleared,
+  weaponJamClearedEvent,
+} from './vehicleWeaponJam';
 export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
@@ -341,11 +349,7 @@ export function canAdvancePhase(session: IGameSession): boolean {
   return true;
 }
 
-export {
-  roll2d6,
-  rollInitiative,
-  type IInitiativeRollOptions,
-} from './turnSequence';
+export { roll2d6, rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
 
 export function lockMovement(
@@ -373,6 +377,7 @@ export function lockAttack(
   session: IGameSession,
   unitId: string,
   clearTurretJam = false,
+  clearedWeaponJam?: string,
 ): IGameSession {
   if (session.currentState.phase !== GamePhase.WeaponAttack) {
     throw new Error('Not in weapon attack phase');
@@ -381,11 +386,36 @@ export function lockAttack(
   const sequence = session.events.length;
   const { turn } = session.currentState;
   assertActiveUnit(session, unitId);
-  const event = (
-    clearTurretJam ? turretJamClearedEvent : createAttackLockedEvent
-  )(session.id, sequence, turn, unitId);
+  const event = clearedWeaponJam
+    ? weaponJamClearedEvent(
+        session.id,
+        sequence,
+        turn,
+        unitId,
+        clearedWeaponJam,
+      )
+    : (clearTurretJam ? turretJamClearedEvent : createAttackLockedEvent)(
+        session.id,
+        sequence,
+        turn,
+        unitId,
+      );
 
   return appendAttackRevealIfReady(appendEvent(session, event), unitId);
+}
+
+/** A computer unit that fires nothing clears a jam, turret first. */
+export function lockHeldFire(
+  session: IGameSession,
+  unitId: string,
+): IGameSession {
+  if (mayOrderTurretJamCleared(session, unitId))
+    return lockAttack(session, unitId, true);
+  const unit = session.currentState.units[unitId];
+  const gun = clearableWeaponJams(unit).find((id) =>
+    mayOrderWeaponJamCleared(session, unitId, id),
+  );
+  return lockAttack(session, unitId, false, gun);
 }
 
 function canCompletePhysicalAttack(

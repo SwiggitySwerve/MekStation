@@ -3,28 +3,20 @@
  * modifiers (MegaMek TWGameManager.java:18622 resolveControl).
  */
 
+import type {
+  IDamageAppliedPayload,
+  IGameEvent,
+  IUnitGameState,
+} from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+
 import type { IAerospaceCombatState } from './state';
 
-import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
+import { isRepresentedAerospaceAirborne } from '../combatAirborne';
+import { roll2d6, type D6Roller } from '../diceTypes';
+import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
 import { effectiveSafeThrust } from './state';
-
-export interface IAerospaceControlRollParams {
-  readonly unitId: string;
-  readonly pilotSkill: number;
-  /** From `aerospaceControlModifier`. */
-  readonly modifier: number;
-  readonly diceRoller?: D6Roller;
-}
-
-export interface IAerospaceControlRollResult {
-  readonly unitId: string;
-  readonly targetNumber: number;
-  readonly rollTotal: number;
-  readonly dice: readonly [number, number];
-  readonly passed: boolean;
-  readonly modifier: number;
-  readonly pilotSkill: number;
-}
 
 /** +2 for flying in air, less 1 for a fighter or small craft. */
 const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
@@ -60,20 +52,113 @@ export function aerospaceControlModifier(input: {
   );
 }
 
-export function rollAerospaceControlCheck(
-  params: IAerospaceControlRollParams,
-): IAerospaceControlRollResult {
-  const roller: D6Roller = params.diceRoller ?? defaultD6Roller;
-  const roll = roll2d6(roller);
-  const targetNumber = params.pilotSkill + params.modifier;
+export interface IAerospaceControlCheck {
+  readonly reason: string;
+  readonly targetNumber: number;
+  readonly roll: number;
+  /** What `targetNumber` adds to the piloting skill. */
+  readonly modifiers: number;
+  readonly dice: readonly [number, number];
+  readonly passed: boolean;
+  readonly outOfControl: boolean;
+}
 
-  return {
-    unitId: params.unitId,
-    targetNumber,
-    rollTotal: roll.total,
-    dice: [roll.dice[0], roll.dice[1]],
-    passed: roll.total >= targetNumber,
-    modifier: params.modifier,
-    pilotSkill: params.pilotSkill,
+/** The control rolls this turn's damage and critical hits call for. */
+function damageControlTriggers(
+  unitId: string,
+  turnEvents: readonly IGameEvent[],
+): readonly { readonly reason: string; readonly damage: number }[] {
+  const damageByPhase = new Map<string, number>();
+  const criticals: { reason: string; damage: number }[] = [];
+  for (const event of turnEvents) {
+    if (event.type !== GameEventType.DamageApplied) continue;
+    const payload = event.payload as IDamageAppliedPayload;
+    if (payload.unitId !== unitId || payload.damage <= 0) continue;
+    damageByPhase.set(
+      event.phase,
+      (damageByPhase.get(event.phase) ?? 0) + payload.damage,
+    );
+    for (const critical of payload.aerospaceEvents ?? []) {
+      if (critical.type !== 'ComponentDestroyed') continue;
+      if (critical.component === 'avionics')
+        criticals.push({ reason: 'avionics hit', damage: 0 });
+      if (critical.component === 'controlSurfaces')
+        criticals.push({ reason: 'control surfaces hit', damage: 0 });
+    }
+  }
+  return [
+    ...Array.from(damageByPhase.values(), (damage) => ({
+      reason: `${damage} damage`,
+      damage,
+    })),
+    ...criticals,
+  ];
+}
+
+/** Heat of 5 or more (TWGameManager.java:17332-17338). */
+function heatControlTarget(heat: number): number | undefined {
+  if (heat < 5) return undefined;
+  return (
+    5 +
+    (heat >= 10 ? 1 : 0) +
+    (heat >= 15 ? 1 : 0) +
+    (heat >= 20 ? 1 : 0) +
+    (heat >= 25 ? 2 : 0)
+  );
+}
+
+/**
+ * The End phase control rolls of one airborne aircraft, in order: a roll for
+ * each cause while it is in control, a recovery roll if it started the turn
+ * out of control, then the heat roll. With no altitude or velocity on the
+ * board, MegaMek's altitude loss and random movement have nothing to act on.
+ */
+export function aerospaceControlChecks(
+  unit: IUnitGameState,
+  turnEvents: readonly IGameEvent[],
+  d6Roller: D6Roller,
+): readonly IAerospaceControlCheck[] {
+  if (unit.combatState?.kind !== 'aero' || unit.destroyed) return [];
+  const { state } = unit.combatState;
+  if (isRepresentedAerospaceAirborne(unit) === false || state.offMap) return [];
+  const piloting = unit.piloting ?? 5;
+  const pilotWounds = unit.pilotWounds;
+  const conscious = unit.pilotConscious;
+  const startedOut = state.outOfControl === true;
+  let outOfControl = startedOut;
+  const checks: IAerospaceControlCheck[] = [];
+  const roll = (
+    reason: string,
+    targetNumber: number,
+    after: (passed: boolean) => boolean,
+  ) => {
+    const { total, dice } = roll2d6(d6Roller);
+    // An unconscious pilot fails every control roll.
+    const passed = conscious && total >= targetNumber;
+    outOfControl = after(passed);
+    checks.push({
+      reason,
+      targetNumber,
+      roll: total,
+      modifiers: targetNumber - piloting,
+      dice: [dice[0], dice[1]],
+      passed,
+      outOfControl,
+    });
   };
+  const target = (damageThisPhase: number) =>
+    piloting +
+    aerospaceControlModifier({ state, damageThisPhase, pilotWounds });
+
+  for (const { reason, damage } of damageControlTriggers(unit.id, turnEvents)) {
+    if (outOfControl) break;
+    roll(reason, target(damage), (passed) => !passed);
+  }
+  if (startedOut && conscious) roll('recovery', target(0), (passed) => !passed);
+  const heatTarget = heatControlTarget(unit.heat);
+  if (heatTarget !== undefined && !outOfControl) {
+    const hotDog = getHotDogHeatTargetNumberModifier(unit.abilities ?? []);
+    roll(`${unit.heat} heat`, heatTarget + hotDog, (passed) => !passed);
+  }
+  return checks;
 }

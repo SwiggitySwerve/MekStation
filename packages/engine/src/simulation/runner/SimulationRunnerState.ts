@@ -181,7 +181,7 @@ export function applyMovementEvent(
 
   const updatedUnit: IUnitGameState = {
     ...applyJumpUnstick(unit, payload.movementType),
-    ...declaredMovementState(payload),
+    ...declaredMovementState(payload, unit),
     prone: wentProne ? true : unit.prone,
     ...(exitsHullDown ? { hullDown: false } : {}),
     ...(exitsHullDown && unit.hullDownEnteredBackwards
@@ -220,6 +220,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
     pilotAbilities: unit.abilities,
+    neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
     unitId: unit.id,
     destroyed: unit.destroyed,

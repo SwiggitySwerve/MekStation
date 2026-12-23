@@ -4,6 +4,7 @@ import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { readShotCover } from '@/lib/battle-session/planning/shotCover';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import type { ICompactShooting } from '../compactBattle/useBattleShots';
@@ -58,7 +59,13 @@ export function CompactShotStats({
   const choice = targetId ? shooting?.choices.get(targetId) : undefined;
   const option = choice?.option;
   const need = option?.toHitNumber;
-  const odds = need !== undefined ? getTwoD6HitProbability(need) : undefined;
+  const odds =
+    need !== undefined
+      ? getTwoD6HitProbability(
+          need,
+          hasGunneryAptitude(shooting?.context?.unit?.abilities),
+        )
+      : undefined;
   const cover = readShotCover(need, option?.toHitModifiers);
   const targetName = targetId ? names.get(targetId) : undefined;
   const number = targetId ? shooting?.targetNumbers?.get(targetId) : undefined;

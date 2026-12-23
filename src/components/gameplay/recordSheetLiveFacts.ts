@@ -24,7 +24,10 @@ import {
   getLocationDisplayName,
   getStandardLocations,
 } from '@/utils/gameplay/hitLocation';
-import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
+import {
+  weaponsWithArrays,
+  workingMachineGunArray,
+} from '@/utils/gameplay/machineGunArrays';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -41,10 +44,36 @@ export function projectRecordSheetWeapons(
   return rows.map((row) => {
     const weapon = workingMachineGunArray(row, rows, unitState);
     const live = getLiveWeaponLegality(weapon, unitState, { roster: rows });
-    if (live.legal || live.cause === 'linked_to_array') return weapon;
+    if (
+      live.legal ||
+      live.cause === 'linked_to_array' ||
+      live.cause === 'capacitor_charging'
+    )
+      return weapon;
     if (live.cause === 'jammed') return { ...weapon, jammed: true };
     return { ...weapon, destroyed: true };
   });
+}
+
+/**
+ * What each unit can fire now: its weapons with their live ammunition and
+ * lost or jammed mounts, a machine gun array standing for its guns.
+ */
+export function liveFiringWeapons(
+  unitWeapons: Readonly<Record<string, readonly IWeaponStatus[]>>,
+  units: Readonly<Record<string, IUnitGameState>>,
+): Record<string, readonly IWeaponStatus[]> {
+  return Object.fromEntries(
+    Object.entries(unitWeapons).map(([unitId, weapons]) => {
+      const unit = units[unitId];
+      return [
+        unitId,
+        unit
+          ? weaponsWithArrays(projectRecordSheetWeapons(weapons, unit), unit)
+          : weapons,
+      ];
+    }),
+  );
 }
 
 /**
@@ -141,12 +170,15 @@ export interface IRecordSheetWeaponLocationLabels {
 /**
  * Labels for a weapon's mount location on the live sheet, from the same
  * owners as the armor rows. A location outside the mech set (vehicle and
- * other families) keeps its source string, so nothing is guessed.
+ * other families) keeps its source string, so nothing is guessed; only a
+ * vehicle's second turret, which is its front one, is named.
  */
 export function recordSheetWeaponLocationLabels(
   location: string,
   isQuad = false,
 ): IRecordSheetWeaponLocationLabels {
+  if (location === 'turret_2')
+    return { short: 'Front Turret', full: 'Front Turret' };
   if (!isSheetLocation(location)) return { short: location, full: location };
   const full = locationLabel(location, { isQuad });
   const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;

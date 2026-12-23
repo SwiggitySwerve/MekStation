@@ -41,6 +41,7 @@ import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
 import {
   GroundMotionType,
@@ -315,7 +316,12 @@ const ammoConstructionInitSchema = z
     isExplosive: z.boolean(),
     weaponId: z.string().optional(),
     munition: z
-      .enum(['artemis-capable', 'artemis-v-capable', 'narc-capable'])
+      .enum([
+        'artemis-capable',
+        'artemis-v-capable',
+        'narc-capable',
+        'semi-guided',
+      ])
       .optional(),
   })
   .strict();
@@ -347,6 +353,7 @@ const criticalSlotEntrySchema = z
     hotLoaded: z.boolean().optional(),
     linkedCriticalWeaponId: z.string().optional(),
     linkedCriticalWeaponName: z.string().optional(),
+    chargedCapacitor: z.string().optional(),
     explosionDamage: finiteNumber.optional(),
     explosionRequiresSecondaryEffects: z.boolean().optional(),
   })
@@ -644,6 +651,7 @@ const vehicleInitSchema = z
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
     armoredMotiveSystem: z.literal(true).optional(),
+    hasCase: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })
   .strict();
@@ -720,6 +728,8 @@ export const gameUnitSchema = z
     designatedTargetId: z.string().optional(),
     designatedRangeBracket: z.nativeEnum(RangeBracket).optional(),
     designatedEnvironment: z.string().optional(),
+    designatedClusterWeaponType: z.string().optional(),
+    designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),
@@ -736,6 +746,7 @@ export const gameUnitSchema = z
     leftArmHasClaw: z.boolean().optional(),
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
+    hasBlueShield: z.boolean().optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
     conversionMode: z

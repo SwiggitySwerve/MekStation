@@ -1,8 +1,8 @@
 import { describe, it, expect } from '@jest/globals';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 
+import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPhase } from '../../dayPipeline';
 import { createRandomEventsProcessor } from '../randomEventsProcessor';
 

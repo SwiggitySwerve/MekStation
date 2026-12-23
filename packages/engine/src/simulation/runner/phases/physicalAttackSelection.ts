@@ -20,6 +20,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -210,6 +211,9 @@ function botPhysicalAttackSelection(options: {
     {
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
+      weapons: carriedPhysicalWeapons(options.unit.criticalSlotManifest).map(
+        ({ attackType }) => attackType,
+      ),
       ...(toHitFor && {
         toHitFor: (targetId, { attackType, limb }) => {
           const target = options.enemies.find(({ id }) => id === targetId);
@@ -265,6 +269,7 @@ function automaticPhysicalAttackSelection(options: {
     options.unit,
     target,
   );
+  const circumstances = physicalAttackCircumstances(options.unit, target);
   const attackType = chooseBestPhysicalAttack(
     options.unit.tonnage ?? DEFAULT_TONNAGE,
     options.unit.piloting ?? DEFAULT_PILOTING,
@@ -273,6 +278,9 @@ function automaticPhysicalAttackSelection(options: {
       attackerProne: options.unit.prone ?? false,
       attackerStuck: options.unit.isStuck ?? false,
       attackerUnitType: options.unit.unitType,
+      attackerCriticalSlots: options.unit.criticalSlotManifest,
+      targetArcFromTorso: circumstances.targetArcFromTorso,
+      targetProne: circumstances.targetProne,
       weaponsFiredFromLeftArm: options.weaponUsage.weaponsFiredFromLeftArm,
       weaponsFiredFromRightArm: options.weaponUsage.weaponsFiredFromRightArm,
       heat: options.unit.heat,
@@ -351,8 +359,7 @@ function automaticPhysicalAttackSelection(options: {
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),
-      targetIsAirborne: physicalAttackCircumstances(options.unit, target)
-        .targetIsAirborne,
+      targetIsAirborne: circumstances.targetIsAirborne,
       targetIsAirborneVTOLorWIGE: isPhysicalAirborneVtolOrWigeTarget(
         target.unitType,
         target.motionType,
@@ -363,9 +370,22 @@ function automaticPhysicalAttackSelection(options: {
   );
   if (!attackType) return undefined;
 
+  const armFired = {
+    leftArm: options.weaponUsage.weaponsFiredFromLeftArm.length > 0,
+    rightArm: options.weaponUsage.weaponsFiredFromRightArm.length > 0,
+  };
   return {
     attackType,
     target,
+    // A weapon swings from an arm that has not fired.
+    declaredLimb: carriedPhysicalWeapons(
+      options.unit.criticalSlotManifest,
+    ).find(
+      (weapon) =>
+        weapon.attackType === attackType &&
+        !weapon.damaged &&
+        !armFired[weapon.limb as 'leftArm' | 'rightArm'],
+    )?.limb,
     declaredTwoHandedZweihander: false,
     componentDamage: options.componentDamage,
     weaponUsage: options.weaponUsage,

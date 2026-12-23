@@ -167,7 +167,7 @@ describe('add-attack-phase-ui § 11.2 — out-of-range weapons cannot be fired',
 // appends `AttackDeclared` to `session.events` — that emission is
 // covered end-to-end by the unit tests in
 // `packages/engine/src/utils/gameplay/__tests__/gameEvents.test.ts` and
-// `src/__tests__/unit/utils/gameplay/attackResolution.test.ts`. What we
+// `packages/engine/src/utils/gameplay/__tests__/attackResolution.test.ts`. What we
 // prove here is the UI → store → engine wire.
 
 interface FakeSessionCalls {

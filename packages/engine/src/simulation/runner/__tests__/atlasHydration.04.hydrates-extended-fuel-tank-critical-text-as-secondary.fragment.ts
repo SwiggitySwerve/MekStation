@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -76,9 +76,8 @@ it('hydrates Extended Fuel Tank critical text as secondary-effect-gated explosiv
 });
 
 it('hydrates pinned Extended Fuel Tank slots with their multiplicity and explosive metadata', async () => {
-  const service = getNodeCanonicalUnitService();
-  const carbine = await service.getById('carbine-con-8h-haulermech');
-  const vampyr = await service.getById('vampyr-sc-v-1-salvagemech');
+  const carbine = catalogUnitById('carbine-con-8h-haulermech');
+  const vampyr = catalogUnitById('vampyr-sc-v-1-salvagemech');
   expect(carbine).not.toBeNull();
   expect(vampyr).not.toBeNull();
   if (!carbine || !vampyr) return;
@@ -106,9 +105,8 @@ it('hydrates pinned Extended Fuel Tank slots with their multiplicity and explosi
   ).toEqual([fuelSlot, fuelSlot, fuelSlot]);
 });
 
-it('hydrates official Blue Shield Particle Field Damper critical text as represented explosive equipment', async () => {
-  const service = getNodeCanonicalUnitService();
-  const spatha = await service.getById('spatha-sp2-x-warlord');
+it('hydrates official Blue Shield Particle Field Damper critical text, not explosive while off', async () => {
+  const spatha = catalogUnitById('spatha-sp2-x-warlord');
   expect(spatha).not.toBeNull();
   if (!spatha) return;
 
@@ -116,15 +114,13 @@ it('hydrates official Blue Shield Particle Field Damper critical text as represe
     hydrateCriticalSlotManifestFromFullUnit(spatha) ?? {},
   ).flat();
 
-  expect(slots).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        componentType: 'equipment',
-        componentName: 'Blue Shield Particle Field Damper',
-        explosionDamage: 5,
-        explosionRequiresSecondaryEffects: true,
-      }),
-    ]),
+  // It starts switched off (MiscType.java:8235, EquipmentType.java:505).
+  const damper = slots.filter(
+    (slot) => slot.componentName === 'Blue Shield Particle Field Damper',
+  );
+  expect(damper.length).toBeGreaterThan(0);
+  expect(damper.map((slot) => slot.explosionDamage)).toEqual(
+    damper.map(() => undefined),
   );
 });
 

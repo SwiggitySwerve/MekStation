@@ -74,7 +74,8 @@ describe('runAttackPhase to-hit modifier integration', () => {
 
     expect(withoutSpecialist.toHitNumber).toBe(6);
     expect(withUnilluminatedTarget.toHitNumber).toBe(5);
-    expect(withoutIlluminationState.toHitNumber).toBe(6);
+    // Nothing lights the target, so it counts as unlit.
+    expect(withoutIlluminationState.toHitNumber).toBe(5);
     expect(illuminatedGlareTarget.toHitNumber).toBe(6);
     expect(illuminatedPitchBlackTarget.toHitNumber).toBe(7);
     expectModifier(withUnilluminatedTarget, {
@@ -87,11 +88,11 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: -1,
       source: 'spa',
     });
-    expect(
-      withoutIlluminationState.modifiers.some(
-        (modifier) => modifier.name === 'Environmental Specialist (Light)',
-      ),
-    ).toBe(false);
+    expectModifier(withoutIlluminationState, {
+      name: 'Environmental Specialist (Light)',
+      value: -1,
+      source: 'spa',
+    });
     expect(
       illuminatedGlareTarget.modifiers.some(
         (modifier) => modifier.name === 'Environmental Specialist (Light)',
@@ -108,23 +109,14 @@ describe('runAttackPhase to-hit modifier integration', () => {
           unitQuirks: ['improved_targeting_short'],
           weaponQuirks: { [MEDIUM_LASER_ID]: ['accurate'] },
         },
-        target: {
-          abilities: ['dodge-maneuver'],
-          isDodging: true,
-        },
       }),
     });
     const payload = attackDeclaredPayload(events);
 
-    expect(payload.toHitNumber).toBe(2);
+    expect(payload.toHitNumber).toBe(0);
     expectModifier(payload, {
       name: 'Weapon Specialist',
       value: -2,
-      source: 'spa',
-    });
-    expectModifier(payload, {
-      name: 'Dodge Maneuver',
-      value: 2,
       source: 'spa',
     });
     expectModifier(payload, {
@@ -139,58 +131,22 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
   });
 
-  it('applies source-backed Dodge Maneuver only for explicit dodging Mek targets', () => {
-    const dodgingMekPayload = attackDeclaredPayload(
-      runModifierScenario({
-        state: createWeaponAttackState({
-          target: {
-            unitType: UnitType.BATTLEMECH,
-            abilities: ['dodge_maneuver'],
-            isDodging: true,
-          },
+  // Compute.java:2907-2910 adds it to physical attacks only.
+  it('gives a dodging Mek nothing against weapon fire', () => {
+    const [dodging, standing] = [true, false].map((isDodging) =>
+      attackDeclaredPayload(
+        runModifierScenario({
+          state: createWeaponAttackState({
+            target: {
+              unitType: UnitType.BATTLEMECH,
+              abilities: ['dodge_maneuver'],
+              isDodging,
+            },
+          }),
         }),
-      }),
-    );
-    const notDodgingPayload = attackDeclaredPayload(
-      runModifierScenario({
-        state: createWeaponAttackState({
-          target: {
-            unitType: UnitType.BATTLEMECH,
-            abilities: ['dodge_maneuver'],
-            isDodging: false,
-          },
-        }),
-      }),
-    );
-    const nonMekPayload = attackDeclaredPayload(
-      runModifierScenario({
-        state: createWeaponAttackState({
-          target: {
-            unitType: UnitType.VEHICLE,
-            abilities: ['dodge_maneuver'],
-            isDodging: true,
-          },
-        }),
-      }),
-    );
-
-    expect(dodgingMekPayload.toHitNumber).toBe(6);
-    expectModifier(dodgingMekPayload, {
-      name: 'Dodge Maneuver',
-      value: 2,
-      source: 'spa',
-    });
-    expect(notDodgingPayload.toHitNumber).toBe(4);
-    expect(nonMekPayload.toHitNumber).toBe(4);
-    expect(
-      notDodgingPayload.modifiers.some(
-        (modifier) => modifier.name === 'Dodge Maneuver',
       ),
-    ).toBe(false);
-    expect(
-      nonMekPayload.modifiers.some(
-        (modifier) => modifier.name === 'Dodge Maneuver',
-      ),
-    ).toBe(false);
+    );
+    expect(dodging.toHitNumber).toBe(standing.toHitNumber);
+    expect(dodging.modifiers).toEqual(standing.modifiers);
   });
 });

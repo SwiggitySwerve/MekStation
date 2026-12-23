@@ -60,7 +60,7 @@ describe('toAIUnitState', () => {
     ).toBeUndefined();
   });
 
-  it('projects represented family even when the legacy type is absent and ignores a vehicle torso twist', () => {
+  it("projects represented family even when the legacy type is absent and reads a vehicle's secondary facing as its turret's", () => {
     const unit: IUnitGameState = {
       ...createMinimalUnitState('unit-5', GameSide.Player, position),
       unitType: undefined,
@@ -80,7 +80,7 @@ describe('toAIUnitState', () => {
     const ai = toAIUnitState(unit, [], 4);
     expect(ai.combatStateKind).toBe('vehicle');
     expect(ai.torsoTwist).toBeUndefined();
-    expect(ai.secondaryFacing).toBeUndefined();
+    expect(ai.secondaryFacing).toBe(Facing.Southeast);
   });
 
   it('propagates prone, unitType, and abilities that BotPlayer consumes', () => {

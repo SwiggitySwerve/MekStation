@@ -1,24 +1,12 @@
-import type {
-  IHex,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
-
 import { withUnitState } from '@/__tests__/helpers/sessionState';
-import {
-  buildMovementPlan,
-  mergeRunMovementRangeHexes,
-} from '@/lib/battle-session/planning/movementPlan';
 import { GyroType } from '@/types/construction/GyroType';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
   GameEventType,
-  GameSide,
   LockState,
   MovementType,
   type IGameSession,
-  type IGameUnit,
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
   type IRuntimeMovementStateChangedPayload,
@@ -28,11 +16,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  advancePhase,
-  createGameSession,
-  startGame,
-} from '@/utils/gameplay/gameSession';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   deriveMovementRangeHexForDestination,
@@ -41,85 +24,12 @@ import {
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -6; q <= 6; q++) {
-    for (let r = -6; r <= 6; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 6 }, hexes };
-}
-
-function makeUnit(
-  id: string,
-  side: GameSide,
-  overrides: Partial<IGameUnit> = {},
-): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-type MovementSessionUnitOverrides = Partial<IGameUnit> & {
-  facing?: Facing;
-};
-
-function setupSessionAtMovement(
-  m1Overrides: MovementSessionUnitOverrides = {},
-): IGameSession {
-  const { facing: initialFacing = Facing.North, ...unitOverrides } =
-    m1Overrides;
-  let session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    [
-      makeUnit('m1', GameSide.Player, unitOverrides),
-      makeUnit('blocker', GameSide.Opponent),
-    ],
-  );
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session);
-  session = withUnitState(session, 'm1', {
-    ...session.currentState.units.m1,
-    position: { q: 0, r: 0 },
-    facing: initialFacing,
-    heat: 0,
-  });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 1, r: 0 },
-    facing: Facing.South,
-  });
-  return session;
-}
-
-function capability(overrides: Partial<IMovementCapability> = {}) {
-  return new Map<string, IMovementCapability>([
-    ['m1', { walkMP: 2, runMP: 3, jumpMP: 0, ...overrides }],
-  ]);
-}
+import {
+  makeHex,
+  makeGrid,
+  setupSessionAtMovement,
+  capability,
+} from './InteractiveSession.movement.fixtures.test-helpers';
 
 function fixed2d6(total: number) {
   return () => ({
@@ -1747,91 +1657,6 @@ it('rejects flotation-hull tracked run into water after the first step in previe
     reason: 'TerrainBlocked',
     details: 'Water blocks ground movement',
     heatGenerated: preview!.heatGenerated,
-  });
-});
-
-it('commits a run-overlay walk fallback as walking when water blocks running', () => {
-  let session = setupSessionAtMovement({ facing: Facing.Southeast });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set('1,0', makeHex(1, 0, TerrainType.Clear));
-  grid.hexes.set(
-    '2,0',
-    makeHex(
-      2,
-      0,
-      terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
-    ),
-  );
-  const movementByUnit = capability({ walkMP: 5, runMP: 6, jumpMP: 0 });
-  const unit = session.currentState.units.m1;
-  const unitCapability = movementByUnit.get('m1')!;
-  const run = deriveReachableHexes(
-    unit,
-    MovementType.Run,
-    grid,
-    unitCapability,
-  );
-  const walk = deriveReachableHexes(
-    unit,
-    MovementType.Walk,
-    grid,
-    unitCapability,
-  );
-  const projected = mergeRunMovementRangeHexes(run, walk).find(
-    (entry) => entry.hex.q === 2 && entry.hex.r === 0,
-  );
-
-  expect(projected).toMatchObject({
-    reachable: true,
-    movementMode: 'walk',
-    movementType: MovementType.Walk,
-    mpCost: 5,
-    heatGenerated: 1,
-  });
-
-  const plan = buildMovementPlan({
-    hex: { q: 2, r: 0 },
-    selectedUnitState: unit,
-    movementRangeLookup: new Map([['2,0', projected!]]),
-    movementType: MovementType.Run,
-  });
-
-  expect(plan).toMatchObject({
-    movementType: MovementType.Walk,
-    mpCost: projected!.mpCost,
-    heatGenerated: projected!.heatGenerated,
-    path: projected!.path,
-  });
-
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: plan!.destination,
-    facing: plan!.facing,
-    movementType: plan!.movementType,
-    path: plan!.path,
-  });
-
-  expect(
-    result.events.some((event) => event.type === GameEventType.MovementInvalid),
-  ).toBe(false);
-
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.MovementDeclared,
-  );
-  expect(declared).toBeDefined();
-  expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
-    unitId: 'm1',
-    to: projected!.hex,
-    movementType: MovementType.Walk,
-    mpUsed: projected!.mpCost,
-    heatGenerated: projected!.heatGenerated,
   });
 });
 

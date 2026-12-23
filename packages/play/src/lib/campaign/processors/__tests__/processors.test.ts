@@ -1,8 +1,5 @@
 import type { ILoan } from '@/types/campaign/Loan';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -23,6 +20,11 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { createInjury } from '@/types/campaign/Person';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPhase, getDayPipeline, _resetDayPipeline } from '../../dayPipeline';
 import { contractProcessor } from '../contractProcessor';
 import { createDailyCostsProcessor } from '../dailyCostsProcessor';

@@ -1,8 +1,5 @@
-import { renderHook } from '@testing-library/react';
-
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -19,6 +16,8 @@ import {
   calculateStructureWeight,
   calculateVerifierStructureWeight,
 } from '@/utils/construction/structureCalculations';
+
+import { getEditorMechWeightBreakdown } from '../editorMechWeight';
 
 const tonnages = [10, 15, 35, 50, 55, 100, 105, 200];
 const cases: readonly [InternalStructureType, readonly number[]][] = [
@@ -45,13 +44,10 @@ function measure(
     heatSinkCount: 10,
     armorType: ArmorTypeEnum.STANDARD,
   };
-  const { result, unmount } = renderHook(() =>
-    useUnitCalculations(tonnage, selections),
-  );
-  const hookWeight = result.current.structureWeight;
-  unmount();
+  const editorWeight = getEditorMechWeightBreakdown(tonnage, selections, 0)
+    .weights.structureWeight;
   return {
-    hookWeight,
+    editorWeight,
     step: calculateInternalStructure(tonnage, internalStructureType),
     construction: constructionWeight({
       ...selections,
@@ -74,7 +70,7 @@ describe('structure mass caller characterization', () => {
         const delta =
           expected -
           calculateStructureWeight(tonnage, InternalStructureType.STANDARD);
-        expect(actual.hookWeight).toBe(expected);
+        expect(actual.editorWeight).toBe(expected);
         expect(calculateStructureWeight(tonnage, type)).toBe(expected);
         expect(actual.step.weight).toBe(expected);
         expect(actual.step.isValid).toBe(true);
@@ -93,7 +89,7 @@ describe('structure mass caller characterization', () => {
       isValid: false,
       errors: ['Unknown internal structure type: Unknown structure'],
     });
-    expect(actual.hookWeight).toBe(5);
+    expect(actual.editorWeight).toBe(5);
     expect(calculateStructureWeight(50, unknown)).toBe(5);
     expect(actual.construction).toBe(standard.construction);
   });

@@ -15,6 +15,7 @@ import {
   projectileDamageGroups,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
@@ -33,12 +34,14 @@ import {
   emitLocationDamageEvents,
   emitPilotAndDestructionEvents,
 } from './gameSessionAttackResolution.damageEvents';
+import { resolveDesignatorHit } from './gameSessionAttackResolution.designators';
 import {
   buildAttackResolvedEdgePayload,
   resolveBattleMechHitLocation,
 } from './gameSessionAttackResolution.hitLocation';
 import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
@@ -48,6 +51,7 @@ import {
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponTypeText } from './weaponTypeText';
@@ -96,10 +100,11 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     units[input.attackerId],
     units[input.targetId],
   );
-  const weaponDamage = damageAtRange(
+  const weaponDamage = ppcHitDamage(
+    damageAtRange(input.weaponName, input.weaponData.damage, distance),
     input.weaponName,
-    input.weaponData.damage,
-    distance,
+    holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
+    units[input.targetId],
   );
   let resolvedWeaponData: IWeaponAttackData = {
     ...input.weaponData,
@@ -150,6 +155,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           ),
           isIndirectFire,
         },
+        getPilotClusterModifier({
+          abilities: units[input.attackerId].abilities,
+          designatedClusterWeaponType:
+            units[input.attackerId].designatedClusterWeaponType,
+          weaponId: input.weaponId,
+          weaponName: input.weaponName,
+          range: distance,
+          shortRange: input.weaponData.shortRange,
+          mediumRange: input.weaponData.mediumRange,
+        }),
       )
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
@@ -190,14 +205,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     session: currentSession,
     prepared: {
       weaponData: resolvedWeaponData,
-      damageGroups: rackSize
-        ? projectileDamageGroups({
-            weaponId: input.weaponId,
-            weaponName: input.weaponName,
-            perProjectile: weaponDamage / rackSize,
-            landedDamage: damage,
-          })
-        : [damage],
+      damageGroups: selectedAMSResult?.missileDestroyed
+        ? []
+        : rackSize
+          ? projectileDamageGroups({
+              weaponId: input.weaponId,
+              weaponName: input.weaponName,
+              perProjectile: weaponDamage / rackSize,
+              landedDamage: damage,
+            })
+          : [damage],
       isClusterRack: rackSize !== undefined,
       isIndirectFire,
     },
@@ -213,6 +230,27 @@ export function applyWeaponHit(
   prepared: IPreparedWeaponHit,
 ): IGameSession {
   const { damageGroups } = prepared;
+  // AMS shot down the only missile: no location, damage or marker.
+  if (damageGroups.length === 0)
+    return appendEvent(
+      input.session,
+      createAttackResolvedEvent(
+        input.session.id,
+        input.session.events.length,
+        input.turn,
+        input.attackerId,
+        input.targetId,
+        input.weaponId,
+        input.attackRollTotal,
+        input.weaponToHitNumber,
+        false,
+        undefined,
+        0,
+        input.weaponData.heat,
+        input.arcString,
+        input.ammoBinIdForResolved,
+      ),
+    );
   if (damageGroups.length < 2) return applyHitGroup(input, prepared);
   let board = input.session;
   for (const [index, damage] of damageGroups.entries()) {
@@ -258,6 +296,7 @@ function applyHitGroup(
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,
+    attackerState: currentSession.currentState.units[input.attackerId],
     grid: effectiveSessionGrid(currentSession, input.grid),
     diceRoller: input.diceRoller,
     // Preserve the draw sequence of established vehicle and aircraft paths.
@@ -269,6 +308,8 @@ function applyHitGroup(
         : undefined) ??
       (() => input.diceRoller().dice[0] ?? 1),
   });
+  const designated = resolveDesignatorHit(input, nativeEvents ?? undefined);
+  if (designated) return designated;
   if (nativeEvents) return nativeEvents.reduce(appendEvent, currentSession);
 
   const { hitLocationResult, absorbedByPartialCover } =
@@ -365,6 +406,10 @@ function applyHitGroup(
       unitId: input.targetId,
       criticalHitModifier:
         glancing.criticalHitModifier +
+        humanTroCriticalModifier(
+          currentSession.currentState.units[input.attackerId],
+          targetForCritical,
+        ) +
         getPrototypeCriticalHitModifier(
           targetForCritical.unitQuirks,
           targetForCritical.unitType,

@@ -17,6 +17,11 @@ import type {
 } from './TacticalActionDock.model';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import {
+  CLEAR_WEAPON_JAM_COMMAND,
+  SWITCH_EQUIPMENT_COMMAND,
+  UNIT_ORDER_COMMAND,
+} from './commands/facingCommands';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
   DOCK_CATEGORY_LABELS,
@@ -63,7 +68,12 @@ export function CommandDeck({
 }): React.ReactElement {
   const onBoard = useBattleSurface() !== null;
   const systems = plan.orders.filter(
-    ({ command }) => onBoard && UNIT_SYSTEM_ORDERS.has(command.id),
+    ({ command }) =>
+      onBoard &&
+      (UNIT_SYSTEM_ORDERS.has(command.id) ||
+        command.id.startsWith(CLEAR_WEAPON_JAM_COMMAND) ||
+        command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) ||
+        command.id.startsWith(UNIT_ORDER_COMMAND)),
   );
   const groups = entryGroups(
     plan.orders.filter((entry) => !systems.includes(entry)),

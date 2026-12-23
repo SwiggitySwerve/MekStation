@@ -5,7 +5,12 @@ import {
   IToHitModifier,
 } from '@/types/gameplay';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
-import { calculateToHit } from '@/utils/gameplay/toHit';
+import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
+import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
+import {
+  calculateEnhancedImagingTerrainModifier,
+  calculateToHit,
+} from '@/utils/gameplay/toHit';
 import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IWeapon } from '../../ai/types';
@@ -75,10 +80,20 @@ export function buildWeaponAttackModifierPayload(options: {
     targetPosition,
     target,
   );
+  const imagingModifier = calculateEnhancedImagingTerrainModifier({
+    abilities: unitAbilityIds(attacker),
+    neuralInterfaceActive: attacker.neuralInterfaceActive,
+    targetTerrain: terrainFeaturesAt(grid, targetPosition),
+    target,
+    interveningEffects: lineOfSight.losResult?.hasLOS
+      ? lineOfSight.losResult.interveningTerrainEffects
+      : [],
+  });
   const finalDeclaredModifiers = [
     ...iNarcAdjustedModifiers,
     ...(targetTerrainModifier ? [targetTerrainModifier] : []),
     ...(interveningTerrainModifier ? [interveningTerrainModifier] : []),
+    ...(imagingModifier ? modifiersToPayload([imagingModifier]) : []),
   ];
   const environmentalModifiers = buildEnvironmentalAttackModifiers({
     environmentalConditions,

@@ -8,7 +8,6 @@ import {
   resolveECMStatus,
 } from './electronicWarfare';
 import { hasLowProfile } from './quirkModifiers';
-import { getClusterHitterBonus } from './spaModifiers';
 import {
   calculateClusterModifiers,
   type IWeaponEquipmentFlags,
@@ -25,7 +24,11 @@ export function iNarcHomingTeams(
 ): readonly string[] {
   if (!unit) return [];
   const homingPodTeams = (unit.iNarcPods ?? [])
-    .filter((pod) => pod.podType === 'homing')
+    .filter(
+      (pod) =>
+        pod.podType === 'homing' &&
+        !(pod.shedsWithLocation && lostLocation(unit, pod.location)),
+    )
     .map((pod) => pod.teamId);
 
   const legacyTeams =
@@ -45,11 +48,52 @@ export function iNarcHomingTeams(
   return teams;
 }
 
+function lostLocation(
+  unit: IGameState['units'][string],
+  location: string | undefined,
+): boolean {
+  return (
+    location !== undefined &&
+    unit.destroyedLocations.includes(location as never)
+  );
+}
+
+/** The teams whose Narc pod is still on the unit: a pod leaves with its
+ * location (Entity.java:13955-13961, MegaMek 48fcb2f64a1b). */
+export function narcMarkedTeams(
+  unit: IGameState['units'][string],
+): readonly string[] {
+  return (unit.narcedBy ?? []).filter((team) => {
+    const pods = (unit.narcPods ?? []).filter((pod) => pod.teamId === team);
+    return (
+      pods.length === 0 || pods.some((pod) => !lostLocation(unit, pod.location))
+    );
+  });
+}
+
 export function hasINarcPodType(
   unit: IGameState['units'][string] | undefined,
   podType: IINarcPodState['podType'],
 ): boolean {
   return (unit?.iNarcPods ?? []).some((pod) => pod.podType === podType);
+}
+
+/**
+ * Whether these rounds follow that guidance. A bin says which its rounds take;
+ * bins of older battles carry it in their id, if at all, and an opaque id keeps
+ * every bonus of its launcher.
+ */
+export function missileRoundsTake(
+  binId: string | undefined,
+  munition: GuidedMunition | undefined,
+  wanted: GuidedMunition,
+): boolean {
+  const id = binId?.toLowerCase();
+  const known =
+    munition !== undefined ||
+    (id !== undefined &&
+      /(?:^|-)ammo-(?:lrm|srm|mml|mrm|atm|[ls]rtorpedo)-/.test(id));
+  return !known || munition === wanted || id?.includes(wanted) === true;
 }
 
 /** Build the environmental and pilot facts at the instant of the shot. */
@@ -86,7 +130,7 @@ export function missileShotContext(
     ammoBinId,
     munition: ammoBinId ? attacker.ammoState?.[ammoBinId]?.munition : undefined,
     attackerTeamId: attacker.side,
-    targetNarcedBy: target.narcedBy,
+    targetNarcedBy: narcMarkedTeams(target),
     targetINarcedBy: iNarcHomingTeams(target),
     targetEcmProtected,
     flightPathEcmAffected:
@@ -97,7 +141,8 @@ export function missileShotContext(
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,
     toHitNumber,
-    clusterHitterSPA: getClusterHitterBonus(attacker.abilities ?? []) > 0,
+    attackerAbilities: attacker.abilities,
+    designatedClusterWeaponType: attacker.designatedClusterWeaponType,
   };
 }
 
@@ -117,7 +162,8 @@ export interface IMissileShotContext {
   readonly attackRoll?: number;
   /** Final to-hit target number of the hit. */
   readonly toHitNumber?: number;
-  readonly clusterHitterSPA?: boolean;
+  readonly attackerAbilities?: readonly string[];
+  readonly designatedClusterWeaponType?: string;
   readonly ammoBinId?: string;
   readonly munition?: GuidedMunition;
 }
@@ -126,17 +172,10 @@ export function missileHitModifier(
   weaponType: string,
   weapon: IWeaponEquipmentFlags,
   context?: IMissileShotContext,
-  sandblaster = 0,
+  pilotBonus = 0,
 ): number {
-  // A bin says which guidance its rounds take. Bins of older battles carry it
-  // in their id, if at all; an opaque id keeps every bonus of its launcher.
-  const id = context?.ammoBinId?.toLowerCase();
-  const known =
-    context?.munition !== undefined ||
-    (id !== undefined &&
-      /(?:^|-)ammo-(?:lrm|srm|mml|mrm|atm|[ls]rtorpedo)-/.test(id));
-  const takes = (munition: GuidedMunition): boolean =>
-    !known || context?.munition === munition || id?.includes(munition) === true;
+  const takes = (wanted: GuidedMunition): boolean =>
+    missileRoundsTake(context?.ammoBinId, context?.munition, wanted);
   const artemisIV = takes('artemis-capable');
   const artemisV = takes('artemis-v-capable');
   const narcCapable = takes('narc-capable');
@@ -169,7 +208,6 @@ export function missileHitModifier(
       attackRoll: context?.attackRoll,
       toHitNumber: context?.toHitNumber,
     },
-    context?.clusterHitterSPA ?? false,
-    sandblaster,
+    pilotBonus,
   ).total;
 }

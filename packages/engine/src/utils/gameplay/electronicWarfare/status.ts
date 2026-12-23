@@ -106,8 +106,10 @@ function resolveAttackECMProtection(
     return false;
   }
 
+  // ECCM counts where it reaches the hex in question, wherever the shooter is
+  // (ComputeECM.java:520-575, MegaMek 48fcb2f64a1b).
   const attackerECCMs = getFriendlyECCMSources(
-    context.attackerPosition,
+    context.targetPosition,
     context.attackerTeamId,
     context.ewState,
   );

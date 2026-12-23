@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameUnit,
   IHexCoordinate,
@@ -99,6 +100,13 @@ export interface ICatalogBattleSetting {
   readonly woods?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
+  /** Pilot abilities by unit id. */
+  readonly abilities?: Readonly<Record<string, readonly string[]>>;
+  /** What the attacker's pilot brings, such as abilities. */
+  readonly attackerPilot?: Partial<IGameUnit>;
+  readonly targetPilot?: Partial<IGameUnit>;
+  /** Weather, light and gravity; a clear day when left out. */
+  readonly conditions?: IEnvironmentalConditions;
 }
 
 function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
@@ -143,14 +151,20 @@ export function catalogBattle(
     [attacker, ...friends],
     [target, ...foes],
     [
-      ...[attacker, ...friends].map(({ id }) => pilot(id, GameSide.Player)),
-      ...[target, ...foes].map(({ id }) => pilot(id, GameSide.Opponent)),
-    ],
+      { ...pilot(attacker.id, GameSide.Player), ...setting.attackerPilot },
+      { ...pilot(target.id, GameSide.Opponent), ...setting.targetPilot },
+      ...friends.map(({ id }) => pilot(id, GameSide.Player)),
+      ...foes.map(({ id }) => pilot(id, GameSide.Opponent)),
+    ].map((unit) => {
+      const abilities = setting.abilities?.[unit.id];
+      return abilities ? { ...unit, abilities } : unit;
+    }),
     {},
     d6,
     [...optionalRules],
     ['elimination'],
     7,
+    setting.conditions,
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;

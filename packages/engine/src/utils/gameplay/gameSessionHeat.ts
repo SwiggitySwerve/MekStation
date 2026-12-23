@@ -11,6 +11,7 @@ import {
   type CriticalSlotManifest,
 } from './criticalHitResolution';
 import { type DiceRoller } from './diceTypes';
+import { checkBlueShield } from './equipmentSwitch';
 import { resolveHeatForUnit } from './gameSessionHeat.effects';
 import {
   createD6RollerFromDiceRoller,
@@ -81,6 +82,7 @@ export function resolveHeatPhase(
       turnEvents,
       heatCriticalContext,
     );
+    currentSession = checkBlueShield(currentSession, unitId, diceRoller);
   }
 
   return currentSession;

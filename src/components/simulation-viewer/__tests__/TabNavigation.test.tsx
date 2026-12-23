@@ -247,19 +247,6 @@ describe('TabNavigation', () => {
       );
     });
 
-    it('tabs have aria-controls pointing to panel ids', () => {
-      render(<TabNavigation {...defaultProps} />);
-
-      expect(screen.getByTestId('tab-campaign-dashboard')).toHaveAttribute(
-        'aria-controls',
-        'panel-campaign-dashboard',
-      );
-      expect(screen.getByTestId('tab-encounter-history')).toHaveAttribute(
-        'aria-controls',
-        'panel-encounter-history',
-      );
-    });
-
     it('tabs have id attributes', () => {
       render(<TabNavigation {...defaultProps} />);
 

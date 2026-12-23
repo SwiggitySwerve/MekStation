@@ -26,6 +26,7 @@ import { IViolation } from '../invariants/types';
 import { determineMatchTerminalState } from './matchTerminalState';
 import {
   runAttackPhase,
+  runControlRollPhase,
   runHeatPhase,
   runMovementPhase,
   runPhysicalAttackPhase,
@@ -362,6 +363,12 @@ export class SimulationRunner {
 
       currentState = { ...currentState, phase: GamePhase.End };
       currentState = synchronizeNativeRunnerHeat(currentState);
+      currentState = runControlRollPhase({
+        state: currentState,
+        events,
+        gameId,
+        random,
+      });
       violations.push(...this.invariantRunner.runAll(currentState));
 
       // Per `add-scenario-objective-engine` (D7 / task 7.2): run the

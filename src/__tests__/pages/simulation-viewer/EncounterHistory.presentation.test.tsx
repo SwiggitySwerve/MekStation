@@ -23,6 +23,9 @@ describe('EncounterHistory', () => {
       expect(screen.getByTestId('battle-card-b1')).toBeInTheDocument();
       expect(screen.queryByTestId('battle-card-b2')).not.toBeInTheDocument();
       expect(screen.queryByTestId('battle-card-b3')).not.toBeInTheDocument();
+      fireEvent.click(victoryCheckbox);
+      expect(screen.getByTestId('battle-card-b2')).toBeInTheDocument();
+      expect(screen.getByTestId('battle-card-b3')).toBeInTheDocument();
     });
 
     it('filters battles by defeat outcome', () => {

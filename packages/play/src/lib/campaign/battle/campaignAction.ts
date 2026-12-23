@@ -8,25 +8,33 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
+  ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
   ClearTurretJamIntentSchema,
+  ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
   SwitchStealthArmorIntentSchema,
+  SwitchEquipmentIntentSchema,
+  UnitOrderIntentSchema,
 } from '@/types/multiplayer/Protocol';
+import { mayOrderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
+import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
 } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
 export const campaignActionSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema.extend({
@@ -39,7 +47,11 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   ConcedeIntentSchema.strict(),
   PassIntentSchema.strict(),
   ClearTurretJamIntentSchema.strict(),
+  ClearWeaponJamIntentSchema.strict(),
   SwitchStealthArmorIntentSchema.strict(),
+  SwitchEquipmentIntentSchema.strict(),
+  UnitOrderIntentSchema.strict(),
+  ActivateMovementEnhancementIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
@@ -99,11 +111,33 @@ export function parseCampaignAction(
   )
     throw new CampaignActionRefused('No turret jam can be cleared now');
   if (
+    action.kind === 'ClearWeaponJam' &&
+    !mayOrderWeaponJamCleared(session, unitId, action.weaponId)
+  )
+    throw new CampaignActionRefused('That weapon jam cannot be cleared now');
+  if (
     action.kind === 'SwitchStealthArmor' &&
     (!mayOrderStealthArmorSwitch(session, unitId) ||
       orderedStealthArmorOn(units[unitId]) === action.on)
   )
     throw new CampaignActionRefused('Stealth armor cannot be switched now');
+  if (
+    action.kind === 'SwitchEquipment' &&
+    !mayOrderEquipmentSwitch(session, unitId, action.on, action.weaponId)
+  )
+    throw new CampaignActionRefused('That equipment cannot be switched now');
+  if (
+    action.kind === 'UnitOrder' &&
+    !mayGiveUnitOrder(session, unitId, action.order)
+  )
+    throw new CampaignActionRefused('That order cannot be given now');
+  if (
+    action.kind === 'ActivateMovementEnhancement' &&
+    !mayOrderMovementEnhancement(session, unitId, action.enhancement)
+  )
+    throw new CampaignActionRefused(
+      `${action.enhancement} cannot be activated now`,
+    );
   if (
     'targetId' in action &&
     (!Object.hasOwn(units, action.targetId) ||

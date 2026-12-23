@@ -1,6 +1,6 @@
 /**
  * Movement command family - walk, run, sprint, evade, jump, stand-up,
- * posture transitions, MASC/Supercharger activation, stabilize, cancel.
+ * posture transitions, MASC/Supercharger activation, cancel.
  *
  * Wave 7.2 PR-D: command adapters bind to `activeUnitId` (whose turn it is)
  * from the tactical shell. Availability predicates are PURE - same input,
@@ -18,6 +18,7 @@
 import type {
   ITacticalCommand,
   ITacticalCommandContext,
+  MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
@@ -53,12 +54,24 @@ export function buildMovementCommands(
   return [
     ...(composerOwnsComposition ? [] : MovementTraversalCommands),
     ...(composerOwnsComposition ? [] : MovementPostureCommands),
-    ...(showMASC ? [MovementActivateMASCCommand] : []),
-    ...(showSupercharger ? [MovementActivateSuperchargerCommand] : []),
+    ...buildBoosterCommands([
+      ...(showMASC ? (['MASC'] as const) : []),
+      ...(showSupercharger ? (['Supercharger'] as const) : []),
+    ]),
     ...buildRuntimeMovementStateCommands(ctx),
-    MovementStabilizeCommand,
     MovementCancelCommand,
   ];
+}
+
+/** The buttons that arm these boosters. */
+export function buildBoosterCommands(
+  boosters: readonly MovementEnhancementActivationKind[],
+): readonly ITacticalCommand[] {
+  return boosters.map((booster) =>
+    booster === 'MASC'
+      ? MovementActivateMASCCommand
+      : MovementActivateSuperchargerCommand,
+  );
 }
 
 // Audit 2026-06-09 A-3 restoration: MASC/Supercharger activation routes
@@ -96,22 +109,6 @@ const MovementActivateSuperchargerCommand: ITacticalCommand = {
   },
   commit() {
     return { actionId: 'activate-supercharger', payload: {} };
-  },
-};
-
-const MovementStabilizeCommand: ITacticalCommand = {
-  ...movementSupportCommandBase(true),
-  id: 'movement.stabilize',
-  label: 'Stabilize',
-  availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
-    return unavailable
-      ? { available: false, reason: unavailable }
-      : { available: true };
-  },
-  commit() {
-    return { actionId: 'stabilize', payload: {} };
   },
 };
 

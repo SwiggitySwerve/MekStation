@@ -8,6 +8,7 @@ import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
 import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isPlatoonSmallArm } from '../infantry/ranged';
+import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from '../weaponMountArcProfile';
 import { weaponTypeFromMountId } from '../weaponTypeText';
@@ -54,6 +55,7 @@ export function isEnergyWeapon(weaponName: string): boolean {
     name.includes('ppc') ||
     name.includes('flamer') ||
     name.includes('plasma') ||
+    isTAG(name) ||
     /tsemp|blazer|centurion weapon system/.test(name)
   );
 }

@@ -19,12 +19,12 @@
 
 import type { IGmTimeCascadeInterventionState } from '@/types/interventions/GmTimeCascadeInterventionTypes';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
 import type { CampaignAffectedFamily } from '../GmCampaignAffectedFamilies';
 
+import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import {
   CAMPAIGN_AFFECTED_FAMILIES,
   CAMPAIGN_FIELD_FAMILY,

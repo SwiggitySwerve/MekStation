@@ -19,6 +19,7 @@ import { clearAttackLinks } from '../attackLinks';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
+import { afterSwitchedGearCritical } from './switchedEquipmentState';
 import {
   applyVehicleCriticalToCombatState,
   applyVehicleDamageToCombatState,
@@ -134,6 +135,9 @@ export function applyDamageApplied(
     ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
+    ...(payload.edgePointsRemaining !== undefined
+      ? { edgePointsRemaining: payload.edgePointsRemaining }
+      : {}),
     destroyedEquipment: payload.criticals
       ? [...unit.destroyedEquipment, ...payload.criticals]
       : unit.destroyedEquipment,
@@ -302,12 +306,16 @@ export function applyCriticalHitToUnit(
     payload,
   );
 
-  return {
-    ...updatedUnit,
-    componentDamage: updatedDamage,
-    ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
-    edgePointsRemaining:
-      payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
-    combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
-  };
+  return afterSwitchedGearCritical(
+    {
+      ...updatedUnit,
+      componentDamage: updatedDamage,
+      ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
+      edgePointsRemaining:
+        payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
+      combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
+    },
+    payload,
+    payload.weaponId,
+  );
 }

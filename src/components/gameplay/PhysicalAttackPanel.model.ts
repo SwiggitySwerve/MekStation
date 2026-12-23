@@ -17,8 +17,12 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
-import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
+import {
+  buildPhysicalElevationContext,
+  physicalAttackUnitHeight,
+} from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -187,7 +191,6 @@ interface BuildPhysicalAttackOptionsArgs {
   attackerTonnage: number;
   /** From `resolvePhysicalAttackTonnages`; omitted only by direct callers. */
   targetTonnage?: number;
-  meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
 }
@@ -200,7 +203,6 @@ export function buildPhysicalAttackOptions({
   selectedTargetIsINarcPod,
   attackerTonnage,
   targetTonnage,
-  meleeWeaponsEquipped,
   physicalGrid,
   attackerWeapons,
 }: BuildPhysicalAttackOptionsArgs): readonly IPhysicalAttackOption[] {
@@ -230,7 +232,6 @@ export function buildPhysicalAttackOptions({
       attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
       attackerJumpedThisTurn:
         selected.state.movementThisTurn === MovementType.Jump,
-      meleeWeaponsEquipped,
       elevationContext: buildOptionalElevationContext(envArgs),
       terrainContext: buildOptionalTerrainContext(envArgs),
     },
@@ -274,11 +275,23 @@ export function buildPhysicalAttackForecastInput({
     attackerTonnage,
     targetTonnage,
     pilotingSkill: selected.unit.piloting,
+    pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
-    limb: physicalAttackPlan.limb ?? undefined,
+    limb:
+      physicalAttackPlan.limb ??
+      carriedWeaponLimb(
+        selected.state.criticalSlotManifest,
+        physicalAttackPlan.attackType,
+      ),
     twoHandedZweihander,
     heat: selected.state.heat,
+    hasTSM: selected.state.hasTSM,
+    hasIndustrialTSM: selected.state.hasIndustrialTSM,
+    unitQuirks: selected.state.unitQuirks,
+    attackerIsQuad: selected.state.isQuad,
+    attackerHeight: physicalAttackUnitHeight(selected.state),
+    targetHeight: physicalAttackUnitHeight(targetState),
     attackerProne: selected.state.prone,
     attackerUnitType: selected.unit.unitType,
     attackerMovementMode: selected.unit.movementMode,

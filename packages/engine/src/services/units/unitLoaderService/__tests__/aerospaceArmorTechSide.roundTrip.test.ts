@@ -17,62 +17,24 @@
  * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
-import { Era } from '@/types/temporal/Era';
 import { computeAerospaceBVFromState } from '@/utils/construction/aerospace/aerospaceStateBVProjection';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
-import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
 import {
   mapAerospaceDefinitionToState,
   type AerospaceDefinition,
 } from '../aerospaceDefinitionMapper';
 import { mapAerospaceArmorType } from '../aerospaceDefinitionMapper.helpers';
-import { isDefinitionForFamily } from '../definitionTypes';
-
-const AEROSPACE_DATA_DIR = path.join(
-  process.cwd(),
-  'public/data/units/aerospace',
-);
-
-function loadCatalogAerospaceDefinition(fileName: string): AerospaceDefinition {
-  const raw = JSON.parse(
-    fs.readFileSync(path.join(AEROSPACE_DATA_DIR, fileName), 'utf8'),
-  );
-  const parsed = UnitContract.parse(raw);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition: ${fileName}`);
-  }
-  return parsed;
-}
-
-function saveAndReopenAerospace(
-  state: ReturnType<typeof mapAerospaceDefinitionToState>,
-  id: string,
-) {
-  const savedRaw = serializeCustomAerospaceState(state, {
-    id,
-    chassis: state.chassis,
-    variant: state.model,
-    era: Era.DARK_AGE,
-  });
-  const saved = UnitContract.parse(JSON.parse(JSON.stringify(savedRaw)));
-  if (!isDefinitionForFamily('aerospace', saved)) {
-    throw new Error(`Saved unit ${id} is not an aerospace definition`);
-  }
-  const reopened = mapAerospaceDefinitionToState(saved);
-  return { saved, reopened };
-}
+import {
+  loadCatalogAerospaceDefinition,
+  saveAndReopenAerospace,
+} from './aerospaceArmorTechSide.roundTrip.test-helpers';
 
 function computeSavedContractBV(saved: AerospaceDefinition): number {
   const result = calculateBattleValueForUnit(
@@ -572,36 +534,5 @@ describe('aerospace armor tech-side map -> save -> reopen parity', () => {
     expect(zugvogelRt.reopened.barRating).toBe(zugvogel.barRating);
     expect(zugvogelRt.reopened.fuelPoints).toBe(zugvogel.fuelPoints);
     expect(zugvogelRt.reopened.armorTonnage).toBe(zugvogel.armorTonnage);
-  });
-
-  it('preserves explicit REFLECTIVE_CLAN/REACTIVE_CLAN tags without componentTechBases and keeps editor armor edits intact', () => {
-    const seydlitz = mapAerospaceDefinitionToState(
-      loadCatalogAerospaceDefinition('Seydlitz C.json'),
-    );
-    const { saved } = saveAndReopenAerospace(
-      seydlitz,
-      'custom-seydlitz-legacy',
-    );
-    const withoutArmorComponentSide: AerospaceDefinition = {
-      ...saved,
-      componentTechBases: { chassis: 'INNER_SPHERE' },
-    };
-    expect(
-      mapAerospaceDefinitionToState(withoutArmorComponentSide).armorType,
-    ).toBe(ArmorTypeEnum.REFLECTIVE_CLAN);
-
-    // Editor behavior: switching a Clan Reflective fighter to IS Ferro-Fibrous updates side cleanly.
-    const store = createAerospaceStore(seydlitz);
-    store.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
-    const editedRt = saveAndReopenAerospace(
-      store.getState(),
-      'custom-seydlitz-edited-ff-is',
-    );
-    expect(editedRt.saved.armor?.type).toBe('FERRO_FIBROUS');
-    expect(editedRt.saved.componentTechBases).toEqual({
-      chassis: 'INNER_SPHERE',
-      armor: 'INNER_SPHERE',
-    });
-    expect(editedRt.reopened.armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
   });
 });

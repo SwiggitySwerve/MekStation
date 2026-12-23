@@ -163,6 +163,19 @@ export function calculateActuatorDamageModifier(
   };
 }
 
+/** ComputeAeroAttackerToHitMods.java:293-295. */
+export function calculateOutOfControlModifier(
+  outOfControl: boolean | undefined,
+): IToHitModifierDetail | null {
+  if (!outOfControl) return null;
+  return {
+    name: 'Attacker Out of Control',
+    value: 2,
+    source: 'other',
+    description: 'Aircraft is out of control: +2',
+  };
+}
+
 export function calculateAttackerProneModifier(
   attackerProne: boolean,
 ): IToHitModifierDetail | null {
@@ -268,9 +281,6 @@ export function calculateCalledShotModifier(
           : 0)
       : 0;
   const value = 3 - calledShotReduction;
-  const reductionName = calledShotInput.abilities?.includes('marksman')
-    ? 'Marksman'
-    : 'Sharpshooter';
 
   return {
     name: 'Called Shot',
@@ -278,7 +288,7 @@ export function calculateCalledShotModifier(
     source: 'other',
     description:
       calledShotReduction > 0
-        ? `Called shot (${reductionName}): +${value}`
+        ? `Called shot (Sharpshooter): +${value}`
         : `Called shot: +${value}`,
   };
 }

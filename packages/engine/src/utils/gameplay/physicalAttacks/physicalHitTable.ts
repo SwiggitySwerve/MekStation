@@ -1,7 +1,7 @@
 import type { IPhysicalAttackInput, PhysicalHitTable } from './types';
 
+import { isPhysicalWeaponAttack } from './carriedWeapons';
 import { PHYSICAL_CLUSTER_SIZE } from './constants';
-import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from './types';
 
 export function splitPhysicalDamageIntoClusters(
   totalDamage: number,
@@ -17,9 +17,6 @@ export function splitPhysicalDamageIntoClusters(
   return clusters;
 }
 
-const MELEE_WEAPON_ATTACK_TYPE_SET = new Set<string>(
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-);
 const MEK_TARGET_TYPES = new Set([
   'battlemech',
   'mek',
@@ -66,13 +63,22 @@ export function selectPhysicalHitTable(
       : 'kick';
   }
 
-  if (
-    MELEE_WEAPON_ATTACK_TYPE_SET.has(input.attackType) &&
-    input.attackerHullDown &&
-    representedMekTarget(input.targetUnitType)
-  ) {
-    return 'kick';
-  }
+  if (isPhysicalWeaponAttack(input.attackType)) return weaponHitTable(input);
 
   return 'punch';
+}
+
+/**
+ * Hand weapons with MegaMek's default, the clubs-punch option off
+ * (ClubAttackAction.java:577-597): the whole body at the same level, the legs
+ * from below, the upper body from above.
+ */
+function weaponHitTable(input: IPhysicalAttackInput): PhysicalHitTable {
+  const context = input.elevationContext;
+  const difference =
+    input.elevationDifference ??
+    (context ? context.targetBaseElevation - context.attackerBaseElevation : 0);
+  if (difference < 0) return 'punch';
+  if (difference === 0) return 'normal';
+  return (input.targetHeight ?? 1) === 0 ? 'normal' : 'kick';
 }

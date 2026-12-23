@@ -119,8 +119,8 @@ export function calculateJumpingJackModifier(
 }
 
 /**
- * Dodge Maneuver: +2 to-hit for enemies when dodging.
- * Applied to the TARGET's modifier — affects attacker's roll.
+ * Dodge Maneuver: +2 to physical attacks on a 'Mech that is dodging, never to
+ * weapon fire (Compute.java:2907-2910, MegaMek 48fcb2f64a1b).
  */
 export function calculateDodgeManeuverModifier(
   targetAbilities: readonly string[],
@@ -231,6 +231,37 @@ export function calculateVdniRangedToHitModifier(
     value: -1,
     source: 'spa',
     description: 'VDNI/BVDNI: -1 ranged attack to-hit',
+  };
+}
+
+/**
+ * Multi-modal sensory implants: -1 for a platoon, or for anyone with an active
+ * direct neural interface; the two never stack with each other
+ * (ComputeAttackerToHitMods.java:474-510).
+ */
+export function calculateSensoryImplantModifier(
+  abilities: readonly string[],
+  conventionalInfantry: boolean,
+  neuralInterfaceActive = true,
+): IToHitModifierDetail | null {
+  if (
+    !hasSPA(abilities, 'mm_implants') &&
+    !hasSPA(abilities, 'enh_mm_implants')
+  ) {
+    return null;
+  }
+  if (
+    !conventionalInfantry &&
+    !hasRepresentedActiveDNI(abilities, neuralInterfaceActive)
+  ) {
+    return null;
+  }
+
+  return {
+    name: 'Sensory implants',
+    value: -1,
+    source: 'spa',
+    description: 'Multi-modal implants: -1 ranged attack to-hit',
   };
 }
 
@@ -505,18 +536,6 @@ export function getHotDogHeatTargetNumberModifier(
   abilities: readonly string[],
 ): number {
   return hasSPA(abilities, 'hot_dog') ? -1 : 0;
-}
-
-/**
- * Cool Under Fire: reduce generated heat by 1 per turn, minimum 0.
- */
-export function getCoolUnderFireHeatReduction(
-  abilities: readonly string[],
-): number {
-  return hasSPA(abilities, 'cool_under_fire') ||
-    hasSPA(abilities, 'cool-under-fire')
-    ? 1
-    : 0;
 }
 
 /**

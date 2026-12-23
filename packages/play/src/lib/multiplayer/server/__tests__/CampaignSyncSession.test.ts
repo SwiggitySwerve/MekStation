@@ -22,7 +22,6 @@ import {
   RESYNC_SNAPSHOT_GAP,
 } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { isValidRoomCode } from '@/lib/p2p/roomCodes';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-session';
@@ -797,8 +796,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     stop();
   });
 
-  it('with no readers injected and SQLite uninitialized answers exactly the convergence-only gate', async () => {
-    expect(getSQLiteService().isInitialized()).toBe(false);
+  it('with no readers injected answers exactly the convergence-only gate', async () => {
     const { session, stop } = await twoMembersOneEventBehind();
     session.noteParticipantAcknowledged('player-1', 1);
 

@@ -16,7 +16,9 @@ import {
   type IPhysicalHitLocationOptions,
   resolveKickHitFromRoll,
   determineHitLocation,
+  rerollHeadHitWithEdge,
 } from '../hitLocation';
+import { hasPhysicalAptitude, rollSkillDice } from '../naturalAptitude';
 import { PUNCH_HIT_TABLE } from './constants';
 import { calculatePhysicalDamage, getPhysicalMissConsequences } from './damage';
 import { calculatePhysicalToHit } from './toHit';
@@ -48,6 +50,71 @@ export function determinePhysicalHitLocation(
   if (hitTable === 'kick') return resolveKickHitFromRoll(clamped, options);
 
   return PUNCH_HIT_TABLE[clamped];
+}
+
+/** A unit struck in melee, as the location roll and its Edge read it. */
+type MeleeDefender = Pick<
+  IUnitGameState,
+  'id' | 'abilities' | 'edgePointsRemaining' | 'isTripod' | 'isQuad'
+>;
+
+interface IMeleeHit {
+  readonly defender: MeleeDefender;
+  readonly turn: number;
+  readonly d6Roller: D6Roller;
+  readonly arc?: FiringArc;
+}
+
+/** Roll where one melee group lands, then let the defender's Edge act. */
+export function rollMeleeHitLocation(
+  hitTable: PhysicalHitTable,
+  hit: IMeleeHit,
+): ReturnType<typeof rerollHeadHitWithEdge> {
+  const roll = (): CombatLocation =>
+    determinePhysicalHitLocation(hitTable, hit.d6Roller, {
+      arc: hit.arc,
+      isTripod: hit.defender.isTripod,
+      isQuad: hit.defender.isQuad,
+    });
+  return rerollHeadHitWithEdge(roll(), roll, {
+    pilotAbilities: hit.defender.abilities,
+    edgePointsRemaining: hit.defender.edgePointsRemaining,
+    turn: hit.turn,
+    unitId: hit.defender.id,
+  });
+}
+
+/**
+ * The attack with its location rolled again when Edge applies to it. The
+ * location belongs to the target on a hit and to the attacker on a miss.
+ */
+export function withHeadHitEdge(
+  result: IPhysicalAttackResult,
+  attacker: MeleeDefender,
+  target: MeleeDefender,
+  turn: number,
+  d6Roller: D6Roller,
+): IPhysicalAttackResult {
+  if (!result.hitLocation) return result;
+  const defender = result.hit ? target : attacker;
+  const { location, edge } = rerollHeadHitWithEdge(
+    result.hitLocation,
+    () =>
+      determinePhysicalHitLocation(result.hitTable ?? 'punch', d6Roller, {
+        arc: result.hitArc,
+        isTripod: defender.isTripod,
+        isQuad: defender.isQuad,
+      }),
+    {
+      pilotAbilities: defender.abilities,
+      edgePointsRemaining: defender.edgePointsRemaining,
+      turn,
+      unitId: defender.id,
+    },
+  );
+  return edge
+    ? { ...result, hitLocation: location, hitLocationEdge: edge }
+    : result;
 }
 
 /**
@@ -90,10 +157,19 @@ export function resolvePhysicalAttack(
   }
 
   const automaticHit = toHitResult.automaticHit === true;
-  const die1 = automaticHit ? 0 : diceRoller();
-  const die2 = automaticHit ? 0 : diceRoller();
-  const roll = automaticHit ? 0 : die1 + die2;
-  const hit = automaticHit || roll >= toHitResult.finalToHit;
+  const roll = automaticHit
+    ? 0
+    : rollSkillDice(
+        diceRoller,
+        hasPhysicalAptitude(input.attackType, input.pilotAbilities),
+      ).total;
+  // TWGameManager.java:14347-14385: a flail or wrecking ball that rolls a
+  // natural 2 misses and lands on its owner for half damage.
+  const hitsOwner =
+    !automaticHit &&
+    roll === 2 &&
+    (input.attackType === 'flail' || input.attackType === 'wrecking-ball');
+  const hit = automaticHit || (!hitsOwner && roll >= toHitResult.finalToHit);
 
   if (hit) {
     const damageResult = calculatePhysicalDamage(input);
@@ -129,6 +205,24 @@ export function resolvePhysicalAttack(
       targetDisplaced: damageResult.targetDisplaced,
       automaticHit: toHitResult.automaticHit,
       automaticHitReason: toHitResult.automaticHitReason,
+    };
+  }
+
+  if (hitsOwner) {
+    return {
+      attackType: input.attackType,
+      toHitNumber: toHitResult.finalToHit,
+      roll,
+      hit: false,
+      targetDamage: 0,
+      attackerDamage: Math.ceil(
+        calculatePhysicalDamage(input).targetDamage / 2,
+      ),
+      targetPSR: false,
+      attackerPSR: true,
+      attackerPSRModifier: 0,
+      hitLocation: determinePhysicalHitLocation('normal', diceRoller),
+      targetDisplaced: false,
     };
   }
 

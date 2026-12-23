@@ -107,7 +107,8 @@ export function canProjectMovementForSelectedUnit({
     phase === GamePhase.Movement &&
     isPlayerControlled &&
     selectedUnitState !== null &&
-    movementDeclarationLockInvalidState(selectedUnitState.lockState) === null
+    movementDeclarationLockInvalidState(selectedUnitState.lockState) === null &&
+    !selectedUnitState.manualShutdown
   );
 }
 

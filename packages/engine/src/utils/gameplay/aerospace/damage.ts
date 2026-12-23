@@ -9,11 +9,6 @@
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
-  aerospaceControlModifier,
-  rollAerospaceControlCheck,
-  type IAerospaceControlRollResult,
-} from './controlRoll';
-import {
   resolveAerospaceCriticalHit,
   type IAerospaceCriticalResult,
 } from './criticalHits';
@@ -21,7 +16,6 @@ import {
   AerospaceEventType,
   type AerospaceEvent,
   type IComponentDestroyedEvent,
-  type IControlRollEvent,
   type ISIReducedEvent,
   type IUnitDestroyedEvent,
 } from './events';
@@ -40,10 +34,6 @@ export interface IAerospaceDamageResult {
   readonly siLost: number;
   /** True when this damage event caused SI to reach 0. */
   readonly destroyedThisHit: boolean;
-  /** True when the inbound damage exceeded the SI control-roll threshold. */
-  readonly controlRollTriggered: boolean;
-  /** Resolved control-roll result, if one was performed. */
-  readonly controlRoll?: IAerospaceControlRollResult;
   /** Resolved crit result, if TAC / SI-exposing damage triggered one. */
   readonly critical?: IAerospaceCriticalResult;
   /** All events emitted by this damage event, in order. */
@@ -68,22 +58,8 @@ export interface IAerospaceResolveDamageParams {
    * TAC ALWAYS triggers a critical-hit check.
    */
   readonly isTAC?: boolean;
-  /** Pilot skill (used by the control roll). Defaults to 4. */
-  readonly pilotSkill?: number;
-  /** Wounds the pilot already has (control roll modifier). */
-  readonly pilotWounds?: number;
-  /** Damage taken earlier this phase (control roll modifier). */
-  readonly priorDamageThisPhase?: number;
-  /** Injectable d6 roller for control-roll and crit dice. */
+  /** Injectable d6 roller for crit dice. */
   readonly diceRoller?: D6Roller;
-  /**
-   * Explicit grounded DropShip control-roll exclusion (`TWGameManager.java:17895`
-   * at pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`). When `true`,
-   * suppresses the airborne aerospace control roll while preserving armor,
-   * local SI, and local critical handling. Omitted/`false` preserves all
-   * existing non-DropShip behavior.
-   */
-  readonly groundedDropShip?: boolean;
 }
 
 // ============================================================================
@@ -107,7 +83,6 @@ export function aerospaceResolveDamage(
       armorAbsorbed: 0,
       siLost: 0,
       destroyedThisHit: false,
-      controlRollTriggered: false,
       events,
     };
   }
@@ -149,60 +124,7 @@ export function aerospaceResolveDamage(
     }
   }
 
-  // ---- 3. Control-roll trigger (damage > 0.1 × current SI) ----
-  // Evaluated against the SI _before_ this hit reduced it, which is the
-  // meaningful threshold from the pilot's perspective.
-  const preHitSI = params.state.currentSI;
-  const controlTriggered =
-    params.groundedDropShip !== true && preHitSI > 0 && damage > 0.1 * preHitSI;
-  let controlRoll: IAerospaceControlRollResult | undefined;
-  if (controlTriggered) {
-    controlRoll = rollAerospaceControlCheck({
-      unitId,
-      pilotSkill: params.pilotSkill ?? 4,
-      modifier: aerospaceControlModifier({
-        state,
-        damageThisPhase: (params.priorDamageThisPhase ?? 0) + damage,
-        pilotWounds: params.pilotWounds ?? 0,
-      }),
-      diceRoller: roller,
-    });
-    const ev: IControlRollEvent = {
-      type: AerospaceEventType.CONTROL_ROLL,
-      unitId,
-      targetNumber: controlRoll.targetNumber,
-      rollTotal: controlRoll.rollTotal,
-      dice: controlRoll.dice,
-      passed: controlRoll.passed,
-      modifier: controlRoll.modifier,
-    };
-    events.push(ev);
-
-    if (!controlRoll.passed) {
-      // Failure: +1 SI damage and -1 thrust on next movement phase.
-      const prevSI = state.currentSI;
-      const newSI = Math.max(0, prevSI - 1);
-      state = {
-        ...state,
-        currentSI: newSI,
-        thrustPenalty: state.thrustPenalty + 1,
-        controlRollsFailed: state.controlRollsFailed + 1,
-      };
-      siLost += 1;
-      if (newSI < prevSI) {
-        const ev2: ISIReducedEvent = {
-          type: AerospaceEventType.SI_REDUCED,
-          unitId,
-          previousSI: prevSI,
-          newSI,
-          damageApplied: 1,
-        };
-        events.push(ev2);
-      }
-    }
-  }
-
-  // ---- 4. Critical-hit check on TAC or SI-exposing damage ----
+  // ---- 3. Critical-hit check on TAC or SI-exposing damage ----
   let critical: IAerospaceCriticalResult | undefined;
   const siWasExposed = excess > 0; // armor was gone and damage bled into SI
   if (params.isTAC || siWasExposed) {
@@ -218,7 +140,7 @@ export function aerospaceResolveDamage(
     }
   }
 
-  // ---- 5. Destruction check ----
+  // ---- 4. Destruction check ----
   let destroyedThisHit = false;
   if (!state.destroyed && state.currentSI <= 0) {
     state = { ...state, currentSI: 0, destroyed: true };
@@ -239,8 +161,6 @@ export function aerospaceResolveDamage(
     armorAbsorbed,
     siLost,
     destroyedThisHit,
-    controlRollTriggered: controlTriggered,
-    controlRoll,
     critical,
     events,
   };

@@ -18,6 +18,7 @@ export const CONSTRUCTION_FIELDS = [
   'criticalSlotManifest',
   'ecmSuites',
   'gyroType',
+  'hasBlueShield',
   'hasDNICockpitMod',
   'hasIndustrialStructure',
   'hasIndustrialTSM',

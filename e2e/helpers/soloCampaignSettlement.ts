@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
 import { createHash, randomBytes } from 'node:crypto';
 
-import { playwrightDatabase } from '../../scripts/phase4/playwrightDatabase';
+import { playwrightDatabase } from '../../scripts/e2e/solo-copy/playwrightDatabase';
 import { resolveServerDatabase } from './campaignJournalTwoProcess';
 import {
   after,

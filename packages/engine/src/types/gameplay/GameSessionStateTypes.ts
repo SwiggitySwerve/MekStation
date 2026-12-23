@@ -13,14 +13,17 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
+  ECMMode,
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
+import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
+import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
@@ -109,6 +112,8 @@ export interface IComponentDamageState {
 export interface IVehicleCriticalLocationDamageState {
   readonly weaponsDestroyed?: number;
   readonly weaponsJammed?: number;
+  /** The jammed guns the crew may clear; older jams named none. */
+  readonly jammedWeaponIds?: readonly string[];
   readonly stabilizerHit?: boolean;
   readonly flightStabilizerHit?: boolean;
 }
@@ -148,6 +153,8 @@ export interface IINarcPodState {
   readonly podType: INarcPodType;
   /** Hit location the pod attached to, when known. */
   readonly location?: string;
+  /** The pod leaves with its location; absent on pods of older events. */
+  readonly shedsWithLocation?: boolean;
 }
 
 export type IArtemisFcsKind =
@@ -216,6 +223,13 @@ export type IPendingPSR = {
 /**
  * Current state of a unit in the game.
  */
+/** `charged` fires for more damage; `discharging` is let go as the turn ends. */
+export type PpcCapacitorCharge =
+  | 'charging'
+  | 'charged'
+  | 'discharging'
+  | 'fired';
+
 export interface IUnitGameState {
   /** Unit ID */
   readonly id: string;
@@ -362,6 +376,11 @@ export interface IUnitGameState {
    * chassis `facing`.
    */
   readonly secondaryFacing?: Facing;
+  /**
+   * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
+   * It keeps this bearing until turned again (Tank.java:583-585).
+   */
+  readonly frontTurretOffset?: number;
   /**
    * Label folded from a saved `FacingChanged.torsoTwist`, where "left" is
    * clockwise (`recordedTorsoTwistFacing`). `secondaryFacing` wins over it,
@@ -517,6 +536,22 @@ export interface IUnitGameState {
   readonly stealthArmorOn?: boolean;
   /** The ordered setting, until the next turn starts. */
   readonly pendingStealthArmorOn?: boolean;
+  /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
+  readonly hasBlueShield?: boolean;
+  readonly blueShieldOn?: boolean;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingBlueShieldOn?: boolean;
+  /** Turns the damper has run, which drive its failure roll. */
+  readonly blueShieldTurns?: number;
+  readonly blueShieldBurnedOut?: boolean;
+  /** Each PPC whose capacitor holds or takes a charge; absent is empty. */
+  readonly ppcCapacitors?: Readonly<Record<string, PpcCapacitorCharge>>;
+  /** The mode its ECM suites were switched to; absent means as built. */
+  readonly ecmMode?: ECMMode;
+  /** The ordered ECM mode, until the next turn starts. */
+  readonly pendingECMMode?: ECMMode;
+  /** Shut down by order: it starts up only by order. */
+  readonly manualShutdown?: boolean;
   /**
    * ECM suites and active probes built into the unit. Where they reach in the
    * battle is derived from them (`electronicWarfareFromUnits`).
@@ -654,6 +689,15 @@ export interface IUnitGameState {
   readonly designatedTargetId?: string;
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
+  /** Set only when the battle's weather changes a piloting roll. */
+  readonly pilotingWeather?: Pick<
+    IEnvironmentalConditions,
+    'precipitation' | 'wind'
+  >;
+  /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
+  readonly designatedClusterWeaponType?: string;
+  /** The kind of unit Human TRO was taken for. */
+  readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
@@ -676,6 +720,18 @@ export interface IUnitGameState {
   readonly narcedBy?: readonly string[];
   /** Target has iNARC pods attached; variant effects are resolved separately. */
   readonly iNarcPods?: readonly IINarcPodState[];
+  /** Pods that hit this turn; they count from the next one. */
+  readonly pendingPods?: readonly {
+    readonly marker: 'narc' | 'inarc';
+    readonly teamId: string;
+    readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+    readonly location?: string;
+  }[];
+  /** Where each team's Narc pods sit, for pods that leave with a location. */
+  readonly narcPods?: readonly {
+    readonly teamId: string;
+    readonly location?: string;
+  }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
   /**

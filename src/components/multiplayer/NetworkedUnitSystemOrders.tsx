@@ -1,24 +1,35 @@
 import React from 'react';
 
 import {
+  boosterOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
+  clearWeaponJamOrder,
   stealthArmorOrder,
+  UNIT_ORDER_TEXT,
+  weaponJamOrdersFor,
 } from '@/components/gameplay/unitSystemOrders';
+import { Button } from '@/components/ui/Button';
 import {
+  activateMovementEnhancementIntent,
   clearTurretJamIntent,
+  clearWeaponJamIntent,
   switchStealthArmorIntent,
+  switchEquipmentIntent,
+  unitOrderIntent,
 } from '@/lib/multiplayer/gameIntentMap';
+import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
 } from '@/utils/gameplay/stealthArmorSwitch';
+import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
-/** Clear Turret Jam and Stealth Armor, each only while the unit may do it. */
+/** A unit's system orders, each only while the unit may do it. */
 export function UnitSystemOrders({
   context,
   id,
@@ -37,6 +48,25 @@ export function UnitSystemOrders({
   const armor = stealthArmorOrder(armorOn ? 'off' : 'on');
   return (
     <>
+      {boosterOrdersFor(session, id).map((enhancement) => (
+        <Button
+          key={enhancement}
+          type="button"
+          size="sm"
+          aria-describedby={describedBy}
+          disabled={!enabled}
+          onClick={() =>
+            onSendIntent(
+              activateMovementEnhancementIntent(authorPeerId, {
+                unitId: id,
+                enhancement,
+              }),
+            )
+          }
+        >
+          Activate {enhancement}
+        </Button>
+      ))}
       {mayOrderTurretJamCleared(session, id) && (
         <ConfirmedOrder
           {...shared}
@@ -50,6 +80,62 @@ export function UnitSystemOrders({
           }
         />
       )}
+      {weaponJamOrdersFor(session, id).map(({ weaponId, name }) => {
+        const { label, detail } = clearWeaponJamOrder(name);
+        return (
+          <ConfirmedOrder
+            {...shared}
+            key={weaponId}
+            testId={`clear-weapon-jam-button-${weaponId}`}
+            label={label}
+            title={`${label}?`}
+            body={detail}
+            confirmLabel={label}
+            onConfirm={() =>
+              onSendIntent(
+                clearWeaponJamIntent(authorPeerId, { unitId: id, weaponId }),
+              )
+            }
+          />
+        );
+      })}
+      {equipmentOrders(session, id).map(({ weaponId, on, label, detail }) => (
+        <ConfirmedOrder
+          key={weaponId ?? 'blue-shield'}
+          {...shared}
+          testId={`switch-equipment-button-${weaponId ?? 'blue-shield'}`}
+          label={label}
+          title={`${label}?`}
+          body={detail}
+          confirmLabel={label}
+          onConfirm={() =>
+            onSendIntent(
+              switchEquipmentIntent(authorPeerId, {
+                unitId: id,
+                on,
+                weaponId,
+              }),
+            )
+          }
+        />
+      ))}
+      {availableUnitOrders(session, id).map((order) => {
+        const { label, detail } = UNIT_ORDER_TEXT[order];
+        return (
+          <ConfirmedOrder
+            key={order}
+            {...shared}
+            testId={`unit-order-${order}-button`}
+            label={label}
+            title={`${label}?`}
+            body={detail}
+            confirmLabel={label}
+            onConfirm={() =>
+              onSendIntent(unitOrderIntent(authorPeerId, { unitId: id, order }))
+            }
+          />
+        );
+      })}
       {mayOrderStealthArmorSwitch(session, id) && (
         <ConfirmedOrder
           {...shared}

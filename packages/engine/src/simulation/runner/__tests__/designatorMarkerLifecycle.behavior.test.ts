@@ -10,8 +10,8 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { applyDesignatorMarkerApplied } from '@/utils/gameplay/gameState/statusReplay';
 
-import { markTargetINarcPod } from '../phases/weaponAttackDesignatorMarkers';
 import { resetTurnState } from '../SimulationRunnerState';
 
 function createUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
@@ -99,12 +99,16 @@ describe('runner designator marker lifecycle', () => {
       }),
     );
 
-    const result = markTargetINarcPod({
-      currentState: state,
+    const result = applyDesignatorMarkerApplied(state, {
+      attackerId: 'player-1',
       targetId: 'opponent-1',
-      attackerTeamId: GameSide.Player,
+      weaponId: 'inarc',
+      marker: 'inarc',
+      teamId: GameSide.Player,
       podType: 'homing',
       location: 'Left Torso',
+      persistent: true,
+      turn: 1,
     });
 
     expect(result.units['opponent-1'].iNarcPods).toEqual([

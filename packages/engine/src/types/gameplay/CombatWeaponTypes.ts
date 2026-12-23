@@ -67,6 +67,12 @@ export interface IWeapon {
   /** An Apollo system aims this MRM launcher. */
   readonly hasApollo?: boolean;
 
+  /** The unit file's id of this mount, without unit and count. */
+  readonly mountId?: string;
+
+  /** A one-shot launcher, which brings its own round. */
+  readonly isOneShot?: boolean;
+
   /** The guns a machine gun array fires together. */
   readonly linkedGunIds?: readonly string[];
 

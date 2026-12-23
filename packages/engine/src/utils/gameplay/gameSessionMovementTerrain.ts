@@ -7,7 +7,7 @@ import type {
   IMovementDeclaredPayload,
 } from '@/types/gameplay';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
@@ -66,6 +66,11 @@ export function buildInteractiveMovementTerrainEvents(
       basePilotingSkill: piloting,
       reasonCode: psr.reasonCode,
       fallDrop: psr.fallDrop,
+      // Only the water depth is read again, by Frogman.
+      terrainLevel:
+        psr.reasonCode === PSRTrigger.EnteringWater
+          ? psr.terrainLevel
+          : undefined,
       ...projectPsrTriggerTarget(psr),
     });
   });

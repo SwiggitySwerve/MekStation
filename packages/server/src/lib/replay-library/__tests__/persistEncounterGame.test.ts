@@ -17,7 +17,6 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { toRecordableGameCreatedFixture } from '@/__tests__/helpers/replayWriterFixtures';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 import {
   GameEventType,
@@ -36,6 +35,7 @@ import {
   stampEncounterReplaySource,
   type IPersistEncounterGameInput,
 } from '../persistEncounterGame';
+import { toRecordableGameCreatedFixture } from './replayWriterFixtures';
 
 const FIXTURE_GAME_ID = 'encounter-test-1';
 

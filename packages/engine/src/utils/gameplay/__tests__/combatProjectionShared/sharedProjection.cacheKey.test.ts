@@ -330,6 +330,7 @@ describe('shared projection cache key (perf P5)', () => {
       armorPipState: { front: 1 },
       vehicleMotionType: VehicleMotionType.Hover,
       turretFacing: 3,
+      frontTurretFacing: 4,
       altitude: 5,
       velocity: 4,
       mountedOn: 'enemy-a',

@@ -11,6 +11,7 @@ import {
   calculatePhysicalToHit,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
+import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -41,7 +42,12 @@ export function runPhysicalAttackForUnit(options: {
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
-  const unit = options.currentState.units[options.unitId];
+  const stored = options.currentState.units[options.unitId];
+  // The slots as this run has damaged them, which say what the arms still hold.
+  const manifest = options.manifestsByUnit?.get(options.unitId);
+  const unit = manifest
+    ? { ...stored, criticalSlotManifest: manifest }
+    : stored;
   if (isInactivePhysicalAttackUnit(unit)) {
     return { state: options.currentState, grid: options.grid };
   }
@@ -89,8 +95,11 @@ export function runPhysicalAttackForUnit(options: {
     selection,
     optionalRules: options.optionalRules,
   });
-  const result = resolvePhysicalAttack(
-    builtAttack.attackInput,
+  const result = withHeadHitEdge(
+    resolvePhysicalAttack(builtAttack.attackInput, options.d6Roller),
+    unit,
+    selection.target,
+    options.currentState.turn,
     options.d6Roller,
   );
 

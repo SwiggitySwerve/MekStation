@@ -18,6 +18,7 @@ import type {
   GameSide,
   IMechToken,
   IUnitGameState,
+  IVehicleToken,
   IUnitToken,
   IUnitTokenBase,
 } from '@/types/gameplay';
@@ -28,6 +29,11 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getSurvivingTroopers as baSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
+import {
+  frontTurretFacingOf,
+  hasAvailableTurret,
+  hasTwoTurrets,
+} from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
   resolveAttackerTorsoFacing,
@@ -220,6 +226,20 @@ function fallbackTokenWithoutCombatState(
   }
 }
 
+/** Where a vehicle's turrets point, for the ones that still stand. */
+export function vehicleTurretFacings(
+  state: IUnitGameState,
+): Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'> {
+  return {
+    ...(hasAvailableTurret(state)
+      ? { turretFacing: state.secondaryFacing ?? state.facing }
+      : {}),
+    ...(hasTwoTurrets(state)
+      ? { frontTurretFacing: frontTurretFacingOf(state) }
+      : {}),
+  };
+}
+
 function vehicleAltitudeFromState(
   motionType: GroundMotionType,
   altitude: number | undefined,
@@ -309,8 +329,11 @@ export function unitStateToToken(
   // and combat projections resolve torso/arm vs leg arcs from one owner).
   // Hidden contacts and observed-facing fog snapshots never leak live twist.
   const normalizedBaseFacing = ((Math.trunc(state.facing) % 6) + 6) % 6;
+  // A vehicle's turrets are drawn by its own token, from the same owner.
   const effectiveTorsoFacing =
-    !isHidden && fog.facing === undefined
+    !isHidden &&
+    fog.facing === undefined &&
+    state.combatState?.kind !== 'vehicle'
       ? resolveAttackerTorsoFacing(
           attackerArcContextFromUnitState(unitId, state, {
             unitType: unitInfo.unitType,
@@ -386,6 +409,8 @@ export function unitStateToToken(
           cs.state.motionType,
           cs.state.altitude,
         ),
+        // An observed-facing snapshot does not leak where a turret points now.
+        ...(fog.facing === undefined ? vehicleTurretFacings(state) : {}),
       };
     case 'platoon':
       return {

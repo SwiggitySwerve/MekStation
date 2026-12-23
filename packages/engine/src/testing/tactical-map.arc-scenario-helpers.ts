@@ -33,6 +33,7 @@ export function tacticalMapAttackerToken(params: {
   readonly designation: string;
   readonly unitType: TokenUnitType;
   readonly vehicleMotionType?: VehicleMotionType;
+  readonly turretFacing?: Facing;
 }): IUnitToken {
   return createTacticalMapMechToken({
     unitId: 'attacker',
@@ -47,6 +48,9 @@ export function tacticalMapAttackerToken(params: {
     unitType: params.unitType,
     ...(params.vehicleMotionType
       ? { vehicleMotionType: params.vehicleMotionType }
+      : {}),
+    ...(params.turretFacing !== undefined
+      ? { turretFacing: params.turretFacing }
       : {}),
   });
 }
