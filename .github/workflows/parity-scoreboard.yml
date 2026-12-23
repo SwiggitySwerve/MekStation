@@ -24,6 +24,7 @@ on:
       - 'scripts/ci/markdown.mjs'
       - 'scripts/equipment-catalog/capital-bv.json'
       - 'scripts/java-reference/**'
+      - 'scripts/lib/package-roots.cjs'
       - 'scripts/unit-conversion/**'
       - 'src/constants/**'
       - 'src/hooks/**'
@@ -31,8 +32,14 @@ on:
       - 'src/stores/**'
       - 'src/types/**'
       - 'src/utils/**'
+      - 'packages/*/src/constants/**'
+      - 'packages/*/src/hooks/**'
+      - 'packages/*/src/services/**'
+      - 'packages/*/src/stores/**'
+      - 'packages/*/src/utils/**'
       # Combat rules and tests are not part of the census.
       - '!src/utils/gameplay/**'
+      - '!packages/*/src/utils/gameplay/**'
       - '!**/__tests__/**'
       - '!**/*.test.*'
   schedule:

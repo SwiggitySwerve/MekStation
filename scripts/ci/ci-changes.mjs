@@ -29,6 +29,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SOURCE_ROOT_PATTERN, srcPath } from '../lib/package-roots.cjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 import {
   ENV_GATED_TOOLING,
@@ -62,8 +63,10 @@ export const GATES = [
   'storybook',
 ];
 
+// Rules here and below name product source as `src/`, in whichever package it
+// is: matchesAny compares a file by that name.
 const CODE = [
-  /^(src|public|desktop|scripts|config)\//,
+  /^(src|packages|public|desktop|scripts|config)\//,
   /^\.storybook\//,
   /^\.github\/(workflows|actions)\//,
   /^(package(-lock)?\.json|tsconfig\.json|server\.js|electron-builder\.yml)$/,
@@ -98,6 +101,7 @@ export const DESKTOP = [
   /^(electron-builder\.yml|package(-lock)?\.json|server\.js)$/,
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
+  /^scripts\/lib\/package-roots\.cjs$/,
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
@@ -116,6 +120,7 @@ const PACKAGING = [
   /^package(-lock)?\.json$/,
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
+  /^scripts\/lib\/package-roots\.cjs$/,
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
@@ -137,6 +142,10 @@ const STORYBOOK_MAPPED = [
 ];
 
 const COMBAT_SCRIPT = 'scripts/validate-combat-suite.mjs';
+const COMBAT_TEST_RE = new RegExp(
+  `^\\s*'(${SOURCE_ROOT_PATTERN}/[^']+)',?$`,
+  'gm',
+);
 
 /**
  * Closure-gated checks. `entries` returns the files the check starts from;
@@ -163,9 +172,7 @@ export const CLOSURE_GATES = {
   combat: {
     entries(root) {
       const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
-      const tests = [...source.matchAll(/^\s*'(src\/[^']+)',?$/gm)].map(
-        (m) => m[1],
-      );
+      const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
       return [
         COMBAT_SCRIPT,
         'scripts/print-combat-validation-gaps.ts',
@@ -278,11 +285,16 @@ function gitFiles(root, patterns) {
     .filter(Boolean);
 }
 
+const SRC_LITERAL_RE = new RegExp(
+  `['"](${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+)['"]`,
+  'g',
+);
+
 function srcPathLiterals(root, files) {
   const found = new Set();
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
-    for (const m of text.matchAll(/['"](src\/[A-Za-z0-9_./-]+)['"]/g)) {
+    for (const m of text.matchAll(SRC_LITERAL_RE)) {
       const resolved = resolveBase(root, path.join(root, m[1]));
       if (resolved) found.add(toRel(root, resolved));
     }
@@ -295,7 +307,10 @@ const closureCache = new Map();
 
 // Repo files a closure file names by path in its text, e.g. catalog source
 // references ('src/x.ts#L10-L20') that tests read to check line anchors.
-const SRC_PATH_RE = /src\/[A-Za-z0-9_.\/-]+?\.(?:tsx?|mjs|cjs|js|json)\b/g;
+const SRC_PATH_RE = new RegExp(
+  `${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+?\\.(?:tsx?|mjs|cjs|js|json)\\b`,
+  'g',
+);
 
 export function referencedFiles(root, files) {
   const found = new Set();
@@ -335,14 +350,15 @@ function allGates(value, reason) {
   };
 }
 
-const matchesAny = (file, rules) => rules.some((rule) => rule.test(file));
+const matchesAny = (file, rules) =>
+  rules.some((rule) => rule.test(file) || rule.test(srcPath(file)));
 
 // Whether a changed path turns on the code or e2e gate, which the E2E job's
 // checkout needs. A flow path outside them would run the data step uncloned.
 export const opensE2eCheckout = (file) =>
   matchesAny(file, CODE) || matchesAny(file, E2E);
 
-// Files server.js imports outside src/ and public/ (hydrate copies them into
+// Files server.js imports outside the source roots and public/ (hydrate copies them into
 // the packed server). Walking that closure on every PR would add seconds to
 // Detect Changes, so Detect reads a committed list and ci-changes.test.mjs
 // fails when the list no longer matches the real closure.
@@ -353,7 +369,7 @@ export const REGENERATE_PACKAGING_SERVER_INPUTS =
 
 export function packagingServerInputs(root) {
   return [...importClosure(root, ['server.js'])]
-    .filter((file) => !/^(src|public)\//.test(file))
+    .filter((file) => !/^(src|public)\//.test(srcPath(file)))
     .sort();
 }
 
