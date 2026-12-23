@@ -1,10 +1,4 @@
-import fs from 'node:fs';
-
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import fixtures from '@/services/units/handlers/__tests__/fixtures/ba-harjel-parity.json';
-import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
@@ -15,45 +9,11 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
-import {
-  buildBattleArmorBVInput,
-  buildBattleArmorBVInputFromUnit,
-} from '@/utils/construction/battlearmor/battleArmorBVAdapter';
+import { buildBattleArmorBVInput } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 
 import { projectBattleArmorDefinition } from '../battleArmorDefinitionProjection';
 import { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
-
-function harjel(squadSize = 4) {
-  return UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        `public/data/units/battlearmor/Gray Death Strike Suit (HarJel)(Sqd${squadSize}).json`,
-        'utf8',
-      ),
-    ),
-  );
-}
-
-// BattleArmor.java:953-987,1360-1387; pin 48fcb2f64.
-it.each(fixtures)(
-  'preserves canonical chassis eligibility and native BV for $path',
-  ({ sourceText, expected }) => {
-    const parsed = new BlkParserService().parse(sourceText);
-    if (!parsed.success) throw Error('Expected source');
-    const loaded = new BattleArmorUnitHandler().parse(parsed.data.document);
-    if (!loaded.success) throw Error('Expected BA');
-    const state = mapBattleArmorDefinitionToState(
-      harjel(loaded.data.unit.squadSize),
-    );
-    expect(state.techBase).toBe(TechBase.CLAN);
-    expect(buildBattleArmorBVInput(state)).toEqual(
-      buildBattleArmorBVInputFromUnit(loaded.data.unit),
-    );
-    expect(createBattleArmorStore(state).getState().bvBreakdown?.final).toBe(
-      expected.total,
-    );
-  },
-);
+import { harjel } from './battleArmorDefinitionProjection.test-helpers';
 
 it.each([
   ['MIXED', false, TechBase.INNER_SPHERE],

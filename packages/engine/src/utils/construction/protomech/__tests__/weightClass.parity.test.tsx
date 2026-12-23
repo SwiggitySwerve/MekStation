@@ -16,28 +16,18 @@
  *     (`isUltraHeavy(): getTonnage() > TestProtoMek.MAX_STD_TONNAGE`)
  *
  * Checks the owner against all 86 committed ProtoMech catalog JSONs (load, save, reopen), handler boundary
- * (`ProtoMechUnitHandler`), draft hydration, and UI readout (`ProtoMechStructureTab`).
+ * (`ProtoMechUnitHandler`). Draft hydration and the UI readout are tested beside
+ * `ProtoMechStructureTab`.
  */
 
-import { render, screen } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
-import React from 'react';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { createDefaultProtoMechState } from '@/stores/protoMechState';
-import {
-  clearAllProtoMechStores,
-  hydrateOrCreateProtoMech,
-} from '@/stores/protoMechStoreRegistry';
-import {
-  createProtoMechStore,
-  ProtoMechStoreContext,
-} from '@/stores/useProtoMechStore';
 import { UnitContract } from '@/types/contracts';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Era } from '@/types/temporal/Era';
@@ -122,8 +112,6 @@ const BAND_EDGES: readonly (readonly [
   [13, ProtoWeightClass.ULTRAHEAVY, WeightClass.SUPERHEAVY, 'ULTRAHEAVY'],
   [15, ProtoWeightClass.ULTRAHEAVY, WeightClass.SUPERHEAVY, 'ULTRAHEAVY'],
 ];
-
-afterEach(() => clearAllProtoMechStores(true));
 
 describe('ProtoMech weight class single owner (pinned MegaMek 48fcb2f64)', () => {
   it.each(BAND_EDGES)(
@@ -248,41 +236,6 @@ describe('Legacy stale weightClass compatibility & UI readout', () => {
       expect(
         protoMechEditorSchema.parse(resaved.smallUnitEditor).weightClass,
       ).toBe(expectedProto);
-    },
-  );
-
-  it('hydrating a stale persisted localStorage draft heals weightClass from tonnage', () => {
-    const id = '70000000-0000-4000-8000-000000000099';
-    const base = createDefaultProtoMechState({ id, tonnage: 9 });
-    const staleDraft = {
-      state: { ...base, weightClass: ProtoWeightClass.HEAVY },
-      version: 0,
-    };
-    localStorage.setItem(`megamek-protomech-${id}`, JSON.stringify(staleDraft));
-    const hydrated = hydrateOrCreateProtoMech(id, { tonnage: 5 }).getState();
-    expect(hydrated.weightClass).toBe('Assault');
-  });
-
-  it.each([
-    [3, 'Light'],
-    [4, 'Medium'],
-    [7, 'Heavy'],
-    [9, 'Assault'],
-    [13, 'Ultraheavy'],
-  ] as const)(
-    'ProtoMechStructureTab displays %s t as %s',
-    (tonnage, expectedLabel) => {
-      const store = createProtoMechStore(
-        createDefaultProtoMechState({ tonnage }),
-      );
-      render(
-        <ProtoMechStoreContext.Provider value={store}>
-          <ProtoMechStructureTab />
-        </ProtoMechStoreContext.Provider>,
-      );
-      expect(
-        screen.getByText('Weight Class').nextElementSibling,
-      ).toHaveTextContent(expectedLabel);
     },
   );
 });

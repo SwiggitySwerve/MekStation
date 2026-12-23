@@ -10,13 +10,11 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   },
 }));
 
-import { renderHook } from '@testing-library/react';
-
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { defaultCatalogAmmoLookup } from '@/simulation/runner/UnitHydrationAmmo';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
@@ -55,16 +53,13 @@ it('restores the real Warhammer ammunition in the loader and retains its 70 ton 
       slots: [10],
     }),
   ]);
-  const { result } = renderHook(() =>
-    useUnitCalculations(
-      state.tonnage,
-      state,
-      state.armorTonnage,
-      state.configuration,
-    ),
+  const { weights } = getEditorMechWeightBreakdown(
+    state.tonnage,
+    state,
+    state.armorTonnage,
+    state.configuration,
   );
   expect(
-    result.current.totalStructuralWeight +
-      getEquipmentPayloadWeight(state.equipment),
+    weights.totalStructuralWeight + getEquipmentPayloadWeight(state.equipment),
   ).toBe(70);
 });

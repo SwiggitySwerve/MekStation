@@ -12,7 +12,6 @@
  */
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import {
   ICampaign,

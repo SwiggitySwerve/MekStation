@@ -2,8 +2,9 @@
  * Focused Support Vehicle ground/VTOL fuel requirement tests
  * (`TestSupportVehicle.java:1020-1025`, `Tank.java:3068-3088`) through the
  * single shared rule owner (`validateVehicleSourceRules`) across native BLK
- * parsing (`SupportVehicleUnitHandler`), live editor projections
- * (`projectEditorVehicleSourceRuleInput`), and `validateStatusBarState`.
+ * parsing (`SupportVehicleUnitHandler`) and live editor
+ * projections (`projectEditorVehicleSourceRuleInput`). The status bar cases are
+ * tested beside `VehicleStatusBar`.
  *
  * Pinned upstream authority (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587`
@@ -21,18 +22,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {
-  calculateWeightBreakdown,
-  validateStatusBarState,
-} from '@/components/customizer/vehicle/VehicleStatusBar';
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import supportLocationFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import supportValidityFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-validity.pinned-sources.json';
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/SupportVehicleUnitHandler.test-helpers';
-import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { createDefaultVehicleState } from '@/stores/vehicleState';
@@ -45,16 +39,17 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+import {
+  parseSupportBlk,
+  supportHandler,
+  supportSourceInput,
+} from '@/utils/construction/vehicle/__tests__/supportFuelRules.test-helpers';
 
 import {
   projectEditorVehicleSourceRuleInput,
   type EditorVehicleSourceFacts,
 } from '../editorSourceRules';
-import {
-  validateVehicleSourceRules,
-  VehicleSourceField,
-  type VehicleSourceRuleInput,
-} from '../sourceRules';
+import { validateVehicleSourceRules } from '../sourceRules';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -70,59 +65,6 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
 });
-
-const blkParser = new BlkParserService();
-const supportHandler = new SupportVehicleUnitHandler();
-
-function parseSupportBlk(content: string) {
-  const parsed = blkParser.parse(content);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const res = supportHandler.parse(parsed.data.document);
-  if (!res.success) throw new Error(JSON.stringify(res.error));
-  return res.data.unit;
-}
-
-function loadCanonicalVehicleJson(file: string) {
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', file),
-      'utf8',
-    ),
-  );
-}
-
-type SupportSourceInput = Extract<
-  VehicleSourceRuleInput,
-  { readonly unitType: UnitType.SUPPORT_VEHICLE }
-> & {
-  readonly engineTechRating?: number;
-  readonly fuelTonnage?: number;
-};
-
-function supportSourceInput(
-  overrides: Partial<SupportSourceInput> = {},
-): SupportSourceInput {
-  return {
-    unitType: UnitType.SUPPORT_VEHICLE,
-    sizeClass: SupportVehicleSizeClass.MEDIUM,
-    barRating: 7,
-    armorTechRating: 3,
-    engineTechRating: 3,
-    tonnage: 40,
-    motionType: GroundMotionType.WHEELED,
-    movement: { cruiseMP: 4, jumpMP: 0 },
-    engineType: blkEngineCode('ICE'),
-    engineRating: 160,
-    armorType: 48,
-    equipment: [],
-    techBase: TechBase.INNER_SPHERE,
-    metadata: { year: 3050 },
-    totalArmorPoints: 20,
-    maxArmorPoints: 88,
-    armorByLocation: { Front: 8, Left: 4, Right: 4, Rear: 4 },
-    ...overrides,
-  };
-}
 
 function supportEditorFacts(
   overrides: Partial<
@@ -237,71 +179,6 @@ ${tonnage}
 </tonnage>${fuelBlock}`;
 }
 
-describe('Pinned Air Car fuel requirement parity (native BLK + live editor + status bar)', () => {
-  const airCarBlk =
-    supportLocationFixtures.rows.find((r) => r.path.endsWith('/Air Car.blk'))
-      ?.content ?? '';
-
-  it('emits the proven ICE fuel diagnostic on Air Car across native BLK, editor projection, and status bar', () => {
-    expect(airCarBlk).not.toBe('');
-    const expectedFuel =
-      'Support vehicles with ICE engine must allocate some weight for fuel.';
-
-    const nativeUnit = parseSupportBlk(airCarBlk);
-    expect(nativeUnit.fuelTonnage).toBe(0);
-    expect(validateVehicleSourceRules(nativeUnit).errors).toContain(
-      expectedFuel,
-    );
-    expect(supportHandler.validate(nativeUnit).errors).toContain(expectedFuel);
-
-    const editorState = mapToVehicleState(
-      loadCanonicalVehicleJson('Air Car.json'),
-    );
-    expect(editorState.fuelTonnage).toBe(0);
-    expect(
-      validateVehicleSourceRules(
-        projectEditorVehicleSourceRuleInput(editorState),
-      ).errors,
-    ).toContain(expectedFuel);
-
-    const status = validateStatusBarState(
-      editorState,
-      calculateWeightBreakdown(editorState, true),
-    );
-    expect(status.isComplete).toBe(true);
-    expect(status.isValid).toBe(false);
-    expect(status.errors).toContainEqual({
-      ruleId: 'VAL-VEHICLE-SOURCE',
-      sourceField: VehicleSourceField.FUEL,
-      message: expectedFuel,
-    });
-  });
-
-  it('clears the fuel diagnostic when Air Car allocates positive fuel in both native and live editor paths', () => {
-    const withFuelBlk = airCarBlk.replace(
-      /<fuel>\s*0\.0\s*<\/fuel>/i,
-      '<fuel>\n1.0\n</fuel>',
-    );
-    const nativeUnit = parseSupportBlk(withFuelBlk);
-    expect(
-      validateVehicleSourceRules(nativeUnit).errors.filter((e) =>
-        e.includes('weight for fuel'),
-      ),
-    ).toEqual([]);
-
-    const editorState = {
-      ...mapToVehicleState(loadCanonicalVehicleJson('Air Car.json')),
-      fuelTonnage: 1.0,
-    };
-    expect(
-      validateStatusBarState(
-        editorState,
-        calculateWeightBreakdown(editorState, true),
-      ).errors.filter((e) => e.message.includes('weight for fuel')),
-    ).toEqual([]);
-  });
-});
-
 describe('Fuel-requiring engines vs non-fuel engines (Tank.java:3068-3088)', () => {
   const FUEL_ENGINES: ReadonlyArray<
     readonly [string, VehicleEngineType, string]
@@ -368,7 +245,7 @@ describe('Fuel-requiring engines vs non-fuel engines (Tank.java:3068-3088)', () 
         ).toEqual([]);
       }
 
-      // Live editor projection + status bar
+      // Live editor projection
       const zeroEditor = supportEditorFacts({
         engineType: editorEngine,
         fuelTonnage: 0,
@@ -638,54 +515,6 @@ describe('Absent partial inputs vs authoritative zero vs malformed inputs', () =
     expect(fusionOmittedFuel.fuelTonnage).toBe(0);
     expect(supportHandler.validate(fusionOmittedFuel).errors).toEqual([]);
   });
-
-  it.each([
-    -1,
-    -0.001,
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    Number.NEGATIVE_INFINITY,
-  ])(
-    'does not conflate malformed fuelTonnage (%s) with authoritative zero in source rules or status bar',
-    (badFuel) => {
-      // Source rule abstains instead of falsely claiming zero-fuel requirement
-      expect(
-        validateVehicleSourceRules(
-          supportSourceInput({
-            engineType: blkEngineCode('ICE'),
-            fuelTonnage: badFuel,
-          }),
-        ).errors,
-      ).toEqual([]);
-
-      // Live editor status bar fails closed (incomplete & invalid) without bogus fuel-required error
-      const editorState = {
-        ...createDefaultVehicleState({
-          name: 'Malformed Fuel SV',
-          tonnage: 40,
-          techBase: TechBase.INNER_SPHERE,
-          motionType: GroundMotionType.WHEELED,
-          unitType: UnitType.SUPPORT_VEHICLE,
-        }),
-        year: 3050,
-        engineType: EngineType.ICE,
-        engineTechRating: 3,
-        structuralTechRating: 3,
-        usesBarArmor: true,
-        barRating: 7,
-        armorTechRating: 3,
-        armorTonnage: 1,
-        fuelTonnage: badFuel,
-      };
-      const status = validateStatusBarState(
-        editorState,
-        calculateWeightBreakdown(editorState, true),
-      );
-      expect(status.isComplete).toBe(false);
-      expect(status.isValid).toBe(false);
-      expect(status.errors).toEqual([]);
-    },
-  );
 
   it.each(['abc', '', '1.5x', '-1', 'NaN', 'Infinity'])(
     'fails closed on malformed native BLK <fuel>%s</fuel> without coercing to 0 or permissive prefix',

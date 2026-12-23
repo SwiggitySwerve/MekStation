@@ -430,7 +430,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         clocked(['if (on) expect(elapsed).toBeLessThan(5);']),
       ].join('\n'),
-      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts':
+      'src/components/customizer/tabs/__tests__/realCatalog.families.test.ts':
         orPerfIt + gatedBudget, // 7
       'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts':
         clocked([
@@ -440,8 +440,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts:7',
       'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts:5',
+      'src/components/customizer/tabs/__tests__/realCatalog.families.test.ts:7',
       'src/ui/__tests__/panel.a11y.test.tsx:5',
     ]);
   });
@@ -483,7 +483,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // No entry is seen to load it, so every job env applies.
       'src/sim/__tests__/orphan.test-helpers.ts': orPerfIt + gatedBudget, // 7
       // Closed in the corpus shard, open in Nightly coverage.
-      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts':
+      'src/components/customizer/tabs/__tests__/realCatalog.battlemechs.1.test.ts':
         clocked([
           "if (process.env.JEST_SPLIT_CORPUS !== 'true') expect(elapsed).toBeLessThan(5);", // 5
         ]),
@@ -494,8 +494,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/loaded.test-helpers.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
       'scripts/__tests__/unit-bv-provenance.test.ts:7',
+      'src/components/customizer/tabs/__tests__/realCatalog.battlemechs.1.test.ts:5',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);

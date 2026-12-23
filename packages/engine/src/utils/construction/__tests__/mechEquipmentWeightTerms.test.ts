@@ -1,8 +1,5 @@
-import { renderHook } from '@testing-library/react';
-
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -13,39 +10,20 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { makeMount } from '@/utils/construction/__tests__/mechEquipmentWeightTerms.test-helpers';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
 import {
   getEditorMechWeight,
+  getEditorMechWeightBreakdown,
   type EditorWeightSelections,
 } from '../editorMechWeight';
 import {
   classifyMechMountedEquipmentTerm,
   getMechCarryingSpaceWeight,
+  measureMechInstalledMass,
   projectMechPayloadWeightTerms,
 } from '../mechEquipmentWeightTerms';
-
-function makeMount(
-  overrides: Partial<IMountedEquipmentInstance> &
-    Pick<IMountedEquipmentInstance, 'equipmentId' | 'weight'>,
-): IMountedEquipmentInstance {
-  return {
-    instanceId: overrides.instanceId ?? `${overrides.equipmentId}-1`,
-    equipmentId: overrides.equipmentId,
-    name: overrides.name ?? overrides.equipmentId,
-    category: overrides.category ?? EquipmentCategory.MISC_EQUIPMENT,
-    weight: overrides.weight,
-    criticalSlots: overrides.criticalSlots ?? 1,
-    heat: overrides.heat ?? 0,
-    techBase: overrides.techBase ?? TechBase.INNER_SPHERE,
-    location:
-      'location' in overrides ? overrides.location : MechLocation.LEFT_TORSO,
-    slots: 'slots' in overrides ? overrides.slots : [0],
-    isRearMounted: overrides.isRearMounted ?? false,
-    isRemovable: overrides.isRemovable ?? true,
-    isOmniPodMounted: overrides.isOmniPodMounted ?? false,
-  };
-}
 
 describe('mechEquipmentWeightTerms', () => {
   describe('classifyMechMountedEquipmentTerm', () => {
@@ -262,85 +240,6 @@ describe('mechEquipmentWeightTerms', () => {
   });
 
   describe('installed mass from live editor selections', () => {
-    // MegaMek 48fcb2f64a1b, TestEntity.java:993-1033,2069-2078.
-    // Vary the last installed item without changing structural pricing.
-    const base = {
-      engineType: EngineType.STANDARD,
-      engineRating: 200,
-      gyroType: GyroType.STANDARD,
-      internalStructureType: InternalStructureType.STANDARD,
-      cockpitType: CockpitType.STANDARD,
-      heatSinkType: HeatSinkType.SINGLE,
-      heatSinkCount: 10,
-      armorType: ArmorTypeEnum.STANDARD,
-      techBase: TechBase.INNER_SPHERE,
-    };
-
-    it('keeps the exact editor sum and native verifier result separate on edits', () => {
-      const { result, rerender } = renderHook(
-        (weight: number) =>
-          useUnitCalculations(
-            50,
-            {
-              ...base,
-              equipment: [makeMount({ equipmentId: 'cargo', weight })],
-            },
-            4,
-          ),
-        { initialProps: 0.25 },
-      );
-      expect(result.current.totalStructuralWeight).toBe(22.5);
-      expect(result.current.installedMass).toMatchObject({
-        payload: 0.25,
-        mounted: 0.25,
-        exact: 22.75,
-        verifierRounded: 23,
-        terms: { getWeightMiscEquip: 0.25 },
-      });
-      rerender(0.0004);
-      expect(result.current.installedMass).toMatchObject({
-        exact: 22.5004,
-        verifierRounded: 22.5,
-      });
-      rerender(0.004);
-      expect(result.current.installedMass).toMatchObject({
-        exact: 22.504,
-        verifierRounded: 23,
-      });
-      rerender(0);
-      expect(result.current.installedMass).toMatchObject({
-        payload: 0,
-        mounted: 0,
-        exact: 22.5,
-        verifierRounded: 22.5,
-      });
-    });
-
-    it('distinguishes an unknown inventory from a known empty inventory', () => {
-      const { result } = renderHook(() => ({
-        unknown: useUnitCalculations(50, base),
-        unknownTech: useUnitCalculations(50, {
-          ...base,
-          techBase: undefined,
-          equipment: [],
-        }),
-        empty: useUnitCalculations(50, { ...base, equipment: [] }),
-        invalid: useUnitCalculations(50, {
-          ...base,
-          equipment: [makeMount({ equipmentId: 'cargo', weight: NaN })],
-        }),
-      }));
-      expect(result.current.unknown.installedMass).toBeUndefined();
-      expect(result.current.unknownTech.installedMass).toBeUndefined();
-      expect(result.current.empty.installedMass).toMatchObject({
-        payload: 0,
-        mounted: 0,
-        exact: 18.5,
-        verifierRounded: 18.5,
-      });
-      expect(result.current.invalid.installedMass).toBeUndefined();
-    });
-
     it('projects all six TestMek equipment terms and preserves exact declared total conservation', () => {
       const equipment: IMountedEquipmentInstance[] = [
         // Managed non-removable components (must not be double-counted in payload)
@@ -506,15 +405,16 @@ describe('mechEquipmentWeightTerms', () => {
         },
       };
 
-      const { result } = renderHook(() =>
-        useUnitCalculations(
+      const installedMass = measureMechInstalledMass(
+        getEditorMechWeightBreakdown(
           50,
-          { ...selections, armorType: ArmorTypeEnum.STANDARD },
+          selections,
           5,
           MechConfiguration.BIPED,
         ),
+        equipment,
       );
-      const projected = result.current.installedMass?.terms;
+      const projected = installedMass?.terms;
       if (!projected) throw new Error('Expected complete mounted terms');
 
       // Weapons: 1 (ML) + 5 (C3M) + 1 (B-Pod) + 1 (M-Pod) + 3 (RISC APDS) = 11
@@ -542,7 +442,7 @@ describe('mechEquipmentWeightTerms', () => {
       const payload = getEquipmentPayloadWeight(equipment);
       const payloadBreakdown = projectMechPayloadWeightTerms(equipment);
       expect(payloadBreakdown.total).toBe(payload);
-      expect(result.current.installedMass).toMatchObject({
+      expect(installedMass).toMatchObject({
         mounted: 25.5,
         payload,
         exact: editor.weights.totalStructuralWeight + payload,
@@ -576,13 +476,12 @@ describe('mechEquipmentWeightTerms', () => {
       };
 
       expect(getMechCarryingSpaceWeight()).toBe(0);
-      const { result } = renderHook(() =>
-        useUnitCalculations(20, {
-          ...selections,
-          armorType: ArmorTypeEnum.STANDARD,
-        }),
-      );
-      expect(result.current.installedMass?.terms).toEqual({
+      expect(
+        measureMechInstalledMass(
+          getEditorMechWeightBreakdown(20, selections, 0),
+          [],
+        )?.terms,
+      ).toEqual({
         getWeightMiscEquip: 0,
         getWeightWeapon: 0,
         getWeightAmmo: 0,

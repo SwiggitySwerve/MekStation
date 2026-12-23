@@ -19,15 +19,10 @@
  *   - `megamek/src/megamek/common/loaders/BLKFile.java:1950-1989`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
@@ -42,14 +37,7 @@ import {
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
-
-const BA_DIR = 'public/data/units/battlearmor';
-
-function loadCatalogBA(filename: string): IUnitContract {
-  return UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(BA_DIR, filename), 'utf8')),
-  );
-}
+import { loadCatalogBA } from './battleArmorLegacySuitMassReopen.test-helpers';
 
 /**
  * Construct a representative pre-Phase-2 saved Battle Armor contract matching
@@ -209,38 +197,6 @@ describe('pre-Phase-2 Battle Armor editor snapshot reopen — weightPerTrooper h
     expect(reopenedFenrir.turretSize).toBe(3);
     expect(reopenedFenrir.hasModularTurret).toBe(true);
     expect(reopenedFenrir.weightPerTrooper).toBe(2000);
-  });
-
-  it('does not resurrect cleared sourceArmorTech from librarySource after Mixed->IS techBase edit or armor edit', () => {
-    // Mixed Clan Black Wolf switched to pure IS -> clears sourceArmorTech; reopen must keep IS mass, not librarySource Clan armor tech 6
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        loadCatalogBA('Black Wolf Battle Armor [Plasma](Sqd4).json'),
-      ),
-    );
-    store.getState().setTechBase(TechBase.INNER_SPHERE);
-    const live = store.getState();
-    expect(live.sourceArmorTech).toBeUndefined();
-    const liveKg = live.weightPerTrooper;
-    expect(Number.isFinite(liveKg)).toBe(true);
-
-    const saved = UnitContract.parse(
-      JSON.parse(
-        JSON.stringify(
-          serializeCustomSmallUnitState(live, {
-            id: 'black-wolf-is-edit',
-            chassis: live.chassis,
-            variant: live.model,
-            era: Era.DARK_AGE,
-          }),
-        ),
-      ),
-    );
-    const reopened = mapBattleArmorDefinitionToState(saved);
-    expect(reopened.techBase).toBe(TechBase.INNER_SPHERE);
-    expect(reopened.techBaseMode).toBeUndefined();
-    expect(reopened.sourceArmorTech).toBeUndefined();
-    expect(reopened.weightPerTrooper).toBe(liveKg);
   });
 
   it('heals heterogeneous squad max per-suit mass and detached pre-Phase-2 drafts without librarySource', () => {

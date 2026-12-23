@@ -1,18 +1,15 @@
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import {
-  clearAllProtoMechStores,
-  hydrateOrCreateProtoMech,
-} from '@/stores/protoMechStoreRegistry';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import * as protoBV from '@/utils/construction/protomech/protoMechBV';
 
-import { ProtoMechUnitHandler } from '../ProtoMechUnitHandler';
+import {
+  parser,
+  handler,
+  id,
+  document,
+  load,
+} from './ProtoMechEquipmentSource.test-helpers';
 
 jest.mock('@/utils/construction/protomech/protoMechBV', () => {
   const actual = jest.requireActual<
@@ -24,41 +21,11 @@ jest.mock('@/utils/construction/protomech/protoMechBV', () => {
   };
 });
 
-const parser = new BlkParserService();
-const handler = new ProtoMechUnitHandler();
-const id = '8f145cc5-d4b3-493b-bfbb-ea8d8d10b3b6';
-function document(equipment: Record<string, string>, spelling = 'ProtoMek') {
-  const text = Object.entries({
-    UnitType: spelling,
-    Name: 'Syntax probe',
-    Model: 'A',
-    year: '3060',
-    type: 'Clan Level 3',
-    tonnage: '5',
-    motion_type: 'Biped',
-    cruiseMP: '6',
-    armor: '3\n7\n2\n4\n5\n0',
-    ...equipment,
-  })
-    .map(([key, value]) => `<${key}>\n${value}\n</${key}>`)
-    .join('\n');
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  return parsed.data.document;
-}
-function load(equipment: Record<string, string>, spelling = 'ProtoMek') {
-  const result = handler.parse(document(equipment, spelling));
-  if (!result.success) throw new Error(result.error.errors.join('; '));
-  return result.data.unit;
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
-  clearAllProtoMechStores();
   localStorage.clear();
 });
 afterEach(() => {
-  clearAllProtoMechStores();
   jest.restoreAllMocks();
 });
 
@@ -124,36 +91,6 @@ describe('ProtoMek equipment source data flow', () => {
       expect(
         result.error.errors.filter((error) => error.includes('shot count')),
       ).toHaveLength(1);
-  });
-
-  it('carries metadata through the actual store projection and saved-state loader', () => {
-    const unit = load({
-      'Torso Equipment': 'CLSRM2 Ammo (7)\nCommsGear:SIZE:1.25',
-    });
-    const state = {
-      ...createDefaultProtoMechState({ id, tonnage: 5 }),
-      equipment: [...unit.equipment],
-    };
-    const spy = jest.mocked(protoBV.calculateProtoMechBV);
-    computeProtoMechBVFromState(state);
-    expect(
-      spy.mock.calls.at(-1)?.[0].equipment.map((mount) => mount.blkSource),
-    ).toEqual(unit.equipment.map((mount) => mount.blkSource));
-    const store = createProtoMechStore(state);
-    store.getState().setName('Saved source syntax');
-    const saved = localStorage.getItem(`megamek-protomech-${id}`);
-    expect(saved).toContain('blkSource');
-    const hydrated = hydrateOrCreateProtoMech(id, { tonnage: 5 });
-    expect(hydrated.getState().equipment).toEqual(unit.equipment);
-    expect(localStorage.getItem(`megamek-protomech-${id}`)).toBe(saved);
-    hydrated.getState().setJumpMP(2);
-    expect(hydrated.getState().equipment).toEqual([
-      ...unit.equipment,
-      expect.objectContaining({
-        equipmentId: 'ProtoMechJumpJet',
-        sourceRow: null,
-      }),
-    ]);
   });
 
   it('retains raw equipment on BLK reload while edited names remain authoritative', () => {

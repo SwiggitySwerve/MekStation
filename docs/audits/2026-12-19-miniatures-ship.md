@@ -220,7 +220,7 @@ The same test then showed a second problem, in the test itself. A drafted route 
 
 The second hosted run (run 50468668582, head `29529cf`) passed Static Checks, unit shards 1, 2 and 4, all six E2E shards, the web build, both desktop build tests and the simulation job. The four fixes above held on hosted runners.
 
-Unit Tests (3/4) failed on one test outside this branch: `packages/engine/src/engine/__tests__/InteractiveSession.localRandomResume.test.ts`, "every step boundary and mid-phase point resumes the next commands exactly", which took 33.9 seconds against its 30-second limit. The same test took 17.5 seconds on the first run of this pull request and 20.4 seconds on run 50462125103 of #3654. This branch changes nothing under `packages/engine/src/engine`, `src/utils/gameplay` or `src/lib`.
+Unit Tests (3/4) failed on one test outside this branch: `packages/play/src/lib/p2p/__tests__/InteractiveSession.localRandomResume.test.ts`, "every step boundary and mid-phase point resumes the next commands exactly", which took 33.9 seconds against its 30-second limit. The same test took 17.5 seconds on the first run of this pull request and 20.4 seconds on run 50462125103 of #3654. This branch changes nothing under `packages/engine/src/engine`, `src/utils/gameplay` or `src/lib`.
 
 That run also showed the unit jobs close to their 12-minute limit: 412, 638, 698 and 718 seconds. On the first run shard 3 was stopped by the limit at 738 seconds. Two causes:
 

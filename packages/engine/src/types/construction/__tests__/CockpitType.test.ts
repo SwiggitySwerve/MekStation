@@ -4,7 +4,6 @@ import {
 } from '@/services/units/unitLoaderService';
 import { mapCockpitType } from '@/services/units/unitLoaderService/componentMappers';
 import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
-import { createNewUnitStore } from '@/stores/unit/useUnitStore';
 import { createDefaultUnitState } from '@/stores/unitState';
 import {
   CockpitType,
@@ -64,14 +63,13 @@ it.each(cases)(
     expect(
       [...getCockpitSystemSlots(type).head.keys()].sort((a, b) => a - b),
     ).toEqual(head);
-    const store = createNewUnitStore({
+    const original = createDefaultUnitState({
       name: 'Cockpit contract',
       tonnage: 100,
       techBase: TechBase.INNER_SPHERE,
     });
-    const originalFingerprint = getUnitLibraryFingerprint(store.getState());
-    store.getState().setCockpitType(type);
-    const state = store.getState();
+    const originalFingerprint = getUnitLibraryFingerprint(original);
+    const state = { ...original, cockpitType: type };
     expect(getUnitLibraryFingerprint(state) === originalFingerprint).toBe(
       type === CockpitType.STANDARD,
     );

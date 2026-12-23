@@ -1,13 +1,10 @@
-import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { createCalculatedEquipment } from '@/stores/unit/unitEquipmentAddition';
-import { applyTonnageChange } from '@/stores/unit/useUnitStructureStore.helpers';
 import { Era } from '@/types/temporal/Era';
+import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 import {
   getEquipmentSlotIssues,
   getSlotPlacementSummary,
@@ -17,7 +14,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import revenant from '../../../../../../../public/data/units/battlemechs/5-civil-war/experimental/Revenant UBM-1A.json';
 import { parseUnit } from '../unitContractAdapter';
-import { UnitLoaderService } from '../unitLoader';
+import { id, loader } from './roboticControlMass.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -32,9 +29,6 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
-
-const id = 'smartroboticcontrolsystem';
-const loader = new UnitLoaderService();
 
 // mm-data 50f7efef Revenant UBM-1A.mtf:40. MegaMek 48fcb2f64
 // MiscType.java:745-767,5161-5170 charges 5% with no critical slots.
@@ -68,35 +62,15 @@ it('counts exactly one unlocated 1.5 t control before and after saving', () => {
         state.gyroType,
       ),
     ).toEqual([]);
-    const { result } = renderHook(() =>
-      useUnitCalculations(
-        state.tonnage,
-        state,
-        state.armorTonnage,
-        state.configuration,
-      ),
+    const { weights } = getEditorMechWeightBreakdown(
+      state.tonnage,
+      state,
+      state.armorTonnage,
+      state.configuration,
     );
     expect(
-      result.current.totalStructuralWeight +
+      weights.totalStructuralWeight +
         getEquipmentPayloadWeight(state.equipment),
     ).toBe(30);
   }
-});
-
-it('prices an added control and resizes it across half-ton steps', () => {
-  const state = loader.mapToUnitState(revenant, true);
-  const definition = getEquipmentLookupService().getById(id);
-  if (!definition) throw new Error('Missing standard SRCS definition');
-  const added = createCalculatedEquipment(definition, 'test-control', state);
-  expect(added.weight).toBe(1.5);
-  const resized = applyTonnageChange({
-    ...state,
-    equipment: [added],
-    oldTonnage: state.tonnage,
-    newTonnage: 35,
-    enhancement: null,
-  });
-  expect(
-    resized.equipment.find((item) => item.equipmentId === id)?.weight,
-  ).toBe(2);
 });

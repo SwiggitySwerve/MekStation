@@ -1,18 +1,14 @@
 /**
  * Integration Tests for Simulation System
  *
- * Tests the full pipeline: generate -> run -> collect metrics -> save snapshots -> generate report
+ * Tests the pipeline: generate -> run -> collect metrics. The cases that save
+ * snapshots and reports are in the server's `integration.reportAndSnapshot.test.ts`.
  * Also validates statistical properties (win rates, reproducibility) over 100 games.
  */
 
-import * as fs from 'fs';
-
-import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
-import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
-
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
-import { STANDARD_LANCE, LIGHT_SKIRMISH } from '../generator/presets';
+import { STANDARD_LANCE } from '../generator/presets';
 import {
   ScenarioGenerator,
   createDefaultUnitWeights,
@@ -78,84 +74,7 @@ function expectWithinPinnedBudget(
     expect(elapsedMs).toBeLessThan(budgetMs);
 }
 
-const TEST_REPORT_DIR = 'simulation-reports/test';
-const TEST_SNAPSHOT_DIR = 'src/simulation/__snapshots__/test-failed';
-
-function cleanupTestDirectories(): void {
-  if (fs.existsSync(TEST_REPORT_DIR)) {
-    fs.rmSync(TEST_REPORT_DIR, { recursive: true, force: true });
-  }
-  if (fs.existsSync(TEST_SNAPSHOT_DIR)) {
-    fs.rmSync(TEST_SNAPSHOT_DIR, { recursive: true, force: true });
-  }
-}
-
 describe('Simulation System Integration', () => {
-  beforeAll(() => {
-    cleanupTestDirectories();
-  });
-
-  afterAll(() => {
-    cleanupTestDirectories();
-  });
-
-  describe('Component Integration', () => {
-    it('should integrate MetricsCollector with ReportGenerator', () => {
-      const config: ISimulationConfig = { ...LIGHT_SKIRMISH, seed: 44444 };
-      const batchRunner = new BatchRunner();
-      const metricsCollector = new MetricsCollector();
-
-      // Run batch
-      const results = batchRunner.runBatch(5, config);
-      for (const result of results) {
-        metricsCollector.recordGame(result);
-      }
-
-      // Generate report
-      const reportGenerator = new ReportGenerator();
-      const report = reportGenerator.generate(
-        metricsCollector.getMetrics(),
-        metricsCollector.getAggregate(),
-        config,
-      );
-
-      expect(report.summary.total).toBe(5);
-      expect(report.metrics.totalGames).toBe(5);
-      expect(report.performance.totalDurationMs).toBeGreaterThan(0);
-    });
-
-    it('should integrate SnapshotManager with failed scenarios', () => {
-      const config: ISimulationConfig = { ...LIGHT_SKIRMISH, seed: 55555 };
-      const snapshotManager = new SnapshotManager(TEST_SNAPSHOT_DIR);
-
-      // Run a simulation
-      const runner = new SimulationRunner(55555);
-      const result = runner.run(config);
-
-      // Save snapshot
-      const filepath = snapshotManager.saveFailedScenario(result, config);
-
-      // Verify file structure
-      expect(fs.existsSync(filepath)).toBe(true);
-
-      const content = JSON.parse(fs.readFileSync(filepath, 'utf-8')) as {
-        seed: number;
-        config: ISimulationConfig;
-        events: unknown;
-        timestamp: unknown;
-      };
-      expect(content.seed).toBe(55555);
-      expect(content.config).toEqual(config);
-      expect(content.events).toBeDefined();
-      expect(content.timestamp).toBeDefined();
-
-      // List snapshots
-      const snapshots = snapshotManager.listSnapshots();
-      expect(snapshots.length).toBeGreaterThan(0);
-      expect(snapshots.some((s) => s.includes('55555'))).toBe(true);
-    });
-  });
-
   describe('Edge Cases', () => {
     it('should handle metrics collection with no games', () => {
       const metricsCollector = new MetricsCollector();

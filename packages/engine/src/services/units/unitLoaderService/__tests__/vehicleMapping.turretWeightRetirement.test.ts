@@ -1,21 +1,13 @@
-import type { VehicleStore } from '@/stores/vehicleState';
-import type { ITurretConfiguration } from '@/types/unit/VehicleInterfaces';
-
-import { createVehicleStore } from '@/stores/useVehicleStore';
-import * as actions from '@/stores/useVehicleStore.actions';
 import { Era } from '@/types/temporal/Era';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { getSecondaryVehicleTurretConfiguration } from '@/utils/construction/vehicle/equipmentMounts';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { mapToVehicleState, vehicleEditorSchema } from '../vehicleMapping';
-import fixtures from './fixtures/vehicles.pinned.json';
+import {
+  base,
+  config,
+} from './vehicleMapping.turretWeightRetirement.test-helpers';
 
-const base = () =>
-  mapToVehicleState(
-    fixtures.rows.find((row) => row.kind === 'dual turret')!.definition,
-  );
-const config = { type: TurretType.SINGLE, rotationArc: 360 };
 // Saved editor facts: live crew is null (unknown) without the catalog, and
 // saves omit unknown crew.
 const savedEditor = () => ({ ...base(), crewSize: undefined, mounts: [] });
@@ -65,24 +57,6 @@ it.each([
   ).toBe(false);
 });
 
-it('retires cached mass and its setter from the public store and action module', () => {
-  const store = createVehicleStore(base());
-  store.getState().setTurretType(TurretType.SINGLE);
-  store.getState().setHasSecondaryTurret(true);
-  expect(store.getState()).not.toHaveProperty('setTurretWeight');
-  expect(actions).not.toHaveProperty('setTurretWeightLogic');
-  expect(store.getState().turret).not.toHaveProperty('currentWeight');
-  expect(store.getState().secondaryTurret).not.toHaveProperty('currentWeight');
-  // Both declarations are public contracts checked by the root compiler gate.
-  const exposesCachedMass: 'currentWeight' extends keyof ITurretConfiguration
-    ? true
-    : false = false;
-  const exposesSetter: 'setTurretWeight' extends keyof VehicleStore
-    ? true
-    : false = false;
-  expect(exposesCachedMass || exposesSetter).toBe(false);
-});
-
 it.each([0, 42, -1, 'stale', NaN])(
   'ignores legacy saved currentWeight %s while keeping live turret facts',
   (legacy) => {
@@ -105,25 +79,6 @@ it.each([0, 42, -1, 'stale', NaN])(
     expect(reopened.secondaryTurret).toEqual(config);
   },
 );
-
-it('projects only live configuration facts when editing legacy turret objects', () => {
-  const legacy = { ...config, rotationArc: 180, currentWeight: 42 };
-  const store = createVehicleStore({
-    ...base(),
-    turret: legacy,
-    secondaryTurret: legacy,
-  });
-  store.getState().setTurretType(TurretType.DUAL);
-  store.getState().setSecondaryTurretType(TurretType.SINGLE);
-  expect(store.getState().turret).toEqual({
-    type: TurretType.DUAL,
-    rotationArc: 180,
-  });
-  expect(store.getState().secondaryTurret).toEqual({
-    type: TurretType.SINGLE,
-    rotationArc: 180,
-  });
-});
 
 it('projects only live facts into a separate imported secondary configuration', () => {
   const legacy = { ...config, currentWeight: 42 };

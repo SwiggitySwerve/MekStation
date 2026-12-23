@@ -1,10 +1,5 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
 
@@ -13,6 +8,7 @@ import {
   getProtoArmorMaxByTonnage,
   computeProtoStructure,
 } from '..';
+import { locations } from './armor.test-helpers';
 
 // Explicit observations of pinned TestProtoMek.maxArmorFactor, not product-derived expectations.
 const cases = [
@@ -28,14 +24,6 @@ const cases = [
   [15, C.QUAD, true, 73, [9, 30, 0, 0, 28, 6]],
   [16, C.BIPED, false, 67, [10, 32, 6, 6, 16, 0]],
 ] as const;
-const locations = [
-  L.HEAD,
-  L.TORSO,
-  L.LEFT_ARM,
-  L.RIGHT_ARM,
-  L.LEGS,
-  L.MAIN_GUN,
-];
 
 describe('pinned ProtoMech armor limits', () => {
   it.each(cases)('%s t %s gun %s', (tonnage, chassis, gun, total, points) => {
@@ -93,59 +81,6 @@ describe('pinned ProtoMech armor limits', () => {
       ).toThrow(/structure/i);
     },
   );
-});
-
-describe.each(Object.values(C))('%s armor consumers', (chassis) => {
-  it.each([2, 5, 9, 9.25, 15])(
-    'explicit allocation at %s t respects topology and caps and refreshes BV',
-    (tonnage) => {
-      for (const gun of [false, true]) {
-        const store = createProtoMechStore(
-          createDefaultProtoMechState({
-            id: 'armor-test',
-            tonnage,
-            chassisType: chassis,
-          }),
-        );
-        store.getState().setMainGun(gun);
-        const limits = computeProtoArmorLimits(tonnage, chassis, gun);
-        store.getState().autoAllocateArmor();
-        const state = store.getState();
-        const points = Object.values(state.armorByLocation);
-        expect(points.every((p) => Number.isInteger(p) && p >= 0)).toBe(true);
-        expect(points.reduce((a, b) => a + b, 0)).toBe(
-          Math.min(
-            limits.total,
-            Object.values(limits.byLocation).reduce((a, b) => a + b, 0),
-          ),
-        );
-        for (const loc of locations)
-          expect(state.armorByLocation[loc]).toBeLessThanOrEqual(
-            limits.byLocation[loc],
-          );
-        expect(state.bvBreakdown).toEqual(computeProtoMechBVFromState(state));
-        const allocation = { ...state.armorByLocation };
-        store.getState().autoAllocateArmor();
-        expect(store.getState().armorByLocation).toEqual(allocation);
-      }
-    },
-  );
-});
-
-it('keeps manual armor on unrelated edits and only allocates when requested', () => {
-  const initial = createDefaultProtoMechState({
-    id: 'preserved-armor',
-    tonnage: 5,
-  });
-  initial.armorByLocation[L.HEAD] = 99;
-  initial.structureByLocation[L.TORSO] = 7;
-  const store = createProtoMechStore(initial);
-  const before = { ...store.getState().armorByLocation };
-  store.getState().setCruiseMP(6);
-  expect(store.getState().armorByLocation).toEqual(before);
-  store.getState().autoAllocateArmor();
-  expect(store.getState().armorByLocation[L.TORSO]).toBeLessThanOrEqual(14);
-  expect(store.getState().armorByLocation[L.HEAD]).toBeLessThanOrEqual(4);
 });
 
 describe.each(['ProtoMek', 'ProtoMech', 'Protomech'])(

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { UnitState } from '@/stores/unitState';
-import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -18,19 +17,7 @@ import {
 } from '@/stores/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
-import {
-  clearAllStores,
-  hydrateOrCreateUnit,
-} from '@/stores/unitStoreRegistry';
-import { createUnitStore } from '@/stores/useUnitStore';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { Era } from '@/types/temporal/Era';
-import {
-  SOURCE_ONLY_FACTS,
-  serializeCustomUnitState,
-} from '@/utils/serialization/CustomUnitSerializer';
-
-import type { IRawSerializedUnit } from '../types';
+import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
 
 import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
 import rifleman from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Rifleman RFL-3N (Legend Killer 2).json';
@@ -41,7 +28,6 @@ import { mapTechBase, mapTechBaseMode } from '../componentMappers';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
 import { mapEquipment, mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { parseUnit } from '../unitContractAdapter';
-import { UnitLoaderService } from '../unitLoader';
 import {
   byPosition,
   cells,
@@ -50,6 +36,18 @@ import {
   sourceOnly,
 } from './criticalSlotSave.test-support';
 import scarecrowSourceCells from './fixtures/scarecrow-source-cells.library-fingerprint.json';
+import {
+  loader,
+  expectedCells,
+  L,
+  SCARECROW_LOSS,
+  UNI_LOSS,
+  save,
+  opened,
+  libraryState,
+  legacyReceipt,
+  olderReceipt,
+} from './unrecoveredCriticalSlots.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -65,36 +63,6 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
-afterEach(() => {
-  clearAllStores();
-  localStorage.clear();
-});
-
-const loader = new UnitLoaderService();
-
-function expectedCells(
-  text: string,
-  location: MechLocation,
-  ...slots: number[]
-): IUnrecoveredCriticalSlot[] {
-  return slots.map((slot) => ({ text, location, slot }));
-}
-const L = MechLocation;
-const SCARECROW_LOSS = [
-  ...expectedCells('IS Endo-Composite', L.LEFT_ARM, 9, 10),
-  ...expectedCells('Chameleon Light Polarization Shield', L.LEFT_ARM, 11),
-  ...expectedCells('IS Endo-Composite', L.RIGHT_ARM, 9, 10),
-  ...expectedCells('Chameleon Light Polarization Shield', L.RIGHT_ARM, 11),
-  ...expectedCells('Jump Jet', L.LEFT_TORSO, 6),
-  ...expectedCells('IS Endo-Composite', L.LEFT_TORSO, 10),
-  ...expectedCells('Chameleon Light Polarization Shield', L.LEFT_TORSO, 11),
-  ...expectedCells('Jump Jet', L.RIGHT_TORSO, 6),
-  ...expectedCells('IS Endo-Composite', L.RIGHT_TORSO, 9, 10),
-  ...expectedCells('Chameleon Light Polarization Shield', L.RIGHT_TORSO, 11),
-  ...expectedCells('Jump Jet', L.CENTER_TORSO, 8),
-  ...expectedCells('Chameleon Light Polarization Shield', L.LEFT_LEG, 5),
-  ...expectedCells('Chameleon Light Polarization Shield', L.RIGHT_LEG, 5),
-];
 const CELERITY_LOSS = [
   ...expectedCells('IS Endo Steel', L.FRONT_LEFT_LEG, 4, 5),
   ...expectedCells('IS Endo Steel', L.FRONT_RIGHT_LEG, 4, 5),
@@ -105,23 +73,9 @@ const CELERITY_LOSS = [
   ...expectedCells('IS Endo Steel', L.REAR_LEFT_LEG, 4, 5),
   ...expectedCells('IS Endo Steel', L.REAR_RIGHT_LEG, 4, 5),
 ];
-const UNI_LOSS = [
-  ...expectedCells('ISThumper', L.LEFT_TORSO, 0, 1, 2, 3, 4, 5, 6),
-  ...expectedCells('Cargo:SIZE:1.0', L.LEFT_TORSO, 7, 8, 9),
-  ...expectedCells('ISThumper', L.RIGHT_TORSO, 0, 1, 2, 3, 4, 5, 6),
-  ...expectedCells('Cargo:SIZE:1.0', L.RIGHT_TORSO, 8, 9, 10),
-  ...expectedCells('ISThumper', L.CENTER_TORSO, 10),
-];
 
 const finalMissing = (state: UnitState) =>
   byPosition([...cells(state.unrecoveredCriticalSlots), ...sourceOnly(state)]);
-const save = (state: UnitState) =>
-  serializeCustomUnitState(state, {
-    id: 'saved-probe',
-    chassis: state.chassis,
-    variant: state.model,
-    era: Era.LATE_SUCCESSION_WARS,
-  });
 
 // Compare positions independently of the loader's preservation decision.
 it.each([
@@ -181,19 +135,6 @@ it.each([
     expect(reopened.unrecoveredCriticalSlots).toEqual([]);
   },
 );
-
-it('keeps source-only cells through an unrelated edit: Uni ATAE-70 ArtilleryMech', () => {
-  const store = createUnitStore(loader.mapToUnitState(parseUnit(uni), false));
-  const kept = sourceOnly(store.getState());
-  expect(kept).toHaveLength(UNI_LOSS.length);
-  store.getState().setHeatSinkCount(store.getState().heatSinkCount + 1);
-  expect(store.getState().isModified).toBe(true);
-  const saved = save(store.getState());
-  for (const { text, location, slot } of kept)
-    expect(
-      getCriticalSlotsForLocation(saved.criticalSlots, location)?.[slot],
-    ).toBe(text);
-});
 
 it('refuses a save that would overwrite a source-only cell, leaving the draft unchanged', () => {
   const state = loader.mapToUnitState(parseUnit(uni), false);
@@ -258,26 +199,6 @@ it('automatically removes a cell once a mount occupies it, without changing a no
     location: 'Left Torso',
     slot: 7,
   });
-});
-
-it('retains the loader list through browser draft hydration without changing the fingerprint', () => {
-  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
-  const before = getUnitDraftFingerprint(state);
-  createUnitStore(state).setState({ isModified: false });
-  const restored = hydrateOrCreateUnit(state.id, {
-    name: state.name,
-    tonnage: state.tonnage,
-    techBase: state.techBase,
-  }).getState();
-  expect(restored.unrecoveredCriticalSlots).toEqual(
-    state.unrecoveredCriticalSlots,
-  );
-  // 1.2.3a: the hydrated draft can still write its source-only cells back.
-  expect(sourceOnly(state)).toHaveLength(SCARECROW_LOSS.length);
-  expect(restored.bvContext?.sourceOnlySlots).toEqual(
-    state.bvContext?.sourceOnlySlots,
-  );
-  expect(getUnitDraftFingerprint(restored)).toBe(before);
 });
 
 // Re-captured on PR-D1 head 83e1d7cf5e9ac11ce56e16ef074918615ccf9d81: PR-D1 recovers the crit-only
@@ -406,38 +327,7 @@ it('recognizes an unchanged pre-A2 receipt through the real source-cell writer c
   ).toBe('unknown');
 });
 
-/** The pre-S1 writer: the same unit without the source facts S1 keeps. */
-function withoutSourceOnlyFacts(state: UnitState): UnitState {
-  const source = state.bvContext?.source;
-  if (!source) throw new Error('Expected a loaded source');
-  return {
-    ...state,
-    bvContext: {
-      ...state.bvContext,
-      source: Object.fromEntries(
-        Object.entries(source).filter(
-          ([key]) => !(SOURCE_ONLY_FACTS as readonly string[]).includes(key),
-        ),
-      ) as typeof source,
-    },
-  };
-}
-
 describe('library receipts from before the S1 writer version', () => {
-  const opened = () => loader.mapToUnitState(parseUnit(scarecrow), false);
-  const libraryState = (state: UnitState) =>
-    getEditorSaveState({ store: 'battlemech', state }).library.state;
-  /** A receipt the pre-S1 writer made: no writerVersion, no source facts. */
-  const legacyReceipt = (
-    state: UnitState,
-    draftFingerprint = getUnitDraftFingerprint(state),
-  ) => ({
-    id: 'pre-s1-library-copy',
-    version: 4,
-    fingerprint: getUnitLibraryFingerprint(withoutSourceOnlyFacts(state)),
-    draftFingerprint,
-  });
-
   it('(a) reads a freshly opened unit whose saved form gains quirks as saved-older-writer', () => {
     const state = opened();
     expect(state.isModified).toBe(false);
@@ -454,15 +344,6 @@ describe('library receipts from before the S1 writer version', () => {
         librarySave: legacyReceipt(state, 'older-editor-draft'),
       }),
     ).toBe('saved-older-writer');
-  });
-
-  it('(b) reads the same receipt after a real edit as changed', () => {
-    const store = createUnitStore(opened());
-    const receipt = legacyReceipt(store.getState());
-    store.setState({ librarySave: receipt });
-    store.getState().setHeatSinkCount(store.getState().heatSinkCount + 1);
-    expect(store.getState().isModified).toBe(true);
-    expect(libraryState(store.getState())).toBe('changed');
   });
 
   it('(c) reads a receipt from this writer as matched', () => {
@@ -486,32 +367,7 @@ describe('library receipts from before the S1 writer version', () => {
   });
 });
 
-/** What the version-1 writer saved for Scarecrow: no crit-only Bloodhound or IS CASE II mount. */
-function withoutPrD1Mounts(state: UnitState): UnitState {
-  return {
-    ...state,
-    equipment: state.equipment.filter(
-      (item) =>
-        !['bloodhound-active-probe', 'caseii'].includes(item.equipmentId),
-    ),
-  };
-}
-
 describe('library receipts from before the PR-D1 writer version', () => {
-  const opened = () => loader.mapToUnitState(parseUnit(scarecrow), false);
-  const libraryState = (state: UnitState) =>
-    getEditorSaveState({ store: 'battlemech', state }).library.state;
-  const olderReceipt = (state: UnitState, writerVersion?: number) => {
-    const before = withoutPrD1Mounts(state);
-    return {
-      id: 'pre-pr-d1-library-copy',
-      version: 6,
-      fingerprint: getUnitLibraryFingerprint(before),
-      draftFingerprint: getUnitDraftFingerprint(before),
-      ...(writerVersion === undefined ? {} : { writerVersion }),
-    };
-  };
-
   it.each([
     ['a version-1 receipt', 1],
     ['a legacy receipt', undefined],
@@ -525,22 +381,6 @@ describe('library receipts from before the PR-D1 writer version', () => {
       expect(libraryState({ ...state, librarySave: receipt })).toBe(
         'saved-older-writer',
       );
-    },
-  );
-
-  it.each([
-    ['a version-1 receipt', 1],
-    ['a legacy receipt', undefined],
-  ] as const)(
-    'reads %s after a real edit as changed',
-    (_label, writerVersion) => {
-      const store = createUnitStore(opened());
-      store.setState({
-        librarySave: olderReceipt(store.getState(), writerVersion),
-      });
-      store.getState().setHeatSinkCount(store.getState().heatSinkCount + 1);
-      expect(store.getState().isModified).toBe(true);
-      expect(libraryState(store.getState())).toBe('changed');
     },
   );
 });

@@ -1,12 +1,11 @@
-﻿import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { Era } from '@/types/temporal/Era';
+import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -48,32 +47,27 @@ it('recovers all five native Wasp bomb bays once', () => {
 // TestMek.java:191-200 adds conversion equipment; Java's WSP-110 is33/30t.
 it('counts Wasp conversion equipment and bomb bays toward its native33t weight', () => {
   const state = new UnitLoaderService().mapToUnitState(wasp, true);
-  const { result } = renderHook(() =>
-    useUnitCalculations(
-      state.tonnage,
-      state,
-      state.armorTonnage,
-      state.configuration,
-    ),
+  const { weights } = getEditorMechWeightBreakdown(
+    state.tonnage,
+    state,
+    state.armorTonnage,
+    state.configuration,
   );
   expect(
-    result.current.totalStructuralWeight +
-      getEquipmentPayloadWeight(state.equipment),
+    weights.totalStructuralWeight + getEquipmentPayloadWeight(state.equipment),
   ).toBe(33);
 });
 
 it('uses native standard/bimodal conversion mass without charging ordinary mechs', () => {
   const state = new UnitLoaderService().mapToUnitState(wasp, true);
   const total = (configuration: MechConfiguration, lamType: string) => {
-    const { result } = renderHook(() =>
-      useUnitCalculations(
-        30,
-        { ...state, lamType },
-        state.armorTonnage,
-        configuration,
-      ),
+    const { weights } = getEditorMechWeightBreakdown(
+      30,
+      { ...state, lamType },
+      state.armorTonnage,
+      configuration,
     );
-    return result.current.totalStructuralWeight;
+    return weights.totalStructuralWeight;
   };
   const ordinary = total(MechConfiguration.BIPED, 'Standard');
   expect(total(MechConfiguration.LAM, 'Standard') - ordinary).toBe(3);
