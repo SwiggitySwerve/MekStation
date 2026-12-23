@@ -31,7 +31,12 @@ import {
   MechPosture,
   orient,
 } from '@/components/gameplay/tabletop/mechMeshGround';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
+import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 
 import type { IPlacedSeat, IPreparedLevel } from './assemble';
 
@@ -358,15 +363,9 @@ const STOCK = { family: 'battlemechs' as const, strict: true };
 
 let equipment: Promise<void> | undefined;
 /** The unit loader maps equipment only after the official catalog loads,
- * as `UnitLoaderService.loadCanonicalUnit` requires. The loaders of whole
- * units start slowly, so only a roster fetches them, never a mesh check. */
+ * as `UnitLoaderService.loadCanonicalUnit` requires. */
 function equipmentReady(): Promise<void> {
   return (equipment ??= (async () => {
-    const [{ getEquipmentRegistry }, { getEquipmentLookupService }] =
-      await Promise.all([
-        import('@/services/equipment/EquipmentRegistry'),
-        import('@/services/equipment/EquipmentLookupService'),
-      ]);
     const registry = getEquipmentRegistry();
     if ((await registry.initialize()) !== 'ready')
       throw Error('Equipment catalog unavailable: ' + registry.getError());
@@ -383,10 +382,6 @@ export async function stockMounts(
   const unit = getNodeCanonicalUnitService().getByIdSync(stockId, STOCK);
   if (!unit || unit.id !== stockId)
     throw Error('No stock record for ' + stockId);
-  const [{ loadUnitDefinition }, { unitLoaderService }] = await Promise.all([
-    import('@/services/units/unitLoaderService/loadUnitDefinition'),
-    import('@/services/units/unitLoaderService/unitLoader'),
-  ]);
   const loaded = await loadUnitDefinition(
     { read: async () => unit },
     { source: 'canonical', id: stockId },
@@ -423,8 +418,6 @@ export async function stockRoster(
   const unit = getNodeCanonicalUnitService().getByIdSync(stockId, STOCK);
   if (!unit || unit.id !== stockId || unit.tonnage !== tonnage)
     throw Error('Missing or different stock design ' + stockId);
-  const { adaptUnitFromData } =
-    await import('@/engine/adapters/CompendiumAdapter');
   const adapted = adaptUnitFromData(unit, STOCK);
   const { weapons } = adapted;
   if (!weapons.length) throw Error('Missing trial weapons ' + stockId);
