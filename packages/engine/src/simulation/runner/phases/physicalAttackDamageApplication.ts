@@ -35,7 +35,7 @@ import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
-export interface IApplyPhysicalDamageOptions {
+interface IApplyPhysicalDamageOptions {
   state: IGameState;
   events: IGameEvent[];
   gameId: string;

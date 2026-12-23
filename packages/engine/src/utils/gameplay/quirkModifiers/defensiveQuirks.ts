@@ -11,7 +11,7 @@ import type { PhysicalAttackType } from '../physicalAttacks';
 
 import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
-export interface IWeakLegsCriticalContext {
+interface IWeakLegsCriticalContext {
   readonly attackType: PhysicalAttackType;
   readonly role: 'attacker' | 'target';
   readonly hit: boolean;

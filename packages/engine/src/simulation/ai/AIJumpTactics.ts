@@ -45,7 +45,7 @@ import { findAllPaths, findPath } from './AITerrainPathfinder';
 /**
  * The result of evaluating a unit's jump options for one turn.
  */
-export interface IJumpEvaluation {
+interface IJumpEvaluation {
   /** Net tactical score of the best jump destination (>= 0). */
   readonly bestJumpScore: number;
   /** True when jumping risks a shutdown inside the heat lookahead window. */
@@ -56,7 +56,7 @@ export interface IJumpEvaluation {
  * Optional knobs for `evaluateJump`. All have tactical defaults; callers
  * (and tests) override them to pin specific behavior.
  */
-export interface IJumpEvaluationOptions {
+interface IJumpEvaluationOptions {
   /**
    * The unit's per-turn heat dissipation. The heat projection subtracts this
    * each turn. Defaults to the canonical 10-sink baseline.

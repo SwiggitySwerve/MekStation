@@ -5,10 +5,8 @@
 export {
   chargeAttackerCapabilityRestriction,
   chargeAttackerMovementRestriction,
-  chargeBlockedByMovementMode,
   chargeTargetClassRestriction,
   chargeTargetStateRestriction,
-  hasNoHoverChargeOptionalRule,
   normalizedOptionalRuleKey,
   optionalRuleEnabled,
 } from './restrictionChargeValidationHelpers';

@@ -77,9 +77,7 @@ function chassisMounts(unit: Carrier, quirk: string): readonly string[] {
  * The weapons in a directional mount (Mounted.java:1752-1801). A weapon split
  * over two locations and a Heavy Gauss Rifle never are (WeaponQuirks.java:252).
  */
-export function directionalWeapons(
-  unit: Carrier,
-): readonly IDirectionalWeapon[] {
+function directionalWeapons(unit: Carrier): readonly IDirectionalWeapon[] {
   const carried = new Map<string, { name: string; locations: Set<string> }>();
   for (const [location, slots] of Object.entries(
     unit.criticalSlotManifest ?? {},

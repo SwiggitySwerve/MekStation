@@ -39,7 +39,7 @@ export function gliderAttackerToHitBonus(state: IProtoMechCombatState): number {
  */
 export const GLIDER_FALL_TN = 7;
 
-export interface IGliderFallCheckResult {
+interface IGliderFallCheckResult {
   readonly unitId: string;
   readonly dice: readonly [number, number];
   readonly rollTotal: number;
@@ -86,7 +86,7 @@ export function resolveGliderFallCheck(
 /**
  * Aggregate result of a Glider fall resolution (check + fall damage, if any).
  */
-export interface IGliderFallResult {
+interface IGliderFallResult {
   readonly state: IProtoMechCombatState;
   readonly check: IGliderFallCheckResult;
   readonly fell: boolean;

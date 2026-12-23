@@ -7,7 +7,7 @@ import {
 
 import { createEventBase } from './base';
 
-export interface ICreateUnitControlChangedEventInput extends IUnitControlChangedPayload {
+interface ICreateUnitControlChangedEventInput extends IUnitControlChangedPayload {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;

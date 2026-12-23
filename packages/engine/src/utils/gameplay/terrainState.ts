@@ -9,7 +9,7 @@ export function resolveTerrainOverrideElevation(
   return payloadElevation ?? existingElevation;
 }
 
-export function resolveHexElevationWithOverride(
+function resolveHexElevationWithOverride(
   baseElevation: number,
   overrideElevation: number | undefined,
 ): number {

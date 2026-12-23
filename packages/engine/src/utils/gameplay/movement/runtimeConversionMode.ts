@@ -42,7 +42,7 @@ const STRING_CONVERSION_MODES: Readonly<
 
 export type RuntimeConversionMode = 'mek' | 'airmek' | 'fighter' | 'vehicle';
 
-export interface IQuadVeeRuntimeModeInput {
+interface IQuadVeeRuntimeModeInput {
   readonly conversionMode?: MovementConversionMode | number;
   readonly unitType?: string;
   readonly movementMode?: MovementMotiveMode;

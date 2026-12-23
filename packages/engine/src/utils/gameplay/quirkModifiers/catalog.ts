@@ -85,7 +85,7 @@ export const WEAPON_QUIRK_IDS = {
 // Quirk Catalog
 // =============================================================================
 
-export const NO_BATTLE_EFFECT = 'No effect in battle';
+const NO_BATTLE_EFFECT = 'No effect in battle';
 
 /** Quirks a unit may carry that nothing in a battle reads yet, or ever. */
 const WITHOUT_EFFECT: readonly (readonly [

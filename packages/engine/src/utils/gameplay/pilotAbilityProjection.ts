@@ -22,7 +22,7 @@ import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
-export type PilotAbilityProjection = Pick<
+type PilotAbilityProjection = Pick<
   IGameUnit,
   | 'abilities'
   | 'designatedWeaponType'
@@ -84,7 +84,7 @@ function checkedChoices(
  * pilot may still own.
  * Rejects blank strings, unknown ids, and `Object.prototype` keys.
  */
-export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
+function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
   if (typeof rawId !== 'string' || rawId.length === 0) {
     return false;
   }
@@ -105,7 +105,7 @@ export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
  * isolation (`toughness`, `iron-will`). Returns `undefined` when empty so
  * callers omit `abilities` from `IGameUnit` / `GameCreated`.
  */
-export function projectTrustedPilotAbilityIds(
+function projectTrustedPilotAbilityIds(
   rawIds: readonly string[] | undefined,
 ): readonly string[] | undefined {
   if (!rawIds || rawIds.length === 0) {

@@ -259,6 +259,6 @@ export function runnerUnitId(side: GameSide, index: number): string {
   return `${side === GameSide.Player ? 'player' : 'opponent'}-${index + 1}`;
 }
 
-export function runnerPilotRef(id: string): string {
+function runnerPilotRef(id: string): string {
   return `pilot-${id}`;
 }

@@ -26,13 +26,13 @@ import { InfantryMorale, type IInfantryCombatState } from './state';
 // ============================================================================
 
 /** Base target number for the morale check. */
-export const MORALE_TARGET_NUMBER = 8;
+const MORALE_TARGET_NUMBER = 8;
 
 // ============================================================================
 // Input / result
 // ============================================================================
 
-export interface IRollInfantryMoraleParams {
+interface IRollInfantryMoraleParams {
   readonly unitId: string;
   readonly state: IInfantryCombatState;
   /**
@@ -43,7 +43,7 @@ export interface IRollInfantryMoraleParams {
   readonly diceRoller?: D6Roller;
 }
 
-export interface IInfantryMoraleResult {
+interface IInfantryMoraleResult {
   readonly state: IInfantryCombatState;
   readonly outcome: 'pass' | 'pinned' | 'routed';
   readonly rollTotal: number;

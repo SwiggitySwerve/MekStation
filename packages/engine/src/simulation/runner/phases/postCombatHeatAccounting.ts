@@ -45,7 +45,7 @@ export interface IHeatEmissionContext {
   readonly d6Roller: D6Roller;
 }
 
-export interface IHeatAccounting {
+interface IHeatAccounting {
   readonly componentDamage: IComponentDamageState;
   readonly externalHeat: number;
   readonly externalHeatThisTurn: number;

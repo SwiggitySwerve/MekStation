@@ -159,7 +159,7 @@ export { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
  * server (`fetchAssignedDesign`); an offline verifier injects a reader over
  * the campaign handle it was given.
  */
-export type ReadAssignedCatalogDesign = (
+type ReadAssignedCatalogDesign = (
   campaignId: string,
   unit: AssignedDesignUnit,
 ) => AssignedDesignResult | Promise<AssignedDesignResult>;

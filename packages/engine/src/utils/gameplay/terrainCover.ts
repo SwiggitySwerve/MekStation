@@ -40,7 +40,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-export interface IHexCoverInfo {
+interface IHexCoverInfo {
   /** Intervening hex supplying horizontal cover on the selected LOS. */
   readonly providerHex?: IHexCoordinate;
   readonly terrain?: TerrainType;
@@ -56,7 +56,7 @@ export interface ITargetCoverOptions {
   readonly targetHexBuildingCoverEligible?: boolean;
 }
 
-export type TargetCoverUnitStateInput = Partial<
+type TargetCoverUnitStateInput = Partial<
   Pick<
     IUnitGameState,
     | 'unitType'

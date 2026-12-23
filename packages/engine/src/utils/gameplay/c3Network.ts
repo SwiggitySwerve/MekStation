@@ -33,7 +33,6 @@ export { hydrateC3NetworkStateFromGameState } from './c3Network/stateHydration';
 export { getC3TargetingBenefit, isBetterBracket } from './c3Network/targeting';
 export type {
   C3EquipmentNetworkFormationDenialReason,
-  C3NetworkType,
   C3UnitRole,
   IC3EquipmentMountState,
   IC3EquipmentNetworkFormationDenial,

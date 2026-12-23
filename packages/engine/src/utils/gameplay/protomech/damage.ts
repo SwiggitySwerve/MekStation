@@ -22,7 +22,7 @@ import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { PROTO_POSSIBLE_PILOT_DAMAGE } from './criticalHits';
 
 /** Live per-location values the step reads. */
-export interface IProtoLocationDamageInput {
+interface IProtoLocationDamageInput {
   readonly location: ProtoLocation;
   readonly damage: number;
   readonly armor: number;
@@ -33,7 +33,7 @@ export interface IProtoLocationDamageInput {
 }
 
 /** Result of applying damage to one ProtoMech location. */
-export interface IProtoLocationDamageStep {
+interface IProtoLocationDamageStep {
   readonly location: ProtoLocation;
   /** Damage this location absorbed (armor + structure). */
   readonly absorbed: number;

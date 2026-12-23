@@ -14,7 +14,7 @@ import { EngineType } from '@/types/construction/EngineType';
 /**
  * Heat policy for a vehicle combat pipeline.
  */
-export interface IVehicleHeatModel {
+interface IVehicleHeatModel {
   /** True if the vehicle has any heat tracking at all. */
   readonly hasHeatTrack: boolean;
   /** Threshold at which the vehicle shuts down (undefined when no track). */

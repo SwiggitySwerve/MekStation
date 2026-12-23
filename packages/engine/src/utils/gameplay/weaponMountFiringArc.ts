@@ -84,7 +84,7 @@ export interface IWeaponMountFacingProfile
   readonly vehicleIsTurretMounted?: boolean;
 }
 
-export interface IWeaponMountArcEvaluation {
+interface IWeaponMountArcEvaluation {
   readonly facing: Facing;
   readonly usesSecondaryFacing: boolean;
   readonly targetArc: FiringArc | null;

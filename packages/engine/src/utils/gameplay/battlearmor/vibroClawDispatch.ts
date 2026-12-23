@@ -37,7 +37,7 @@ import { hexDistance } from '../hexMath';
 import { determineHitLocation } from '../hitLocation';
 import { resolveVibroClawAttack } from './vibroClaw';
 
-export type VibroClawRejectionReason =
+type VibroClawRejectionReason =
   | 'unit-not-found'
   | 'attacker-not-squad'
   | 'no-vibro-claws'
@@ -53,7 +53,7 @@ export type VibroClawDispatchResult =
     }
   | { readonly ok: false; readonly reason: VibroClawRejectionReason };
 
-export interface IVibroClawDispatchInput {
+interface IVibroClawDispatchInput {
   readonly session: IGameSession;
   /** Attacking BA squad unit id. */
   readonly squadId: string;

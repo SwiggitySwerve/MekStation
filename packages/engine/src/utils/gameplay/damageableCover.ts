@@ -59,7 +59,7 @@ import {
   terrainStringFromFeatures,
 } from '@/utils/gameplay/terrainEncoding';
 
-export interface IDamageableCoverTerrainChangeInput {
+interface IDamageableCoverTerrainChangeInput {
   readonly grid: IHexGrid | undefined;
   readonly provider: ILOSDamageableCoverProvider | undefined;
   readonly attackerId: string;

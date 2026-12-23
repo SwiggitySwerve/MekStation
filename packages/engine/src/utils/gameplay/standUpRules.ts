@@ -43,7 +43,7 @@ export interface IStandUpRuleOptions {
   readonly optionalRules?: readonly string[];
 }
 
-export interface IStandUpPsrProjection {
+interface IStandUpPsrProjection {
   readonly reason: string;
   readonly required: boolean;
   readonly targetNumber?: number;
@@ -195,7 +195,7 @@ function normalizedOptionalRuleKey(rule: string): string {
   return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-export function shouldApplyCarefulStandModifier(
+function shouldApplyCarefulStandModifier(
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
 ): boolean {

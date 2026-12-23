@@ -39,7 +39,7 @@ export interface ILOSInterveningTerrainEffect {
   readonly modifier: number;
 }
 
-export type LOSDamageableCoverProviderKind =
+type LOSDamageableCoverProviderKind =
   | 'building'
   | 'fuel-tank'
   | 'grounded-dropship';
@@ -103,7 +103,7 @@ export type LOSDensityFamily =
   | 'heavy-industrial'
   | 'planted-field';
 
-export type EndpointWaterState = 'land' | 'in-water' | 'underwater';
+type EndpointWaterState = 'land' | 'in-water' | 'underwater';
 
 export interface IEndpointWaterContext {
   readonly terrainString: string | undefined;

@@ -27,7 +27,7 @@ const BELOW_THE_HIP: readonly LegActuator[] = [
   ActuatorType.FOOT,
 ];
 
-export interface ILegDamage {
+interface ILegDamage {
   readonly lost: readonly CombatLocation[];
   /** Destroyed actuators in the legs still attached. */
   readonly actuators: readonly {

@@ -7,7 +7,7 @@ import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 
-export const WIGE_SHEER_CLIFF_ASCENT_SURCHARGE_MP = 1;
+const WIGE_SHEER_CLIFF_ASCENT_SURCHARGE_MP = 1;
 
 function directionFromTo(
   from: IHexCoordinate,
@@ -27,7 +27,7 @@ function featureHasCliffExitToward(
   return feature.cliffTopExits?.includes(direction) ?? false;
 }
 
-export function hasDirectionalCliffTopTowards(
+function hasDirectionalCliffTopTowards(
   terrainFeatures: readonly ITerrainFeature[],
   from: IHexCoordinate,
   toward: IHexCoordinate,

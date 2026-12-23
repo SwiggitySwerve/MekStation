@@ -44,7 +44,6 @@ export type {
   ILOSResult,
   ILOSUnitOccupantState,
   LOSDamageableBuildingClass,
-  LOSDamageableCoverProviderKind,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
 export { getBlockingTerrain, parseTerrainFeatures };

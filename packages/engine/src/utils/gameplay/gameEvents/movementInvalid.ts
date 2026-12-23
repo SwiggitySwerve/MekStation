@@ -28,7 +28,7 @@ type MovementInvalidLegacyArgs = [
   heatGenerated?: number,
 ];
 
-export interface ICreateMovementInvalidEventInput extends MovementEventContext {
+interface ICreateMovementInvalidEventInput extends MovementEventContext {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly facing: Facing;

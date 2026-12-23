@@ -12,7 +12,7 @@ export type BrushOffAttackInvalidReason =
   | 'AttackerProne'
   | 'InvalidExplicitTarget';
 
-export type BrushOffAttackModifierReason =
+type BrushOffAttackModifierReason =
   | 'BrushOffSwarmingInfantry'
   | 'UpperArmActuatorDestroyed'
   | 'LowerArmActuatorMissingOrDestroyed'
@@ -23,9 +23,9 @@ export type BrushOffAttackModifierReason =
   | 'TorsoMountedCockpitHeadSensorsDestroyed'
   | 'DefenderMagneticClaws';
 
-export type BrushOffAttackSelectedArm = 'left' | 'right' | 'both';
+type BrushOffAttackSelectedArm = 'left' | 'right' | 'both';
 
-export interface IBrushOffAttackEligibilityInput {
+interface IBrushOffAttackEligibilityInput {
   readonly attackerIsMek?: boolean;
   readonly selectedArm?: BrushOffAttackSelectedArm;
   readonly targetIsSwarmingInfantryOnAttacker?: boolean;
@@ -41,13 +41,13 @@ export interface IBrushOffAttackEligibilityInput {
   readonly targetIsBuildingFuelTankOrHex?: boolean;
 }
 
-export interface IBrushOffAttackEligibilityResult {
+interface IBrushOffAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: BrushOffAttackInvalidReason;
 }
 
-export interface IBrushOffAttackModifierInput {
+interface IBrushOffAttackModifierInput {
   readonly upperArmWorking?: boolean;
   readonly lowerArmWorking?: boolean;
   readonly armAesFunctional?: boolean;
@@ -60,13 +60,13 @@ export interface IBrushOffAttackModifierInput {
   readonly defenderHasMagneticClaws?: boolean;
 }
 
-export interface IBrushOffAttackModifier {
+interface IBrushOffAttackModifier {
   readonly value: number;
   readonly reasonCode: BrushOffAttackModifierReason;
   readonly description: string;
 }
 
-export interface IBrushOffAttackToHitModifierResult {
+interface IBrushOffAttackToHitModifierResult {
   readonly possible: boolean;
   readonly modifiers: readonly IBrushOffAttackModifier[];
   readonly impossibleReason?: string;

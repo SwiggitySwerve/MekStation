@@ -17,7 +17,7 @@ import type { IAIUnitState, IBotBehavior, RetreatEdge } from './types';
  * Concrete edge the unit moves toward, or `null` when retreat is
  * disabled (`retreatEdge === 'none'`).
  */
-export type ConcreteRetreatEdge = 'north' | 'south' | 'east' | 'west' | null;
+type ConcreteRetreatEdge = 'north' | 'south' | 'east' | 'west' | null;
 
 /**
  * Per task 2: returns true when either retreat trigger fires.

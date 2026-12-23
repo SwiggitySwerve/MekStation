@@ -69,22 +69,6 @@ export function structureBlocksLOS(options: {
   });
 }
 
-export function buildingBlocksNonDiagramLOS(options: {
-  readonly buildingHeight: number;
-  readonly currentDistance: number;
-  readonly shooterHeight: number;
-  readonly targetDistance: number;
-  readonly targetHeight: number;
-}): boolean {
-  return terrainBlocksNonDiagramLOS({
-    terrainHeight: options.buildingHeight,
-    currentDistance: options.currentDistance,
-    shooterHeight: options.shooterHeight,
-    targetDistance: options.targetDistance,
-    targetHeight: options.targetHeight,
-  });
-}
-
 const LINE_PIXEL_NUDGE = 0.001;
 const SQRT_3 = Math.sqrt(3);
 

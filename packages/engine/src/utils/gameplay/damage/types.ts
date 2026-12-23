@@ -15,8 +15,6 @@ import type {
 } from '../criticalHitResolution/types';
 import type { ArmorTypeByLocation } from './specialArmor';
 
-import { roll2d6 } from '../hitLocation';
-
 export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 
 /**
@@ -148,15 +146,6 @@ export interface IResolveDamageResult {
    * shots see the already-destroyed slots and don't re-roll them.
    */
   manifest?: CriticalSlotManifest;
-}
-
-export interface ITerrainDamageResult extends IResolveDamageResult {
-  terrainEffects?: {
-    drowningCheckTriggered: boolean;
-    drowningRoll?: ReturnType<typeof roll2d6>;
-    drowningCheckPassed?: boolean;
-    drowningDamage?: number;
-  };
 }
 
 export type PilotDamageSource =

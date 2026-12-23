@@ -1,7 +1,6 @@
 export {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
-  NO_BATTLE_EFFECT,
   QUIRK_CATALOG,
   findQuirk,
   nativeQuirkId,
@@ -24,9 +23,7 @@ export {
   calculateAntiAirQuirkModifier,
   calculateTargetingQuirkModifier,
   hasLowProfile,
-  isLowProfileGlancingBlow,
   isLowProfileGlancingRoll,
-  applyLowProfileGlancingDamage,
   getLowProfileGlancingCriticalHitModifier,
   resolveLowProfileGlancingHit,
 } from './targetingQuirks';
@@ -55,5 +52,5 @@ export {
   getRuggedMaintenanceMultiplier,
   getAntiMekActuatorTargetModifier,
 } from './defensiveQuirks';
-export type { IWeakLegsCriticalContext } from './defensiveQuirks';
+
 export { calculateAttackerQuirkModifiers, hasQuirk } from './aggregation';

@@ -25,16 +25,13 @@ export type {
   IGeneratedMap,
   TerrainGeneratorConfig,
 };
-export type { IPresetFeature, PresetFeatureType } from './terrainFeatures';
+export type { IPresetFeature } from './terrainFeatures';
 export {
   applyPresetFeatures,
   presetFeaturesToDirectives,
 } from './terrainFeatures';
 
-export type BiomeWeights = Record<
-  BiomeType,
-  Partial<Record<TerrainType, number>>
->;
+type BiomeWeights = Record<BiomeType, Partial<Record<TerrainType, number>>>;
 
 export const BIOME_WEIGHTS: BiomeWeights = {
   temperate: {

@@ -83,7 +83,7 @@ function isAltitudeTrackedAirborneState(unit: IUnitGameState): boolean {
   }
 }
 
-export interface IRuntimeMovementAltitudeControlContext {
+interface IRuntimeMovementAltitudeControlContext {
   readonly altitudeControlRequired: true;
   readonly altitudeControlMode: 'vtol' | 'wige';
   readonly altitudeControlAltitude: number;
