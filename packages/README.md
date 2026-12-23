@@ -28,4 +28,7 @@ MekStation is one app in four parts. Each part may import only the parts listed 
 
 Put it in the lowest part that can hold it. A rule or a type that a battle needs goes in the engine, even if only one screen shows it today. When a lower part needs something from a higher one, the caller passes it in.
 
+- **A new printed sheet** gets its own folder under [`src/services/printing`](../src/services/printing/) for its data type, filling, layout and PDF export. Its rules and totals come from the engine and its campaign or match facts from play; the sheet does no rule maths. Commit a template we draw ourselves in a new folder such as `public/sheet-templates`, not in `public/record-sheets`, which holds the files fetched from MegaMek.
+- **A 3D model** is never committed here. It ships in a pack release of the models' own repository; a change here raises the pin in [`config/miniature-packs.json`](../config/miniature-packs.json) and updates the manifests.
+
 Rules that the code alone cannot explain are in `RULES.md` files beside that code.
