@@ -52,6 +52,9 @@ export interface ICampaignOptions {
   readonly maintenanceCycleDays: number;
   /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
   readonly checkMaintenance?: boolean;
+  /** Days spent between solo missions cost pay, upkeep and loan repayment.
+   * Set when a solo campaign is created; absent in older ones, which stay free. */
+  readonly soloDailyCosts?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;

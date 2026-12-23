@@ -39,7 +39,10 @@ export interface ISoloRecoveryQuote {
   readonly details: readonly string[];
   /** A skill purchase spends campaign XP as well as company funds. */
   readonly training?: { readonly skill: string; readonly xpCost: number };
+  /** The order's own price. */
   readonly cost: number;
+  /** What the days themselves cost: pay, maintenance and loan repayment. */
+  readonly upkeep: number;
   readonly days: number;
   readonly endsOn: string;
   readonly balanceAfter: number;

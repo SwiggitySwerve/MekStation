@@ -229,6 +229,7 @@ export function buildSoloEnrollment(
       // The Solo desk has no hiring and no unit market.
       personnelMarketStyle: PersonnelMarketStyle.DISABLED,
       unitMarketMethod: 'none',
+      soloDailyCosts: true,
     },
     enrollment.campaignType,
   );

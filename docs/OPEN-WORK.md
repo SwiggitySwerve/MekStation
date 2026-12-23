@@ -45,7 +45,16 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options that do nothing.** Fifty-six saved options change nothing and are not on the Options page, among them quirks, pilot death chance, ammunition tracking and lance limits. Add each one to the page with the system it needs. Automatic awards work but have no switch, and turning the contract market off still makes a first set of offers. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+- **Campaign options not on the Options page.** Fifty-three saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+  - Injuries, doctors and pilot death: `medicalSystem`, `healingWaitingPeriod`, `tougherHealing`, `maxPatientsPerDoctor`, `doctorsUseAdministration`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`, `allowPilotCapture`, `usePrisonerEvents`.
+  - Birth dates, service time and secondary roles: `retirementAge`, `useAgingEffects`, `useLifeEvents`, `trackTimeInService`, `payForSecondaryRole`.
+  - Experience awards and edge: `xpPerMission`, `xpPerKill`, `taskXP`, `nTasksXP`, `adminXP`, `adminXPPeriod`, `missionFailXP`, `missionSuccessXP`, `missionOutstandingXP`, `useEdge`.
+  - Ranks, commanders and awards: `rankSystemCode`, `turnoverCommanderImmune`, `requireForceCommanders`, `autoAwardConfig`.
+  - Contract battles, events and standing: `useAtBScenarios`, `difficultyMultiplier`, `useCombatTeams`, `useContractEvents`, `useRandomEvents`, `simulateGrayMonday`, `trackFactionStanding`, `regardChangeMultiplier`, `contractMarketMethod` (turning it off still makes a first set of offers).
+  - Force rules that forbid instead of warn: `maxUnitsPerLance`, `maxLancesPerCompany`, `enforceFormationRules`, `allowMixedFormations`.
+  - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
+  - Campaign rules inside a battle: `useQuirks`, `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
+  - Nothing to build: `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
 - **Weekly contract battles.** A contract never produces a battle, because the option is never on. The battles it would make are on no screen and are not saved, enemy strength is a placeholder, and every force counts as front line, never scout or reserve. _Where:_ `scenarioGenerationProcessor.ts`, `scenarioEncounterBridgeProcessor.ts`.
 - **Planet ratings.** Finding parts counts the planet where the campaign turns it on, but the star map has no technology, industry or output ratings, so every planet takes MekHQ's rating for one nobody has rated. _Where:_ `packages/play/src/lib/campaign/acquisition/planetaryModifiers.ts`, the starmap seed.
 - **Injuries, doctors and surgery.** A battle leaves wounds and a recovery time but never an injury, so the medical rules have nothing to work on. No doctor can be assigned and surgery cannot be ordered. Support staff have no real skills either: every doctor counts as Medicine 7. _Where:_ `surgery.ts` and `standardMedical.ts` in `packages/play/src/lib/campaign/medical/`.
@@ -68,7 +77,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
 - **Selling parts.** A used or damaged unit sells at the used and damaged prices, but parts in stores cannot be sold. _Where:_ `packages/play/src/lib/campaign/markets/unitSale.ts`.
 - **A fuller star map.** Travel works, but the map has 40 systems; the full Inner Sphere data set has 3,359. There is also no overview, keyboard zoom, contested systems, borders or jump lines, and the travel preview does not name the campaign systems a journey affects. _Where:_ the starmap seed used by `starmap.tsx`.
-- **Solo campaign days.** The Solo desk can repair, rest, heal and train between missions. It does not run the general daily steps such as pay, markets and events. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
+- **Solo campaign days.** Days between missions on the Solo desk cost pay, upkeep and loan repayment. They do not run markets, events, turnover or maintenance checks: an order shows its result before the player accepts it, so a step that rolls dice needs a way to say so first. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
 - **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
 
 ## Battles and rules
