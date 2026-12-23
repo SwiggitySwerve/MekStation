@@ -63,6 +63,11 @@ function isRedeemBody(value: unknown): value is IRedeemBody {
   return typeof b.body === 'object' && b.body !== null;
 }
 
+/** A whole campaign, as in `/api/campaigns/[id]`. */
+export const config = {
+  api: { bodyParser: { sizeLimit: '16mb' } },
+};
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<SerializedCampaign | ErrorResponse>,
