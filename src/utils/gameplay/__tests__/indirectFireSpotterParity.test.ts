@@ -523,6 +523,83 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
   });
 
   describe('Sprint, Evade, and Infantry movement-penalty parity', () => {
+    // MegaMek 48fcb2f64a1b, Entity.java:11287-11293 and Compute.java:2851-2875.
+    it.each([
+      ['stood still', MovementType.Stationary, 1],
+      ['walked', MovementType.Walk, 2],
+      ['ran', MovementType.Run, 3],
+      ['jumped', MovementType.Jump, 4],
+    ] as const)(
+      'lets a unit that %s spot with its movement penalty',
+      (_label, movementThisTurn, toHitPenalty) => {
+        const state = makeGameState([
+          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
+          makeUnit(
+            's1',
+            GameSide.Player,
+            { q: 4, r: -1 },
+            { movementThisTurn },
+          ),
+          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
+        ]);
+
+        const { interactive, projection, runner, runnerEvents } =
+          evaluateAcrossAllThreePipelines({
+            state,
+            grid: makeBlockedHillGrid(),
+          });
+
+        for (const result of [
+          interactive,
+          projection,
+          runner.indirectFireResolution,
+        ]) {
+          expect(result).toMatchObject({
+            basis: 'los',
+            spotterId: 's1',
+            toHitPenalty,
+          });
+        }
+        expect(runner.permitted).toBe(true);
+        expect(runnerEvents).toHaveLength(0);
+      },
+    );
+
+    // MegaMek charges no spotter movement for a beacon shot
+    // (ComputeToHit.java:366-372,1690).
+    it('uses the beacon when the only spotter ran', () => {
+      const state = makeGameState([
+        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
+        makeUnit(
+          's1',
+          GameSide.Player,
+          { q: 4, r: -1 },
+          { movementThisTurn: MovementType.Run },
+        ),
+        makeUnit(
+          't1',
+          GameSide.Opponent,
+          { q: 4, r: 0 },
+          { narcedBy: [GameSide.Player] },
+        ),
+      ]);
+
+      const { interactive, projection, runner } =
+        evaluateAcrossAllThreePipelines({ state, grid: makeBlockedHillGrid() });
+
+      for (const result of [
+        interactive,
+        projection,
+        runner.indirectFireResolution,
+      ]) {
+        expect(result).toMatchObject({
+          basis: 'narc',
+          spotterId: null,
+          toHitPenalty: 1,
+        });
+      }
+    });
+
     it.each([
       ['sprintedThisTurn', { sprintedThisTurn: true }],
       ['isEvading', { isEvading: true }],
