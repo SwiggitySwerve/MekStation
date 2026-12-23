@@ -78,20 +78,14 @@ function fallDirectionToArc(direction: FallDirection): FiringArc {
 }
 
 /**
- * Determine new facing based on current facing and fall direction.
- * The unit's facing changes to match the fall direction relative to current facing.
+ * New facing after a fall: the unit turns clockwise by the fall roll less one
+ * (MegaMek TWRulesPSR.java:92-94), so a side fall turns one or two hexsides.
  */
 export function getNewFacingFromFall(
   currentFacing: Facing,
-  direction: FallDirection,
+  fallRoll: number,
 ): Facing {
-  const directionOffset: Record<FallDirection, number> = {
-    front: 0,
-    right: 1,
-    rear: 3,
-    left: 5,
-  };
-  return ((currentFacing + directionOffset[direction]) % 6) as Facing;
+  return ((currentFacing + fallRoll - 1) % 6) as Facing;
 }
 
 // =============================================================================
@@ -177,10 +171,10 @@ export function resolveFall(
   fallHeight: number = 0,
   diceRoller?: D6Roller,
 ): IFallResult {
-  const { direction } = determineFallDirection(diceRoller);
+  const { direction, roll } = determineFallDirection(diceRoller);
   const totalDamage = calculateFallDamage(tonnage, fallHeight);
   const clusters = applyFallDamage(tonnage, fallHeight, direction, diceRoller);
-  const newFacing = getNewFacingFromFall(currentFacing, direction);
+  const newFacing = getNewFacingFromFall(currentFacing, roll);
 
   return {
     totalDamage,

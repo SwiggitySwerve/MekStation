@@ -108,32 +108,25 @@ describe('Fall Mechanics', () => {
     );
   });
 
+  // MegaMek TWRulesPSR.java:92-94: the unit turns by the roll less one.
   describe('getNewFacingFromFall', () => {
-    it('should keep same facing when falling forward', () => {
-      expect(getNewFacingFromFall(Facing.North, 'front')).toBe(Facing.North);
+    it.each([
+      [1, Facing.North],
+      [2, Facing.Northeast],
+      [3, Facing.Southeast],
+      [4, Facing.South],
+      [5, Facing.Southwest],
+      [6, Facing.Northwest],
+    ])('a roll of %i turns a north-facing unit to %i', (roll, facing) => {
+      expect(getNewFacingFromFall(Facing.North, roll)).toBe(facing);
+      expect(
+        resolveFall(20, Facing.North, 0, makeDiceSequence([roll, 3, 4]))
+          .newFacing,
+      ).toBe(facing);
     });
 
-    it('should shift facing right when falling right', () => {
-      expect(getNewFacingFromFall(Facing.North, 'right')).toBe(
-        Facing.Northeast,
-      );
-    });
-
-    it('should reverse facing when falling rear', () => {
-      expect(getNewFacingFromFall(Facing.North, 'rear')).toBe(Facing.South);
-    });
-
-    it('should shift facing left when falling left', () => {
-      expect(getNewFacingFromFall(Facing.North, 'left')).toBe(Facing.Northwest);
-    });
-
-    it('should wrap around for south-facing mech falling rear', () => {
-      expect(getNewFacingFromFall(Facing.South, 'rear')).toBe(Facing.North);
-    });
-
-    it('should handle northeast facing falling left', () => {
-      // Northeast (1) + 5 = 6 % 6 = 0 (North)
-      expect(getNewFacingFromFall(Facing.Northeast, 'left')).toBe(Facing.North);
+    it('wraps past north', () => {
+      expect(getNewFacingFromFall(Facing.Southwest, 4)).toBe(Facing.Northeast);
     });
   });
 
