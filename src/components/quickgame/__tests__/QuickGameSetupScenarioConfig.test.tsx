@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import React from 'react';
@@ -177,6 +178,32 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     expect(screen.getByRole('combobox', { name: 'Enemy Faction' })).toHaveValue(
       'PIR',
     );
+  });
+
+  it('offers only the factions that have a unit list', () => {
+    render(<ScenarioConfigStep />);
+
+    const select = screen.getByRole('combobox', { name: 'Enemy Faction' });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      'Lyran Commonwealth',
+      'Federated Suns',
+      'Draconis Combine',
+      'Clan Wolf',
+      'Pirates',
+    ]);
+  });
+
+  it('shows a stored faction without a unit list as the Pirates it is played as', () => {
+    useQuickGameStore.getState().setScenarioConfig({ enemyFaction: 'FWL' });
+    render(<ScenarioConfigStep />);
+
+    expect(
+      screen.getByRole('combobox', { name: 'Enemy Faction' }),
+    ).toHaveDisplayValue('Pirates');
   });
 
   it('counts a single player unit in the singular', () => {

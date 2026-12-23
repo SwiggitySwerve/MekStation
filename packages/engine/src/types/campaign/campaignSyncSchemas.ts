@@ -108,6 +108,7 @@ const advanceDayIntentSchema = z.object({
   intentId: z.string().min(1),
   payload: z.object({
     days: z.number().int().positive().optional(),
+    travelToSystemId: z.string().min(1).optional(),
   }),
 });
 

@@ -290,6 +290,14 @@ describe('successful co-op host day advance and full-save financial checkpoint',
               .applyHostIntent(intent)
               .then((result) => {
                 if (!result.ok) throw new Error(result.reason);
+                handlers.forEach((handler) =>
+                  handler({
+                    kind: 'IntentAck',
+                    matchId: MATCH_ID,
+                    ts: new Date().toISOString(),
+                    intentId: intent.intentId,
+                  }),
+                );
               })
               .catch((error: unknown) => {
                 errors.forEach((handler) => handler(error));

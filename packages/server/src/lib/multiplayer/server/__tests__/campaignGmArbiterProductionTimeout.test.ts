@@ -266,8 +266,9 @@ describe('production GM arbiter proposal timeout', () => {
     );
     expect(jest.getTimerCount()).toBeGreaterThan(baseline);
 
+    // Closing stops the session's own idle timer (the baseline) as well.
     registry.dispose(MATCH_ID);
-    expect(jest.getTimerCount()).toBe(baseline);
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it('R4: both production construction sites arm the exported production timeout', async () => {

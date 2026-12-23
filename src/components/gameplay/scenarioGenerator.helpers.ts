@@ -1,4 +1,3 @@
-import { FACTION_NAMES } from '@/constants/scenario/rats';
 import {
   BiomeType,
   OpForSkillLevel,
@@ -26,13 +25,6 @@ export const SCENARIO_TYPE_OPTIONS = [
   { value: ScenarioObjectiveType.Recon, label: 'Reconnaissance' },
   { value: ScenarioObjectiveType.Breakthrough, label: 'Breakthrough' },
 ];
-
-export const FACTION_OPTIONS = Object.entries(FACTION_NAMES).map(
-  ([value, label]) => ({
-    value,
-    label,
-  }),
-);
 
 export const ERA_OPTIONS = [
   {

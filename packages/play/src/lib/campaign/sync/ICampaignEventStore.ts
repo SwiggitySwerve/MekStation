@@ -125,6 +125,8 @@ export interface ICampaignCommandBatchInput {
    * with a saved-record rewrite lists it in the intervention history.
    */
   readonly gmInterventionId?: string;
+  /** The destination of an AdvanceDay that is a journey, for the same rewrite. */
+  readonly travelToSystemId?: string;
 }
 
 /** A prewrite refusal (P2CG1B), a result arm, not an Error: nothing written. */

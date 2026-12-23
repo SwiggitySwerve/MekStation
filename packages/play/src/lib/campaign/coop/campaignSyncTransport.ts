@@ -29,6 +29,8 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import { markCoopSessionEnded } from './coopSessionEnded';
+
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
 
 export type CampaignAppliedOutcome =
@@ -482,6 +484,12 @@ export function connectCampaignSyncTransport(
         confirmations.forEach((handler) => handler(message));
       }
       return;
+    }
+    if (
+      (message.kind === 'Error' || message.kind === 'Close') &&
+      message.code === 'CAMPAIGN_SESSION_ENDED'
+    ) {
+      markCoopSessionEnded(options.matchId);
     }
     const offered =
       (message.kind === 'CampaignSnapshot' ||

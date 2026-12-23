@@ -2,7 +2,7 @@ import type { IRandomAssignmentTable, IRATEntry } from './ratTypes';
 
 import { CW_CLAN_INVASION_RAT, FS_CLAN_INVASION_RAT } from './clanInvasionRats';
 import { PIRATES_GENERIC_RAT } from './piratesRat';
-import { Era, UnitTypeCategory } from './ratTypes';
+import { Era, Faction, FACTION_NAMES, UnitTypeCategory } from './ratTypes';
 import {
   DC_SUCCESSION_WARS_RAT,
   LC_SUCCESSION_WARS_RAT,
@@ -45,6 +45,19 @@ export function getAvailableFactions(): readonly string[] {
   }
   return Array.from(factions);
 }
+
+/**
+ * The factions a player may pick as an enemy, in `Faction` order: the ones
+ * with a unit list of their own. For any other faction `getRAT` hands out the
+ * Pirates list. The unit catalog records no faction for a unit, so a missing
+ * list cannot be derived from it.
+ */
+export const FACTION_OPTIONS: readonly {
+  readonly value: Faction;
+  readonly label: string;
+}[] = Object.values(Faction)
+  .filter((faction) => getAvailableFactions().includes(faction))
+  .map((faction) => ({ value: faction, label: FACTION_NAMES[faction] }));
 
 export function getAvailableErasForFaction(faction: string): readonly Era[] {
   const eras: Era[] = [];

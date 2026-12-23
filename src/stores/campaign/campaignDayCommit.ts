@@ -234,6 +234,8 @@ export interface ICampaignAdvance {
   readonly days: number;
   /** What a toast calls it when it is not saved. */
   readonly name: string;
+  /** Where the company goes when the days are a journey. */
+  readonly travelToSystemId?: string;
   /** Applied to the campaign before its first day (a travel fee). */
   readonly depart?: (campaign: ICampaign) => ICampaign;
   /** Runs once the days are in the stores, before the save. */

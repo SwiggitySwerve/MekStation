@@ -87,6 +87,13 @@ export interface ICoopSession {
   readonly hostMatchId?: string;
 }
 
+/** The server match behind a session, whichever side of it this is. */
+export function getCoopMatchId(
+  session: Pick<ICoopSession, 'matchId' | 'hostMatchId'> | undefined,
+): string | undefined {
+  return session?.matchId ?? session?.hostMatchId;
+}
+
 // =============================================================================
 // Convenience constructors
 // =============================================================================

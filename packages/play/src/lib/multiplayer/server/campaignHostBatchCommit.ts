@@ -229,6 +229,10 @@ export async function commitCampaignEventBatch(
     ...(identity?.gmInterventionId === undefined
       ? {}
       : { gmInterventionId: identity.gmInterventionId }),
+    // A journey's destination, for the rewrite's owed work.
+    ...(identity?.travelToSystemId === undefined
+      ? {}
+      : { travelToSystemId: identity.travelToSystemId }),
     events: sequenced,
     expectedPostStateDigest: expectedDigest,
     // Same number toJournalBatch already used when the field was absent:

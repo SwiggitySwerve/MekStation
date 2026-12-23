@@ -105,7 +105,9 @@ async function enforceHostLobbyCapacity(
   for (const lobby of lobbies) {
     if (lobby.hostPlayerId !== hostPlayerId) continue;
     if (isExpiredLobbyMatch(lobby.createdAt, nowMs)) {
-      await store.closeMatch(lobby.matchId);
+      // A co-op campaign is not an abandoned lobby: it stays open, with its
+      // invite, until its host ends it.
+      if (!lobby.coopCampaign) await store.closeMatch(lobby.matchId);
       continue;
     }
     activeLobbyCount += 1;

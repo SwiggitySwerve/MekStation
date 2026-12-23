@@ -256,8 +256,8 @@ export function toJournalBatch(input: {
  * combat outcome's append transaction, after the batch committed; a throw
  * rolls the append back. Server sites pass the saved-record rewrite (U35e,
  * U35g). A campaign command's call also hands it the committed batch: its
- * events and, for an ApplyGmIntervention, the intervention id (U97); a
- * combat outcome's call hands it none.
+ * events and, for an ApplyGmIntervention, the intervention id (U97), or for a
+ * journey its destination; a combat outcome's call hands it none.
  */
 export type CampaignCommandCommitHook = (
   db: Database.Database,
@@ -265,6 +265,7 @@ export type CampaignCommandCommitHook = (
   batch?: {
     readonly events: readonly ICampaignEvent[];
     readonly gmInterventionId?: string;
+    readonly travelToSystemId?: string;
   },
 ) => void;
 
@@ -323,6 +324,8 @@ async function appendControlledCampaignBatch(
     readonly sourcePrivate?: ICampaignSourcePrivateEnvelope | null;
     /** An ApplyGmIntervention's intervention id, for `afterCommit` only. */
     readonly gmInterventionId?: string;
+    /** A journey's destination, for `afterCommit` only. */
+    readonly travelToSystemId?: string;
     /** Override the derived human principal (e.g. migration imports). */
     readonly principal?: IResolvedJournalPrincipal;
     /**
@@ -547,6 +550,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
         expectedPostStateDigest: input.expectedPostStateDigest,
         expectedRevision: input.expectedRevision,
         gmInterventionId: input.gmInterventionId,
+        travelToSystemId: input.travelToSystemId,
       },
       this.rewriteRecordAfterCommand,
       controls,
