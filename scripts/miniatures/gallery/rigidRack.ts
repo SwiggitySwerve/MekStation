@@ -5,7 +5,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -23,6 +22,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { protectRigidHip } from './cutsRigidHip';
 import { selectsExactly } from './cutsShell';
 import { backs, frontFace } from './stripCandidates';

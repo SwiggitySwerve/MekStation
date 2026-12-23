@@ -10,7 +10,6 @@ import {
   isLauncherStyle,
   launcherOpenings,
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -24,6 +23,7 @@ import type { rosterStatus } from './rosters';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
 import { connectedVertices } from '../articulation';
+import { segmentBodySurfaces } from '../meshMemory';
 import { barrelAxis } from './barrelAxis';
 import { pairedBarrel } from './barrels';
 import { galleryCutPlan } from './cuts';

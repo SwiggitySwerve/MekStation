@@ -41,6 +41,7 @@ const INVENTORY_DAMAGE_DISCRIMINANTS = [
   'heat_dissipated',
   'heat_effect_applied',
   'pilot_hit',
+  'pilot_wake_up_rolled',
   'unit_destroyed',
   'ammo_explosion',
   'critical_hit',
@@ -86,6 +87,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['consciousnessCheckRequired'],
     (p) => (p['unexpected'] = true),
     (p) => (p['source'] = 'psychic_shock'),
+  ],
+  pilot_wake_up_rolled: [
+    (p) => delete p['roll'],
+    (p) => (p['pilot'] = 'gunner'),
+    (p) => (p['awake'] = 'yes'),
   ],
   unit_destroyed: [
     (p) => delete p['unitId'],

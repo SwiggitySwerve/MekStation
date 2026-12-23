@@ -62,7 +62,9 @@ export function merge(
     for (const item of items) {
       positions.set(item.positions, a);
       normals.set(item.normals, a);
-      for (const i of item.indices) indices[b++] = i + a / 3;
+      const from = item.indices,
+        offset = a / 3;
+      for (let i = 0; i < from.length; i++) indices[b++] = from[i] + offset;
       a += item.positions.length;
     }
     return { group, material, positions, normals, indices };

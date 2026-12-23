@@ -209,3 +209,25 @@ describe('Phase 2.2 runner heat: ammunition check scale', () => {
     expect(ofType(GameEventType.AmmoExplosion)).toHaveLength(0);
   });
 });
+
+describe('a knocked-out pilot (TWGameManager.java:19171-19222)', () => {
+  const out = { pilotWounds: 2, pilotConscious: false };
+  const rolled = (run: ReturnType<typeof runOne>) =>
+    run.ofType(GameEventType.PilotWakeUpRolled);
+
+  it('comes to on the number for the wounds, after the heat', () => {
+    const run = runOne(out, [2, 3]);
+    expect(rolled(run)).toEqual([
+      { unitId: UNIT_ID, targetNumber: 5, roll: 5, awake: true },
+    ]);
+    expect(run.state.units[UNIT_ID].pilotConscious).toBe(true);
+  });
+
+  it('stays out below it', () => {
+    const run = runOne(out, [2, 2]);
+    expect(rolled(run)).toEqual([
+      { unitId: UNIT_ID, targetNumber: 5, roll: 4, awake: false },
+    ]);
+    expect(run.state.units[UNIT_ID].pilotConscious).toBe(false);
+  });
+});

@@ -261,6 +261,43 @@ describe('AttackIntentComposer', () => {
     expect(screen.queryByTestId('weapon-blocked-reason-lrm-5')).toBeNull();
   });
 
+  it('lets an MML reach over an obstacle farther than its short-range missiles go', () => {
+    const at = (r: number, side: GameSide) => ({
+      ...enemyState(0, r),
+      side,
+      pilotConscious: true,
+    });
+    const unit = { ...at(5, GameSide.Player), facing: Facing.North };
+    const session = makeSession();
+    session.currentState.units.a1 = unit;
+    session.currentState.units.t1 = at(-7, GameSide.Opponent);
+    session.currentState.units.t2 = {
+      ...at(-7, GameSide.Player),
+      position: { q: 1, r: -7 },
+    };
+    const grid = makeGrid();
+    for (const r of [0, 1]) {
+      const hex = grid.hexes.get(`0,${r}`)!;
+      grid.hexes.set(`0,${r}`, { ...hex, terrain: 'heavy_woods' });
+    }
+    const launcher = weapon('mml-9', { name: 'MML 9', damage: 18 });
+    render(
+      <AttackIntentComposer
+        context={context({ unit, session, grid, weapons: [launcher] })}
+      />,
+    );
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-mml-9'));
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('weapon-mode-mml-9'), {
+      target: { value: 'Indirect' },
+    });
+
+    expect(screen.getByTestId('weapon-forecast-mml-9')).toBeVisible();
+    expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
+  });
+
   it('COMPOSING ASSIGNS WITHOUT DECLARING: toggles build intent, nothing commits', () => {
     render(<AttackIntentComposer context={context()} />);
 

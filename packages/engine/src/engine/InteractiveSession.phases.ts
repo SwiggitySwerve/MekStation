@@ -49,6 +49,7 @@ import {
   applyMoralePass,
   applyWithdrawalEdgeExits,
 } from '@/utils/gameplay/morale';
+import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
@@ -306,6 +307,10 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
+    );
+    session = rollSessionPilotWakeUps(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     // PR-L2 §3: BA swarm-fire-while-attached.  Every BA squad currently
     // attached to a host mek fires its swarm-eligible weapons once at

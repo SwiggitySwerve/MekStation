@@ -31,7 +31,6 @@ import {
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   applyFrame,
   composeFrames,
@@ -56,6 +55,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { GalleryTable, Loadout } from './refine';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { lipHeight } from './launcherClearance';
 import { seatContact } from './seats';

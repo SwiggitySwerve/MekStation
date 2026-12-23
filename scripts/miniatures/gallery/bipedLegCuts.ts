@@ -7,7 +7,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   type ISectionCut,
   type ISectionCutBounds,
@@ -19,6 +18,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IStripMesh } from './stripMesh';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { soleLowerShell } from './soleShell';
 
 interface ILegChain {

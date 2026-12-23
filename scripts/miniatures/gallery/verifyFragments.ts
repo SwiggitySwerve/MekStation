@@ -37,9 +37,25 @@ export function attached(
   const box = new Box3();
   const pts = [new Vector3(), new Vector3(), new Vector3()] as const;
   const leaf = { box, items: [{ box, pts }] };
+  const { min, max } = Math;
+  const near = [...tree.box.min.toArray(), ...tree.box.max.toArray()];
+  const clear = (p: Float32Array, a: number, b: number, c: number) => {
+    for (let d = 0; d < 3; d++)
+      if (
+        max(p[a + d], p[b + d], p[c + d]) < near[d] ||
+        min(p[a + d], p[b + d], p[c + d]) > near[d + 3]
+      )
+        return true;
+    return false;
+  };
   for (const { group: owner, positions, indices } of hull) {
     if (owner !== group) continue;
     for (let i = 0; i < indices.length; i += 3) {
+      // Most of the hull is nowhere near the attachment.
+      const a = 3 * indices[i],
+        b = 3 * indices[i + 1],
+        c = 3 * indices[i + 2];
+      if (clear(positions, a, b, c)) continue;
       for (let j = 0; j < 3; j++)
         pts[j].fromArray(positions, 3 * indices[i + j]);
       box

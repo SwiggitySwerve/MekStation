@@ -104,6 +104,7 @@ export function frontFace(
   let depth = -Infinity;
   let shell: number | undefined;
   let triangle: number | undefined;
+  const { max, min } = Math;
   for (let i = 0; i < indices.length; i += 3) {
     const id = mesh.shellByTriangle[i / 3];
     if (skip && (id === skip.shell || id === skip.insert)) continue;
@@ -111,10 +112,10 @@ export function frontFace(
       v = 3 * indices[i + 1],
       w = 3 * indices[i + 2];
     if (
-      x < Math.min(p[u], p[v], p[w]) ||
-      x > Math.max(p[u], p[v], p[w]) ||
-      z < Math.min(p[u + 2], p[v + 2], p[w + 2]) ||
-      z > Math.max(p[u + 2], p[v + 2], p[w + 2])
+      x < min(p[u], p[v], p[w]) ||
+      x > max(p[u], p[v], p[w]) ||
+      z < min(p[u + 2], p[v + 2], p[w + 2]) ||
+      z > max(p[u + 2], p[v + 2], p[w + 2])
     )
       continue;
     if (
@@ -495,17 +496,25 @@ export function sliceHardware(
 ): ISlicePiece[] {
   const { indices, positions: p } = mesh;
   const ahead = (v: number) => sign * p[v * 3 + 1] > depth;
-  const root = connectedVertices(p.length / 3, indices, ahead);
+  // Other shells and faces behind the plane join nothing that is measured.
+  const faces: number[] = [];
+  for (let t = 0; t < indices.length; t += 3)
+    if (
+      eligible[mesh.shellByTriangle[t / 3]] &&
+      (ahead(indices[t]) || ahead(indices[t + 1]) || ahead(indices[t + 2]))
+    )
+      faces.push(t);
+  const near = new Uint32Array(3 * faces.length);
+  faces.forEach((t, i) => near.set(indices.subarray(t, t + 3), 3 * i));
+  const root = connectedVertices(p.length / 3, near, ahead);
   const pieces = new Map<number, ISlicePiece>();
-  for (let t = 0; t < indices.length; t += 3) {
+  for (const t of faces) {
     const shell = mesh.shellByTriangle[t / 3];
-    if (!eligible[shell]) continue;
     const first = ahead(indices[t])
       ? indices[t]
       : ahead(indices[t + 1])
         ? indices[t + 1]
         : indices[t + 2];
-    if (!ahead(first)) continue;
     const id = root(first);
     let s = pieces.get(id);
     if (!s) {

@@ -13,7 +13,6 @@ import type {
 } from '@/components/gameplay/miniatureAssets/pack';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MountLevel,
@@ -38,6 +37,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryPrint } from './selection';
 
+import { assembleCustomMount } from '../meshMemory';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { trimProtrusion } from '../mounts/trim';

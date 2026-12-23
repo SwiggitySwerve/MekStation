@@ -162,6 +162,14 @@ export interface IStartupAttemptPayload {
   readonly rolls?: readonly number[];
 }
 
+/** A knocked-out pilot's roll to come to, at the end of a turn. */
+export interface IPilotWakeUpRolledPayload {
+  readonly unitId: string;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly awake: boolean;
+}
+
 export interface ICommandResultPublishedPayload {
   readonly source: 'host-command' | 'host-gm-intervention';
   readonly result: unknown;
@@ -589,6 +597,7 @@ export type GameEventPayload =
   | IDamageAppliedPayload
   | IHeatPayload
   | IPilotHitPayload
+  | IPilotWakeUpRolledPayload
   | ICommandResultPublishedPayload
   | IAmmoExplosionPayload
   | IUnitDestroyedPayload

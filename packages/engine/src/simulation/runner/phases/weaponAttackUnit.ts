@@ -10,6 +10,7 @@ import {
 } from '@/types/gameplay';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
+import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -75,7 +76,7 @@ export function runWeaponAttackForUnit(options: {
   readonly optionalRules?: readonly string[];
 }): IGameState {
   const unit = options.currentState.units[options.unitId];
-  if (isInactiveWeaponPhaseUnit(unit)) {
+  if (isInactiveWeaponPhaseUnit(unit) || sensorsDestroyedReason(unit)) {
     return options.currentState;
   }
 

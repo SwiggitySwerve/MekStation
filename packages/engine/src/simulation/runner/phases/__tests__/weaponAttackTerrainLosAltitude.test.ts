@@ -414,7 +414,6 @@ describe('SimulationRunner final target number', () => {
         weapon: LRM_10,
         toHitCalc,
         indirectFirePenalty: indirect,
-        modeToHitModifier: null,
         iNarcHomingModifier: homing
           ? { name: 'Homing', value: homing, source: 'equipment' }
           : null,

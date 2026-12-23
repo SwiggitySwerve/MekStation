@@ -58,7 +58,7 @@ export const SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT = {
   ),
   'lb-x-ac': integrated(
     'lb-x-ac',
-    'Exact official LB-X ids feed UnitHydration.buildCatalogFiringModes + selectedModeToHitModifier + resolveClusterModeHit + weaponAttackEvents LB-X cluster coverage',
+    'Exact official LB-X ids feed UnitHydration.buildCatalogFiringModes + calculateWeaponAccuracyModifiers + resolveClusterModeHit + weaponAttackEvents LB-X cluster coverage',
     MEGAMEK_LBX_SOURCE_REFS,
   ),
   'streak-srm': integrated(

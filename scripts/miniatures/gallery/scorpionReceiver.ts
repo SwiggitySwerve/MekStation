@@ -5,7 +5,6 @@
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -13,6 +12,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { pairedQuadRoof } from './quadRoof';
 import type { IStripResult } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { pairedScorpionThighs } from './scorpionThighs';
 import { uprightSlices } from './shoulderContacts';
 import { soleLowerShell } from './soleShell';

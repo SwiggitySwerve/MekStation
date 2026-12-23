@@ -30,6 +30,7 @@ import {
   type ILOSCalculationOptions,
   type ILOSResult,
 } from './lineOfSight';
+import { isMultiMissileLauncher } from './mmlRounds';
 import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
@@ -444,8 +445,9 @@ function indirectWeaponKind(
 ): 'launcher' | 'mortar' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
-  // LRM / LRM-IMP / NLRM / MML-LRM (MML in LRM mode) — all share 'lrm' substring.
-  if (type.includes('lrm')) return 'launcher';
+  if (type.includes('lrm') || isMultiMissileLauncher(weaponId, weaponName)) {
+    return 'launcher';
+  }
   // Mek Mortar — 'mortar' or 'mek-mortar'.
   if (type.includes('mortar')) return 'mortar';
   return undefined;

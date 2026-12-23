@@ -8,7 +8,6 @@ import { Box3, Ray, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
@@ -26,6 +25,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses } from '../mounts/checks';
 import { registerChestRows } from './chestRows';
 import { protectChestLauncher } from './cutsChestLauncher';

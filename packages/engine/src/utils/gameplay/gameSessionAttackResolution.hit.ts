@@ -15,7 +15,9 @@ import {
   weaponClusterModifier,
 } from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
-import { type D6Roller, type DiceRoller } from './diceTypes';
+import { plasmaCannonDamageGroups } from './damage/plasmaCannon';
+import { damageAtRange } from './damage/rangeDamage';
+import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import {
@@ -38,7 +40,6 @@ import {
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-import { hexDistance } from './hexMath';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
@@ -48,6 +49,7 @@ import {
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { sessionCombatState } from './unitRosterTypes';
+import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponTypeText } from './weaponTypeText';
 
 export interface IResolveWeaponHitInput {
@@ -89,7 +91,37 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   prepared: IPreparedWeaponHit;
 } {
   let currentSession = input.session;
-  let resolvedWeaponData = input.weaponData;
+  const { units } = currentSession.currentState;
+  const { distance } = weaponAttackGeometry(
+    units[input.attackerId],
+    units[input.targetId],
+  );
+  const weaponDamage = damageAtRange(
+    input.weaponName,
+    input.weaponData.damage,
+    distance,
+  );
+  let resolvedWeaponData: IWeaponAttackData = {
+    ...input.weaponData,
+    damage: weaponDamage,
+  };
+  const plasmaGroups = plasmaCannonDamageGroups(
+    { id: input.weaponId, name: input.weaponName },
+    input.targetState,
+    d6RollerFromDice(input.diceRoller),
+  );
+  if (plasmaGroups) {
+    const damage = plasmaGroups.reduce((sum, group) => sum + group, 0);
+    return {
+      session: currentSession,
+      prepared: {
+        weaponData: { ...resolvedWeaponData, damage },
+        damageGroups: plasmaGroups,
+        isClusterRack: false,
+        isIndirectFire: false,
+      },
+    };
+  }
   const guidance = input.weaponData.guidance;
   const isIndirectFire = isExplicitIndirectWeapon(
     input.payload,
@@ -97,16 +129,8 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponId,
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
-  const { units } = currentSession.currentState;
   const clusterModifier = rackSize
-    ? weaponClusterModifier(
-        input.weaponId,
-        input.weaponName,
-        hexDistance(
-          units[input.attackerId].position,
-          units[input.targetId].position,
-        ),
-      ) +
+    ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
         weaponTypeText(input.weaponId, input.weaponName),
         {
@@ -133,7 +157,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     payload: input.payload,
     weaponId: input.weaponId,
     weaponName: input.weaponName,
-    damage: input.weaponData.damage,
+    damage: weaponDamage,
     attackerId: input.attackerId,
     targetId: input.targetId,
     incomingArc: input.firingArc,
@@ -152,7 +176,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       clusterModifier,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
-      damage: input.weaponData.damage,
+      damage: weaponDamage,
       diceRoller: input.diceRoller,
     });
     if (clusterDamage !== undefined) {
@@ -169,7 +193,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
         ? projectileDamageGroups({
             weaponId: input.weaponId,
             weaponName: input.weaponName,
-            perProjectile: input.weaponData.damage / rackSize,
+            perProjectile: weaponDamage / rackSize,
             landedDamage: damage,
           })
         : [damage],

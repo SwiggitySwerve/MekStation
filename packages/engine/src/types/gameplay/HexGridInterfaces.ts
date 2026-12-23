@@ -378,6 +378,8 @@ export interface IMovementCapability {
   readonly workingJumpJetMP?: number;
   /** Walking MP Triple Strength Myomer has already added to `walkMP`. */
   readonly tsmWalkBonus?: number;
+  /** Walking MP leg damage has already taken off `walkMP`. */
+  readonly legDamageWalkMP?: number;
 }
 
 /**

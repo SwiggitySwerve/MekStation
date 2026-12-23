@@ -20,7 +20,6 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { hardpointTableErrors } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   omitSectionParts,
@@ -34,6 +33,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { GalleryTable } from './refine';
 import type { IGalleryRoster } from './rosters';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { galleryDir, readGalleryLevel } from './inputs';

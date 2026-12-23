@@ -12,7 +12,7 @@ import {
   groupBounds,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
+import { PointWeld } from '@/components/gameplay/miniatureHierarchy/pointWeld';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -20,6 +20,7 @@ import {
 
 import type { ITrimMesh, ITrimResult } from '../mounts/trimTypes';
 
+import { facesKey, memory } from '../meshMemory';
 import { enumerateShells, type ISourceShell } from '../mounts/source';
 import { StripSupports } from './stripSupports';
 
@@ -66,13 +67,29 @@ export function stripMesh(
   surfaces: readonly IMiniatureSurface[],
   group: G,
 ): IStripMesh {
-  const positions: number[] = [],
-    indices: number[] = [];
-  const materialByTriangle: M[] = [];
-  const ids = new Map<string, number>(),
-    protectedFaces = new Set<number>();
+  const own = surfaces.filter((s) => s.group === group);
+  return memory.recall('strip:' + group + ':' + facesKey(own), () =>
+    weldFaces(own, group),
+  );
+}
+
+function weldFaces(
+  surfaces: readonly IMiniatureSurface[],
+  group: G,
+): IStripMesh {
+  let vertices = 0,
+    corners = 0;
   for (const s of surfaces) {
-    if (s.group !== group) continue;
+    vertices += s.positions.length / 3;
+    corners += s.indices.length;
+  }
+  const positions = new Float32Array(3 * vertices),
+    indices = new Uint32Array(corners);
+  const materialByTriangle: M[] = [];
+  const weld = new PointWeld(vertices),
+    protectedFaces = new Set<number>();
+  let corner = 0;
+  for (const s of surfaces) {
     const shield =
       s.material === M.Eye || s.material === M.Glint || s.material === M.Helmet;
     const remap = new Uint32Array(s.positions.length / 3);
@@ -80,27 +97,25 @@ export function stripMesh(
       const x = s.positions[v * 3],
         y = s.positions[v * 3 + 1],
         z = s.positions[v * 3 + 2];
-      const key = pointKey(x, y, z);
-      let id = ids.get(key);
-      if (id === undefined) {
-        id = ids.size;
-        ids.set(key, id);
-        positions.push(x, y, z);
+      const known = weld.size;
+      const id = weld.add(x, y, z);
+      if (id === known) {
+        positions[3 * id] = x;
+        positions[3 * id + 1] = y;
+        positions[3 * id + 2] = z;
       }
       remap[v] = id;
     }
     for (let i = 0; i < s.indices.length; i += 3) {
-      if (shield) protectedFaces.add(indices.length / 3);
+      if (shield) protectedFaces.add(corner / 3);
       materialByTriangle.push(s.material);
-      indices.push(
-        remap[s.indices[i]],
-        remap[s.indices[i + 1]],
-        remap[s.indices[i + 2]],
-      );
+      indices[corner++] = remap[s.indices[i]];
+      indices[corner++] = remap[s.indices[i + 1]];
+      indices[corner++] = remap[s.indices[i + 2]];
     }
   }
-  const p = Float32Array.from(positions),
-    idx = Uint32Array.from(indices);
+  const p = positions.slice(0, 3 * weld.size),
+    idx = indices;
   const shells = enumerateShells(p, idx);
   const shellByTriangle = new Uint32Array(idx.length / 3);
   for (const shell of shells)
@@ -260,16 +275,16 @@ export class StripEdits {
       const indices: number[] = [],
         positions: number[] = [],
         normals: number[] = [];
-      const mapped = new Map<number, number>();
+      const mapped = new Int32Array(s.positions.length / 3).fill(-1);
       for (let t = start; t < offset; t++) {
         const i = (t - start) * 3;
         if (whole(t)) {
           for (let j = i; j < i + 3; j++) {
             const v = s.indices[j];
-            let id = mapped.get(v);
-            if (id === undefined) {
+            let id = mapped[v];
+            if (id < 0) {
               id = positions.length / 3;
-              mapped.set(v, id);
+              mapped[v] = id;
               positions.push(
                 s.positions[3 * v],
                 s.positions[3 * v + 1],

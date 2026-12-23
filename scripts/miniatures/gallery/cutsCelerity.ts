@@ -16,7 +16,6 @@ import {
   MODULE_STYLES,
   type ModuleStyle,
 } from '@/components/gameplay/miniatureAssets/weapons/styles';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -31,6 +30,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IGalleryGeometry } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { legContacts } from './cutsLegSeams';
 import { envelope } from './repairArm';

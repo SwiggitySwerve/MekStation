@@ -5,7 +5,6 @@
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
@@ -26,6 +25,7 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { fitShoulderBrackets } from './shoulderBrackets';
 
+import { seatHardware } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { lipHeight } from './launcherClearance';
 import { seatContact } from './seats';

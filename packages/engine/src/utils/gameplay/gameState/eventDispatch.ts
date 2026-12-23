@@ -33,6 +33,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
   type IPilotHitPayload,
+  type IPilotWakeUpRolledPayload,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
   type IRetreatTriggeredPayload,
@@ -68,6 +69,7 @@ import {
   applyDamageApplied,
   applyHeatChange,
   applyPilotHit,
+  applyPilotWakeUpRolled,
   applyUnitDestroyed,
 } from './damageResolution';
 import {
@@ -227,6 +229,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),
+  [GameEventType.PilotWakeUpRolled]: withPayload<IPilotWakeUpRolledPayload>(
+    applyPilotWakeUpRolled,
+  ),
   [GameEventType.UnitDestroyed]:
     withPayload<IUnitDestroyedPayload>(applyUnitDestroyed),
   [GameEventType.CriticalHitResolved]: withPayload<ICriticalHitResolvedPayload>(

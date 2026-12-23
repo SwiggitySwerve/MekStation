@@ -8,7 +8,6 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {
@@ -20,6 +19,7 @@ import { effectiveSection } from '@/components/gameplay/miniatureHierarchy/secti
 
 import type { IArtistStock } from './stockPieces';
 
+import { assembleCustomMount } from '../meshMemory';
 import { attachTools, type HeldAssemblies } from './heldAssembly';
 import { createClearanceCheck } from './verifyClearance';
 import { verifySections } from './verifySections';

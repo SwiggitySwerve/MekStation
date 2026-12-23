@@ -10,7 +10,7 @@ import {
   type MiniatureFile,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { hash } from './preview';
+import { hash } from './digest';
 
 export function readVerifiedAsset(
   directory: string,
