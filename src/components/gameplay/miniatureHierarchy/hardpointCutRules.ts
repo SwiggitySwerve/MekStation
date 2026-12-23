@@ -8,8 +8,16 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { isFiniteVec3, isRecord } from './hardpointGeometry';
 import { gallerySeatGroup } from './hardpointSeatRules';
-import { SectionCutMode, type ISectionCut } from './hardpointTypes';
-import { SectionId, sectionTreeForConfiguration } from './sectionHierarchy';
+import {
+  ChassisSource,
+  SectionCutMode,
+  type ISectionCut,
+} from './hardpointTypes';
+import {
+  isSideTorso,
+  SectionId,
+  sectionTreeForConfiguration,
+} from './sectionHierarchy';
 
 export const GROUP_VALUES: ReadonlySet<string> = new Set(
   Object.values(MechPartGroup),
@@ -46,7 +54,7 @@ function waistTrim(
   cuts: readonly ISectionCut[],
 ): boolean {
   if (
-    (node !== SectionId.LEFT_TORSO && node !== SectionId.RIGHT_TORSO) ||
+    !isSideTorso(node) ||
     cut.group !== MechPartGroup.Lower ||
     cut.mode !== SectionCutMode.CLIP_AND_CAP ||
     cut.clipBounds !== true ||
@@ -149,11 +157,15 @@ export function galleryCutRole(
     return GalleryCutRole.LEG_DETAIL;
 }
 
-/** A prepared body may cap the walls of its upper head cut only. A cockpit
- * fused into the hull leaves its rim on the box once the cut stops above the
- * centre-torso housings, as on the Catapult C1. */
-function preparedHeadCap(cut: Record<string, unknown>): boolean {
-  return cut.section === SectionId.HEAD && cut.group === MechPartGroup.Upper;
+/** A prepared body may cap the walls of its upper head and side-torso cuts
+ * only. Hull fused across the box leaves its rim on the walls: the Catapult
+ * C1's cockpit above the centre-torso housings, and its side torsos above the
+ * hips. */
+function preparedCap(cut: Record<string, unknown>): boolean {
+  return (
+    cut.group === MechPartGroup.Upper &&
+    (cut.section === SectionId.HEAD || isSideTorso(cut.section))
+  );
 }
 
 export function validateSectionCuts(
@@ -161,13 +173,15 @@ export function validateSectionCuts(
   errors: string[],
   sections: ReadonlySet<string>,
   rigid: boolean,
-  candidate: boolean,
+  source: unknown,
   configuration: MechConfiguration,
 ): void {
   if (!Array.isArray(cuts)) {
     errors.push('sectionCuts must be an array');
     return;
   }
+  const candidate = source === ChassisSource.GALLERY_CANDIDATE;
+  const prepared = source === ChassisSource.PREPARED_BODY;
   for (let i = 0; i < cuts.length; i++) {
     const cut = cuts[i];
     const where = `SectionCut[${i}]`;
@@ -194,13 +208,14 @@ export function validateSectionCuts(
       errors.push(`${where}: clipBounds must be a boolean`);
     } else if (
       cut.clipBounds &&
-      (!(candidate || preparedHeadCap(cut)) ||
+      (!(candidate || (prepared && preparedCap(cut))) ||
         cut.mode !== SectionCutMode.CLIP_AND_CAP ||
         !cut.bounds)
     ) {
-      errors.push(
-        `${where}: clipBounds requires a bounded gallery clip-and-cap cut`,
-      );
+      const needs = prepared
+        ? 'upper clip-and-cap head or side-torso cut'
+        : 'gallery clip-and-cap cut';
+      errors.push(`${where}: clipBounds requires a bounded ${needs}`);
     }
     if (!isRecord(cut.plane)) {
       errors.push(`${where}: plane must be an object`);

@@ -91,6 +91,13 @@ const CAPPED_RIM_CUTS = new Set([
   'panther-alley-cat-1:head',
 ]);
 
+/** Clips that take bare M.Frame hull only and leave all the skin: the low boxes
+ * of the Catapult's side torsos, which end where the upper wall box starts. */
+const BARE_HULL_CUTS = new Set([
+  'catapult-cplt-c1:left-torso:22-23',
+  'catapult-cplt-c1:right-torso:22-23',
+]);
+
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',
   () => {
@@ -240,15 +247,28 @@ describeWithModels(
           const bareFrameTris = triCount(
             bare.filter((s) => s.material === M.Frame),
           );
+          const bareSkin = skinArea(bare);
+          // A section's clips must take skin without the help of its shell
+          // removals, which take skin by themselves.
+          const clips = cuts.filter((c) => c.clipBounds);
+          for (const section of new Set(clips.map((c) => c.section))) {
+            const clipped = segmentBodySurfaces(bare, [section], clips);
+            expect(skinArea(clipped.surfaces)).toBeLessThan(bareSkin);
+          }
           for (const cut of cuts) {
-            const res = segmentBodySurfaces(bare, [cut.section], cuts);
+            const res = segmentBodySurfaces(bare, [cut.section], [cut]);
             const afterTris = triCount(res.surfaces);
             expect(res.removedTriangles).toBeGreaterThan(0);
             expect(afterTris).toBeGreaterThan(0);
             if (cut.clipBounds) {
               // Box walls split the faces they cross, so the kept triangle
-              // count can grow; the artist skin still shrinks.
-              expect(skinArea(res.surfaces)).toBeLessThan(skinArea(bare));
+              // count can grow.
+              const skin = skinArea(res.surfaces);
+              const [z0, z1] = [cut.bounds!.lo[2], cut.bounds!.hi[2]];
+              const name = `${recipe.body.id}:${cut.section}:${z0}-${z1}`;
+              if (BARE_HULL_CUTS.has(name))
+                expect(skin).toBeCloseTo(bareSkin, 2);
+              else expect(skin).toBeLessThan(bareSkin);
             } else {
               expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
             }

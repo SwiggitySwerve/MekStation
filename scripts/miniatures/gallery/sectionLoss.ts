@@ -13,6 +13,8 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 export interface ISectionLoss {
+  /** The lost sections and everything that leaves with them. */
+  readonly omitted: readonly SectionId[];
   /** The cuts that these losses use, for checking their seams. */
   readonly selected: readonly ISectionCut[];
   readonly after: readonly IMiniatureSurface[];
@@ -32,6 +34,7 @@ export function loseSections(
   if (!cuts.length) throw Error('Cannot lose a section without section cuts');
   const omitted = resolveOmittedSections(lost, configuration);
   return {
+    omitted,
     selected: cuts.filter((c) => omitted.includes(c.section)),
     after: segmentBodySurfaces(surfaces, omitted, cuts).surfaces,
   };
