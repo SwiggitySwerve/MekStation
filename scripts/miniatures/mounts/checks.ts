@@ -31,12 +31,7 @@ import {
   MechPosture,
   orient,
 } from '@/components/gameplay/tabletop/mechMeshGround';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
-import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 
 import type { IPlacedSeat, IPreparedLevel } from './assemble';
 
@@ -52,11 +47,6 @@ interface IItem {
   readonly pts: readonly [Vector3, Vector3, Vector3];
   readonly box: Box3;
 }
-interface ISortedItem extends IItem {
-  /** Ends of the box on the axis its node is split along. */
-  lo: number;
-  hi: number;
-}
 interface INode {
   readonly box: Box3;
   readonly items?: IItem[];
@@ -64,69 +54,120 @@ interface INode {
   readonly r?: INode;
 }
 
-/** The smallest box around some boxes. Plain numbers: this runs for every
- * triangle at every level of the tree. */
-function around(items: readonly IItem[]): Box3 {
-  const box = new Box3();
-  const { min, max } = box;
-  for (const { box: own } of items) {
-    if (own.min.x < min.x) min.x = own.min.x;
-    if (own.min.y < min.y) min.y = own.min.y;
-    if (own.min.z < min.z) min.z = own.min.z;
-    if (own.max.x > max.x) max.x = own.max.x;
-    if (own.max.y > max.y) max.y = own.max.y;
-    if (own.max.z > max.z) max.z = own.max.z;
-  }
-  return box;
-}
-
-function tree(items: ISortedItem[]): INode {
-  const box = around(items);
-  if (items.length <= 10) return { box, items };
-  const d = box.getSize(new Vector3());
-  const axis = d.x >= d.y && d.x >= d.z ? 'x' : d.y >= d.z ? 'y' : 'z';
-  for (const item of items) {
-    item.lo = item.box.min[axis];
-    item.hi = item.box.max[axis];
-  }
-  items.sort((a, b) => a.lo + a.hi - b.lo - b.hi);
-  const half = items.length >> 1;
-  return { box, l: tree(items.slice(0, half)), r: tree(items.slice(half)) };
-}
-
 interface IMeshLike {
   readonly positions: ArrayLike<number>;
   readonly indices: ArrayLike<number>;
 }
 
-export function meshTree(mesh: readonly IMeshLike[]): INode {
-  const items: ISortedItem[] = [];
-  for (const { positions, indices } of mesh) {
-    const v = Array.from({ length: positions.length / 3 }, (_, k) =>
-      new Vector3().fromArray(
-        positions as ArrayLike<number> as number[],
-        3 * k,
-      ),
-    );
-    for (let k = 0; k < indices.length; k += 3) {
-      const a = v[indices[k]],
-        b = v[indices[k + 1]],
-        c = v[indices[k + 2]];
-      const box = new Box3();
-      box.min.set(
-        Math.min(a.x, b.x, c.x),
-        Math.min(a.y, b.y, c.y),
-        Math.min(a.z, b.z, c.z),
-      );
-      box.max.set(
-        Math.max(a.x, b.x, c.x),
-        Math.max(a.y, b.y, c.y),
-        Math.max(a.z, b.z, c.z),
-      );
-      items.push({ pts: [a, b, c], box, lo: 0, hi: 0 });
+/** Triangles in a leaf. */
+const LEAF = 10;
+
+/** All triangles of one tree: corners, and the ends of each box by axis. */
+interface ITriangles {
+  readonly corners: Float64Array;
+  readonly lo: Float64Array;
+  readonly hi: Float64Array;
+}
+
+/** A tree is split where a search first enters it. Two bodies seldom meet in
+ * more than a few places, so most of a tree is never needed. */
+class TreeNode implements INode {
+  readonly box = new Box3();
+  private leaf?: IItem[];
+  private halves?: readonly [TreeNode, TreeNode];
+
+  constructor(
+    private readonly mesh: ITriangles,
+    private readonly order: number[],
+  ) {
+    const { lo, hi } = mesh;
+    const { min, max } = this.box;
+    // Plain numbers: this runs for every triangle at every level entered.
+    let x0 = min.x,
+      y0 = min.y,
+      z0 = min.z,
+      x1 = max.x,
+      y1 = max.y,
+      z1 = max.z;
+    for (const t of order) {
+      const i = 3 * t;
+      if (lo[i] < x0) x0 = lo[i];
+      if (lo[i + 1] < y0) y0 = lo[i + 1];
+      if (lo[i + 2] < z0) z0 = lo[i + 2];
+      if (hi[i] > x1) x1 = hi[i];
+      if (hi[i + 1] > y1) y1 = hi[i + 1];
+      if (hi[i + 2] > z1) z1 = hi[i + 2];
     }
+    min.set(x0, y0, z0);
+    max.set(x1, y1, z1);
   }
-  return tree(items);
+
+  get items(): IItem[] | undefined {
+    if (this.order.length > LEAF) return;
+    const { corners, lo, hi } = this.mesh;
+    const at = (data: Float64Array, i: number) =>
+      new Vector3(data[i], data[i + 1], data[i + 2]);
+    return (this.leaf ??= this.order.map((t) => ({
+      pts: [at(corners, 9 * t), at(corners, 9 * t + 3), at(corners, 9 * t + 6)],
+      box: new Box3(at(lo, 3 * t), at(hi, 3 * t)),
+    })));
+  }
+
+  get l(): TreeNode | undefined {
+    return this.split()?.[0];
+  }
+
+  get r(): TreeNode | undefined {
+    return this.split()?.[1];
+  }
+
+  private split() {
+    const { mesh, order } = this;
+    if (order.length <= LEAF) return;
+    if (this.halves) return this.halves;
+    const d = this.box.getSize(new Vector3());
+    const axis = d.x >= d.y && d.x >= d.z ? 0 : d.y >= d.z ? 1 : 2;
+    const { lo, hi } = mesh;
+    const sorted = [...order].sort(
+      (a, b) =>
+        lo[3 * a + axis] +
+        hi[3 * a + axis] -
+        lo[3 * b + axis] -
+        hi[3 * b + axis],
+    );
+    const half = sorted.length >> 1;
+    return (this.halves = [
+      new TreeNode(mesh, sorted.slice(0, half)),
+      new TreeNode(mesh, sorted.slice(half)),
+    ]);
+  }
+}
+
+export function meshTree(mesh: readonly IMeshLike[]): INode {
+  const { min, max } = Math;
+  const count = mesh.reduce((n, m) => n + Math.ceil(m.indices.length / 3), 0);
+  const corners = new Float64Array(9 * count),
+    lo = new Float64Array(3 * count),
+    hi = new Float64Array(3 * count);
+  let at = 0,
+    t = 0;
+  for (const { positions, indices } of mesh)
+    for (let k = 0; k < indices.length; k += 3, t += 3, at += 9) {
+      const a = 3 * indices[k],
+        b = 3 * indices[k + 1],
+        c = 3 * indices[k + 2];
+      for (let d = 0; d < 3; d++) {
+        const x = (corners[at + d] = positions[a + d]),
+          y = (corners[at + 3 + d] = positions[b + d]),
+          z = (corners[at + 6 + d] = positions[c + d]);
+        lo[t + d] = min(x, y, z);
+        hi[t + d] = max(x, y, z);
+      }
+    }
+  return new TreeNode(
+    { corners, lo, hi },
+    Array.from({ length: count }, (_, i) => i),
+  );
 }
 
 const ray = new Ray(),
@@ -317,9 +358,15 @@ const STOCK = { family: 'battlemechs' as const, strict: true };
 
 let equipment: Promise<void> | undefined;
 /** The unit loader maps equipment only after the official catalog loads,
- * as `UnitLoaderService.loadCanonicalUnit` requires. */
+ * as `UnitLoaderService.loadCanonicalUnit` requires. The loaders of whole
+ * units start slowly, so only a roster fetches them, never a mesh check. */
 function equipmentReady(): Promise<void> {
   return (equipment ??= (async () => {
+    const [{ getEquipmentRegistry }, { getEquipmentLookupService }] =
+      await Promise.all([
+        import('@/services/equipment/EquipmentRegistry'),
+        import('@/services/equipment/EquipmentLookupService'),
+      ]);
     const registry = getEquipmentRegistry();
     if ((await registry.initialize()) !== 'ready')
       throw Error('Equipment catalog unavailable: ' + registry.getError());
@@ -336,6 +383,10 @@ export async function stockMounts(
   const unit = getNodeCanonicalUnitService().getByIdSync(stockId, STOCK);
   if (!unit || unit.id !== stockId)
     throw Error('No stock record for ' + stockId);
+  const [{ loadUnitDefinition }, { unitLoaderService }] = await Promise.all([
+    import('@/services/units/unitLoaderService/loadUnitDefinition'),
+    import('@/services/units/unitLoaderService/unitLoader'),
+  ]);
   const loaded = await loadUnitDefinition(
     { read: async () => unit },
     { source: 'canonical', id: stockId },
@@ -372,6 +423,8 @@ export async function stockRoster(
   const unit = getNodeCanonicalUnitService().getByIdSync(stockId, STOCK);
   if (!unit || unit.id !== stockId || unit.tonnage !== tonnage)
     throw Error('Missing or different stock design ' + stockId);
+  const { adaptUnitFromData } =
+    await import('@/engine/adapters/CompendiumAdapter');
   const adapted = adaptUnitFromData(unit, STOCK);
   const { weapons } = adapted;
   if (!weapons.length) throw Error('Missing trial weapons ' + stockId);
