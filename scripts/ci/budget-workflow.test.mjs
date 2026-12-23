@@ -18,6 +18,8 @@ import {
   packageContributors,
 } from './budget-metrics.mjs';
 import {
+  AGGREGATOR,
+  AGGREGATOR_NAME,
   expandJob,
   expandedJobGraph,
   inducedWorkflowCensus,
@@ -25,9 +27,14 @@ import {
   workflowMetrics,
   workflowGraphContract,
   projectTimingLimits,
+  READY_IF,
   workflowGraphFromSource,
 } from './budget-workflow.mjs';
-import { AGGREGATOR } from './lint-and-test-guard.mjs';
+import {
+  AGGREGATOR as GUARDED,
+  DRAFT_AGGREGATOR,
+} from './lint-and-test-guard.mjs';
+import { STATIC_CHECKS } from './static-checks.mjs';
 
 const root = process.cwd(),
   config = loadBudgets(),
@@ -83,18 +90,18 @@ test('event-aware census preserves the deployed main profile counts and included
   // induced workflow_run job counts whenever its source does, though its
   // `branches: [main]` filter keeps it from starting on a typical PR.
   const expected = {
-    docs: 15,
-    source: 16,
-    data: 16,
-    browser: 15,
+    docs: 21,
+    source: 22,
+    data: 22,
+    browser: 21,
     // desktop/ci/bootstrap/dependency include Web Build and the mac retry
     // leg, the retry counted as running (its worst case; it runs only after
     // an unacquired mac leg).
-    desktop: 20,
-    ci: 20,
-    budgets: 16,
-    bootstrap: 20,
-    dependency: 20,
+    desktop: 26,
+    ci: 26,
+    budgets: 22,
+    bootstrap: 26,
+    dependency: 26,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
@@ -205,7 +212,8 @@ const repository = () => ({
 // its mac retry wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
 // aggregator proves those skips the same way it proves path-gated ones.
 const DRAFT_HELD = {
-  e2e: "needs.detect-changes.outputs.ready == 'true'",
+  // E2E starts without Detect Changes, so it reads the same fact itself.
+  e2e: READY_IF,
   'simulation-checks':
     "needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'web-build':
@@ -229,6 +237,10 @@ test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition
   assert.equal(
     workflow.jobs['detect-changes'].outputs.ready,
     "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}",
+  );
+  assert.equal(
+    READY_IF,
+    "github.event_name != 'pull_request' || !github.event.pull_request.draft",
   );
   for (const [id, job] of Object.entries(workflow.jobs)) {
     if (id in DRAFT_HELD) assert.equal(job.if, DRAFT_HELD[id], id);
@@ -254,13 +266,24 @@ test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition
   );
   for (const id of Object.keys(DRAFT_HELD))
     assert.ok(gates[id].includes('ready'), id);
-  assert.equal(workflow.jobs['lint-and-test'].name, AGGREGATOR);
+  // A draft's partial run never carries the required name, in GitHub's list or
+  // in the script that judges it, and the guard knows its other name.
+  assert.equal(
+    workflow.jobs['lint-and-test'].name,
+    "${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || 'Lint and Test' }}",
+  );
+  assert.equal(
+    workflow.jobs['lint-and-test'].steps.at(-1).env.CHECK_NAME,
+    workflow.jobs['lint-and-test'].name,
+  );
+  assert.equal(GUARDED, AGGREGATOR);
+  assert.ok(AGGREGATOR_NAME.includes(`'${DRAFT_AGGREGATOR}'`));
   assert.equal(workflow.jobs['lint-and-test'].if, 'always()');
   // A ready_for_review run shares the PR's group, so it replaces the draft's
   // in-flight run; nothing that triggers later on a ready PR is a draft run.
   assert.equal(
     workflow.concurrency.group,
-    "pr-checks-${{ github.event_name == 'pull_request' && github.ref || 'main' }}",
+    "pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.event_name }}",
   );
   assert.equal(
     workflow.concurrency['cancel-in-progress'],
@@ -273,72 +296,32 @@ test('a draft-held job without its ready condition fails the contract', () => {
   for (const id of Object.keys(DRAFT_HELD)) {
     const next = structuredClone(workflow);
     next.jobs[id].if = DRAFT_HELD[id].replace(
-      / ?&?&? ?needs\.detect-changes\.outputs\.ready == 'true'/,
+      / && needs\.detect-changes\.outputs\.ready == 'true'/,
       '',
     );
-    if (!next.jobs[id].if) delete next.jobs[id].if;
+    if (id === 'e2e') delete next.jobs[id].if;
     assert.throws(() => workflowMetrics(root, config, next), id);
   }
 });
 
-// A pull request reuses cached passes; every other event runs the unit shards
-// uncached, so it gets a second, longer limit. budgets.json holds the PR one.
-const shardTimeout = (pr, other, when = "== 'pull_request'") =>
-  `\${{ github.event_name ${when} && ${pr} || ${other} }}`;
-
-const withShardTimeout = (value) => {
-  const next = structuredClone(workflow);
-  next.jobs['unit-test-shards']['timeout-minutes'] = value;
-  return next;
-};
-
-test('unit shards give pull requests the budgeted limit and every other event 20 minutes', () => {
-  const pr = config.timeouts['unit-test-shards'].minutes;
-  assert.equal(pr, 12);
-  assert.equal(
-    workflow.jobs['unit-test-shards']['timeout-minutes'],
-    shardTimeout(pr, 20),
-  );
-  assert.equal(workflowMetrics(root, config).timeouts['unit-test-shards'], pr);
-  assert.deepEqual(
-    checkRepositoryMetrics(config, repository(), []).violations,
-    [],
-  );
-});
-
-test('the gate rejects either unit shard limit drifting', () => {
-  for (const value of [
-    12,
-    shardTimeout(12, 12),
-    shardTimeout(12, 360),
-    shardTimeout(20, 12),
-    shardTimeout(12, 20, "!= 'pull_request'"),
-  ]) {
-    const next = withShardTimeout(value);
-    const violations = () =>
-      checkRepositoryMetrics(
-        config,
-        { ...repository(), workflow: workflowMetrics(root, config, next) },
-        [],
-      ).violations;
-    assert.throws(violations, /unit-test-shards/, String(value));
+test('the unit shards may run 20 minutes on every event, whatever their median', () => {
+  const { minutes, medianSeconds } = config.timeouts['unit-test-shards'];
+  assert.equal(minutes, 20);
+  assert.ok(2 * medianSeconds < 20 * 60, 'the floor decides, not the median');
+  assert.equal(workflow.jobs['unit-test-shards']['timeout-minutes'], 20);
+  for (const other of [12, 21]) {
+    const next = structuredClone(workflow);
+    next.jobs['unit-test-shards']['timeout-minutes'] = other;
+    const { violations } = checkRepositoryMetrics(
+      config,
+      { ...repository(), workflow: workflowMetrics(root, config, next) },
+      [],
+    );
+    assert.deepEqual(
+      violations.map(({ code }) => code),
+      ['timeout'],
+    );
   }
-  const drifted = checkRepositoryMetrics(
-    config,
-    {
-      ...repository(),
-      workflow: workflowMetrics(
-        root,
-        config,
-        withShardTimeout(shardTimeout(13, 20)),
-      ),
-    },
-    [],
-  );
-  assert.deepEqual(
-    drifted.violations.map((violation) => violation.code),
-    ['timeout'],
-  );
 });
 
 test('the Guard only reports a missing aggregator, from one trusted script, on completed runs', () => {
@@ -518,7 +501,7 @@ test('matrix template metadata and soft timing projection share expanded names',
     'Build Test / win',
     'Build Test / mac',
   ]);
-  const names = [1, 2, 3, 4, 5, 6].map((i) => `E2E (${i}/6)`);
+  const names = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `E2E (${i}/8)`);
   assert.deepEqual(graph.matrixGroups[workflow.jobs.e2e.name], names);
   assert.deepEqual(
     graph.jobGraph[AGGREGATOR].filter((name) => name.startsWith('E2E (')),
@@ -532,8 +515,8 @@ test('matrix template metadata and soft timing projection share expanded names',
 test('expanded count includes matrix legs, detector, aggregator and induced trusted guard', () => {
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
-  assert.equal(source.active, 16); // 14 PR Checks + the induced guard and cache prune
-  assert.equal(source.expanded, 20); // also exposes Web Build, the 2 gated packaging legs and the mac retry
+  assert.equal(source.active, 22); // 20 PR Checks + the induced guard and cache prune
+  assert.equal(source.expanded, 26); // also exposes Web Build, the 2 gated packaging legs and the mac retry
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,
@@ -558,9 +541,9 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
   const graph = expandedJobGraph(workflow);
   assert.ok(graph['Lint and Test'].includes('Build Test / win'));
   assert.ok(
-    inducedWorkflowCensus(root, ['src/utils/uuid.ts']).files.includes(
-      'lint-and-test-guard.yml',
-    ),
+    inducedWorkflowCensus(root, [
+      'packages/engine/src/utils/uuid.ts',
+    ]).files.includes('lint-and-test-guard.yml'),
   );
 });
 
@@ -615,11 +598,26 @@ test('dynamic/unknown matrices, conditions and aggregator bypasses fail closed',
     (w) => {
       w.jobs['build-test-mac-retry']['continue-on-error'] = true;
     },
+    // The aggregator under its required name on a draft, or judged by another.
     (w) => {
-      w.jobs['static-checks'].steps.find((s) =>
-        s.run?.includes('budget-check.mjs'),
-      )['continue-on-error'] = true;
+      w.jobs['lint-and-test'].name = AGGREGATOR;
     },
+    (w) => {
+      delete w.jobs['lint-and-test'].steps.at(-1).env.CHECK_NAME;
+    },
+    ...[
+      (step) => (step['continue-on-error'] = true),
+      (step) => (step.if = "steps.changes.outputs.code == 'true'"),
+      (step) => (step.run += ' --only Lint'),
+      (step) => delete step.env.PR_LABELS_JSON,
+    ].map(
+      (change) => (w) =>
+        change(
+          w.jobs['static-checks'].steps.find((s) =>
+            s.run?.includes('static-checks.mjs'),
+          ),
+        ),
+    ),
     (w) => {
       w.jobs['simulation-checks'].steps.find((s) =>
         s.run?.includes('budget-artifacts.mjs'),
@@ -719,6 +717,8 @@ function assertLateReports(jobs) {
     assert.ok(!/budget-github|tsrs/.test(step.run ?? ''), step.name);
     assert.ok(!/ci-budget-(inputs|report-proof)/.test(step.with?.name ?? ''));
   }
+  for (const { name, run } of STATIC_CHECKS)
+    assert.ok(!/budget-github|tsrs-side-check/.test(run.join('\n')), name);
 }
 
 test('the reporter and compiler comparison run late in Simulation Checks and Linux Pack, only the reporter tolerated, none in Static', () => {
@@ -828,7 +828,7 @@ test('actual aggregator boundary rejects failures, unexpected skips, unknown/mis
   assert.match(run.stderr, /Missing or unknown/);
 });
 
-test('a draft fails even when every job passed or proved its gate false; a ready run needs the held jobs', () => {
+test('a draft never passes under the required name; a ready run needs the held jobs', () => {
   const expected = Object.keys(workflow.jobs).filter(
     (id) => id !== 'lint-and-test',
   );
@@ -843,7 +843,7 @@ test('a draft fails even when every job passed or proved its gate false; a ready
     ).env.RETRIES_JSON,
   );
   // A retry job skips whenever the job it retries was not cancelled.
-  const run = (outputs, skipped) =>
+  const run = (outputs, skipped, checkName) =>
     assertJobResults(
       expected,
       gates,
@@ -858,23 +858,31 @@ test('a draft fails even when every job passed or proved its gate false; a ready
         ]),
       ),
       retries,
+      checkName,
     );
   const held = ['e2e', 'simulation-checks', 'web-build', 'build-test'];
   const draft = { code: 'true', 'pr-desktop': 'true', ready: 'false' };
   const readyPr = { ...draft, ready: 'true' };
   const push = { code: 'true', 'pr-desktop': 'false', ready: 'true' };
-  // Draft: red whether its held jobs skipped or everything passed, and the
-  // message says how to get a full run.
-  for (const skipped of [held, []])
-    assert.throws(
-      () => run(draft, skipped),
-      /Draft pull request.*mark it ready for review/i,
-    );
+  // Draft: red under the required name, or under no name, whether its held
+  // jobs skipped or everything passed. Its own name is green: it says what the
+  // draft proved, and branch protection does not know it.
+  for (const skipped of [held, []]) {
+    for (const name of [undefined, AGGREGATOR])
+      assert.throws(
+        () => run(draft, skipped, name),
+        /must not report as Lint and Test.*mark it ready for review/i,
+      );
+    assert.equal(run(draft, skipped, DRAFT_AGGREGATOR), true);
+  }
   // The same results on a ready run pass.
-  assert.doesNotThrow(() => run(readyPr, []));
+  assert.equal(run(readyPr, []), false);
   // A draft's real failure is named instead of the draft.
   for (const id of ['detect-changes', 'static-checks', 'unit-test-shards'])
-    assert.throws(() => run(draft, [...held, id]), new RegExp(id));
+    assert.throws(
+      () => run(draft, [...held, id], DRAFT_AGGREGATOR),
+      new RegExp(id),
+    );
   // Ready PR: each held job must run when its other gates are on.
   for (const id of held)
     assert.throws(() => run(readyPr, [id]), new RegExp(`${id}=skipped`));
@@ -887,8 +895,8 @@ test('a draft fails even when every job passed or proved its gate false; a ready
     assert.throws(() => run({ ...draft, ready }, ['e2e']), /e2e=skipped/);
 });
 
-// The live workflow's typical job counts are over their limit too (six PR E2E
-// shards); the expanded-count test pins those rows, these pin the others.
+// The live workflow's typical job counts are over their limit too (eight unit
+// and eight E2E shards); the expanded-count test pins those rows, these pin the others.
 const notJobCount = ({ code }) => code !== 'typicalPrJobs';
 
 test('cache and dependency counts are report-only; timeout drift is red', () => {

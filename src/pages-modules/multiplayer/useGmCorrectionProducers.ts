@@ -34,7 +34,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { GmRewindPreviewOutcome } from '@/components/multiplayer/gmRewindPreviewPhrasing';
 import type { ICommitGmCombatRewindInput } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import type { IPreviewGmCombatRewindInput } from '@/lib/multiplayer/client/previewGmCombatRewind';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import {

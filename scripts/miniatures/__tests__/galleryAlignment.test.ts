@@ -8,6 +8,7 @@ import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/lo
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {
   applyFrame,
@@ -131,12 +132,25 @@ function measuredRack(rear = false) {
   return { seat, root };
 }
 
+const SIZING = { tonnage: 65 };
+
+/** A reviewed bracket which holds the rack and the laser side by side. */
+const bracket = [
+  {
+    slots: [rack, laser].map((mount, i) => ({
+      style: placed(mount).style,
+      frame: { ...IDENTITY_FRAME, origin: [i * 8, 0, 0] as const },
+    })),
+  },
+];
+
 describe('stock alignment from final weapon geometry', () => {
   function fixture(rear = false) {
     const { seat, root } = measuredRack(rear);
     const weapon = { ...rack, isRearMounted: rear };
     return {
       level: MountLevel.Studio,
+      sizing: SIZING,
       seats: [seat],
       paired: [root],
       placements: [placed(weapon)],
@@ -186,7 +200,7 @@ describe('stock alignment from final weapon geometry', () => {
     expect(stockAlignment(base)[0].bore).toBeUndefined();
     const shared = stockAlignment({
       ...base,
-      seats: [panel],
+      seats: [{ ...panel, weaponLayouts: bracket }],
       placements: [placed(rack), placed(laser)],
     });
     expect(shared.every((m) => m.bore === undefined)).toBe(true);
@@ -219,7 +233,7 @@ describe('stock alignment from final weapon geometry', () => {
       name: 'LRM 20',
     };
     const order = [placed(lrm)];
-    const hardware = seatHardware(panel, [order[0].style], base.level);
+    const hardware = seatHardware(panel, [order[0].style], base.level, SIZING);
     const box = { hero: { x: 19, y: 2, width: 40, height: 31 } };
     const locate = jest.fn(() => box);
     const input = {
@@ -299,6 +313,7 @@ describe('stock alignment from final weapon geometry', () => {
       ...base.seats[0],
       podFace: undefined,
       emptyCover: undefined,
+      weaponLayouts: bracket,
     };
     const placements = [placed(rack), placed(laser)];
     const input = {
@@ -312,6 +327,7 @@ describe('stock alignment from final weapon geometry', () => {
       seat,
       placements.map((p) => p.style),
       input.level,
+      SIZING,
     );
     const frames = [
       { front: { x: 33, y: 89, width: 36, height: 19 } },
@@ -366,28 +382,11 @@ describe('stock alignment from final weapon geometry', () => {
     const [measurement] = stockAlignment(input);
     expect(measurement.source).toBe('Measured barrel');
     expect(measurement.issue).toBeUndefined();
-    expect(measurement.width).toBeCloseTo(2, 4);
-    expect(measurement.height).toBeCloseTo(1.5, 4);
+    // Thickness comes from the table, the muzzle from the artist's print.
+    const table = gunExtents(placed(laser).style, base.level, SIZING);
+    expect(measurement.width).toBeCloseTo(table.width, 4);
+    expect(measurement.height).toBeCloseTo(table.height, 4);
     expect(measurement.depth).toBeCloseTo(6, 4);
-    const fit = gun.barrelFit!;
-    const lip = { front: fit.front + 0.15, styles: [placed(laser).style] };
-    const revised = (fields: object) =>
-      stockAlignment({
-        ...input,
-        seats: [{ ...gun, barrelFit: { ...fit, ...fields } }],
-      })[0];
-    expect(revised({ rim: lip }).depth).toBeCloseTo(6.3, 4);
-    expect(revised({ rim: lip }).issue).toMatch(/housing lip/i);
-    expect(
-      revised({ rim: { ...lip, styles: ['flamer.s1'] } }).issue,
-    ).toBeUndefined();
-    expect(revised({ housingScale: 0.8 }).width).toBeCloseTo(1.6, 4);
-    expect(revised({ housingScale: 0.8 }).issue).toMatch(/narrowed/i);
-    const scoped = { housingScale: 0.8, housingStyles: lip.styles };
-    expect(revised(scoped).issue).toMatch(/narrowed to 80.0%/i);
-    const unchanged = revised({ ...scoped, housingStyles: ['flamer.s1'] });
-    expect(unchanged.width).toBeCloseTo(measurement.width!, 4);
-    expect(unchanged.issue).toBeUndefined();
     const envelope = {
       ...gun,
       barrelFit: { ...gun.barrelFit!, estimated: true as const },
@@ -408,7 +407,7 @@ describe('stock alignment from final weapon geometry', () => {
     });
   });
 
-  it('reports the actual bell and its exposed length when the socket describes a much wider face', () => {
+  it('draws a bell at the table thickness whatever face the socket describes', () => {
     const base = fixture(),
       rest = base.seats[0].anchor.rest;
     const flamer = {
@@ -448,16 +447,18 @@ describe('stock alignment from final weapon geometry', () => {
         details: detailComparison([gun], [gun]),
       })[0];
     }
-    const deep = at(2, 7);
-    expect(deep.depth).toBeCloseTo(7, 4);
-    expect(deep.issue).toBeUndefined();
-    const bell = at(8, 8);
-    expect(bell.width).toBeLessThan(6);
-    expect(bell.issue).toMatch(/nozzle.*housing/i);
-    expect(bell.issue).not.toMatch(/extends/i);
-    const shallow = at(6, 1);
-    expect(shallow.depth).toBeGreaterThan(4);
-    expect(shallow.issue).toMatch(/extends.*model units/i);
+    const table = gunExtents(placed(flamer).style, base.level, SIZING);
+    for (const [width, reach] of [
+      [2, 7],
+      [8, 8],
+      [6, 1],
+    ]) {
+      const bell = at(width, reach);
+      expect(bell.width).toBeCloseTo(table.width, 4);
+      expect(bell.height).toBeCloseTo(table.height, 4);
+      expect(bell.depth).toBeCloseTo(reach, 4);
+      expect(bell.issue).toBeUndefined();
+    }
   });
 
   it('replays shared occupancy and excludes socket support, preserving stock instance labels and physical scale', () => {
@@ -466,6 +467,7 @@ describe('stock alignment from final weapon geometry', () => {
       ...base.seats[0],
       podFace: undefined,
       emptyCover: undefined,
+      weaponLayouts: bracket,
     };
     const placements = [placed(rack), placed(laser)];
     const rows = stockAlignment({
@@ -483,6 +485,7 @@ describe('stock alignment from final weapon geometry', () => {
       flat,
       placements.map((p) => p.style),
       MountLevel.Board,
+      SIZING,
     );
     for (const [i, result] of rows.entries()) {
       const { lo, hi } = groupBounds(weapons[i], socket.group);

@@ -1,0 +1,336 @@
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
+import type {
+  CriticalHitEvent,
+  CriticalSlotManifest,
+} from '@/utils/gameplay/criticalHitResolution/types';
+import type { IResolveDamageResult } from '@/utils/gameplay/damage';
+
+import {
+  GameEventType,
+  GamePhase,
+  IGameEvent,
+  IGameState,
+  IAmmoSlotState,
+} from '@/types/gameplay';
+import {
+  caseProtectionForLocation,
+  resolveExplosionDamage,
+} from '@/utils/gameplay/ammoTracking';
+
+import type { IWeapon } from '../../ai/types';
+
+import {
+  applyDamageResultToState,
+  buildDamageState,
+} from '../SimulationRunnerState';
+import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
+import { createGameEvent } from './utils';
+import {
+  damagePerRoundForBin,
+  emitCritEvents,
+  findExplodingAmmoBin,
+} from './weaponAttackHelpers';
+import {
+  applyEquipmentCriticalEventsToState,
+  persistDamageManifest,
+} from './weaponAttackHitResolutionState';
+import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
+
+type DestructionCause = UnitDestroyedCause | undefined;
+
+interface ICriticalExplosion {
+  readonly location: string;
+  readonly damage: number;
+  readonly binId?: string;
+  readonly equipmentName?: string;
+  readonly weaponType?: string;
+  readonly roundsDestroyed?: number;
+  readonly updatedAmmoState?: Record<string, IAmmoSlotState>;
+}
+
+interface IExplosionContext {
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  /** The unit the ammunition or equipment is mounted in. */
+  readonly targetId: string;
+  /** Actor recorded on the events: the attacker, or the unit itself for heat. */
+  readonly unitId: string;
+  readonly d6Roller: () => number;
+  readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
+  readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  readonly optionalRules?: readonly string[];
+  readonly phase?: GamePhase;
+}
+
+export interface IApplyCritAmmoExplosionsOptions extends IExplosionContext {
+  readonly currentState: IGameState;
+  readonly damageResult: Pick<IResolveDamageResult, 'criticalEvents'>;
+  readonly critUnitDestroyed: boolean;
+  readonly critDestructionCause: DestructionCause;
+}
+
+export interface IApplyCritAmmoExplosionsResult {
+  readonly currentState: IGameState;
+  readonly critUnitDestroyed: boolean;
+  readonly critDestructionCause: DestructionCause;
+}
+
+export function applyCritAmmoExplosions(
+  options: IApplyCritAmmoExplosionsOptions,
+): IApplyCritAmmoExplosionsResult {
+  const { damageResult, targetId, weaponsByUnit } = options;
+  let { currentState, critUnitDestroyed, critDestructionCause } = options;
+
+  for (const evt of damageResult.criticalEvents ?? []) {
+    const target = currentState.units[targetId];
+    if (target.destroyed) break;
+    // Null for an empty bin, or equipment without represented explosion damage.
+    const explosion = resolveCriticalExplosion(
+      evt,
+      target,
+      weaponsByUnit?.get(targetId),
+    );
+    if (!explosion) continue;
+
+    currentState = applyExplosion(
+      options,
+      currentState,
+      explosion,
+      'CritInduced',
+    );
+
+    const finalTarget = currentState.units[targetId];
+    if (finalTarget.destroyed) {
+      const explosionCause =
+        finalTarget.destructionCause ?? ('ammo_explosion' as const);
+      if (
+        !critUnitDestroyed ||
+        explosionCause === 'pilot_death' ||
+        critDestructionCause !== 'pilot_death'
+      ) {
+        critDestructionCause = explosionCause;
+      }
+      critUnitDestroyed = true;
+    }
+  }
+
+  return { currentState, critUnitDestroyed, critDestructionCause };
+}
+
+/**
+ * One explosion inside a unit, whether a critical hit or heat set it off: the
+ * explosion, its damage chain, the criticals the structure takes (with any
+ * further explosions), then the pilot's hits.
+ */
+export function applyExplosion(
+  context: IExplosionContext,
+  state: IGameState,
+  explosion: ICriticalExplosion,
+  source: 'CritInduced' | 'HeatInduced',
+): IGameState {
+  const { d6Roller, events, gameId, manifestsByUnit, targetId, unitId } =
+    context;
+  const phase = context.phase ?? GamePhase.WeaponAttack;
+  const unit = state.units[targetId];
+  const caseProtection = caseProtectionForLocation(unit, explosion.location);
+  const emit = (type: GameEventType, payload: IGameEvent['payload']): void => {
+    events.push(
+      createGameEvent(
+        gameId,
+        events.length,
+        type,
+        state.turn,
+        phase,
+        payload,
+        unitId,
+      ),
+    );
+  };
+
+  emit(GameEventType.AmmoExplosion, {
+    unitId: targetId,
+    location: explosion.location,
+    ...(explosion.binId !== undefined ? { binId: explosion.binId } : {}),
+    ...(explosion.equipmentName !== undefined
+      ? { equipmentName: explosion.equipmentName }
+      : {}),
+    ...(explosion.weaponType !== undefined
+      ? { weaponType: explosion.weaponType }
+      : {}),
+    ...(explosion.roundsDestroyed !== undefined
+      ? { roundsDestroyed: explosion.roundsDestroyed }
+      : {}),
+    damage: explosion.damage,
+    caseProtection,
+    source,
+  });
+  if (
+    explosion.binId !== undefined &&
+    explosion.weaponType !== undefined &&
+    explosion.roundsDestroyed !== undefined
+  ) {
+    emit(GameEventType.AmmoConsumed, {
+      unitId: targetId,
+      binId: explosion.binId,
+      weaponType: explosion.weaponType,
+      roundsConsumed: explosion.roundsDestroyed,
+      roundsRemaining: 0,
+    });
+  }
+
+  const cascade = resolveExplosionDamage({
+    unit,
+    damageState: buildDamageState(unit),
+    location: explosion.location,
+    totalDamage: explosion.damage,
+    d6Roller,
+    manifest: manifestsByUnit?.get(targetId),
+    optionalRules: context.optionalRules,
+  });
+  const { locationDamages } = cascade.result;
+  persistDamageManifest({
+    manifestsByUnit,
+    targetId,
+    manifest: cascade.manifest,
+  });
+  let currentState = applyDamageResultToState(
+    state,
+    targetId,
+    cascade.state,
+    { ...cascade.result, destructionCause: 'ammo_explosion' },
+    cascade.componentDamage,
+  );
+  const damaged = currentState.units[targetId];
+  currentState = {
+    ...currentState,
+    units: {
+      ...currentState.units,
+      [targetId]: {
+        ...damaged,
+        // Empty the bin, so nothing can set it off again.
+        ...(explosion.updatedAmmoState !== undefined
+          ? { ammoState: explosion.updatedAmmoState }
+          : {}),
+        // Armor blown off and structure lost count toward the 20-point roll
+        // (TWRulesExplosions.java:118-119, TWDamageManager.java:1012,1086).
+        damageThisPhase: locationDamages.reduce(
+          (sum, hit) => sum + hit.armorDamage + hit.structureDamage,
+          damaged.damageThisPhase ?? 0,
+        ),
+      },
+    },
+  };
+
+  locationDamages.forEach((hit, index) => {
+    emit(GameEventType.DamageApplied, {
+      unitId: targetId,
+      location: hit.location,
+      damage: hit.damage,
+      armorRemaining: hit.armorRemaining,
+      structureRemaining: hit.structureRemaining,
+      locationDestroyed: hit.destroyed,
+      sourceUnitId: unitId,
+    });
+    if (hit.destroyed) {
+      emit(GameEventType.LocationDestroyed, {
+        unitId: targetId,
+        location: hit.location,
+        viaTransfer: index > 0,
+      });
+    }
+    if (hit.transferredDamage > 0 && hit.transferLocation) {
+      emit(GameEventType.TransferDamage, {
+        unitId: targetId,
+        fromLocation: hit.location,
+        toLocation: hit.transferLocation,
+        damage: hit.transferredDamage,
+      });
+    }
+  });
+
+  const criticalEvents = cascade.criticalEvents ?? [];
+  emitCritEvents({
+    events,
+    gameId,
+    turn: state.turn,
+    attackerId: unitId,
+    targetId,
+    critEvents: criticalEvents,
+    targetAlreadyDestroyed: unit.destroyed,
+    targetPilotingSkill: unit.piloting,
+    phase,
+  });
+  currentState = applyCriticalPSRTriggers(
+    applyEquipmentCriticalEventsToState(currentState, targetId, criticalEvents),
+    criticalEvents,
+  );
+  currentState = applyCritAmmoExplosions({
+    ...context,
+    currentState,
+    damageResult: { criticalEvents },
+    critUnitDestroyed: false,
+    critDestructionCause: undefined,
+  }).currentState;
+
+  return applyAmmoExplosionPilotDamage({
+    currentState,
+    events,
+    gameId,
+    targetId,
+    sourceUnitId: unitId,
+    phase,
+    totalExplosionDamage: explosion.damage,
+    caseProtection,
+    d6Roller,
+  }).currentState;
+}
+
+function resolveCriticalExplosion(
+  evt: CriticalHitEvent,
+  targetNow: IGameState['units'][string],
+  targetWeapons: readonly IWeapon[] | undefined,
+): ICriticalExplosion | null {
+  if (evt.type !== 'critical_hit_resolved') {
+    return null;
+  }
+
+  if (evt.payload.componentType === 'ammo' && evt.payload.destroyed) {
+    const ammoStateOnTarget = targetNow.ammoState ?? {};
+    const bin = findExplodingAmmoBin(
+      ammoStateOnTarget,
+      evt.payload.location,
+      evt.payload.ammoBinId,
+    );
+    if (!bin) return null;
+
+    const damagePerRound = damagePerRoundForBin(bin, targetWeapons);
+    return {
+      location: bin.location,
+      binId: bin.binId,
+      weaponType: bin.weaponType,
+      roundsDestroyed: bin.remainingRounds,
+      damage: bin.remainingRounds * damagePerRound,
+      updatedAmmoState: {
+        ...ammoStateOnTarget,
+        [bin.binId]: { ...bin, remainingRounds: 0 },
+      },
+    };
+  }
+
+  if (
+    (evt.payload.componentType === 'equipment' ||
+      (evt.payload.componentType === 'weapon' &&
+        evt.payload.hotLoaded === true)) &&
+    evt.payload.destroyed &&
+    evt.payload.explosionDamage !== undefined &&
+    evt.payload.explosionDamage > 0
+  ) {
+    return {
+      location: evt.payload.location,
+      equipmentName: evt.payload.componentName,
+      damage: evt.payload.explosionDamage,
+    };
+  }
+
+  return null;
+}

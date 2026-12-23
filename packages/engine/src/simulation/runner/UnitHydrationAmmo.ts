@@ -1,0 +1,293 @@
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IAmmoSlotState } from '@/types/gameplay';
+
+import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  extractWeaponTypeFromAmmoId,
+  getNativeAmmoBVGroup,
+  resolveNativeAmmoBin,
+} from '@/utils/construction/battleValueAmmo';
+import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
+import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
+
+import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
+
+import { buildAmmoLookupFromCatalogFiles } from './UnitHydrationCatalogLookup';
+import {
+  criticalSlotsFromFullUnit,
+  equipmentEntriesFromFullUnit,
+} from './UnitHydrationEquipment';
+import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
+import { stripCriticalSlotRearMarker } from './UnitHydrationText';
+
+const UNSUPPORTED_AMMO_RUNTIME_IDS = new Set(['rotaryac10', 'rotaryac20']);
+
+/** The slot's equipment name, without its (OMNIPOD), (ARMORED) and (R) marks. */
+function slotEquipmentName(slotText: string): string {
+  return stripCriticalSlotRearMarker(slotText)
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Whether the slot holds ammunition, by its exact name. MegaMek looks the name
+ * up as it stands (MtfFile.java:1052, 48fcb2f64), so `CLStreakSRM6` is only
+ * ever the launcher and `Clan Streak SRM 6 Ammo` only ever its ammunition.
+ * A superheavy slot may name two bins, `X Ammo|X Ammo`.
+ */
+export function isAmmunitionCriticalSlot(slotText: string): boolean {
+  return parsePipeSeparatedCritEntry(slotText).every((name) =>
+    isAmmunitionEquipmentId(slotEquipmentName(name)),
+  );
+}
+
+function ammoLookupCandidates(slotText: string): readonly string[] {
+  const cleaned = slotEquipmentName(slotText)
+    .replace(/\b(?:artemis|narc)-capable\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const candidates = new Set<string>([cleaned]);
+
+  const addAmmoNameCandidates = (
+    techLabel: string | undefined,
+    rest: string,
+  ) => {
+    const restWithSpaces = rest.replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    const restVariants = new Set<string>([rest.trim(), restWithSpaces]);
+    for (const variant of Array.from(restVariants)) {
+      if (!variant) continue;
+      candidates.add(`${variant} Ammo`);
+      if (techLabel) {
+        candidates.add(`${techLabel} ${variant} Ammo`);
+      }
+    }
+  };
+
+  const techMatch = cleaned.match(/^(IS|CL|Clan)\s+Ammo\s+(.+)$/i);
+  if (techMatch) {
+    const tech = techMatch[1];
+    const rest = techMatch[2];
+    if (tech === undefined || rest === undefined) return Array.from(candidates);
+    const techLabel = tech.toUpperCase() === 'CL' ? 'Clan' : tech;
+    addAmmoNameCandidates(techLabel, rest);
+  }
+
+  const ammoFirstMatch = cleaned.match(/^Ammo\s+(.+)$/i);
+  const ammoFirstRest = ammoFirstMatch?.[1];
+  if (ammoFirstRest !== undefined) {
+    addAmmoNameCandidates(undefined, ammoFirstRest);
+  }
+
+  return Array.from(candidates);
+}
+
+function weaponTypeFromAmmoId(ammoId: string): string {
+  if (ammoId.startsWith('ammo-')) {
+    return ammoId.slice('ammo-'.length);
+  }
+  if (ammoId.endsWith('-ammo')) {
+    return ammoId.slice(0, -'-ammo'.length);
+  }
+  return ammoId;
+}
+
+/** An MML bin feeds one of the launcher's two modes, `mml-5-lrm`. */
+function mmlAmmoWeaponType(ammoId: string): string | undefined {
+  const mml = /mml-?(\d+)-(lrm|srm)/.exec(ammoId);
+  return mml ? `mml-${mml[1]}-${mml[2]}` : undefined;
+}
+
+function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
+  // This explicit full-bin catalog row feeds both machine guns (IS and Clan),
+  // so no single compatible id names its family. Its packaging suffix is not
+  // part of the weapon family consumed in combat.
+  if (ammo.id === 'ammo-mg-full') return 'machine-gun';
+  const mml = mmlAmmoWeaponType(ammo.id);
+  if (mml) return mml;
+  if (ammo.compatibleWeaponIds.length === 1) {
+    return ammo.compatibleWeaponIds[0];
+  }
+  if (UNSUPPORTED_AMMO_RUNTIME_IDS.has(ammo.id)) return undefined;
+  return weaponTypeFromAmmoId(ammo.id);
+}
+
+function ammoBinIdForCriticalSlot(
+  sourceLocation: string,
+  slotIndex: number,
+  ammoId: string,
+  bin: number,
+): string | undefined {
+  const runnerLocation =
+    runnerCriticalLocationFromCatalogLocation(sourceLocation);
+  return runnerLocation !== undefined
+    ? `${runnerLocation}-${slotIndex}-${ammoId}${bin > 0 ? `-${bin + 1}` : ''}`
+    : undefined;
+}
+
+/** The bins one slot holds: none, one, or both of a superheavy pair, each a
+ * full ton of its own (MtfFile.java:1044-1049 and 1130-1150, 48fcb2f64). */
+export function ammoBinsForCriticalSlot(
+  slotText: string,
+  sourceLocation: string,
+  slotIndex: number,
+  ammoLookup: AmmoLookup,
+): readonly { readonly binId: string; readonly ammo: ICatalogAmmoStats }[] {
+  return parsePipeSeparatedCritEntry(slotText).flatMap((name, bin) => {
+    const ammo = ammoStatsForCriticalSlot(name, ammoLookup);
+    const binId =
+      ammo && ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id, bin);
+    return ammo && binId ? [{ binId, ammo }] : [];
+  });
+}
+
+export function ammoStatsForCriticalSlot(
+  slotText: string,
+  ammoLookup: AmmoLookup,
+): ICatalogAmmoStats | null {
+  if (!isAmmunitionCriticalSlot(slotText)) return null;
+  for (const candidate of ammoLookupCandidates(slotText)) {
+    const stats = ammoLookup(candidate);
+    if (stats) return stats;
+  }
+  // Munition variants without a record of their own (Artemis V, torpedoes)
+  // use the record construction weighs them with.
+  const bin = resolveNativeAmmoBin(slotEquipmentName(slotText));
+  return bin ? ammoLookup(bin.ammoId) : null;
+}
+
+let cachedCatalogAmmoLookup: AmmoLookup | undefined;
+
+export function defaultCatalogAmmoLookup(): AmmoLookup {
+  cachedCatalogAmmoLookup ??= buildAmmoLookupFromCatalogFiles(
+    AMMUNITION_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
+  );
+  return cachedCatalogAmmoLookup;
+}
+
+export function hydrateAmmoStateFromFullUnit(
+  fullUnit: IFullUnit,
+  ammoLookup: AmmoLookup = defaultCatalogAmmoLookup(),
+): Record<string, IAmmoSlotState> | undefined {
+  const nativeTypes: readonly string[] = [
+    ...UNIT_DEFINITION_FAMILIES.vehicles.unitTypes,
+    ...UNIT_DEFINITION_FAMILIES.aerospace.unitTypes,
+  ];
+  if (nativeTypes.includes(fullUnit.unitType))
+    return hydrateNativeAmmo(fullUnit, ammoLookup);
+  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
+  const ammoState: Record<string, IAmmoSlotState> = {};
+
+  for (const [sourceLocation, sourceSlots] of Object.entries(criticalSlots)) {
+    const runnerLocation =
+      runnerCriticalLocationFromCatalogLocation(sourceLocation);
+    if (runnerLocation === undefined) continue;
+
+    for (let slotIndex = 0; slotIndex < sourceSlots.length; slotIndex++) {
+      const slotText = sourceSlots[slotIndex];
+      if (typeof slotText !== 'string') continue;
+      for (const { binId, ammo } of ammoBinsForCriticalSlot(
+        slotText,
+        sourceLocation,
+        slotIndex,
+        ammoLookup,
+      )) {
+        if (!Number.isFinite(ammo.shotsPerTon) || ammo.shotsPerTon <= 0)
+          continue;
+        const weaponType = weaponTypeFromAmmoStats(ammo);
+        if (weaponType === undefined) continue;
+
+        ammoState[binId] = {
+          binId,
+          weaponType,
+          location: runnerLocation,
+          remainingRounds: ammo.shotsPerTon,
+          maxRounds: ammo.shotsPerTon,
+          isExplosive: ammo.isExplosive,
+        };
+      }
+    }
+  }
+
+  return Object.keys(ammoState).length > 0 ? ammoState : undefined;
+}
+
+/**
+ * The rounds that come with one-shot launchers. MegaMek gives each its own
+ * ammunition at no location, one round and two for the Fusillade
+ * (Entity.java:5117-5175, 48fcb2f64), so it cannot explode in a critical hit.
+ */
+export function oneShotAmmoState(
+  weapons: readonly { readonly id: string; readonly ammoWeaponType?: string }[],
+): Record<string, IAmmoSlotState> {
+  const state: Record<string, IAmmoSlotState> = {};
+  const mounts = new Map<string, number>();
+  for (const weapon of weapons) {
+    const weaponType = selectedAmmoWeaponType(weapon);
+    if (!Object.hasOwn(nativeOneShotAmmoMounts, weaponType)) continue;
+    const mount = (mounts.get(weaponType) ?? 0) + 1;
+    mounts.set(weaponType, mount);
+    const binId = `one-shot-${weaponType}-${mount}`;
+    const rounds = nativeOneShotAmmoMounts[weaponType];
+    state[binId] = {
+      binId,
+      weaponType,
+      location: 'none',
+      remainingRounds: rounds,
+      maxRounds: rounds,
+      isExplosive: false,
+      weaponId: weapon.id,
+    };
+  }
+  return state;
+}
+
+/** One equipment occurrence is one physical bin; retain native location keys.
+ * @spec openspec/specs/ammo-tracking/spec.md (Per-Bin Ammo State)
+ */
+function hydrateNativeAmmo(
+  fullUnit: IFullUnit,
+  ammoLookup: AmmoLookup,
+): Record<string, IAmmoSlotState> | undefined {
+  const state: Record<string, IAmmoSlotState> = {};
+  equipmentEntriesFromFullUnit(fullUnit).forEach((mount, index) => {
+    const bin = resolveNativeAmmoBin(mount.id, mount.name);
+    if (!bin) return;
+    const ammo = ammoLookup(bin.ammoId);
+    if (!ammo) return;
+    const clan =
+      /^cl(?!uster)/i.test(mount.id) ||
+      (!/^is/i.test(mount.id) && fullUnit.techBase === 'CLAN');
+    const group = getNativeAmmoBVGroup(mount.id);
+    const compatible = ammo.compatibleWeaponIds.filter(
+      (id) => !group || getNativeAmmoBVGroup(id) === group,
+    );
+    const fallback = extractWeaponTypeFromAmmoId(ammo.id);
+    const weaponType =
+      mmlAmmoWeaponType(ammo.id) ??
+      (compatible.length === 1
+        ? compatible[0]
+        : (compatible.find((id) => id.startsWith('clan-') === clan) ??
+          (clan ? `clan-${fallback}` : fallback)));
+    if (!weaponType) return;
+    // `isthumpercannonammo` must not feed the Thumper: keep the bin's own type.
+    const ownType =
+      group === undefined || getNativeAmmoBVGroup(weaponType) === group
+        ? weaponType
+        : mount.id;
+    const location = mount.location.toLowerCase();
+    const binId = `${location}-${index}-${bin.ammoId}`;
+    state[binId] = {
+      binId,
+      weaponType: ownType,
+      location,
+      remainingRounds: bin.shots,
+      maxRounds: bin.shots,
+      isExplosive: ammo.isExplosive,
+    };
+  });
+  return Object.keys(state).length ? state : undefined;
+}

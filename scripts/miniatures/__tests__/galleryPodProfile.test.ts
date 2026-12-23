@@ -3,7 +3,10 @@ import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { BodyRegion } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { podCellGeometry } from '@/components/gameplay/miniatureAssets/weapons/podCellGeometry';
 import { profileCells } from '@/components/gameplay/miniatureAssets/weapons/podProfile';
+import { CELL_DEPTH } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
 import { validateSeatGeometry } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
@@ -18,6 +21,10 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
 
 // A diagonal outer edge and notches on both sides of a broad central panel.
 const outline = [
@@ -68,11 +75,16 @@ describe('recessed launchers on measured rims', () => {
       };
       const guarded = { ...seat, podFace: { ...podFace, profile: tab } };
       for (const styles of [[], [style('MML 3')], [style('Medium Laser')]])
-        expect(seatHardware(guarded, styles, level)).toEqual(
-          seatHardware(seat, styles, level),
+        expect(seatHardware(guarded, styles, level, SIZING)).toEqual(
+          seatHardware(seat, styles, level, SIZING),
         );
       for (const name of ['SRM 2', 'LRM 10', 'LRM 20']) {
-        const [parts] = seatHardware(guarded, [style(name)], level).weapons;
+        const [parts] = seatHardware(
+          guarded,
+          [style(name)],
+          level,
+          SIZING,
+        ).weapons;
         const sleeves = parts.filter((s) => s.material === M.Weapon);
         expect(groupBounds(sleeves, G.Upper).hi[2]).toBeLessThan(0.8);
         expect(groupBounds(parts, G.Upper).hi[2]).toBeCloseTo(2);
@@ -152,7 +164,8 @@ describe('recessed launchers on measured rims', () => {
         podFace: { ...podFace, profile: { ...profile, maxSleeveDepth: 0.08 } },
       };
       for (const name of ['MML 3', 'LRM 20']) {
-        const grid = seatHardware(measured, [style(name)], level).weapons[0];
+        const grid = seatHardware(measured, [style(name)], level, SIZING)
+          .weapons[0];
         const bounds = groupBounds(
           grid.filter((p) => p.material === M.Weapon),
           G.Upper,
@@ -170,13 +183,13 @@ describe('recessed launchers on measured rims', () => {
             profile: { ...profile, maxSleeveDepth: 1.85 },
           },
         };
-        expect(seatHardware(roomy, [style(name)], level)).toEqual(
-          seatHardware(seat, [style(name)], level),
+        expect(seatHardware(roomy, [style(name)], level, SIZING)).toEqual(
+          seatHardware(seat, [style(name)], level, SIZING),
         );
       }
       for (const styles of [[], [style('Medium Laser')]])
-        expect(seatHardware(measured, styles, level)).toEqual(
-          seatHardware(seat, styles, level),
+        expect(seatHardware(measured, styles, level, SIZING)).toEqual(
+          seatHardware(seat, styles, level, SIZING),
         );
     },
   );
@@ -189,13 +202,14 @@ describe('recessed launchers on measured rims', () => {
       };
       for (const names of [[], ['MML 3'], ['Medium Laser']]) {
         const styles = names.map(style);
-        expect(seatHardware(protectedSeat, styles, level)).toEqual(
-          seatHardware(seat, styles, level),
+        expect(seatHardware(protectedSeat, styles, level, SIZING)).toEqual(
+          seatHardware(seat, styles, level, SIZING),
         );
       }
       const replacement = [style('LRM 20')];
-      const safe = seatHardware(protectedSeat, replacement, level).weapons[0];
-      const plain = seatHardware(seat, replacement, level).weapons[0];
+      const safe = seatHardware(protectedSeat, replacement, level, SIZING)
+        .weapons[0];
+      const plain = seatHardware(seat, replacement, level, SIZING).weapons[0];
       expect(groupBounds(safe, G.Upper)).toEqual(groupBounds(plain, G.Upper));
       const recess = (parts: typeof plain) =>
         podFace.front -
@@ -212,26 +226,43 @@ describe('recessed launchers on measured rims', () => {
   // a tube's clear width, whatever limited the depth. The last case has wide
   // printed wells: 0.29 of their width, 0.35 of the default radius's width.
   const wide = wells.map((well) => ({ ...well, radius: 1.15 }));
-  it.each([
+  interface IPlateCase {
+    readonly front?: number;
+    readonly shieldClearance?: number;
+    readonly maxSleeveDepth?: number;
+    /** Sleeve limit as a share of the table tube's clear width. */
+    readonly sleeveShare?: number;
+    readonly wells?: typeof wide;
+  }
+  it.each<[string, IPlateCase, string, M]>([
     ['little room behind it', { front: 0.7 }, 'MML 3', M.Armor],
     ['little room behind it', { front: 0.52 }, 'LRM 20', M.Armor],
     ['a shield', { shieldClearance: 0.1 }, 'LRM 20', M.Armor],
     ['a shield it does not reach', { shieldClearance: 0.1 }, 'MML 3', M.Frame],
-    ['a sleeve limit at 0.36', { maxSleeveDepth: 0.6084 }, 'MML 3', M.Frame],
-    ['a sleeve limit at 0.36', { maxSleeveDepth: 0.2891 }, 'LRM 20', M.Frame],
-    ['a sleeve limit at 0.30', { maxSleeveDepth: 0.507 }, 'MML 3', M.Armor],
-    ['a sleeve limit at 0.30', { maxSleeveDepth: 0.2409 }, 'LRM 20', M.Armor],
+    ['a sleeve limit at 0.36', { sleeveShare: 0.36 }, 'MML 3', M.Frame],
+    ['a sleeve limit at 0.36', { sleeveShare: 0.36 }, 'LRM 20', M.Frame],
+    ['a sleeve limit at 0.30', { sleeveShare: 0.3 }, 'MML 3', M.Armor],
+    ['a sleeve limit at 0.30', { sleeveShare: 0.3 }, 'LRM 20', M.Armor],
     ['nothing', {}, 'MML 3', M.Frame],
     ['nothing', {}, 'LRM 20', M.Frame],
+    // The tubes are the table's, so wide printed wells change nothing.
     [
       'a sleeve limit on wide printed wells',
       { wells: wide, maxSleeveDepth: 0.881 },
       'MML 3',
-      M.Armor,
+      M.Frame,
     ],
   ])(
     'colors the plate by its recess against the tube width: %s %j %s',
-    (_, { front = podFace.front, ...measured }, name, expected) => {
+    (_, row, name, expected) => {
+      const { front = podFace.front, sleeveShare, ...printed } = row;
+      let measured = printed;
+      if (sleeveShare !== undefined) {
+        const { mouth } = gunFactors(style(name), SIZING);
+        // A sleeve of limit d is recessed d * 0.4 / CELL_DEPTH.
+        const maxSleeveDepth = (sleeveShare * mouth! * CELL_DEPTH) / 0.4;
+        measured = { ...printed, maxSleeveDepth };
+      }
       const shaped = {
         ...seat,
         podFace: {
@@ -241,7 +272,12 @@ describe('recessed launchers on measured rims', () => {
         },
       };
       for (const level of LEVELS) {
-        const [rack] = seatHardware(shaped, [style(name)], level).weapons;
+        const [rack] = seatHardware(
+          shaped,
+          [style(name)],
+          level,
+          SIZING,
+        ).weapons;
         expect(
           rack.some((p) => p.material === M.Armor) ? M.Armor : M.Frame,
         ).toBe(expected);
@@ -262,7 +298,7 @@ describe('recessed launchers on measured rims', () => {
         expect(Math.abs(p.x) + p.radius).toBeLessThanOrEqual(4);
         expect(Math.abs(p.z) + p.radius).toBeLessThanOrEqual(3);
       }
-      const full = seatHardware(roomy, [large], level).weapons[0];
+      const full = seatHardware(roomy, [large], level, SIZING).weapons[0];
       const bounds = groupBounds(full, G.Upper);
       expect(bounds.lo[2]).toBeCloseTo(-3);
       expect(bounds.hi[2]).toBeCloseTo(3);
@@ -274,8 +310,8 @@ describe('recessed launchers on measured rims', () => {
         [style('SRM 2')],
         [style('Medium Laser')],
       ])
-        expect(seatHardware(roomy, styles, level)).toEqual(
-          seatHardware(seat, styles, level),
+        expect(seatHardware(roomy, styles, level, SIZING)).toEqual(
+          seatHardware(seat, styles, level, SIZING),
         );
     },
   );
@@ -428,7 +464,7 @@ describe('recessed launchers on measured rims', () => {
         [style('LRM 20')],
         [style('Medium Laser')],
       ]) {
-        const { weapons, supports } = seatHardware(seat, styles, level);
+        const { weapons, supports } = seatHardware(seat, styles, level, SIZING);
         expect(weapons).toHaveLength(styles.length);
         const panel = [...supports, ...weapons.flat()];
         const bounds = groupBounds(panel, G.Upper);
@@ -447,7 +483,20 @@ describe('recessed launchers on measured rims', () => {
             ([x, , z]) => Math.abs(x) < 1e-5 && Math.abs(z - 1.6) < 1e-5,
           ),
         ).toBe(true);
-        expect(points.some(([x, , z]) => x + z > 5.0001)).toBe(false);
+        // The table's tubes never shrink: the 20 of them overflow this small
+        // bay past the notch by the lip of the corner tube, and nothing else.
+        const notch = Math.max(...points.map(([x, , z]) => x + z));
+        if (styles[0] === style('LRM 20')) {
+          const { grid, diameter } = podCellGeometry(
+            podFace,
+            seat.emptyCover!.depth,
+            styles[0],
+            across,
+            gunFactors(styles[0], SIZING).mouth,
+          )!;
+          const corner = Math.max(...grid.map(({ x, z }) => x + z));
+          expect(notch).toBeCloseTo(corner + (Math.SQRT2 * diameter) / 2, 4);
+        } else expect(notch).toBeLessThanOrEqual(5.0001);
         if (styles[0] === style('LRM 20')) {
           const front = points.filter(([, y]) => Math.abs(y - 1.5) < 1e-5);
           expect(

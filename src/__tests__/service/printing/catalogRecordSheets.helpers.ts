@@ -18,6 +18,7 @@ import { buildBattleMechPreviewProjection } from '@/components/customizer/previe
 import { buildProtoMechUnitObject } from '@/components/customizer/protomech/buildProtoMechUnitObject';
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
 import { getCalculationService } from '@/services/construction/CalculationService';
+import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { parseWeaponCategory } from '@/services/equipment/EquipmentParsers';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -757,11 +758,16 @@ function checkEquipment(
     check(`equipmentLocation.${index}`, printed?.location, mount.location);
     check(`equipmentName.${index}`, printed?.name, mount.name);
     if (weapon) {
+      // A catalog 0 of a cluster weapon prints the weapon's size instead.
+      const damage =
+        weapon.damage === 0
+          ? resolveCatalogDamage(0, weapon.id)
+          : weapon.damage;
       let expected = [
         weapon.heat,
         weapon.category === WeaponCategory.MISSILE
-          ? formatMissileDamage(mount.name, weapon.damage)
-          : String(weapon.damage),
+          ? formatMissileDamage(mount.name, damage)
+          : String(damage),
         getDamageCode(weapon.category),
         weapon.ranges?.minimum ?? 0,
         weapon.ranges?.short ?? '-',

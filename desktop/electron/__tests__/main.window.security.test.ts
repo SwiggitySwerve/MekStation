@@ -68,10 +68,8 @@ function context() {
     appPath: 'E:/Projects/MekStation/desktop/dist/electron',
     config: {
       autoSaveInterval: 30000,
-      backupInterval: 300000,
       developmentMode: true,
       enableAutoUpdater: false,
-      enableBackups: true,
       enableSystemTray: false,
       updateCheckIntervalMs: 3600000,
       windowBounds: {
@@ -148,6 +146,31 @@ describe('desktop main window security boundaries', () => {
     handler?.({ url: 'javascript:alert(document.cookie)' });
 
     expect(mockOpenExternal).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows only a blank popup, for printing, with the same limits', async () => {
+    await createMainWindow(context());
+    const handler = mockWebContents.setWindowOpenHandler.mock.calls[0]?.[0];
+    expect(handler({ url: 'about:blank' })).toEqual({ action: 'allow' });
+
+    const created = mockWebContents.on.mock.calls.find(
+      ([channel]) => channel === 'did-create-window',
+    )?.[1];
+    const popup = {
+      setMenuBarVisibility: jest.fn(),
+      webContents: { on: jest.fn(), setWindowOpenHandler: jest.fn() },
+    };
+    created(popup);
+
+    const [channel, navigate] = popup.webContents.on.mock.calls[0];
+    const event = { preventDefault: jest.fn() };
+    navigate(event, 'http://127.0.0.1:3001/');
+    expect(channel).toBe('will-navigate');
+    expect(event.preventDefault).toHaveBeenCalled();
+    const openFromPopup =
+      popup.webContents.setWindowOpenHandler.mock.calls[0][0];
+    expect(openFromPopup({ url: 'about:blank' })).toEqual({ action: 'deny' });
+    expect(mockOpenExternal).not.toHaveBeenCalled();
   });
 
   it('shows the window on macOS when Electron does not expose dock controls', async () => {

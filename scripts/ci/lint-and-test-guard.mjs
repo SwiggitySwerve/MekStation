@@ -12,6 +12,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 export const AGGREGATOR = 'Lint and Test';
+// The aggregator's name on a draft pull request's run, which never reports the
+// required check. Nothing is missing there: the check stays "Expected".
+export const DRAFT_AGGREGATOR = 'Draft checks (mark ready to run the rest)';
 const CLEARING_EVENTS = new Set(['push', 'pull_request']);
 const RETRY_DELAYS = [0, 20000, 40000];
 const DEADLINE_MS = 90000;
@@ -34,7 +37,9 @@ function isAggregator(job) {
 
 /** Inputs come from the jobs API, with check metadata to exclude legacy copies. */
 export function aggregatorMissing(jobs) {
-  return !jobs.some(isAggregator);
+  return !jobs.some(
+    (job) => isAggregator(job) || job.name === DRAFT_AGGREGATOR,
+  );
 }
 
 /** Only successful/failed runs with no real aggregator need a failure status. */
@@ -193,7 +198,9 @@ export async function runGuard(
       }
     }
     log(
-      `Run ${run} attempt ${attempt}: no failure; real ${AGGREGATOR} reported.`,
+      jobs.some((job) => job.name === DRAFT_AGGREGATOR)
+        ? `Run ${run} attempt ${attempt}: no failure; a draft's run, ${AGGREGATOR} stays expected.`
+        : `Run ${run} attempt ${attempt}: no failure; real ${AGGREGATOR} reported.`,
     );
     if (
       CLEARING_EVENTS.has(event) &&

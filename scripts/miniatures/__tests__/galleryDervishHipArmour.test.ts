@@ -31,6 +31,9 @@ import {
 } from './catapult.test-support';
 import { DERVISH, loadDervish } from './galleryDervish.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -246,8 +249,8 @@ for (const level of LEVELS) {
     async () => {
       const { strip, body, row, print, variantIds } = await loadDervish(level);
       const { configuration, rearLocations } = print.geometry;
-      const open = createGalleryVerifier(strip, row.table, level);
-      const handed = createGalleryVerifier(body, row.table, level);
+      const open = createGalleryVerifier(strip, row.table, level, TONNAGE);
+      const handed = createGalleryVerifier(body, row.table, level, TONNAGE);
       const probe = exerciseLoadout(configuration, rearLocations);
       expect(handed.checkLoadout(probe)).toEqual(row.probeIssues);
       const loadouts = [row.customLoadout];
@@ -260,6 +263,7 @@ for (const level of LEVELS) {
         );
         const on = (bodySurfaces: Surfaces) =>
           assembleCustomMount({
+            tonnage: TONNAGE,
             assetId: DERVISH,
             level,
             bodySurfaces,

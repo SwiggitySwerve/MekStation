@@ -6,7 +6,7 @@
  * session from the event log without falling back to demo state. The
  * seeded database is opened by the raw `indexedDB.open` transaction
  * against the `MATCH_LOG_DB_NAME`-keyed `mekstation-match-log` database
- * (schema: `src/lib/p2p/matchLogStorageSchema.ts`) — the constant itself
+ * (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts`) — the constant itself
  * now lives in `e2e/helpers/matchLogSeeding.ts` after the 2.1 pure-move
  * extraction; restated here so the wave-4 scope-recovery QC source
  * anchor (`scripts/qc/validate-wave4-scope-recovery.mjs`'s
@@ -324,7 +324,7 @@ async function readMirroredRosterSnapshot(
  * recovery without id collision", "Recovery does not manufacture a
  * terminal outcome"). Fails if the #1019 recovery-side aliasing fix
  * (`adapted.push({ ...adaptedUnit, id: gameUnit.id })`,
- * `src/engine/InteractiveSession.recovery.ts`) is reverted — a bare
+ * `packages/engine/src/engine/InteractiveSession.recovery.ts`) is reverted — a bare
  * `unitRef` lookup would then resolve for BOTH deployed ids (or
  * neither would resolve at all).
  */
@@ -423,7 +423,7 @@ const SEEDED_PREFIX_LENGTH = 2;
  * the full event log the call just appended AND persisted (recovered
  * `InteractiveSession`s auto-persist every new event via
  * `appendAndPersistInteractiveSessionEvent`,
- * `src/engine/InteractiveSession.sessionEvents.ts`).
+ * `packages/engine/src/engine/InteractiveSession.sessionEvents.ts`).
  */
 interface ContinuationInteractiveSession {
   readonly advancePhase: () => void;

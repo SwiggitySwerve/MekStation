@@ -7,6 +7,11 @@ import path from 'node:path';
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+  getTotalAerospaceArmor,
+} from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import { AerospaceLocation as Arc } from '@/types/construction/UnitLocation';
@@ -15,11 +20,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
-import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-  getTotalAerospaceArmor,
-} from '../aerospaceState';
 import { createAerospaceStore } from '../useAerospaceStore';
 
 function allocated(nose: number, wing: number, aft: number) {

@@ -37,12 +37,12 @@ Static, synthetic, or fixture-only fallback data SHALL NOT satisfy official comb
 The system SHALL expose repeatable validation commands that report catalog parity coverage, unresolved gaps, out-of-scope rows, and expectation failures.
 
 #### Scenario: Gap command reports catalog parity state
-- **WHEN** `npm.cmd run validate:combat:gaps -- --format=summary` runs
+- **WHEN** `npm run validate:combat:gaps -- --format=summary` runs
 - **THEN** the output includes total unresolved rows and counts by level, scope, and section
 - **AND** expectation flags can require specific rows to be present or absent
 
 #### Scenario: Combat validation suite proves supported rows
-- **WHEN** `npm.cmd run validate:combat` runs
+- **WHEN** `npm run validate:combat` runs
 - **THEN** focused catalog parity tests prove that integrated rows are loaded and consumed by runtime behavior
 - **AND** unsupported rows remain visible in the gap inventory
 
@@ -69,7 +69,7 @@ Catalog parity for this wave SHALL cover BattleMech combat rows. Non-BattleMech,
 The system SHALL expose an on-demand QC gate for BattleMech combat catalog/rules parity that validates the current QC registry surfaces, command wiring, source anchors, active-change freshness, unresolved gap baseline, and explicit non-BattleMech out-of-scope split.
 
 #### Scenario: QC gate proves current combat catalog evidence routing
-- **WHEN** `npm.cmd run qc:combat:catalog-rules:validate` runs
+- **WHEN** `npm run qc:combat:catalog-rules:validate` runs
 - **THEN** it validates the required combat catalog, behavior-class, runner/interactive, physical-boundary, non-BattleMech scope, and known-gap honesty QC surfaces
 - **AND** it confirms required claim IDs, command tokens, source anchors, and expected out-of-scope totals are present
 
@@ -80,6 +80,6 @@ The system SHALL expose an on-demand QC gate for BattleMech combat catalog/rules
 - **THEN** the QC gate fails with a concrete diagnostic before broader `verify:rules` claims can pass
 
 #### Scenario: Rules verification includes catalog QC
-- **WHEN** `npm.cmd run verify:rules` runs
+- **WHEN** `npm run verify:rules` runs
 - **THEN** it runs the combat catalog QC gate
 - **AND** it separately asserts zero unresolved BattleMech gaps, the 147-row non-BattleMech out-of-scope split, the combat validation suite, spec purpose lint, and strict OpenSpec validation

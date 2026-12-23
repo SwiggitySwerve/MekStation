@@ -5,7 +5,7 @@
  * DELETE /api/pilots/[id]/purchase-ability  — remove an SPA (creation flow only)
  *
  * Phase 5 Wave 2a (add-pilot-spa-editor-integration) extended this route
- * with three things:
+ * with two things:
  *   1. Optional `spaId` body field — selects the unified SPA path
  *      (PilotService.purchaseSPA) which handles flaws + origin-only
  *      gating + designation persistence. The legacy `abilityId` field
@@ -13,8 +13,10 @@
  *   2. Optional `designation` body field — passed through to the SPA
  *      service when the picker confirms a Weapon Specialist / Range
  *      Master / etc. selection.
- *   3. Optional `isCreationFlow` body field — required for origin-only
- *      SPAs and for the DELETE branch (removal).
+ *
+ * Flaws, origin-only SPAs and removal are for a pilot still being created.
+ * The repository decides that from the stored records
+ * (PilotRepository.isInCreation); the body has no say in it.
  *
  * Backward compatibility: clients posting only `{ abilityId }` keep
  * working exactly as before.
@@ -46,15 +48,11 @@ interface PurchaseRequestBody {
   /** Optional designation payload chosen in the picker (Wave 2a stub
    *  shape — Wave 2b replaces with a typed discriminated union). */
   designation?: IPilotAbilityDesignation;
-  /** Pilot is in the creation window — enables flaws + origin-only. */
-  isCreationFlow?: boolean;
 }
 
 interface RemoveRequestBody {
   /** SPA id to remove. */
   spaId: string;
-  /** Removal is creation-flow only per spec task 6.1. */
-  isCreationFlow?: boolean;
 }
 
 type Response = {
@@ -123,7 +121,6 @@ async function handlePurchase(
   if (body.spaId) {
     const result = pilotService.purchaseSPA(pilotId, body.spaId, {
       designation: body.designation,
-      isCreationFlow: body.isCreationFlow,
     });
 
     if (!result.success) {
@@ -235,7 +232,7 @@ async function handlePurchase(
 
 /**
  * DELETE handler — removes an SPA and refunds the recorded XP cost. Only
- * permitted when `isCreationFlow === true` per the SPA editor spec.
+ * permitted while the pilot is still being created.
  */
 async function handleRemove(
   req: NextApiRequest,
@@ -250,9 +247,7 @@ async function handleRemove(
   }
 
   const pilotService = getPilotService();
-  const result = pilotService.removeSPA(pilotId, body.spaId, {
-    isCreationFlow: body.isCreationFlow,
-  });
+  const result = pilotService.removeSPA(pilotId, body.spaId);
 
   if (!result.success) {
     return res.status(400).json({

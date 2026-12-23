@@ -4,11 +4,6 @@
  * can move to the nearest visible part of its original lens.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -16,9 +11,6 @@ import type { rosterStatus } from './rosters';
 import type { IRemoval, IStripResult } from './types';
 
 import { barrelAxis } from './barrelAxis';
-import { fitBarrels } from './barrels';
-import { housingLip } from './clearanceFit';
-import { makeSeat } from './seats';
 import { frontFace, removalShortfall, supported } from './stripCandidates';
 import {
   galleryBounds,
@@ -32,7 +24,6 @@ import {
   span,
   witnessedShell,
 } from './stripShellGeometry';
-import { muzzleRays } from './verifyClearance';
 
 type Shell = IStripMesh['shells'][number];
 const sections = [L.LEFT_TORSO, L.RIGHT_TORSO, L.CENTER_TORSO];
@@ -196,59 +187,6 @@ function panel(
   };
 }
 
-/** Only the matching studio print can establish a full ring. Test the
- * replacement itself against the reduced armor before extending that
- * style to the rim on both meshes. The raw lens measurements stay intact. */
-function measuredRim(
-  root: IRemoval,
-  high: IStripResult['surfaces'],
-  low: IStripMesh,
-): IRemoval['opticRim'] {
-  const { location, center: at } = root;
-  const section =
-    location === L.CENTER_TORSO
-      ? S.CENTER_TORSO
-      : location === L.LEFT_TORSO
-        ? S.LEFT_TORSO
-        : S.RIGHT_TORSO;
-  const scale = Math.min(root.width, root.height) / 2;
-  const socket = makeSeat({
-    sample: { location, section, at, group: G.Upper, incidence: 1, pixel: 0 },
-    forward: [0, 1, 0],
-    up: [0, 0, 1],
-    score: 0,
-    scale,
-  });
-  const [seat] = fitBarrels([root], [socket]);
-  const fit = seat.barrelFit;
-  if (!fit) return;
-  const lip = housingLip(high, seat);
-  if (!lip) return;
-  const extension = (lip.front - fit.front) * scale;
-  const shell = frontFace(low, undefined, at[0], at[2], 1).shell;
-  if (shell === undefined) return;
-  const styles = MODULE_STYLES.filter((style) => {
-    if (isLauncherStyle(style)) return false;
-    const { weapons } = seatHardware(seat, [style], MountLevel.Board);
-    let blocked = false;
-    for (const ray of muzzleRays(weapons[0], seat.anchor.rest)) {
-      const { x, y, z } = ray.origin;
-      const hit = frontFace(low, undefined, x, z, 1);
-      if (hit.depth <= y) continue;
-      if (
-        hit.shell !== shell ||
-        hit.triangle === undefined ||
-        low.protectedFaces.has(hit.triangle) ||
-        hit.depth >= y + extension
-      )
-        return false;
-      blocked = true;
-    }
-    return blocked;
-  });
-  if (styles.length) return { extension, styles };
-}
-
 export function pairedTripodLasers(
   input: { high: IStripResult; low: IStripResult },
   studio: IStripResult['surfaces'],
@@ -269,14 +207,5 @@ export function pairedTripodLasers(
   const a = panel(input.high, studio),
     b = a && panel(input.low, board, a.lasers);
   if (!a || !b) return;
-  const mesh = stripMesh(b.result.surfaces, G.Upper);
-  const rims = a.lasers.map((r) => measuredRim(r, a.result.surfaces, mesh));
-  const apply = ({ lasers, result }: typeof a) => ({
-    ...result,
-    removals: result.removals.map((r) => {
-      const opticRim = rims[lasers.indexOf(r)];
-      return opticRim ? { ...r, opticRim } : r;
-    }),
-  });
-  return { high: apply(a), low: apply(b) };
+  return { high: a.result, low: b.result };
 }

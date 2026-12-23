@@ -29,3 +29,5 @@ export type {
 } from './CampaignCoopRouteSurface';
 export { CampaignCoopRouteSurfaceConnected } from './CampaignCoopRouteSurfaceConnected';
 export type { CampaignCoopRouteSurfaceConnectedProps } from './CampaignCoopRouteSurfaceConnected';
+export { CoopSessionControls } from './CoopSessionControls';
+export { CoopSessionEndedWatcher } from './CoopSessionEndedWatcher';

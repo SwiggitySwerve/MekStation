@@ -23,6 +23,9 @@ import { seatHardware } from '../seatHardware';
 import { merge, surfaceDigest } from '../surfaces';
 import { LEVELS } from '../weaponGeometry';
 
+const SIZING = { tonnage: 65 };
+const TONNAGE = 65;
+
 const location = L.LEFT_ARM;
 function socket(
   id: string,
@@ -73,6 +76,7 @@ function input(hardpoints: ISeatHardpoint[], loadout = [lrm, ac2]) {
     level: LEVELS[0],
     table,
     bodySurfaces: [],
+    tonnage: TONNAGE,
     loadout,
   };
 }
@@ -91,6 +95,7 @@ describe('mixed replacements on two measured bores', () => {
               seat,
               [seat === large ? 'missile.lrm.s2.r15' : 'autocannon.s1.r2'],
               level,
+              SIZING,
             ).weapons.flat(),
           ),
         );
@@ -131,11 +136,13 @@ describe('mixed replacements on two measured bores', () => {
     expect(
       ids(input(seats, [{ ...lrm, name: 'LRM 5', equipmentId: 'lrm-5' }, ac2])),
     ).toEqual(['upper', 'lower']);
-    expect(ids(input(seats, [lrm, ac2, ac5]))).toEqual([
-      'lower',
-      'lower',
-      'upper',
+    // Two barrels take the two guns; a launcher comes last and none shares.
+    const three = assembleCustomMount(input(seats, [lrm, ac2, ac5]));
+    expect(three.placements.map((p) => [p.instanceId, p.hardpointId])).toEqual([
+      ['gun', 'lower'],
+      ['main', 'upper'],
     ]);
+    expect(three.leftOff).toEqual(['rack']);
     expect(ids(input([...seats, socket('spare', 0.35, 3, 50)]))).toEqual([
       'upper',
       'lower',
@@ -342,15 +349,16 @@ describe('weapon tonnage on two tied bores', () => {
     expect(placements.map((p) => p.hardpointId)).toEqual(['lower', 'upper']);
   });
 
-  it('moves no weapon while the large bore is shared', () => {
-    const { placements } = assembleCustomMount(
+  it('leaves a third weapon off instead of sharing a bore', () => {
+    const { placements, leftOff } = assembleCustomMount(
       input([large, small], [mediumLaser, mainAc, lightAc]),
     );
-    expect(placements.map((p) => p.hardpointId)).toEqual([
-      'lower',
-      'upper',
-      'lower',
+    // The AC/5 still takes the larger bore from the laser.
+    expect(placements.map((p) => [p.instanceId, p.hardpointId])).toEqual([
+      ['medium-laser', 'upper'],
+      ['ac-5', 'lower'],
     ]);
+    expect(leftOff).toEqual([lightAc.instanceId]);
   });
 
   it('counts half a ton', () => {

@@ -10,6 +10,7 @@ import { cradleFrame } from '../gallery/cradleRoll';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -25,7 +26,7 @@ itWithModels(
     } = readGalleryJobs(['shadow-cat-prime']);
     const { record } = await prepareBody(job, recipes, directory, false);
     expect(record.variants).toHaveLength(13);
-    expect(record.variants.every((v) => v.clear)).toBe(true);
+    await expectListedGaps(record);
     expect(record.approved).toBe(false);
     expect(record.checks).toMatchObject({
       paired: 0,

@@ -14,18 +14,19 @@ import WebSocket from 'ws';
 import {
   assertPortNotReserved,
   avoidReservedPort,
-} from '../src/lib/server/reservedPorts.js';
+} from '../packages/play/src/lib/server/reservedPorts.js';
 import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} from '../src/lib/server/serverRuntimeBundles.js';
+} from '../packages/play/src/lib/server/serverRuntimeBundles.js';
+import { locate } from './lib/package-roots.cjs';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const PLAYER_ID_PREFIX = 'pid_';
 const PLAYER_ID_BYTES = 20;
 
-// Mirror of src/lib/multiplayer/socketCredentialProtocol.ts. This is a
+// Mirror of packages/play/src/lib/multiplayer/socketCredentialProtocol.ts. This is a
 // bare-node ESM script with no TypeScript loader, so it cannot import
 // the module — the same constraint that forced the server.js mirror,
 // and it gets the same treatment: a duplicate plus
@@ -40,7 +41,7 @@ function toBase64Url(base64) {
 }
 
 /** The subprotocol list a client offers; version marker first. */
-function credentialProtocols(wireToken) {
+export function credentialProtocols(wireToken) {
   return [WS_PROTOCOL_VERSION, WS_CREDENTIAL_PREFIX + toBase64Url(wireToken)];
 }
 
@@ -112,7 +113,7 @@ function canonicalPayload({ playerId, issuedAt, expiresAt }) {
   return JSON.stringify({ expiresAt, issuedAt, playerId });
 }
 
-async function issueWireToken() {
+export async function issueWireToken() {
   const keyPair = await webcrypto.subtle.generateKey(
     { name: 'Ed25519' },
     true,
@@ -149,16 +150,19 @@ async function issueWireToken() {
 
 function assertHydratedStandaloneServer() {
   const serverPath = path.join(standaloneDir, 'server.js');
+  const httpServerPath = path.join(
+    standaloneDir,
+    'packages/server/src/lib/server/multiplayerHttpServer.js',
+  );
   const configPath = path.join(standaloneDir, 'server.next-config.json');
   const tsxPath = path.join(standaloneDir, 'node_modules', 'tsx');
   const wsPath = path.join(standaloneDir, 'node_modules', 'ws');
   const sourcePath = path.join(
     standaloneDir,
-    'src',
-    'lib',
-    'multiplayer',
-    'server',
-    'bindMultiplayerSocketConnection.ts',
+    locate(
+      standaloneDir,
+      'packages/server/src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts',
+    ),
   );
   const battleMechCatalogPath = path.join(
     standaloneDir,
@@ -176,6 +180,7 @@ function assertHydratedStandaloneServer() {
 
   for (const filePath of [
     serverPath,
+    httpServerPath,
     configPath,
     tsxPath,
     wsPath,
@@ -194,10 +199,12 @@ function assertHydratedStandaloneServer() {
   }
 
   const server = fs.readFileSync(serverPath, 'utf8');
+  const httpServer = fs.readFileSync(httpServerPath, 'utf8');
   if (
-    !server.includes('/api/multiplayer/socket') ||
-    !server.includes("server.on('upgrade'") ||
-    !server.includes('bindMultiplayerSocketConnection')
+    !server.includes('multiplayerHttpServer.js') ||
+    !httpServer.includes('/api/multiplayer/socket') ||
+    !httpServer.includes("server.on('upgrade'") ||
+    !httpServer.includes('bindMultiplayerSocketConnection')
   ) {
     throw new Error(
       'Packaged server exists but does not contain multiplayer upgrade wiring.',
@@ -275,7 +282,7 @@ async function createMatch(wireToken, playerId, getOutput, origin = baseUrl) {
   let body;
   try {
     body = JSON.parse(responseText);
-  } catch (error) {
+  } catch {
     throw new Error(
       `Match create returned malformed JSON (${response.status}): ${responseText.slice(
         0,

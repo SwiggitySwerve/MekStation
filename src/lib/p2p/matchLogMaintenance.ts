@@ -1,7 +1,7 @@
 import {
   matchLogStorage,
   type IPurgeOldMatchesResult,
-} from './matchLogStorage';
+} from '@/lib/p2p/matchLogStorage';
 
 export interface IMatchLogMaintenanceStorage {
   purgeOldMatches(retentionMs?: number): Promise<IPurgeOldMatchesResult>;

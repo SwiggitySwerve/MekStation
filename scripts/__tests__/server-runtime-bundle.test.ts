@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { locate } from '../lib/package-roots.cjs';
+
 // A standalone server that compiled its TypeScript through tsx at start spent
 // 23 s on about 1,100 modules idle and missed the 120 s readiness window under
 // CPU load (W1.2-mpbootfirst). Hydration now prebuilds what server.js loads;
@@ -96,12 +98,15 @@ function writeStandaloneLayout(imageDir: string): void {
   fs.mkdirSync(path.join(imageDir, '.next'));
   for (const helper of [
     'devClientMiddlewareManifest.js',
+    'multiplayerHttpServer.js',
     'reservedPorts.js',
     'serverRuntimeBundles.js',
+    'socketCredential.js',
   ]) {
-    const target = path.join(imageDir, 'src/lib/server', helper);
+    const file = locate(repoRoot, `src/lib/server/${helper}`);
+    const target = path.join(imageDir, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(path.join(repoRoot, 'src/lib/server', helper), target);
+    fs.copyFileSync(path.join(repoRoot, file), target);
   }
   const bundles = path.join(imageDir, 'server-runtime');
   fs.mkdirSync(bundles);

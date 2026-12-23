@@ -34,14 +34,14 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
+import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
   encounterPackSchema,
   type CampaignPackPayload,
   type EncounterPackPayload,
-} from '../../src/lib/scenarioPacks/packSchemas';
-import { stampPackIds } from '../../src/lib/scenarioPacks/packStamping';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
+import { stampPackIds } from '../../packages/play/src/lib/scenarioPacks/packStamping';
 import {
   getManifestEntry,
   type ScenarioPackManifestEntry,
@@ -461,7 +461,7 @@ function readEncounterPackPayload(
 /**
  * Asserts the encounter-pack pin (design D3's "`MATCH_LOG_DB_VERSION` pin
  * check"): the manifest's pin must STRICTLY equal the LIVE constant read
- * directly from `src/lib/p2p/matchLogStorageSchema.ts` — unlike the
+ * directly from `packages/play/src/lib/p2p/matchLogStorageSchema.ts` — unlike the
  * campaign schemaVersion pin, no migration ladder exists for the
  * match-log store, so a mismatch in EITHER direction (older or newer) is
  * invalid and the only remedy is a re-capture, never a loader-side

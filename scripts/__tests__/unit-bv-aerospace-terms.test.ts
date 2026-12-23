@@ -1,13 +1,13 @@
-import type { IAerospaceBVBreakdown } from '../../src/types/unit/BVBreakdownTypes';
-import type { IAerospaceBVInput } from '../../src/utils/construction/aerospace/aerospaceBV';
+import type { IAerospaceBVBreakdown } from '../../packages/engine/src/types/unit/BVBreakdownTypes';
+import type { IAerospaceBVInput } from '../../packages/engine/src/utils/construction/aerospace/aerospaceBV';
 
 import {
   AerospaceArc as Arc,
   AerospaceSubType,
-} from '../../src/types/unit/AerospaceInterfaces';
-import { calculateAerospaceBV } from '../../src/utils/construction/aerospace/aerospaceBV';
-import { calculateAerospaceAmmoBV } from '../../src/utils/construction/aerospace/aerospaceBVCalculations';
-import { aerospaceBVTerms } from '../../src/utils/construction/aerospace/bvTrace';
+} from '../../packages/engine/src/types/unit/AerospaceInterfaces';
+import { calculateAerospaceBV } from '../../packages/engine/src/utils/construction/aerospace/aerospaceBV';
+import { calculateAerospaceAmmoBV } from '../../packages/engine/src/utils/construction/aerospace/aerospaceBVCalculations';
+import { aerospaceBVTerms } from '../../packages/engine/src/utils/construction/aerospace/bvTrace';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 import fixture from './fixtures/vehicle_aero_contract_bv.json';
 

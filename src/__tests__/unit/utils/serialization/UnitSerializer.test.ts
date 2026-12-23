@@ -71,6 +71,13 @@ const createMockUnit = (overrides?: Record<string, unknown>): IBattleMech =>
     ...overrides,
   }) as unknown as IBattleMech;
 
+/** Serializes a unit and returns the text, failing the test if that fails. */
+function serializedContent(unit: IBattleMech): string {
+  const result = serializeUnit(unit);
+  if (!result.data) throw new Error('serializeUnit returned no data');
+  return result.data.serializedContent;
+}
+
 describe('serializeUnit()', () => {
   it('should serialize unit to JSON', () => {
     const unit = createMockUnit();
@@ -82,71 +89,61 @@ describe('serializeUnit()', () => {
 
   it('should include format version in envelope', () => {
     const unit = createMockUnit();
-    const result = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (result.success && result.data) {
-      const envelope = JSON.parse(result.data.serializedContent) as {
-        formatVersion: string;
-      };
-      expect(envelope.formatVersion).toBe(CURRENT_FORMAT_VERSION);
-    }
+    const envelope = JSON.parse(content) as {
+      formatVersion: string;
+    };
+    expect(envelope.formatVersion).toBe(CURRENT_FORMAT_VERSION);
   });
 
   it('should include application info in envelope', () => {
     const unit = createMockUnit();
-    const result = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (result.success && result.data) {
-      const envelope = JSON.parse(result.data.serializedContent) as {
-        application: string;
-        applicationVersion: string;
-      };
-      expect(envelope.application).toBeDefined();
-      expect(envelope.application).toBe('MekStation');
-      expect(envelope.applicationVersion).toBeDefined();
-    }
+    const envelope = JSON.parse(content) as {
+      application: string;
+      applicationVersion: string;
+    };
+    expect(envelope.application).toBeDefined();
+    expect(envelope.application).toBe('MekStation');
+    expect(envelope.applicationVersion).toBeDefined();
   });
 
   it('should serialize unit metadata', () => {
     const unit = createMockUnit();
-    const result = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (result.success && result.data) {
-      const envelope = JSON.parse(result.data.serializedContent) as {
-        unit: { chassis: string; model: string; variant: string };
-      };
-      expect(envelope.unit.chassis).toBe('Test');
-      expect(envelope.unit.model).toBe('TST-1');
-      expect(envelope.unit.variant).toBe('TST-1');
-    }
+    const envelope = JSON.parse(content) as {
+      unit: { chassis: string; model: string; variant: string };
+    };
+    expect(envelope.unit.chassis).toBe('Test');
+    expect(envelope.unit.model).toBe('TST-1');
+    expect(envelope.unit.variant).toBe('TST-1');
   });
 
   it('should serialize engine data', () => {
     const unit = createMockUnit();
-    const result = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (result.success && result.data) {
-      const envelope = JSON.parse(result.data.serializedContent) as {
-        unit: { engine: { type: string; rating: number } };
-      };
-      expect(envelope.unit.engine.type).toBe('Standard Fusion');
-      expect(envelope.unit.engine.rating).toBe(250);
-    }
+    const envelope = JSON.parse(content) as {
+      unit: { engine: { type: string; rating: number } };
+    };
+    expect(envelope.unit.engine.type).toBe('Standard Fusion');
+    expect(envelope.unit.engine.rating).toBe(250);
   });
 
   it('should serialize armor allocation', () => {
     const unit = createMockUnit();
-    const result = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (result.success && result.data) {
-      const envelope = JSON.parse(result.data.serializedContent) as {
-        unit: {
-          armor: { allocation: { head: number; centerTorso: number } };
-        };
+    const envelope = JSON.parse(content) as {
+      unit: {
+        armor: { allocation: { head: number; centerTorso: number } };
       };
-      expect(envelope.unit.armor.allocation.head).toBe(9);
-      expect(envelope.unit.armor.allocation.centerTorso).toBe(16);
-    }
+    };
+    expect(envelope.unit.armor.allocation.head).toBe(9);
+    expect(envelope.unit.armor.allocation.centerTorso).toBe(16);
   });
 
   it('should serialize equipment and critical slots', () => {
@@ -189,49 +186,44 @@ describe('serializeUnit()', () => {
       },
     });
 
-    const result = serializeUnit(unit);
-    expect(result.success).toBe(true);
-    if (result.success && result.data) {
-      type SerializedUnitEnvelope = {
-        unit: {
-          equipment: Array<{
-            id: string;
-            location?: string;
-            slots?: number[];
-            isRearMounted?: boolean;
-            linkedAmmo?: string;
-          }>;
-          criticalSlots: Record<string, Array<string | null>>;
-          quirks?: string[];
-          movement: {
-            enhancements?: string[];
-          };
+    const content = serializedContent(unit);
+    type SerializedUnitEnvelope = {
+      unit: {
+        equipment: Array<{
+          id: string;
+          location?: string;
+          slots?: number[];
+          isRearMounted?: boolean;
+          linkedAmmo?: string;
+        }>;
+        criticalSlots: Record<string, Array<string | null>>;
+        quirks?: string[];
+        movement: {
+          enhancements?: string[];
         };
       };
+    };
 
-      const envelope = JSON.parse(
-        result.data.serializedContent,
-      ) as SerializedUnitEnvelope;
+    const envelope = JSON.parse(content) as SerializedUnitEnvelope;
 
-      expect(envelope.unit.equipment[0]).toMatchObject({
-        id: 'medium-laser',
-        location: 'RA',
-        slots: [0, 1],
-        isRearMounted: true,
-        linkedAmmo: 'mount:RT:ac-5-ammo:1',
-      });
-      expect(envelope.unit.equipment[1]).toMatchObject({
-        id: 'small-laser',
-        location: 'LA',
-      });
-      expect(envelope.unit.equipment[1].isRearMounted).toBeUndefined();
-      expect(envelope.unit.equipment[1].linkedAmmo).toBeUndefined();
-      expect(envelope.unit.criticalSlots.RA).toEqual(['Medium Laser', null]);
-      expect(envelope.unit.quirks?.[0]).toBe('Nimble Jumper');
-      expect(envelope.unit.movement.enhancements).toEqual(
-        expect.arrayContaining(['MASC', 'Supercharger', 'TSM']),
-      );
-    }
+    expect(envelope.unit.equipment[0]).toMatchObject({
+      id: 'medium-laser',
+      location: 'RA',
+      slots: [0, 1],
+      isRearMounted: true,
+      linkedAmmo: 'mount:RT:ac-5-ammo:1',
+    });
+    expect(envelope.unit.equipment[1]).toMatchObject({
+      id: 'small-laser',
+      location: 'LA',
+    });
+    expect(envelope.unit.equipment[1].isRearMounted).toBeUndefined();
+    expect(envelope.unit.equipment[1].linkedAmmo).toBeUndefined();
+    expect(envelope.unit.criticalSlots.RA).toEqual(['Medium Laser', null]);
+    expect(envelope.unit.quirks?.[0]).toBe('Nimble Jumper');
+    expect(envelope.unit.movement.enhancements).toEqual(
+      expect.arrayContaining(['MASC', 'Supercharger', 'TSM']),
+    );
   });
 
   it('should handle errors during serialization', () => {
@@ -247,14 +239,10 @@ describe('serializeUnit()', () => {
 describe('validateSerializedFormat()', () => {
   it('should validate correct format', () => {
     const unit = createMockUnit();
-    const serialized = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (serialized.success && serialized.data) {
-      const validation = validateSerializedFormat(
-        serialized.data.serializedContent,
-      );
-      expect(validation.isValid).toBe(true);
-    }
+    const validation = validateSerializedFormat(content);
+    expect(validation.isValid).toBe(true);
   });
 
   it('should reject invalid JSON', () => {
@@ -301,14 +289,10 @@ describe('validateSerializedFormat()', () => {
 describe('getSerializedFormatVersion()', () => {
   it('should extract format version from valid data', () => {
     const unit = createMockUnit();
-    const serialized = serializeUnit(unit);
+    const content = serializedContent(unit);
 
-    if (serialized.success && serialized.data) {
-      const version = getSerializedFormatVersion(
-        serialized.data.serializedContent,
-      );
-      expect(version).toBe(CURRENT_FORMAT_VERSION);
-    }
+    const version = getSerializedFormatVersion(content);
+    expect(version).toBe(CURRENT_FORMAT_VERSION);
   });
 
   it('should return null for invalid data', () => {
@@ -345,15 +329,6 @@ describe('isFormatVersionSupported()', () => {
 });
 
 describe('createUnitSerializer()', () => {
-  it('should create serializer instance', () => {
-    const serializer = createUnitSerializer();
-    expect(serializer).toBeDefined();
-    expect(serializer.serialize).toBeDefined();
-    expect(serializer.deserialize).toBeDefined();
-    expect(serializer.validateFormat).toBeDefined();
-    expect(serializer.getFormatVersion).toBeDefined();
-  });
-
   it('should serialize unit', () => {
     const serializer = createUnitSerializer();
     const unit = createMockUnit();
@@ -365,27 +340,19 @@ describe('createUnitSerializer()', () => {
   it('should validate format', () => {
     const serializer = createUnitSerializer();
     const unit = createMockUnit();
-    const serialized = serializer.serialize(unit);
+    const content = serializedContent(unit);
 
-    if (serialized.success && serialized.data) {
-      const validation = serializer.validateFormat(
-        serialized.data.serializedContent,
-      );
-      expect(validation.isValid).toBe(true);
-    }
+    const validation = serializer.validateFormat(content);
+    expect(validation.isValid).toBe(true);
   });
 
   it('should get format version', () => {
     const serializer = createUnitSerializer();
     const unit = createMockUnit();
-    const serialized = serializer.serialize(unit);
+    const content = serializedContent(unit);
 
-    if (serialized.success && serialized.data) {
-      const version = serializer.getFormatVersion(
-        serialized.data.serializedContent,
-      );
-      expect(version).toBe(CURRENT_FORMAT_VERSION);
-    }
+    const version = serializer.getFormatVersion(content);
+    expect(version).toBe(CURRENT_FORMAT_VERSION);
   });
 
   it('should return validation errors for malformed payloads', () => {

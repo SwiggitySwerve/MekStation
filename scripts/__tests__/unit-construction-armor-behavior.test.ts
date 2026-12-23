@@ -1,24 +1,24 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { resetEquipmentLoader } from '../../src/services/equipment/EquipmentLoaderService';
+import { resetEquipmentLoader } from '../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
-} from '../../src/services/equipment/EquipmentLookupService';
+} from '../../packages/engine/src/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
-} from '../../src/services/equipment/EquipmentRegistry';
-import { resetHandlerInitialization } from '../../src/services/units/handlers/initializeHandlers';
-import { UnitLoaderService } from '../../src/services/units/unitLoaderService';
-import { resetUnitTypeRegistry } from '../../src/services/units/UnitTypeRegistry';
-import { resetUnitValidationRules } from '../../src/services/validation/initializeUnitValidation';
-import { resetUnitValidationOrchestrator } from '../../src/services/validation/UnitValidationOrchestrator';
+} from '../../packages/engine/src/services/equipment/EquipmentRegistry';
+import { resetHandlerInitialization } from '../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { UnitLoaderService } from '../../packages/engine/src/services/units/unitLoaderService';
+import { resetUnitTypeRegistry } from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import { resetUnitValidationRules } from '../../packages/engine/src/services/validation/initializeUnitValidation';
+import { resetUnitValidationOrchestrator } from '../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   getMechValidationTonnage,
   projectMechValidation,
-} from '../../src/utils/validation/mechValidationProjection';
+} from '../../packages/engine/src/utils/validation/mechValidationProjection';
 import {
   ARMOR_CONSUMER_CELL_IDS,
   ARMOR_NON_CONSUMER_CELL_IDS,

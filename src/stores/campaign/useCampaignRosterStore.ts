@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 import { create } from 'zustand';
 /**
  * Campaign Roster Store
@@ -25,7 +24,7 @@ import { create } from 'zustand';
  * are re-exported here so importers are unaffected.
  *
  * @see openspec/specs/campaign-unit-combat-state/spec.md
- * @see src/types/campaign/RosterUnitProjection.ts
+ * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
  * @see ./campaignRosterStore.helpers.ts
  */
@@ -38,9 +37,15 @@ import {
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { reviveRosterEntrySalary } from '@/lib/campaign/persistence/rosterEntry';
+import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
+/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
+import {
+  CAMPAIGN_ROSTER_STORE_NAME,
+  CAMPAIGN_ROSTER_STORE_VERSION,
+} from '@/services/persistence/browserStoreNames';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
@@ -52,9 +57,6 @@ import type {
 
 import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
-
-export const CAMPAIGN_ROSTER_STORE_NAME = 'campaign-roster-store';
-export const CAMPAIGN_ROSTER_STORE_VERSION = 3;
 
 // Re-export the public type surface so existing importers
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
@@ -153,14 +155,11 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       },
 
       assignPilot: (unitId, pilotId) => {
-        set((state) => ({
-          units: state.units.map((u) =>
-            u.unitId === unitId ? { ...u, pilotId } : u,
-          ),
-          pilots: state.pilots.map((p) =>
-            p.pilotId === pilotId ? { ...p, assignedUnitId: unitId } : p,
-          ),
-        }));
+        set((state) => seatPilot(state, unitId, pilotId));
+      },
+
+      unassignPilot: (pilotId) => {
+        set((state) => unseatPilot(state, pilotId));
       },
 
       // ===================================================================

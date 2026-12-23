@@ -55,10 +55,8 @@ describe('UnitTab', () => {
     render(<UnitTab {...defaultProps} />);
 
     const tab = screen.getByRole('tab', { name: 'Atlas AS7-D' });
-    if (tab) {
-      await user.click(tab);
-      expect(defaultProps.onSelect).toHaveBeenCalledTimes(1);
-    }
+    await user.click(tab);
+    expect(defaultProps.onSelect).toHaveBeenCalledTimes(1);
   });
 
   it('should call onClose when close button is clicked', async () => {
@@ -75,11 +73,9 @@ describe('UnitTab', () => {
     render(<UnitTab {...defaultProps} />);
 
     const tab = screen.getByRole('tab', { name: 'Atlas AS7-D' });
-    if (tab) {
-      await user.dblClick(tab);
-      const input = screen.getByDisplayValue('Atlas AS7-D');
-      expect(input).toBeInTheDocument();
-    }
+    await user.dblClick(tab);
+    const input = screen.getByDisplayValue('Atlas AS7-D');
+    expect(input).toBeInTheDocument();
   });
 
   it('should call onRename when name is edited', async () => {
@@ -87,15 +83,13 @@ describe('UnitTab', () => {
     render(<UnitTab {...defaultProps} />);
 
     const tab = screen.getByRole('tab', { name: 'Atlas AS7-D' });
-    if (tab) {
-      await user.dblClick(tab);
-      const input = screen.getByDisplayValue('Atlas AS7-D');
-      await user.clear(input);
-      await user.type(input, 'Marauder');
-      await user.keyboard('{Enter}');
+    await user.dblClick(tab);
+    const input = screen.getByDisplayValue('Atlas AS7-D');
+    await user.clear(input);
+    await user.type(input, 'Marauder');
+    await user.keyboard('{Enter}');
 
-      expect(defaultProps.onRename).toHaveBeenCalledWith('Marauder');
-    }
+    expect(defaultProps.onRename).toHaveBeenCalledWith('Marauder');
   });
 
   it('should highlight active tab', () => {

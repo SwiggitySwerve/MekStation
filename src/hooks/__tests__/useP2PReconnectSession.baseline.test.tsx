@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IGameSessionChannel } from '@/lib/p2p';

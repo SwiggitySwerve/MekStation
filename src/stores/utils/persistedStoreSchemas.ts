@@ -65,7 +65,6 @@ export const AppearancePersistedSchema = z.object({
   accentColor: z.enum(['amber', 'cyan', 'emerald', 'rose', 'violet', 'blue']),
   fontSize: z.enum(['small', 'medium', 'large']),
   animationLevel: z.enum(['full', 'reduced', 'none']),
-  compactMode: z.boolean(),
   // A retired theme id restores as its replacement rather than discarding
   // the whole appearance payload.
   uiTheme: z.preprocess(
@@ -82,7 +81,6 @@ export type AppearancePersisted = z.infer<typeof AppearancePersistedSchema>;
 
 /** Persisted shape of `useUIBehaviorStore` — see `UIBehaviorState`. */
 export const UIBehaviorPersistedSchema = z.object({
-  sidebarDefaultCollapsed: z.boolean(),
   confirmOnClose: z.boolean(),
   showTooltips: z.boolean(),
 });
@@ -131,7 +129,6 @@ export const CustomizerSettingsPersistedSchema = z.object({
     'premium-material',
     'megamek',
   ]),
-  showArmorDiagramSelector: z.boolean(),
 });
 export type CustomizerSettingsPersisted = z.infer<
   typeof CustomizerSettingsPersistedSchema

@@ -1,0 +1,446 @@
+/**
+ * A quoted service changes this campaign only. The old deployment, a replayed
+ * command and the next open operation must never charge it again.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ * @spec openspec/specs/repair-maintenance/spec.md
+ */
+import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
+import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
+
+import {
+  readSoloSource,
+  soloDatabase,
+} from '@/lib/campaign/authority/soloAuthority';
+import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
+import { executeSoloRequest } from '@/pages-modules/api/soloCampaignCommands';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { GameSide } from '@/types/gameplay';
+
+import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
+import {
+  launchSoloOperation,
+  prepareSoloOperation,
+  soloOperationDesk,
+} from '../soloOperations';
+import { applySoloBattle } from '../soloSettlement';
+import { restart, withSoloDatabase } from './soloFixture';
+import {
+  enrollSeededPair,
+  freshAccess,
+  saveProgress,
+  operationSettings,
+  soloHeadPosition,
+} from './soloOperationsFixture';
+
+withSoloDatabase();
+
+type Access = ReturnType<typeof freshAccess>;
+
+function nextMission(desk: ISoloOperationDesk, commandId: string) {
+  return {
+    ...operationSettings,
+    turnLimit: 2,
+    commandId,
+    expected: desk.head,
+    offerId: desk.offers[0].id,
+    forceId: desk.forces[0].id,
+  };
+}
+
+/** Enroll, fight one real seeded battle and settle it. */
+async function foughtCampaign(mode: SoloMode) {
+  const access = freshAccess();
+  enrollSeededPair(access, mode, {
+    currentDate: '2026-01-01T00:00:00.000Z',
+    rngSeed: 13,
+  });
+  const desk = () => soloOperationDesk(access);
+  const first = await launchSoloOperation(
+    access,
+    prepareSoloOperation(access, nextMission(desk(), 'alpha-damage')),
+  );
+  const matchId = first.session.id;
+  const ended = simulateSoloBattle(
+    access,
+    matchId,
+    first.session.events.length,
+  );
+  const receipt = applySoloBattle(access, matchId);
+  return { access, desk, matchId, ended, receipt };
+}
+
+/** Everything a refused or replayed order must leave exactly as it was. */
+function facts(access: Access) {
+  const source = readSoloSource(soloDatabase(), access);
+  return {
+    desk: soloOperationDesk(access),
+    head: source.head,
+    body: source.record.body,
+  };
+}
+
+/** Condition and limit fields each restorable ticket kind targets. */
+const POOLS = {
+  armor: ['currentArmorPerLocation', 'maxArmorPerLocation'],
+  structure: ['currentStructurePerLocation', 'maxStructurePerLocation'],
+  ammo: ['ammoRemaining', 'maxAmmoPerBin'],
+} as const;
+
+function poolOf(ticket: IRepairTicket) {
+  expect(ticket.kind in POOLS).toBe(true);
+  const [current, limit] = POOLS[ticket.kind as keyof typeof POOLS];
+  const key = ticket.kind === 'ammo' ? ticket.ammoBinId : ticket.location;
+  expect(key).toEqual(expect.any(String));
+  return { current, limit, key: key! };
+}
+
+it.each(['snapshot', 'journal'] as const)(
+  'waits for unresolved results and keeps settlement receipts after a long rest (%s)',
+  async (mode) => {
+    const { access, desk, matchId, receipt, ended } =
+      await foughtCampaign(mode);
+    const { body } = facts(access);
+    const outcome = body.recentlyAppliedOutcomes!.find(
+      (row) => row.matchId === matchId,
+    )!;
+    expect(outcome.matchId).toBe(matchId);
+    const previous = desk().recovery!.find((row) => !row.blocked)!;
+    saveProgress(access, (current) => ({
+      ...current,
+      pendingBattleOutcomes: [{ ...outcome, matchId: 'still-pending' }],
+    }));
+    const pending = facts(access);
+    expect(pending.desk.recovery ?? []).toEqual([]);
+    await expect(
+      executeSoloRequest(access, {
+        kind: 'Recover',
+        expected: pending.head,
+        quoteId: previous.id,
+      }),
+    ).rejects.toThrow(/pending/i);
+    expect(facts(access)).toEqual(pending);
+
+    saveProgress(access, (current) => {
+      const roster = current.rosterProjection!;
+      return {
+        ...current,
+        pendingBattleOutcomes: [],
+        rosterProjection: {
+          ...roster,
+          pilots: roster.pilots.map((p, index) =>
+            index === 2
+              ? {
+                  ...p,
+                  status: CampaignPilotStatus.Critical,
+                  wounds: 5,
+                  recoveryTime: 35,
+                }
+              : p,
+          ),
+        },
+      };
+    });
+    const before = desk();
+    const rest = before.recovery!.find(
+      (q) => q.kind === 'rest' && q.days === 35,
+    )!;
+    const command = {
+      kind: 'Recover',
+      expected: before.head,
+      quoteId: rest.id,
+    } as const;
+    await executeSoloRequest(access, command);
+    restart();
+    const after = facts(access);
+    expect(after.body.recentlyAppliedOutcomes).toEqual([]);
+    expect(after.body.processedBattleIds).toContain(matchId);
+    expect(after.desk.repairs).toEqual(before.repairs);
+    expect(after.desk.pilots[2]).toMatchObject({
+      status: CampaignPilotStatus.Active,
+      wounds: 0,
+      recoveryTime: 0,
+    });
+    expect(await executeSoloRequest(access, command)).toEqual({
+      desk: after.desk,
+    });
+    expect(applySoloBattle(access, matchId)).toEqual(receipt);
+    expect(loadSoloBattle(access, matchId)).toEqual(ended);
+    expect(facts(access)).toEqual(after);
+  },
+);
+
+it.each(['snapshot', 'journal'] as const)(
+  'funds real repair tickets once and launches with the repaired armor and ammo (%s)',
+  async (mode) => {
+    const { access, desk, matchId, ended, receipt } =
+      await foughtCampaign(mode);
+    const source = () => readSoloSource(soloDatabase(), access);
+    const before = desk();
+    expect(before.repairs.length).toBeGreaterThan(0);
+    expect(before.recovery).toBeDefined();
+    const offer = before.recovery!.find(
+      (o) => o.unitId === 'alpha' && o.kind === 'service',
+    )!;
+    expect(offer).toBeDefined();
+    expect(offer.cost).toBeGreaterThan(0);
+    expect(offer.days).toBeGreaterThan(0);
+    expect(offer.stock.some((s) => s.buy > 0)).toBe(true);
+    const command = {
+      kind: 'Recover',
+      quoteId: offer.id,
+      expected: before.head,
+    } as const;
+    expect(soloCommandSchema.safeParse(command).success).toBe(true);
+    expect(soloCommandSchema.safeParse({ ...command, cost: 0 }).success).toBe(
+      false,
+    );
+    await executeSoloRequest(access, command); // Lose this reply.
+    restart();
+    const after = desk();
+    expect(after.currentDate).toBe(offer.endsOn);
+    expect(after.balance).toBe(before.balance - offer.cost);
+    expect(after.transactions).toHaveLength(before.transactions.length + 1);
+    expect(soloHeadPosition(after.head)).toBe(
+      soloHeadPosition(before.head) + 1,
+    );
+    expect(after.repairs).toEqual([]);
+    const unit = after.units.find((u) => u.unit.unitId === 'alpha')!;
+    expect(unit.status).toBe('eligible');
+    expect(unit.condition).toMatchObject({
+      heatEnd: 0,
+      currentArmorPerLocation: unit.limits!.maxArmorPerLocation,
+      ammoRemaining: unit.limits!.maxAmmoPerBin,
+    });
+    expect(source().record.body.partsInventory ?? []).toEqual([]);
+    expect(await executeSoloRequest(access, command)).toEqual({ desk: after });
+    expect(applySoloBattle(access, matchId)).toEqual(receipt);
+    expect(loadSoloBattle(access, matchId)).toEqual(ended);
+    expect(desk()).toEqual(after);
+
+    const review = prepareSoloOperation(
+      access,
+      nextMission(after, 'after-service'),
+    );
+    expect(desk().recovery ?? []).toEqual([]);
+    const opened = await launchSoloOperation(access, review);
+    const player = opened.session.units.find(
+      (u) => u.side === GameSide.Player,
+    )!;
+    expect(player.campaignCondition).toEqual({
+      pilotWounds: 0,
+      heat: 0,
+      armor: unit.condition!.currentArmorPerLocation,
+      structure: unit.condition!.currentStructurePerLocation,
+      ammo: unit.condition!.ammoRemaining,
+    });
+    expect(await executeSoloRequest(access, command)).toEqual({ desk: desk() });
+    expect(desk().balance).toBe(after.balance);
+    expect(desk().transactions).toEqual(after.transactions);
+  },
+);
+
+it.each(['snapshot', 'journal'] as const)(
+  'buys only the deficit for one target from partial stock and leaves the rest of the damage queued (%s)',
+  async (mode) => {
+    const { access, desk, matchId, ended, receipt } =
+      await foughtCampaign(mode);
+    const alpha = (d: ISoloOperationDesk) =>
+      d.units.find((u) => u.unit.unitId === 'alpha')!;
+    const titled = (d: ISoloOperationDesk, title: string) =>
+      d.recovery!.find((q) => q.title === title)!;
+
+    // One real single-target order with nothing on hand and room to split.
+    const fought = desk();
+    const target = fought.recovery!.find(
+      (q) =>
+        q.unitId === 'alpha' &&
+        (q.kind === 'repair' || q.kind === 'reload') &&
+        !q.blocked &&
+        q.stock.length === 1 &&
+        q.stock[0].available === 0 &&
+        q.stock[0].buy >= 2,
+    )!;
+    expect(target).toBeDefined();
+    const [{ partId, buy: need }] = target.stock;
+    const unitPrice = target.cost / need;
+    expect(Number.isInteger(unitPrice) && unitPrice > 0).toBe(true);
+    const seed = Math.floor(need / 2);
+
+    // The owner already holds part of the deficit.
+    saveProgress(access, (body) => ({
+      ...body,
+      partsInventory: [
+        ...(body.partsInventory ?? []),
+        {
+          inventoryId: 'owner-stock',
+          partId,
+          partName: partId,
+          quantity: seed,
+          source: 'manual',
+          acquiredAt: body.currentDate,
+        },
+      ],
+    }));
+    const stocked = facts(access);
+
+    // A pinned construction that no longer matches its assigned copy is
+    // refused at commit, before any purchase, date or head change.
+    const limits = alpha(stocked.desk).limits!;
+    const condition = alpha(stocked.desk).condition!;
+    const intact = Object.keys(limits.maxArmorPerLocation).find(
+      (loc) =>
+        condition.currentArmorPerLocation[loc] ===
+        limits.maxArmorPerLocation[loc],
+    )!;
+    expect(intact).toBeDefined();
+    saveProgress(access, (body) => {
+      const pin = body.unitMaxStates!.alpha;
+      return {
+        ...body,
+        unitMaxStates: {
+          ...body.unitMaxStates,
+          alpha: {
+            ...pin,
+            maxArmorPerLocation: {
+              ...pin.maxArmorPerLocation,
+              [intact]: pin.maxArmorPerLocation[intact] + 1,
+            },
+          },
+        },
+      };
+    });
+    const tampered = facts(access);
+    const pinned = titled(tampered.desk, target.title);
+    expect(pinned.blocked).toMatch(/assigned design/i);
+    expect(pinned.cost).toBe(0);
+    await expect(
+      executeSoloRequest(access, {
+        kind: 'Recover',
+        quoteId: pinned.id,
+        expected: tampered.desk.head,
+      }),
+    ).rejects.toThrow();
+    expect(facts(access)).toEqual(tampered);
+    saveProgress(access, (body) => ({
+      ...body,
+      unitMaxStates: stocked.body.unitMaxStates,
+    }));
+    restart();
+
+    const before = facts(access);
+    const order = titled(before.desk, target.title);
+    const service = before.desk.recovery!.find(
+      (q) => q.unitId === 'alpha' && q.kind === 'service',
+    )!;
+    expect(order.blocked).toBeUndefined();
+    expect(order.stock).toEqual([
+      {
+        partId,
+        available: seed,
+        use: seed,
+        buy: need - seed,
+        cost: order.cost,
+      },
+    ]);
+    expect(order.cost).toBe(unitPrice * (need - seed));
+    expect(service.id).not.toBe(order.id);
+
+    const command = {
+      kind: 'Recover',
+      quoteId: order.id,
+      expected: before.desk.head,
+    } as const;
+    await executeSoloRequest(access, command); // Lose this reply.
+    restart();
+    const after = facts(access);
+    expect(after.desk.currentDate).toBe(order.endsOn);
+    expect(after.desk.balance).toBe(before.desk.balance - order.cost);
+    expect(after.desk.transactions.slice(0, -1)).toEqual(
+      before.desk.transactions,
+    );
+    expect(soloHeadPosition(after.head)).toBe(
+      soloHeadPosition(before.head) + 1,
+    );
+    // The seeded lot and the purchase are both used up by this target alone.
+    expect(after.body.partsInventory ?? []).toEqual(
+      (before.body.partsInventory ?? []).filter((lot) => lot.partId !== partId),
+    );
+
+    // Exactly one target's tickets closed; every other ticket is untouched.
+    const open = new Set(after.desk.repairs.map((t) => t.ticketId));
+    const closed = before.desk.repairs.filter((t) => !open.has(t.ticketId));
+    const untouched = before.desk.repairs.filter((t) => open.has(t.ticketId));
+    expect(closed.length).toBeGreaterThan(0);
+    expect(untouched.length).toBeGreaterThan(0);
+    expect(after.desk.repairs).toEqual(untouched);
+    const { current, limit, key } = poolOf(closed[0]);
+    for (const ticket of closed)
+      expect(poolOf(ticket)).toEqual(poolOf(closed[0]));
+
+    // Only that target is restored; the remaining damage is kept.
+    const was = alpha(before.desk).condition!;
+    const now = alpha(after.desk).condition!;
+    const max = alpha(after.desk).limits!;
+    expect(was[current][key]).toBeLessThan(max[limit][key]);
+    expect(now[current]).toEqual({ ...was[current], [key]: max[limit][key] });
+    for (const [other] of Object.values(POOLS))
+      if (other !== current) expect(now[other]).toEqual(was[other]);
+    expect(now.destroyedComponents).toEqual(was.destroyedComponents);
+    expect(
+      after.desk.recovery!.some(
+        (q) => q.unitId === 'alpha' && q.kind === 'service' && !q.blocked,
+      ),
+    ).toBe(true);
+
+    // The lost reply's retry charges nothing; competing quotes are stale.
+    expect(await executeSoloRequest(access, command)).toEqual({
+      desk: after.desk,
+    });
+    const stale: ReadonlyArray<[ISoloRecoveryQuote, ISoloOperationDesk]> = [
+      [service, before.desk],
+      [target, fought],
+      [pinned, tampered.desk],
+    ];
+    for (const [quote, at] of stale) {
+      for (const expected of [at.head, after.desk.head])
+        await expect(
+          executeSoloRequest(access, {
+            kind: 'Recover',
+            quoteId: quote.id,
+            expected,
+          }),
+        ).rejects.toThrow();
+    }
+    expect(facts(access)).toEqual(after);
+    expect(applySoloBattle(access, matchId)).toEqual(receipt);
+    expect(loadSoloBattle(access, matchId)).toEqual(ended);
+
+    // The next deployment opens with the kept damage, and a retry during it
+    // still changes nothing.
+    const opened = await launchSoloOperation(
+      access,
+      prepareSoloOperation(access, nextMission(after.desk, 'after-repair')),
+    );
+    const player = opened.session.units.find(
+      (u) => u.side === GameSide.Player,
+    )!;
+    expect(player.campaignCondition).toMatchObject({
+      heat: 0,
+      armor: now.currentArmorPerLocation,
+      structure: now.currentStructurePerLocation,
+      ammo: now.ammoRemaining,
+    });
+    const fighting = facts(access);
+    restart();
+    expect(await executeSoloRequest(access, command)).toEqual({
+      desk: fighting.desk,
+    });
+    expect(facts(access)).toEqual(fighting);
+    expect(fighting.desk.balance).toBe(after.desk.balance);
+    expect(fighting.desk.transactions).toEqual(after.desk.transactions);
+    expect(fighting.desk.repairs).toEqual(after.desk.repairs);
+  },
+);

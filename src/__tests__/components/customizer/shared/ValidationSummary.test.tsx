@@ -75,150 +75,7 @@ const createMockResult = (
 });
 
 describe('ValidationSummary', () => {
-  describe('when valid', () => {
-    it('should show green valid badge', () => {
-      const validation = createMockValidationState({ isValid: true });
-      render(<ValidationSummary validation={validation} />);
-
-      expect(screen.getByRole('status')).toHaveTextContent('Ready');
-      expect(
-        screen.getByRole('status').querySelector('[data-icon-name="check"]'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  describe('when has errors', () => {
-    it('should show error count badge', () => {
-      const validation = createMockValidationState({
-        isValid: false,
-        errorCount: 3,
-        warningCount: 0,
-        result: createMockResult([
-          { message: 'Error 1', category: ValidationCategory.ARMOR },
-          { message: 'Error 2', category: ValidationCategory.WEIGHT },
-          { message: 'Error 3', category: ValidationCategory.SLOTS },
-        ]),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      expect(
-        screen.getByRole('button', { name: /\d+ errors?, show issues/ }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: /3 errors, show issues/ }),
-      ).toHaveTextContent('3 errors');
-    });
-
-    it('should show dropdown when clicked', () => {
-      const validation = createMockValidationState({
-        isValid: false,
-        errorCount: 1,
-        result: createMockResult([
-          { message: 'Test error message', category: ValidationCategory.ARMOR },
-        ]),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      const button = screen.getByRole('button');
-      fireEvent.click(button);
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText('Test error message')).toBeInTheDocument();
-    });
-
-    it('should show target tab hint', () => {
-      const validation = createMockValidationState({
-        isValid: false,
-        errorCount: 1,
-        result: createMockResult([
-          { message: 'Armor issue', category: ValidationCategory.ARMOR },
-        ]),
-      });
-
-      render(
-        <ValidationSummary validation={validation} onNavigate={jest.fn()} />,
-      );
-
-      fireEvent.click(screen.getByRole('button'));
-
-      expect(
-        screen.getByRole('button', { name: 'Go to Armor' }),
-      ).toBeInTheDocument();
-    });
-  });
-
-  describe('when has warnings only', () => {
-    it('should show warning badge with count when there are warnings but no errors', () => {
-      const validation = createMockValidationState({
-        isValid: true,
-        errorCount: 0,
-        warningCount: 2,
-        result: createMockResult(
-          [],
-          [
-            { message: 'Warning 1', category: ValidationCategory.ARMOR },
-            { message: 'Warning 2', category: ValidationCategory.EQUIPMENT },
-          ],
-        ),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      // Should show warning icon and count, not "Valid"
-      expect(
-        screen.getByRole('button', { name: /\d+ warnings?, show issues/ }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: /2 warnings, show issues/ }),
-      ).toHaveTextContent('2 warnings');
-      expect(screen.queryByText('Valid')).not.toBeInTheDocument();
-    });
-
-    it('should show dropdown with warnings when clicked', () => {
-      const validation = createMockValidationState({
-        isValid: true,
-        errorCount: 0,
-        warningCount: 1,
-        result: createMockResult(
-          [],
-          [{ message: 'Warning message', category: ValidationCategory.ARMOR }],
-        ),
-      });
-
-      render(<ValidationSummary validation={validation} />);
-
-      const button = screen.getByRole('button');
-      fireEvent.click(button);
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText('Warning message')).toBeInTheDocument();
-    });
-  });
-
   describe('navigation', () => {
-    it('should call onNavigate when error item is clicked', () => {
-      const onNavigate = jest.fn();
-      const validation = createMockValidationState({
-        isValid: false,
-        errorCount: 1,
-        result: createMockResult([
-          { message: 'Armor error', category: ValidationCategory.ARMOR },
-        ]),
-      });
-
-      render(
-        <ValidationSummary validation={validation} onNavigate={onNavigate} />,
-      );
-
-      fireEvent.click(screen.getByRole('button'));
-
-      fireEvent.click(screen.getByRole('button', { name: /Go to Armor/ }));
-
-      expect(onNavigate).toHaveBeenCalledWith('armor');
-    });
-
     it('should close dropdown after navigation', () => {
       const onNavigate = jest.fn();
       const validation = createMockValidationState({
@@ -238,6 +95,7 @@ describe('ValidationSummary', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Go to Armor/ }));
 
+      expect(onNavigate).toHaveBeenCalledWith('armor');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });

@@ -18,6 +18,9 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { splitArmCandidate, splitArmPreview } from '../gallery/splitArm';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -106,6 +109,7 @@ for (const [referenceId, stockId] of [
       const table = record.table;
       const assemble = (location: L) =>
         assembleCustomMount({
+          tonnage: TONNAGE,
           level: MountLevel.Board,
           table,
           assetId: asset.id,
@@ -124,6 +128,7 @@ for (const [referenceId, stockId] of [
       expect(assemble(L.RIGHT_TORSO)).toBe(false);
       const row = stockAlignment({
         level: MountLevel.Board,
+        sizing: { tonnage: TONNAGE },
         seats: table.hardpoints,
         placements: record.stockPlacements,
         loadout: preview.loadout,

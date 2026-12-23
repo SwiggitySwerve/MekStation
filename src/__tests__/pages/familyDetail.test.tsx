@@ -72,7 +72,8 @@ const cases = [
   },
   {
     family: 'capital',
-    fixture: 'src/types/contracts/__tests__/fixtures/dropship-union-3070.json',
+    fixture:
+      'packages/engine/src/types/contracts/__tests__/fixtures/dropship-union-3070.json',
     total: '660 pts',
     movement: [
       ['Safe Thrust', '3'],

@@ -41,8 +41,9 @@ interface IBracketInput {
   readonly reference?: readonly ISeatHardpoint[];
 }
 
-/** The opposite plug has to match a real contact on this shoulder. */
-function mirrorOf(seat: ISeatHardpoint, other: ISeatHardpoint) {
+/** The opposite plug has to match a real contact on this shoulder. A pair
+ * the other level has already proven holds wherever its plug now stands. */
+function mirrorOf(seat: ISeatHardpoint, other: ISeatHardpoint, proven = false) {
   const [x, y, z] = seatContact(other);
   return (
     !other.podFace &&
@@ -51,11 +52,21 @@ function mirrorOf(seat: ISeatHardpoint, other: ISeatHardpoint) {
     !other.saddle &&
     other.group === seat.group &&
     other.anchor.rest.scale === seat.anchor.rest.scale &&
-    distance(seatContact(seat), [-x, y, z]) <= seat.anchor.rest.scale / 4
+    (proven ||
+      distance(seatContact(seat), [-x, y, z]) <= seat.anchor.rest.scale / 4)
   );
 }
 
-function group({ seats, stock, paired, cuts }: IBracketInput, location: L) {
+/** A second seat on this plug in the reference proves its bracket. */
+function bracketed(
+  seat: ISeatHardpoint,
+  reference: IBracketInput['reference'],
+) {
+  return reference?.some((s) => s.id === seat.id + '-2');
+}
+
+function group(input: IBracketInput, location: L) {
+  const { seats, stock, paired, cuts, reference } = input;
   const opposite = location === L.LEFT_TORSO ? L.RIGHT_TORSO : L.LEFT_TORSO;
   const front = (side: L) =>
     seats.filter(
@@ -147,7 +158,7 @@ function group({ seats, stock, paired, cuts }: IBracketInput, location: L) {
       other.length !== 1
     )
       return;
-    if (!mirrorOf(seat, other[0])) return;
+    if (!mirrorOf(seat, other[0], bracketed(seat, reference))) return;
   }
   return { seat, rack, count: guns.length };
 }
@@ -234,7 +245,9 @@ export function fitShoulderBrackets(
   // A matching plug already carries one gun on the opposite side. Mirror
   // only the search envelope. The armor and damage cuts may differ.
   const first = fitted[seats.length];
-  return companion && first && mirrorOf(first, companion)
+  return companion &&
+    first &&
+    mirrorOf(first, companion, bracketed(companion, reference))
     ? fitBank(companion, count - 1, fitted)
     : fitted;
 }

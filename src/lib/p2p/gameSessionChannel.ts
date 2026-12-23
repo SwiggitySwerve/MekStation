@@ -1,10 +1,9 @@
 import type * as Y from 'yjs';
 
-import {
-  type IGameEvent,
-  type IGameIntent,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
+import type {
+  IReconnectChannel,
+  ReconnectRequestCallback,
+} from '@/lib/p2p/reconnectResponse';
 
 import {
   serializeGameSessionEnvelope,
@@ -16,12 +15,17 @@ import {
   type IReconnectRejectEnvelope,
   type IReconnectRequestEnvelope,
   type IReplayStreamEnvelope,
-} from './gameSessionEnvelope';
+} from '@/lib/p2p/gameSessionEnvelope';
 import {
   matchLogStorage,
   persistMatchEvent,
   type MatchLogStorage,
-} from './matchLogStorage';
+} from '@/lib/p2p/matchLogStorage';
+import {
+  type IGameEvent,
+  type IGameIntent,
+} from '@/types/gameplay/GameSessionInterfaces';
+
 import { getLocalPeerId, getYArray } from './SyncProvider';
 
 export {
@@ -36,7 +40,7 @@ export {
   type IReconnectRejectEnvelope,
   type IReconnectRequestEnvelope,
   type IReplayStreamEnvelope,
-} from './gameSessionEnvelope';
+} from '@/lib/p2p/gameSessionEnvelope';
 
 export const GAME_SESSION_EVENTS_ARRAY = 'gameEvents';
 
@@ -51,9 +55,6 @@ export type PeerIntentCallback = (
 ) => void;
 
 export type PeerRejectedCallback = (envelope: IPeerRejectedEnvelope) => void;
-export type ReconnectRequestCallback = (
-  envelope: IReconnectRequestEnvelope,
-) => void;
 export type ReplayStreamCallback = (envelope: IReplayStreamEnvelope) => void;
 export type ReconnectRejectCallback = (
   envelope: IReconnectRejectEnvelope,
@@ -64,28 +65,16 @@ export type MatchLogCompletion = Pick<MatchLogStorage, 'markMatchCompleted'>;
 
 export type GameSessionChannelLogger = Pick<Console, 'error'>;
 
-export interface IGameSessionChannel {
+export interface IGameSessionChannel extends IReconnectChannel {
   readonly broadcastEvent: (event: IGameEvent) => void;
   readonly onPeerEvent: (callback: PeerEventCallback) => () => void;
   readonly broadcastIntent: (intent: IGameIntent) => void;
   readonly onPeerIntent: (callback: PeerIntentCallback) => () => void;
-  readonly broadcastRejection: (
-    rejection: Omit<IPeerRejectedEnvelope, 'kind'>,
-  ) => void;
   readonly onPeerRejection: (callback: PeerRejectedCallback) => () => void;
   readonly broadcastReconnectRequest: (
     request: Omit<IReconnectRequestEnvelope, 'kind' | 'authorPeerId'>,
   ) => void;
-  readonly onReconnectRequest: (
-    callback: ReconnectRequestCallback,
-  ) => () => void;
-  readonly broadcastReplayStream: (
-    stream: Omit<IReplayStreamEnvelope, 'kind'>,
-  ) => void;
   readonly onReplayStream: (callback: ReplayStreamCallback) => () => void;
-  readonly broadcastReconnectReject: (
-    rejection: Omit<IReconnectRejectEnvelope, 'kind'>,
-  ) => void;
   readonly onReconnectReject: (callback: ReconnectRejectCallback) => () => void;
 }
 
@@ -281,39 +270,6 @@ export function createReconnectRequestEnvelope(input: {
   };
 }
 
-export function createReplayStreamEnvelopes(
-  matchId: string,
-  events: readonly IGameEvent[],
-  chunkSize: number = REPLAY_CHUNK_SIZE,
-): IReplayStreamEnvelope[] {
-  if (!Number.isInteger(chunkSize) || chunkSize < 1) {
-    throw new Error('Replay chunk size must be a positive integer');
-  }
-
-  if (events.length === 0) {
-    return [
-      {
-        kind: 'replay-stream',
-        matchId,
-        events: [],
-        done: true,
-      },
-    ];
-  }
-
-  const envelopes: IReplayStreamEnvelope[] = [];
-  for (let index = 0; index < events.length; index += chunkSize) {
-    const chunk = events.slice(index, index + chunkSize);
-    envelopes.push({
-      kind: 'replay-stream',
-      matchId,
-      events: chunk,
-      done: index + chunkSize >= events.length,
-    });
-  }
-  return envelopes;
-}
-
 export function getReplayEventsAfterSeq(
   events: readonly IGameEvent[],
   lastLocalSeq: number,
@@ -333,61 +289,6 @@ export function applyReplayStreamEvents(
   )) {
     appendEvent(event);
   }
-}
-
-export interface IReconnectPeerMetadata {
-  readonly hostPeerId?: string | null;
-  readonly guestPeerId?: string | null;
-}
-
-export type ReconnectResponseChannel = Pick<
-  IGameSessionChannel,
-  'broadcastRejection' | 'broadcastReconnectReject' | 'broadcastReplayStream'
->;
-
-export type ReconnectResponseResult =
-  | 'wrong-match'
-  | 'rejected'
-  | 'ignored-host'
-  | 'streamed';
-
-export async function answerReconnectRequest(
-  request: IReconnectRequestEnvelope,
-  options: {
-    readonly matchId: string;
-    readonly metadata: IReconnectPeerMetadata | null | undefined;
-    readonly channel: ReconnectResponseChannel;
-    readonly getEventsFromSeq: (
-      seq: number,
-    ) => readonly IGameEvent[] | Promise<readonly IGameEvent[]>;
-  },
-): Promise<ReconnectResponseResult> {
-  if (request.matchId !== options.matchId) {
-    options.channel.broadcastRejection({ reason: 'wrong-match' });
-    return 'wrong-match';
-  }
-
-  const hostPeerId = options.metadata?.hostPeerId ?? null;
-  const guestPeerId = options.metadata?.guestPeerId ?? null;
-  const peerId = request.authorPeerId;
-
-  if (peerId !== hostPeerId && peerId !== guestPeerId) {
-    options.channel.broadcastReconnectReject({
-      matchId: options.matchId,
-      reason: 'Match in progress',
-    });
-    return 'rejected';
-  }
-
-  if (peerId !== guestPeerId) {
-    return 'ignored-host';
-  }
-
-  const events = await options.getEventsFromSeq(request.lastLocalSeq + 1);
-  for (const stream of createReplayStreamEnvelopes(options.matchId, events)) {
-    options.channel.broadcastReplayStream(stream);
-  }
-  return 'streamed';
 }
 
 function requireGameEventsArray(

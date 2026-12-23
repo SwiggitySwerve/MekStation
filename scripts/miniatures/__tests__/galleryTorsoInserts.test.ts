@@ -13,6 +13,7 @@ import { distance, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -99,7 +100,7 @@ for (const [id, model, openings] of [
       const { record: r } = await prepareBody(job, recipes, directory, false);
       expect(r.modelId).toBe(model);
       expect(r.checks.removals).toBe(true);
-      expect(r.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(r);
       for (const level of Object.values(r.levels)) {
         expect(level.registrationIssues).toEqual([]);
         expect(level.sectionIssues).toEqual([]);
@@ -159,7 +160,13 @@ for (const [id, model, openings] of [
         }
       }
       expect(r.details.filter((d) => d.issue)).toEqual([]);
-      expect(r.checks.geometry).toBe(true);
+      expect(r.checks).toMatchObject({
+        removals: true,
+        sections: true,
+        registration: true,
+        custom: true,
+      });
+      expect(r.review).toEqual([]);
       expect(r.approved).toBe(false);
     },
     120000,

@@ -391,7 +391,7 @@ test('the workflow command cannot drop a spec, shard, retry contract or worker l
   }
 });
 
-test('PR invocations name their shard count explicitly, from 2 to 6', () => {
+test('PR invocations name their shard count explicitly, from 2 to 8', () => {
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   const args = (shard) => [
     'test',
@@ -406,13 +406,13 @@ test('PR invocations name their shard count explicitly, from 2 to 6', () => {
   assert.equal(parsed.suite.name, 'gates');
   assert.equal(parsed.shardIndex, 3);
   assert.equal(parsed.shardCount, 4);
-  assert.equal(parseInvocation(args('--shard=6/6')).shardCount, 6);
+  assert.equal(parseInvocation(args('--shard=8/8')).shardCount, 8);
   for (const bad of [
     '--shard=1',
     '--shard=5/4',
     '--shard=0/4',
     '--shard=1/1',
-    '--shard=1/7',
+    '--shard=1/9',
     '--shard=01/4',
     '--shard=1/4x',
   ])
@@ -441,7 +441,7 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
-test('committed ci-durations.json preserves file-level data weights for audit-capture', () => {
+test('committed ci-durations.json preserves file-level data weights', () => {
   const { timing } = seededPrCensus();
   assert.ok(
     Array.isArray(timing.fileDurationSourceRunIds) &&
@@ -449,13 +449,13 @@ test('committed ci-durations.json preserves file-level data weights for audit-ca
     'fileDurationSourceRunIds must be non-empty',
   );
   assert.ok(
-    typeof timing.fileMilliseconds?.['audit-capture.spec.ts'] === 'number' &&
-      timing.fileMilliseconds['audit-capture.spec.ts'] > 0,
-    'audit-capture.spec.ts file weight must be positive',
+    typeof timing.fileMilliseconds?.['battle-view-3d.spec.ts'] === 'number' &&
+      timing.fileMilliseconds['battle-view-3d.spec.ts'] > 0,
+    'battle-view-3d.spec.ts file weight must be positive',
   );
 });
 
-for (const count of [4, 6])
+for (const count of [4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -524,8 +524,31 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   assert.equal(dataTask.milliseconds, 60_000);
 });
 
-// #3448: unit-spec-refs named audit-capture.spec.ts (84 toHaveScreenshot tests)
-// for a changed unit, and the PR data step ran it against baselines CI does not
+test('a shard is weighed by all its suites, and only the split data file spreads over shards', () => {
+  const files = ['customizer.spec.ts', 'zz-data.spec.ts'];
+  const tests = [...census(), ...rows(files, 8)];
+  const timing = seed(tests);
+  for (const row of tests) timing.milliseconds[row.key] = 1000;
+  timing.fileMilliseconds = {
+    'customizer.spec.ts': 8000,
+    'zz-data.spec.ts': 8000,
+  };
+  const specs = files.map((file) => `e2e/${file}`);
+  const plan = planShards(tests, timing, 4, specs);
+  assertShardsCoverCensus(shardTestLists(plan), tests);
+  const shardsOf = (file) =>
+    shardTestLists(plan).filter((list) => list.some((t) => t.file === file));
+  assert.equal(shardsOf('zz-data.spec.ts').length, 1);
+  assert.ok(shardsOf('customizer.spec.ts').length > 1);
+  for (const { milliseconds, tasks } of plan.shards)
+    assert.equal(
+      milliseconds,
+      tasks.reduce((sum, task) => sum + task.milliseconds, 0),
+    );
+});
+
+// #3448: unit-spec-refs named a spec of 84 toHaveScreenshot tests for a
+// changed unit, and the PR data step ran it against baselines CI does not
 // hold (only win32 PNGs are committed). Nightly runs the same tests with
 // --ignore-snapshots; every PR suite now takes that rule from the same owner.
 test('every PR listing and run ignores snapshot baselines, through the Nightly owner', () => {
@@ -535,10 +558,10 @@ test('every PR listing and run ignores snapshot baselines, through the Nightly o
     nightlyCensusArgs().slice(0, SNAPSHOT_ARGS.length),
     SNAPSHOT_ARGS,
   );
-  const auditOnly = suitesForDataSpecs(['e2e/audit-capture.spec.ts']);
-  const data = auditOnly.find(({ name }) => name === 'data');
-  assert.deepEqual(data.files, ['audit-capture.spec.ts']);
-  for (const suites of [CI_SUITES, auditOnly]) {
+  const dataOnly = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
+  const data = dataOnly.find(({ name }) => name === 'data');
+  assert.deepEqual(data.files, ['battle-view-3d.spec.ts']);
+  for (const suites of [CI_SUITES, dataOnly]) {
     const census = prCensusArgs(suites);
     assert.ok(census.includes('--ignore-snapshots'), 'census');
     for (const suite of suites) {
@@ -557,7 +580,7 @@ test('every PR listing and run ignores snapshot baselines, through the Nightly o
 test('PR invocations keep their exact Playwright argv and planner input', () => {
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
-  // Since the PR data path ran audit-capture against missing baselines (#3448),
+  // Since the PR data path ran a screenshot spec against missing baselines (#3448),
   // every PR listing and run also carries the snapshot rule Nightly uses, and
   // leaves out the journal-armed privacy rows a PR shard cannot arm.
   const legacyCensus = [

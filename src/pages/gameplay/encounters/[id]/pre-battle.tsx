@@ -135,7 +135,7 @@ function useForceSummaries({
 
 /**
  * Parse an optional `?seed=N` debug override from a Pages Router query
- * value. Mirrors the MP WS upgrade handler's seed parse (`server.js:590-595`):
+ * value. Mirrors the MP WS upgrade handler's seed parse (`multiplayerHttpServer.js`):
  * take the first value when the query key repeats, base-10 integer parse,
  * then a finite-number guard so a malformed/garbage query can never throw
  * or produce a NaN seed — it just falls through to the caller's `Date.now()`

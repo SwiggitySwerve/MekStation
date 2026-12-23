@@ -23,7 +23,7 @@ import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 
 import {
   callId,
@@ -107,6 +107,8 @@ async function routeCommandThenSaves(
     stalePutCurrent: conflictRecord(stalePut.json),
     afterStalePut,
     reloadVersion: (reload.json as { version?: number }).version ?? null,
+    reloadOwedDayWork:
+      (reload.json as unknown as SerializedCampaign).body.owedDayWork ?? null,
     currentPutStatus: currentPut.status,
     rowAfterCurrentPut: storedRow(campaignId),
     afterCurrentPut: ledgerOf(await replayed(campaignId)),
@@ -157,6 +159,10 @@ describe('U35e journal-only campaign effects survive a whole-envelope save', () 
     });
     expect(m.commandStatus).toBe(200);
     expect(m.afterStalePut.day).toBe(m.afterCommand.day);
+    // The server moved the date only, so the record says which days' work
+    // (pay, repairs, contracts) the host's window still has to run.
+    expect(m.reloadOwedDayWork).toHaveLength(3);
+    expect(new Set(m.reloadOwedDayWork).size).toBe(3);
     expect(m.stalePutStatus).toBe(409);
     expect(m.stalePutCurrent.version).toBe(m.createdVersion + 1);
     expect(m.currentPutStatus).toBe(200);

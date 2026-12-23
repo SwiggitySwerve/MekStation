@@ -1,11 +1,11 @@
-import type { VehicleBVInput } from '../../src/utils/construction/vehicle/vehicleBVTypes';
+import type { VehicleBVInput } from '../../packages/engine/src/utils/construction/vehicle/vehicleBVTypes';
 
+import { GroundMotionType } from '../../packages/engine/src/types/unit/BaseUnitInterfaces';
+import { vehicleBVTerms } from '../../packages/engine/src/utils/construction/vehicle/bvTrace';
+import { calculateVehicleBV } from '../../packages/engine/src/utils/construction/vehicle/vehicleBVCalculator';
 import prime from '../../public/data/units/vehicles/Boreas Cavalry Hovercraft (Prime).json';
 import boreas from '../../public/data/units/vehicles/Boreas Cavalry Hovercraft A.json';
 import monocycle from '../../public/data/units/vehicles/Monocycle.json';
-import { GroundMotionType } from '../../src/types/unit/BaseUnitInterfaces';
-import { vehicleBVTerms } from '../../src/utils/construction/vehicle/bvTrace';
-import { calculateVehicleBV } from '../../src/utils/construction/vehicle/vehicleBVCalculator';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 import fixture from './fixtures/vehicle_aero_contract_bv.json';
 

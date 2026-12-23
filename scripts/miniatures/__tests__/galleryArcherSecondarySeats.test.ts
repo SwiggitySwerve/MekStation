@@ -6,6 +6,7 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
 import { ARCHER_VARIANTS, archerId } from './archerBody.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -29,9 +30,8 @@ itWithModels(
       paired: 4,
       requested: 6,
     });
-    expect(
-      record.variants.filter((v) => v.clear).map((v) => v.stockId),
-    ).toEqual(ARCHER_VARIANTS);
+    expect(record.variants.map((v) => v.stockId)).toEqual(ARCHER_VARIANTS);
+    await expectListedGaps(record);
     expect(
       record.variants.find((v) => v.stockId === archerId('6w'))?.weapons,
     ).toHaveLength(14);

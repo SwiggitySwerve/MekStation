@@ -22,7 +22,7 @@ echo "====================="
 
 # Find and analyze all TypeScript files
 {
-    find mekstation-app -name "*.ts" -o -name "*.tsx" | \
+    find src $(ls -d packages 2>/dev/null) -name "*.ts" -o -name "*.tsx" | \
     grep -v node_modules | \
     grep -v ".backup." | \
     while read file; do
@@ -82,7 +82,6 @@ echo "==============="
 
 if [ $critical_count -gt 0 ]; then
     echo "  1. 🔴 Address $critical_count critical files immediately"
-    echo "     - Focus on UnitCriticalManager.ts (largest file)"
     echo "     - Extract services following SOLID principles"
 fi
 

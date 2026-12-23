@@ -1,7 +1,9 @@
 name: Desktop Packs
 
-# Packs the Windows and macOS Electron apps (pack mode, unsigned) on every
-# push to main, nightly and on demand. Pull requests pack them in PR Checks
+# Packs the Windows and macOS Electron apps (pack mode, unsigned) daily, on
+# demand, and on a push to main that changes a packaging input (`paths`, held
+# to PR Checks' desktop gate by scripts/ci/push-paths.test.mjs). Every push
+# still packs Linux in PR Checks. Pull requests pack them in PR Checks
 # `build-test` when their changes reach desktop packaging inputs. This runs
 # in its own workflow so a macOS leg waiting for a runner never holds PR
 # Checks' main concurrency group (run 41923023147, 2026-11-04); a pack
@@ -11,8 +13,26 @@ on:
   push:
     branches:
       - main
+    paths:
+      - '.github/workflows/desktop-packs.yml'
+      - '.github/actions/**'
+      - 'desktop/**'
+      - 'electron-builder.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'server.js'
+      - 'packages/server/src/lib/server/**'
+      - 'next.config.*'
+      - 'tsconfig.json'
+      - 'scripts/next/**'
+      - 'scripts/lib/package-roots.cjs'
+      - 'scripts/hydrate-next-standalone-multiplayer-server.mjs'
+      - 'scripts/ci/check-server-runtime.mjs'
+      - 'scripts/ci/runner-drift.mjs'
+      - 'config/ci/runner-drift.json'
   schedule:
-    # Daily at 09:30 UTC, with PR Checks' nightly run.
+    # Daily at 09:30 UTC, with PR Checks' daily run: the backstop for a pack
+    # that a change outside `paths` breaks, and for runner image drift.
     - cron: '30 9 * * *'
   workflow_dispatch:
 

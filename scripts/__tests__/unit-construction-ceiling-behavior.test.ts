@@ -1,15 +1,15 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { GyroType } from '../../src/types/construction/GyroType';
-import { computeFixedWingSupportWeight } from '../../src/utils/construction/aerospace/fixedWingSupportWeight';
-import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../../src/utils/construction/aerospace/fwsArmorIdentity';
-import { calculateGyroWeight } from '../../src/utils/construction/gyroCalculations';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { GyroType } from '../../packages/engine/src/types/construction/GyroType';
+import { computeFixedWingSupportWeight } from '../../packages/engine/src/utils/construction/aerospace/fixedWingSupportWeight';
+import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../../packages/engine/src/utils/construction/aerospace/fwsArmorIdentity';
+import { calculateGyroWeight } from '../../packages/engine/src/utils/construction/gyroCalculations';
 import {
   computeSupportPatchworkArmorWeight,
   extractSupportPatchworkArmor,
-} from '../../src/utils/construction/vehicle/supportPatchworkArmor';
+} from '../../packages/engine/src/utils/construction/vehicle/supportPatchworkArmor';
 import {
   applyJavaCeil,
   CEILING_GOAL_PINS,
@@ -188,7 +188,7 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.owner).toContain(
-      'src/utils/construction/vehicle/structure.ts:194-213',
+      'packages/engine/src/utils/construction/vehicle/structure.ts:194-213',
     );
     expect(res.stimuli.length).toBeGreaterThanOrEqual(4);
     expect(
@@ -221,9 +221,11 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.owner).toContain(
-      'src/utils/construction/aerospace/sourceArmor.ts',
+      'packages/engine/src/utils/construction/aerospace/sourceArmor.ts',
     );
-    expect(res.owner).toContain('src/utils/construction/aerospace/armor.ts');
+    expect(res.owner).toContain(
+      'packages/engine/src/utils/construction/aerospace/armor.ts',
+    );
     expect(
       res.stimuli.filter((s) => s.kind === 'discriminating').length,
     ).toBeGreaterThanOrEqual(2);
@@ -244,12 +246,14 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     const res = probeMekPowerAmpCeiling({ observeCeiling });
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
-    expect(res.owner).toContain('src/utils/construction/editorMechWeight.ts');
     expect(res.owner).toContain(
-      'src/utils/construction/retainedSystemWeight.ts',
+      'packages/engine/src/utils/construction/editorMechWeight.ts',
     );
     expect(res.owner).toContain(
-      'src/utils/construction/vehicle/powerAmplifier.ts',
+      'packages/engine/src/utils/construction/retainedSystemWeight.ts',
+    );
+    expect(res.owner).toContain(
+      'packages/engine/src/utils/construction/vehicle/powerAmplifier.ts',
     );
     expect(
       res.stimuli.some((s) => s.kind === 'negative-control' && s.passed),
@@ -283,13 +287,13 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     ]);
     expect(res.survivingCandidates).toEqual(['HALF_TON']);
     expect(res.owner).toContain(
-      'src/services/units/handlers/SupportVehicleUnitHandler.ts',
+      'packages/engine/src/services/units/handlers/SupportVehicleUnitHandler.ts',
     );
     expect(res.owner).toContain(
-      'src/utils/construction/vehicle/supportWeight.ts',
+      'packages/engine/src/utils/construction/vehicle/supportWeight.ts',
     );
     expect(res.owner).toContain(
-      'src/utils/construction/vehicle/supportPatchworkArmor.ts',
+      'packages/engine/src/utils/construction/vehicle/supportPatchworkArmor.ts',
     );
     const fiveWay = res.stimuli.filter(
       (s) => s.kind === 'discriminating' && s.distinguishesAllFive,

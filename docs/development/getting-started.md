@@ -115,12 +115,14 @@ npm run test:cdn-access
 
 ```
 mekstation/
-├── src/
+├── src/                 # The web app
 │   ├── components/      # React UI components
 │   ├── pages/           # Next.js pages and API routes
-│   ├── services/        # Business logic services
-│   ├── types/           # TypeScript type definitions
-│   └── utils/           # Utility functions and calculations
+│   └── stores/          # Browser state
+├── packages/
+│   ├── engine/          # Rules, unit construction, battle engine, simulator, types
+│   ├── play/            # Sessions, campaigns, replays
+│   └── server/          # Online matches, storage, API route bodies
 ├── config/
 │   └── mm-data-assets.json  # Asset version pinning
 ├── public/
@@ -188,7 +190,7 @@ node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 
 ### Type System
 
-Core types are in `src/types/`:
+Core types are in `packages/engine/src/types/`:
 
 ```typescript
 // Import from core
@@ -198,7 +200,7 @@ import { IEntity, ITechBaseEntity } from '@/types/core';
 
 ### Services
 
-Business logic is in `src/services/`:
+Which part holds what, and what it may import, is in [`packages/README.md`](../../packages/README.md). Unit and equipment services are in `packages/engine/src/services/`:
 
 - `units/` - Unit loading, search and custom units
 - `equipment/` - Equipment data access

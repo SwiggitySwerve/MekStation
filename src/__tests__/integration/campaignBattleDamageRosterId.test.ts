@@ -33,7 +33,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBattleProcessor';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -58,6 +58,7 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 
+import { liveCampaignStores } from './fastForwardCampaignStores';
 import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
@@ -126,7 +127,9 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
     // and the (pure) re-derived outcome, as `createCapturingRunner` does.
     const fought: { session: IGameSession; outcome: ICombatOutcome }[] = [];
     const runner: FastForwardBattleRunner = async (handoff) => {
-      const detail = await runFastForwardBattle(handoff);
+      const detail = await runFastForwardBattle(handoff, {
+        stores: liveCampaignStores,
+      });
       if (!detail) return null;
       fought.push({
         session: detail.session,

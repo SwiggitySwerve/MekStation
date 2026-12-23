@@ -23,7 +23,7 @@
  * tactical client emits neither `PROJECTION_REWOUND` nor
  * `PROJECTION_REBUILDING` today (see the reserved
  * `TacticalLifecycleProjectionSignal` in
- * `src/lib/multiplayer/tacticalLifecycleState.ts`), and no branch identity is
+ * `packages/play/src/lib/multiplayer/tacticalLifecycleState.ts`), and no branch identity is
  * persisted for a live match outside the journal-authority path. Asserting a
  * branch here would assert a constant. It lands with the branch leaf.
  *

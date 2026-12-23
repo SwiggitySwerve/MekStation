@@ -18,6 +18,7 @@ import { prepareBody } from '../gallery/prepare';
 import { repairSplitHips } from '../gallery/repairSplitHips';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -75,12 +76,19 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('bandersnatch-bndr-01ar');
     expect(record.approved).toBe(false);
-    expect(row.clear).toBe(4);
+    expect(record.variants).toHaveLength(4);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     expect(record.checks).toMatchObject({
-      geometry: true,
+      removals: true,
       sections: true,
+      custom: true,
+      registration: true,
       paired: 10,
     });
+    expect(record.review).toEqual([]);
     const print = await read();
     for (const level of ['studio', 'board'] as const) {
       const { table, repairs } = record.levels[level];

@@ -10,7 +10,7 @@
     "result": "pass-fail",
     "sameConditions": [
       "Run from the repository root on the current checkout.",
-      "Use Windows-safe npm.cmd and npx.cmd entrypoints.",
+      "Use Windows-safe npm and npx entrypoints.",
       "Use deterministic local fixtures and the Playwright webServer defined in playwright.config.ts.",
       "Do not update snapshots or regenerate catalog data during scenario validation.",
       "Record command exit code, duration, selected tier, and bounded stdout/stderr evidence for every selected check."
@@ -52,7 +52,7 @@
           "id": "app-route-mobile-pwa-browser",
           "tier": "core",
           "required": true,
-          "command": "npx.cmd playwright test e2e/app-routes.spec.ts e2e/mobile-navigation.spec.ts e2e/pwa.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/app-routes.spec.ts e2e/mobile-navigation.spec.ts e2e/pwa.spec.ts --project=chromium",
           "evidence": [
             "e2e/app-routes.spec.ts",
             "e2e/mobile-navigation.spec.ts",
@@ -63,12 +63,12 @@
           "id": "strict-app-shell-route-recovery-browser",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run verify:qc:app-shell",
+          "command": "npm run verify:qc:app-shell",
           "evidence": ["e2e/app-shell-route-proof.spec.ts"]
         }
       ],
       "notes": [
-        "Full Chromium E2E remains available through npm.cmd run test:e2e; this scenario uses the focused route, mobile, and PWA shell specs plus the strict app-shell route/deep-link/refresh proof."
+        "Full Chromium E2E remains available through npm run test:e2e; this scenario uses the focused route, mobile, and PWA shell specs plus the strict app-shell route/deep-link/refresh proof."
       ]
     },
     {
@@ -87,35 +87,35 @@
           "id": "official-assets-strict",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run validate:assets:strict",
+          "command": "npm run validate:assets:strict",
           "evidence": ["scripts/mm-data/validate-assets.ts"]
         },
         {
           "id": "schema-generation-check",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run schema:gen-check",
+          "command": "npm run schema:gen-check",
           "evidence": ["scripts/generate-zod-schemas.mjs"]
         },
         {
           "id": "representative-family-data-gate",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run qc:wave4:family-data:validate",
+          "command": "npm run qc:wave4:family-data:validate",
           "evidence": ["scripts/qc/validate-wave4-family-data-gate.mjs"]
         },
         {
           "id": "compendium-browser-flow",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd playwright test e2e/compendium.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/compendium.spec.ts --project=chromium",
           "evidence": ["e2e/compendium.spec.ts"]
         },
         {
           "id": "catalog-api-contracts",
           "tier": "extended",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/__tests__/api/catalog.test.ts src/__tests__/api/units.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/__tests__/api/catalog.test.ts src/__tests__/api/units.test.ts --no-coverage",
           "evidence": [
             "src/__tests__/api/catalog.test.ts",
             "src/__tests__/api/units.test.ts"
@@ -142,14 +142,14 @@
           "id": "battlemech-bv-validator",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run validate:bv",
+          "command": "npm run validate:bv",
           "evidence": ["scripts/validate-bv.ts"]
         },
         {
           "id": "nonmech-bv-validators",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run validate:vehicle && npm.cmd run validate:aerospace && npm.cmd run validate:ba-bv && npm.cmd run validate:proto && npm.cmd run validate:infantry",
+          "command": "npm run validate:vehicle && npm run validate:aerospace && npm run validate:ba-bv && npm run validate:proto && npm run validate:infantry",
           "evidence": [
             "scripts/validate-vehicle-bv.ts",
             "scripts/validate-aerospace-bv.ts",
@@ -162,14 +162,14 @@
           "id": "representative-family-data-gate",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run qc:wave4:family-data:validate",
+          "command": "npm run qc:wave4:family-data:validate",
           "evidence": ["scripts/qc/validate-wave4-family-data-gate.mjs"]
         },
         {
           "id": "customizer-browser-flow",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd playwright test e2e/customizer.spec.ts e2e/exotic-mech.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/customizer.spec.ts e2e/exotic-mech.spec.ts --project=chromium",
           "evidence": ["e2e/customizer.spec.ts", "e2e/exotic-mech.spec.ts"]
         }
       ],
@@ -193,14 +193,14 @@
           "id": "force-encounter-browser-flow",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd playwright test e2e/force.spec.ts e2e/encounter.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/force.spec.ts e2e/encounter.spec.ts --project=chromium",
           "evidence": ["e2e/force.spec.ts", "e2e/encounter.spec.ts"]
         },
         {
           "id": "strict-encounter-combat-continuity",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run verify:qc:encounter-combat-continuity",
+          "command": "npm run verify:qc:encounter-combat-continuity",
           "evidence": [
             "src/components/gameplay/pages/preBattle/__tests__/usePreBattleLaunch.test.ts",
             "src/components/gameplay/pages/preBattle/__tests__/preBattleLaunchLinkage.test.ts",
@@ -212,11 +212,11 @@
           "id": "force-encounter-service-contracts",
           "tier": "core",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/services/forces/__tests__/ForceService.test.ts src/services/encounter/__tests__/EncounterService.test.ts src/services/encounter/__tests__/encounterToGameSession.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/server/src/services/forces/__tests__/ForceService.test.ts packages/server/src/services/encounter/__tests__/EncounterService.test.ts packages/play/src/services/encounter/__tests__/encounterToGameSession.test.ts --no-coverage",
           "evidence": [
-            "src/services/forces/__tests__/ForceService.test.ts",
-            "src/services/encounter/__tests__/EncounterService.test.ts",
-            "src/services/encounter/__tests__/encounterToGameSession.test.ts"
+            "packages/server/src/services/forces/__tests__/ForceService.test.ts",
+            "packages/server/src/services/encounter/__tests__/EncounterService.test.ts",
+            "packages/play/src/services/encounter/__tests__/encounterToGameSession.test.ts"
           ]
         }
       ],
@@ -247,7 +247,7 @@
           "id": "tactical-projection-scenario-jest",
           "tier": "core",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts --no-coverage",
           "evidence": [
             "src/testing/__tests__/tactical-map.movement-scenarios.test.ts",
             "src/testing/__tests__/tactical-map.combat-scenarios.test.ts"
@@ -257,7 +257,7 @@
           "id": "tactical-map-browser-smoke",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd playwright test e2e/tactical-map-visual-smoke.spec.ts e2e/tactical-action-menu.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/tactical-map-visual-smoke.spec.ts e2e/tactical-action-menu.spec.ts --project=chromium",
           "evidence": [
             "e2e/tactical-map-visual-smoke.spec.ts",
             "e2e/tactical-action-menu.spec.ts"
@@ -284,25 +284,25 @@
           "id": "combat-validation-suite",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run validate:combat",
+          "command": "npm run validate:combat",
           "evidence": ["scripts/validate-combat-suite.mjs"]
         },
         {
           "id": "combat-gap-summary",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run validate:combat:gaps -- --format=summary",
+          "command": "npm run validate:combat:gaps -- --format=summary",
           "evidence": ["scripts/print-combat-validation-gaps.ts"]
         },
         {
           "id": "interactive-engine-agreement",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts src/engine/__tests__/InteractiveSession.movement.scenario.test.ts src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts packages/engine/src/engine/__tests__/InteractiveSession.movement.scenario.test.ts packages/engine/src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts --no-coverage",
           "evidence": [
-            "src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts",
-            "src/engine/__tests__/InteractiveSession.movement.scenario.test.ts",
-            "src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts"
+            "packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts",
+            "packages/engine/src/engine/__tests__/InteractiveSession.movement.scenario.test.ts",
+            "packages/engine/src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts"
           ]
         }
       ],
@@ -327,7 +327,7 @@
           "id": "campaign-economy-browser-flow",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run verify:qc:campaign-economy:browser",
+          "command": "npm run verify:qc:campaign-economy:browser",
           "evidence": [
             "e2e/campaign-economy-browser.spec.ts",
             "e2e/campaign-flow.spec.ts",
@@ -339,24 +339,24 @@
           "id": "campaign-economy-contracts",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run verify:qc:campaign-economy:contracts",
+          "command": "npm run verify:qc:campaign-economy:contracts",
           "evidence": [
             "src/stores/campaign/__tests__/useCampaignStore.outcomes.test.ts",
             "src/stores/campaign/__tests__/campaignBaySelectors.test.ts",
             "src/stores/campaign/__tests__/campaignBayActions.test.ts",
             "src/stores/campaign/__tests__/campaignCommandActions.test.ts",
-            "src/lib/campaign/processors/__tests__/salvageProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/repairQueueBuilderProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/acquisitionProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
+            "packages/play/src/lib/campaign/processors/__tests__/salvageProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/repairQueueBuilderProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/acquisitionProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
           ]
         },
         {
           "id": "campaign-operations-queue",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run verify:qc:campaign-operations",
+          "command": "npm run verify:qc:campaign-operations",
           "evidence": [
             "src/components/campaign/dashboard/__tests__/CampaignOperationsQueueCard.test.tsx",
             "src/components/campaign/dashboard/CampaignDashboardActivityCards.tsx",
@@ -365,7 +365,7 @@
         }
       ],
       "notes": [
-        "The broad npm.cmd test -- --runInBand lane is intentionally replaced here by focused campaign economy contracts and a strict Chromium browser flow."
+        "The broad npm test -- --runInBand lane is intentionally replaced here by focused campaign economy contracts and a strict Chromium browser flow."
       ]
     },
     {
@@ -385,7 +385,7 @@
           "id": "multiplayer-browser-route-flow",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run verify:qc:multiplayer:browser",
+          "command": "npm run verify:qc:multiplayer:browser",
           "evidence": [
             "e2e/p2p-sync.spec.ts",
             "e2e/playtest-mp-smoke.spec.ts",
@@ -397,16 +397,16 @@
           "id": "multiplayer-fog-reconnect-contracts",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run verify:qc:multiplayer:contracts",
+          "command": "npm run verify:qc:multiplayer:contracts",
           "evidence": [
             "src/__tests__/unit/api/multiplayerMatchesFog.test.ts",
             "src/__tests__/unit/api/multiplayerSpectate.test.ts",
             "src/__tests__/integration/phase4Multiplayer.test.ts",
-            "src/lib/multiplayer/__tests__/turnOwnership.test.ts",
-            "src/lib/multiplayer/server/__tests__/ServerMatchHost.test.ts",
-            "src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts",
-            "src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
-            "src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts"
+            "packages/play/src/lib/multiplayer/__tests__/turnOwnership.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts",
+            "packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts"
           ]
         }
       ],
@@ -433,7 +433,7 @@
           "id": "replay-browser-flow",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd playwright test e2e/replay-player.spec.ts e2e/simulation-viewer.spec.ts --project=chromium",
+          "command": "npx playwright test e2e/replay-player.spec.ts e2e/simulation-viewer.spec.ts --project=chromium",
           "evidence": [
             "e2e/replay-player.spec.ts",
             "e2e/simulation-viewer.spec.ts"
@@ -443,20 +443,20 @@
           "id": "replay-determinism-contract",
           "tier": "core",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts --no-coverage",
           "evidence": [
-            "src/simulation/__tests__/replay-determinism.integration.test.ts"
+            "packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts"
           ]
         },
         {
           "id": "active-session-recovery-browser",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run verify:qc:replay-recovery",
+          "command": "npm run verify:qc:replay-recovery",
           "evidence": [
             "e2e/active-session-recovery.spec.ts",
             "src/stores/__tests__/useGameplayStore.recover.test.ts",
-            "src/engine/__tests__/InteractiveSession.recovery.test.ts"
+            "packages/engine/src/engine/__tests__/InteractiveSession.recovery.test.ts"
           ]
         }
       ],
@@ -480,21 +480,21 @@
           "id": "desktop-build-smoke",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run electron:test:build",
+          "command": "npm run electron:test:build",
           "evidence": ["desktop/scripts/test-build.js"]
         },
         {
           "id": "desktop-packaged-artifact-audit",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run electron:test:security -- --json",
+          "command": "npm run electron:test:security -- --json",
           "evidence": ["desktop/scripts/validate-packaged-security.js"]
         },
         {
           "id": "desktop-local-service-contracts",
           "tier": "standard",
           "required": true,
-          "command": "cd desktop && npm.cmd test -- --runTestsByPath services/local/__tests__/RecentFilesService.test.ts services/local/__tests__/SettingsService.test.ts",
+          "command": "cd desktop && npm test -- --runTestsByPath services/local/__tests__/RecentFilesService.test.ts services/local/__tests__/SettingsService.test.ts",
           "evidence": [
             "desktop/services/local/__tests__/RecentFilesService.test.ts",
             "desktop/services/local/__tests__/SettingsService.test.ts"
@@ -504,7 +504,7 @@
           "id": "vault-api-security-contracts",
           "tier": "standard",
           "required": true,
-          "command": "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/__tests__/api/vault/vault.test.ts src/__tests__/api/vault/unlock.test.ts src/__tests__/api/vault/sign.test.ts src/__tests__/api/vault/share.test.ts src/__tests__/api/vault/identity.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/__tests__/api/vault/vault.test.ts src/__tests__/api/vault/unlock.test.ts src/__tests__/api/vault/sign.test.ts src/__tests__/api/vault/share.test.ts src/__tests__/api/vault/identity.test.ts --no-coverage",
           "evidence": [
             "src/__tests__/api/vault/vault.test.ts",
             "src/__tests__/api/vault/unlock.test.ts",
@@ -534,7 +534,7 @@
           "id": "ci-required-check-contract",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run qc:openspec-ci:validate",
+          "command": "npm run qc:openspec-ci:validate",
           "evidence": [
             "scripts/qc/validate-openspec-ci-quality.mjs",
             ".github/workflows/pr-checks.yml",
@@ -545,14 +545,14 @@
           "id": "openspec-strict",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run openspec:validate",
+          "command": "npm run openspec:validate",
           "evidence": ["openspec"]
         },
         {
           "id": "qc-registry-contract",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run qc:validate",
+          "command": "npm run qc:validate",
           "evidence": [
             "docs/qc/mekstation-qc-registry.json",
             "scripts/qc/validate-qc-registry.mjs"
@@ -562,7 +562,7 @@
           "id": "repo-static-quality-gates",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run typecheck -- --pretty false && npm.cmd run lint && npm.cmd run format:check",
+          "command": "npm run typecheck -- --pretty false && npm run lint && npm run format:check",
           "evidence": ["package.json"]
         }
       ],
@@ -587,7 +587,7 @@
           "id": "maintenance-baseline-gate",
           "tier": "core",
           "required": true,
-          "command": "npm.cmd run maintain:scan:gate",
+          "command": "npm run maintain:scan:gate",
           "evidence": [
             "docs/qc/maintenance-baseline.json",
             "scripts/maintenance/scan-maintenance.mjs"
@@ -608,7 +608,7 @@
           "id": "maintenance-qc-lane-selection",
           "tier": "standard",
           "required": true,
-          "command": "npm.cmd run qc:select -- --surface=maintenance-code-health",
+          "command": "npm run qc:select -- --surface=maintenance-code-health",
           "evidence": [
             "docs/qc/mekstation-qc-registry.json",
             "scripts/qc/select-qc-lanes.mjs"
@@ -618,7 +618,7 @@
           "id": "raw-maintenance-inventory",
           "tier": "diagnostic",
           "required": false,
-          "command": "npm.cmd run maintain:scan -- --scope=src --limit=80",
+          "command": "npm run maintain:scan -- --scope=src --limit=80",
           "evidence": ["scripts/maintenance/scan-maintenance.mjs"]
         }
       ],

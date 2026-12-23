@@ -30,16 +30,6 @@ describe('Layout', () => {
       expect(screen.getByText('Main content')).toBeInTheDocument();
     });
 
-    it('should render with default title', () => {
-      render(
-        <Layout>
-          <div>Content</div>
-        </Layout>,
-      );
-
-      expect(document.title).toBeDefined();
-    });
-
     /** @spec openspec/specs/app-navigation/spec.md */
     describe('Route document titles', () => {
       // React hoists <title> into document.head, outside the container.

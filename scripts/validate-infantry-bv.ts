@@ -28,16 +28,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 
-import type { IInfantryBVBreakdown } from '../src/utils/construction/infantry/infantryBV';
+import type { IInfantryBVBreakdown } from '../packages/engine/src/utils/construction/infantry/infantryBV';
 
-import { SquadMotionType } from '../src/types/unit/BaseUnitInterfaces';
-import { UnitType } from '../src/types/unit/BattleMechInterfaces';
+import { SquadMotionType } from '../packages/engine/src/types/unit/BaseUnitInterfaces';
+import { UnitType } from '../packages/engine/src/types/unit/BattleMechInterfaces';
 import {
   InfantryArmorKit,
   type IInfantry,
   type IInfantryFieldGun,
-} from '../src/types/unit/PersonnelInterfaces';
-import { calculateBattleValueForUnit } from '../src/utils/construction/battleValueCalculations';
+} from '../packages/engine/src/types/unit/PersonnelInterfaces';
+import { calculateBattleValueForUnit } from '../packages/engine/src/utils/construction/battleValueCalculations';
 
 // =============================================================================
 // Report types

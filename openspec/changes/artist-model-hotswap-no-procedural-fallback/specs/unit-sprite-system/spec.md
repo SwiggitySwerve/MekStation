@@ -44,34 +44,34 @@ A deterministic total mapper SHALL classify any BattleTech equipment mount throu
 
 1. When omitted sections are non-empty, it SHALL segment and cap the bare body surfaces first.
 2. It SHALL mount only non-omitted exterior weapons onto non-omitted `PRIMARY` seat hardpoints matching location and facing (falling back to front seats in the same location when no rear seat exists), skipping `ALTERNATE` and `CLEAR_ONLY` seats so co-located seats never double-stack.
-3. A shared seat SHALL divide the available span among its weapons in loadout order. Each module SHALL fit its own part of the span, with separate bores and a physical connection to the correct pose group, either directly or through a mounting plate or saddle. Recessed seats SHALL keep their muzzles outside the retained housing.
+3. A seat SHALL hold one weapon, except a reviewed pair which holds both at full size. Every weapon SHALL have the one size of its kind and the weight class of the mech, with a physical connection to the correct pose group, either directly or through a mounting plate or saddle. Recessed seats SHALL keep their muzzles outside the retained housing. A weapon without a point SHALL be left off and named. The rules for sizes, extra and moved points and left-off weapons are in the [gallery hardpoint change](../../../automate-gallery-hardpoints/specs/unit-sprite-system/spec.md).
 4. Any unoccupied seat carrying an `emptyCover` specification SHALL receive a flush cover plate so stripped artist bodies leave no open holes when weapons are removed.
-5. A retained launcher housing SHALL use its own reviewed opening, forward depth and rest frame. Missile swaps SHALL replace the face with the correct number of bores. A gun or an empty port SHALL use a backing plate that reaches the housing. All hardware SHALL disappear with its seat.
+5. A retained launcher housing SHALL use its own reviewed opening, forward depth and rest frame. Missile swaps SHALL replace the face with the correct number of bores at the table tube size. A gun or an empty port SHALL use a backing plate that reaches the housing. All hardware SHALL disappear with its seat.
 
 #### Scenario: The same launcher fits different artist housings
 
 - **GIVEN** the Catapult C1 arm pods and the Panther center torso housing
 - **WHEN** a custom loadout puts an LRM on either model at board or studio detail
-- **THEN** the face SHALL fill that seat's opening and remain flush with the housing
-- **AND** a Catapult with one LRM-15 in each pod SHALL reproduce the positions, normals and indices of the reviewed C1 launcher faces
+- **THEN** the face SHALL remain flush with the housing, with the rack's full number of bores at the table tube size for the mech's weight class
+- **AND** a rack too large for the opening SHALL spread past it instead of shrinking
 
-#### Scenario: A pair of weapons shares a recessed seat
+#### Scenario: A second weapon has no point of its own
 
-- **GIVEN** a Catapult torso laser housing with two custom lasers on one plug
-- **WHEN** the assembler fits the pair
-- **THEN** both muzzles SHALL clear the original collar and the two guns SHALL remain separate and connected to the torso
+- **GIVEN** a body location with one seat, no extra point and no reviewed pair
+- **WHEN** the loadout puts two lasers on that location
+- **THEN** one laser SHALL be drawn at full size, clear of any printed collar, and the other SHALL be left off and named
 
 #### Scenario: Custom non-stock loadout mounts on real artist bare body
 
 - **GIVEN** a prepared bare body and a custom non-stock loadout with mixed weapon families
 - **WHEN** `assembleCustomMount` runs
-- **THEN** every exterior weapon SHALL be sculpted and seated at an eligible `PRIMARY` hardpoint with zero blocky procedural chassis parts
+- **THEN** every exterior weapon with a point SHALL be sculpted and seated at an eligible `PRIMARY` hardpoint, every other one SHALL be named as left off, and there SHALL be zero blocky procedural chassis parts
 
 #### Scenario: Co-located alternate seats never double-stack
 
 - **GIVEN** a chassis hardpoint table with `PRIMARY` and `ALTERNATE` seats sharing one coordinate (such as Panther `right-forearm` and `right-forearm-turned`)
 - **WHEN** `assembleCustomMount` mounts two Right Arm weapons
-- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot and the two weapons SHALL share the forearm saddle vertically
+- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot, and the second weapon SHALL take an extra point or a reviewed pair of that location, or be left off and named
 
 #### Scenario: Removing weapons caps stripped required seats
 

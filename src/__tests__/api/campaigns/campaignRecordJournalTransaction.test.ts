@@ -45,9 +45,9 @@ import {
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
   CAMPAIGN_STREAM_TYPE,
-  computeCampaignStateDigest,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';

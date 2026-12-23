@@ -5,33 +5,33 @@
  */
 import { z } from 'zod';
 
-import type { IBlkDocument } from '../src/types/formats/BlkFormat';
-import type { VehicleWeightBreakdown } from '../src/utils/construction/vehicle/weightComposition';
+import type { IBlkDocument } from '../packages/engine/src/types/formats/BlkFormat';
+import type { VehicleWeightBreakdown } from '../packages/engine/src/utils/construction/vehicle/weightComposition';
 
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
 import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
-} from '../src/services/units/handlers/initializeHandlers';
-import { ProtoMechUnitHandler } from '../src/services/units/handlers/ProtoMechUnitHandler';
-import { measureSupportVehicle } from '../src/services/units/handlers/supportRegistryMass';
-import { SupportVehicleUnitHandler } from '../src/services/units/handlers/SupportVehicleUnitHandler';
+} from '../packages/engine/src/services/units/handlers/initializeHandlers';
+import { ProtoMechUnitHandler } from '../packages/engine/src/services/units/handlers/ProtoMechUnitHandler';
+import { measureSupportVehicle } from '../packages/engine/src/services/units/handlers/supportRegistryMass';
+import { SupportVehicleUnitHandler } from '../packages/engine/src/services/units/handlers/SupportVehicleUnitHandler';
 import {
   computeNativeTankWeight,
   computeNativeVTOLWeight,
-} from '../src/services/units/handlers/vehicleHandlerWeight';
-import { VehicleUnitHandler } from '../src/services/units/handlers/VehicleUnitHandler';
-import { VTOLUnitHandler } from '../src/services/units/handlers/VTOLUnitHandler';
+} from '../packages/engine/src/services/units/handlers/vehicleHandlerWeight';
+import { VehicleUnitHandler } from '../packages/engine/src/services/units/handlers/VehicleUnitHandler';
+import { VTOLUnitHandler } from '../packages/engine/src/services/units/handlers/VTOLUnitHandler';
 import {
   UnitLoaderService,
   type IRawSerializedUnit,
-} from '../src/services/units/unitLoaderService';
-import { getUnitTypeRegistry } from '../src/services/units/UnitTypeRegistry';
-import { UnitType } from '../src/types/unit/BattleMechInterfaces';
+} from '../packages/engine/src/services/units/unitLoaderService';
+import { getUnitTypeRegistry } from '../packages/engine/src/services/units/UnitTypeRegistry';
+import { UnitType } from '../packages/engine/src/types/unit/BattleMechInterfaces';
 import {
   isProtoMech,
   type IProtoMech,
-} from '../src/types/unit/PersonnelInterfaces';
+} from '../packages/engine/src/types/unit/PersonnelInterfaces';
 import {
   isSupportVehicle,
   isVehicle,
@@ -39,19 +39,19 @@ import {
   type ISupportVehicle,
   type IVehicle,
   type IVTOL,
-} from '../src/types/unit/VehicleInterfaces';
-import { measureBlkSourceMass } from '../src/utils/construction/blkSourceMass';
-import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
-import { calculateVerifierStructureWeight } from '../src/utils/construction/structureCalculations';
+} from '../packages/engine/src/types/unit/VehicleInterfaces';
+import { measureBlkSourceMass } from '../packages/engine/src/utils/construction/blkSourceMass';
+import { computeProtoWeightBreakdown } from '../packages/engine/src/utils/construction/protomech';
+import { calculateVerifierStructureWeight } from '../packages/engine/src/utils/construction/structureCalculations';
 import {
   roundTonnage,
   type MassPrecision,
-} from '../src/utils/physical/tonnage';
-import { isValidWeight } from '../src/utils/physical/weightUtils';
+} from '../packages/engine/src/utils/physical/tonnage';
+import { isValidWeight } from '../packages/engine/src/utils/physical/weightUtils';
 import {
   assessUnitWeight,
   usesKilogramStandard,
-} from '../src/utils/validation/unitWeight';
+} from '../packages/engine/src/utils/validation/unitWeight';
 import {
   buildDeltaReport,
   FAMILIES,

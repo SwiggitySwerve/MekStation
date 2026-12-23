@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { locateAll, SOURCE_ROOTS } from './lib/package-roots.cjs';
 import { copyDirectory } from './next/copy-directory.mjs';
 import {
   isDeploymentFile,
@@ -24,9 +25,11 @@ import { bundleServerRuntime } from './next/server-runtime-bundle.mjs';
 const require = createRequire(import.meta.url);
 const {
   SERVER_RUNTIME_BUNDLE_DIR,
-} = require('../src/lib/server/serverRuntimeBundles.js');
+} = require('../packages/play/src/lib/server/serverRuntimeBundles.js');
 
 const root = process.cwd();
+// `src`, and each package that exists yet.
+const sourceRoots = locateAll(root, 'src');
 const nextDir = path.resolve(
   root,
   /^[0-9a-f]{64}$/.test(process.env.CAMP01_RUNTIME_LEASE ?? '')
@@ -132,7 +135,7 @@ function assertBundlePackagesDiscovered(externals, requests) {
   const missing = externals.filter((request) => !discovered.has(request));
   if (missing.length > 0) {
     throw new Error(
-      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
+      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (packages/play/src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
     );
   }
 }
@@ -161,7 +164,7 @@ async function copyRuntimeLoaders(runtimePackages) {
   }
 }
 
-// public/ and src/ are hard-linked: about 14,000 checkout files whose copying
+// public/ and the source roots are hard-linked: about 14,000 checkout files whose copying
 // was most of this step. Nothing writes into the image, deleting it only drops
 // links, and Docker COPY, artifact uploads and the Electron image copy read the
 // bytes into independent files. Git replaces files, so a checkout leaves the
@@ -201,8 +204,9 @@ function copyMegaMekBVCache() {
   copyRuntimeFile(megaMekBVCacheRelativePath, 'MegaMek BV cache');
 }
 
-// The custom server loads src through tsx inside the standalone tree, so every
-// file src imports from outside src must ship with it (public/ is copied whole).
+// The custom server loads its source through tsx inside the standalone tree, so
+// every file a source root imports from outside them must ship with it (public/
+// is copied whole).
 // #2655's src import of scripts/equipment-catalog/capital-bv.json was missing and
 // the multiplayer runtime failed to load (2026-11-04 nightly). Static relative
 // imports only; test and story files are not runtime closure.
@@ -241,13 +245,13 @@ function resolveRelativeImport(fromFile, specifier) {
 }
 
 function collectSourceClosure() {
-  const srcDir = path.join(root, 'src');
-  const publicDir = path.join(root, 'public');
+  const sourceDirs = sourceRoots.map((directory) => path.join(root, directory));
+  const shippedDirs = [...sourceDirs, path.join(root, 'public')];
   const shipped = (file) =>
-    !isPathOutside(srcDir, file) || !isPathOutside(publicDir, file);
-  const queue = listSourceFiles(srcDir).filter(
-    (file) => !TEST_FILE.test(posixRel(file)),
-  );
+    shippedDirs.some((directory) => !isPathOutside(directory, file));
+  const queue = sourceDirs
+    .flatMap(listSourceFiles)
+    .filter((file) => !TEST_FILE.test(posixRel(file)));
   const outside = new Set();
   while (queue.length > 0) {
     const file = queue.pop();
@@ -302,7 +306,10 @@ function validateHydrationDestinations(runtimePackages = []) {
     [standaloneConfigPath, 'standalone config'],
     [generatedServerPath, 'standalone server'],
     [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
-    [path.join(standaloneDir, 'src'), 'standalone source tree'],
+    ...sourceRoots.map((directory) => [
+      path.join(standaloneDir, directory),
+      'standalone source tree',
+    ]),
     [
       path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
       'prebuilt server runtime',
@@ -328,11 +335,11 @@ function validateHydrationDestinations(runtimePackages = []) {
   }
 
   const sourceTargetPairs = [
-    [
-      path.join(root, 'src'),
-      path.join(standaloneDir, 'src'),
+    ...sourceRoots.map((directory) => [
+      path.join(root, directory),
+      path.join(standaloneDir, directory),
       'standalone source tree',
-    ],
+    ]),
     ...runtimeModuleDirs.map((dirName) => [
       path.join(root, 'node_modules', dirName),
       path.join(standaloneDir, 'node_modules', dirName),
@@ -460,12 +467,21 @@ async function main() {
     path.join(root, 'tsconfig.json'),
     path.join(standaloneDir, 'tsconfig.json'),
   );
-  await copyDir(
-    path.join(root, 'src'),
-    path.join(standaloneDir, 'src'),
-    'standalone source tree',
-    linkCheckoutFiles,
-  );
+  // A package this checkout does not have must not survive from an older image.
+  for (const directory of SOURCE_ROOTS) {
+    if (sourceRoots.includes(directory)) {
+      await copyDir(
+        path.join(root, directory),
+        path.join(standaloneDir, directory),
+        'standalone source tree',
+        linkCheckoutFiles,
+      );
+    } else {
+      const stale = path.join(standaloneDir, directory);
+      assertSafeDestinationPath(standaloneDir, stale, 'stale source tree');
+      fs.rmSync(stale, { recursive: true, force: true });
+    }
+  }
   copySourceClosure(sourceClosure);
   await copyRuntimeLoaders(runtimePackages.directories);
   for (const source of runtimePackages.files) {
@@ -546,10 +562,19 @@ async function main() {
     assertNativeBindingsLoad(standaloneDir);
   }
 
+  // server.js hands the socket to the server module both servers run on.
   const hydratedServer = fs.readFileSync(generatedServerPath, 'utf8');
+  const hydratedHttpServer = fs.readFileSync(
+    path.join(
+      standaloneDir,
+      'packages/server/src/lib/server/multiplayerHttpServer.js',
+    ),
+    'utf8',
+  );
   if (
-    !hydratedServer.includes('/api/multiplayer/socket') ||
-    !hydratedServer.includes("server.on('upgrade'")
+    !hydratedServer.includes('multiplayerHttpServer.js') ||
+    !hydratedHttpServer.includes('/api/multiplayer/socket') ||
+    !hydratedHttpServer.includes("server.on('upgrade'")
   ) {
     throw new Error(
       'Hydrated standalone server is missing multiplayer upgrade wiring.',
@@ -569,7 +594,9 @@ async function main() {
           path.join(standaloneDir, megaMekBVCacheRelativePath),
         ),
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
-        sourceTree: rel(path.join(standaloneDir, 'src')),
+        sourceTrees: sourceRoots.map((directory) =>
+          rel(path.join(standaloneDir, directory)),
+        ),
         sourceClosure: sourceClosure.map(posixRel),
         serverRuntime: serverRuntime.files.map(rel),
       },

@@ -7,7 +7,6 @@
 import { EquipmentCategory } from '@/types/equipment';
 import {
   EQUIPMENT_COLORS,
-  EquipmentColorType,
   getEquipmentColors,
   getEquipmentColorClasses,
   categoryToColorType,
@@ -17,36 +16,6 @@ import {
 
 describe('Equipment Colors', () => {
   describe('EQUIPMENT_COLORS constant', () => {
-    it('should have all equipment color types defined', () => {
-      const types: EquipmentColorType[] = [
-        'weapon',
-        'ammunition',
-        'heatsink',
-        'electronics',
-        'physical',
-        'movement',
-        'structural',
-        'misc',
-      ];
-
-      for (const type of types) {
-        expect(EQUIPMENT_COLORS[type]).toBeDefined();
-      }
-    });
-
-    it('should have complete color definitions for each type', () => {
-      for (const type of Object.keys(
-        EQUIPMENT_COLORS,
-      ) as EquipmentColorType[]) {
-        const colors = EQUIPMENT_COLORS[type];
-        expect(colors.bg).toBeDefined();
-        expect(colors.border).toBeDefined();
-        expect(colors.text).toBeDefined();
-        expect(colors.hoverBg).toBeDefined();
-        expect(colors.badge).toBeDefined();
-      }
-    });
-
     it('should have weapon colors as yellow', () => {
       expect(EQUIPMENT_COLORS.weapon.bg).toBe('bg-yellow-600');
     });

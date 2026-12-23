@@ -29,7 +29,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -45,6 +45,7 @@ import {
   serverPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -69,6 +70,8 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -133,7 +136,10 @@ function routeCampaignRequests(server: ICampaignServer): void {
 export interface IControlledHost {
   readonly transport: ICampaignSyncTransport;
   readonly sent: ICampaignIntent[];
-  /** The host commits the AdvanceDay: the record moves a day and a version. */
+  /**
+   * The host commits the AdvanceDay as the real one does: the record moves a
+   * day and a version and owes that day's work, then the intent is acked.
+   */
   readonly commit: () => void;
   /** The host refuses the AdvanceDay with an Error frame. */
   readonly refuse: () => void;
@@ -159,6 +165,10 @@ function controlledHost(
           currentDate: new Date(
             Date.parse(record.body.currentDate) + DAY_MS,
           ).toISOString(),
+          owedDayWork: [
+            ...(record.body.owedDayWork ?? []),
+            record.body.currentDate,
+          ],
         },
       };
       const ts = new Date().toISOString();
@@ -175,6 +185,12 @@ function controlledHost(
           scope: 'campaign',
           payload: { newDay: sent.length },
         },
+      } as IServerMessage);
+      emit({
+        kind: 'IntentAck',
+        matchId,
+        ts,
+        intentId: sent[sent.length - 1].intentId,
       } as IServerMessage);
     },
     refuse: () =>
@@ -297,7 +313,7 @@ export async function buildDayWorld(
     useCampaignPersistenceStore.getState().markDirty();
     await useCampaignPersistenceStore.getState().saveCampaign();
   }
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   pipeline.register(options.processor);

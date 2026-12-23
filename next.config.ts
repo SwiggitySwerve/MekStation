@@ -123,8 +123,12 @@ const nextConfig = (phase: string): NextConfig => ({
   // (equipmentBVResolver.ts uses fs/path for catalog loading at runtime)
   turbopack: {
     resolveAlias: {
-      fs: { browser: './src/utils/construction/emptyModule.ts' },
-      path: { browser: './src/utils/construction/emptyModule.ts' },
+      fs: {
+        browser: './packages/engine/src/utils/construction/emptyModule.ts',
+      },
+      path: {
+        browser: './packages/engine/src/utils/construction/emptyModule.ts',
+      },
       ...productionHarnessAliases(phase === PHASE_PRODUCTION_BUILD, false),
     },
   },
@@ -151,9 +155,19 @@ const nextConfig = (phase: string): NextConfig => ({
     '/*': deploymentTraceExcludes,
   },
 
-  // Retain Next's ESM externals policy for the remaining --webpack commands.
+  // Next 16.3+ writes its own block into AGENTS.md when `next dev` starts, and
+  // 16.4+ adds upgrade instructions there and checks for upgrades during builds.
+  // The repository owns AGENTS.md and changes versions deliberately.
+  agentRules: false,
+
   experimental: {
+    // Retain Next's ESM externals policy for the remaining --webpack commands.
     esmExternals: true,
+    agentUpgrade: false,
+    // 16.3 turned the on-disk build cache on by default. Builds stay uncached,
+    // as before the upgrade, until the cache is adopted deliberately: Next waits
+    // for it to be written before exiting and a corrupt cache fails a build.
+    turbopackFileSystemCacheForBuild: false,
   },
 
   // Webpack configuration for bundle optimization
@@ -203,8 +217,14 @@ const nextConfig = (phase: string): NextConfig => ({
     if (config.resolve) {
       const browserNodeAliases: Record<string, string> = !isServer
         ? {
-            fs: join(process.cwd(), 'src/utils/construction/emptyModule.ts'),
-            path: join(process.cwd(), 'src/utils/construction/emptyModule.ts'),
+            fs: join(
+              process.cwd(),
+              'packages/engine/src/utils/construction/emptyModule.ts',
+            ),
+            path: join(
+              process.cwd(),
+              'packages/engine/src/utils/construction/emptyModule.ts',
+            ),
           }
         : {};
       const e2eHarnessAliases = productionHarnessAliases(!dev, true);
@@ -213,11 +233,6 @@ const nextConfig = (phase: string): NextConfig => ({
         ...(config.resolve.alias as Record<string, string | false | string[]>),
         ...browserNodeAliases,
         ...e2eHarnessAliases,
-        '@/services': './src/services',
-        '@/utils': './src/utils',
-        '@/components': './src/components',
-        '@/data': './src/data',
-        '@/types': './src/types',
       };
     }
 

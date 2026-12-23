@@ -14,7 +14,7 @@ import {
   emptyCalculationCounts,
   type ICalculationStage,
   isCalculationFinding,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import { FAMILIES } from './unit-bv-parity';
 import { STAGE_KEYS } from './unit-numeric-bv-stages';
 

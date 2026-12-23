@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
+import { srcPath } from '../lib/package-roots.cjs';
+
 export const CODE_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
@@ -44,8 +46,8 @@ export const SERVER_RUNTIME_PREFIXES = [
 ];
 
 export const SERVER_DYNAMIC_NODE_FS_ALLOWLIST = new Set([
-  'src/components/encounter/persistEncounterGame.ts',
-  'src/components/quickgame/persistQuickGame.ts',
+  'packages/server/src/replay-library/persistEncounterGame.ts',
+  'packages/server/src/replay-library/persistQuickGame.ts',
 ]);
 
 export const BROWSER_ONLY_MODULES = new Set([
@@ -98,8 +100,8 @@ export const TEST_RESET_HOOKS = new Set([
 ]);
 
 export const TEST_RESET_DEFINING_FILES = new Set([
-  'src/lib/multiplayer/server/getDefaultMatchStore.ts',
-  'src/lib/multiplayer/server/InMemoryPlayerStore.ts',
+  'packages/server/src/lib/multiplayer/server/getDefaultMatchStore.ts',
+  'packages/play/src/lib/multiplayer/server/InMemoryPlayerStore.ts',
 ]);
 
 export const FORBIDDEN_SERVICE_SUFFIX_RE = /(ServiceImpl|V2|V3|Refactored)$/;
@@ -291,46 +293,41 @@ export function collectAstSignals(relPath, content) {
   return out;
 }
 
+/** The `src/` name of what an import names, in whichever package it is. */
 export function resolveImportToSrcRelative(relFile, specifier) {
   if (specifier.startsWith('@/')) {
     return `src/${specifier.slice(2)}`;
   }
   if (specifier.startsWith('.')) {
-    return toPosix(
-      path.posix.normalize(
-        path.posix.join(path.posix.dirname(relFile), specifier),
+    return srcPath(
+      toPosix(
+        path.posix.normalize(
+          path.posix.join(path.posix.dirname(relFile), specifier),
+        ),
       ),
     );
   }
   return specifier;
 }
 
+/** A relative import of product source, written as its `@/` specifier. */
+function aliasSpecifier(relFile, specifier) {
+  return resolveImportToSrcRelative(relFile, specifier).replace(/^src\//, '@/');
+}
+
 export function isServerRuntimeSpecifier(relFile, specifier) {
-  if (SERVER_RUNTIME_EXACT_IMPORTS.has(specifier)) return true;
-  if (SERVER_RUNTIME_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
-    return true;
-  }
-  const resolved = resolveImportToSrcRelative(relFile, specifier);
+  const named = aliasSpecifier(relFile, specifier);
   return (
-    resolved.startsWith('src/services/persistence/SQLiteService') ||
-    resolved ===
-      'src/services/campaignPersistence/CampaignPersistenceService' ||
-    /^src\/lib\/multiplayer\/server\/(DurableMatchStore|ServerMatchHost|MatchHostRegistry|CampaignHostRegistry|CampaignMatchHost|getDefaultMatchStore|bindMultiplayerSocketConnection)$/.test(
-      resolved,
-    ) ||
-    /\/SQLite[A-Z]/.test(resolved)
+    SERVER_RUNTIME_EXACT_IMPORTS.has(named) ||
+    SERVER_RUNTIME_PREFIXES.some((prefix) => named.startsWith(prefix)) ||
+    /\/SQLite[A-Z]/.test(named)
   );
 }
 
 export function isBrowserOnlySpecifier(relFile, specifier) {
-  if (BROWSER_ONLY_MODULES.has(specifier)) return true;
-  if (BROWSER_ONLY_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
-    return true;
-  }
-  const resolved = resolveImportToSrcRelative(relFile, specifier);
+  const named = aliasSpecifier(relFile, specifier);
   return (
-    resolved.startsWith('src/stores/') ||
-    resolved.startsWith('src/components/') ||
-    resolved.startsWith('src/hooks/')
+    BROWSER_ONLY_MODULES.has(named) ||
+    BROWSER_ONLY_PREFIXES.some((prefix) => named.startsWith(prefix))
   );
 }

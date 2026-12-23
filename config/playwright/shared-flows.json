@@ -5,9 +5,9 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
-        "src/stores/unitState.ts",
-        "src/services/units/unitLoaderService/**",
-        "src/utils/serialization/**",
+        "packages/engine/src/stores/unitState.ts",
+        "packages/engine/src/services/units/unitLoaderService/**",
+        "packages/engine/src/utils/serialization/**",
         "src/pages/api/units/**",
         "src/pages/units/**",
         "src/hooks/useUnit*",
@@ -18,7 +18,7 @@
         "src/stores/useTabManagerStore.ts",
         "src/services/units/**",
         "src/services/persistence/**",
-        "src/types/unit/**",
+        "packages/engine/src/types/unit/**",
         "src/components/customizer/dialogs/SaveUnitDialog.tsx"
       ],
       "specs": [
@@ -45,10 +45,10 @@
         "src/services/conversion/**",
         "src/pages/api/units/import*",
         "src/pages-modules/units/{UnitImportDialog.tsx,useUnitImport.ts}",
-        "scripts/megameklab-conversion/**",
+        "scripts/unit-conversion/**",
         "src/components/**/*Import*",
-        "src/services/units/unitLoaderService/**",
-        "src/types/formats/**"
+        "packages/engine/src/services/units/unitLoaderService/**",
+        "packages/engine/src/types/formats/**"
       ],
       "specs": ["e2e/unit-library-import.spec.ts"],
       "tier": "pr",
@@ -59,14 +59,14 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
-        "src/utils/construction/**",
+        "packages/engine/src/utils/construction/**",
         "src/utils/validation/**",
-        "src/services/construction/**",
+        "packages/engine/src/services/construction/**",
         "src/stores/unit*/**",
         "src/stores/unit*.ts",
         "src/stores/useUnitStore.ts",
-        "src/types/construction/**",
-        "src/services/units/unitLoaderService/criticalSlotEquipment.ts",
+        "packages/engine/src/types/construction/**",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.ts",
         "src/services/units/unitLoaderService/criticalSlot*.ts"
       ],
       "specs": [
@@ -93,9 +93,9 @@
         "src/components/customizer/preview/**",
         "src/components/**/*RecordSheet*.tsx",
         "public/record-sheets/**",
-        "src/utils/construction/**",
-        "src/services/construction/**",
-        "src/types/unit/**",
+        "packages/engine/src/utils/construction/**",
+        "packages/engine/src/services/construction/**",
+        "packages/engine/src/types/unit/**",
         "e2e/helpers/recordSheetViews.ts",
         "e2e/helpers/compactLayout.ts",
         "e2e/helpers/keyboardNavigation.ts"
@@ -127,11 +127,11 @@
       "id": "campaign-day-advance",
       "owner": "C4",
       "paths": [
-        "src/lib/campaign/processors/**",
+        "packages/play/src/lib/campaign/processors/**",
         "src/stores/campaign/**",
         "src/services/campaignPersistence/**",
-        "src/lib/campaign/dayAdvancement.ts",
-        "src/lib/campaign/dayPipeline.ts",
+        "packages/play/src/lib/campaign/dayAdvancement.ts",
+        "packages/play/src/lib/campaign/dayPipeline.ts",
         "src/lib/campaign/persistence/**",
         "src/pages/api/campaigns/**",
         "src/components/campaign/**"
@@ -157,21 +157,21 @@
         "src/pages/api/campaigns/*/solo.ts",
         "src/pages-modules/gameplay/campaigns/solo/**",
         "src/pages-modules/api/soloCampaign*.ts",
-        "src/pages-modules/api/legacySoloWorkspaceGuard.ts",
+        "packages/server/src/pages-modules/api/legacySoloWorkspaceGuard.ts",
         "src/components/gameplay/overlays/FiringArcOverlay.tsx",
         "src/components/gameplay/solo*/**",
         "src/hooks/replay/solo*.ts",
         "src/lib/campaign/authority/solo*.ts",
         "src/lib/campaign/battle/solo*.ts",
         "src/lib/campaign/recovery/**",
-        "src/lib/campaign/repair/**",
-        "src/lib/campaign/processors/repairProgressProcessor.ts",
-        "src/lib/campaign/partsInventory.ts",
+        "packages/play/src/lib/campaign/repair/**",
+        "packages/play/src/lib/campaign/processors/repairProgressProcessor.ts",
+        "packages/play/src/lib/campaign/partsInventory.ts",
         "src/lib/gameplay/solo*.ts",
         "src/services/campaignPersistence/Solo*.ts",
         "src/types/campaign/Solo*.ts",
-        "src/utils/gameplay/adaptedUnitProjection.ts",
-        "src/utils/gameplay/combatProjection.committedAttack.ts",
+        "packages/engine/src/utils/gameplay/adaptedUnitProjection.ts",
+        "packages/engine/src/utils/gameplay/combatProjection.committedAttack.ts",
         "scripts/phase4/**",
         "e2e/helpers/convertedSoloCompany.ts",
         "e2e/helpers/soloCampaign*.ts",
@@ -190,9 +190,9 @@
       "owner": "C4",
       "paths": [
         "src/lib/campaign/customizer/**",
-        "src/lib/campaign/refit/**",
+        "packages/play/src/lib/campaign/refit/**",
         "src/components/customizer/campaign/**",
-        "src/utils/validation/mechValidationProjection.ts",
+        "packages/engine/src/utils/validation/mechValidationProjection.ts",
         "src/components/campaign/bays/MechBay.tsx",
         "src/stores/campaign/campaignRefitActions.ts"
       ],
@@ -210,9 +210,9 @@
         "src/components/gameplay/TacticalActionDock/**",
         "src/lib/interventions/**",
         "src/pages-modules/gameplay/games/**",
-        "src/engine/InteractiveSession*.ts",
-        "src/utils/gameplay/adaptedUnitProjection.ts",
-        "src/utils/gameplay/combatProjection.committedAttack.ts"
+        "packages/engine/src/engine/InteractiveSession*.ts",
+        "packages/engine/src/utils/gameplay/adaptedUnitProjection.ts",
+        "packages/engine/src/utils/gameplay/combatProjection.committedAttack.ts"
       ],
       "specs": [
         "e2e/attack-intent-composer-journey.spec.ts",
@@ -234,10 +234,10 @@
         "src/components/gameplay/{compactBattle,turnSequence,TacticalTurnRail,MovementIntentComposer,overlays,HexMapDisplay}/**",
         "src/components/gameplay/GameplayLayout*",
         "src/components/gameplay/EventLog*",
-        "src/engine/InteractiveSession*.ts",
+        "packages/engine/src/engine/InteractiveSession*.ts",
         "src/stores/useGameplayStore*.ts",
-        "src/utils/gameplay/gameSessionCore*.ts",
-        "src/utils/gameplay/movement/**",
+        "packages/engine/src/utils/gameplay/gameSessionCore*.ts",
+        "packages/engine/src/utils/gameplay/movement/**",
         "e2e/{helpers/interactiveQuickSkirmish.ts,helpers/battleRail.ts,alternating-turns.spec.ts,compact-battle.spec.ts,floating-roster.spec.ts,movement-consequences.spec.ts}"
       ],
       "specs": [
@@ -255,7 +255,7 @@
       "paths": [
         "src/components/gameplay/battleDemo/**",
         "src/components/common/gameplayNavItems.tsx",
-        "src/utils/equipmentNameAbbreviations.ts",
+        "packages/engine/src/utils/equipmentNameAbbreviations.ts",
         "src/pages/gameplay/{index,demo,games/index}.tsx",
         "src/pages-modules/gameplay/{GuidedBattle*,guidedBattle*}",
         "e2e/helpers/{compactLayout,guideLayout}.ts"
@@ -286,7 +286,7 @@
         "src/components/units/{SavedDesignEligibility,UnitDesignDownloads}.tsx",
         "src/pages/{compare/index,compendium/units/?id?,units/*}.tsx",
         "src/pages/api/catalog.ts",
-        "src/pages-modules/api/catalogRoute.ts",
+        "packages/server/src/pages-modules/api/catalogRoute.ts",
         "src/pages/api/units/{import,custom/index,custom/?id?,custom/?id?/{eligibility,versions/?version?}}.ts",
         "src/pages-modules/{compare/**,api/customDesignEligibilityRoute.ts,units/{OpenDesignButton,UnitComparisonLink,UnitImportDialog,useUnitImport}.*}",
         "src/hooks/units/useSavedDesignEligibility.ts",
@@ -345,7 +345,7 @@
         "src/hooks/useGameplayHotkeys.ts",
         "src/stores/useTacticalSettingsStore.ts",
         "src/stores/utils/persistedStoreSchemas.ts",
-        "src/utils/terrain/terrainVisualMap.ts",
+        "packages/engine/src/utils/terrain/terrainVisualMap.ts",
         "e2e/battle-view-3d.spec.ts"
       ],
       "specs": ["e2e/battle-view-3d.spec.ts"],
@@ -372,9 +372,9 @@
         "src/components/gameplay/HexMapDisplay/useMapLayerState.ts",
         "src/components/gameplay/UnitToken/UnknownContact.tsx",
         "src/components/gameplay/fogVisibility.ts",
-        "src/utils/gameplay/viewerVisibility.ts",
-        "src/utils/gameplay/visibility.ts",
-        "src/utils/gameplay/viewerTokenVisibility.ts",
+        "packages/engine/src/utils/gameplay/viewerVisibility.ts",
+        "packages/engine/src/utils/gameplay/visibility.ts",
+        "packages/engine/src/utils/gameplay/viewerTokenVisibility.ts",
         "e2e/helpers/tabletopPickGeometry.ts"
       ],
       "specs": [
@@ -409,21 +409,21 @@
       "id": "movement-rules",
       "owner": "C4",
       "paths": [
-        "src/utils/gameplay/movement/**",
-        "src/utils/gameplay/movement.ts",
-        "src/utils/gameplay/hexGrid.ts",
-        "src/utils/gameplay/hexMath.ts",
-        "src/utils/gameplay/terrainMovementCost.ts",
-        "src/utils/gameplay/tacticalMapProjection.ts",
-        "src/utils/gameplay/gameEvents/movement.ts",
-        "src/utils/gameplay/gameEvents/movementDeclared.ts",
-        "src/utils/gameplay/gameSessionCore.movement.ts",
-        "src/utils/gameplay/gameSessionMovementTerrain.ts",
-        "src/engine/InteractiveSession.actions.movement.ts",
-        "src/engine/adapters/CompendiumAdapter.movement.ts",
-        "src/engine/adapters/CompendiumAdapter.movementHeight.ts",
-        "src/engine/adapters/CompendiumAdapter.movementProfiles.ts",
-        "src/engine/adapters/CompendiumAdapter.turnRules.ts",
+        "packages/engine/src/utils/gameplay/movement/**",
+        "packages/engine/src/utils/gameplay/movement.ts",
+        "packages/engine/src/utils/gameplay/hexGrid.ts",
+        "packages/engine/src/utils/gameplay/hexMath.ts",
+        "packages/engine/src/utils/gameplay/terrainMovementCost.ts",
+        "packages/engine/src/utils/gameplay/tacticalMapProjection.ts",
+        "packages/engine/src/utils/gameplay/gameEvents/movement.ts",
+        "packages/engine/src/utils/gameplay/gameEvents/movementDeclared.ts",
+        "packages/engine/src/utils/gameplay/gameSessionCore.movement.ts",
+        "packages/engine/src/utils/gameplay/gameSessionMovementTerrain.ts",
+        "packages/engine/src/engine/InteractiveSession.actions.movement.ts",
+        "packages/engine/src/engine/adapters/CompendiumAdapter.movement.ts",
+        "packages/engine/src/engine/adapters/CompendiumAdapter.movementHeight.ts",
+        "packages/engine/src/engine/adapters/CompendiumAdapter.movementProfiles.ts",
+        "packages/engine/src/engine/adapters/CompendiumAdapter.turnRules.ts",
         "src/stores/useGameplayStore.movementIntent.ts",
         "src/stores/useGameplayStore.movementPlan.ts",
         "src/components/gameplay/pages/gameSession/GameSessionPage.movement.ts",
@@ -454,7 +454,11 @@
     {
       "id": "multiplayer-session",
       "owner": "C4",
-      "paths": ["server.js", "src/lib/multiplayer/server/**"],
+      "paths": [
+        "server.js",
+        "src/lib/server/**",
+        "src/lib/multiplayer/server/**"
+      ],
       "specs": [
         "e2e/authority-privacy-three-context.spec.ts",
         "e2e/campaign-journal-two-process-convergence.spec.ts",
@@ -497,9 +501,9 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
-        "src/stores/unitState.ts",
-        "src/services/units/unitLoaderService/**",
-        "src/utils/serialization/**",
+        "packages/engine/src/stores/unitState.ts",
+        "packages/engine/src/services/units/unitLoaderService/**",
+        "packages/engine/src/utils/serialization/**",
         "src/pages/api/units/**",
         "src/hooks/useUnit*",
         "public/data/units/**",
@@ -508,7 +512,7 @@
         "src/stores/useUnitStore.ts",
         "src/services/units/**",
         "src/services/persistence/**",
-        "src/types/unit/**",
+        "packages/engine/src/types/unit/**",
         "src/components/customizer/dialogs/SaveUnitDialog.tsx"
       ],
       "specs": [
@@ -528,6 +532,7 @@
       "paths": [
         "src/lib/multiplayer/**",
         "server.js",
+        "src/lib/server/**",
         "src/pages/api/multiplayer/**",
         "src/pages/api/matches/**",
         "src/lib/p2p/**",
@@ -547,7 +552,10 @@
     {
       "id": "scenario-pack-consumers",
       "owner": "C4",
-      "paths": ["src/lib/scenarioPacks/**", "e2e/scenario-packs/**"],
+      "paths": [
+        "packages/play/src/lib/scenarioPacks/**",
+        "e2e/scenario-packs/**"
+      ],
       "specs": [
         "e2e/scenario-packs/__tests__/manifest.guard.spec.ts",
         "e2e/scenario-packs/combat-midbattle.parity.spec.ts",
@@ -570,7 +578,7 @@
         "src/stores/campaign/campaignFlushedCopy.ts",
         "src/stores/campaign/campaignRosterStore.helpers.ts",
         "src/stores/campaign/useCampaignRosterStore.ts",
-        "src/pages-modules/api/campaignLifecycleGate.ts",
+        "packages/server/src/pages-modules/api/campaignLifecycleGate.ts",
         "e2e/helpers/campaignUnload.ts",
         "src/stores/campaign/campaignSaveState.ts",
         "src/stores/campaign/campaignPersistenceWiring.ts",
@@ -594,7 +602,7 @@
         "src/stores/campaign/campaignFlushedCopy.ts",
         "src/stores/campaign/campaignRosterStore.helpers.ts",
         "src/stores/campaign/useCampaignRosterStore.ts",
-        "src/pages-modules/api/campaignLifecycleGate.ts",
+        "packages/server/src/pages-modules/api/campaignLifecycleGate.ts",
         "e2e/helpers/campaignUnload.ts",
         "src/stores/campaign/campaignSaveState.ts",
         "src/stores/campaign/campaignPersistenceWiring.ts",
@@ -631,10 +639,6 @@
     },
     {
       "spec": "e2e/application-palettes.spec.ts",
-      "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
-    },
-    {
-      "spec": "e2e/audit-capture.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
     {

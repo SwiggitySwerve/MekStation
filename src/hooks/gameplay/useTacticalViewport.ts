@@ -4,7 +4,7 @@
  * Returns the active `IViewportProfile` for the tactical command shell.
  *
  * Breakpoint detection is derived from the canonical layout breakpoints in
- * `src/constants/layout.ts`. The `constrained-height` variant takes priority
+ * `packages/engine/src/constants/layout.ts`. The `constrained-height` variant takes priority
  * over width-based breakpoints when the viewport height falls below
  * `TACTICAL_MIN_HEIGHT_PX` (600 px).
  *
@@ -56,7 +56,7 @@ function resolveBreakpoint(width: number, height: number): TacticalBreakpoint {
     return 'constrained-height';
   }
 
-  // Width-based tiers — thresholds from src/constants/layout.ts BREAKPOINTS.
+  // Width-based tiers — thresholds from packages/engine/src/constants/layout.ts BREAKPOINTS.
   if (width < BREAKPOINTS.MD) {
     return 'phone'; // < 768 px
   }

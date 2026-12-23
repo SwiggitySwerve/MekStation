@@ -4,42 +4,41 @@ import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 
 import '../styles/globals.css';
+// Import only browser-safe services directly to avoid Node.js-only SQLite
+import { formulaRegistry } from '@/services/equipment/FormulaRegistry';
+import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
+import { logger } from '@/utils/logger';
+
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import Layout from '../components/common/Layout';
 import TopBar from '../components/common/TopBar';
 import { GlobalStyleProvider } from '../components/GlobalStyleProvider';
 import { InstallPrompt } from '../components/pwa/InstallPrompt';
+import { DesktopSettingsProvider } from '../components/settings/DesktopSettingsContext';
+import '../lib/p2p/localBattleHost';
 import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
-import { logger } from '../utils/logger';
+import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
+import { customFormulaStorage } from '../services/persistence/customFormulaStorage';
+
+formulaRegistry.useStorage(customFormulaStorage);
 
 /**
  * Initialize browser-safe services
- * This avoids importing SQLite which is Node.js-only.
- *
- * No page waits for these services, so their code is loaded here and not with
- * the page: the equipment registry alone brings 2.6 MB of script.
+ * This avoids importing SQLite which is Node.js-only
  */
 async function initializeBrowserServices(): Promise<void> {
-  const [
-    { getIndexedDBService },
-    { getEquipmentRegistry },
-    { installMatchLogMaintenance },
-  ] = await Promise.all([
-    import('../services/persistence/IndexedDBService'),
-    import('../services/equipment/EquipmentRegistry'),
-    import('../lib/p2p/matchLogMaintenance'),
-  ]);
-
   // Initialize IndexedDB (browser-safe)
   await getIndexedDBService().initialize();
 
-  // Initialize equipment registry (browser-safe)
+  // Initialize equipment registry (browser-safe). No page waits for it here, so
+  // its 1.4 MB of code and catalog data loads after the page, not before it.
+  const { getEquipmentRegistry } =
+    await import('@/services/equipment/EquipmentRegistry');
   const registry = getEquipmentRegistry();
   await registry.initialize();
-  installMatchLogMaintenance();
 }
 
 function useProductionRouteTransitionRecovery(): void {
@@ -128,7 +127,10 @@ export default function App({
   // Initialize browser services on app mount
   useEffect(() => {
     initializeBrowserServices()
-      .then(() => setServicesReady(true))
+      .then(() => {
+        installMatchLogMaintenance();
+        setServicesReady(true);
+      })
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });
@@ -144,11 +146,13 @@ export default function App({
   return (
     <GlobalStyleProvider>
       <ToastProvider>
-        <AppContent
-          Component={Component}
-          pageProps={pageProps as Record<string, unknown>}
-          servicesReady={servicesReady}
-        />
+        <DesktopSettingsProvider>
+          <AppContent
+            Component={Component}
+            pageProps={pageProps as Record<string, unknown>}
+            servicesReady={servicesReady}
+          />
+        </DesktopSettingsProvider>
       </ToastProvider>
     </GlobalStyleProvider>
   );

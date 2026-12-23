@@ -137,7 +137,7 @@ function EffectiveStats({
         <div className="flex items-center justify-between text-sm">
           <span className="text-text-theme-secondary">Consciousness</span>
           <span className="text-text-theme-primary font-mono">
-            3 + {wounds} ={' '}
+            Hit {wounds + 1}:{' '}
             <span
               className={`font-semibold ${
                 wounds > 3

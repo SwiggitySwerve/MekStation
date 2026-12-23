@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleView';
+import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 
 import {
   getSoloScreen,

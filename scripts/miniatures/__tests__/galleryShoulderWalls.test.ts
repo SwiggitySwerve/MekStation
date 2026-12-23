@@ -30,7 +30,62 @@ const sides = [
   [S.RIGHT_TORSO, S.RIGHT_UPPER_ARM, 1],
 ] as const;
 
-async function* assemblies(id: string, model: string) {
+/** What one level finds: each variant's stock guns without a good place,
+ * and the issues of the custom and probe builds. */
+interface IFindings {
+  readonly stock: Readonly<Record<string, readonly string[]>>;
+  readonly arm: readonly string[];
+}
+type Found = Readonly<Record<MountLevel, IFindings>>;
+
+const vikingStock = {
+  'viking-vkg-2f': [
+    'missing:mount:Left Leg:machine-gun:1',
+    'missing:mount:Right Leg:machine-gun:1',
+    'missing:mount:Left Torso:lrm-15:0',
+    'missing:mount:Right Torso:lrm-15:0',
+  ],
+  'viking-vkg-3a': [
+    'missing:mount:Left Torso:mml-7:0',
+    'missing:mount:Right Torso:medium-pulse-laser:0',
+  ],
+  'viking-vkg-3w': ['missing:mount:Right Arm:mml-9:1'],
+};
+const vikingLeftArm = [
+  'collision:la-front[0]/la-front-2[0]',
+  'collision:la-front-2[0]/la-front-3[0]',
+];
+const viking: Found = {
+  [MountLevel.Studio]: {
+    stock: {
+      ...vikingStock,
+      'viking-vkg-2g': ['blocked:ra-front[0]', ...vikingLeftArm],
+    },
+    arm: ['blocked:ra-front[0]'],
+  },
+  [MountLevel.Board]: {
+    stock: { ...vikingStock, 'viking-vkg-2g': vikingLeftArm },
+    arm: [],
+  },
+};
+
+const redShiftLevel: IFindings = {
+  stock: {
+    'red-shift-rds-2a': [],
+    'red-shift-rds-2b': [],
+    'red-shift-rds-3a': [
+      'missing:mount:Left Arm:er-medium-laser:1',
+      'missing:mount:Right Arm:er-medium-laser:1',
+    ],
+  },
+  arm: [],
+};
+const redShift: Found = {
+  [MountLevel.Studio]: redShiftLevel,
+  [MountLevel.Board]: redShiftLevel,
+};
+
+async function* assemblies(id: string, model: string, found: Found) {
   const print = await galleryPrintFixture(id, C.BIPED, model)();
   const { asset, stockId, stock, geometry } = print;
   const { body } = readGalleryJobs([id]).jobs[0];
@@ -44,13 +99,15 @@ async function* assemblies(id: string, model: string) {
       source,
       previous,
     );
-    expect(stockIssues.flat()).toEqual([]);
+    expect(
+      Object.fromEntries(stock.map((row, i) => [row.id, stockIssues[i]])),
+    ).toEqual(found[level].stock);
     expect(record).toMatchObject({
       issues: [],
       sectionIssues: [],
       registrationIssues: [],
-      customIssues: [],
-      probeIssues: [],
+      customIssues: found[level].arm,
+      probeIssues: found[level].arm,
       surfaceHash: surfaceDigest(source.strip.surfaces),
     });
     const { hardpoints, sectionCuts = [] } = record.table;
@@ -77,6 +134,7 @@ itWithModels(
     for await (const { damage, bare } of assemblies(
       'viking-vkg-2f',
       'viking-vkg-2g',
+      viking,
     )) {
       const masts = bare.shells.filter((s) => s.hi[2] > 51);
       expect(masts).toHaveLength(2);
@@ -126,6 +184,7 @@ itWithModels(
     for await (const { damage, bare, hardpoints, paired } of assemblies(
       'red-shift-rds-2a',
       'red-shift-rds-2b',
+      redShift,
     )) {
       expect(paired).toHaveLength(2);
       for (const root of paired) {

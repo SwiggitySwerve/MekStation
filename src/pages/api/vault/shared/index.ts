@@ -12,7 +12,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type {
   ISharedItem,
   SharedItemsResponse,
-} from '@/pages-modules/shared/types';
+} from '@/services/vault/sharedItems';
 import type { IPermissionGrant, ShareableContentType } from '@/types/vault';
 
 import {

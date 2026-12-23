@@ -140,10 +140,8 @@ describe('desktop quit lifecycle', () => {
   it('stops the embedded server as part of service cleanup', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     await cleanupServices({
-      backupService: null,
       localStorage: null,
       recentFilesService: null,
-      sendToRenderer: jest.fn(async () => undefined),
       settingsService: null,
     });
     expect(mockStopEmbeddedServer).toHaveBeenCalledTimes(1);

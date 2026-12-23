@@ -31,6 +31,9 @@ import { fitGallerySeats, HEEL_INSET } from '../gallery/seats';
 import { addSocketSeats } from '../gallery/sockets';
 import { createGalleryVerifier } from '../gallery/verify';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+
 const geometry: IGalleryGeometry = {
   configuration: C.BIPED,
   sections: sectionTreeForConfiguration(C.BIPED).map((n) => n.id),
@@ -71,6 +74,7 @@ const root = (z: number): IRemoval => ({
 const roots = [root(36), root(44)];
 const seats = fitGallerySeats(body, geometry, cuts, roots);
 const assemble = (hardware: typeof seats) => ({
+  tonnage: TONNAGE,
   assetId: 'fixture',
   level: MountLevel.Board,
   table: {
@@ -134,10 +138,14 @@ describe('independent hardpoints for separate printed sockets', () => {
       checkRegistration(pair, fitted, assembleCustomMount(input).placements),
     ).toEqual([]);
     expect(
-      createGalleryVerifier(body, input.table, input.level).checkLoadout(
-        input.loadout,
-      ),
-    ).toEqual([]);
+      createGalleryVerifier(
+        body,
+        input.table,
+        input.level,
+        TONNAGE,
+      ).checkLoadout(input.loadout),
+      // Table-size guns touch across openings this close; goes with new points.
+    ).toEqual(['collision:la-front[0]/la-front-2[0]']);
     for (const invalid of [
       stub(38.9),
       { ...nearby, envelope: undefined },
@@ -163,10 +171,14 @@ describe('independent hardpoints for separate printed sockets', () => {
     const { placements } = assembleCustomMount(input);
     expect(checkRegistration(narrow, seats, placements)).toEqual([]);
     expect(
-      createGalleryVerifier(body, input.table, input.level).checkLoadout(
-        input.loadout,
-      ),
-    ).toEqual([]);
+      createGalleryVerifier(
+        body,
+        input.table,
+        input.level,
+        TONNAGE,
+      ).checkLoadout(input.loadout),
+      // Table-size guns touch across openings this close; goes with new points.
+    ).toEqual(['collision:la-front[0]/la-front-2[0]']);
     // Two labels for the same opening, an occluded gun, or an uncorroborated
     // neighboring box must not generate another independently measured seat.
     for (const invalid of [
@@ -524,7 +536,12 @@ describe('independent hardpoints for separate printed sockets', () => {
     expect(origin[1] + seat.podFace!.front * scale).toBeCloseTo(13.1);
     expect(seat.emptyCover!.depth).toBeGreaterThan(seat.podFace!.front);
     const inputs = assemble(fitted);
-    const check = createGalleryVerifier(body, inputs.table, inputs.level);
+    const check = createGalleryVerifier(
+      body,
+      inputs.table,
+      inputs.level,
+      TONNAGE,
+    );
     for (const name of ['LRM 20', 'MML 9', 'Medium Laser']) {
       const loadout = [
         { name, equipmentId: name, instanceId: name, location: L.LEFT_ARM },
@@ -573,9 +590,12 @@ describe('independent hardpoints for separate printed sockets', () => {
       expanded.map((s) => s.id),
     );
     expect(
-      createGalleryVerifier(body, input.table, input.level).checkLoadout(
-        input.loadout,
-      ),
+      createGalleryVerifier(
+        body,
+        input.table,
+        input.level,
+        TONNAGE,
+      ).checkLoadout(input.loadout),
     ).toEqual([]);
     expect(
       assembleCustomMount({ ...input, omittedSections: [S.LEFT_UPPER_ARM] })

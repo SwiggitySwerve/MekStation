@@ -7,6 +7,7 @@ import type { EmbeddedServer } from './main.server';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
+import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
 import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
 
@@ -160,10 +161,17 @@ export async function createMainWindow({
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // Printing a record sheet writes the sheet into a blank popup.
+    if (url === 'about:blank') return { action: 'allow' };
     if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: 'deny' };
+  });
+  mainWindow.webContents.on('did-create-window', (popup) => {
+    popup.setMenuBarVisibility(false);
+    popup.webContents.on('will-navigate', (event) => event.preventDefault());
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
   if (config.developmentMode) {
@@ -218,23 +226,76 @@ function packagedServer(
     : path.join(appPath, '..', '.next', 'standalone');
   const dataDir = path.join(userDataPath, 'data');
 
-  const server = getEmbeddedServer({
-    cwd: serverCwd,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: '1',
-      PORT: '3001',
-      HOSTNAME: '127.0.0.1',
-      DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
-    },
-    serverPath: path.join(serverCwd, 'server.js'),
-  });
   return {
     waitUntilReady: async (timeoutMs) => {
       await fs.mkdir(dataDir, { recursive: true });
+      const server = getEmbeddedServer({
+        cwd: serverCwd,
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          PORT: '3001',
+          HOSTNAME: '127.0.0.1',
+          DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
+          MULTIPLAYER_DB_PATH: await resolveMatchDatabase(
+            userDataPath,
+            // Earlier versions saved matches inside the install folder.
+            path.join(serverCwd, 'data'),
+          ),
+        },
+        serverPath: path.join(serverCwd, 'server.js'),
+      });
       await server.waitUntilReady(timeoutMs);
     },
   };
+}
+
+let matchDatabase: Promise<string> | null = null;
+
+/**
+ * Resolved once per app run, before the first server start: a retry or a
+ * re-created window (macOS) must not copy a database the server has open.
+ */
+function resolveMatchDatabase(
+  userDataPath: string,
+  installedDataDir: string,
+): Promise<string> {
+  const chosen = process.env.MULTIPLAYER_DB_PATH;
+  if (chosen) return Promise.resolve(chosen);
+  matchDatabase ??= prepareMatchStorage(userDataPath, installedDataDir).then(
+    ({ databasePath, olderMatches }) => {
+      // Not awaited: the app keeps starting behind the message.
+      if (olderMatches.length > 0) {
+        void reportOlderMatches(
+          olderMatches,
+          path.join(userDataPath, MATCHES_DIR),
+        );
+      }
+      return databasePath;
+    },
+    (error: unknown) => {
+      matchDatabase = null;
+      throw error;
+    },
+  );
+  return matchDatabase;
+}
+
+async function reportOlderMatches(
+  folders: readonly string[],
+  matchesDir: string,
+): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: 'info',
+    title: 'Older Multiplayer Matches',
+    message: 'MekStation found older multiplayer matches.',
+    detail: `They were not added, because this version already has its own match file, which may still be empty. Nothing was deleted. The older matches are kept in:\n\n${folders.join('\n')}\n\nTo use them instead, quit MekStation, rename this folder and start MekStation again:\n\n${matchesDir}`,
+    buttons: ['OK', 'Open Folder'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response === 1) await shell.openPath(folders[0]);
 }
 
 interface ILoadPackagedUiOptions {

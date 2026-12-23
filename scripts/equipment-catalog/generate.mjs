@@ -18,6 +18,11 @@ const { normalizeEquipmentId } = tsxRequire(
   '../../src/utils/construction/equipmentBV/normalization.ts',
   import.meta.url,
 );
+// The app reads these facts, so they live with the rules that use them.
+const capitalFactsUrl = new URL(
+  '../../packages/engine/src/utils/construction/capital-bv.json',
+  import.meta.url,
+);
 export const revision = '48fcb2f64a1b3f2d575707ce5653dad64927b587';
 const techBases = { IS: 'INNER_SPHERE', CLAN: 'CLAN', ALL: 'BOTH' };
 const slug = (name) => (name.toLowerCase().match(/[a-z0-9]+/g) ?? []).join('-');
@@ -473,10 +478,7 @@ function runGenerator() {
       originalItems(kind).filter((item) => kind !== 'weapons' || item.ranges)
         .length;
   }
-  write(
-    new URL('./capital-bv.json', import.meta.url),
-    generateCapitalBVFacts(result.items, before),
-  );
+  write(capitalFactsUrl, generateCapitalBVFacts(result.items, before));
   const addedIds = new Set(result.items.map((item) => item.entry.id));
   const originalMappings = Object.fromEntries(
     Object.entries(mappings).filter(([, id]) => !addedIds.has(id)),
@@ -505,8 +507,9 @@ function runGenerator() {
       ...['weapons', 'ammunition', 'miscellaneous'].map(
         (kind) => `${root}/official/${kind}/java-registry.json`,
       ),
-      ...['provenance.json', 'capital-bv.json', 'java-additions.json'].map(
-        (name) => fileURLToPath(new URL(name, import.meta.url)),
+      fileURLToPath(capitalFactsUrl),
+      ...['provenance.json', 'java-additions.json'].map((name) =>
+        fileURLToPath(new URL(name, import.meta.url)),
       ),
     ],
     { stdio: 'inherit', windowsHide: true },

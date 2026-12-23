@@ -32,6 +32,8 @@ import { addSocketSeats } from '../gallery/sockets';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { StockGapKind } from '../weaponSizeCheck';
+import { expectListedGaps, listedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -225,6 +227,7 @@ itWithModels(
       custom: true,
       registration: true,
     });
+    await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       expect(level.sectionIssues).toEqual([]);
       expect(level.registrationIssues).toEqual([]);
@@ -248,7 +251,13 @@ itWithModels(
         const related = level.stockPlacements.filter((p) =>
           p.instanceId.startsWith('mount:' + side + ':'),
         );
-        expect(related).toHaveLength(3);
+        const lost = listedGaps(record).filter(
+          (gap) =>
+            gap.variant === id &&
+            gap.location === side &&
+            gap.kind === StockGapKind.Missing,
+        );
+        expect(related).toHaveLength(3 - lost.length);
         expect(
           related
             .filter((p) => p.hardpointId === seat!.id)

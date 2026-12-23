@@ -47,6 +47,7 @@ import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerSt
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoomCodes';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
+import { assertMatchVehiclesCanBattle } from '@/lib/multiplayer/server/matchVehicleAdmission';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
 import { refuseCoopStartOnLifecycleCampaign } from '@/pages-modules/api/campaignCoopLifecycleBlock';
 import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
@@ -57,6 +58,7 @@ import {
   type IMatchSeat,
   type SeatKind,
 } from '@/types/multiplayer/Lobby';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { logger } from '@/utils/logger';
 
 interface ICreateMatchResponse {
@@ -103,7 +105,9 @@ async function enforceHostLobbyCapacity(
   for (const lobby of lobbies) {
     if (lobby.hostPlayerId !== hostPlayerId) continue;
     if (isExpiredLobbyMatch(lobby.createdAt, nowMs)) {
-      await store.closeMatch(lobby.matchId);
+      // A co-op campaign is not an abandoned lobby: it stays open, with its
+      // invite, until its host ends it.
+      if (!lobby.coopCampaign) await store.closeMatch(lobby.matchId);
       continue;
     }
     activeLobbyCount += 1;
@@ -127,7 +131,7 @@ async function bootstrapHostProfile(
       displayName: displayName ?? hostPlayerId,
     });
   } catch (e) {
-    console.warn('[matches] failed to bootstrap host profile', e);
+    logger.warn('[matches] failed to bootstrap host profile', e);
   }
 }
 
@@ -332,7 +336,9 @@ export default async function handler(
       });
     } catch (error) {
       if (error instanceof CoopMissionRefusal) {
-        res.status(error.status).json({ error: error.code, code: error.code });
+        res
+          .status(error.status)
+          .json({ error: error.message, code: error.code });
       } else {
         logger.error('[matches] co-op mission creation failed', error);
         res.status(500).json({
@@ -341,6 +347,15 @@ export default async function handler(
         });
       }
     }
+    return;
+  }
+  try {
+    await assertMatchVehiclesCanBattle(body.unitBootstrap ?? []);
+  } catch (error) {
+    if (!(error instanceof UnsupportedBattleUnitError)) throw error;
+    res
+      .status(400)
+      .json({ error: error.message, code: 'UNSUPPORTED_BATTLE_UNIT' });
     return;
   }
   const store = getDefaultMatchStore();

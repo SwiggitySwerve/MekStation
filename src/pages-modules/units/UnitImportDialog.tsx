@@ -7,10 +7,16 @@ import { DialogTemplate } from '@/components/ui/DialogTemplate';
 
 import { useUnitImport } from './useUnitImport';
 
+/** Sent when a unit was imported outside the Custom Units page. */
+export const UNIT_IMPORTED_EVENT = 'mekstation:unit-imported';
+
 export function UnitImportDialog({
+  initialFiles,
   onClose,
   onImported,
 }: {
+  /** Files already chosen, such as a drop on the desktop window. */
+  initialFiles?: readonly File[];
   onClose: () => void;
   onImported: (id: string) => void;
 }): React.ReactElement {
@@ -37,6 +43,11 @@ export function UnitImportDialog({
   useEffect(() => {
     if (success) successMessage.current?.focus();
   }, [success]);
+  const dropped = useRef(initialFiles);
+  const readDropped = useRef(selectFiles);
+  useEffect(() => {
+    if (dropped.current) void readDropped.current(dropped.current);
+  }, []);
   const choose = () => {
     reset();
     setVariant(null);

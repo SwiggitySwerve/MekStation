@@ -9,13 +9,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { formatRoomCode } from '@/lib/p2p/roomCodes';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 
 import {
   deriveLocalMatchStatusFromAwareness,
   getGameSessionAwarenessStates,
 } from './gameSessionRoles';
-import { formatRoomCode } from './roomCodes';
 import { getConnectedPeerCount } from './SyncProvider';
 import { ConnectionState, IPeer } from './types';
 import { useSyncRoomSelector } from './useSyncRoomStore';

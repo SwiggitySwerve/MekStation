@@ -6,7 +6,8 @@ import type {
   IMultiplayerError,
 } from '@/hooks/useMultiplayerSession';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { UnitOwners } from '@/lib/multiplayer/coopUnitControl';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 /**
  * NetworkedGameSurface — the playable client surface for a launched
@@ -112,6 +113,10 @@ import {
   useActivationTarget,
 } from './NetworkedGameSurface.targetScope';
 import {
+  UnitControlNotice,
+  useCrewCommand,
+} from './NetworkedGameSurface.unitControl';
+import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
 } from './TacticalLifecycleStateBanner';
@@ -208,6 +213,12 @@ export interface INetworkedGameSurfaceProps {
    */
   readonly verifiedLocalSide?: GameSide;
   /**
+   * Who deployed each unit of a hosted co-op mission, from the same server
+   * metadata. With it, the surface offers orders only for units this player
+   * commands and says who commands a missing teammate's units.
+   */
+  readonly unitOwners?: UnitOwners;
+  /**
    * Movement capability per unit id, for the hosted v4 planner (walk/run
    * and evasion contours, pre-submit forecast). The hosted wire does not
    * carry it, so a caller must supply it; absent, the planner says so and
@@ -253,6 +264,7 @@ export function NetworkedGameSurface({
   projectionSignal = null,
   spectator = false,
   verifiedLocalSide,
+  unitOwners,
   movementCapabilities,
 }: INetworkedGameSurfaceProps): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
@@ -315,6 +327,12 @@ export function NetworkedGameSurface({
           : 'The match connection is unavailable. Reconnect to issue orders.',
     } as const;
   }, [tacticalLifecycle, alternating, status]);
+  const crew = useCrewCommand({
+    session: mirrorSession,
+    owners: spectator ? undefined : unitOwners,
+    playerId,
+    gate: commandGate,
+  });
   // `status === 'paused'` is kept as its own arm rather than folded into
   // the gate. It is a MATCH fact (a peer dropped, the server paused the
   // match) and it drives the pause OVERLAY as well as the controls; the
@@ -409,13 +427,15 @@ export function NetworkedGameSurface({
           ? unitState.side === localSide
           : canLocalPeerControlSide(mirrorSession, playerId, unitState.side);
       if (ownsUnit) {
+        // A teammate's unit is neither yours to order nor a target.
+        if (!crew.commands(unitId)) return;
         setSelectedUnitId(unitId);
         setSelectedHex(null);
       } else {
         setTargetUnitId(unitId);
       }
     },
-    [localSide, mirrorSession, playerId, setSelectedHex, setTargetUnitId],
+    [crew, localSide, mirrorSession, playerId, setSelectedHex, setTargetUnitId],
   );
 
   const handleHexClick = useCallback(
@@ -427,6 +447,9 @@ export function NetworkedGameSurface({
   // Terminal + loading branches
   // ---------------------------------------------------------------------------
 
+  const unitNames = deriveLabelNames(
+    hexMapState.tokens.filter(isTokenVisibleToViewer),
+  );
   const review =
     alternating && mirrorSession ? (
       <VolleyReview
@@ -435,10 +458,10 @@ export function NetworkedGameSurface({
         collapsible={fitViewport}
         events={mirrorEvents}
         names={Object.fromEntries(
-          Array.from(
-            deriveLabelNames(hexMapState.tokens.filter(isTokenVisibleToViewer)),
-            ([id, label]) => [id, fitViewport ? label.full : label.accessible],
-          ),
+          Array.from(unitNames, ([id, label]) => [
+            id,
+            fitViewport ? label.full : label.accessible,
+          ]),
         )}
       />
     ) : null;
@@ -503,7 +526,9 @@ export function NetworkedGameSurface({
     />
   );
   const guidance =
-    alternating && state.status === GameStatus.Active
+    alternating &&
+    state.status === GameStatus.Active &&
+    crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
   const error = intentError && (
@@ -512,6 +537,15 @@ export function NetworkedGameSurface({
       code={intentError.code}
       reason={intentError.reason}
       onDismiss={onClearIntentError}
+    />
+  );
+  const crewNotice = unitOwners && (
+    <UnitControlNotice
+      session={mirrorSession}
+      owners={unitOwners}
+      playerId={spectator ? '' : playerId}
+      hostPlayerId={resolvedHostPlayerId}
+      unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
     />
   );
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
@@ -533,7 +567,7 @@ export function NetworkedGameSurface({
           }
           targetUnitId={targetUnitId}
           paused={paused}
-          commandGate={commandGate}
+          commandGate={crew.gate}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
@@ -581,7 +615,7 @@ export function NetworkedGameSurface({
     </>
   );
   if (playerSession && localSide) {
-    const gate = networkedOrderAvailability(commandGate, paused);
+    const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[localSide] ?? localSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
     return (
@@ -629,6 +663,7 @@ export function NetworkedGameSurface({
                 <div className={quiet ? 'sr-only' : undefined}>
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
+                {crewNotice}
                 {/* The board and Match details share a single description.
                     The live banner already announces stream interruptions. */}
                 {!gate.available && (
@@ -759,6 +794,7 @@ export function NetworkedGameSurface({
           className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
         >
           <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
+          {crewNotice}
           {error}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {orders()}

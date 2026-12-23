@@ -168,19 +168,16 @@ export interface CampaignActions {
   /**
    * Preview campaign travel to a different star system.
    *
-   * The preview is pure: it validates route legality, computes jump legs,
-   * fees, elapsed days, deadline warnings, projected daily costs, and the
-   * after-campaign state without mutating the store.
+   * The preview is an estimate and writes nothing: route legality, jump
+   * legs, fees, elapsed days, deadline warnings and projected costs.
    */
   previewTravelToSystem: (systemId: string) => IStarmapTravelPreview | null;
   /**
    * Approve and commit the current travel preview.
    *
-   * Validates `systemId` against the Inner Sphere seed dataset, builds a
-   * starmap logistics preview, and commits only when the preview is ready.
-   * A successful commit applies the projected campaign date, destination,
-   * finance ledger, day progression, and travel activity entries through
-   * one path. Returns `false` on blocked/no-op/invalid previews.
+   * Pays the fee, then runs every travel day through the day pipeline as
+   * Advance Day does, and saves the whole journey once. Returns `false` on
+   * blocked/no-op/invalid previews and when the journey was not saved.
    */
   travelToSystem: (systemId: string) => MaybePromise<boolean>;
 }

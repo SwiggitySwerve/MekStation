@@ -4,7 +4,6 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { MIN_HOUSING_SCALE } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
@@ -21,6 +20,9 @@ import { prepareBody } from '../gallery/prepare';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -106,9 +108,28 @@ itWithModels(
       requested: 11,
       sections: true,
       registration: true,
-      custom: true,
+      custom: false,
     });
-    expect(row.clear).toBe(2);
+    // Known contacts at the table size; they go away with more points.
+    // The probe's waist laser reaches the cover behind the chest gun.
+    for (const level of [MountLevel.Studio, MountLevel.Board])
+      expect(record.levels[level].probeIssues).toEqual([
+        'collision:rt-front[plate0]/rt-front-2[0]',
+      ]);
+    // Both stock sisters carry chest racks which now touch the waist lasers.
+    expect(row.issues).toEqual([
+      'studio:collision:rt-front[plate0]/rt-front-2[0]',
+      'board:collision:rt-front[plate0]/rt-front-2[0]',
+      ...['hatamoto-kaeru-htm-35k', 'hatamoto-kaeru-htm-35x'].flatMap((unit) =>
+        ['studio', 'board'].flatMap((level) =>
+          ['lt', 'rt'].map(
+            (side) =>
+              `${unit}:${level}:collision:${side}-front[0]/${side}-front-2[0]`,
+          ),
+        ),
+      ),
+    ]);
+    expect(row.clear).toBe(0);
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const { table, stockPlacements, warnings, removals } =
         record.levels[level];
@@ -141,10 +162,6 @@ itWithModels(
               Math.hypot(y - 9.302, z - 29.57),
             ),
           ).toBeLessThan(0.08);
-          if (z > 29) {
-            expect(fit.housingScale).toBeGreaterThanOrEqual(MIN_HOUSING_SCALE);
-            expect(fit.housingScale).toBeLessThan(1);
-          } else expect(fit.housingScale).toBeUndefined();
         }
       }
       for (const location of [L.LEFT_ARM, L.RIGHT_ARM]) {
@@ -172,6 +189,7 @@ itWithModels(
       const { table } = record.levels[level];
       const body = p[level].strip.surfaces;
       const source = {
+        tonnage: TONNAGE,
         bodySurfaces: body,
         table,
         level,

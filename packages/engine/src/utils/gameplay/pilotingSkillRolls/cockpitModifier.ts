@@ -1,0 +1,61 @@
+import { hasActiveDNI } from '@/lib/spa/neuralInterface';
+import { CockpitType } from '@/types/construction/CockpitType';
+import { hasSPA } from '@/utils/gameplay/spaModifiers';
+
+/** Every sensor slot a torso-mounted cockpit has: two head, one torso. */
+const ALL_SENSOR_HITS = 3;
+const HEAD_SENSOR_HITS = 2;
+
+export interface ICockpitPilotingInput {
+  /** Recorded only for the cockpits that change a piloting roll. */
+  readonly cockpitType?: string;
+  /** Destroyed sensor slots in the whole unit. */
+  readonly sensorHits: number;
+  /** Destroyed sensor slots in the head. */
+  readonly headSensorHits?: number;
+  readonly pilotAbilities: readonly string[];
+  readonly neuralInterfaceMode?: string | null;
+  readonly hasDNICockpitMod?: boolean;
+}
+
+/**
+ * What the cockpit adds to every piloting roll. MegaMek 48fcb2f64
+ * `Mek.addEntityBonuses` (Mek.java:4166-4188): +1 for a small cockpit, which
+ * Small Pilot or an active buffered VDNI cancels; +1 for a torso-mounted one,
+ * which nothing cancels, and +4 more once its head sensors, or all three of
+ * its sensors, are gone.
+ */
+export function cockpitPilotingModifiers(
+  input: ICockpitPilotingInput,
+): readonly { readonly name: string; readonly value: number }[] {
+  switch (input.cockpitType) {
+    case CockpitType.SMALL:
+    case CockpitType.SMALL_COMMAND_CONSOLE:
+      return cancelsSmallCockpit(input)
+        ? []
+        : [{ name: 'Small cockpit', value: 1 }];
+    case CockpitType.TORSO_MOUNTED: {
+      const blind =
+        input.sensorHits >= ALL_SENSOR_HITS ||
+        (input.headSensorHits ?? 0) >= HEAD_SENSOR_HITS;
+      return [
+        { name: 'Torso-mounted cockpit', value: 1 },
+        ...(blind ? [{ name: 'Cockpit sensors destroyed', value: 4 }] : []),
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+function cancelsSmallCockpit(input: ICockpitPilotingInput): boolean {
+  const { pilotAbilities } = input;
+  return (
+    hasSPA(pilotAbilities, 'small_pilot') ||
+    (hasSPA(pilotAbilities, 'bvdni') &&
+      hasActiveDNI(pilotAbilities, {
+        mode: input.neuralInterfaceMode,
+        hasDNICockpitMod: input.hasDNICockpitMod,
+      }))
+  );
+}

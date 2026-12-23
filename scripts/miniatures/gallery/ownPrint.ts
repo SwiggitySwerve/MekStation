@@ -34,6 +34,7 @@ import {
   stockPieceHardware,
   type IMeasuredMouth,
 } from './stockPieces';
+import { tableSized } from './tableSized';
 import { createGalleryVerifier } from './verify';
 
 interface IOwnPrintPiece {
@@ -41,6 +42,8 @@ interface IOwnPrintPiece {
   readonly style: ModuleStyle;
   readonly seat: ISeatHardpoint;
   readonly surfaces: readonly IMiniatureSurface[];
+  /** It stands on a deck and is sized from its underside. */
+  readonly standing?: true;
 }
 
 export interface IOwnPrintLevel {
@@ -106,8 +109,9 @@ export function assembleOwnPrint(
     body,
     table,
     level,
-    selected,
+    selected: printed,
     loadout,
+    tonnage,
   }: {
     readonly original: readonly IMiniatureSurface[];
     readonly body: readonly IMiniatureSurface[];
@@ -117,11 +121,17 @@ export function assembleOwnPrint(
       readonly mouths?: readonly IMeasuredMouth[];
     })[];
     readonly loadout: Awaited<ReturnType<typeof readGalleryRoster>>['loadout'];
+    readonly tonnage: number;
   },
 ): IOwnPrintLevel {
   const { chassisId: assetId, configuration } = table;
   const errors = hardpointTableErrors(table);
   if (errors.length) throw Error(name + ' invalid seats ' + errors.join(', '));
+  const sizing = { tonnage, chassisId: assetId };
+  const selected = printed.map((p) => ({
+    ...p,
+    ...tableSized(p, p.seat, p.style, level, sizing),
+  }));
   const library = candidateLibrary({ bodyId: assetId, level }, body, selected);
   const hardware = stockPieceHardware(
     library,
@@ -143,7 +153,7 @@ export function assembleOwnPrint(
     seat,
     surfaces: library.pieces.get(key)!,
   }));
-  const input = { assetId, bodySurfaces: body, table, level };
+  const input = { assetId, bodySurfaces: body, table, level, tonnage };
   const assemble = (omittedSections: readonly SectionId[] = []) =>
     assembleCustomMount(
       {
@@ -173,7 +183,7 @@ export function assembleOwnPrint(
       )
     )
       throw Error(name + ' unmatched hardpoint ' + p.key);
-  const verifier = createGalleryVerifier(body, table, level, hardware);
+  const verifier = createGalleryVerifier(body, table, level, tonnage, hardware);
   const stockIssues = verifier.checkLoadout(loadout);
   // Damage probes mount the generic exercise loadout. Inspect the same
   // hardware they assemble, even when a probe style also exists in stock.
@@ -181,6 +191,7 @@ export function assembleOwnPrint(
     body,
     table,
     level,
+    tonnage,
   ).checkSections();
   return {
     original,

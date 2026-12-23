@@ -78,30 +78,10 @@ describe('useForcesStore', () => {
   // ===========================================================================
 
   describe('Store Creation', () => {
-    it('should create store with campaignId', () => {
-      const testStore = createForcesStore('campaign-001');
-      expect(testStore).toBeDefined();
-      expect(testStore.getState).toBeDefined();
-    });
-
     it('should initialize with empty Map', () => {
       const state = store.getState();
       expect(state.forces).toBeInstanceOf(Map);
       expect(state.forces.size).toBe(0);
-    });
-
-    it('should have all expected methods', () => {
-      const state = store.getState();
-      // CRUD
-      expect(typeof state.addForce).toBe('function');
-      expect(typeof state.removeForce).toBe('function');
-      expect(typeof state.updateForce).toBe('function');
-      expect(typeof state.getForce).toBe('function');
-      expect(typeof state.getAllForces).toBe('function');
-      expect(typeof state.clear).toBe('function');
-      // Queries
-      expect(typeof state.getSubForces).toBe('function');
-      expect(typeof state.getRootForce).toBe('function');
     });
   });
 

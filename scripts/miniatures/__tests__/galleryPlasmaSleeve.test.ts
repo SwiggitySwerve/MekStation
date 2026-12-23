@@ -10,6 +10,7 @@ import {
   LEVELS,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -28,10 +29,16 @@ import { pairedStockProfiles } from '../gallery/stockProfiles';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { tableSized } from '../gallery/tableSized';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedBuild } from './listedBuild.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 45;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -61,7 +68,14 @@ itWithModels(
         level,
         print[level],
       );
-      expect(stockIssues.flat()).toEqual([]);
+      await expectListedBuild(
+        model,
+        TONNAGE,
+        stock.map(({ id }) => id),
+        { record, stockIssues },
+        // The O and U hold the blade of the print, fitted as a tool.
+        ['mount:recovered:retractable-blade:Left Arm@4,5,6,7'],
+      );
       expect(record.registrationIssues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);
@@ -92,20 +106,41 @@ itWithModels(
       ).toBeUndefined();
       const edit = new StripEdits(source);
       expect(edit.remove(shell.triangles)).toBe(true);
-      const piece = artistStock!.hardware(seat, ['ppc.plasma.s2'], level)
-        .weapons[0];
-      expect(surfaceDigest(piece)).toBe(surfaceDigest(edit.removed(original)));
-      const swapped = artistStock!.hardware(seat, ['ppc.heavy.s3'], level)
-        .weapons[0];
+      const piece = artistStock!.hardware(
+        seat,
+        ['ppc.plasma.s2'],
+        level,
+        SIZING,
+      ).weapons[0];
+      // The artist's cut-out gun, at its table size.
+      const cut = tableSized(
+        { surfaces: edit.removed(original) },
+        seat,
+        'ppc.plasma.s2',
+        level,
+        { tonnage: TONNAGE, chassisId: table.chassisId },
+      );
+      expect(surfaceDigest(piece)).toBe(surfaceDigest(cut.surfaces));
+      const swapped = artistStock!.hardware(
+        seat,
+        ['ppc.heavy.s3'],
+        level,
+        SIZING,
+      ).weapons[0];
       expect(surfaceDigest(swapped)).toBe(
-        surfaceDigest(seatHardware(seat, ['ppc.heavy.s3'], level).weapons[0]),
+        surfaceDigest(
+          seatHardware(seat, ['ppc.heavy.s3'], level, SIZING).weapons[0],
+        ),
       );
       const local = transformByFrame(swapped, invertFrame(seat.anchor.rest));
       const { lo, hi } = groupBounds(local, G.Upper);
       expect(hi[1]).toBeCloseTo(seat.barrelFit!.front, 4);
-      expect(hi[0] - lo[0]).toBeCloseTo(seat.barrelFit!.width, 4);
-      expect(hi[2] - lo[2]).toBeCloseTo(seat.barrelFit!.height, 4);
+      // The replacement keeps the artist's muzzle plane, at the table thickness.
+      const box = gunExtents('ppc.heavy.s3', level, SIZING);
+      expect(hi[0] - lo[0]).toBeCloseTo(box.width / scale, 4);
+      expect(hi[2] - lo[2]).toBeCloseTo(box.height / scale, 4);
       const request = {
+        tonnage: TONNAGE,
         assetId: model,
         bodySurfaces: surfaces,
         level,

@@ -3,6 +3,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -34,6 +35,7 @@ import { stripMesh } from './stripMesh';
 export function fitCabLasers(
   input: Parameters<typeof fitShoulderBrackets>[0],
   level: MountLevel,
+  sizing: IGunSizing,
 ): readonly ISeatHardpoint[] {
   const { geometry, seats, paired, surfaces, stock, cuts, reference } = input;
   if (
@@ -130,6 +132,7 @@ export function fitCabLasers(
       candidate,
       layout.slots.map((s) => s.style),
       level,
+      sizing,
     );
     const hull = meshTree(surfaces),
       plate = meshTree(hardware.supports);

@@ -48,6 +48,10 @@ import {
 import { createClearanceCheck } from '../gallery/verifyClearance';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 function box(
   group: G,
   lo: FrameVec3,
@@ -170,19 +174,12 @@ describe('gallery hardpoint fitting', () => {
       expect((supportDepth - y) * rest.forward[1]).toBeGreaterThan(0);
       expect(Math.abs(y - supportDepth)).toBeLessThan(rest.scale);
       const tree = meshTree(body.filter((s) => s.group === group));
-      const single = seatHardware(seat, ['laser.s2'], MountLevel.Board);
+      const single = seatHardware(seat, ['laser.s2'], MountLevel.Board, SIZING);
       expect(crosses(tree, meshTree(single.weapons[0]))).toBe(true);
-      const pair = seatHardware(
-        seat,
-        ['laser.s2', 'laser.s2'],
-        MountLevel.Board,
-      );
-      const plate = meshTree(pair.supports);
-      expect(crosses(tree, plate)).toBe(true);
-      expect(pair.weapons.every((w) => crosses(plate, meshTree(w)))).toBe(true);
-      expect(
-        crosses(meshTree(pair.weapons[0]), meshTree(pair.weapons[1])),
-      ).toBe(false);
+      // No pair is narrowed onto a plate to share a plain seat.
+      expect(() =>
+        seatHardware(seat, ['laser.s2', 'laser.s2'], MountLevel.Board, SIZING),
+      ).toThrow('One gun per connection point: ' + seat.id);
     }
   });
 
@@ -290,7 +287,8 @@ describe('gallery hardpoint fitting', () => {
     expect(rest.scale).toBe(scale);
     expect(rest.origin[2]).toBeGreaterThan(edge);
     expect(rest.origin[1] + HEEL_INSET * scale).toBeCloseTo(6.9, 4);
-    const gun = seatHardware(board, ['laser.s1'], MountLevel.Board).weapons[0];
+    const gun = seatHardware(board, ['laser.s1'], MountLevel.Board, SIZING)
+      .weapons[0];
     expect(crosses(meshTree(gun), meshTree([low[1]]))).toBe(true);
     // At this height the common strip is less than one fine projection
     // pixel high. A sample above the neck still meets the original plug.
@@ -299,7 +297,8 @@ describe('gallery hardpoint fitting', () => {
     expect(narrow.anchor.rest.origin[2]).toBeGreaterThan(narrowEdge);
     expect(narrow.anchor.rest.scale).toBe(scale);
     expect(detailComparison([studio], [narrow])[0].issue).toBeUndefined();
-    const tip = seatHardware(narrow, ['laser.s1'], MountLevel.Board).weapons[0];
+    const tip = seatHardware(narrow, ['laser.s1'], MountLevel.Board, SIZING)
+      .weapons[0];
     expect(crosses(meshTree(tip), meshTree([low[1]]))).toBe(true);
     // No common contact remains if the neck is genuinely higher.
     const gap = fit(origin[2] + 1.2);
@@ -335,7 +334,7 @@ describe('gallery hardpoint fitting', () => {
     const { origin, scale } = studio.anchor.rest;
     expect(origin[2]).toBeLessThan(35);
     expect(origin[1] - HEEL_INSET * scale).toBeCloseTo(-7, 4);
-    const weapon = seatHardware(board, ['laser.s2'], MountLevel.Board)
+    const weapon = seatHardware(board, ['laser.s2'], MountLevel.Board, SIZING)
       .weapons[0];
     expect(crosses(meshTree(weapon), meshTree([hull[1]]))).toBe(true);
 
@@ -405,7 +404,7 @@ describe('gallery hardpoint fitting', () => {
     const right = seats.find((s) => s.id === 'ra-front')!;
     expect(right.anchor.rest.origin[1]).toBeGreaterThan(2);
     expect(right.anchor.rest.origin[1]).toBeLessThan(3);
-    const weapon = seatHardware(right, ['flamer.s1'], MountLevel.Board)
+    const weapon = seatHardware(right, ['flamer.s1'], MountLevel.Board, SIZING)
       .weapons[0];
     expect(crosses(meshTree(weapon), meshTree([insideOut[4]]))).toBe(true);
     expect(indices).toEqual(original);
@@ -486,6 +485,7 @@ describe('gallery hardpoint fitting', () => {
         seat,
         ['missile.lrm.s2.r10'],
         MountLevel.Board,
+        SIZING,
       ).weapons[0];
       expect(crosses(meshTree(weapon), meshTree(hull))).toBe(true);
     }
@@ -599,7 +599,7 @@ describe('gallery hardpoint fitting', () => {
     expect(forward[1]).toBeLessThanOrEqual(-Math.SQRT1_2);
     expect(forward[0] * origin[0]).toBeGreaterThan(0);
     const weapon = meshTree(
-      seatHardware(seat, ['laser.s2'], MountLevel.Board).weapons[0],
+      seatHardware(seat, ['laser.s2'], MountLevel.Board, SIZING).weapons[0],
     );
     expect(crosses(weapon, meshTree([body[5]]))).toBe(true);
     expect(crosses(weapon, meshTree([covered[covered.length - 1]]))).toBe(
@@ -620,7 +620,7 @@ describe('gallery hardpoint fitting', () => {
     expect(rest.forward[1]).toBeLessThanOrEqual(-Math.SQRT1_2);
     expect(rest.forward[2]).toBeGreaterThan(0);
     const weapon = meshTree(
-      seatHardware(rear, ['laser.s2'], MountLevel.Board).weapons[0],
+      seatHardware(rear, ['laser.s2'], MountLevel.Board, SIZING).weapons[0],
     );
     expect(crosses(weapon, meshTree([body[5]]))).toBe(true);
     expect(crosses(weapon, meshTree([shoulders]))).toBe(false);
@@ -669,7 +669,7 @@ describe('gallery hardpoint fitting', () => {
     const first = fitGallerySeats(hull, geometry(), [], []).find(
       (s) => s.id === 'ct-front',
     )!;
-    const clearance = createClearanceCheck(hull, MountLevel.Board);
+    const clearance = createClearanceCheck(hull, MountLevel.Board, SIZING);
     const check = (seat: typeof first) => {
       const hardware = { seat, styles: ['laser.s2'] as const };
       const gear = clearance.inspect(hardware);
@@ -738,7 +738,9 @@ describe('gallery hardpoint fitting', () => {
     );
     const obstructed = [...body, knee];
     const gun = (seat: typeof arm) =>
-      meshTree(seatHardware(seat, ['laser.s2'], MountLevel.Board).weapons[0]);
+      meshTree(
+        seatHardware(seat, ['laser.s2'], MountLevel.Board, SIZING).weapons[0],
+      );
     const obstacle = meshTree([knee]);
     const armor = meshTree([body[4]]);
     expect(crosses(gun(arm), obstacle)).toBe(true);
@@ -946,8 +948,12 @@ describe('gallery hardpoint fitting', () => {
           expect(same.anchor.rest.forward).toEqual(forward);
           expect(same.anchor.rest.up).toEqual(hp.anchor.rest.up);
           expect(detailComparison([hp], [same])[0].issue).toBeUndefined();
-          const weapon = seatHardware(hp, ['laser.s2'], MountLevel.Board)
-            .weapons[0];
+          const weapon = seatHardware(
+            hp,
+            ['laser.s2'],
+            MountLevel.Board,
+            SIZING,
+          ).weapons[0];
           expect(crosses(meshTree(weapon), meshTree(surfaces))).toBe(true);
         }
         const [, y, z] = hp.anchor.rest.origin;

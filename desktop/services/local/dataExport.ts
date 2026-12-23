@@ -1,0 +1,257 @@
+import { randomBytes } from 'crypto';
+import * as fs from 'fs/promises';
+import { backup, DatabaseSync } from 'node:sqlite';
+import * as path from 'path';
+
+import type { IDesktopSettings } from '../../types/BaseTypes';
+
+import { ZipFile } from './zipFile';
+
+export interface IExportDatabases {
+  readonly main: string;
+  readonly matches: string;
+  /** Closed match databases that earlier versions of the app left behind. */
+  readonly olderMatches: readonly string[];
+}
+
+export interface IExportSources {
+  readonly appVersion: string;
+  /** What the page keeps in browser storage, as text. */
+  readonly browserData: string;
+  readonly databases: IExportDatabases;
+  readonly settings: IDesktopSettings;
+  readonly userDataPath: string;
+}
+
+export interface IExportSummary {
+  readonly leftOut: readonly string[];
+}
+
+/**
+ * Sign-in material, by table. It is removed from the exported copy only. The
+ * rows around it stay where the table allows an empty value.
+ */
+const SECRETS: Readonly<Record<string, string>> = {
+  vault_identities: `UPDATE vault_identities SET encrypted_private_key = '{}'`,
+  vault_share_links: `UPDATE vault_share_links SET token = 'removed:' || id`,
+  local_seat_credentials: 'DELETE FROM local_seat_credentials',
+  solo_campaign_owners:
+    'UPDATE solo_campaign_owners SET credential_hash = NULL',
+};
+
+const ALWAYS_LEFT_OUT = [
+  'Private keys of vault identities and local seats',
+  'Share link codes',
+  'Campaign sign-ins',
+  'Window position, folder locations and recent files',
+];
+
+/** Files in the data folder that belong to the app itself. */
+const APP_FILE = /^(desktop-settings|recent-files)-[0-9a-f]{32}\.json/;
+const SIDECAR = /-(wal|shm|journal)$/;
+
+/**
+ * Writes everything of the player's to one zip file. The file appears under
+ * `destination` only when it is complete, and an earlier file there survives
+ * a failure.
+ */
+export async function exportUserData(
+  sources: IExportSources,
+  destination: string,
+): Promise<IExportSummary> {
+  const { databases, userDataPath } = sources;
+  const target = path.resolve(destination);
+  const own = [userDataPath, path.dirname(databases.main)];
+  if (own.some((dir) => target.startsWith(path.resolve(dir) + path.sep))) {
+    throw new Error("Choose a folder outside MekStation's own data folder.");
+  }
+
+  const staging = path.join(userDataPath, 'export-staging');
+  const partial = `${target}.${randomBytes(4).toString('hex')}.part`;
+  // A crash can leave the folder of an earlier export behind.
+  await fs.rm(staging, { recursive: true, force: true });
+  await fs.mkdir(staging, { recursive: true, mode: 0o700 });
+  try {
+    const handle = await fs.open(partial, 'wx', 0o600);
+    let summary: IExportSummary;
+    try {
+      summary = await writeExport(sources, staging, new ZipFile(handle));
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.rename(partial, target);
+    return summary;
+  } finally {
+    await fs.rm(partial, { force: true });
+    await fs.rm(staging, { recursive: true, force: true });
+  }
+}
+
+async function writeExport(
+  sources: IExportSources,
+  staging: string,
+  zip: ZipFile,
+): Promise<IExportSummary> {
+  const { databases } = sources;
+  const leftOut = [...ALWAYS_LEFT_OUT];
+  const copy = path.join(staging, 'copy.db');
+
+  for (const [name, source] of [
+    ['mekstation.db', databases.main],
+    ['multiplayer-matches.db', databases.matches],
+  ]) {
+    // The server creates each database on first use.
+    if (!(await exists(source))) {
+      leftOut.push(`${name}: nothing saved yet`);
+      continue;
+    }
+    try {
+      await copyDatabase(source, copy);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`${name} could not be copied: ${reason}`);
+    }
+    await zip.addFile(`databases/${name}`, copy);
+  }
+
+  for (const [index, source] of databases.olderMatches.entries()) {
+    try {
+      await copyDatabase(await stageClosed(source, staging), copy);
+    } catch (error) {
+      console.error(`Could not export ${source}:`, error);
+      leftOut.push(`Older matches that could not be read: ${source}`);
+      continue;
+    }
+    await zip.addFile(`databases/older-matches/${index + 1}.db`, copy);
+  }
+
+  const dataPath = path.join(sources.userDataPath, 'data');
+  for (const file of await userFiles(dataPath)) {
+    const name = path.relative(dataPath, file).split(path.sep).join('/');
+    if (await isDatabase(file)) {
+      if (file !== databases.main && file !== databases.matches) {
+        leftOut.push(`Other database file: ${name}`);
+      }
+      continue;
+    }
+    await zip.addFile(`files/${name}`, file);
+  }
+
+  const {
+    dataDirectory: _dataDirectory,
+    defaultSaveDirectory: _defaultSaveDirectory,
+    windowBounds: _windowBounds,
+    ...settings
+  } = sources.settings;
+  await zip.addText('settings.json', JSON.stringify(settings, null, 2));
+  await zip.addText('browser-data.json', sources.browserData);
+  await zip.addText(
+    'export-info.json',
+    JSON.stringify(
+      {
+        format: 'mekstation-export',
+        formatVersion: 1,
+        appVersion: sources.appVersion,
+        exportedAt: new Date().toISOString(),
+        leftOut,
+      },
+      null,
+      2,
+    ),
+  );
+  await zip.finish();
+  return { leftOut };
+}
+
+/**
+ * Copies a database that may be open and in use, with SQLite's own backup so
+ * the newest writes are included. Secrets are removed from the copy, which
+ * must then pass SQLite's integrity check.
+ */
+async function copyDatabase(source: string, target: string): Promise<void> {
+  await fs.rm(target, { force: true });
+  const original = new DatabaseSync(source, { readOnly: true, timeout: 5000 });
+  try {
+    // All pages in one step: a write between steps would restart the copy.
+    await backup(original, target, { rate: 0x7fffffff });
+  } finally {
+    original.close();
+  }
+
+  const copy = new DatabaseSync(target, { enableForeignKeyConstraints: false });
+  try {
+    // Before VACUUM, which rebuilds the file and can hide lost rows.
+    assertIntact(copy);
+    const hasTable = copy.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    );
+    for (const [table, removal] of Object.entries(SECRETS)) {
+      if (hasTable.get(table)) copy.exec(removal);
+    }
+    // One self-contained file, without the bytes of deleted rows.
+    copy.exec('PRAGMA journal_mode = DELETE');
+    copy.exec('VACUUM');
+    assertIntact(copy);
+  } finally {
+    copy.close();
+  }
+}
+
+function assertIntact(database: DatabaseSync): void {
+  const [result] = database.prepare('PRAGMA integrity_check').all();
+  if (result?.integrity_check !== 'ok') {
+    throw new Error(`it is damaged (${String(result?.integrity_check)})`);
+  }
+}
+
+/** Copies a closed database first: even reading one can touch its folder. */
+async function stageClosed(source: string, staging: string): Promise<string> {
+  const staged = path.join(staging, 'closed.db');
+  await fs.rm(`${staged}-shm`, { force: true });
+  await fs.rm(`${staged}-wal`, { force: true });
+  await fs.copyFile(source, staged);
+  if (await exists(`${source}-wal`)) {
+    await fs.copyFile(`${source}-wal`, `${staged}-wal`);
+  }
+  return staged;
+}
+
+/** Regular files in the data folder that the player could miss. */
+async function userFiles(dataPath: string): Promise<string[]> {
+  const entries = await fs.readdir(dataPath, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => {
+      const name = path.relative(dataPath, file);
+      return (
+        !name.startsWith(`.metadata${path.sep}`) &&
+        !APP_FILE.test(name) &&
+        !SIDECAR.test(name)
+      );
+    })
+    .sort();
+}
+
+async function isDatabase(file: string): Promise<boolean> {
+  const handle = await fs.open(file, 'r');
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(16), 0, 16, 0);
+    return buffer.toString('latin1') === 'SQLite format 3\0';
+  } finally {
+    await handle.close();
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await fs.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}

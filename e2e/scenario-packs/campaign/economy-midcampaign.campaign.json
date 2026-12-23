@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-19T19:59:20.455Z",
-  "originDeviceId": "bc38e672-1fb6-413a-b109-0f035f415b91",
+  "savedAt": "2026-12-23T08:00:23.574Z",
+  "originDeviceId": "4173dfa7-d50c-4b45-8e7f-bcf7315ad96c",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -31,7 +31,7 @@
         {
           "id": "fast-forward-fixture-contract",
           "name": "Fast-Forward Fixture Patrol Contract",
-          "status": "Failed",
+          "status": "Partial Success",
           "type": "contract",
           "systemId": "Unknown System",
           "scenarioIds": [],
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-19T19:59:20.326Z",
-          "updatedAt": "2026-12-19T19:59:20.452Z"
+          "createdAt": "2026-12-23T08:00:22.699Z",
+          "updatedAt": "2026-12-23T08:00:23.526Z"
         }
       ]
     ],
@@ -64,11 +64,11 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-19T19:59:20.452Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-23T08:00:23.526Z",
           "type": "income",
-          "amount": 300000,
+          "amount": 450000,
           "date": "3025-06-14T00:00:00.000Z",
-          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Failed)"
+          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Partial Success)"
         },
         {
           "id": "tx-salary-3025-06-14T00:00:00.000Z",
@@ -78,7 +78,7 @@
           "description": "Daily salaries for 4 personnel"
         }
       ],
-      "balance": 1299600
+      "balance": 1449600
     },
     "factionStandings": {},
     "options": {
@@ -178,15 +178,15 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-19T19:59:20.454Z",
+    "updatedAt": "2026-12-23T08:00:23.548Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 37,
+          "center_torso": 42,
           "left_torso": 27,
-          "right_torso": 32,
+          "right_torso": 17,
           "center_torso_rear": 5
         },
         "currentStructurePerLocation": {
@@ -195,15 +195,16 @@
           "left_torso": 21,
           "right_torso": 21,
           "left_torso_rear": 21,
-          "center_torso_rear": 31
+          "center_torso_rear": 31,
+          "right_torso_rear": 21
         },
         "destroyedLocations": [],
         "destroyedComponents": [],
-        "heatEnd": 2,
+        "heatEnd": 0,
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-19T19:59:20.452Z"
+        "lastUpdated": "2026-12-23T08:00:23.526Z"
       }
     },
     "rosterProjection": {
@@ -213,7 +214,7 @@
           "unitId": "ff-roster-unit-1",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-952d2d1d-0e9e-4229-a69c-a7f9df3a3c41",
+          "pilotId": "pilot-1dd741c7-123c-46b6-864e-2c9b8919e678",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -244,11 +245,11 @@
       ],
       "pilots": [
         {
-          "pilotId": "pilot-952d2d1d-0e9e-4229-a69c-a7f9df3a3c41",
+          "pilotId": "pilot-1dd741c7-123c-46b6-864e-2c9b8919e678",
           "pilotName": "Fixture Pilot 1",
-          "status": "wounded",
-          "wounds": 1,
-          "recoveryTime": 7,
+          "status": "active",
+          "wounds": 0,
+          "recoveryTime": 0,
           "xp": 1,
           "campaignXpEarned": 1,
           "campaignKills": 0,
@@ -309,9 +310,9 @@
       "missionCount": 0
     },
     "salvageAllocations": {
-      "3ee4ee43-f657-478d-ae8a-29bdb84169c4": {
+      "e5562397-c371-4f38-b270-94fdf7272da8": {
         "pool": {
-          "battleId": "3ee4ee43-f657-478d-ae8a-29bdb84169c4",
+          "battleId": "e5562397-c371-4f38-b270-94fdf7272da8",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -334,8 +335,8 @@
       }
     },
     "salvageReports": {
-      "3ee4ee43-f657-478d-ae8a-29bdb84169c4": {
-        "matchId": "3ee4ee43-f657-478d-ae8a-29bdb84169c4",
+      "e5562397-c371-4f38-b270-94fdf7272da8": {
+        "matchId": "e5562397-c371-4f38-b270-94fdf7272da8",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
@@ -345,7 +346,7 @@
       }
     },
     "pendingBattleOutcomes": [],
-    "processedBattleIds": ["3ee4ee43-f657-478d-ae8a-29bdb84169c4"],
+    "processedBattleIds": ["e5562397-c371-4f38-b270-94fdf7272da8"],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
@@ -376,28 +377,18 @@
         "score": 49,
         "history": [
           {
-            "matchId": "3ee4ee43-f657-478d-ae8a-29bdb84169c4",
+            "matchId": "e5562397-c371-4f38-b270-94fdf7272da8",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-19T19:59:20.452Z"
+            "appliedAt": "2026-12-23T08:00:23.526Z"
           }
         ]
       }
     ],
-    "moraleState": "unhappy",
-    "moraleTransitions": [
-      {
-        "from": "steady",
-        "to": "unhappy",
-        "direction": "down",
-        "reason": "Morale fell: 1 recent defeat(s)",
-        "occurredAt": "3025-06-14T00:00:00.000Z"
-      }
-    ],
-    "moraleCountedMatchIds": ["3ee4ee43-f657-478d-ae8a-29bdb84169c4"]
+    "moraleCountedMatchIds": ["e5562397-c371-4f38-b270-94fdf7272da8"]
   },
-  "instanceId": "bc38e672-1fb6-413a-b109-0f035f415b91",
+  "instanceId": "4173dfa7-d50c-4b45-8e7f-bcf7315ad96c",
   "authority": {
     "role": "source"
   }

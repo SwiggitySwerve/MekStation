@@ -18,10 +18,8 @@ import {
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import {
-  CAMPAIGN_STORE_PERSIST_NAME,
-  lifecycleAwareStorage,
-} from '@/stores/utils/lifecycleAwareStorage';
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,

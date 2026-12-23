@@ -180,7 +180,6 @@ describe('signature v2', () => {
       const { stockId, rosterHash } = mountTrial;
       const stock = await loadStockMounts(stockId);
       const { weapons } = request(stockId);
-      expect(weapons.every((row) => row.mountingArc === undefined)).toBe(true);
       expect(mountSignature(weapons, stock, stockId)).toBe(rosterHash);
       expect(mountSignature([...weapons].reverse(), stock, stockId)).toBe(
         rosterHash,
@@ -189,7 +188,11 @@ describe('signature v2', () => {
   });
 
   it('resolves the Atlas AS7-D center torso lasers to the rear from its stock record', async () => {
-    const { weapons } = request('atlas-as7-d');
+    // As a viewer sees them who was not told the arcs.
+    const weapons = request('atlas-as7-d').weapons.map((row) => ({
+      ...row,
+      mountingArc: undefined,
+    }));
     const stock = await loadStockMounts('atlas-as7-d');
     const rear = weapons.filter((row) => row.location === 'CENTER_TORSO');
     expect(rear).toHaveLength(2);

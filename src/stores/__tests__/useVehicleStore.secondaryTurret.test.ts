@@ -5,25 +5,22 @@
  *   - getTotalVehicleArmor 1-arg / 2-arg / 3-arg backwards compatibility
  *   - setHasSecondaryTurret toggling (initialize + zero TURRET_2 on disable)
  *   - setSecondaryTurretType (no-op when disabled, TurretType.NONE disables)
- *
- * @spec docs/audits/2026-05-13-customizer-armor-megameklab-parity.md (lines 192-210)
  */
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
-
-import type { VehicleStore } from '../vehicleState';
+import type { VehicleStore } from '@/stores/vehicleState';
 
 import {
   setHasSecondaryTurretLogic,
   setSecondaryTurretTypeLogic,
   setTurretTypeLogic,
-} from '../useVehicleStore.actions';
+} from '@/stores/useVehicleStore.actions';
 import {
   createEmptyVehicleArmorAllocation,
   getTotalVehicleArmor,
-} from '../vehicleState';
+} from '@/stores/vehicleState';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 function makeState(overrides: Partial<VehicleStore> = {}): VehicleStore {
   return {

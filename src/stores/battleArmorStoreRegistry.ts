@@ -9,15 +9,15 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import { logger } from '@/utils/logger';
-
 import {
   BattleArmorStore,
   BattleArmorState,
   createDefaultBattleArmorState,
   CreateBattleArmorOptions,
-} from './battleArmorState';
+} from '@/stores/battleArmorState';
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import { logger } from '@/utils/logger';
+
 import {
   createBattleArmorStore,
   createNewBattleArmorStore,

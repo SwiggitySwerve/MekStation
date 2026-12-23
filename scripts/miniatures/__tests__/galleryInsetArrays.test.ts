@@ -20,6 +20,7 @@ import {
 import { distance } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -102,7 +103,7 @@ for (const [id, count, locations, style, kind] of [
         }
       }
       expect(r.checks.custom).toBe(true);
-      expect(r.variants.some((v) => v.clear)).toBe(true);
+      await expectListedGaps(r);
     },
     120000,
   );

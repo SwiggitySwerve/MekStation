@@ -16,7 +16,7 @@
  *   within chunk, queue, and memory limits."
  *
  * HOW THE NUMBERS ARE PRODUCED. The configuration is committed in
- * `src/lib/multiplayer/performance/controlledLoopbackFixture.ts` and
+ * `packages/play/src/lib/multiplayer/performance/controlledLoopbackFixture.ts` and
  * unit-pinned there, so nothing on this page decides what p95 means:
  *
  *   - ONE campaign, ONE active co-op session, THREE contexts (GM, P1,

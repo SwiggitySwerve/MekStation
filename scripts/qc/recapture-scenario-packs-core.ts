@@ -84,7 +84,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { TransactionType } from '../../src/types/campaign/enums/TransactionType';
+import type { TransactionType } from '../../packages/engine/src/types/campaign/enums/TransactionType';
 
 import {
   manifestVersion,
@@ -92,19 +92,19 @@ import {
   SCENARIO_PACK_QUARANTINES,
 } from '../../e2e/scenario-packs/manifest';
 import {
+  QUARANTINE_OPEN_WORK,
   validateScenarioPackQuarantines,
-  type IQuarantineOwnerUnit,
 } from '../../e2e/scenario-packs/quarantine';
-import { type ComparableTransaction } from '../../src/lib/campaign/fastForward/invariants/comparableRunState';
-import { signFor } from '../../src/lib/campaign/fastForward/invariants/ledger';
-import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../src/lib/campaign/persistence/campaignMigration';
-import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
+import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
+import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../packages/play/src/lib/campaign/persistence/campaignMigration';
+import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
   encounterPackSchema,
   MANIFEST_VERSION,
   type ManifestEntry,
-} from '../../src/lib/scenarioPacks/packSchemas';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 import {
   type PackRecaptureResult,
   classifyGenesisSource,
@@ -592,18 +592,13 @@ async function recapturePack(
 // =============================================================================
 
 async function main(): Promise<void> {
-  const ledger = JSON.parse(
-    fs.readFileSync(
-      path.join(
-        REPO_ROOT,
-        'openspec/planning/2026-09-12-roadmap-completion/units.json',
-      ),
-      'utf8',
-    ),
-  ) as { units: IQuarantineOwnerUnit[] };
+  const openWork = fs.readFileSync(
+    path.join(REPO_ROOT, QUARANTINE_OPEN_WORK),
+    'utf8',
+  );
   validateScenarioPackQuarantines(
     SCENARIO_PACK_QUARANTINES,
-    ledger.units,
+    openWork,
     SCENARIO_PACK_MANIFEST.map((entry) => entry.id),
   );
   const args = process.argv.slice(2);
@@ -692,7 +687,7 @@ async function main(): Promise<void> {
         ? `committed=${formatKB(result.committedSizeBytes)} fresh=${formatKB(result.freshSizeBytes)}`
         : `committed=${formatKB(result.committedSizeBytes)}`;
     console.log(
-      `[recapture-scenario-packs] ${entry.id}: ${sizeReport} -> ${result.status}${result.quarantine ? ` (ownerUnit=${result.quarantine.ownerUnit}; ${result.quarantine.reason}; diagnosis=${result.quarantine.diagnosisDoc})` : ''}`,
+      `[recapture-scenario-packs] ${entry.id}: ${sizeReport} -> ${result.status}${result.quarantine ? ` (${result.quarantine.reason}; see ${QUARANTINE_OPEN_WORK})` : ''}`,
     );
     if (result.status === 'FAIL') {
       for (const issue of result.issues) console.error(`  - ${issue}`);

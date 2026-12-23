@@ -12,7 +12,7 @@
  *     not crash)
  *   - No critical console errors across the walk
  *
- * Explicitly out of scope (manual UAT only — see `playtest/checklists/mp-uat.md`):
+ * Explicitly out of scope:
  *   - Actual two-window match flow (requires vault-password setup that
  *     can't be scripted deterministically without compromising the
  *     vault auth boundary)

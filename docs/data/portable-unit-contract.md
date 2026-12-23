@@ -129,7 +129,7 @@ unit document and a recorded combat snapshot are distinct serialization surfaces
 
 ## Explicit migration and generated examples
 
-`migratePortableUnitDocument` in `src/utils/serialization/portableUnitDocument.ts`
+`migratePortableUnitDocument` in `packages/engine/src/utils/serialization/portableUnitDocument.ts`
 is the single version-keyed migration owner. Call it explicitly with a string
 reference or `{id, family}`; a bare string or omitted reference family means
 BattleMech. The reference and document must agree. Existing loader APIs retain
@@ -161,9 +161,15 @@ design identities in their own collection; they are not new catalog entries.
 
 ## Corpus conformance
 
-`src/types/contracts/__tests__/unit.contract.test.ts` reads every committed unit
+`packages/engine/src/types/contracts/__tests__/unit.contract.test.ts` reads every committed unit
 document of all seven families through the generated `UnitContract`. It also
 checks what the schema does not state for every family: `unitType` belongs to
 the family folder, ids are unique within a family, movement points are whole
 numbers, battle armor `tonnage` is an integer nominal trooper count equal to
 `squadSize`, and a stored `bv` is not negative.
+
+The calculation-scope rules above live in
+`packages/engine/src/utils/serialization/calculationScope.ts`: `complete` requires a
+non-negative `final`, `defensive-only` has neither `final` nor `offensive`, and
+no other scope exists. The corpus test and `npm run units:validate` both apply
+them.

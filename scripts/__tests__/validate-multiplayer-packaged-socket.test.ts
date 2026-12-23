@@ -5,13 +5,26 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const script = path.resolve('scripts/validate-multiplayer-packaged-socket.mjs');
-const serverSrc = path.resolve('server.js');
+// server.js and the CommonJS modules it needs before it loads Next.
+const SERVER_FILES = [
+  'server.js',
+  'packages/server/src/lib/server/multiplayerHttpServer.js',
+  'packages/server/src/lib/server/socketCredential.js',
+  'packages/play/src/lib/server/reservedPorts.js',
+];
 const SENTINEL = 'NEXT_IMPORT_SENTINEL';
 const READY = 'MEKSTATION_LISTENER_READY';
 // prettier-ignore
 const REJECTS = ['', ' ', 'localhost', '127.0.0.2', '192.168.1.10', '0.0.0.0', '::', '::1', 'not-an-ip'];
 
 type ServerEnv = Record<string, string | undefined>;
+
+function copyServer(root: string): void {
+  for (const file of SERVER_FILES) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.copyFileSync(path.resolve(file), path.join(root, file));
+  }
+}
 
 /** Starts server.js with exactly `env`, which may deliberately lack NODE_ENV. */
 function probe(root: string, preload: string, env: ServerEnv) {
@@ -41,7 +54,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
 
   it('rejects unsafe packaged hosts before Next and fails incomplete layout', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camp00-srv-'));
-    fs.writeFileSync(path.join(root, 'server.js'), fs.readFileSync(serverSrc));
+    copyServer(root);
     fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
     fs.mkdirSync(path.join(root, '.next'));
     const preload = path.join(root, 'preload.cjs');
@@ -75,7 +88,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
   // loopback rule, and only for HOSTNAME=0.0.0.0 in the packaged layout.
   it('binds all interfaces only with the exact container opt-in', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camp00-ctr-'));
-    fs.writeFileSync(path.join(root, 'server.js'), fs.readFileSync(serverSrc));
+    copyServer(root);
     fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
     fs.mkdirSync(path.join(root, '.next'));
     const preload = path.join(root, 'preload.cjs');
@@ -128,6 +141,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
     const skip = new Set([
       'node_modules',
       '.next',
+      'out',
       '.git',
       'public',
       'openspec',
@@ -142,7 +156,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
             offenders.push(path.relative(process.cwd(), file));
       }
     };
-    for (const dir of ['desktop', 'src', 'scripts', '.github'])
+    for (const dir of ['desktop', 'src', 'packages', 'scripts', '.github'])
       if (fs.existsSync(dir)) visit(dir);
     // Root configs that launch or configure a server: manifests, compose and
     // builder files, Next and Playwright configs, other Dockerfiles, env files.
@@ -152,9 +166,12 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
       .readdirSync('.')
       .filter((name) => rootFile.test(name)))
       if (fs.readFileSync(file, 'utf8').includes(FLAG)) offenders.push(file);
-    // server.js reads it, this test names it, and the validator names it only
+    // The shared server module reads it, serverEnvironment.ts keeps `.env`
+    // files from setting it, this test names it, and the validator names it only
     // to strip it from its rejection probes; only the Dockerfile sets it.
     expect(offenders.map((f) => f.replace(/\\/g, '/')).sort()).toEqual([
+      'packages/server/src/lib/server/multiplayerHttpServer.js',
+      'packages/server/src/lib/server/serverEnvironment.ts',
       'scripts/__tests__/validate-multiplayer-packaged-socket.test.ts',
       'scripts/validate-multiplayer-packaged-socket.mjs',
     ]);
@@ -224,11 +241,14 @@ describe('packaged image layout', () => {
   function writeImage(root: string, omit: string[] = []): string {
     const image = path.join(root, '.next', 'standalone');
     const files: Record<string, string> = {
-      'server.js': `// server.on('upgrade' /api/multiplayer/socket bindMultiplayerSocketConnection\nprocess.exit(7);`,
+      'server.js': `// multiplayerHttpServer.js\nprocess.exit(7);`,
+      'packages/server/src/lib/server/multiplayerHttpServer.js':
+        "// server.on('upgrade' /api/multiplayer/socket bindMultiplayerSocketConnection",
       'server.next-config.json': '{}',
       'node_modules/tsx/package.json': '{}',
       'node_modules/ws/package.json': '{}',
-      'src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts': '',
+      'packages/server/src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts':
+        '',
       'public/data/units/battlemechs/index.json': '[]',
       'server-runtime/same-host-guard.cjs': '',
       'server-runtime/multiplayer-runtime.cjs': '',

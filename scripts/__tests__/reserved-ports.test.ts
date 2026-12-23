@@ -7,7 +7,7 @@ import {
   T3_MCP_PORT,
   assertPortNotReserved,
   avoidReservedPort,
-} from '../../src/lib/server/reservedPorts.js';
+} from '../../packages/play/src/lib/server/reservedPorts.js';
 import { resolveDevPort } from '../next/dev-port.cjs';
 
 const root = path.resolve(__dirname, '../..');
@@ -114,7 +114,9 @@ describe('every entry point that lets the caller choose a port refuses 3773', ()
 // Every file that reads a port variable or asks the OS for a port, with its
 // disposition. A new reader fails here until it is guarded or explained.
 const GUARDED: Record<string, RegExp> = {
-  'server.js': /assertPortNotReserved\(\s*port,\s*'PORT',?\s*\)/,
+  // Both servers: server.js and startApiServer.ts listen through it.
+  'packages/server/src/lib/server/multiplayerHttpServer.js':
+    /assertPortNotReserved\(\s*port,\s*'PORT',?\s*\)/,
   'playwright.config.ts':
     /assertPortNotReserved\(e2ePort, 'MEKSTATION_E2E_PORT'\)/,
   'scripts/next/run-dev.mjs': /resolveDevPort\(process\.env\.PORT\)/,
@@ -139,8 +141,6 @@ const EXEMPT: Record<string, string> = {
     'listen(0) for its own stub observer, not the app; OS ephemeral ranges exclude 3773',
   'scripts/qc/camp01-live-browser-adversarial.mjs':
     'listen(0) for its own stub server, not the app; OS ephemeral ranges exclude 3773',
-  'scripts/release/run-l1-built-server-smoke.mjs':
-    'listen(0) probe (OS ephemeral range, never 3773) for a standalone server.js, which refuses 3773 itself',
   'scripts/qc/gm-two-player-campaign-core.cjs':
     'derives 20000-29999 and passes it as MEKSTATION_E2E_PORT to playwright.config.ts',
 };
@@ -153,6 +153,7 @@ it('every port reader is guarded or has a recorded exemption', () => {
     [
       'ls-files',
       'server.js',
+      'packages/server/src/lib/server',
       'playwright*.config.ts',
       'scripts',
       'e2e',

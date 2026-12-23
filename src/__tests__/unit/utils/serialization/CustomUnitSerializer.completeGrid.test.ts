@@ -64,7 +64,7 @@ const CATALOG = [
 ];
 const ATLAS = CATALOG[0];
 const MINIMAL_SAVE =
-  'src/services/units/unitLoaderService/__tests__/fixtures/old-main-ammo-identity/sentinel-stn-3l.saved';
+  'packages/engine/src/services/units/unitLoaderService/__tests__/fixtures/old-main-ammo-identity/sentinel-stn-3l.saved';
 
 function source(path: string): IRawSerializedUnit {
   return parseUnit(

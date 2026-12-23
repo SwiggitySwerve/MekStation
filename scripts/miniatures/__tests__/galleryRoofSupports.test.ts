@@ -1,9 +1,8 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { Ray, Vector3 } from 'three';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   applyFrame,
@@ -16,7 +15,7 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { barrelFaces, firstHit } from '../gallery/barrelAxis';
+import { barrelFaces } from '../gallery/barrelAxis';
 import { fitBarrels } from '../gallery/barrels';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { galleryCutPlan } from '../gallery/cuts';
@@ -29,6 +28,10 @@ import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 100;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -104,7 +107,7 @@ for (const [name, load] of [
   ['Titan II', second],
 ] as const) {
   itWithModels(
-    'keeps the stock laser housing inside the simplified roof sleeve for ' +
+    'stands the table-size stock laser out of the simplified roof sleeve for ' +
       name,
     async () => {
       const { board, geometry } = await load();
@@ -122,27 +125,34 @@ for (const [name, load] of [
       const mesh = stripMesh(surfaces, G.Upper);
       const shell = frontFace(mesh, undefined, x, z, 1).shell!;
       const roof = barrelFaces(mesh, { kind: 'shell', shell }, 1);
-      const local = invertFrame(frame);
-      const ray = new Ray(new Vector3(), new Vector3(...frame.up).negate());
-      let peak = -Infinity;
-      for (const { positions } of seatHardware(
+      const local = invertFrame({ ...seat.anchor.rest, scale: 1 });
+      const span = (points: readonly (readonly number[])[], axis: number) => {
+        const values = points.map((p) => p[axis]);
+        return Math.max(...values) - Math.min(...values);
+      };
+      const sleeve = roof
+        .flat()
+        .map((v) => applyFrame(local, v.toArray() as [number, number, number]));
+      const gun = seatHardware(
         seat,
         ['laser.s2'],
         MountLevel.Board,
-      ).weapons[0]) {
-        for (let i = 0; i < positions.length; i += 3) {
-          const [u, v, w] = applyFrame(local, [
-            positions[i],
-            positions[i + 1],
-            positions[i + 2],
-          ]);
-          if (w <= 0) continue;
-          ray.origin.fromArray(applyFrame(frame, [u, v, 3]));
-          peak = Math.max(peak, w - (3 - firstHit(ray, roof)));
-        }
-      }
-      expect(peak).toBeLessThan(-1e-5);
-      expect(peak).toBeGreaterThan(-0.1);
+        SIZING,
+      ).weapons[0].flatMap(({ positions }) =>
+        Array.from({ length: positions.length / 3 }, (_, i) =>
+          applyFrame(local, [
+            positions[3 * i],
+            positions[3 * i + 1],
+            positions[3 * i + 2],
+          ]),
+        ),
+      );
+      const size = gunExtents('laser.s2', MountLevel.Board, SIZING);
+      expect(span(gun, 0)).toBeCloseTo(size.width, 4);
+      expect(span(gun, 2)).toBeCloseTo(size.height, 4);
+      // The sleeve is printed armour. It no longer sets the gun's thickness.
+      expect(size.width).toBeGreaterThan(span(sleeve, 0));
+      expect(size.height).toBeGreaterThan(span(sleeve, 2));
     },
     90000,
   );

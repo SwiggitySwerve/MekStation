@@ -18,7 +18,7 @@ import {
   MATCH_LOG_DB_VERSION,
   MATCH_LOG_STORES,
   OUTCOME_PUBLICATION_KEY_PATH,
-} from '../../src/lib/p2p/matchLogStorageSchema';
+} from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 
 /** Which side a seeded unit fields — mirrors `GameSide`'s string values. */
 export type SeededGameSide = 'player' | 'opponent';
@@ -65,7 +65,7 @@ export interface BuildSeededEventsOptions {
   readonly victoryConditions?: readonly string[];
   readonly optionalRules?: readonly string[];
   /**
-   * Persisted `IGameConfig.seed` (`src/types/gameplay/GameSessionUnitTypes.ts`)
+   * Persisted `IGameConfig.seed` (`packages/engine/src/types/gameplay/GameSessionUnitTypes.ts`)
    * for the route-level recovered-continuation determinism scenario
    * (task 4.2, `add-seam-trust-anchor-journeys` W2 group 4): when set,
    * `fromSessionAsync` re-seeds both the AI random stream and the dice
@@ -79,7 +79,7 @@ export interface BuildSeededEventsOptions {
 /**
  * Builds the minimal `GameCreated`-first (sequence 0) + `GameStarted`
  * (sequence 1) event pair that `hydrateRecoverableSessionFromMatchLog`
- * requires (`src/engine/InteractiveSession.persistence.ts:57-81`
+ * requires (`packages/engine/src/engine/InteractiveSession.persistence.ts:57-81`
  * throws `InteractiveSessionRecoveryCorruptError` when sequence 0 is
  * not `game_created`). Callers vary only the unit roster — the legacy
  * two-distinct-unitRef fixture and the mirrored-canonical-ref roster
@@ -217,8 +217,8 @@ export function asSeededMatchesRowFields(
 /**
  * Seeds the browser's `mekstation-match-log` IndexedDB directly via the
  * raw `indexedDB.open` transaction the production match-log storage
- * layer reads from (schema: `src/lib/p2p/matchLogStorageSchema.ts:3-38`;
- * store/keyPath/index definitions: `src/lib/p2p/matchLogStorage.helpers.ts`
+ * layer reads from (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts:3-38`;
+ * store/keyPath/index definitions: `packages/play/src/lib/p2p/matchLogStorage.helpers.ts`
  * `migrateMatchLogDatabase` — `matchEvents` keyPath `['matchId',
  * 'sequence']` + `byMatchId`/`bySavedAt` indexes, `matches` keyPath
  * `'matchId'` + `byStatus`/`byLastActivity` indexes). This is the exact

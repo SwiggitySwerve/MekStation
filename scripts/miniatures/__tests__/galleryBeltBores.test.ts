@@ -29,6 +29,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -227,7 +231,7 @@ itWithModels(
           'missile.lrm.s3.r20',
         ] as const) {
           const cells = profileCells(profile, style, BodyRegion.Torso);
-          const weapon = seatHardware(seat, [style], level).weapons[0];
+          const weapon = seatHardware(seat, [style], level, SIZING).weapons[0];
           const walls = weapon
             .filter((p) => p.material === M.Weapon)
             .flatMap((s) =>

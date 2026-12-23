@@ -78,7 +78,7 @@ export function buildSnapshot(out, identity) {
   return {
     schemaVersion: 1,
     identity,
-    pythonVersion: provenance.pythonVersion,
+    nodeVersion: provenance.node,
     compatibilityExtra: provenance.extraSha256 !== null,
     families,
     rows,
@@ -103,7 +103,6 @@ function validateSnapshot(snapshot) {
   if (
     snapshot?.schemaVersion !== 1 ||
     !/^[a-f0-9]{40}$/.test(snapshot.identity?.head) ||
-    typeof snapshot.pythonVersion !== 'string' ||
     !snapshot.families ||
     !snapshot.rows
   )
@@ -165,7 +164,7 @@ export function diffScoreboards(current, previous) {
     schemaVersion: 1,
     current: current.identity,
     baseline: previous?.identity ?? null,
-    pythonVersion: current.pythonVersion,
+    nodeVersion: current.nodeVersion,
     compatibilityExtra: current.compatibilityExtra ?? false,
     totals,
     families,
@@ -189,7 +188,7 @@ export function renderSummary(diff) {
     '',
     '## Parity scoreboard — report only',
     '',
-    `Census target: \`${text(diff.current.head)}\`. Interpreter: ${text(diff.pythonVersion)}.`,
+    `Census target: \`${text(diff.current.head)}\`. Node: ${text(diff.nodeVersion)}.`,
     '',
     diff.baseline
       ? `Previous main baseline: run ${text(diff.baseline.runId)}, attempt ${text(diff.baseline.attempt)}, SHA \`${text(diff.baseline.head)}\`.`

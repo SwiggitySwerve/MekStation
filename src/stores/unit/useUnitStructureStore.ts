@@ -17,9 +17,13 @@ import type { InternalStructureType } from '@/types/construction/InternalStructu
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
+import {
+  modificationPatch,
+  modifiedPatch,
+} from '@/stores/unitStoreIdentityActions';
+
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
-import { modificationPatch, modifiedPatch } from '../unitStoreIdentityActions';
 import {
   createChassisActions,
   type ChassisActions,

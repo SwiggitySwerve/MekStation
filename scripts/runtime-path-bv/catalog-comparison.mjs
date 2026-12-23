@@ -77,10 +77,12 @@ async function main(out) {
     familyOf,
     prepareConstructionValidity,
   } = require('../vehicle-aero-bv-delta.ts');
-  const { UNIT_FAMILIES } = require('../../src/types/unit/UnitIndex.ts');
+  const {
+    UNIT_FAMILIES,
+  } = require('../../packages/engine/src/types/unit/UnitIndex.ts');
   const {
     calculateUnitBV,
-  } = require('../../src/utils/construction/bvAdapter.ts');
+  } = require('../../packages/engine/src/utils/construction/bvAdapter.ts');
   const repo = process.cwd();
   fs.mkdirSync(out);
   const catalog = readCatalog(repo, 'HEAD', UNIT_FAMILIES);

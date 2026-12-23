@@ -1,13 +1,13 @@
-import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
+import type { ProtoMechState } from '@/stores/protoMechState';
 
-import type { ProtoMechState } from '../protoMechState';
-
-import { createDefaultProtoMechState } from '../protoMechState';
+import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibrarySavePatch,
-} from '../unitSaveStateAdapters';
+} from '@/stores/unitSaveStateAdapters';
+import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
+
 import { createProtoMechStore } from '../useProtoMechStore';
 import legacy from './fixtures/protomech-draft-absent-armor.json';
 

@@ -11,7 +11,7 @@
  * corrupts it (two players spending the same C-bills merge into one
  * debit with no overdraft check). Campaign state syncs through the
  * server-authoritative `CampaignMatchHost` instead — see
- * `src/lib/multiplayer/server/CampaignMatchHost.ts` and the
+ * `packages/play/src/lib/multiplayer/server/CampaignMatchHost.ts` and the
  * `coop-campaign-sync` spec. Do NOT add a campaign `SyncableItemType`.
  *
  * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md

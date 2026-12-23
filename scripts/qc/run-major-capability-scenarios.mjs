@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { locate } from '../lib/package-roots.cjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const catalogPath = path.join(
@@ -142,13 +144,13 @@ function toRepoRelative(filePath) {
 }
 
 function pathLike(value) {
-  return /^(docs|src|scripts|e2e|openspec|desktop|package\.json)(\/|\\|$)/.test(
+  return /^(docs|src|packages|scripts|e2e|openspec|desktop|package\.json)(\/|\\|$)/.test(
     value,
   );
 }
 
 function repoReferenceExists(reference) {
-  return fs.existsSync(path.resolve(repoRoot, reference));
+  return fs.existsSync(path.resolve(repoRoot, locate(repoRoot, reference)));
 }
 
 function includesTier(checkTier, selectedTier) {
@@ -502,13 +504,7 @@ function runCommand(check, options) {
     };
   }
 
-  // The catalog names the Windows shims (npm.cmd, npx.cmd); elsewhere the
-  // same tools are plain npm and npx.
-  const command =
-    process.platform === 'win32'
-      ? check.command
-      : check.command.replace(/\b(npm|npx)\.cmd\b/g, '$1');
-  const result = spawnSync(command, {
+  const result = spawnSync(check.command, {
     cwd: repoRoot,
     encoding: 'utf8',
     env: process.env,

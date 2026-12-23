@@ -17,7 +17,8 @@
  * (CAMPAIGN-LIVE-WRITE-1), and the day stands with it.
  *
  * Not restorable, and not tried: the host's committed AdvanceDay (a retry
- * sends the same intent id, so the host replays its receipt) and toasts
+ * sends the same intent id, so the host replays its receipt, and the record
+ * owes the day until its work is saved: owedDayWork) and toasts
  * already shown. The vault's award PUT needs no undo: the awards and
  * post-battle processors only write the vault (awards, battle records) in
  * memory, and the store sends the PUT once the day stands
@@ -40,6 +41,7 @@ import type { StateCreator } from 'zustand';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
@@ -65,11 +67,14 @@ export interface IDayAdvanceSnapshot {
   readonly activityLog: IActivityLogEntry[];
   readonly rosterCampaignId: string | null;
   readonly rosterPilots: ICampaignRosterEntry[];
+  readonly rosterUnits: IRosterUnitProjection[];
   readonly vaultPilots: IPilot[];
   readonly missions: ReadonlyMap<string, IMission> | undefined;
   /** What this attempt left in each place; starts as what was there. */
   appliedCampaign: ICampaign;
   appliedRosterPilots: ICampaignRosterEntry[];
+  /** The roster with the day's finished refits (installFinishedRefits). */
+  appliedRosterUnits: IRosterUnitProjection[];
   appliedVaultPilots: IPilot[];
   /** The missions the day wrote to the missions store (none for a jump). */
   appliedMissions: ReadonlyMap<string, IMission> | undefined;
@@ -85,7 +90,8 @@ export function captureDayAdvanceSnapshot(
   campaign: ICampaign,
 ): IDayAdvanceSnapshot {
   const state = get();
-  const rosterPilots = useCampaignRosterStore.getState().pilots;
+  const { pilots: rosterPilots, units: rosterUnits } =
+    useCampaignRosterStore.getState();
   const vaultPilots = usePilotStore.getState().pilots;
   return {
     campaign,
@@ -96,10 +102,12 @@ export function captureDayAdvanceSnapshot(
     activityLog: state.activityLog,
     rosterCampaignId: useCampaignRosterStore.getState().campaignId,
     rosterPilots,
+    rosterUnits,
     vaultPilots,
     missions: state.missionsStore?.getState().missions,
     appliedCampaign: campaign,
     appliedRosterPilots: rosterPilots,
+    appliedRosterUnits: rosterUnits,
     appliedVaultPilots: vaultPilots,
     appliedMissions: undefined,
   };
@@ -201,19 +209,27 @@ export function rollbackDayAdvance(
   return failure;
 }
 
-/** Only when nothing has written the roster since the attempt did. */
+/** Each list only when nothing has written it since the attempt did. */
 function restoreRoster(snapshot: IDayAdvanceSnapshot): void {
   const roster = useCampaignRosterStore.getState();
   if (
-    roster.pilots === snapshot.rosterPilots ||
-    roster.pilots !== snapshot.appliedRosterPilots
+    roster.units !== snapshot.rosterUnits &&
+    roster.units === snapshot.appliedRosterUnits
   ) {
-    return;
+    roster.replaceUnitsForCampaign(
+      snapshot.rosterCampaignId,
+      snapshot.rosterUnits,
+    );
   }
-  roster.replacePilotsForCampaign(
-    snapshot.rosterCampaignId,
-    snapshot.rosterPilots,
-  );
+  if (
+    roster.pilots !== snapshot.rosterPilots &&
+    roster.pilots === snapshot.appliedRosterPilots
+  ) {
+    roster.replacePilotsForCampaign(
+      snapshot.rosterCampaignId,
+      snapshot.rosterPilots,
+    );
+  }
 }
 
 /**

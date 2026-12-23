@@ -92,7 +92,7 @@ describe('useCampaignStore.travelToSystem', () => {
     const preview = store.getState().previewTravelToSystem('luthien');
 
     expect(preview?.status).toBe('ready');
-    expect(preview?.afterCampaign?.currentSystemId).toBe('luthien');
+    expect(preview?.destinationSystem?.id).toBe('luthien');
     expect(store.getState().campaign?.currentSystemId).toBe(
       before?.currentSystemId,
     );

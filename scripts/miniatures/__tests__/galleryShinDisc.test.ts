@@ -1,6 +1,15 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -12,7 +21,9 @@ import { seatContact } from '../gallery/seats';
 import { recoverShinDisc } from '../gallery/shinDisc';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { shellWitness } from '../gallery/stripShellGeometry';
+import { tableSized } from '../gallery/tableSized';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -36,11 +47,14 @@ itWithModels(
       custom: true,
       registration: true,
     });
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(2);
+    await expectListedGaps(record);
+    expect(record.variants.filter((v) => v.clear)).toHaveLength(
+      record.variants.length - listedVariants(record).length,
+    );
     expect(record.approved).toBe(false);
     const asset = job.body.models.find((m) => m.id === record.modelId)!;
     const print = await galleryPrintFixture(job.body.referenceId)();
-    for (const level of ['studio', 'board'] as const) {
+    for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const original = readGalleryLevel(asset, level, directory);
       const mesh = stripMesh(original, G.Lower);
       const [left, right] = mesh.shells.slice(-2);
@@ -72,13 +86,44 @@ itWithModels(
       ).toBe(true);
       expect(current.stockPieces).toHaveLength(1);
       const piece = current.stockPieces![0];
+      const sizing = {
+        tonnage: job.body.tonnage,
+        chassisId: current.table.chassisId,
+      };
+      const printed = edit.removed(original);
+      const sized = tableSized(
+        { surfaces: printed, closedPod: true },
+        seat,
+        'rocket.grenade.s1',
+        level,
+        sizing,
+      ).surfaces;
+      // The pod is a flush disc: one factor across and in depth.
+      const extent = (surfaces: typeof printed) => {
+        const { lo, hi } = groupBounds(
+          transformByFrame(
+            surfaces,
+            invertFrame({ ...seat.anchor.rest, scale: 1 }),
+          ),
+          G.Lower,
+        );
+        return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+      };
+      const from = extent(printed),
+        to = extent(sized),
+        box = gunExtents('rocket.grenade.s1', level, sizing);
+      const across = to[0] / from[0];
+      expect(to[1] / from[1]).toBeCloseTo(across, 4);
+      expect(to[2] / from[2]).toBeCloseTo(across, 4);
+      expect(to[0] * to[2]).toBeCloseTo(box.width * box.height, 3);
+      expect(to[1]).toBeLessThan(1);
       expect(piece).toMatchObject({
         closedPod: true,
         openings: 0,
         hardpointId: seat.id,
         section: S.LEFT_SHIN,
         level,
-        surfaceHash: surfaceDigest(edit.removed(original)),
+        surfaceHash: surfaceDigest(sized),
       });
       expect(piece.mouths).toBeUndefined();
       expect(seat.section).toBe(S.LEFT_SHIN);

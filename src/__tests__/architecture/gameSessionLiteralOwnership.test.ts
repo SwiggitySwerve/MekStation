@@ -13,27 +13,35 @@
  * Also proves the test-only fault seam (eventLogFault.test-helpers.ts) is
  * imported by no non-test file.
  *
- * Reads src/ only.
+ * Reads the source roots only.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-const SRC = path.resolve(__dirname, '../..');
-const ROOT = path.dirname(SRC);
+import {
+  locate,
+  locateAll,
+  srcPath,
+} from '../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__mocks__)\/|\.(?:test|spec|test-helpers)\.[cm]?[jt]sx?$/;
-const SESSION_TYPES = 'src/types/gameplay/GameSessionStateTypes.ts';
+const SESSION_TYPES =
+  'packages/engine/src/types/gameplay/GameSessionStateTypes.ts';
 const LOG_KEYS = new Set(['events', 'currentState']);
 const FAULT_SEAM = 'eventLogFault.test-helpers';
 
-/** `<repo-relative file>#<enclosing function>` */
-const OWNER = new Set([
-  'src/utils/gameplay/gameSessionCore.ts#createGameSession',
-  'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
-  'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
-  'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
-]);
+/** `<file>#<enclosing function>`, the file by its `src/` path in any root. */
+const OWNER = new Set(
+  [
+    'packages/engine/src/utils/gameplay/gameSessionCore.ts#createGameSession',
+    'packages/engine/src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
+    'packages/engine/src/utils/gameplay/gameSessionEvents.ts#appendEvent',
+    'packages/engine/src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
+  ].map(srcPath),
+);
 
 /**
  * Builders outside the owner, by kind (Root, §197 follow-up):
@@ -54,7 +62,7 @@ interface IAllowedBuilder {
 }
 
 const MATCH_PROJECTOR =
-  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
+  'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
 
 const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
   'src/__fixtures__/gameplay/demoSession.ts#createDemoSession': {
@@ -104,14 +112,14 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       "{id:matchId,matchId,createdAt:'',updatedAt:'',config:SENTINEL_CONFIG,units:Object.freeze([]),events:Object.freeze([]),currentState:SENTINEL_STATE,}",
     ],
   },
-  'src/simulation/generator/ScenarioGenerator.ts#generate': {
+  'packages/engine/src/simulation/generator/ScenarioGenerator.ts#generate': {
     kind: 'production-follow-up',
     reason: 'simulation scenario: a hand-built initial state with an empty log',
     shapes: [
       '{id:`sim-${config.seed}`,createdAt:now,updatedAt:now,config:gameConfig,units:gameUnits,events:[],currentState:gameState,}',
     ],
   },
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
+  'packages/server/src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
     kind: 'production-follow-up',
     reason:
       'simulation snapshot load: a hand-built state beside the saved events',
@@ -119,13 +127,13 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{id:`snapshot-${snapshot.seed}`,createdAt:snapshot.timestamp,updatedAt:snapshot.timestamp,config:gameConfig,units:[],events:snapshot.events,currentState:{gameId:`snapshot-${snapshot.seed}`,status:GameStatus.Active,turn:1,phase:GamePhase.Initiative,activationIndex:0,units:{},turnEvents:[],},}',
     ],
   },
-  'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
+  'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
     {
       kind: 'production-follow-up',
       reason:
         'rewrites the declaration and refolds with deriveFoldedState (owned); F2 follow-up: build the declaration complete before append',
       shapes: [
-        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,),}',
+        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,before,),}',
       ],
     },
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack': {
@@ -151,11 +159,11 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
  * three.
  */
 const PRODUCTION_FOLLOW_UPS = [
-  'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
-  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
+  'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
+  'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
-  'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
+  'packages/engine/src/simulation/generator/ScenarioGenerator.ts#generate',
+  'packages/server/src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 6;
@@ -203,7 +211,7 @@ function staleEntriesOf(hits: SessionLiteralHits): string[] {
 }
 
 function repoPath(file: string): string {
-  return path.relative(ROOT, file).split(path.sep).join('/');
+  return srcPath(path.relative(ROOT, file).split(path.sep).join('/'));
 }
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -246,9 +254,9 @@ interface IScan {
 
 /** Literals typed as (or assignable to) IGameSession that set the log. */
 function scanSessionLiterals(): IScan {
-  const nonTestFiles = sourceFiles(SRC).filter(
-    (file) => !TEST_FILE.test(repoPath(file)),
-  );
+  const nonTestFiles = locateAll(ROOT, 'src')
+    .flatMap((dir) => sourceFiles(path.join(ROOT, dir)))
+    .filter((file) => !TEST_FILE.test(repoPath(file)));
   const candidates = nonTestFiles.filter((file) => {
     const text = readFileSync(file, 'utf8');
     if (!/\b(?:events|currentState)\b/.test(text)) return false;
@@ -272,7 +280,7 @@ function scanSessionLiterals(): IScan {
     ts.sys,
     ROOT,
   );
-  const sessionTypesFile = path.join(ROOT, SESSION_TYPES);
+  const sessionTypesFile = path.join(ROOT, locate(ROOT, SESSION_TYPES));
   const program = ts.createProgram({
     rootNames: [...candidates, sessionTypesFile],
     options: { ...options, noEmit: true, incremental: false },
@@ -355,11 +363,13 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+          'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
           '{...applyMatchEvent(matchId,state,event),events:[...state.events],currentState:state.currentState}',
         ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:155']);
+    ).toEqual([
+      'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+    ]);
 
     // A second copy of a listed shape in the same function: one is exempt.
     const projectorShape = ALLOWED[MATCH_PROJECTOR]?.shapes[0] ?? '';
@@ -368,11 +378,13 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+          'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
           projectorShape,
         ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:160']);
+    ).toEqual([
+      'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+    ]);
 
     // A listed shape in another file, or in another function of the same file.
     for (const [key, at] of [
@@ -381,8 +393,8 @@ describe('IGameSession literal ownership', () => {
         'src/lib/multiplayer/server/OtherProjector.ts:1',
       ],
       [
-        'src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
-        'src/lib/multiplayer/server/MatchSessionProjector.ts:1',
+        'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
+        'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:1',
       ],
     ] as const)
       expect(offendersOf(withLiteral(key, at, projectorShape))).toEqual([at]);

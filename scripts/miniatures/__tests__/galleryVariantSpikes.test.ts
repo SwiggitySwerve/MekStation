@@ -22,6 +22,7 @@ import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { witnessedShell } from '../gallery/stripShellGeometry';
 import { fitVariantSpikes } from '../gallery/variantSpikes';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -46,15 +47,26 @@ itWithModels(
         paired: 0,
         removals: true,
         sections: true,
-        custom: true,
+        custom: false,
         registration: true,
         geometry: false,
       },
     });
-    expect(row.clear).toBe(9);
+    // Custom is false only for the launchers which cut into the jaw at
+    // their table size. The fit names each of them.
+    for (const level of LEVELS) {
+      const { issues, probeIssues, customIssues, warnings } =
+        record.levels[level];
+      expect([...issues, ...probeIssues]).toEqual([]);
+      expect(customIssues.length).toBeGreaterThan(0);
+      expect(customIssues).toEqual(
+        warnings.filter((w) => w.startsWith('shoulder-clearance:lt-front@')),
+      );
+    }
+    // The OA and OD head guns have no point at their table size.
     expect(
       record.variants.filter((v) => !v.clear).map((v) => v.stockId),
-    ).toEqual([rajah]);
+    ).toEqual(['celerity-clr-03-oa', 'celerity-clr-03-od', rajah]);
     expect(
       record.variants.filter((v) => v.spikes).map((v) => v.stockId),
     ).toEqual([donorId]);
@@ -186,6 +198,10 @@ itWithModels(
         ),
       ).toThrow(/spike/i);
     }
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
   },
   360_000,
 );

@@ -27,7 +27,7 @@
  * campaign at all (`/gameplay/pilots/create` -> `POST /api/pilots`), but
  * every pack this loader can load is `kind: 'campaign'` (the only two
  * manifest kinds are `'campaign' | 'encounter'`,
- * `src/lib/scenarioPacks/packSchemas.ts`, already committed by task 2.1) —
+ * `packages/play/src/lib/scenarioPacks/packSchemas.ts`, already committed by task 2.1) —
  * loaded via `PUT /api/campaigns/:id` + `page.goto`. Reconciling this: the
  * experience pack's payload IS a (minimal, carrier) campaign envelope
  * satisfying `campaignPackSchema`, PLUS an additive `standalonePilot` field
@@ -59,14 +59,14 @@ import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
   MATCH_LOG_STORES,
-} from '../src/lib/p2p/matchLogStorageSchema';
+} from '../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
   encounterPackSchema,
   type CampaignPackPayload,
   type EncounterPackPayload,
-} from '../src/lib/scenarioPacks/packSchemas';
-import { canonicalizePackPayload } from '../src/lib/scenarioPacks/packStamping';
+} from '../packages/play/src/lib/scenarioPacks/packSchemas';
+import { canonicalizePackPayload } from '../packages/play/src/lib/scenarioPacks/packStamping';
 import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
 import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import {

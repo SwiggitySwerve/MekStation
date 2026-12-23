@@ -1,0 +1,334 @@
+/**
+ * Ammo State Management
+ * Initialization, consumption, availability checks, bin selection, totals, and queries.
+ */
+
+import {
+  IAmmoSlotState,
+  IAmmoConsumedPayload,
+} from '@/types/gameplay/GameSessionInterfaces';
+import {
+  getMachineGunArrayBVGroup,
+  getMechDiagnosticAmmoBVGroup,
+  getNativeAmmoBVGroup,
+} from '@/utils/construction/battleValueAmmo';
+
+import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
+
+/**
+ * Normalize weapon/ammo keys that arrive as catalog ids (`ac-20`),
+ * record-sheet names (`AC/20`), or construction spellings (`LRM 20`).
+ * Clan-prefixed keys normalize to `clan-*`. `ammunitionTypeOf` decides which
+ * bins feed a weapon.
+ */
+export function normalizeAmmoWeaponType(weaponType: string): string {
+  const raw = weaponType.toLowerCase().trim();
+  const compact = raw.replace(/[^a-z0-9]+/g, '');
+  if (
+    /^(?:cl|clan)?plasmacannon(?:ammo)?$/.test(compact) ||
+    compact === 'plasmacannonclan' ||
+    compact === 'plasmacannonclanammo'
+  ) {
+    return 'clan-plasma-cannon';
+  }
+  if (/^(?:is)?plasmarifle(?:ammo)?$/.test(compact)) {
+    return 'plasma-rifle';
+  }
+
+  const clanPrefixed =
+    /(?:^|\s|\()clan(?:\)|\s|-|$)|^cl[\s-]/.test(raw) ||
+    /^clams(?:[\s-]*ammo)?$/.test(raw);
+  const innerSphereStripped = raw.replace(/^is[\s-]+/, '');
+  const clanStripped = innerSphereStripped
+    .replace(/\(clan\)/g, '')
+    .replace(/^clan[\s-]+/, '')
+    .replace(/^cl[\s-]+/, '');
+  let normalized = clanStripped
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  const patterns: ReadonlyArray<readonly [RegExp, string]> = [
+    [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],
+    [/^semi-guided-lrm-?(\d+)$/, 'lrm-$1'],
+    [/^lrm-?(\d+)-semi-guided$/, 'lrm-$1'],
+    [/^sg-lrm-?(\d+)$/, 'lrm-$1'],
+    [/^lrm-?(\d+)$/, 'lrm-$1'],
+    [/^srm-?(\d+)$/, 'srm-$1'],
+    [/^mrm-?(\d+)$/, 'mrm-$1'],
+    [/^atm-?(\d+)$/, 'atm-$1'],
+    [/^mml-?(\d+)$/, 'mml-$1'],
+    [/^(?:ultra-ac|uac)-?(\d+)$/, 'uac-$1'],
+    [/^(?:rotary-ac|rac)-?(\d+)$/, 'rac-$1'],
+    [/^lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
+    [/^lb-x-ac-?(\d+)$/, 'lb-$1-x-ac'],
+    [/^streak-srm-?(\d+)$/, 'streak-srm-$1'],
+    [/^streak-lrm-?(\d+)$/, 'streak-lrm-$1'],
+    [/^improved-atm-?(\d+)$/, 'iatm-$1'],
+    [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
+    [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
+    [/^((?:light-|heavy-)?machine-gun)-array$/, '$1'],
+    [/^machine-gun$/, 'machine-gun'],
+    [/^mg$/, 'machine-gun'],
+    [/^gauss-rifle$/, 'gauss-rifle'],
+    [/^clams(?:-ammo)?$/, 'ams'],
+    [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
+    [/^anti-missile-system(?:-ammo)?$/, 'ams'],
+    [/^narc(?:-missile)?-beacon$/, 'narc'],
+    [/^i-narc(?:-launcher)?$/, 'inarc'],
+    [/^inarc(?:-launcher)?$/, 'inarc'],
+  ];
+
+  for (const [pattern, replacement] of patterns) {
+    if (pattern.test(normalized)) {
+      normalized = normalized.replace(pattern, replacement);
+      break;
+    }
+  }
+
+  return clanPrefixed && !normalized.startsWith('clan-')
+    ? `clan-${normalized}`
+    : normalized;
+}
+
+interface IAmmunitionType {
+  /** MegaMek's ammunition type and rack size, `LRM:20`. */
+  readonly group: string;
+  /** The half of an MML's ammunition, when the key names one. */
+  readonly missile?: 'lrm' | 'srm';
+}
+
+const ammunitionTypes = new Map<string, IAmmunitionType>();
+
+/**
+ * MegaMek feeds a weapon from any bin of its ammunition type and rack size,
+ * Clan or Inner Sphere (AmmoType.isAmmoValid, AmmoType.java:17147-17155,
+ * 48fcb2f64). Weapons and bins arrive under catalog ids, record-sheet names
+ * and registry ids, so both sides go through the owner of those identities.
+ * A key without a known type matches only its own spelling.
+ */
+function ammunitionTypeOf(key: string): IAmmunitionType {
+  const known = ammunitionTypes.get(key);
+  if (known) return known;
+  const normalized = normalizeAmmoWeaponType(key);
+  let group: string | undefined;
+  for (const candidate of [normalized, key]) {
+    group ??=
+      getNativeAmmoBVGroup(candidate) ??
+      getMachineGunArrayBVGroup(candidate) ??
+      getMechDiagnosticAmmoBVGroup(candidate);
+  }
+  const missile = /^mml-?\d+.*(lrm|srm)/.exec(normalized)?.[1];
+  const type: IAmmunitionType = {
+    group: group ?? normalized,
+    ...(missile === 'lrm' || missile === 'srm' ? { missile } : {}),
+  };
+  ammunitionTypes.set(key, type);
+  return type;
+}
+
+/**
+ * The bins a weapon draws from. A one-shot launcher has its own round and
+ * takes no other (Entity.java:5117-5175 and 5455-5460, 48fcb2f64); every other
+ * weapon takes any bin of its type, the exact spelling first.
+ */
+function binsFor(
+  ammoState: Readonly<Record<string, IAmmoSlotState>>,
+  weaponType: string,
+  weaponId?: string,
+): readonly IAmmoSlotState[] {
+  const bins = Object.values(ammoState);
+  if (weaponId !== undefined) {
+    const own = bins.filter((bin) => bin.weaponId === weaponId);
+    if (own.length > 0) return own;
+  }
+  const normalized = normalizeAmmoWeaponType(weaponType);
+  const exact: IAmmoSlotState[] = [];
+  const sameType: IAmmoSlotState[] = [];
+  for (const bin of bins) {
+    if (bin.weaponId !== undefined) continue;
+    if (normalizeAmmoWeaponType(bin.weaponType) === normalized) exact.push(bin);
+    else if (isSameAmmunition(weaponType, bin.weaponType)) sameType.push(bin);
+  }
+  return [...exact, ...sameType];
+}
+
+/** Whether a bin of any of these types feeds the weapon, spent or not. */
+export function hasBinFor(
+  ammoState: Readonly<Record<string, IAmmoSlotState>>,
+  weaponTypes: readonly string[],
+  weaponId?: string,
+): boolean {
+  return weaponTypes.some(
+    (type) => binsFor(ammoState, type, weaponId).length > 0,
+  );
+}
+
+function isSameAmmunition(first: string, second: string): boolean {
+  const a = ammunitionTypeOf(first);
+  const b = ammunitionTypeOf(second);
+  return (
+    a.group === b.group && (!a.missile || !b.missile || a.missile === b.missile)
+  );
+}
+
+/** Whether the weapon can draw from this bin. */
+export function drawsFromBin(
+  weapon: { readonly id: string; readonly ammoWeaponType?: string },
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'weaponId'>,
+): boolean {
+  if (bin.weaponId !== undefined) return bin.weaponId === weapon.id;
+  return isSameAmmunition(
+    weapon.ammoWeaponType ?? weapon.id.replace(/-\d+$/, ''),
+    bin.weaponType,
+  );
+}
+
+/**
+ * Initialize ammo bin state from unit construction data at game start.
+ * Each ton of ammo becomes a separate bin.
+ */
+export function initializeAmmoState(
+  constructionData: readonly IAmmoConstructionData[],
+): Record<string, IAmmoSlotState> {
+  const ammoState: Record<string, IAmmoSlotState> = {};
+
+  for (const data of constructionData) {
+    ammoState[data.binId] = {
+      binId: data.binId,
+      weaponType: data.weaponType,
+      location: data.location,
+      remainingRounds: data.maxRounds,
+      maxRounds: data.maxRounds,
+      isExplosive: data.isExplosive,
+      ...(data.weaponId !== undefined ? { weaponId: data.weaponId } : {}),
+    };
+  }
+
+  return ammoState;
+}
+
+/**
+ * Consume ammunition for a weapon firing.
+ * Finds the first non-empty, non-destroyed bin matching the weapon type.
+ */
+export function consumeAmmo(
+  ammoState: Record<string, IAmmoSlotState>,
+  unitId: string,
+  weaponType: string,
+  rounds: number = 1,
+  weaponId?: string,
+): IAmmoConsumeResult | null {
+  const bin = findAvailableAmmoBin(ammoState, weaponType, weaponId);
+  if (!bin) return null;
+
+  const newRemainingRounds = Math.max(0, bin.remainingRounds - rounds);
+
+  const updatedAmmoState: Record<string, IAmmoSlotState> = {
+    ...ammoState,
+    [bin.binId]: {
+      ...bin,
+      remainingRounds: newRemainingRounds,
+    },
+  };
+
+  const event: IAmmoConsumedPayload = {
+    unitId,
+    binId: bin.binId,
+    weaponType,
+    roundsConsumed: rounds,
+    roundsRemaining: newRemainingRounds,
+  };
+
+  return {
+    updatedAmmoState,
+    event,
+    success: true,
+  };
+}
+
+/**
+ * Check if a weapon has ammo available to fire.
+ * Energy weapons always return true (no ammo required).
+ */
+export function hasAmmoForWeapon(
+  ammoState: Record<string, IAmmoSlotState>,
+  weaponType: string,
+  isEnergyWeapon: boolean = false,
+  weaponId?: string,
+): boolean {
+  if (isEnergyWeapon) return true;
+  return findAvailableAmmoBin(ammoState, weaponType, weaponId) !== null;
+}
+
+/**
+ * Find the first non-empty ammo bin matching a weapon type.
+ */
+export function findAvailableAmmoBin(
+  ammoState: Record<string, IAmmoSlotState>,
+  weaponType: string,
+  weaponId?: string,
+): IAmmoSlotState | null {
+  return (
+    binsFor(ammoState, weaponType, weaponId).find(
+      (bin) => bin.remainingRounds > 0,
+    ) ?? null
+  );
+}
+
+/**
+ * Get total remaining ammo across the bins of one weapon type, or of several
+ * (the modes of one weapon), counting a bin once.
+ */
+export function getTotalAmmo(
+  ammoState: Record<string, IAmmoSlotState>,
+  weaponTypes: string | readonly string[],
+  weaponId?: string,
+): number {
+  const types = typeof weaponTypes === 'string' ? [weaponTypes] : weaponTypes;
+  const bins = new Set(
+    types.flatMap((type) => binsFor(ammoState, type, weaponId)),
+  );
+  return [...bins].reduce((total, bin) => total + bin.remainingRounds, 0);
+}
+
+/**
+ * Get all ammo bins at a specific location.
+ */
+export function getAmmoBinsAtLocation(
+  ammoState: Record<string, IAmmoSlotState>,
+  location: string,
+): readonly IAmmoSlotState[] {
+  return Object.values(ammoState).filter((bin) => bin.location === location);
+}
+
+/**
+ * Select a random non-empty ammo bin for heat-induced explosion.
+ */
+export function selectRandomAmmoBin(
+  ammoState: Record<string, IAmmoSlotState>,
+  diceRoller: () => number,
+): string | null {
+  const nonEmptyBins = Object.values(ammoState).filter(
+    (bin) => bin.remainingRounds > 0,
+  );
+  if (nonEmptyBins.length === 0) return null;
+
+  const roll = diceRoller();
+  const index = (roll - 1) % nonEmptyBins.length;
+  return nonEmptyBins[index].binId;
+}
+
+/**
+ * Bins feeding a weapon, matched by the canonical normalization. The
+ * weapon's catalog id is tried first (exact family ids like `ac-20`),
+ * then its display name (`AC/20`) — engine ids can carry mount suffixes
+ * the id-normalization keeps, so the name is the reliable fallback.
+ */
+export function binsFeedingWeapon(
+  ammoState: Readonly<Record<string, IAmmoSlotState>>,
+  weapon: { readonly id: string; readonly name: string },
+): readonly IAmmoSlotState[] {
+  const byId = binsFor(ammoState, weapon.id, weapon.id);
+  return byId.length > 0 ? byId : binsFor(ammoState, weapon.name);
+}

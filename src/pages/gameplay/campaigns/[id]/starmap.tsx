@@ -106,8 +106,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
     store.getState().travelToSystem(selectedSystemId);
   };
 
-  const canApproveTravel =
-    travelPreview?.status === 'ready' && Boolean(travelPreview.afterCampaign);
+  const canApproveTravel = travelPreview?.status === 'ready';
   const travelDisabled = !canApproveTravel;
   const travelButtonLabel = canApproveTravel
     ? 'Approve travel'

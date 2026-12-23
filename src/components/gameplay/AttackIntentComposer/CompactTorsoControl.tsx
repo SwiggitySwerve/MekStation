@@ -4,7 +4,6 @@ import React from 'react';
 import type { Facing, IUnitGameState } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { rotateFacingCounterClockwise } from '@/utils/gameplay/unitPosition';
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
@@ -16,8 +15,7 @@ import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
 import { CompactFacingGlyphIcon } from '../overlays/CompactFacingGlyphIcon';
 import styles from './CompactShooting.module.css';
 
-/** The engine accepts absolute secondary facings. Match the board's left and
- * right turn controls even when the rules use different direction names. */
+/** The three twist choices as facing glyphs that follow the board's turn. */
 export function CompactTorsoControl({
   unit,
   options,
@@ -31,12 +29,8 @@ export function CompactTorsoControl({
     !attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit))
   )
     return null;
-  const directions =
-    options[0].facing === rotateFacingCounterClockwise(unit.facing)
-      ? options
-      : [...options].reverse();
   function choose(i: number) {
-    onSetTwist(directions[i].facing);
+    onSetTwist(options[i].facing);
     refs.current[i]?.focus({ preventScroll: true });
   }
   function key(event: React.KeyboardEvent, index: number) {
@@ -72,8 +66,7 @@ export function CompactTorsoControl({
       data-testid="attack-twist-control"
       data-map-fit-inset
     >
-      {directions.map(({ active, facing }, i) => {
-        const { key: direction, label } = options[i];
+      {options.map(({ active, facing, key: direction, label }, i) => {
         const shown: Facing = facing ?? unit.facing;
         return (
           <button

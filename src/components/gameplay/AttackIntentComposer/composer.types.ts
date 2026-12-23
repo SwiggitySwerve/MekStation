@@ -9,7 +9,7 @@
  * `attackIntent` store slice + the phase-1 derive layer. Every to-hit /
  * heat / penalty value it renders originates from existing calculators
  * (`buildToHitForecast`, `deriveCombatWeaponRangeOptions`,
- * `src/constants/heat.ts`) — there is NO UI-local attack math in this
+ * `packages/engine/src/constants/heat.ts`) — there is NO UI-local attack math in this
  * component tree.
  *
  * @spec openspec/specs/tactical-attack-intent/spec.md

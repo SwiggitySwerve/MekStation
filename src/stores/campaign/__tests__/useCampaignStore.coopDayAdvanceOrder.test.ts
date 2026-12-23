@@ -110,7 +110,7 @@ function stubServer(server: IFakeServer): void {
 /**
  * A host transport that answers every AdvanceDay host intent after a tick:
  * `commit` rewrites the record one day on at the next version and sends the
- * CampaignDayAdvanced frame; `refuse` sends an Error frame with the intent id.
+ * CampaignDayAdvanced frame and the acknowledgement; `refuse` sends an Error frame with the intent id.
  */
 function hostTransport(
   server: IFakeServer,
@@ -151,6 +151,7 @@ function hostTransport(
             currentDate: new Date(
               Date.parse(record.body.currentDate) + DAY_MS,
             ).toISOString(),
+            owedDayWork: [record.body.currentDate],
           },
         };
         emit({
@@ -167,6 +168,12 @@ function hostTransport(
             payload: { newDay: 1 },
           },
         } as IServerMessage);
+        emit({
+          kind: 'IntentAck',
+          matchId: MATCH_ID,
+          ts,
+          intentId: sent.intentId,
+        });
       }, 0);
     },
     onFrame: (handler) => {

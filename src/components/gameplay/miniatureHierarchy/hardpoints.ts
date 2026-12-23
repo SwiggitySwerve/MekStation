@@ -20,6 +20,7 @@ import {
 import {
   isRecord,
   validateFrame,
+  validateOrigins,
   validateSeatGeometry,
 } from './hardpointGeometry';
 import {
@@ -63,6 +64,7 @@ export {
   cutCapDepth,
   type IBarrelFit,
   type ISeatSaddle,
+  type ICoverPlate,
   type ISeatAnchor,
   type IProceduralAnchor,
   type HardpointAnchor,
@@ -251,6 +253,7 @@ export function hardpointTableErrors(value: unknown): string[] {
           errors.push(`${where}: seat anchor id differs from its hardpoint`);
         }
         validateFrame(hp.anchor.rest, `${where} seat`, errors);
+        validateOrigins(hp.anchor.origins, where, errors);
       } else {
         errors.push(`${where}: invalid anchor kind ${String(hp.anchor.kind)}`);
       }

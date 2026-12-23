@@ -129,7 +129,7 @@ describe('Wave 4 representative family data QC gate', () => {
       (family) => family.familyId === 'battlemech',
     );
     expect(battlemech?.catalogAnchors).toContainEqual({
-      path: 'src/services/conversion/__tests__/MTFParserService.parse.test.ts',
+      path: 'packages/engine/src/services/conversion/__tests__/MTFParserService.parse.test.ts',
       tokenCount: 3,
     });
   });

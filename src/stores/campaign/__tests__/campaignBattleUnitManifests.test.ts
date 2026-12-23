@@ -9,8 +9,9 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
@@ -26,6 +27,8 @@ import { GameSide } from '@/types/gameplay';
 import { recordCampaignBattleUnitManifest } from '../campaignBattleUnitManifests';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),

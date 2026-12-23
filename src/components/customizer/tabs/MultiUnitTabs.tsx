@@ -13,6 +13,7 @@ import {
 } from '@/components/customizer/dialogs/SaveUnitDialog';
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { UnsavedChangesDialog } from '@/components/customizer/dialogs/UnsavedChangesDialog';
+import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { useToast } from '@/components/shared/Toast';
 import {
   useEquipmentRegistry,
@@ -260,6 +261,7 @@ export function MultiUnitTabs({
     activeUnitType &&
     getStoreForUnitType(activeUnitType) === 'battlemech' &&
     Boolean(getUnitStore(activeTabId));
+  const canSave = Boolean(activeTabId) && !librarySaveDisabledReason;
 
   const createBlankUnit = (): void => {
     createNewUnit(BLANK_MECH);
@@ -269,6 +271,16 @@ export function MultiUnitTabs({
     closeLoadDialog();
     openNewTabModal();
   };
+
+  usePageMenuCommand('file:new', !isLoading, configureNewUnit);
+  usePageMenuCommand('file:open', !isLoading, openLoadDialog);
+  usePageMenuCommand('file:save', !isLoading && canSave, openSaveDialog);
+  usePageMenuCommand('file:export', !isLoading && canExport, openExportDialog);
+  usePageMenuCommand(
+    'edit:duplicate-unit',
+    !isLoading && Boolean(canDuplicate),
+    duplicateActiveUnit,
+  );
 
   if (isLoading) {
     return (

@@ -19,6 +19,9 @@ import {
   type IBodyCutConfig,
 } from '../mounts/hardpoints';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 20;
+
 const id = 'wasp-wsp-1l';
 const style = 'missile.srm.s1.r2';
 const recipes = readBodyRecipes();
@@ -43,7 +46,7 @@ it('moves only the SRM 2 rack of the committed left shin along its local Z', () 
   expect(after).toEqual([before[0], before[1], before[2] + 0.2]);
 
   const expected = JSON.parse(JSON.stringify(reviewed)) as typeof shipped;
-  rackOf(expected).frame.origin.splice(2, 1, after[2]);
+  (rackOf(expected).frame.origin as unknown as number[])[2] = after[2];
   expect(JSON.parse(JSON.stringify(shipped))).toEqual(expected);
 });
 
@@ -52,6 +55,7 @@ it.each(LEVELS)(
   (level) => {
     const bounds = (table: typeof shipped) => {
       const { surfaces, placements } = assembleCustomMount({
+        tonnage: TONNAGE,
         assetId: id,
         level,
         bodySurfaces: [],

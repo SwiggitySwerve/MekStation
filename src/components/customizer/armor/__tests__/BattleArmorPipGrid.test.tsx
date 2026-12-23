@@ -93,8 +93,8 @@ describe('BattleArmorPipGrid', () => {
     expect(screen.getByLabelText('Trooper 1: 15 of 15')).toBeInTheDocument();
   });
 
-  // Regression coverage for the armorPerTrooper-authoritative fix
-  // (audit: docs/audits/2026-05-13-customizer-armor-megameklab-parity.md lines 238-255).
+  // Regression coverage for the armorPerTrooper-authoritative fix: the unit's own
+  // armor count wins over the weight-class maximum, as in MegaMekLab.
   it('renders armorPerTrooper count even when above weight-class max (8 on LIGHT)', () => {
     mockUseBattleArmorStore.mockImplementation((selector) =>
       selector(

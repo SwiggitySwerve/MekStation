@@ -36,21 +36,11 @@ export interface IElectronAPI {
   removeRecentFile(id: string): Promise<IServiceResult>;
   clearRecentFiles(): Promise<IServiceResult>;
   onRecentFilesUpdate(callback: (files: readonly IRecentFile[]) => void): void;
-  updateMenuState(state: {
-    canUndo?: boolean;
-    canRedo?: boolean;
-    hasUnit?: boolean;
-    hasSelection?: boolean;
-  }): void;
-  onMenuCommand(callback: (command: MenuCommand) => void): void;
+  setPageMenuCommands(commands: readonly PageMenuCommand[]): void;
+  onMenuCommand(callback: (command: PageMenuCommand) => void): void;
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
-  createBackup(): Promise<boolean>;
-  restoreBackup(backupPath: string): Promise<boolean>;
-  onAutoSaveTrigger(callback: () => void): void;
-  onImportUnitFile(callback: (filePath: string) => void): void;
-  onImportUnitUrl(callback: (url: string) => void): void;
+  exportData(browserData: string): Promise<IExportDataResult>;
   onOpenUnit(callback: (unitId: string) => void): void;
-  onCreateNewUnit(callback: () => void): void;
   onOpenSettings(callback: () => void): void;
   removeAllListeners(channel: string): void;
 }
@@ -90,6 +80,15 @@ export interface IServiceResult {
   error?: string;
 }
 
+export type IExportDataResult =
+  | {
+      readonly status: 'saved';
+      readonly filePath: string;
+      readonly leftOut: readonly string[];
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
+
 export interface IWindowBounds {
   x: number;
   y: number;
@@ -108,10 +107,6 @@ export interface IDesktopSettings {
   defaultSaveDirectory: string;
   rememberWindowState: boolean;
   windowBounds: IWindowBounds;
-  enableAutoBackup: boolean;
-  backupIntervalMinutes: number;
-  maxBackupCount: number;
-  backupDirectory: string;
   checkForUpdatesAutomatically: boolean;
   updateChannel: UpdateChannel;
   maxRecentFiles: number;
@@ -155,35 +150,17 @@ export interface ISettingsChangeEvent {
   newValue: unknown;
 }
 
-export type MenuCommand =
+/** Desktop menu commands the page carries out. */
+export type PageMenuCommand =
   | 'file:new'
   | 'file:open'
   | 'file:save'
-  | 'file:save-as'
   | 'file:import'
   | 'file:export'
   | 'file:print'
-  | 'file:preferences'
-  | 'file:quit'
   | 'edit:undo'
   | 'edit:redo'
-  | 'edit:cut'
-  | 'edit:copy'
-  | 'edit:paste'
-  | 'edit:select-all'
-  | 'view:zoom-in'
-  | 'view:zoom-out'
-  | 'view:zoom-reset'
-  | 'view:fullscreen'
-  | 'view:dev-tools'
-  | 'unit:new'
-  | 'unit:duplicate'
-  | 'unit:delete'
-  | 'unit:properties'
-  | 'help:about'
-  | 'help:check-updates'
-  | 'help:documentation'
-  | 'help:report-issue';
+  | 'edit:duplicate-unit';
 
 /**
  * Extend Window interface to include electronAPI

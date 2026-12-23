@@ -39,8 +39,6 @@
  *  - "Clean write increments the version", "Stale write is rejected"
  *
  * @spec openspec/specs/campaign-persistence/spec.md
- * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D8)
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

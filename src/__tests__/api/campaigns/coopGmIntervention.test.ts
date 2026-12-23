@@ -260,7 +260,10 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(second.record.balance).toBe(before + 5000);
 
     expect(resend.guestFrames).toEqual([]);
-    expect(resend.hostFrames).toEqual([]);
+    // Only the sender hears back: the ack its first reply may have lost.
+    expect(resend.hostFrames).toEqual([
+      { kind: 'IntentAck', type: null, sequence: null, payload: null },
+    ]);
     expect(resend.hostLiveBalance).toBe(before + 5000);
     expect(resend.types.filter((t) => t === 'FundsChanged')).toHaveLength(2);
   }, 30000);

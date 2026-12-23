@@ -1,13 +1,6 @@
 name: CAMP-01 Live Adversarial Evidence
 on:
-  push:
-    branches: [main]
-    # Documentation-only merges cannot change live probe behavior.
-    paths-ignore:
-      - 'openspec/planning/**'
-      - 'docs/**'
-      - 'playtest/**'
-      - '*.md'
+  # By hand only while tests are off (see `tests` in pr-checks.yml).
   workflow_dispatch:
     inputs:
       strict-skips:

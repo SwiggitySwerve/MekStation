@@ -3,9 +3,12 @@
  * weapons on the actual exposed side walls, clear of the torso inserts.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { gunBox } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -51,24 +54,30 @@ function bearing(
     return points[4];
 }
 
-function triple(loadout: Loadout) {
-  return sides.every(([, , location]) => {
+/** The launcher styles of a loadout with three front racks on each arm. */
+function tripleRacks(loadout: Loadout): readonly ModuleStyle[] {
+  const styles = sides.flatMap(([, , location]) => {
     const arm = loadout.filter((m) => m.location === location);
-    return (
-      arm.length === 3 &&
-      arm.every((m) => {
-        const style = weaponModuleStyle(m);
-        return m.isRearMounted === false && style && isLauncherStyle(style);
-      })
-    );
+    if (arm.length !== 3) return [];
+    return arm.flatMap((m) => {
+      const style = weaponModuleStyle(m);
+      return m.isRearMounted === false && style && isLauncherStyle(style)
+        ? [style]
+        : [];
+    });
   });
+  return styles.length === 6 ? styles : [];
 }
 
 export function fitBaySideRails(
   input: Input,
   loadouts: readonly Loadout[],
+  sizing: IGunSizing,
 ): readonly ISeatHardpoint[] {
   const { paired, geometry, cuts, seats, surfaces, reference } = input;
+  const racks = loadouts
+    .flatMap(tripleRacks)
+    .map((style) => gunBox(style, sizing));
   if (
     geometry.rigid ||
     geometry.configuration !== C.BIPED ||
@@ -84,12 +93,14 @@ export function fitBaySideRails(
         distance(r.face.frame.forward, [0, 1, 0]) > 0.001 ||
         distance(r.face.frame.up, [0, 0, 1]) > 0.001,
     ) ||
-    !loadouts.some(triple)
+    !racks.length
   )
     return seats;
   const scene = seatScene(surfaces, geometry, cuts);
   if (!scene) return seats;
   const result = seats.slice();
+  const half = Math.max(...racks.map((r) => r.width)) / 2;
+  const tallest = Math.max(...racks.map((r) => r.height));
   for (const [sign, torso, location, section] of sides) {
     const pair = paired
       .filter((r) => r.location === torso)
@@ -118,24 +129,29 @@ export function fitBaySideRails(
       seat.weaponLayouts
     )
       return seats;
-    // Divide the height of the neighboring cassette among the three arm
-    // mounts. A four-unit module envelope leaves clearance between racks.
-    const pitch = outer.height / 3,
-      scale = pitch / 4;
+    // The hardware is a twelfth of the neighboring cassette's height per
+    // unit. An eighth of a unit parts a rack from the wall and the next rack.
+    // The saddles bear a third of that height apart. Taller racks stand
+    // farther apart than their saddles.
+    const scale = outer.height / 12,
+      gap = scale / 8;
+    const step = outer.height / 3,
+      pitch = Math.max(step, tallest + gap);
+    // The saddle reaches 0.4 unit inside the measured armor.
+    const reach = (half + gap) / scale + 0.4;
     const y = outer.center[1] - 0.6 * outer.width;
     const side = scene.view(false, (sign * Math.PI) / 2);
     // Use the middle mount first so a single replacement stays centered.
     for (const [i, row] of [0, 1, -1].entries()) {
       const z = outer.center[2] + row * pitch;
-      const wall = bearing(side, seat, y, z, scale);
+      const foot = outer.center[2] + row * step;
+      const wall = bearing(side, seat, y, foot, scale);
       if (
         wall === undefined ||
         sign * (wall - outer.center[0]) <= outer.width / 2
       )
         return seats;
       const id = i ? seat.id + '-' + (i + 1) : seat.id;
-      // Leave an eighth of a unit between the housing and the wall.
-      // The bearing reaches another 0.4 unit inside the measured armor.
       const rail: ISeatHardpoint = {
         ...seat,
         id,
@@ -143,13 +159,16 @@ export function fitBaySideRails(
           ...seat.anchor,
           seatId: id,
           rest: {
-            origin: [wall + sign * 2.125 * scale, y - 1.75 * scale, z],
+            origin: [wall + sign * (half + gap), y - 1.75 * scale, z],
             forward: [0, 1, 0],
             up: [0, 0, 1],
             scale,
           },
         },
-        saddle: { center: [-sign * 1.625, 1.75, 0], size: [1.8, 2, 1.8] },
+        saddle: {
+          center: [-sign * (reach - 0.9), 1.75, (foot - z) / scale],
+          size: [1.8, 2, 1.8],
+        },
       };
       const prior = reference?.find((s) => s.id === id);
       if (

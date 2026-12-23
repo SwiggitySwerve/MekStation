@@ -43,7 +43,7 @@ export {
   parseRoomCode,
   getRoomCodeHint,
   getRoomCodePlaceholder,
-} from './roomCodes';
+} from '@/lib/p2p/roomCodes';
 
 // Sync Provider
 export {
@@ -92,14 +92,12 @@ export {
 
 export {
   GAME_SESSION_EVENTS_ARRAY,
-  answerReconnectRequest,
   applyReplayStreamEvents,
   broadcastEvent,
   broadcastIntent,
   broadcastRejection,
   createReconnectRequestEnvelope,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   deserializeGameSessionEnvelope,
   getReplayEventsAfterSeq,
   isGameIntent,
@@ -115,7 +113,6 @@ export {
   type IGameSessionChannel,
   type IGameSessionChannelOptions,
   type IPeerRejectedEnvelope,
-  type IReconnectPeerMetadata,
   type IReconnectRejectEnvelope,
   type IReconnectRequestEnvelope,
   type IReplayStreamEnvelope,
@@ -124,9 +121,6 @@ export {
   type PeerIntentCallback,
   type PeerRejectedCallback,
   type ReconnectRejectCallback,
-  type ReconnectRequestCallback,
-  type ReconnectResponseChannel,
-  type ReconnectResponseResult,
   type ReplayStreamCallback,
 } from './gameSessionChannel';
 
@@ -243,7 +237,7 @@ export {
   type IPurgeOldMatchesResult,
   type MatchLogStatus,
   type MatchLogStoreName,
-} from './matchLogStorage';
+} from '@/lib/p2p/matchLogStorage';
 
 export {
   reconcileMatchLogMirror,

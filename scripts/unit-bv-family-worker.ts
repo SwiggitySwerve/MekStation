@@ -4,6 +4,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { encodeComputedRows } from './unit-bv-artifacts';
+import { writeFiles } from './unit-conversion/convert';
+import { FAMILIES } from './unit-conversion/families';
+import { exportStrict } from './unit-conversion/strict-export';
 import { calculateSources, readJsonLines } from './vehicle-aero-bv-delta';
 
 export function runCommand(
@@ -55,21 +58,22 @@ export function runCommand(
   });
 }
 
-export async function familyWorker(
+export function familyWorker(
   family: string,
   mekfiles: string,
   out: string,
-  python: string,
-): Promise<void> {
-  await runCommand(python, [
-    '-B',
-    'scripts/megameklab-conversion/export_vehicle_aero_json.py',
-    mekfiles,
+): void {
+  const converter = FAMILIES.find((item) => item.strictName === family);
+  if (!converter) throw new Error(`Unknown strict family ${family}`);
+  writeFiles(
     out,
-    '--strict',
-    '--family',
-    family,
-  ]);
+    exportStrict([converter], {
+      mekfiles,
+      root: path.resolve(__dirname, '..'),
+      objects: false,
+      warn: (message) => process.stderr.write(`WARNING ${message}\n`),
+    }),
+  );
   const rows = calculateSources(
     readJsonLines(path.join(out, 'sources.ndjson')),
     mekfiles,
@@ -78,9 +82,6 @@ export async function familyWorker(
 }
 
 if (require.main === module) {
-  const [family, mekfiles, out, python] = process.argv.slice(2);
-  familyWorker(family, mekfiles, out, python).catch((error: unknown) => {
-    process.stderr.write(String(error) + '\n');
-    process.exitCode = 1;
-  });
+  const [family, mekfiles, out] = process.argv.slice(2);
+  familyWorker(family, mekfiles, out);
 }

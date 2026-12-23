@@ -14,7 +14,7 @@ import React from 'react';
 
 import type { IBudgetOption } from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
+import { MovementType, PSRTrigger } from '@/types/gameplay';
 
 import { BudgetResolver } from '../BudgetResolver';
 
@@ -112,6 +112,26 @@ describe('BudgetResolver movement consequences', () => {
     expect(item).toHaveAttribute('data-check-step', '4');
     expect(screen.getByTestId('budget-option-run')).toHaveAccessibleDescription(
       'Route uses 4 of 6 MP. Enemies need +2 to hit this unit. This unit’s attacks take +2. Run: piloting roll at hex 3,-1 (TN 7) — Running on pavement while turning',
+    );
+  });
+
+  it('warns of a MASC check before the run that needs it', () => {
+    renderResolver([
+      budget(MovementType.Run, {
+        checks: [
+          {
+            reason: 'MASC failure',
+            reasonCode: PSRTrigger.MASCFailure,
+            hex: { q: 0, r: 0 },
+            step: 0,
+            targetNumber: 3,
+            additionalModifier: 0,
+          },
+        ],
+      }),
+    ]);
+    expect(screen.getByTestId('budget-check-run-0')).toHaveTextContent(
+      'Run: MASC check before moving (TN 3)',
     );
   });
 

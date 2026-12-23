@@ -16,6 +16,7 @@ import { measureLevel } from '../gallery/measure';
 import { readGalleryRoster } from '../gallery/rosters';
 import { galleryPrints } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -85,7 +86,12 @@ async function measure() {
     print.board,
     studio.record.table.hardpoints,
   );
-  return { studio, board };
+  return {
+    studio,
+    board,
+    tonnage: job.body.tonnage,
+    stockIds: stock.map(({ id }) => id),
+  };
 }
 let source: ReturnType<typeof measure> | undefined;
 
@@ -105,11 +111,18 @@ for (const level of ['studio', 'board'] as const)
   itWithModels(
     'keeps each Locust hip drum whole when its side torso is lost on ' + level,
     async () => {
-      const measured = (await (source ??= measure()))[level];
+      const prints = await (source ??= measure());
+      const measured = prints[level];
       const body = measured.surfaces;
       const { table, sectionIssues } = measured.record;
       expect(sectionIssues).toEqual([]);
-      expect(measured.stockIssues).toEqual(variants.map(() => []));
+      expect([...prints.stockIds].sort()).toEqual([...variants].sort());
+      await expectListedBuild(
+        modelId,
+        prints.tonnage,
+        prints.stockIds,
+        measured,
+      );
       const cuts = table.sectionCuts!;
       for (const [root, sign] of [
         [S.LEFT_TORSO, -1],

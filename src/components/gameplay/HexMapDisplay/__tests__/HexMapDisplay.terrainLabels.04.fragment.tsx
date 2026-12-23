@@ -108,7 +108,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     expect(hex).toHaveAttribute(
       'data-tactical-projection-rule-refs',
       expect.stringContaining(
-        'movement:mekstation:MekStation src/simulation/runner/phases/movementMines.ts: represented TerrainType.Mines entry applies BattleMech leg damage and queues PSRs',
+        'movement:mekstation:MekStation packages/engine/src/simulation/runner/phases/movementMines.ts: represented TerrainType.Mines entry applies BattleMech leg damage and queues PSRs',
       ),
     );
     expect(hex).toHaveAttribute(

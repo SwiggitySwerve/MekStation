@@ -90,10 +90,11 @@ If you prefer to set up branch protection manually:
 
 ## Troubleshooting
 
-### "Lint and Test failed" on a draft
+### `Lint and Test` is "Expected" on a draft
 
-- `Lint and Test` always fails on a draft, because a draft skips the browser,
-  simulation and build jobs. Mark the pull request ready for review to run them.
+- A draft skips the browser, simulation and build jobs, so its last job is named
+  `Draft checks (mark ready to run the rest)` and `Lint and Test` keeps waiting.
+  Mark the pull request ready for review to run everything.
 
 ### "Guard: PR Checks run … missing Lint and Test"
 

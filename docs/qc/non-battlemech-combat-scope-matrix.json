@@ -4,7 +4,7 @@
   "title": "Non-BattleMech Combat Scope Matrix",
   "releaseClaim": "ready-with-scope",
   "scopeStatement": "BattleMech combat validation is release-backed for the supported BattleMech runtime only. Non-BattleMech systems remain explicitly split into per-family matrices below; these rows are audited out-of-scope until a family-specific runtime matrix promotes them.",
-  "sourceCommand": "npm.cmd run validate:combat:gaps -- --level=out-of-scope --format=json",
+  "sourceCommand": "npm run validate:combat:gaps -- --level=out-of-scope --format=json",
   "expectedOutOfScopeSummary": {
     "total": 155,
     "byScope": {

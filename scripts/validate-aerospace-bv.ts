@@ -39,7 +39,7 @@ import * as path from 'path';
 // Lazy import the calculator — the harness can run in a deferred state
 // without the calculator being importable. We only require it when there
 // are real aerospace units to compute against.
-import { calculateAerospaceBVFromUnit } from '../src/utils/construction/aerospace/aerospaceBV';
+import { calculateAerospaceBVFromUnit } from '../packages/engine/src/utils/construction/aerospace/aerospaceBV';
 
 // =============================================================================
 // CLI arg parsing

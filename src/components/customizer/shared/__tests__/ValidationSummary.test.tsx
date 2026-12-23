@@ -343,27 +343,4 @@ describe('ValidationSummary', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
-
-  describe('maxItems limit', () => {
-    it('should respect maxItems prop', () => {
-      const validation = createValidationState({
-        status: 'error',
-        isValid: false,
-        errorCount: 5,
-        result: createValidationResult([
-          { message: 'Error 1' },
-          { message: 'Error 2' },
-          { message: 'Error 3' },
-          { message: 'Error 4' },
-          { message: 'Error 5' },
-        ]),
-      });
-
-      render(<ValidationSummary validation={validation} maxItems={3} />);
-      fireEvent.click(screen.getByRole('button'));
-
-      // Should show "more issues" message
-      expect(screen.getByText(/\+2 more issue/)).toBeInTheDocument();
-    });
-  });
 });

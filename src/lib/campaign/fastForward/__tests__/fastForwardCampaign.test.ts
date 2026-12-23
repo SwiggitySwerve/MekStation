@@ -14,9 +14,11 @@
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { liveCampaignStores } from '@/__tests__/integration/fastForwardCampaignStores';
 import {
   _resetCombatOutcomeBus,
   publishCombatOutcome,
@@ -27,10 +29,17 @@ import {
   DayPhase,
   getDayPipeline,
 } from '@/lib/campaign/dayPipeline';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -43,17 +52,8 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { establishFastForwardCampaign } from '../fastForwardBattleRules';
-import {
-  fastForwardCampaign,
-  type FastForwardBattleRunner,
-} from '../fastForwardCampaign';
-import { createFastForwardCombatRunner } from '../fastForwardCombatRunner';
+import { fastForwardCampaign } from '../fastForwardCampaign';
 import { buildFastForwardFixture } from '../fastForwardFixture';
-import {
-  createInProcessApiFetch,
-  initializeInProcessApiDatabase,
-} from '../inProcessApiRouter';
 
 interface BridgeCampaignView {
   readonly bridgedEncounters?: Readonly<Record<string, unknown>>;
@@ -182,7 +182,7 @@ describe('fastForwardCampaign', () => {
 
   it('fails loud when a day processor throws, instead of skipping it and advancing (T6)', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const calls: string[] = [];
     getDayPipeline().register({
       id: 't6-throws',
@@ -238,6 +238,7 @@ describe('fastForwardCampaign', () => {
       // The head read succeeds; the AUTHORITY refuses. The run must
       // stop at the first battle rather than fielding a stale one.
       const runner = createFastForwardCombatRunner({
+        stores: liveCampaignStores,
         fetchImpl: (async (input: unknown, init?: RequestInit) => {
           const url = String(input);
           if (url.endsWith('/launch-authority')) {
@@ -287,7 +288,9 @@ describe('fastForwardCampaign', () => {
       await expect(
         fastForwardCampaign(fixture.campaign, {
           days: 1,
-          runBridgedScenario: createFastForwardCombatRunner(),
+          runBridgedScenario: createFastForwardCombatRunner({
+            stores: liveCampaignStores,
+          }),
           launchHeadFetch: headFetch({ error: 'boom' }, 500),
         }),
       ).rejects.toThrow(/launch head unavailable/);

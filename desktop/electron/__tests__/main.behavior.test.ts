@@ -27,7 +27,6 @@ import { handleMenuCommand, handleSettingsChange } from '../main.behavior';
 
 function menuContext(overrides: Record<string, unknown> = {}) {
   return {
-    args: [],
     checkForUpdates: jest.fn(async () => undefined),
     command: 'file:quit',
     mainWindow: null,
@@ -44,23 +43,18 @@ describe('desktop main behavior dispatch', () => {
     jest.clearAllMocks();
   });
 
-  it('forwards every menu command to the renderer before local handling', () => {
+  it('sends page commands to the page and handles the rest itself', () => {
     const sendToRenderer = jest.fn();
 
+    handleMenuCommand(menuContext({ command: 'file:save', sendToRenderer }));
     handleMenuCommand(
-      menuContext({
-        args: ['payload'],
-        command: 'file:preferences',
-        sendToRenderer,
-      }),
+      menuContext({ command: 'file:preferences', sendToRenderer }),
     );
 
-    expect(sendToRenderer).toHaveBeenCalledWith(
-      MENU_IPC_CHANNELS.COMMAND,
-      'file:preferences',
-      'payload',
-    );
-    expect(sendToRenderer).toHaveBeenCalledWith(APP_IPC_CHANNELS.OPEN_SETTINGS);
+    expect(sendToRenderer.mock.calls).toEqual([
+      [MENU_IPC_CHANNELS.COMMAND, 'file:save'],
+      [APP_IPC_CHANNELS.OPEN_SETTINGS],
+    ]);
   });
 
   it('runs local side effects for supported menu commands', () => {
@@ -134,7 +128,7 @@ describe('desktop main behavior dispatch', () => {
   it('still notifies the renderer for settings without local side effects', () => {
     const sendToRenderer = jest.fn();
     const event = {
-      key: 'enableAutoBackup',
+      key: 'enableDevTools',
       oldValue: false,
       newValue: true,
     } as const;

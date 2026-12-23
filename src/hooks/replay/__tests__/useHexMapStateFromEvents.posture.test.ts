@@ -34,7 +34,7 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
   // `MovementDeclared` payload flags / steps (see `goProneActiveUnitLogic` /
   // `standActiveUnitLogic` in `useGameplayStore.combatFlows.ts`), and the
   // authoritative state reducer derives prone in `applyMovementDeclared`
-  // (`src/utils/gameplay/gameState/actionLocking.ts`). The replay reducer
+  // (`packages/engine/src/utils/gameplay/gameState/actionLocking.ts`). The replay reducer
   // mirrors that derivation and projects it onto `IUnitToken.isProne`.
   // ===========================================================================
 

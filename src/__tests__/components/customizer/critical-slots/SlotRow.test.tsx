@@ -113,11 +113,9 @@ describe('SlotRow', () => {
     const user = userEvent.setup();
     render(<SlotRow {...defaultProps} />);
 
-    const slot = screen.getByText('Available').closest('div');
-    if (slot) {
-      await user.click(slot);
-      expect(defaultProps.onClick).toHaveBeenCalledTimes(1);
-    }
+    const slot = screen.getByText('Available');
+    await user.click(slot);
+    expect(defaultProps.onClick).toHaveBeenCalledTimes(1);
   });
 
   it('should call onRemove on double-click', async () => {
@@ -131,11 +129,9 @@ describe('SlotRow', () => {
 
     render(<SlotRow {...defaultProps} slot={slot} />);
 
-    const slotElement = screen.getByText('Medium Laser').closest('div');
-    if (slotElement) {
-      await user.dblClick(slotElement);
-      expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
-    }
+    const slotElement = screen.getByText('Medium Laser');
+    await user.dblClick(slotElement);
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
   });
 
   it('should highlight assignable slots', () => {
@@ -166,13 +162,9 @@ describe('SlotRow', () => {
       render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
 
       // Display name includes (Fixed) postfix for fixed equipment on OmniMechs
-      const slotElement = screen
-        .getByText('ER Large Laser (Fixed)')
-        .closest('div');
-      if (slotElement) {
-        await user.dblClick(slotElement);
-        expect(defaultProps.onRemove).not.toHaveBeenCalled();
-      }
+      const slotElement = screen.getByText('ER Large Laser (Fixed)');
+      await user.dblClick(slotElement);
+      expect(defaultProps.onRemove).not.toHaveBeenCalled();
     });
 
     it('should apply reduced opacity and cursor-not-allowed to fixed equipment', () => {
@@ -207,11 +199,9 @@ describe('SlotRow', () => {
       render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
 
       // Display name includes (Pod) postfix for pod-mounted equipment on OmniMechs
-      const slotElement = screen.getByText('Medium Laser (Pod)').closest('div');
-      if (slotElement) {
-        await user.dblClick(slotElement);
-        expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
-      }
+      const slotElement = screen.getByText('Medium Laser (Pod)');
+      await user.dblClick(slotElement);
+      expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
     });
 
     it('should not apply fixed styling to non-OmniMech equipment', () => {
@@ -245,11 +235,9 @@ describe('SlotRow', () => {
       render(<SlotRow {...defaultProps} slot={slot} />);
 
       // No postfix for non-OmniMech equipment
-      const slotElement = screen.getByText('ER Large Laser').closest('div');
-      if (slotElement) {
-        await user.dblClick(slotElement);
-        expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
-      }
+      const slotElement = screen.getByText('ER Large Laser');
+      await user.dblClick(slotElement);
+      expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
     });
 
     it('should display (Pod) postfix for pod-mounted equipment', () => {

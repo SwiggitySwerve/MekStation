@@ -19,6 +19,9 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { createGalleryVerifier } from '../gallery/verify';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+
 function box(group: G, center: FrameVec3, size: FrameVec3): IMiniatureSurface {
   const mesh = new BoxGeometry(...size).translate(...center);
   return {
@@ -61,6 +64,7 @@ function inspect(body: IMiniatureSurface[], cuts: ISectionCut[] = [torso]) {
       sectionCuts: cuts,
     },
     MountLevel.Board,
+    TONNAGE,
   );
   return verifier.checkSections().filter((s) => s.startsWith('cut-fragment:'));
 }

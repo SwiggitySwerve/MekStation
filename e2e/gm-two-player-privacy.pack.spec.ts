@@ -61,7 +61,7 @@
  * E2E-22/E2E-26. They deliberately do not assert what that payload may
  * contain. `intentId` is the actor's client-generated command id, echoed
  * so the ACTOR's client can settle its pending intent
- * (`src/lib/multiplayer/client.ts` `settlePendingIntent`), and today it
+ * (`packages/play/src/lib/multiplayer/client.ts` `settlePendingIntent`), and today it
  * rides EVERY live frame to EVERY attached viewer - not just reveals -
  * because `commitThenPublish` broadcasts one stamped copy to all
  * sockets. Withholding it from non-issuers is therefore a systemic
@@ -129,7 +129,7 @@
  * SEALED UNDER VERSION 4 (`sequencedTurns`): a unit's movement lock
  * commits its move, so a `MovementDeclared` is PUBLIC to an entitled
  * viewer from that lock on (`createSealedChoiceReveal` in
- * `src/lib/gameplay/sealedChoices.ts`). A move is therefore no longer a
+ * `packages/engine/src/lib/gameplay/sealedChoices.ts`). A move is therefore no longer a
  * secret, and E2E-20 asserts the opposite of the old sealed-Move clause:
  * the mover's declaration reaches the opponent with its lock and BOTH
  * boards render the token at the destination. A weapon attack stays
@@ -1270,7 +1270,7 @@ async function planMove(
 
 /**
  * Issues one real `Move` intent through the actor page's own socket, in
- * the shape pinned by `src/types/multiplayer/__tests__/Protocol.test.ts`.
+ * the shape pinned by `packages/engine/src/types/multiplayer/__tests__/Protocol.test.ts`.
  * The engine answers it with `MovementDeclared` plus `MovementLocked`;
  * under version 4 that lock commits the move for every entitled viewer.
  */

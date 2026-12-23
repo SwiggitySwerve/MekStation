@@ -1,0 +1,282 @@
+{
+  "body": "catapult-cplt-c1",
+  "tonnage": 65,
+  "surfaceHash": {
+    "studio": "f4da3ac0dc31297d6d0531d5993f63423563599afc69754aec5992d160baba88",
+    "board": "eaba0a40169c99b9056dd2fd0580b72d6a51c42ce66a359fb2a368b774da1b30"
+  },
+  "seats": [
+    {
+      "id": "custom-head",
+      "section": "head",
+      "location": "Head",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "custom-head",
+        "rest": {
+          "origin": [0, 19.3, 27.45],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [0, 19.5, 27.5],
+        "why": "today's heel floats at full size; set 0.2 deeper. It stays 1.05 above the middle of the nose face: at the middle the armour under it is Center Torso, not Head"
+      }
+    },
+    {
+      "id": "custom-left-shin",
+      "section": "left-shin",
+      "location": "Left Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "custom-left-shin",
+        "rest": {
+          "origin": [-12.9, 11.7, 6.7],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-14, 4, 9],
+        "why": "today's spot fails at full size; front plate of the shin. 1.06 off the middle of that face: at the middle the heel floats (gap 0.72)"
+      }
+    },
+    {
+      "id": "custom-right-shin",
+      "section": "right-shin",
+      "location": "Right Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "custom-right-shin",
+        "rest": {
+          "origin": [9.8, 2.9, 10.5],
+          "forward": [0, 0.906307787037, 0.422618261741],
+          "up": [0, -0.422618261741, 0.906307787037],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [14, -2, 10],
+        "why": "today's spot fails at full size; front shin plate, tipped up 25 degrees. 0.16 (studio) / 0.34 (board) off the middle: at the middle the heel floats"
+      }
+    },
+    {
+      "id": "center-torso-left-laser-extra-1",
+      "section": "center-torso",
+      "location": "Center Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "center-torso-left-laser-extra-1",
+        "rest": {
+          "origin": [0, 19.75, 24.75],
+          "forward": [0.0, 1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.28,
+        "height": 2.76,
+        "length": 10.35
+      }
+    },
+    {
+      "id": "left-pod-extra-1",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "left-pod-extra-1",
+        "rest": {
+          "origin": [-15.91, 7.55, 32.15],
+          "forward": [0.0, 0.9721044593658449, 0.23454833207899484],
+          "up": [0.0, -0.23454833207899484, 0.9721044593658449],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 4.45,
+        "height": 3.3,
+        "length": 10.35
+      }
+    },
+    {
+      "id": "left-pod-extra-2",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "left-pod-extra-2",
+        "rest": {
+          "origin": [-15.91, 5.0, 41.4],
+          "forward": [0.0, 1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.3,
+        "height": 2.7,
+        "length": 7.2
+      }
+    },
+    {
+      "id": "right-pod-extra-1",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "right-pod-extra-1",
+        "rest": {
+          "origin": [15.91, 7.55, 32.15],
+          "forward": [0.0, 0.9721044593658449, 0.23454833207899484],
+          "up": [0.0, -0.23454833207899484, 0.9721044593658449],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 4.45,
+        "height": 3.3,
+        "length": 10.35
+      }
+    },
+    {
+      "id": "right-pod-extra-2",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "right-pod-extra-2",
+        "rest": {
+          "origin": [15.91, 5.0, 41.4],
+          "forward": [0.0, 1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.3,
+        "height": 2.7,
+        "length": 7.2
+      }
+    },
+    {
+      "id": "lt-rear-extra-1",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "rear",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-rear-extra-1",
+        "rest": {
+          "origin": [-4.65, -6.9, 32.0],
+          "forward": [0.0, -1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.5,
+        "height": 2.9,
+        "length": 10.35
+      }
+    },
+    {
+      "id": "rt-rear-extra-1",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "rear",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-rear-extra-1",
+        "rest": {
+          "origin": [4.65, -6.9, 32.0],
+          "forward": [0.0, -1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.5,
+        "height": 2.9,
+        "length": 10.35
+      }
+    },
+    {
+      "id": "ct-rear-extra-1",
+      "section": "center-torso",
+      "location": "Center Torso",
+      "facing": "rear",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ct-rear-extra-1",
+        "rest": {
+          "origin": [0, -7.8, 32.3],
+          "forward": [0.0, -1.0, 0.0],
+          "up": [0.0, 0.0, 1.0],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 3.55,
+        "height": 3.65,
+        "length": 8.7
+      }
+    }
+  ],
+  "loadouts": {
+    "catapult-cplt-c1-jenny-butterbee": {
+      "left-pod-extra-1": "missile.srm.s1.r6",
+      "right-pod-extra-1": "missile.srm.s1.r6"
+    },
+    "catapult-cplt-c6": {
+      "right-pod-extra-1": "ppc.plasma.s2"
+    },
+    "custom-full": {
+      "custom-head": "laser.s2",
+      "custom-left-shin": "laser.s2",
+      "custom-right-shin": "laser.s2",
+      "center-torso-left-laser-extra-1": "laser.s2",
+      "left-pod-extra-1": "missile.srm.s1.r6",
+      "left-pod-extra-2": "laser.s2",
+      "right-pod-extra-1": "missile.srm.s1.r6",
+      "right-pod-extra-2": "laser.s2",
+      "lt-rear-extra-1": "laser.s2",
+      "rt-rear-extra-1": "laser.s2",
+      "ct-rear-extra-1": "laser.s2"
+    }
+  }
+}

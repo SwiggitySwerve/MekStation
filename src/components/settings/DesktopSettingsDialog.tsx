@@ -2,7 +2,7 @@
  * Desktop Settings Dialog
  *
  * Modal dialog for managing desktop application settings.
- * Organized into tabs: General, Backups, Updates, Advanced.
+ * Organized into tabs: General, Data, Updates, Advanced.
  *
  * @spec openspec/changes/add-desktop-qol-features/specs/desktop-experience/spec.md
  */
@@ -24,7 +24,7 @@ import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import { useDesktopSettingsDialogState } from './DesktopSettingsDialog.state';
 import {
   AdvancedTab,
-  BackupsTab,
+  DataTab,
   GeneralTab,
   UpdatesTab,
 } from './DesktopSettingsDialog.tabs';
@@ -34,7 +34,7 @@ const TABS: ReadonlyArray<{
   readonly label: string;
 }> = [
   { id: 'general', label: 'General' },
-  { id: 'backups', label: 'Backups' },
+  { id: 'data', label: 'Data' },
   { id: 'updates', label: 'Updates' },
   { id: 'advanced', label: 'Advanced' },
 ];
@@ -249,8 +249,8 @@ function DesktopSettingsTabContent({
   switch (activeTab) {
     case 'general':
       return <GeneralTab {...tabContentProps} />;
-    case 'backups':
-      return <BackupsTab {...tabContentProps} />;
+    case 'data':
+      return <DataTab {...tabContentProps} />;
     case 'updates':
       return <UpdatesTab {...tabContentProps} />;
     case 'advanced':

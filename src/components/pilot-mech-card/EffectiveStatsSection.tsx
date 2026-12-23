@@ -123,7 +123,7 @@ export function EffectiveStatsSection({
             </span>
           </div>
           <div className="text-text-theme-muted font-mono text-xs">
-            3 (base) + {wounds} (wounds) = {consciousnessTarget}
+            Needed on hit {wounds + 1} to stay conscious
           </div>
           {wounds > 0 && (
             <div className="mt-2">

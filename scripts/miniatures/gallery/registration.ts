@@ -5,12 +5,10 @@
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 
-import { fittedBarrelSize } from '@/components/gameplay/miniatureAssets/fitBarrel';
 import {
   isLauncherStyle,
   launcherOpenings,
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointFacing,
@@ -252,11 +250,8 @@ export function differentSize(a: number, b: number): boolean {
   );
 }
 
-const GUN_STYLES = MODULE_STYLES.filter((style) => !isLauncherStyle(style));
-
-/** Keep the artist envelope comparison separate. A narrowed housing can
- * conceal a changed print, and only some weapons extend past a raised lip.
- * Measure their exposed reach from the armor, excluding the buried heel. */
+/** Keep the artist envelope comparison separate. Measure the exposed reach
+ * from the armor, excluding the buried heel. */
 function differentFittedBarrels(a: ISeatHardpoint, b: ISeatHardpoint): boolean {
   const high = a.barrelFit,
     low = b.barrelFit;
@@ -264,18 +259,14 @@ function differentFittedBarrels(a: ISeatHardpoint, b: ISeatHardpoint): boolean {
   if (high.sleeveWells !== low.sleeveWells) return true;
   const highScale = a.anchor.rest.scale,
     lowScale = b.anchor.rest.scale;
-  return GUN_STYLES.some((style) => {
-    const first = fittedBarrelSize(high, style);
-    const second = fittedBarrelSize(low, style);
-    return (
-      differentSize(first.width * highScale, second.width * lowScale) ||
-      differentSize(first.height * highScale, second.height * lowScale) ||
-      differentSize(
-        (first.front - HEEL_INSET) * highScale,
-        (second.front - HEEL_INSET) * lowScale,
-      )
-    );
-  });
+  return (
+    differentSize(high.width * highScale, low.width * lowScale) ||
+    differentSize(high.height * highScale, low.height * lowScale) ||
+    differentSize(
+      (high.front - HEEL_INSET) * highScale,
+      (low.front - HEEL_INSET) * lowScale,
+    )
+  );
 }
 
 function differentProfiles(a: ISeatHardpoint, b: ISeatHardpoint) {

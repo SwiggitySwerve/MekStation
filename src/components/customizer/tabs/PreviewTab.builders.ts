@@ -23,6 +23,7 @@ import {
   getFixedSlotNames,
   type ArmActuatorConfig,
 } from '@/utils/construction/slotOperations/topology';
+import { joinPairedSlotTexts } from '@/utils/construction/superheavyAmmoPairs';
 
 import {
   buildRecordSheetNameParts,
@@ -107,8 +108,10 @@ export function buildCriticalSlotsFromEquipment(
       }
 
       if (!result[eq.location as string][slotIndex]?.isSystem) {
+        // A superheavy slot can hold a second ammunition bin.
+        const first = result[eq.location as string][slotIndex]?.content;
         result[eq.location as string][slotIndex] = {
-          content: eq.name,
+          content: first ? joinPairedSlotTexts(first, eq.name) : eq.name,
           isSystem: false,
           equipmentId: eq.instanceId,
         };

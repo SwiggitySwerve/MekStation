@@ -2,7 +2,7 @@
  * Base Types for Desktop Services
  *
  * Local copy of core types needed by Electron services.
- * These match the types in src/services/core/types/BaseTypes.ts
+ * These match the types in packages/engine/src/services/core/types/BaseTypes.ts
  */
 
 // ============================================================================
@@ -73,16 +73,6 @@ export interface IDesktopSettings {
   /** Last known window bounds */
   readonly windowBounds: IWindowBounds;
 
-  // Backup Settings
-  /** Enable automatic backups */
-  readonly enableAutoBackup: boolean;
-  /** Minutes between auto-backups */
-  readonly backupIntervalMinutes: number;
-  /** Maximum number of backups to retain */
-  readonly maxBackupCount: number;
-  /** Custom backup directory (empty = default) */
-  readonly backupDirectory: string;
-
   // Update Settings
   /** Automatically check for updates */
   readonly checkForUpdatesAutomatically: boolean;
@@ -122,12 +112,6 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
     isMaximized: false,
   },
 
-  // Backups
-  enableAutoBackup: true,
-  backupIntervalMinutes: 5,
-  maxBackupCount: 10,
-  backupDirectory: '',
-
   // Updates
   checkForUpdatesAutomatically: true,
   updateChannel: 'stable',
@@ -139,6 +123,21 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
   dataDirectory: '',
   enableDevTools: false,
 };
+
+// ============================================================================
+// DATA EXPORT TYPES
+// ============================================================================
+
+/** Outcome of exporting the player's data to one file */
+export type IExportDataResult =
+  | {
+      readonly status: 'saved';
+      readonly filePath: string;
+      /** What the file does not contain, in words for the player */
+      readonly leftOut: readonly string[];
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================
 // RECENT FILES TYPES
@@ -180,76 +179,35 @@ export interface IRecentFile {
 // ============================================================================
 
 /**
- * File menu commands
+ * Menu commands the page carries out. Each is enabled only while the page
+ * says it can run it.
  */
-export type FileMenuCommand =
-  | 'file:new'
-  | 'file:open'
-  | 'file:save'
-  | 'file:save-as'
-  | 'file:import'
-  | 'file:export'
-  | 'file:print'
+export const PAGE_MENU_COMMANDS = [
+  'file:new',
+  'file:open',
+  'file:save',
+  'file:import',
+  'file:export',
+  'file:print',
+  'edit:undo',
+  'edit:redo',
+  'edit:duplicate-unit',
+] as const;
+export type PageMenuCommand = (typeof PAGE_MENU_COMMANDS)[number];
+
+/** Menu commands the desktop app carries out itself. */
+export type AppMenuCommand =
   | 'file:preferences'
   | 'file:clear-recent'
-  | 'file:quit';
-
-/**
- * Edit menu commands
- */
-export type EditMenuCommand =
-  | 'edit:undo'
-  | 'edit:redo'
-  | 'edit:cut'
-  | 'edit:copy'
-  | 'edit:paste'
-  | 'edit:select-all';
-
-/**
- * View menu commands
- */
-export type ViewMenuCommand =
-  | 'view:zoom-in'
-  | 'view:zoom-out'
-  | 'view:zoom-reset'
+  | 'file:quit'
   | 'view:fullscreen'
-  | 'view:dev-tools';
-
-/**
- * Unit menu commands
- */
-export type UnitMenuCommand =
-  | 'unit:new'
-  | 'unit:duplicate'
-  | 'unit:delete'
-  | 'unit:properties';
-
-/**
- * Help menu commands
- */
-export type HelpMenuCommand =
+  | 'view:dev-tools'
   | 'help:about'
   | 'help:check-updates'
   | 'help:documentation'
   | 'help:report-issue';
 
-/**
- * All menu commands union type
- */
-export type MenuCommand =
-  | FileMenuCommand
-  | EditMenuCommand
-  | ViewMenuCommand
-  | UnitMenuCommand
-  | HelpMenuCommand;
-
-/**
- * Recent file menu command with ID
- */
-export interface IRecentFileCommand {
-  readonly type: 'file:open-recent';
-  readonly fileId: string;
-}
+export type MenuCommand = PageMenuCommand | AppMenuCommand;
 
 // ============================================================================
 // IPC CHANNEL TYPES
@@ -282,8 +240,7 @@ export const RECENT_FILES_IPC_CHANNELS = {
  */
 export const MENU_IPC_CHANNELS = {
   COMMAND: 'menu:command',
-  UPDATE_RECENT: 'menu:update-recent',
-  UPDATE_STATE: 'menu:update-state',
+  SET_PAGE_COMMANDS: 'menu:set-page-commands',
 } as const;
 
 /**

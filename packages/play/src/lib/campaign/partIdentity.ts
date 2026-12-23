@@ -1,0 +1,41 @@
+/**
+ * The one name a campaign part goes by. Repair tickets carry a unit file's
+ * critical-slot text (`ISERMediumLaser`), players type a name (`ER Medium
+ * Laser`), and older saves hold salvage as `<enemy unit>::<slot text>`. Stock
+ * is counted, reserved and spent under `partIdFor` of whichever name was
+ * stored, so a saved ticket, order or lot never needs rewriting.
+ */
+import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
+import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
+
+/** Mount markings on a slot text: how a part is fitted, not which part it is. */
+const MOUNT_MARKINGS = /\s*\((?:omnipod|armored|r|t)\)/gi;
+
+let cache = new Map<string, string>();
+let cachedRevision = -1;
+
+/**
+ * The equipment catalog's id for a name it knows, otherwise the name in lower
+ * case with dashes. Applying it to its own result returns the same id.
+ */
+export function partIdFor(name: string): string {
+  const cached =
+    cachedRevision === getEquipmentDependencyRevision()
+      ? cache.get(name)
+      : undefined;
+  if (cached !== undefined) return cached;
+  const bare = name.replace(/^.*::/, '').replace(MOUNT_MARKINGS, '').trim();
+  const id =
+    normalizeEquipmentId(bare)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'part';
+  // The first lookup loads the catalog, which moves the revision.
+  const revision = getEquipmentDependencyRevision();
+  if (revision !== cachedRevision) {
+    cache = new Map();
+    cachedRevision = revision;
+  }
+  cache.set(name, id);
+  return id;
+}

@@ -174,7 +174,7 @@ The system SHALL calculate properties for equipment whose values depend on mech 
 
 - **GIVEN** a 50-ton mech
 - **WHEN** calculateProperties("sword", { tonnage: 50 }) is called
-- **THEN** evaluate damage formula: floor(50 / 10) + 1 = 6
+- **THEN** evaluate damage formula: ceil(50 / 10) + 1 = 6
 - **AND** return damage = 6
 
 #### Scenario: Calculate custom equipment
@@ -401,19 +401,19 @@ The system SHALL define data-driven formulas for all standard physical weapons. 
 
 #### Scenario: Sword formula
 
-- **THEN** "sword": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; MULTIPLY(weight, 10000); PLUS(FLOOR_DIVIDE(tonnage, 10), 1)
+- **THEN** "sword": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; MULTIPLY(weight, 10000); PLUS(CEIL_DIVIDE(tonnage, 10), 1)
 
 #### Scenario: Mace formula
 
-- **THEN** "mace": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; MULTIPLY(weight, 7500); FLOOR_DIVIDE(tonnage, 4)
+- **THEN** "mace": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; MULTIPLY(weight, 7500); CEIL_DIVIDE(tonnage, 4)
 
 #### Scenario: Claws formula (Clan)
 
-- **THEN** "claws": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; FLOOR_DIVIDE(tonnage, 7)
+- **THEN** "claws": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; CEIL_DIVIDE(tonnage, 7)
 
 #### Scenario: Lance formula
 
-- **THEN** "lance": CEIL_DIVIDE(tonnage, 20); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 5), 1)
+- **THEN** "lance": CEIL_DIVIDE(tonnage, 20); EQUALS_WEIGHT; FLOOR_DIVIDE(tonnage, 5)
 
 #### Scenario: Talons formula (Clan)
 
@@ -421,15 +421,15 @@ The system SHALL define data-driven formulas for all standard physical weapons. 
 
 #### Scenario: Retractable Blade formula
 
-- **THEN** "retractable-blade": MULTIPLY_ROUND(tonnage, 0.05, 0.5); FIXED(1) per arm; FLOOR_DIVIDE(tonnage, 10)
+- **THEN** "retractable-blade": MULTIPLY_ROUND(tonnage, 0.05, 0.5); FIXED(1) per arm; CEIL_DIVIDE(tonnage, 10)
 
 #### Scenario: Flail formula
 
-- **THEN** "flail": CEIL_DIVIDE(tonnage, 5); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 4), 2)
+- **THEN** "flail": CEIL_DIVIDE(tonnage, 5); EQUALS_WEIGHT; FIXED(9)
 
 #### Scenario: Wrecking Ball formula
 
-- **THEN** "wrecking-ball": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 5), 3)
+- **THEN** "wrecking-ball": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; FIXED(8)
 
 ### Requirement: Damage Formula Support
 

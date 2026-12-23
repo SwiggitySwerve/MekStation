@@ -246,7 +246,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={(e) => handleDoubleSlotDrop(e, { onDrop, setIsDragOver })}
-          title="Double-slot: two items paired. Right-click to unpair."
+          title="Two ammunition bins share this slot. Double-click or right-click to unassign both."
           aria-label={getPairDoubleSlotAriaLabel(entry, secondary)}
         >
           {/* Primary half */}

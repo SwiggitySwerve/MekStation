@@ -1,0 +1,194 @@
+/**
+ * The one owner of weapon sizes. A weapon has one size per weight class of
+ * the mech: the printed barrel, the room and the number of guns never change
+ * it. The numbers live in weaponSizes.json.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
+
+import type { ModuleStyle } from './weapons';
+
+import { boardScaleFactor } from '../battleMiniatures/boardScale';
+import {
+  HEEL_INSET,
+  type IBarrelFit,
+  type ISeatHardpoint,
+} from '../miniatureHierarchy/hardpoints';
+import { G } from '../miniatureWorkshop/sculpture/sculpt';
+import { groupBounds } from './surfaces';
+import { LEVELS, sculpt, surfaces, type MountLevel } from './weaponGeometry';
+import { sculptModule } from './weapons';
+import { isLauncherStyle } from './weapons/layout';
+import data from './weaponSizes.json';
+
+export type WeaponKind = 'gun' | 'array' | 'tube-lrm' | 'tube-srm';
+
+interface IStyleSize {
+  readonly kind: WeaponKind;
+  /** Clear width of one tube of the module at scale 1. */
+  readonly mouth?: number;
+  readonly box?: number;
+  readonly factor?: number;
+  /** Length factor per class where it differs from the rule. */
+  readonly length?: Readonly<Record<string, number>>;
+}
+
+export interface IWeaponSizes {
+  readonly step: number;
+  readonly gun: number;
+  readonly length: number;
+  readonly tube: Readonly<Record<'lrm' | 'srm', number>>;
+  readonly classes: readonly string[];
+  readonly useStyle: Readonly<Record<string, string>>;
+  readonly styles: Readonly<Record<string, IStyleSize>>;
+  /** Length factor per chassis and style where a mech keeps its own. */
+  readonly mechLength: Readonly<
+    Record<string, Readonly<Record<string, number>>>
+  >;
+}
+
+export const WEAPON_SIZES = data as unknown as IWeaponSizes;
+
+/** The mech which carries the gun. */
+export interface IGunSizing {
+  readonly tonnage: number;
+  /** Table id of the body, for a length the owner kept on that mech. */
+  readonly chassisId?: string;
+}
+
+/** Factors on the module at scale 1, giving body units. */
+export interface IGunFactors {
+  /** Width and height. */
+  readonly across: number;
+  readonly along: number;
+  /** Clear width of one launcher tube, in body units. */
+  readonly mouth?: number;
+}
+
+export interface IGunBox {
+  readonly width: number;
+  readonly height: number;
+  readonly length: number;
+}
+
+// The enum also names vehicles and ships; a mech only reaches these.
+const STEPS: Readonly<Partial<Record<WeightClass, number>>> = {
+  [WeightClass.ULTRALIGHT]: 0,
+  [WeightClass.LIGHT]: 0,
+  [WeightClass.MEDIUM]: 1,
+  [WeightClass.HEAVY]: 2,
+  [WeightClass.ASSAULT]: 3,
+  [WeightClass.SUPERHEAVY]: 4,
+};
+
+/** Mech tonnages are steps of 5 t; a value between counts as the next. */
+export function weightStep(tonnage: number): number {
+  if (!(Number.isFinite(tonnage) && tonnage > 0))
+    throw Error('No table size without a tonnage: ' + tonnage);
+  const step = STEPS[getWeightClass(Math.ceil(tonnage / 5) * 5)];
+  if (step === undefined) throw Error('Not a mech tonnage: ' + tonnage);
+  return step;
+}
+
+/** The same map size for every mech of a class, so the board scale of the
+ * mech is divided out. */
+export function gunFactors(
+  style: ModuleStyle,
+  { tonnage, chassisId }: IGunSizing,
+  table: IWeaponSizes = WEAPON_SIZES,
+): IGunFactors {
+  const step = weightStep(tonnage);
+  const entry = table.styles[style];
+  if (!entry) throw Error('No size entry for weapon style ' + style);
+  const grow = table.step ** step / boardScaleFactor(tonnage);
+  const owned =
+    (chassisId ? table.mechLength[chassisId]?.[style] : undefined) ??
+    entry.length?.[table.classes[step]];
+  const tube =
+    entry.kind === 'tube-lrm'
+      ? table.tube.lrm
+      : entry.kind === 'tube-srm'
+        ? table.tube.srm
+        : undefined;
+  const rule = entry.factor ?? 1;
+  const along =
+    owned !== undefined
+      ? owned / boardScaleFactor(tonnage)
+      : table.length * grow * (tube === undefined ? rule : 1);
+  if (tube === undefined) {
+    const across = table.gun * grow * rule;
+    // A launcher of one round: its module's own opening, at the gun's factor.
+    const mouth = entry.mouth && entry.mouth * across;
+    return { across, along, ...(mouth ? { mouth } : {}) };
+  }
+  return {
+    across: ((tube * grow) / entry.mouth!) * (entry.box ?? 1),
+    along,
+    mouth: tube * grow,
+  };
+}
+
+const natives = new Map<string, readonly number[]>();
+
+/** Width, height and length of a gun of one detail level, in body units:
+ * the module of that level at its table factors. */
+export function gunExtents(
+  style: ModuleStyle,
+  level: MountLevel,
+  sizing: IGunSizing,
+): IGunBox {
+  const key = style + '/' + level;
+  let size = natives.get(key);
+  if (!size) {
+    const { lo, hi } = groupBounds(
+      surfaces(sculpt(level, (f) => sculptModule(f, style))),
+      G.Upper,
+    );
+    size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]];
+    natives.set(key, size);
+  }
+  const { across, along } = gunFactors(style, sizing);
+  return {
+    width: size[0] * across,
+    height: size[1] * across,
+    length: size[2] * along,
+  };
+}
+
+/** The larger of the two detail levels, so a point fits or fails alike at
+ * both. */
+export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {
+  const [a, b] = LEVELS.map((level) => gunExtents(style, level, sizing));
+  return {
+    width: Math.max(a.width, b.width),
+    height: Math.max(a.height, b.height),
+    length: Math.max(a.length, b.length),
+  };
+}
+
+/** The face stands out less than half its smaller side. */
+function isShallow(fit: IBarrelFit): boolean {
+  return fit.front - HEEL_INSET < Math.min(fit.width, fit.height) / 2;
+}
+
+/** A shallow face of several ports comes off a backing. Its depth is not the
+ * length of a gun. */
+export function isPortFace(fit: IBarrelFit): boolean {
+  return fit.sleeveWells !== undefined && isShallow(fit);
+}
+
+/** Body units from the seat origin to the artist's muzzle. A gun alone on a
+ * seat whose printed barrel was measured keeps it, longer or shorter than
+ * the table. An estimated barrel gives none unless it is a flush lens, which
+ * is shallow and keeps its front. A face of ports, an extra point and a
+ * launcher give none. */
+export function artistReach(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+): number | undefined {
+  if (seat.extraPoint || isLauncherStyle(style)) return;
+  if (seat.muzzle !== undefined) return seat.muzzle;
+  const fit = seat.barrelFit;
+  if (!fit || isPortFace(fit) || (fit.estimated && !isShallow(fit))) return;
+  return fit.front * seat.anchor.rest.scale;
+}

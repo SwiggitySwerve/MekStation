@@ -15,7 +15,6 @@ const defaultPaths = {
   ),
 };
 
-const retiredEvidencePattern = /^Archived OpenSpec change /i;
 const browserProofPattern =
   /app-shell|browser|chromium|e2e|electron:test|headed|packaged|playwright|pwa|screenshot|visual/i;
 const browserLensPattern = /accessibility|ui|usability|ux/i;
@@ -58,12 +57,6 @@ function stripBom(text) {
 function loadJson(filePath) {
   return JSON.parse(
     stripBom(fs.readFileSync(resolveInputPath(filePath), 'utf8')),
-  );
-}
-
-function currentEvidence(surface) {
-  return (surface.evidence ?? []).filter(
-    (entry) => !retiredEvidencePattern.test(String(entry)),
   );
 }
 

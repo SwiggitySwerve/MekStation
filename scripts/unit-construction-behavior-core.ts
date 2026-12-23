@@ -10,7 +10,7 @@
  * - BLK handler parse/validate execution, and
  * - BLK/spec mutation helpers derived from `CELL_DESIGN_SPECS`.
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 import type {
   IBlkDesignSpec,
   IMechDesignSpec,
@@ -19,12 +19,12 @@ import type {
 } from './unit-construction-behavior-designs';
 import type { LocalSetting } from './unit-construction-settings';
 
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
 import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
-} from '../src/services/units/handlers/initializeHandlers';
-import { getUnitTypeRegistry } from '../src/services/units/UnitTypeRegistry';
+} from '../packages/engine/src/services/units/handlers/initializeHandlers';
+import { getUnitTypeRegistry } from '../packages/engine/src/services/units/UnitTypeRegistry';
 
 export interface IRulePin {
   readonly megamekCommit: string;

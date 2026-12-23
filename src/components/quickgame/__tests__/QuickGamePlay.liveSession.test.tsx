@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import {
   act,
   fireEvent,

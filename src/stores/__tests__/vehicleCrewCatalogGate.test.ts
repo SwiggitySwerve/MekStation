@@ -5,12 +5,12 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-
-import scorpion from '../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import {
   resolveVehicleCrewEquipment,
   withDerivedVehicleCrew,
-} from '../vehicleCrewDerivation';
+} from '@/stores/vehicleCrewDerivation';
+
+import scorpion from '../../../public/data/units/vehicles/Scorpion Light Tank.json';
 
 // 4a-1 review rounds 2 and 3 (S1): crew and the status bar's weights share one
 // gate, the full JSON catalog loaded. When every catalog read fails, the lookup

@@ -1,5 +1,11 @@
 import * as Y from 'yjs';
 
+import type { IMatchEventRecord } from '@/lib/p2p/matchLogStorage';
+
+import {
+  answerReconnectRequest,
+  createReplayStreamEnvelopes,
+} from '@/lib/p2p/reconnectResponse';
 import {
   GAME_INTENT_TYPES,
   GameEventType,
@@ -7,18 +13,13 @@ import {
   GameSide,
   type IGameEvent,
   type IGameIntent,
-  type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
 
-import type { IMatchEventRecord } from '../matchLogStorage';
-
 import {
   GAME_SESSION_EVENTS_ARRAY,
-  answerReconnectRequest,
   createReconnectRequestEnvelope,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   deserializeGameSessionEnvelope,
   getReplayEventsAfterSeq,
   isGameIntent,
@@ -710,21 +711,5 @@ describe('game session role and intent contracts', () => {
         authorPeerId: 'guest-peer',
       }),
     ).toBe(true);
-  });
-
-  it('keeps network ownership optional on local sessions', () => {
-    const localSessionMetadata: Pick<
-      IGameSession,
-      'hostPeerId' | 'guestPeerId' | 'sideOwners'
-    > = {};
-    const sideOwners: NonNullable<IGameSession['sideOwners']> = {
-      [GameSide.Player]: 'host-peer',
-      [GameSide.Opponent]: 'guest-peer',
-    };
-
-    expect(localSessionMetadata.hostPeerId).toBeUndefined();
-    expect(localSessionMetadata.guestPeerId).toBeUndefined();
-    expect(localSessionMetadata.sideOwners).toBeUndefined();
-    expect(sideOwners[GameSide.Player]).toBe('host-peer');
   });
 });

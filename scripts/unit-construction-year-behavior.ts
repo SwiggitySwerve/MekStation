@@ -18,7 +18,7 @@
  * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
  * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 import type {
   ISettingContext,
   LocalSetting,
@@ -300,15 +300,15 @@ const blkYearMutator = (
 };
 
 const AERO_INTRO_OWNER = (handler: string): string =>
-  `src/services/units/handlers/${handler}.ts validate -> src/services/units/handlers/AbstractUnitTypeHandler.ts validateCommonRules -> src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> src/utils/construction/aerospace/sourceIntroduction.ts validateAerospaceSourceIntroYears via src/utils/construction/validationYear.ts`;
+  `packages/engine/src/services/units/handlers/${handler}.ts validate -> packages/engine/src/services/units/handlers/AbstractUnitTypeHandler.ts validateCommonRules -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> packages/engine/src/utils/construction/aerospace/sourceIntroduction.ts validateAerospaceSourceIntroYears via packages/engine/src/utils/construction/validationYear.ts`;
 
 const VEHICLE_INTRO_OWNER = (handler: string): string =>
-  `src/services/units/handlers/${handler}.ts validate -> src/utils/construction/vehicle/sourceRules.ts validateVehicleSourceRules -> src/utils/construction/vehicle/introYear.ts vehicleIntroYearErrors via src/utils/construction/validationYear.ts`;
+  `packages/engine/src/services/units/handlers/${handler}.ts validate -> packages/engine/src/utils/construction/vehicle/sourceRules.ts validateVehicleSourceRules -> packages/engine/src/utils/construction/vehicle/introYear.ts vehicleIntroYearErrors via packages/engine/src/utils/construction/validationYear.ts`;
 
 const SUBTYPE_YEAR_BUILDERS: Readonly<Record<string, ISubtypeYearBuilder>> = {
   BattleMech: {
     owner:
-      'src/services/validation/UnitValidationOrchestrator.ts validateUnit -> src/services/validation/rules/battlemech/BattleMechIntroductionYear.ts (VAL-BM-011) via src/utils/construction/validationYear.ts & src/utils/construction/equipmentIntroduction.ts',
+      'packages/engine/src/services/validation/UnitValidationOrchestrator.ts validateUnit -> packages/engine/src/services/validation/rules/battlemech/BattleMechIntroductionYear.ts (VAL-BM-011) via packages/engine/src/utils/construction/validationYear.ts & packages/engine/src/utils/construction/equipmentIntroduction.ts',
     componentName: 'ER Medium Laser',
     pinnedIntroYear: 3052,
     pinnedDateCite:
@@ -337,7 +337,7 @@ const SUBTYPE_YEAR_BUILDERS: Readonly<Record<string, ISubtypeYearBuilder>> = {
   },
   ProtoMek: {
     owner:
-      'src/services/units/handlers/ProtoMechUnitHandler.ts validate -> src/utils/construction/protomech/validation.ts getProtoSourceConstructionErrors -> src/utils/construction/protomech/sourceIntroduction.ts protoIntroductionErrors via src/utils/construction/validationYear.ts',
+      'packages/engine/src/services/units/handlers/ProtoMechUnitHandler.ts validate -> packages/engine/src/utils/construction/protomech/validation.ts getProtoSourceConstructionErrors -> packages/engine/src/utils/construction/protomech/sourceIntroduction.ts protoIntroductionErrors via packages/engine/src/utils/construction/validationYear.ts',
     componentName: 'Micro Pulse Laser (Clan)',
     pinnedIntroYear: 3054,
     pinnedDateCite:
@@ -346,7 +346,7 @@ const SUBTYPE_YEAR_BUILDERS: Readonly<Record<string, ISubtypeYearBuilder>> = {
   },
   BattleArmor: {
     owner:
-      'src/services/units/handlers/BattleArmorUnitHandler.ts validate -> src/utils/construction/battlearmor/validation.ts validateBattleArmorSource -> src/utils/construction/battlearmor/sourceIntroduction.ts battleArmorIntroductionErrors via src/utils/construction/validationYear.ts',
+      'packages/engine/src/services/units/handlers/BattleArmorUnitHandler.ts validate -> packages/engine/src/utils/construction/battlearmor/validation.ts validateBattleArmorSource -> packages/engine/src/utils/construction/battlearmor/sourceIntroduction.ts battleArmorIntroductionErrors via packages/engine/src/utils/construction/validationYear.ts',
     componentName: 'BA Standard (Basic) armor',
     pinnedIntroYear: 2675,
     pinnedDateCite:

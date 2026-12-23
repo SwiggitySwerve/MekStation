@@ -1,8 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
+import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import {
   extractForceSnapshot,
@@ -59,6 +62,14 @@ function makePilot(
   };
 }
 
+/** The summary reads only the ids of an applied battle. */
+function appliedOutcome(
+  matchId: string,
+  contractId: string,
+): IAppliedCombatOutcome {
+  return { matchId, contractId } as IAppliedCombatOutcome;
+}
+
 describe('dashboard force snapshot roster counts', () => {
   it('reports force-tree-assigned units instead of the raw roster count', () => {
     const campaign = createCampaign('Roster Persistence Co.', 'mercenary');
@@ -88,6 +99,17 @@ describe('dashboard force snapshot roster counts', () => {
     expect(snapshot.mechCount).toBe(1);
     expect(snapshot.pilotCount).toBe(1);
   });
+});
+
+it('counts only pilots who are recovering as injured', () => {
+  const statuses = Object.values(CampaignPilotStatus);
+  const snapshot = extractForceSnapshot(
+    createCampaign('Casualty Co.', 'mercenary'),
+    [],
+    statuses.map((status) => makePilot({ pilotId: status, status })),
+  );
+  // Wounded and Critical; not the dead, missing, retired or deserted.
+  expect(snapshot.injuredPilotCount).toBe(2);
 });
 
 describe('campaign dashboard active-contract summary', () => {
@@ -169,6 +191,54 @@ describe('campaign dashboard active-contract summary', () => {
 
     expect(selectActiveContract(store.getState().campaign)).toBeNull();
     expect(result.current?.activeContract.contract).toBeNull();
+    unmount();
+  });
+
+  it('counts the battles fought for the active contract, each once', () => {
+    const contract = createContract({
+      id: 'fought-contract',
+      name: 'Fought Contract',
+      employerId: 'davion',
+      targetId: 'liao',
+      status: MissionStatus.ACTIVE,
+      endDate: '9999-12-31',
+      scenarioIds: ['scenario-1', 'scenario-2', 'scenario-3'],
+    });
+    const audited = (matchId: string, contractId: string | null) => ({
+      matchId,
+      contractId,
+      summary: '',
+    });
+    const campaign: ICampaign & IDailyBattleAuditExtensions = {
+      ...createCampaign('Fought Co.', 'mercenary'),
+      missions: new Map([[contract.id, contract]]),
+      recentlyAppliedOutcomes: [
+        appliedOutcome('match-1', contract.id),
+        appliedOutcome('match-2', contract.id),
+        appliedOutcome('match-other', 'another-contract'),
+      ],
+      // match-1 was applied by a day advance, so both records hold it.
+      dailyBattleAudit: [
+        {
+          date: '3025-01-02',
+          matchesProcessed: 2,
+          matches: [audited('match-1', contract.id), audited('match-x', null)],
+          totalXpAwarded: 0,
+          pilotsWounded: 0,
+          pilotsKia: 0,
+          pilotsMia: 0,
+          salvageValueSecured: 0,
+          repairTicketsCreated: 0,
+          contractsClosed: [],
+        },
+      ],
+    };
+    act(() => useCampaignStore().setState({ campaign }));
+    const { result, unmount } = renderHook(() => useCampaignDashboardSummary());
+    expect(result.current?.activeContract.contract).toMatchObject({
+      battlesFought: 2,
+      battlesTotal: 3,
+    });
     unmount();
   });
 

@@ -2,6 +2,7 @@
  * BACKLOG "OPEN + GATE: host-stamped event streams are refused by the replay-library NDJSON and match-log-idb formats"
  * If P2P starts stamping events, satisfy that gate before changing this contract.
  */
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import {
   hydrateRecoverableSessionWithReport,
   InteractiveSessionRecoveryCorruptError,
 } from '@/engine/InteractiveSession.persistence';
+import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededD6Roller } from '@/simulation/core';
 import {
   GameEventType,
@@ -22,6 +24,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import {
   createCriticalHitResolvedEvent,
   createPSRTriggeredEvent,
@@ -37,7 +40,6 @@ import {
   type HostIntentRouterResult,
 } from '../hostIntentRouter';
 import { buildEndPhaseIntent } from '../intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '../matchLogStorage';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
@@ -72,6 +74,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
     const matchId = 'p2p-gyro-recovery';
     const hostPeer = 'host-peer';
     const guestPeer = 'guest-peer';
+    const { armorByLocation, structureByLocation } = turnUnit('p');
     const units: IGameUnit[] = [GameSide.Player, GameSide.Opponent].map(
       (side) => ({
         id: `${side}-0`,
@@ -81,6 +84,9 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         pilotRef: 'Regular',
         gunnery: 4,
         piloting: 5,
+        tonnage: 50,
+        armorByLocation,
+        structureByLocation,
       }),
     );
     const initial = startGame(

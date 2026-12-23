@@ -2,6 +2,17 @@ import {
   resolveDefinitionComponentTechBase,
   resolveMechEngineTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
+import { createDefaultAerospaceState } from '@/stores/aerospaceState';
+import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
+import { createDefaultInfantryState } from '@/stores/infantryState';
+import { createDefaultProtoMechState } from '@/stores/protoMechState';
+import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
+import {
+  getEditorDraftFingerprint,
+  getEditorLibraryFingerprint,
+  type UnitSaveEditor,
+} from '@/stores/unitSaveStateAdapters';
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   TechBaseMode,
   resolveUnitChassisTechBase,
@@ -15,33 +26,22 @@ import {
 } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 
-import { createDefaultAerospaceState } from '../aerospaceState';
 import {
   createAerospaceFromFullState,
   duplicateAerospace,
 } from '../aerospaceStoreRegistry';
-import { createDefaultBattleArmorState } from '../battleArmorState';
 import {
   createBattleArmorFromFullState,
   duplicateBattleArmor,
 } from '../battleArmorStoreRegistry';
-import { createDefaultInfantryState } from '../infantryState';
 import {
   createInfantryFromFullState,
   duplicateInfantry,
 } from '../infantryStoreRegistry';
-import { createDefaultProtoMechState } from '../protoMechState';
 import {
   createProtoMechFromFullState,
   duplicateProtoMech,
 } from '../protoMechStoreRegistry';
-import { stringifyUnitSaveFingerprint } from '../unitSaveFingerprints';
-import {
-  getEditorDraftFingerprint,
-  getEditorLibraryFingerprint,
-  type UnitSaveEditor,
-} from '../unitSaveStateAdapters';
-import { createDefaultVehicleState } from '../vehicleState';
 import {
   createVehicleFromFullState,
   duplicateVehicle,

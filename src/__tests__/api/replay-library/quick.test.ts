@@ -14,7 +14,7 @@
  *      missing aiVariant / non-object body).
  *
  * The persist pipeline itself is covered by
- * `src/components/quickgame/__tests__/persistQuickGame.test.ts` which
+ * `packages/server/src/replay-library/__tests__/persistQuickGame.test.ts` which
  * exercises the actual filesystem write against a tmpdir cwd. This
  * suite mocks `persistQuickGame` so we test ONLY the route's
  * input-validation + dedup-guard + result-forwarding behavior.
@@ -68,10 +68,10 @@ jest.mock('@/replay-library/index-writer', () => {
   };
 });
 
-jest.mock('@/components/quickgame/persistQuickGame', () => {
+jest.mock('@/replay-library/persistQuickGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/components/quickgame/persistQuickGame')
-  >('@/components/quickgame/persistQuickGame');
+    typeof import('@/replay-library/persistQuickGame')
+  >('@/replay-library/persistQuickGame');
   return {
     __esModule: true,
     // Re-export `buildQuickManifestEntry` from the real module — the
@@ -85,13 +85,13 @@ jest.mock('@/components/quickgame/persistQuickGame', () => {
   };
 });
 
-// Import AFTER the mock is registered.
-// eslint-disable-next-line import/first
-import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
 // eslint-disable-next-line import/first
 import handler, {
   config as routeConfig,
 } from '@/pages/api/replay-library/quick';
+// Import AFTER the mock is registered.
+// eslint-disable-next-line import/first
+import { persistQuickGame } from '@/replay-library/persistQuickGame';
 
 const mockedPersistQuickGame = persistQuickGame as jest.MockedFunction<
   typeof persistQuickGame

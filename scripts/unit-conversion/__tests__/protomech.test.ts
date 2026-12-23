@@ -1,7 +1,5 @@
 /**
- * ProtoMech source facts, from the pinned files. Port of test_blk_protomech.py
- * and of the ProtoMech cases of test_blk_engine_codes.py and
- * test_weapon_quirk_conversion.py.
+ * ProtoMech source facts, from the pinned files.
  */
 import { createHash } from 'node:crypto';
 
@@ -26,6 +24,13 @@ function expectRejected(name: string, value: string | null): void {
 }
 
 describe('ProtoMech conversion', () => {
+  it('reads the right arm before the left arm', () => {
+    const body = setBlock(BODY, 'armor', '1\n2\n3\n4\n5');
+    expect(convert(body).armor).toMatchObject({
+      byLocation: { HEAD: 1, TORSO: 2, RIGHT_ARM: 3, LEFT_ARM: 4, LEGS: 5 },
+    });
+  });
+
   it.each(fixtures)('keeps all armor and equipment of $path', (fixture) => {
     const hash = createHash('sha256').update(fixture.blk).digest('hex');
     expect(hash).toBe(fixture.sha256);
