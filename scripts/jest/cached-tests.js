@@ -42,7 +42,7 @@
  *     may be passed through; any other option puts the run in 'off' mode.
  * Files ignored by git (.env.local, fetched or generated data) are hashed too,
  * except build output, dependency directories and the files a test run itself
- * writes (GENERATED_OUTPUTS: data/, __pycache__, ...); a symlink inside a data
+ * writes (GENERATED_OUTPUTS: data/, tsconfig.tsbuildinfo, ...); a symlink inside a data
  * domain makes the file unkeyable.
  *
  * FAIL OPEN. An exception while keying, a bare `process.env`, a computed
@@ -139,12 +139,11 @@ const HERMETIC_FS_READERS = new Set([
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database
-// and E2E sentinels (`data/`), the equipment validation report, Python bytecode, and
+// and E2E sentinels (`data/`), the equipment validation report, and
 // scenario-pack recapture output. Outputs, never inputs: see buildFileIndex.
 const GENERATED_OUTPUTS = [
   /^data\//,
   /^equipment-validation-report\.json$/,
-  /(?:^|\/)__pycache__\//,
   /^\.sisyphus\/scenario-pack-recapture\//,
   /\.tsbuildinfo$/, // `npm run typecheck` is incremental and writes tsconfig.tsbuildinfo
 ];
@@ -256,8 +255,7 @@ function buildFileIndex(root, excludePrefix = null) {
   }
   // Files a test run (or the app it starts) writes into the tree are outputs, not
   // inputs, and a fresh checkout, which CI keys, has none: left in, every local run
-  // changed the next run's keys. Tracked files stay, edited or not (the repo tracks a
-  // few .pyc files), and so does anything that could not be read (null digest). Without
+  // changed the next run's keys. Tracked files stay, edited or not, and so does anything that could not be read (null digest). Without
   // git, tracking is unknown, so nothing is dropped.
   if (gitKnown) {
     for (const file of [...index.keys()]) {

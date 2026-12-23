@@ -56,7 +56,7 @@ export function infantrySpecializationModifier(mask: number): number {
   ].reduce((sum, [bits, bonus]) => sum + (mask & bits ? bonus : 0), 1);
 }
 // ProstheticEnhancementType.java:44-65; ConvInfantry.java:2318-2325.
-const PROSTHETIC_DAMAGE: Readonly<Record<string, number>> = {
+export const PROSTHETIC_DAMAGE: Readonly<Record<string, number>> = {
   LASER: 0.11,
   BALLISTIC: 0.01,
   NEEDLER: 0.04,

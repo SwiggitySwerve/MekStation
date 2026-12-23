@@ -48,6 +48,10 @@ scripts/**
 !scripts/miniatures/**
 !scripts/unit-conversion/
 !scripts/unit-conversion/**
+!scripts/unit-sources/
+!scripts/unit-sources/**
+!scripts/java-reference/
+!scripts/java-reference/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
@@ -138,51 +142,6 @@ scripts/**
 !scripts/ci/**
 !scripts/perf/
 !scripts/perf/**
-!scripts/megameklab-conversion/
-!scripts/megameklab-conversion/catalog-families.json
-!scripts/megameklab-conversion/unit-index-rules.json
-!scripts/megameklab-conversion/append_pinned_bv_references.py
-!scripts/megameklab-conversion/blk_aerospace_tables.py
-!scripts/megameklab-conversion/blk_small_craft_armor_weight.py
-!scripts/megameklab-conversion/blk_infantry_armor.py
-!scripts/megameklab-conversion/blk_infantry_equipment.py
-!scripts/megameklab-conversion/blk_capital_converter.py
-!scripts/megameklab-conversion/blk_capital_tables.py
-!scripts/megameklab-conversion/BLK_RULES.md
-!scripts/megameklab-conversion/blk_battlearmor_fields.py
-!scripts/megameklab-conversion/blk_conversion_runner.py
-!scripts/megameklab-conversion/blk_schema_writers.py
-!scripts/megameklab-conversion/blk_unit_fields.py
-!scripts/megameklab-conversion/quirk_json.py
-!scripts/megameklab-conversion/quirk_regeneration.py
-!scripts/megameklab-conversion/QUIRK_REGENERATION.md
-!scripts/megameklab-conversion/weapon_quirks.py
-!scripts/megameklab-conversion/weapon_quirks.RULES.md
-!scripts/megameklab-conversion/blk_vehicle_tables.py
-!scripts/megameklab-conversion/data_converter_blk.py
-!scripts/megameklab-conversion/data_converter_mtf.py
-!scripts/megameklab-conversion/enum_mapping_tables.py
-!scripts/megameklab-conversion/mtf_parser.py
-!scripts/megameklab-conversion/mtf_parser_builders.py
-!scripts/megameklab-conversion/java_reference_exporter.py
-!scripts/megameklab-conversion/java_bv_terms.py
-!scripts/megameklab-conversion/java_construction_terms.py
-!scripts/megameklab-conversion/reference_policy.py
-!scripts/megameklab-conversion/reference_policy_sources.py
-!scripts/megameklab-conversion/reference_policy_units.py
-!scripts/megameklab-conversion/export_vehicle_aero_json.py
-!scripts/megameklab-conversion/strict_provenance.py
-!scripts/megameklab-conversion/strict-provenance-inputs.json
-!scripts/megameklab-conversion/java-reference/
-!scripts/megameklab-conversion/java-reference/*.java
-!scripts/megameklab-conversion/java-reference/bv-stages.json
-!scripts/megameklab-conversion/java-reference/README.md
-!scripts/megameklab-conversion/mtf_text_regeneration.py
-!scripts/megameklab-conversion/source_inventory.py
-!scripts/megameklab-conversion/source_reconciliation.py
-!scripts/megameklab-conversion/source-load-exclusions.json
-!scripts/megameklab-conversion/SOURCE_INVENTORY.md
-!scripts/megameklab-conversion/source_provenance.py
 !scripts/__tests__/
 !scripts/__tests__/**
 !scripts/mm-data/
@@ -225,12 +184,6 @@ success*.txt
 # Disabled file backups
 **/*.disabled
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.Python
-*.pyc
 data/
 
 # Let the hooks restage the generated miniature table and only that table.

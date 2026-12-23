@@ -3,7 +3,7 @@ import type { IFigure } from './unit-bv-parity';
 /**
  * BattleArmor per-suit and squad BV reconstruction stages.
  * Mirrors MegaMek 48fcb2f64 BattleArmorBVCalculator.java:164-221 and
- * scripts/megameklab-conversion/java_bv_terms.py:92-119, 135-156.
+ * scripts/java-reference/bv-terms.ts.
  */
 import {
   calculationStage,
@@ -92,7 +92,7 @@ function reconstructSquadAverage(
     if (!Number.isFinite(base)) return Number.NaN;
     values.push(base);
   }
-  // BattleArmorBVCalculator.java:177-196 & java_bv_terms.py:114,150
+  // BattleArmorBVCalculator.java:177-196 & scripts/java-reference/bv-terms.ts
   if (new Set(values).size === 1) return values[0];
   return values.reduce((sum, value) => sum + value, 0) / strength;
 }
@@ -100,7 +100,7 @@ function reconstructSquadAverage(
 function reconstructSquadFactor(strength: number | undefined): number | null {
   if (strength == null) return null;
   if (!isPositiveSafeInteger(strength)) return Number.NaN;
-  // BattleArmorBVCalculator.java:200 & java_bv_terms.py:151
+  // BattleArmorBVCalculator.java:200 & scripts/java-reference/bv-terms.ts
   return (0.9 + 0.1 * strength) * strength;
 }
 

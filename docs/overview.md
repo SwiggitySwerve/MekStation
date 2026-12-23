@@ -194,8 +194,8 @@ npm run test:coverage
 Useful scripts:
 
 ```bash
-npm run convert:mtf       # Convert MTF files to JSON
-npm run convert:blk       # Convert BLK files (vehicles, aerospace, infantry, ...)
+npm run units:convert -- --family all --source <mekfiles> --out <dir>  # MegaMek files to JSON
+npm run units:validate    # Committed equipment and units against their JSON Schemas
 ```
 
 ## Roadmap (snapshot)

@@ -38,7 +38,7 @@ import {
   computeStoredVehicleEngineRating,
 } from '@/utils/construction/vehicle/engine';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
-import { generateUnitId as generateUUID } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 

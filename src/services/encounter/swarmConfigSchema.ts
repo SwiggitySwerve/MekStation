@@ -12,6 +12,8 @@
 
 import { z } from 'zod';
 
+import { logger } from '@/utils/logger';
+
 /**
  * Per `replace-biome-none-placeholder` (closes playtest gap #5): the four
  * canonical biome variants. The placeholder `'none'` value is no longer
@@ -52,8 +54,7 @@ export type CanonicalBiome = (typeof CANONICAL_BIOMES)[number];
  */
 export function normalizeTerrainBiome(value: string): CanonicalBiome {
   if (value === 'none') {
-    // eslint-disable-next-line no-console
-    console.warn(
+    logger.warn(
       `[swarmConfigSchema] biome 'none' is no longer supported — falling back to 'temperate'. ` +
         `Update the calling config (or omit terrainBiome to accept the default).`,
     );

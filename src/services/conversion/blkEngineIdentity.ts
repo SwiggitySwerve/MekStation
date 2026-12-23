@@ -55,7 +55,7 @@ export function encodeBlkEngine(engineType: VehicleEngineType): string {
 
 // Engine side of a BLK unit without a clan_engine tag, by UnitType (loader).
 // `blkEngineSide` in mtf-component-vocabulary.json is the one owner, read here
-// and by the Python converter (`enum_mapping_tables.BLK_ENGINE_SIDE`); the JSON
+// and by scripts/unit-conversion/blk-fields.ts; the JSON
 // cites the pinned loaders.
 const BLK_ENGINE_SIDE: Readonly<Record<string, string>> =
   vocabulary.blkEngineSide.loaders;

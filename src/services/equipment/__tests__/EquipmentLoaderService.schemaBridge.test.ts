@@ -33,7 +33,13 @@ jest.mock('../EquipmentFileReader', () => ({
   readJsonFile: jest.fn(),
 }));
 
+import { disableTestMode, enableTestMode } from '@/utils/logger';
+
 import { readJsonFile } from '../EquipmentFileReader';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 const mockedReadJsonFile = readJsonFile as jest.MockedFunction<
   typeof readJsonFile

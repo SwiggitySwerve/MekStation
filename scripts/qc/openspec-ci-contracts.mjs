@@ -89,7 +89,7 @@ export const requiredWorkflowTokens = [
     tokens: [
       'name: Verify generated Zod matches JSON Schema',
       'npm run schema:gen-check',
-      'run_schema_validation_only.py --shape all --strict',
+      'npm run units:validate',
     ],
   },
   {

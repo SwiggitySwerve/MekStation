@@ -1,10 +1,9 @@
 /**
- * Pins the armor names the TypeScript MTF vocabulary accepts and writes today.
+ * Pins the armor names the MTF vocabulary of the app accepts and writes today.
  * The fixture was generated from the code BEFORE armor identity moved into the
  * shared vocabulary file, and this test passes unchanged before and after that
- * move. The Python half of the same fixture is
- * scripts/__tests__/test_armor_accepted_names.py. The two languages accept
- * different sets (the fixture shows exactly where); this test keeps each as it is.
+ * move. The catalog converter accepts another set, which
+ * scripts/unit-conversion/__tests__/battlemech-names.test.ts pins over the same fixture.
  */
 import fixture from '@/types/formats/__tests__/fixtures/armor-accepted-names.json';
 

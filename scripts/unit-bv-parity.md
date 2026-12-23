@@ -5,7 +5,7 @@
 The oracle remains outside the repository. From the repository root:
 
 ```text
-python -B scripts/megameklab-conversion/export_vehicle_aero_json.py <mekfiles> <scratch> --strict
+npm run units:convert -- --family all --form strict --source <mekfiles> --out <scratch>
 node node_modules/tsx/dist/cli.mjs scripts/vehicle-aero-bv-delta-cli.ts --converted <scratch>/sources.ndjson --mekfiles <mekfiles> --reference <reference-full.jsonl> --reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json --out <report-dir>
 ```
 
@@ -33,9 +33,9 @@ payload SHA-256, source count, full scope, and hashes of the current converter
 and its data inputs must match. Native source hashes alone cannot detect an
 older converter's saved unit payload. Missing or stale receipts require a
 fresh export; there is no legacy bypass or command to bless old output.
-Converter inputs are conservatively inventoried by
-`megameklab-conversion/strict-provenance-inputs.json`; fingerprints normalize
-CRLF to LF for portable receipts. Changes to any inventoried helper invalidate
+The converter inputs are every file that `unit-conversion/convert.ts` imports,
+directly or through another file. Fingerprints normalize CRLF to
+LF for portable receipts. Changes to any inventoried helper invalidate
 old receipts even if that particular helper did not affect a row.
 The receipt establishes conversion provenance; the oracle still owns corpus
 completeness and parity. A passing native conversion is separate from proof
@@ -117,7 +117,7 @@ Artifact meanings are fixed: `dependencyManifestSha256` and
 `compiledRuntimeManifestSha256` hash the exact consumed runtime's
 `runtime-dependencies.json` and `compiled-runtime-files.json` bytes.
 `exporterSha256` hashes the exact consumed `VehicleAeroReferenceExporter.java`
-source bytes, not the Python entrypoint or a combined receipt. Record Python,
+source bytes, not the exporter command or a combined receipt. Record
 construction-probe, stage-generator and other independently relevant identities
 as additional named runtime entries; they are compared without dropping extras.
 `verifierConfigSha256` hashes the exact consumed XML bytes; CRLF-normalized
@@ -134,8 +134,8 @@ through the same verifier against the payload, current converter inputs and
 expected family/folders. Missing or invalid cached receipts run fresh; failed
 fresh production or validation still fails the run. Byte verification includes
 the receipt and retains the existing source/computed checks.
-The combined publication uses the same Python receipt writer as serial and
-family exports. Both writer and verifier use the selected pipeline `--python`.
+The combined publication uses the same receipt writer as serial and family
+exports (`sourceReceipt` in `unit-conversion/strict-export.ts`).
 Receipts establish validity under unchanged inputs, not physical freshness;
 `execution.json` retains `hit`/`verified` and explicitly labels each family's
 `production` as `fresh` or `cached`.
@@ -223,11 +223,9 @@ Add `--cache-dir <external-scratch-cache>` to reuse unchanged families. Keys
 hash the complete source-file inventory and bytes for that family, all source
 and script files, equipment/schema data, config, package manifests, TypeScript
 config, the oracle, actual loaded Node dependency packages including binaries,
-the Node executable/version/platform, Python executable and loaded Python
-module/source-cache bytes, and the
-environment (except operational `HEAVY_*` queue metadata). Additions, deletions
-and renames change keys. Unreadable, linked or unknown filesystem inputs or
-unavailable Python runtime identity disable reuse. Corrupt, incompatible or
+the Node executable/version/platform, and the environment (except operational `HEAVY_*` queue metadata). Additions, deletions
+and renames change keys. Unreadable, linked or unknown filesystem inputs disable
+reuse. Corrupt, incompatible or
 mismatched cache entries run fresh; unavailable cache writes preserve the
 fresh result. Source and computed artifacts have independent integrity hashes.
 Binary artifacts retain nonfinite numbers and undefined fields for the strict

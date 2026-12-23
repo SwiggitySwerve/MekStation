@@ -17,7 +17,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import tar from 'tar-stream';
 
-import { readZip, writeZip } from './zip.mjs';
+import { readZip, writeZip } from './zip.cjs';
 
 const ROOTS = [
   '.next/standalone',

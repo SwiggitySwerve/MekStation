@@ -53,7 +53,7 @@ import { defaultSI } from '@/utils/construction/aerospace/siCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
-import { generateUnitId as generateUUID } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 

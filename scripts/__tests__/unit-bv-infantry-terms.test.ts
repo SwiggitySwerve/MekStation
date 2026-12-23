@@ -41,7 +41,7 @@ test('infantry exposes pre-movement structure and specialization stages', () => 
 });
 
 // MegaMek 48fcb2f64 InfantryBVCalculator.java:128-157, 233-237;
-// java_bv_terms.py finishInfantryWeapons retains the native subtraction order.
+// scripts/java-reference/bv-terms.ts finishInfantryWeapons retains the native subtraction order.
 test.each([
   [
     'Clan Anti-Infantry Clan Jade Falcon Police.blk',

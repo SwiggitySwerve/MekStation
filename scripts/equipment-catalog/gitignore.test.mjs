@@ -259,7 +259,6 @@ test('existing generator exceptions and artifact exclusions remain narrow', () =
     'node_modules/ignore-hygiene-probe.json',
     'coverage/output.json',
     'test-results/output.json',
-    'public/data/units/battlemechs/__pycache__/output.pyc',
   ]) {
     assertIgnored(path, true);
   }

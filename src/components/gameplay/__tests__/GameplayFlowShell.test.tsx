@@ -44,7 +44,7 @@ describe('GameplayFlowShell', () => {
 
     const row = screen.getByTestId('gameplay-flow-row-combat-1v1');
     expect(row).toHaveTextContent(
-      'npm.cmd run qc:journeys -- --journey=combat-1v1',
+      'npm run qc:journeys -- --journey=combat-1v1',
     );
     expect(row).toHaveTextContent('GM review');
     expect(row).toHaveTextContent('GM inspection');

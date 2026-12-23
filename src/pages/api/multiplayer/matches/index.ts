@@ -127,7 +127,7 @@ async function bootstrapHostProfile(
       displayName: displayName ?? hostPlayerId,
     });
   } catch (e) {
-    console.warn('[matches] failed to bootstrap host profile', e);
+    logger.warn('[matches] failed to bootstrap host profile', e);
   }
 }
 

@@ -55,23 +55,21 @@ or artifact transport.
 
 ## Immutable inventory producer
 
-`scripts/megameklab-conversion/source_provenance.py` calls
-`source_inventory.build_inventory` directly; it accepts no external inventory JSON.
+`scripts/unit-sources/source-provenance.ts` calls `buildInventory` in
+`source-inventory.ts` directly; it accepts no external inventory JSON.
 The inventory still owns immutable object reads, counts, source discovery and
 original-byte hashing. The producer projects every source row in inventory order,
-without deduplication, and validates through `schema_gate` against the canonical
+without deduplication, and validates through `scripts/unit-conversion/schema.ts` against the canonical
 JSON Schema. No identity or path is repaired to pass validation. Non-source
 metadata is excluded; any inventoried ZIP container causes an explicit failure
 listing its path because member coverage cannot be represented in 1.0.0.
 
 ```text
-npm run --silent provenance:units -- --repo <local-git-repository> --commit <full-commit> --repository https://github.com/MegaMek/mm-data
-python -B -m unittest discover -s scripts/__tests__ -p test_source_provenance.py
+npm run --silent units:provenance -- --repo <local-git-repository> --commit <full-commit> --repository https://github.com/MegaMek/mm-data
+npx jest scripts/unit-sources/__tests__/source-provenance.test.ts
 ```
 
-The CLI requires Python with `jsonschema`; its producer tests also need installed
-Node development dependencies (`tsx` and Zod) for the independent consumer.
-Set `NODE_BINARY` to select a Node executable for that test. The CLI emits UTF-8 JSON to stdout only after
+The CLI emits UTF-8 JSON to stdout only after
 successful validation, and leaves catalogs untouched. Use `--silent` to keep
 npm's status banner out of the JSON. Redirect stdout to an
 intentional artifact path. Repository identity is asserted by the caller, never

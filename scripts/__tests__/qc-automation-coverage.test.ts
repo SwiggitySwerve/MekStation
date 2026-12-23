@@ -41,7 +41,7 @@ function writeBrowserFixture(tempDir: string, hasBrowserScenario: boolean) {
         desktopSurfaces: [],
         qualityLenses: ['usability', 'rules-parity'],
         riskTags: ['user-workflow'],
-        commands: ['npm.cmd run validate:bv'],
+        commands: ['npm run validate:bv'],
         tests: [],
         evidence: ['BattleMech BV validator passes.'],
       },
@@ -61,8 +61,8 @@ function writeBrowserFixture(tempDir: string, hasBrowserScenario: boolean) {
               : 'battlemech-bv-validator',
             required: true,
             command: hasBrowserScenario
-              ? 'npx.cmd playwright test e2e/customizer.spec.ts --project=chromium'
-              : 'npm.cmd run validate:bv',
+              ? 'npx playwright test e2e/customizer.spec.ts --project=chromium'
+              : 'npm run validate:bv',
             evidence: hasBrowserScenario
               ? ['e2e/customizer.spec.ts']
               : ['scripts/validate-bv.ts'],
