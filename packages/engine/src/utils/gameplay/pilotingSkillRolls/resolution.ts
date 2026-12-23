@@ -168,6 +168,7 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
     unitType: input.unitType,
     cockpitType: input.cockpitType,
     headSensorHits: input.headSensorHits,
+    weatherModifiers: input.weatherModifiers,
     pilotingSkill,
   });
 
@@ -261,6 +262,7 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
       pilotConscious: input.pilotConscious,
       cockpitType: input.cockpitType,
       headSensorHits: input.headSensorHits,
+      weatherModifiers: input.weatherModifiers,
     });
     results.push(result);
 

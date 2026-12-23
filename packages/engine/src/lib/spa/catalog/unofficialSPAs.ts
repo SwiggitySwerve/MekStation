@@ -11,7 +11,8 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   {
     id: 'ei_implant',
     displayName: 'EI Implant',
-    description: 'Legacy Clan Enhanced Imaging system.',
+    description:
+      "Clan Enhanced Imaging: -1 on physical attacks and on a Mek's piloting rolls, and less darkness penalty. A hit on internal structure wounds the pilot on a 2D6 roll under 7.",
     category: 'bioware',
     source: 'Legacy',
     xpCost: null,

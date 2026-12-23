@@ -15,10 +15,11 @@ import type { D6Roller } from '../diceTypes';
 
 import { resolveCriticalHits } from '../criticalHitResolution';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '../criticalHitResolution/constants';
-import { isHeadHit, roll2d6 } from '../hitLocation';
+import { isHeadHit } from '../hitLocation';
 import { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 import { checkUnitDestruction } from './destruction';
 import { loseSideTorsoEngineSlots } from './engineLoss';
+import { resolveNeuralFeedback } from './neuralFeedback';
 import { applyPilotDamage } from './pilot';
 import { armorNegatedHit } from './specialArmor';
 import {
@@ -27,62 +28,13 @@ import {
   IUnitDamageState,
 } from './types';
 
-const DERMAL_ARMOR_PILOT_ABILITY_ID = 'dermal_armor';
-const VDNI_PILOT_ABILITY_ID = 'vdni';
-const BUFFERED_VDNI_PILOT_ABILITY_ID = 'bvdni';
-const ARTIFICIAL_PAIN_SHUNT_PILOT_ABILITY_ID = 'artificial_pain_shunt';
-const NEURAL_FEEDBACK_TARGET_NUMBER = 8;
+/** TWDamageManager.java:1229-1230: either stops a head hit's pilot wound. */
+const DERMAL_ARMOR_PILOT_ABILITY_IDS = ['dermal_armor', 'dermal_camo_armor'];
 
 function hasDermalArmorHeadHitProtection(state: IUnitDamageState): boolean {
-  return state.pilotAbilities?.includes(DERMAL_ARMOR_PILOT_ABILITY_ID) ?? false;
-}
-
-function hasPilotAbility(state: IUnitDamageState, abilityId: string): boolean {
-  return state.pilotAbilities?.includes(abilityId) ?? false;
-}
-
-function tookInternalStructureDamage(
-  locationDamages: IResolveDamageResult['result']['locationDamages'],
-): boolean {
-  return locationDamages.some((locDamage) => locDamage.structureDamage > 0);
-}
-
-function resolvedCriticalSlotHit(
-  criticalEvents: readonly CriticalHitEvent[],
-): boolean {
-  return criticalEvents.some((event) => event.type === 'critical_hit_resolved');
-}
-
-function resolveNeuralFeedbackPilotDamage(options: {
-  readonly state: IUnitDamageState;
-  readonly locationDamages: IResolveDamageResult['result']['locationDamages'];
-  readonly criticalEvents: readonly CriticalHitEvent[];
-  readonly roller?: D6Roller;
-}): IPilotDamageResultWithState | undefined {
-  const { criticalEvents, locationDamages, roller, state } = options;
-  if (hasPilotAbility(state, ARTIFICIAL_PAIN_SHUNT_PILOT_ABILITY_ID)) {
-    return undefined;
-  }
-
-  const hasVdni = hasPilotAbility(state, VDNI_PILOT_ABILITY_ID);
-  const hasBufferedVdni = hasPilotAbility(
-    state,
-    BUFFERED_VDNI_PILOT_ABILITY_ID,
+  return DERMAL_ARMOR_PILOT_ABILITY_IDS.some(
+    (id) => state.pilotAbilities?.includes(id) ?? false,
   );
-  const shouldRollForVdni =
-    hasVdni && !hasBufferedVdni && tookInternalStructureDamage(locationDamages);
-  const shouldRollForBufferedVdni =
-    hasBufferedVdni && resolvedCriticalSlotHit(criticalEvents);
-  if (!shouldRollForVdni && !shouldRollForBufferedVdni) {
-    return undefined;
-  }
-
-  const feedbackRoll = roll2d6(roller);
-  if (feedbackRoll.total < NEURAL_FEEDBACK_TARGET_NUMBER) {
-    return undefined;
-  }
-
-  return applyPilotDamage(state, 1, 'neural_feedback', roller);
 }
 
 type CriticalLocationDamage =
@@ -403,15 +355,13 @@ export function finalizeDamageResolution(options: {
   });
   currentState = criticalDamage.state;
 
-  const neuralFeedbackPilotDamage = resolveNeuralFeedbackPilotDamage({
+  const feedback = resolveNeuralFeedback({
     state: currentState,
     locationDamages,
     criticalEvents: criticalDamage.criticalEvents,
     roller,
   });
-  if (neuralFeedbackPilotDamage !== undefined) {
-    currentState = neuralFeedbackPilotDamage.state;
-  }
+  currentState = feedback.state;
 
   const destruction = resolveDamageDestruction(currentState, criticalDamage);
 
@@ -424,7 +374,8 @@ export function finalizeDamageResolution(options: {
       unitDestroyed: destruction.destroyed,
       destructionCause: destruction.cause,
     },
-    neuralFeedbackPilotDamage: neuralFeedbackPilotDamage?.result,
+    neuralFeedbackPilotDamage: feedback.vdni,
+    eiFeedbackPilotDamage: feedback.ei,
     componentDamage: criticalDamage.componentDamage,
     criticalEvents:
       criticalDamage.criticalEvents.length > 0

@@ -38,6 +38,9 @@ export function applyPSRTriggered(
           ...(payload.fallDrop !== undefined
             ? { fallDrop: payload.fallDrop }
             : {}),
+          ...(payload.terrainLevel !== undefined
+            ? { terrainLevel: payload.terrainLevel }
+            : {}),
           ...projectPsrTriggerTarget(payload),
         },
       ],

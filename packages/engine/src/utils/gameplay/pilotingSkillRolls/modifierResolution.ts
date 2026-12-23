@@ -2,6 +2,7 @@
  * PSR modifier calculation.
  */
 
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import {
   IComponentDamageState,
   IPendingPSR,
@@ -28,6 +29,7 @@ import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
 import { legPilotingModifiers } from './legModifiers';
 import { IPSRModifier, PSRTrigger } from './types';
+import { type weatherPilotingModifiers } from './weatherModifiers';
 
 export interface IPSRResolutionOptions extends Pick<
   IUnitGameState,
@@ -50,6 +52,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
+  readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
 
 export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
@@ -77,6 +81,7 @@ export interface INormalizedPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
 
 type LegacyCalculatePSRModifiersArgs = readonly [
@@ -160,6 +165,7 @@ export function normalizeResolutionOptions(
     pilotConscious: options.pilotConscious,
     cockpitType: options.cockpitType,
     headSensorHits: options.headSensorHits,
+    weatherModifiers: options.weatherModifiers,
   };
 }
 
@@ -193,6 +199,7 @@ function normalizeModifierInput(
       pilotingSkill: input.pilotingSkill,
       cockpitType: input.cockpitType,
       headSensorHits: input.headSensorHits,
+      weatherModifiers: input.weatherModifiers,
     };
   }
 
@@ -243,6 +250,9 @@ export function calculatePSRModifiers(
 
   appendDamageStateModifiers(input, modifiers);
   appendCockpitModifiers(input, modifiers);
+  for (const { name, value } of input.weatherModifiers ?? []) {
+    appendModifier(modifiers, name, value, 'weather');
+  }
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
   appendTriggerSpaModifiers(input, modifiers);
@@ -410,6 +420,13 @@ function appendUniversalSpaModifiers(
     input.isQuadMek,
   );
   appendModifier(modifiers, 'Animal Mimicry', animalMimicryModifier, 'spa');
+
+  // Stacks with the DNI bonus below (MegaMek 48fcb2f64 Mek.java:4146-4165).
+  const ei = hasRepresentedActiveEI(
+    input.pilotAbilities,
+    input.neuralInterfaceActive,
+  );
+  appendModifier(modifiers, 'Enhanced Imaging', ei ? -1 : 0, 'spa');
 
   const neuralInterfacePilotingModifier =
     calculateNeuralInterfacePilotingModifier(

@@ -148,7 +148,6 @@ export function appendPhysicalLocationDamage(
     targetId: options.unitId,
     phase: GamePhase.PhysicalAttack,
     damageResult: options.damageResult,
-    includeNeuralFeedback: true,
   });
   return appendPhysicalCriticalChecks(currentSession, {
     unitId: options.unitId,
@@ -205,7 +204,7 @@ function appendNativeMeleeDamage(
 function appendTargetPhysicalDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
-  const { payload, result, targetState } = options;
+  const { payload, result } = options;
   if (!result.hit || result.targetDamage <= 0) return options.session;
 
   const usesClusters =

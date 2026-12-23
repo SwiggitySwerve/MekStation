@@ -554,6 +554,8 @@ export type IPSRTriggeredPayload = {
   readonly reasonCode?: PSRTrigger;
   /** The drop if the check fails; absent when the unit falls where it stands. */
   readonly fallDrop?: IFallDrop;
+  /** Depth of the water entered, which Frogman reads. */
+  readonly terrainLevel?: number;
 } & IPSRTriggerTarget;
 
 export type IPSRResolutionTarget =

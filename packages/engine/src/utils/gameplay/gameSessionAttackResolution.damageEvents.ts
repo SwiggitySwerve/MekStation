@@ -28,6 +28,7 @@ import {
   createTransferDamageEvent,
 } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
+import { appendNeuralFeedbackEvents } from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
   buildDefaultComponentDamageState,
@@ -361,8 +362,6 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
   readonly damageResult: AttackDamageResult;
   readonly turn: number;
   readonly targetId: string;
-  /** Version-4 physical damage also records VDNI feedback rolled by `resolveDamage`. */
-  readonly includeNeuralFeedback?: boolean;
 }): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
@@ -398,30 +397,13 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
     );
   }
 
-  const neuralFeedback = input.damageResult.neuralFeedbackPilotDamage;
-  if (input.includeNeuralFeedback === true && neuralFeedback) {
-    currentSession = appendEvent(
-      currentSession,
-      createPilotHitEvent(
-        currentSession.id,
-        currentSession.events.length,
-        input.turn,
-        input.phase ?? GamePhase.WeaponAttack,
-        input.targetId,
-        neuralFeedback.woundsInflicted,
-        neuralFeedback.totalWounds,
-        'neural_feedback',
-        neuralFeedback.consciousnessCheckRequired,
-        neuralFeedback.conscious,
-        {
-          edgeReroll: neuralFeedback.edgeReroll,
-          edgeSuperseded: neuralFeedback.edgeSuperseded,
-          edgeTrigger: neuralFeedback.edgeTrigger,
-          edgePointsRemaining: neuralFeedback.edgePointsRemaining,
-        },
-      ),
-    );
-  }
+  currentSession = appendNeuralFeedbackEvents({
+    session: currentSession,
+    damageResult: input.damageResult,
+    turn: input.turn,
+    targetId: input.targetId,
+    phase: input.phase,
+  });
 
   if (input.damageResult.result.unitDestroyed) {
     currentSession = appendUnitDestroyedEvent(currentSession, {

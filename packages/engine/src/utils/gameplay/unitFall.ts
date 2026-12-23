@@ -310,7 +310,6 @@ function appendFallCluster(
     damageResult,
     turn,
     targetId: unitId,
-    includeNeuralFeedback: true,
   });
 
   for (const damaged of damageResult.result.locationDamages) {

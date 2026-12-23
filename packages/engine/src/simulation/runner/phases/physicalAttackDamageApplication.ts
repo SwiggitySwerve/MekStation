@@ -28,6 +28,7 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
@@ -310,6 +311,16 @@ export function applyPhysicalDamage(
     ...options,
     state: nextState,
     criticalEvents: damageResult.criticalEvents,
+  });
+  emitNeuralFeedbackPilotEvent({
+    events: options.events,
+    gameId: options.gameId,
+    turn: nextState.turn,
+    attackerId: options.sourceUnitId ?? options.unitId,
+    targetId: options.unitId,
+    damageResult,
+    target: nextState.units[options.unitId],
+    phase: GamePhase.PhysicalAttack,
   });
   emitPhysicalUnitDestroyedEvent({
     ...options,

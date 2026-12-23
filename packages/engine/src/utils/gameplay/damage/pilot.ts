@@ -1,6 +1,7 @@
 import type { D6Roller } from '../diceTypes';
 
 import { roll2d6 } from '../hitLocation';
+import { hasSPA } from '../spaModifiers';
 import {
   createEdgeState,
   getConsciousnessCheckModifier,
@@ -81,9 +82,11 @@ export function resolvePilotConsciousnessCheck(
   pilotToughness = 0,
   edgeOptions: IPilotConsciousnessEdgeOptions = {},
 ): IPilotConsciousnessCheckResult {
-  // TWGameManager.java:19141: only an active crew member rolls.
+  // TWGameManager.java:19141-19152: only an active crew member rolls, and one
+  // with an artificial pain shunt never does.
   const consciousnessCheckRequired =
     edgeOptions.pilotConscious !== false &&
+    !hasSPA(pilotAbilities, 'artificial_pain_shunt') &&
     woundsInflicted > 0 &&
     totalWounds < PILOT_DEATH_WOUND_THRESHOLD;
   if (!consciousnessCheckRequired) {

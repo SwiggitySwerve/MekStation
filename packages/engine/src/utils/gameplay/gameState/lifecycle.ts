@@ -12,6 +12,7 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
+import { withPilotingWeather } from '../pilotingSkillRolls/weatherModifiers';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -45,6 +46,11 @@ export function applyGameCreated(
 
   const automaticC3Network = buildConservativeC3NetworkStateFromUnits(units);
 
+  const weathered = withPilotingWeather(
+    units,
+    payload.config?.environmentalConditions,
+  );
+
   return {
     ...state,
     ...(battleRuleEnabled(payload, 'sequencedTurns')
@@ -55,7 +61,7 @@ export function applyGameCreated(
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
     status: GameStatus.Setup,
-    units,
+    units: weathered,
     // Per `add-scenario-objective-engine`: seed the objective map from
     // the GameCreated payload so the derived state carries objectives
     // from sequence 0. Absent → markerless (destruction-only) scenario.
