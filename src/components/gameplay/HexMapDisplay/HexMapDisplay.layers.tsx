@@ -16,6 +16,7 @@ import {
 } from '@/components/gameplay/fogVisibility';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { HEX_SIZE } from '@/constants/hexMap';
+import { MAP_OBJECTIVE_PAINT, MAP_SENSOR_EDGE } from '@/constants/mapOverlays';
 import { GameSide } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { coordToKey, keyToCoord } from '@/utils/gameplay/hexMath';
@@ -135,7 +136,8 @@ export function SensorRingsLayer({
             cy={center.y}
             r={radius}
             fill="none"
-            stroke="#38bdf8"
+            stroke={MAP_SENSOR_EDGE}
+            data-map-key="sensors"
             strokeWidth={2}
             strokeDasharray="8 6"
             opacity={0.45}
@@ -153,16 +155,6 @@ export function SensorRingsLayer({
  * style for a hex occupied by both sides; it is derived per-render
  * from token positions, never stored on the marker.
  */
-const OBJECTIVE_MARKER_STYLES: Record<
-  'neutral' | 'friendly' | 'enemy' | 'contested',
-  { fill: string; stroke: string }
-> = {
-  neutral: { fill: '#94a3b8', stroke: '#475569' },
-  friendly: { fill: '#22c55e', stroke: '#15803d' },
-  enemy: { fill: '#ef4444', stroke: '#b91c1c' },
-  contested: { fill: '#f59e0b', stroke: '#b45309' },
-};
-
 interface ObjectiveMarkersLayerProps {
   /** Objective markers keyed by canonical `"q,r"` hex key. */
   readonly objectives: Readonly<Record<string, IObjectiveMarker>>;
@@ -220,7 +212,7 @@ export function ObjectiveMarkersLayer({
               : marker.controlSide === friendlyObjectiveSide
                 ? 'friendly'
                 : 'enemy';
-        const style = OBJECTIVE_MARKER_STYLES[styleKey];
+        const style = MAP_OBJECTIVE_PAINT[styleKey];
 
         return (
           <g
@@ -228,6 +220,7 @@ export function ObjectiveMarkersLayer({
             data-testid={`objective-marker-${marker.id}`}
             data-objective-type={marker.objectiveType}
             data-control-state={styleKey}
+            data-map-key={`objective-${styleKey}`}
             pointerEvents="none"
           >
             <circle
@@ -236,7 +229,7 @@ export function ObjectiveMarkersLayer({
               r={HEX_SIZE * 0.55}
               fill={style.fill}
               fillOpacity={0.35}
-              stroke={style.stroke}
+              stroke={style.edge}
               strokeWidth={3}
             />
             <OverlayUpright projection={projection} anchor={center}>
@@ -249,7 +242,7 @@ export function ObjectiveMarkersLayer({
                     dominantBaseline="middle"
                     fontSize={HEX_SIZE * 0.4}
                     fontWeight="bold"
-                    fill={style.stroke}
+                    fill={style.edge}
                   >
                     {marker.objectiveType === 'breakthrough'
                       ? '⮞'
@@ -265,7 +258,7 @@ export function ObjectiveMarkersLayer({
                       dominantBaseline="middle"
                       fontSize={HEX_SIZE * 0.28}
                       fontWeight="bold"
-                      fill={style.stroke}
+                      fill={style.edge}
                       data-testid={`objective-progress-${marker.id}`}
                     >
                       {marker.holdProgress}/{marker.holdTurnsRequired}

@@ -1,0 +1,100 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+import { HEX_COLORS } from '@/constants/hexMap';
+
+/**
+ * Fill opacity of every full-hex map overlay. Fills stay light so terrain art
+ * reads; the coloured edge carries the meaning. High contrast keeps the
+ * heavier fills.
+ */
+export const MAP_FILL_STRENGTHS = {
+  standard: {
+    selected: 0.4,
+    path: 0.35,
+    movement: 0.22,
+    attack: 0.22,
+    attackBlocked: 0.2,
+    legacyRange: 0.12,
+    hover: 0.25,
+    arcEnd: 0.1,
+    arcSide: 0.08,
+    sight: 0.22,
+  },
+  highContrast: {
+    selected: 0.7,
+    path: 0.6,
+    movement: 0.5,
+    attack: 0.5,
+    attackBlocked: 0.45,
+    legacyRange: 0.24,
+    hover: 0.4,
+    arcEnd: 0.25,
+    arcSide: 0.2,
+    sight: 0.48,
+  },
+} as const;
+
+export type MapFillStrengths =
+  (typeof MAP_FILL_STRENGTHS)[keyof typeof MAP_FILL_STRENGTHS];
+
+export interface IMapPaint {
+  readonly fill: string;
+  readonly edge?: string;
+  readonly dash?: string;
+}
+
+/** Fill and edge of each full-hex overlay, shared with the map key. */
+export const MAP_HEX_PAINT = {
+  selected: { fill: HEX_COLORS.hexSelected, edge: '#2563eb' },
+  path: { fill: HEX_COLORS.pathHighlight, edge: '#1d4ed8' },
+  walk: { fill: HEX_COLORS.movementRangeWalk, edge: '#06b6d4' },
+  // The run edge is the dashed outline drawn over the fill.
+  run: { fill: HEX_COLORS.movementRangeRun, edge: '#854d0e', dash: '5 3' },
+  jump: { fill: HEX_COLORS.movementRangeJump, edge: '#dc2626' },
+  reach: { fill: HEX_COLORS.movementRange, edge: '#06b6d4' },
+  blockedMovement: {
+    fill: HEX_COLORS.movementRangeUnreachable,
+    edge: '#334155',
+  },
+  attack: { fill: HEX_COLORS.attackRange, edge: '#dc2626' },
+  blockedAttack: {
+    fill: HEX_COLORS.movementRangeUnreachable,
+    edge: '#334155',
+    dash: '3 3',
+  },
+  legacyRange: {
+    fill: HEX_COLORS.attackRangeFallback,
+    edge: '#334155',
+    dash: '4 3',
+  },
+  hover: { fill: HEX_COLORS.hexHover, edge: '#64748b' },
+} as const satisfies Record<string, IMapPaint>;
+
+export const MAP_ARC_PAINT = {
+  front: { fill: '#22c55e', edge: '#16a34a', mark: '#14532d' },
+  side: { fill: '#eab308', edge: '#ca8a04', mark: '#713f12' },
+  rear: { fill: '#f43f5e', edge: '#e11d48', mark: '#881337' },
+} as const;
+
+export const MAP_COVER_RIM = {
+  under: 'var(--color-slate-950)',
+  over: 'var(--color-emerald-50)',
+} as const;
+
+export const MAP_FRONT_EDGE = {
+  under: 'var(--color-slate-900)',
+  over: 'var(--color-cyan-200)',
+} as const;
+
+export const MAP_SIGHT_PAINT = {
+  fill: 'var(--color-yellow-300)',
+  dot: 'var(--color-yellow-100)',
+} as const;
+
+export const MAP_SENSOR_EDGE = '#38bdf8';
+
+export const MAP_OBJECTIVE_PAINT = {
+  neutral: { fill: '#94a3b8', edge: '#475569' },
+  friendly: { fill: '#22c55e', edge: '#15803d' },
+  enemy: { fill: '#ef4444', edge: '#b91c1c' },
+  contested: { fill: '#f59e0b', edge: '#b45309' },
+} as const;

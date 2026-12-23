@@ -23,6 +23,7 @@ import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_STROKE_WIDTH,
@@ -128,15 +129,12 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         />
       ))}
 
-      {/* 6-hex facing arrow — same convention as MechToken */}
-      <g transform={`rotate(${headingDeg - 90})`}>
-        <path
-          d="M0,-18 L5,-10 L0,-13 L-5,-10 Z"
-          fill="white"
-          stroke="#1e293b"
-          strokeWidth={1}
+      {!isDestroyed && (
+        <FrontMarker
+          points={tokenFrontPoints(HEX_SIZE * 0.8, PROTO_TOKEN_RADIUS)}
+          degrees={headingDeg}
         />
-      </g>
+      )}
 
       {/* Main gun symbol — small circle overlay at bottom-right of token */}
       {hasMainGun && (

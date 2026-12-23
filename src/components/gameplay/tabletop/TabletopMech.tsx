@@ -36,6 +36,7 @@ import { GameSide } from '@/types/gameplay';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
+import { FrontMarker } from '../UnitToken/FrontMarker';
 import { mechMaterialPalette, sculptPalette } from './mechPalette';
 import {
   MiniatureImage,
@@ -230,17 +231,13 @@ function VisibleMiniature({
         )}
       </g>
       {!destroyed && (
-        <polygon
-          data-testid="tabletop-mech-wedge"
+        <FrontMarker
+          testId="tabletop-mech-wedge"
           points={tabletopWedge(radius, headingSteps, { clearance, shift })
             .map(({ x, y }) => `${x},${y}`)
             .join(' ')}
           fill={team.accent}
-          stroke={team.keyline}
-          strokeWidth={1.7}
-          strokeLinejoin="round"
-          pointerEvents="none"
-          aria-hidden="true"
+          outline={team.keyline}
         />
       )}
     </g>

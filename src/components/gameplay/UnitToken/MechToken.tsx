@@ -39,9 +39,11 @@ import { ArmorPipRing } from '@/components/gameplay/sprites/ArmorPipRing';
 import { MechSprite } from '@/components/gameplay/sprites/MechSprite';
 import { TabletopMech } from '@/components/gameplay/tabletop/TabletopMech';
 import { HEX_SIZE } from '@/constants/hexMap';
+import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   ACTIVE_TARGET_RING_COLOR,
   DestroyedCrossOverlay,
@@ -181,6 +183,14 @@ export const MechToken = React.memo(function MechToken({
           strokeWidth={3}
           pointerEvents="none"
           aria-hidden="true"
+        />
+      )}
+
+      {/* Under the pips and sprite, so it never hides armour state. */}
+      {!tabletop && !isDestroyed && (
+        <FrontMarker
+          points={tokenFrontPoints(HEX_SIZE * 0.88, HEX_SIZE * 0.55)}
+          degrees={hex6ToRotationDeg(token.facing)}
         />
       )}
 
