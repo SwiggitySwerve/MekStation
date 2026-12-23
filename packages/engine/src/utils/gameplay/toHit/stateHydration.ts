@@ -168,6 +168,7 @@ export function buildWeaponAttackTargetToHitState(
     immobile: isRepresentedTargetImmobile(unit),
     partialCover,
     hullDown: unit.hullDown ?? false,
+    ...(unit.isStuck && { stuck: true }),
     ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
     unitQuirks: unit.unitQuirks,
     weaponQuirks: unit.weaponQuirks,

@@ -243,6 +243,15 @@ function collectHeatAndTargetDefenseModifiers({
 
   appendModifier(modifiers, calculateProneModifier(target.prone, range));
   appendModifier(modifiers, calculateImmobileModifier(target.immobile));
+  // MegaMek 48fcb2f64, Compute.java:3329-3331.
+  if (target.stuck) {
+    modifiers.push({
+      name: 'Target Stuck',
+      value: -2,
+      source: 'terrain',
+      description: 'Target is stuck in swamp: -2',
+    });
+  }
   // Ground-map combat only. An absent flight state does not prove a landing.
   // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
   // SmallCraft.java:157-160, Dropship.java:149-152.

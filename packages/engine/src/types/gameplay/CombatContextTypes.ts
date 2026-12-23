@@ -207,6 +207,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly prone: boolean;
   readonly immobile: boolean;
   readonly partialCover: boolean;
+  /** The target is bogged down in swamp. */
+  readonly stuck?: boolean;
   /** Whether the target is in hull-down position (shields legs from front arc). */
   readonly hullDown?: boolean;
   /** The target has stealth armor and it is on. */
