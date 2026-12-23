@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
@@ -161,7 +162,11 @@ export function runWeaponAttackShots(options: {
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
   const attackRoll = d6Roller() + d6Roller();
-  const shotWeapon = singleShotWeapon(baseWeapon, selectedMode);
+  const oneShot = singleShotWeapon(baseWeapon, selectedMode);
+  const shotWeapon = {
+    ...oneShot,
+    damage: damageAtRange(baseWeapon.name, oneShot.damage, distance),
+  };
   const shotsFired = shotsFiredThisAttack(
     attackerBefore,
     baseWeapon,

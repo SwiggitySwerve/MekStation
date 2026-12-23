@@ -302,7 +302,11 @@ export function buildLedgerModel(
   const standing = context.unit ? standingHeat(context.unit) : 0;
   const totals = deriveVolleyLedgerTotals({
     state: intent,
-    weapons: context.weapons,
+    // A shot does the damage of its range, not the listed one.
+    weapons: context.weapons.map((weapon) => ({
+      ...weapon,
+      damage: projection.forecasts.get(weapon.id)?.damage ?? weapon.damage,
+    })),
     hitProbabilityByWeaponId,
     movementHeat: context.movementHeat + standing,
     heatDissipation: context.heatDissipation,

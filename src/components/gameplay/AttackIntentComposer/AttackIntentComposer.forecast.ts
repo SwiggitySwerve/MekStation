@@ -21,6 +21,7 @@ import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
 import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targeting';
 import { deriveToHitProjection } from '@/utils/gameplay/combatProjection.toHit';
+import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -116,7 +117,10 @@ function buildComposerProjectionInputs({
   return { attacker, tokens, combatState };
 }
 
-type ForecastRows = Map<string, { finalToHit: number; hitProbability: number }>;
+type ForecastRows = Map<
+  string,
+  { finalToHit: number; hitProbability: number; damage: number }
+>;
 
 export function forecastByWeaponId(
   intent: IAttackIntentState,
@@ -333,7 +337,10 @@ function projectVolleyGroups(
           option.toHitNumber !== undefined &&
           Number.isFinite(option.toHitNumber)
         ) {
-          forecasts.set(option.weaponId, forecastRow(option.toHitNumber));
+          forecasts.set(
+            option.weaponId,
+            forecastRow(option.toHitNumber, option.damage),
+          );
           if (projection.indirectFireAvailable) indirect.add(option.weaponId);
         } else {
           const reason =
@@ -371,12 +378,22 @@ function projectVolleyGroups(
         rangeBracket: weaponBracketAtDistance(weapon, distance),
       });
       if (shot && Number.isFinite(shot.toHitNumber))
-        forecasts.set(weapon.id, forecastRow(shot.toHitNumber));
+        forecasts.set(
+          weapon.id,
+          forecastRow(
+            shot.toHitNumber,
+            weaponImpactForStatus(weapon, distance).damage,
+          ),
+        );
     }
   }
   return result;
 }
 
-function forecastRow(finalToHit: number) {
-  return { finalToHit, hitProbability: getTwoD6HitProbability(finalToHit) };
+function forecastRow(finalToHit: number, damage: number) {
+  return {
+    finalToHit,
+    hitProbability: getTwoD6HitProbability(finalToHit),
+    damage,
+  };
 }
