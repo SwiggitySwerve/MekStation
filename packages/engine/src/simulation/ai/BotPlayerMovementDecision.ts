@@ -5,6 +5,7 @@ import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules
 
 import { MovementType } from '@/types/gameplay';
 import {
+  calculateMovementHeat,
   resolveStandingPostureAccounting,
   jumpPostureBlockedReason,
   groundTurnRulesForUnit,
@@ -151,7 +152,39 @@ export function resolveBotMovementCostContext(
   );
 }
 
-export function selectMovementType({
+/**
+ * The movement type rolled for the turn, or the fastest cooler one when the
+ * heat of the roll does not fit the unit's heat budget. Walking is always
+ * open to a unit that can walk.
+ */
+export function selectMovementType(
+  input: IMovementTypeInput & { readonly heatBudget: number },
+): MovementType {
+  const { unit, capability, heatBudget } = input;
+  const rolled = rollMovementType(input);
+  const fits = (type: MovementType, hexes: number): boolean =>
+    unit.heat + calculateMovementHeat(type, hexes, capability) <= heatBudget;
+  if (rolled === MovementType.Walk || rolled === MovementType.Stationary)
+    return rolled;
+  if (rolled === MovementType.Jump && fits(rolled, capability.jumpMP))
+    return rolled;
+  if (capability.walkMP === 0) return MovementType.Stationary;
+  return capability.runMP > 0 && fits(MovementType.Run, capability.runMP)
+    ? MovementType.Run
+    : MovementType.Walk;
+}
+
+interface IMovementTypeInput {
+  readonly unit: IAIUnitState;
+  readonly capability: IMovementCapability;
+  readonly grid: IHexGrid;
+  readonly enemies: readonly IAIUnitState[];
+  readonly advanced: IAITierAdvancedParameters;
+  readonly resource: IAITierResourceParameters;
+  readonly random: SeededRandom;
+}
+
+function rollMovementType({
   unit,
   capability,
   grid,
@@ -159,15 +192,7 @@ export function selectMovementType({
   advanced,
   resource,
   random,
-}: {
-  unit: IAIUnitState;
-  capability: IMovementCapability;
-  grid: IHexGrid;
-  enemies: readonly IAIUnitState[];
-  advanced: IAITierAdvancedParameters;
-  resource: IAITierResourceParameters;
-  random: SeededRandom;
-}): MovementType {
+}: IMovementTypeInput): MovementType {
   if (capability.walkMP === 0 && capability.jumpMP === 0) {
     return MovementType.Stationary;
   }

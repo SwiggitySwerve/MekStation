@@ -62,14 +62,10 @@ export interface IBotBehavior {
   readonly retreatEdge: RetreatEdge;
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 1.1: heat ceiling
-   * the bot tries to stay at or below when picking a fire list.
-   * Above this value the bot drops the lowest damage-per-heat weapon
-   * from the candidate list until projected heat fits.
-   *
-   * Default: 13 (corresponds to the +1 to-hit canonical heat threshold;
-   * past it the bot starts taking penalties). Tuning per-difficulty
-   * profiles can override this without recompiling the AI.
+   * Heat the bot accepts being left with after its heat sinks have worked.
+   * Above it the bot drops the weapon with the least damage per heat until
+   * the rest fits. `heatBudgetBeforeSinks` keeps it below the first shutdown
+   * check (14).
    */
   readonly safeHeatThreshold: number;
 
@@ -270,6 +266,9 @@ export interface IAIUnitState {
    */
   readonly torsoTwist?: 'left' | 'right';
 
+  /** How many hexsides the torso can turn; absent when it cannot. */
+  readonly torsoTwistRange?: 0 | 1 | 2;
+
   /**
    * Per `add-bot-retreat-behavior` task 1.1: `true` once the unit has
    * crossed its retreat threshold or taken a through-armor crit on
@@ -314,11 +313,8 @@ export interface IAIUnitState {
    * `AIHeatPlanner.projectHeat` subtracts this each turn when projecting the
    * heat curve.
    *
-   * Optional for backward compatibility: a unit without this field falls
-   * back to the canonical 10-sink baseline (`DEFAULT_HEAT_DISSIPATION`) at
-   * the consumer site. `projectAIUnit` sets it only for a unit whose engine
-   * damage or stealth armor uses up sinks; it can then be negative. The `Green`/`Regular` tiers set `heatLookaheadTurns`
-   * to `0`, so the planner never runs for them regardless.
+   * `projectAIUnit` always sets it, less the heat of engine damage and
+   * stealth armor, so it can be negative. Without it consumers assume 10.
    */
   readonly heatDissipation?: number;
 

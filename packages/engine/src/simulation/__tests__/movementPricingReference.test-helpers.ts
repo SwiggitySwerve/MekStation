@@ -6,6 +6,7 @@ import type {
   IUnitPosition,
 } from '@/types/gameplay';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -58,7 +59,8 @@ function pricesAfterStanding(
 
 /**
  * Frozen MoveAI candidate loop at 28625ed54, kept only as an equivalence
- * oracle, plus what a unit pays to stand up, which that loop left out.
+ * oracle, plus what a unit pays to stand up and what heat takes from its
+ * movement, which that loop left out.
  */
 export function referenceMoveCandidates(
   grid: IHexGrid,
@@ -67,8 +69,13 @@ export function referenceMoveCandidates(
   capability: IMovementCapability,
   movementContext?: IMovementCostContext,
   { standingCost = 0, startsAfterStanding = false }: IAIMoveTurnOptions = {},
+  currentHeat = 0,
 ): readonly IMove[] {
-  const maxMP = getMaxMP(capability, movementType);
+  const maxMP = getMaxMP(
+    capability,
+    movementType,
+    getHeatMovementPenalty(currentHeat),
+  );
   const moves: IMove[] = [];
   const groundMode =
     movementModeForPath(movementType) === 'run' ? 'run' : 'walk';

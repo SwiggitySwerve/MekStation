@@ -4,7 +4,7 @@
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
-import { toAIUnitState } from '@/engine/GameEngine.helpers';
+import { chooseAIPhysicalAttack } from '@/engine/aiPhysicalAttack';
 import {
   buildEnemyAIUnits,
   chooseInteractiveWeaponAttack,
@@ -22,10 +22,6 @@ import { GamePhase, GameStatus } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import {
-  isEarlyPhysical,
-  movementAttack,
-} from '@/utils/gameplay/physicalTiming';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -60,7 +56,6 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     session.units,
   );
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
-  const weapons = maps.weaponsByUnit.get(unitId) ?? [];
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   if (phase === GamePhase.Movement) {
@@ -86,31 +81,35 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     return { kind: 'Move', unitId, to, facing, movementType };
   }
   if (phase === GamePhase.WeaponAttack) {
-    const proposal = chooseInteractiveWeaponAttack(context, unit);
+    // Battles saved before turns were taken one by one refuse a twist.
+    const proposal = chooseInteractiveWeaponAttack(context, unit, {
+      canTwist: session.currentState.sequencedTurns === true,
+    });
     if (!proposal) return pass;
-    const { targetId, weapons: weaponIds } = proposal.payload;
+    const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
     return {
       kind: 'Attack',
       attackerId: unitId,
       targetId,
       weaponIds: [...weaponIds],
+      ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;
-  const proposal = botPlayer.playPhysicalAttackPhase(
-    toAIUnitState(unit, weapons, gunnery),
-    buildEnemyAIUnits(context, side),
-  );
+  const proposal = chooseAIPhysicalAttack({
+    ...context,
+    session,
+    unit,
+    enemies: buildEnemyAIUnits(context, side),
+  });
   if (!proposal) return pass;
-  const { targetId, attackType } = proposal.payload;
-  const earlyMove = isEarlyPhysical(session.currentState)
-    ? movementAttack(unit)
-    : null;
+  const { targetId, attackType, limb } = proposal.payload;
   return {
     kind: 'Physical',
     attackerId: unitId,
     targetId,
-    attackType: earlyMove ?? attackType,
+    attackType,
+    ...(limb ? { limb } : {}),
   };
 }
 
