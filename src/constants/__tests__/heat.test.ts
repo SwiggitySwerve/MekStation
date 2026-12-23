@@ -308,6 +308,9 @@ describe('getHeatMovementPenalty', () => {
   });
 });
 
+// Three divergent heat-threshold tables once existed; `src/constants/heat.ts`
+// is the single source (8/13/17/24). Every bracket edge is asserted here.
+// @spec openspec/specs/to-hit-resolution/spec.md
 describe('getHeatToHitModifier', () => {
   it('should return 0 below heat 8', () => {
     expect(getHeatToHitModifier(0)).toBe(0);

@@ -358,8 +358,9 @@ describe('ArmorPipLayout', () => {
         { x: 0, y: 0, width: 100, height: 2 },
       ]);
 
-      // Should not throw
       ArmorPipLayout.addPips(svgDoc, group, 3);
+
+      expect(group.getElementsByTagName('circle').length).toBe(3);
     });
 
     it('should handle rects at negative coordinates', () => {

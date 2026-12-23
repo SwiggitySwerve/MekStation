@@ -41,10 +41,6 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
 
 describe('autoLogistics', () => {
   describe('scanForNeededParts', () => {
-    it('should exist and be callable', () => {
-      expect(typeof scanForNeededParts).toBe('function');
-    });
-
     it('should return empty array (stub behavior)', () => {
       const campaign = createTestCampaign();
       const result = scanForNeededParts(campaign);

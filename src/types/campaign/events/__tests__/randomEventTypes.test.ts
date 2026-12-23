@@ -1,5 +1,3 @@
-import type { IRandomEvent, IRandomEventEffect } from '../randomEventTypes';
-
 import {
   RandomEventCategory,
   RandomEventSeverity,
@@ -183,60 +181,6 @@ describe('randomEventTypes', () => {
       expect(isPrisonerEventType('nonexistent')).toBe(false);
       expect(isPrisonerEventType(123)).toBe(false);
       expect(isPrisonerEventType(undefined)).toBe(false);
-    });
-  });
-
-  // ===========================================================================
-  // Interface Shape Verification
-  // ===========================================================================
-
-  describe('IRandomEvent interface', () => {
-    it('can be constructed with all required fields', () => {
-      const event: IRandomEvent = {
-        id: 'evt-001',
-        category: RandomEventCategory.PRISONER,
-        severity: RandomEventSeverity.MINOR,
-        title: 'Argument',
-        description: 'Two prisoners got into an argument.',
-        effects: [],
-        timestamp: '3025-01-15T00:00:00Z',
-      };
-      expect(event.id).toBe('evt-001');
-      expect(event.category).toBe(RandomEventCategory.PRISONER);
-      expect(event.effects).toHaveLength(0);
-    });
-  });
-
-  describe('IRandomEventEffect discriminated union', () => {
-    it('supports morale_change effect', () => {
-      const effect: IRandomEventEffect = { type: 'morale_change', value: -5 };
-      expect(effect.type).toBe('morale_change');
-    });
-
-    it('supports financial effect', () => {
-      const effect: IRandomEventEffect = {
-        type: 'financial',
-        amount: -1000,
-        description: 'Repair costs',
-      };
-      expect(effect.type).toBe('financial');
-    });
-
-    it('supports prisoner_escape effect', () => {
-      const effect: IRandomEventEffect = {
-        type: 'prisoner_escape',
-        percentage: 10,
-      };
-      expect(effect.type).toBe('prisoner_escape');
-    });
-
-    it('supports notification effect', () => {
-      const effect: IRandomEventEffect = {
-        type: 'notification',
-        message: 'Something happened',
-        severity: 'info',
-      };
-      expect(effect.type).toBe('notification');
     });
   });
 });

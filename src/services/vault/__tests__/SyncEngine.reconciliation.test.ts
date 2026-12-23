@@ -369,6 +369,26 @@ describe('SyncEngine', () => {
 
       expect(result.conflicts).toHaveLength(1);
     });
+
+    it('should detect conflicts when both sides modified independently', async () => {
+      mockGetLatestForItem.mockResolvedValue(
+        createMockChangeLogEntry({
+          version: 5,
+          contentHash: 'local-hash',
+          synced: false,
+        }),
+      );
+      mockRecordConflict.mockResolvedValue('conflict-123');
+
+      const result = await syncEngine.applyRemoteChanges('PEER-123', [
+        createMockChangeLogEntry({ version: 6, contentHash: 'remote-hash' }),
+      ]);
+
+      expect(result.applied).toHaveLength(0);
+      expect(result.conflicts).toHaveLength(1);
+      expect(result.conflicts[0].localHash).toBe('local-hash');
+      expect(result.conflicts[0].remoteHash).toBe('remote-hash');
+    });
   });
 
   // ===========================================================================

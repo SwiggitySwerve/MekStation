@@ -195,8 +195,6 @@ describe('EquipmentRegistry', () => {
 
     const stats = registry.getStats();
 
-    expect(stats).toBeDefined();
-    expect(stats.totalItems).toBeGreaterThanOrEqual(0);
     expect(stats.weapons).toBe(3);
     expect(stats.ammunition).toBe(1);
     expect(stats.electronics).toBe(1);

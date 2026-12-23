@@ -217,6 +217,14 @@ describe('UnitValidationOrchestrator', () => {
 
       expect(result.totalExecutionTime).toBeGreaterThanOrEqual(0);
     });
+
+    it('should include unit metadata in result', () => {
+      const unit = createTestUnit({ unitType: UnitType.VEHICLE });
+      const result = orchestrator.validate(unit);
+
+      expect(result.unitType).toBe(UnitType.VEHICLE);
+      expect(result.unitCategory).toBe(UnitCategory.VEHICLE);
+    });
   });
 
   // ===========================================================================

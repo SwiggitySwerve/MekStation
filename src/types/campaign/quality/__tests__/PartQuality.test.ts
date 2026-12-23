@@ -200,19 +200,6 @@ describe('PartQuality Enum', () => {
 });
 
 describe('IUnitQuality Interface', () => {
-  it('should allow creating a valid IUnitQuality object', () => {
-    const unitQuality: IUnitQuality = {
-      unitId: 'unit-001',
-      quality: PartQuality.D,
-      maintenanceHistory: [],
-    };
-
-    expect(unitQuality.unitId).toBe('unit-001');
-    expect(unitQuality.quality).toBe(PartQuality.D);
-    expect(unitQuality.maintenanceHistory).toEqual([]);
-    expect(unitQuality.lastMaintenanceDate).toBeUndefined();
-  });
-
   it('should allow creating IUnitQuality with optional lastMaintenanceDate', () => {
     const date = new Date('3025-06-15');
     const unitQuality: IUnitQuality = {
@@ -227,39 +214,6 @@ describe('IUnitQuality Interface', () => {
 });
 
 describe('IMaintenanceRecord Interface', () => {
-  it('should allow creating a valid maintenance record', () => {
-    const record: IMaintenanceRecord = {
-      date: new Date('3025-06-15'),
-      techId: 'tech-001',
-      roll: 8,
-      targetNumber: 6,
-      margin: 2,
-      outcome: 'success',
-      qualityBefore: PartQuality.D,
-      qualityAfter: PartQuality.D,
-    };
-
-    expect(record.outcome).toBe('success');
-    expect(record.margin).toBe(2);
-    expect(record.qualityBefore).toBe(PartQuality.D);
-    expect(record.qualityAfter).toBe(PartQuality.D);
-  });
-
-  it('should allow creating a record without optional techId', () => {
-    const record: IMaintenanceRecord = {
-      date: new Date('3025-06-15'),
-      roll: 3,
-      targetNumber: 6,
-      margin: -3,
-      outcome: 'failure',
-      qualityBefore: PartQuality.D,
-      qualityAfter: PartQuality.C,
-    };
-
-    expect(record.techId).toBeUndefined();
-    expect(record.outcome).toBe('failure');
-  });
-
   it('should support all outcome types', () => {
     const outcomes: IMaintenanceRecord['outcome'][] = [
       'success',

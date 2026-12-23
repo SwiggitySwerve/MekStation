@@ -1,44 +1,35 @@
+import * as fs from 'fs';
+
 /**
  * Analyze units in the 2-5% band for fixable patterns.
  */
-import * as fs from 'fs';
-import * as path from 'path';
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+} from './bv-analysis-helpers';
 
 import { resolveEquipmentBV } from '../src/utils/construction/equipmentBVResolver';
+import {
+  createBattleMechUnitLoader,
+  hasBvBreakdown,
+} from './bv-analysis-helpers';
 
-const report = JSON.parse(
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf8'),
 );
 
-function loadUnit(unitId: string): any {
-  const ie = idx.units.find((e: any) => e.id === unitId);
-  if (!ie?.path) return null;
-  try {
-    return JSON.parse(
-      fs.readFileSync(
-        path.join('public/data/units/battlemechs', ie.path),
-        'utf8',
-      ),
-    );
-  } catch {
-    return null;
-  }
-}
+const loadUnit = createBattleMechUnitLoader(idx);
 
-const valid = report.allResults.filter(
-  (x: any) => x.status !== 'error' && x.percentDiff !== null && x.breakdown,
-);
+const valid = report.allResults.filter(hasBvBreakdown);
 
 // Units in 2-5% band
 const underBand = valid.filter(
-  (x: any) => x.percentDiff >= -5 && x.percentDiff < -2,
+  (x) => x.percentDiff >= -5 && x.percentDiff < -2,
 );
-const overBand = valid.filter(
-  (x: any) => x.percentDiff > 2 && x.percentDiff <= 5,
-);
+const overBand = valid.filter((x) => x.percentDiff > 2 && x.percentDiff <= 5);
 
 console.log(
   `=== 2-5% BAND: ${underBand.length} under, ${overBand.length} over ===\n`,
@@ -47,16 +38,13 @@ console.log(
 // Analyze overcalculated - are they using MUL or index BV?
 console.log(`=== OVERCALCULATED 2-5% (${overBand.length} units) ===`);
 const overByRef: { mul: number; index: number } = { mul: 0, index: 0 };
-const overEquipIssues = new Map<string, number>();
 
-for (const u of overBand.sort(
-  (a: any, b: any) => b.percentDiff - a.percentDiff,
-)) {
+for (const u of overBand.sort((a, b) => b.percentDiff - a.percentDiff)) {
   const unit = loadUnit(u.unitId);
   if (!unit) continue;
 
   // Check ref source
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (ie?.mulBV) overByRef.mul++;
   else overByRef.index++;
 
@@ -119,13 +107,11 @@ console.log(
 console.log(`\n=== UNDERCALCULATED 2-5% (${underBand.length} units) ===`);
 const underByRef: { mul: number; index: number } = { mul: 0, index: 0 };
 
-for (const u of underBand.sort(
-  (a: any, b: any) => a.percentDiff - b.percentDiff,
-)) {
+for (const u of underBand.sort((a, b) => a.percentDiff - b.percentDiff)) {
   const unit = loadUnit(u.unitId);
   if (!unit) continue;
 
-  const ie = idx.units.find((e: any) => e.id === u.unitId);
+  const ie = idx.units.find((e) => e.id === u.unitId);
   if (ie?.mulBV) underByRef.mul++;
   else underByRef.index++;
 

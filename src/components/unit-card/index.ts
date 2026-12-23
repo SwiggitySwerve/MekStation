@@ -21,9 +21,3 @@ export type {
   EquipmentEntry,
   CriticalSlotSummary,
 } from './UnitCardExpanded';
-
-export { useUnitCardActions } from './useUnitCardActions';
-export type {
-  UseUnitCardActionsOptions,
-  UnitCardActions,
-} from './useUnitCardActions';

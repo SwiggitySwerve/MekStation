@@ -42,47 +42,6 @@ test.describe('Compendium Hub @smoke @compendium', () => {
     await expect(page.getByTestId('compendium-rules-section')).toBeVisible();
   });
 
-  test('can navigate to compendium directly', async ({ page }) => {
-    // Navigate directly to compendium (main nav may not have link)
-    await page.goto('/compendium');
-
-    await expect(
-      page.getByRole('heading', { name: /compendium/i }).first(),
-    ).toBeVisible();
-    // Verify all main sections are present
-    await expect(page.getByTestId('compendium-units-section')).toBeVisible();
-    await expect(
-      page.getByTestId('compendium-equipment-section'),
-    ).toBeVisible();
-    await expect(page.getByTestId('compendium-rules-section')).toBeVisible();
-  });
-
-  test('unit database card navigates to units page', async ({ page }) => {
-    // Navigate directly to units page
-    await page.goto('/compendium/units', { timeout: 30000 });
-    await page.waitForLoadState('domcontentloaded');
-
-    // Verify we're on the units page
-    await expect(page).toHaveURL(/\/compendium\/units/);
-    await expect(
-      page.getByRole('heading', { name: /unit database/i }).first(),
-    ).toBeVisible();
-  });
-
-  test('equipment catalog card navigates to equipment page', async ({
-    page,
-  }) => {
-    // Navigate directly to equipment page
-    await page.goto('/compendium/equipment', { timeout: 30000 });
-    await page.waitForLoadState('domcontentloaded');
-
-    // Verify we're on the equipment page
-    await expect(page).toHaveURL(/\/compendium\/equipment/);
-    await expect(
-      page.getByRole('heading', { name: /equipment catalog/i }).first(),
-    ).toBeVisible();
-  });
-
   test('quick reference card is visible', async ({ page }) => {
     const compendiumPage = new CompendiumPage(page);
     await compendiumPage.goto();
@@ -273,32 +232,6 @@ test.describe('Equipment Browser @compendium', () => {
     }
   });
 
-  test('search filters equipment', async ({ page }) => {
-    const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
-    await equipmentBrowser.goto();
-
-    // Search for "laser"
-    await equipmentBrowser.search('laser');
-    await page.waitForTimeout(500);
-
-    // Get the count of displayed items
-    const displayedCount =
-      await equipmentBrowserRead.getDisplayedEquipmentCount();
-
-    // Should have some laser-related equipment
-    // (The exact count depends on the catalog data)
-    expect(displayedCount).toBeGreaterThanOrEqual(0);
-
-    // Clear search
-    await equipmentBrowser.search('');
-    await page.waitForTimeout(500);
-
-    // Should show all items again
-    const allCount = await equipmentBrowserRead.getDisplayedEquipmentCount();
-    expect(allCount).toBeGreaterThanOrEqual(displayedCount);
-  });
-
   test('filter button toggles filter panel', async ({ page }) => {
     const equipmentBrowser = new EquipmentBrowserPage(page);
     const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
@@ -311,40 +244,6 @@ test.describe('Equipment Browser @compendium', () => {
     await expect(page.getByLabel(/filter by category/i)).toBeVisible();
     await expect(page.getByLabel(/filter by tech base/i)).toBeVisible();
     await expect(page.getByLabel(/filter by rules level/i)).toBeVisible();
-  });
-
-  test('category filter works', async ({ page }) => {
-    const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
-    await equipmentBrowser.goto();
-
-    // Open filters
-    await equipmentBrowser.openFilters();
-
-    // Wait for filter panel to be visible
-    await page.waitForTimeout(300);
-
-    // Check if category filter exists and try to use it
-    const categorySelect = page.getByLabel(/filter by category/i);
-    if (await categorySelect.isVisible()) {
-      // Get count before filtering
-      const _countBefore =
-        await equipmentBrowserRead.getDisplayedEquipmentCount();
-
-      // Filter by Energy Weapon (if option exists)
-      try {
-        await categorySelect.selectOption({ label: 'Energy Weapon' });
-        await page.waitForTimeout(300);
-
-        // Results should change or stay same, but no errors should occur
-        const countAfter =
-          await equipmentBrowserRead.getDisplayedEquipmentCount();
-        // Count may be same, less, or zero - all valid
-        expect(countAfter).toBeGreaterThanOrEqual(0);
-      } catch {
-        // If the option doesn't exist, that's ok - skip this assertion
-      }
-    }
   });
 
   test('empty state displays when no results', async ({ page }) => {
@@ -431,20 +330,6 @@ test.describe('Rules Reference @compendium', () => {
       expect(hasRuleContent || hasHeading || hasNotFound).toBeTruthy();
     });
   }
-
-  test('can navigate back from rules page', async ({ page }) => {
-    // Go directly to a rules page
-    await page.goto('/compendium/rules/structure');
-    await page.waitForLoadState('networkidle');
-
-    // Go back
-    await page.goBack();
-
-    // Should be on compendium hub (or previous page in history)
-    // Since we navigated directly, going back might go elsewhere
-    // Let's just verify we can navigate without errors
-    await page.waitForLoadState('domcontentloaded');
-  });
 });
 
 // ============================================================================

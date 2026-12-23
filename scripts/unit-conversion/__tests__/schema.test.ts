@@ -321,4 +321,20 @@ describe('Catalog check', () => {
       );
     });
   });
+
+  it.each([
+    ['"calculationScope": "complete", "final": 12.0', 0],
+    ['"calculationScope": "complete"', 1],
+    ['"calculationScope": "defensive-only", "final": 12', 1],
+    ['"calculationScope": "partial"', 1],
+  ])('holds a unit saying %s to the BV scope rules', (fields, exitCode) => {
+    withFiles(
+      { 'units/x.json': `{"id": "x", "unitType": "DropShip", ${fields}}` },
+      (folder) => {
+        expect(run(folder)).toBe(exitCode);
+        const report = readFileSync(path.join(folder, 'report.json'), 'utf8');
+        expect(report.includes('unit.calculationScope: ')).toBe(exitCode === 1);
+      },
+    );
+  });
 });

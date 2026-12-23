@@ -1,18 +1,30 @@
 import * as fs from 'fs';
 
-const report = JSON.parse(
+import type { BvValidationReport } from './bv-analysis-helpers';
+
+import { hasBvPercentDiff } from './bv-analysis-helpers';
+
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf-8'),
 );
 
 // Count cockpit types and analyze non-standard ones
 const cockpitCounts: Record<string, number> = {};
-const nonStdDetails: any[] = [];
+const nonStdDetails: Array<{
+  name: string;
+  cockpit: string;
+  ref: number;
+  calc: number;
+  diff: number;
+  pct: string;
+  absPct: number;
+}> = [];
 
 for (const r of report.allResults) {
   const cockpit = r.breakdown?.cockpitType || 'unknown';
   cockpitCounts[cockpit] = (cockpitCounts[cockpit] || 0) + 1;
 
-  if (cockpit !== 'standard' && r.indexBV > 0) {
+  if (cockpit !== 'standard' && r.indexBV > 0 && hasBvPercentDiff(r)) {
     const absPct = Math.abs(r.percentDiff);
     nonStdDetails.push({
       name: `${r.chassis} ${r.model}`,
@@ -28,7 +40,7 @@ for (const r of report.allResults) {
 
 console.log('=== COCKPIT TYPE DISTRIBUTION ===');
 for (const [k, v] of Object.entries(cockpitCounts).sort(
-  (a, b) => (b[1] as number) - (a[1] as number),
+  (a, b) => b[1] - a[1],
 )) {
   console.log(`  ${k}: ${v}`);
 }

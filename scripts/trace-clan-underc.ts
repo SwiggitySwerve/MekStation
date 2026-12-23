@@ -1,45 +1,43 @@
 #!/usr/bin/env npx tsx
+import * as fs from 'fs';
+import * as path from 'path';
+
 /**
  * Deep-trace the top undercalculated Clan units to find the systematic BV gap source.
  *
  * Reads validation report + unit data, prints detailed breakdown of each undercalculated
  * unit, checks equipment resolution, and attempts to attribute the missing BV.
  */
-import * as fs from 'fs';
-import * as path from 'path';
+import type {
+  BattleMechIndex,
+  BattleMechIndexEntry,
+  BvBreakdown,
+  BvValidationReport,
+  BvResultWithPercentDiff,
+} from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
 
 import {
-  getArmorBVMultiplier,
-  getStructureBVMultiplier,
-  getGyroBVMultiplier,
-  getEngineBVMultiplier,
-} from '../src/types/validation/BattleValue';
-import {
   resolveEquipmentBV,
-  resolveAmmoBV,
   normalizeEquipmentId,
 } from '../src/utils/construction/equipmentBVResolver';
+import { hasBvPercentDiff } from './bv-analysis-helpers';
 
 // ============================================================================
 // Load data
 // ============================================================================
 
-const report = JSON.parse(
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf-8'),
 );
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf-8'),
 );
 
 // Build lookup maps
-const indexByUnitId = new Map<string, any>();
+const indexByUnitId = new Map<string, BattleMechIndexEntry>();
 for (const u of idx.units) {
   indexByUnitId.set(u.id, u);
-}
-
-const resultByUnitId = new Map<string, any>();
-for (const r of report.allResults) {
-  resultByUnitId.set(r.unitId, r);
 }
 
 // ============================================================================
@@ -47,19 +45,16 @@ for (const r of report.allResults) {
 // ============================================================================
 
 const allUnder = report.allResults
-  .filter(
-    (r: any) =>
-      r.status !== 'error' && r.percentDiff !== null && r.percentDiff < 0,
-  )
-  .sort((a: any, b: any) => a.percentDiff - b.percentDiff); // most negative first
+  .filter(hasBvPercentDiff)
+  .filter((r) => r.percentDiff < 0)
+  .sort((a, b) => a.percentDiff - b.percentDiff); // most negative first
 
 const top10 = allUnder.slice(0, 10);
 
 // Also find specific named units of interest
 const namedPatterns = ['Cephalus', 'Koshi', 'Osteon', 'Uller', 'Kit Fox'];
-const namedMatches = report.allResults.filter((r: any) => {
-  if (r.status === 'error') return false;
-  if (r.percentDiff === null || r.percentDiff >= 0) return false;
+const namedMatches = report.allResults.filter(hasBvPercentDiff).filter((r) => {
+  if (r.percentDiff >= 0) return false;
   return namedPatterns.some((p) =>
     r.chassis?.toLowerCase().includes(p.toLowerCase()),
   );
@@ -67,7 +62,7 @@ const namedMatches = report.allResults.filter((r: any) => {
 
 // Merge: top10 + named matches, deduplicated
 const seen = new Set<string>();
-const traceTargets: any[] = [];
+const traceTargets: BvResultWithPercentDiff[] = [];
 for (const r of [...top10, ...namedMatches]) {
   if (!seen.has(r.unitId)) {
     seen.add(r.unitId);
@@ -120,85 +115,6 @@ function isISWeaponCrit(critName: string): boolean {
   return n.startsWith('is') || n.includes('(is)');
 }
 
-function isWeaponCrit(critName: string): boolean {
-  if (!critName) return false;
-  const n = critName.toLowerCase();
-  // Exclude structural components
-  const structural = [
-    'shoulder',
-    'upper arm',
-    'lower arm',
-    'hand actuator',
-    'hip',
-    'upper leg',
-    'lower leg',
-    'foot actuator',
-    'fusion engine',
-    'gyro',
-    'life support',
-    'sensors',
-    'cockpit',
-    'heat sink',
-    'double heat sink',
-    'jump jet',
-    'improved jump jet',
-    'endo steel',
-    'endo-steel',
-    'ferro-fibrous',
-    'ferro-lamellor',
-    'clan endo',
-    'clan ferro',
-    'is endo',
-    'is ferro',
-    'null signature',
-    'chameleon',
-    'modular armor',
-    'case',
-    'case ii',
-    'ammo',
-  ];
-  if (structural.some((s) => n.includes(s))) return false;
-  if (n === '' || n === 'null') return false;
-  // Check if looks like a weapon (has common weapon keywords)
-  const weaponLike = [
-    'laser',
-    'ppc',
-    'ac/',
-    'ac-',
-    'ac2',
-    'ac5',
-    'ac10',
-    'ac20',
-    'lrm',
-    'srm',
-    'mrm',
-    'atm',
-    'gauss',
-    'flamer',
-    'mg ',
-    'machine gun',
-    'streak',
-    'ultra',
-    'lb-',
-    'lbx',
-    'rac',
-    'hag',
-    'arrow',
-    'mml',
-    'tag',
-    'narc',
-    'ams',
-    'antimissile',
-    'rocket',
-    'plasma',
-  ];
-  return (
-    weaponLike.some((w) => n.includes(w)) ||
-    n.startsWith('cl') ||
-    n.startsWith('is')
-  );
-}
-
 // ============================================================================
 // TRACE EACH UNIT
 // ============================================================================
@@ -224,7 +140,7 @@ for (const rr of traceTargets) {
   }
 
   const fp = path.resolve('public/data/units/battlemechs', iu.path);
-  let ud: any;
+  let ud: UnitData;
   try {
     ud = JSON.parse(fs.readFileSync(fp, 'utf-8'));
   } catch {
@@ -259,7 +175,7 @@ for (const rr of traceTargets) {
   console.log(`  Root Cause:     ${rr.rootCause || 'unknown'}`);
 
   // --- Full breakdown ---
-  const bd = rr.breakdown || {};
+  const bd: Partial<BvBreakdown> = rr.breakdown || {};
   console.log(`\n  --- BREAKDOWN ---`);
   console.log(`  armorBV:          ${bd.armorBV ?? '?'}`);
   console.log(`  structureBV:      ${bd.structureBV ?? '?'}`);
@@ -284,7 +200,7 @@ for (const rr of traceTargets) {
   console.log(`\n  --- EQUIPMENT RESOLUTION ---`);
   let unresolvedWeaponBV = 0;
   let unresolvedAmmoBV = 0;
-  let unresolvedEquipBV = 0;
+  const unresolvedEquipBV = 0;
   const resolvedEquipList: Array<{
     id: string;
     bv: number;
@@ -313,32 +229,6 @@ for (const rr of traceTargets) {
 
     // Detect if it's a weapon vs ammo vs misc
     const isAmmo = eq.id.toLowerCase().includes('ammo');
-    const isWeapon =
-      !isAmmo &&
-      ![
-        'case',
-        'case-ii',
-        'targeting-computer',
-        'masc',
-        'supercharger',
-        'tsm',
-        'ecm',
-        'bap',
-        'active-probe',
-        'light-active-probe',
-        'beagle-active-probe',
-        'guardian-ecm',
-        'angel-ecm',
-        'c3-computer',
-        'c3-master',
-        'c3-slave',
-        'tag',
-        'clan-tag',
-        'light-tag',
-        'narc',
-        'inarc',
-      ].includes(eq.id.toLowerCase());
-
     const techGuess = eq.id.toLowerCase().startsWith('clan-')
       ? 'CLAN'
       : ud.techBase === 'CLAN'
@@ -368,7 +258,6 @@ for (const rr of traceTargets) {
   const allCrits: string[] = [];
   const clanWeaponsInCrits: string[] = [];
   const isWeaponsInCrits: string[] = [];
-  const unresolvedCrits: string[] = [];
 
   if (ud.criticalSlots) {
     for (const [loc, slots] of Object.entries(ud.criticalSlots)) {
@@ -443,7 +332,7 @@ for (const rr of traceTargets) {
   console.log(`\n  --- SPECIAL EQUIPMENT ---`);
   const foundSpecial: string[] = [];
   const allSlotsFlat = allCrits.map((c) => c.split(': ')[1] || c).join(' ');
-  const allEquipIds = (ud.equipment || []).map((e: any) => e.id).join(' ');
+  const allEquipIds = (ud.equipment || []).map((e) => e.id).join(' ');
   const searchStr = allSlotsFlat + ' ' + allEquipIds;
 
   for (const [name, pattern] of Object.entries(SPECIAL_EQUIP_PATTERNS)) {
@@ -463,7 +352,7 @@ for (const rr of traceTargets) {
   console.log(`  Total missing BV: ${missingBV}`);
 
   // Check 1: Unresolved equipment
-  const unresolvedEquip = (ud.equipment || []).filter((eq: any) => {
+  const unresolvedEquip = (ud.equipment || []).filter((eq) => {
     const res = resolveEquipmentBV(eq.id);
     if (res.resolved) return false;
     // Also try clan-prefixed
@@ -566,10 +455,6 @@ for (const rr of traceTargets) {
       }
     }
     if (omnipodCrits.length > 0) {
-      // Cross-reference: see which omnipod crits correspond to equipment that resolved vs didn't
-      const equipIds = new Set(
-        (ud.equipment || []).map((e: any) => e.id.toLowerCase()),
-      );
       console.log(`  Omnipod weapon/equip crits (${omnipodCrits.length}):`);
       for (const c of omnipodCrits) {
         console.log(`    ${c}`);
@@ -636,17 +521,15 @@ console.log(`PATTERN ANALYSIS - ALL UNDERCALCULATED CLAN/MIXED UNITS`);
 console.log(`${'='.repeat(80)}\n`);
 
 // Find ALL undercalculated Clan/Mixed units (not just top 10)
-const allClanUnder = report.allResults.filter((r: any) => {
-  if (r.status === 'error' || r.percentDiff === null || r.percentDiff >= 0)
-    return false;
+const allClanUnder = report.allResults.filter(hasBvPercentDiff).filter((r) => {
+  if (r.percentDiff >= 0) return false;
   const iu = indexByUnitId.get(r.unitId);
   if (!iu) return false;
   return iu.techBase === 'CLAN' || iu.techBase === 'MIXED';
 });
 
-const allISUnder = report.allResults.filter((r: any) => {
-  if (r.status === 'error' || r.percentDiff === null || r.percentDiff >= 0)
-    return false;
+const allISUnder = report.allResults.filter(hasBvPercentDiff).filter((r) => {
+  if (r.percentDiff >= 0) return false;
   const iu = indexByUnitId.get(r.unitId);
   if (!iu) return false;
   return iu.techBase === 'INNER_SPHERE';
@@ -655,24 +538,24 @@ const allISUnder = report.allResults.filter((r: any) => {
 console.log(`Total undercalculated Clan/Mixed: ${allClanUnder.length}`);
 console.log(`Total undercalculated IS: ${allISUnder.length}`);
 console.log(
-  `Avg Clan/Mixed undercalc: ${allClanUnder.length > 0 ? (allClanUnder.reduce((s: number, r: any) => s + r.percentDiff, 0) / allClanUnder.length).toFixed(2) : 'n/a'}%`,
+  `Avg Clan/Mixed undercalc: ${allClanUnder.length > 0 ? (allClanUnder.reduce((s: number, r) => s + r.percentDiff, 0) / allClanUnder.length).toFixed(2) : 'n/a'}%`,
 );
 console.log(
-  `Avg IS undercalc: ${allISUnder.length > 0 ? (allISUnder.reduce((s: number, r: any) => s + r.percentDiff, 0) / allISUnder.length).toFixed(2) : 'n/a'}%`,
+  `Avg IS undercalc: ${allISUnder.length > 0 ? (allISUnder.reduce((s: number, r) => s + r.percentDiff, 0) / allISUnder.length).toFixed(2) : 'n/a'}%`,
 );
 
 // Bucket by severity
 const clanBySeverity = {
   '1-2%': allClanUnder.filter(
-    (r: any) => Math.abs(r.percentDiff) >= 1 && Math.abs(r.percentDiff) < 2,
+    (r) => Math.abs(r.percentDiff) >= 1 && Math.abs(r.percentDiff) < 2,
   ).length,
   '2-5%': allClanUnder.filter(
-    (r: any) => Math.abs(r.percentDiff) >= 2 && Math.abs(r.percentDiff) < 5,
+    (r) => Math.abs(r.percentDiff) >= 2 && Math.abs(r.percentDiff) < 5,
   ).length,
   '5-10%': allClanUnder.filter(
-    (r: any) => Math.abs(r.percentDiff) >= 5 && Math.abs(r.percentDiff) < 10,
+    (r) => Math.abs(r.percentDiff) >= 5 && Math.abs(r.percentDiff) < 10,
   ).length,
-  '10%+': allClanUnder.filter((r: any) => Math.abs(r.percentDiff) >= 10).length,
+  '10%+': allClanUnder.filter((r) => Math.abs(r.percentDiff) >= 10).length,
 };
 console.log(`\nClan/Mixed undercalc severity:`);
 for (const [bucket, count] of Object.entries(clanBySeverity)) {
@@ -682,7 +565,7 @@ for (const [bucket, count] of Object.entries(clanBySeverity)) {
 // Check for weapon resolution issues across ALL undercalculated Clan units
 console.log(`\n--- WEAPON RESOLUTION SWEEP (all Clan undercalc >1%) ---`);
 const significantClanUnder = allClanUnder.filter(
-  (r: any) => Math.abs(r.percentDiff) >= 1,
+  (r) => Math.abs(r.percentDiff) >= 1,
 );
 let totalUnresolvedCount = 0;
 let totalMismatchBV = 0;
@@ -693,7 +576,7 @@ for (const r of significantClanUnder.slice(0, 50)) {
   const iu = indexByUnitId.get(r.unitId);
   if (!iu) continue;
   const fp = path.resolve('public/data/units/battlemechs', iu.path);
-  let ud: any;
+  let ud: UnitData;
   try {
     ud = JSON.parse(fs.readFileSync(fp, 'utf-8'));
   } catch {

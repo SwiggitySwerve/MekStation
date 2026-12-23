@@ -211,23 +211,6 @@ describe('Location Restrictions', () => {
   });
 
   // ===========================================================================
-  // LocationRestriction enum
-  // ===========================================================================
-  describe('LocationRestriction enum', () => {
-    it('should have TORSO_OR_LEG restriction', () => {
-      expect(LocationRestriction.TORSO_OR_LEG).toBeDefined();
-    });
-
-    it('should have NONE restriction for unrestricted equipment', () => {
-      expect(LocationRestriction.NONE).toBeDefined();
-    });
-
-    it('should have NOT_HEAD restriction', () => {
-      expect(LocationRestriction.NOT_HEAD).toBeDefined();
-    });
-  });
-
-  // ===========================================================================
   // Integration with Slot Assignment
   // ===========================================================================
   describe('integration with slot assignment', () => {
