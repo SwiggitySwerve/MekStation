@@ -169,14 +169,13 @@ export const seatHardware: typeof drawSeat = (
   ...[seat, styles, level, sizing]
 ) => {
   const args = [seat, styles, level, sizing] as const;
-  const { supports, weapons, ...rest } = memory.recall(
-    'seat:' + valueKey(args),
-    () => drawSeat(...args, drawing),
+  const drawn = memory.recall('seat:' + valueKey(args), () =>
+    drawSeat(...args, drawing),
   );
   return {
-    ...rest,
-    supports: [...supports],
-    weapons: weapons.map((mesh) => [...mesh]),
+    ...drawn,
+    supports: [...drawn.supports],
+    weapons: drawn.weapons.map((mesh) => [...mesh]),
   };
 };
 

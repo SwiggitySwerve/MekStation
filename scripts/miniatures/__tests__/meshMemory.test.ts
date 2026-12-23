@@ -132,6 +132,8 @@ it('draws every seat as the app does, wherever the gun stood before', () => {
         seat(-4),
         seat(4),
         seat(4, { collarFront: 3 }),
+        // A launcher on a slope also tells its own frame.
+        seat(4, { launcherGrade: 0.2 }),
       ])
         expect(bits(seatHardware(at, [style], level, { tonnage: 55 }))).toBe(
           bits(drawSeat(at, [style], level, { tonnage: 55 })),
