@@ -14,10 +14,7 @@ const require = createRequire(import.meta.url);
 const {
   perfSensitiveTestPatterns,
 } = require('../../config/jest/perf-sensitive.js');
-const {
-  corpusSuites,
-  roadmapSuites,
-} = require('../../config/jest/corpus-suites.js');
+const { corpusSuites } = require('../../config/jest/corpus-suites.js');
 
 /**
  * The perf-relevant env of each CI job that runs Jest files outside a perf
@@ -27,11 +24,11 @@ const {
 export const JOB_ENVS = {
   // PR Checks › Unit Tests › "Run unit test shard": the `unit` project.
   unitShard: { JEST_EXCLUDE_PERF_SENSITIVE: 'true', JEST_SPLIT_CORPUS: 'true' },
-  // Nightly › Coverage Thresholds (every `unit` file, corpus and roadmap
-  // suites included) and PR Simulation Checks' coverage summary step.
+  // Nightly › Coverage Thresholds (every `unit` file, corpus suites
+  // included) and PR Simulation Checks' coverage summary step.
   coverage: { JEST_EXCLUDE_PERF_SENSITIVE: 'true' },
-  // PR Checks › Unit Tests › "Run corpus test shard" / "Roadmap tooling tests".
-  corpusRoadmap: { JEST_SPLIT_CORPUS: 'true' },
+  // PR Checks › Unit Tests › "Run corpus test shard".
+  corpus: { JEST_SPLIT_CORPUS: 'true' },
   // PR Checks › Static Checks › "A11y Tests": the `a11y` project, no perf env.
   a11y: {},
   // The same step's "bv-provenance" lane: BV_PROVENANCE_FILES, `unit` project.
@@ -100,7 +97,7 @@ const UNKNOWN = Symbol('unknown');
 const perfSensitiveRes = perfSensitiveTestPatterns.map((p) => new RegExp(p));
 const isPerfSensitive = (relFile) =>
   perfSensitiveRes.some((re) => re.test(relFile));
-const splitSuites = new Set([...corpusSuites, ...roadmapSuites]);
+const splitSuites = new Set(corpusSuites);
 
 /** Envs of the jobs that run Jest entry file `entry` outside a perf lane. */
 export function jobEnvsFor(entry) {
@@ -110,8 +107,7 @@ export function jobEnvsFor(entry) {
     ...(COMBAT_SUITE_FILES.has(entry) ? [JOB_ENVS.combatSuite] : []),
   ];
   const coverage = isPerfSensitive(entry) ? [] : [JOB_ENVS.coverage];
-  if (splitSuites.has(entry))
-    return [JOB_ENVS.corpusRoadmap, ...coverage, ...lanes];
+  if (splitSuites.has(entry)) return [JOB_ENVS.corpus, ...coverage, ...lanes];
   return isPerfSensitive(entry)
     ? lanes
     : [JOB_ENVS.unitShard, ...coverage, ...lanes];

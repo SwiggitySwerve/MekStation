@@ -47,7 +47,7 @@ import {
  * owners, SQLite stores built by the link inventory's own fixture, and
  * replay files analysed by the file adapter in a fresh temp directory.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { memoryStorage } from '../../browser/__tests__/memoryStorage';

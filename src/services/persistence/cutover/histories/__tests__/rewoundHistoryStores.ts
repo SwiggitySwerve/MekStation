@@ -8,7 +8,7 @@
  * deps, and the stored tail is cut the way a restart cuts it
  * (`tryFoldActivatedRewindBranch`). A continued match then commits one
  * engine initiative roll on the candidate. Nothing else is authored.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 import { copyFileSync } from 'node:fs';

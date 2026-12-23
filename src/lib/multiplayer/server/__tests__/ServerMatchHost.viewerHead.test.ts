@@ -1,8 +1,7 @@
 /**
  * Viewer-head admission on a journal-authoritative hosted match.
  *
- * Fixes 1, 3 and 4 of the 2026-12-18 TLA-ts audit
- * (docs/audits/2026-12-18-tla-ts.md): an intent on an admitted socket
+ * An intent on an admitted socket
  * names the history its viewer saw, as an `expectedHead` of the viewer's
  * own `streamGeneration` (issued on `ReplayStart`) and the last delivery
  * index issued to it on that generation (-1 before any). The host checks

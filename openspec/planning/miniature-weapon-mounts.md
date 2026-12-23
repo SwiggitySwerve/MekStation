@@ -2,7 +2,7 @@
 
 **State on 19 December 2026: 42 prepared mounts installed.** The three-body pilot of 17 December was shelved that day and resumed on 18 December. Every approved Panther and Wasp design is now installed: Panther 19, Wasp 21 and the 2 Catapult pilot designs. Mounts stay opt-in. A device switch, **Show Fitted Weapon Mounts**, is off by default, and an explicit choice for one design always wins. Other Catapult designs, every other body and one Wasp design detail (the WSP-3S TAG, which the mount does not draw) are not done. The [19 December audit](../../docs/audits/2026-12-19-miniatures-ship.md) has the state per body and design. The rules for the rollout are in the OpenSpec change [`roll-out-prepared-weapon-mounts`](../changes/roll-out-prepared-weapon-mounts/design.md). The sections below record how the pilot was made and the draft contract the builder now follows; the builder lives in [`scripts/miniatures/mounts/`](../../scripts/miniatures/mounts/build.ts).
 
-[Roadmap](ACTIVE-CHANGES-ROADMAP.md#configurable-weapon-mounts-for-battle-miniatures) · [In-game comparisons](../../docs/audits/2026-12-17-arm-mount-pilot.md) · [Measured joints and bindings](../../docs/audits/2026-12-17-arm-mount-pilot/connection-records.json) · [Inventory and offline trials](../../docs/audits/2026-12-17-miniature-weapon-quality.md)
+[Open work](../../docs/OPEN-WORK.md#miniatures) · [In-game comparisons](../../docs/audits/2026-12-17-arm-mount-pilot.md) · [Measured joints and bindings](../../docs/audits/2026-12-17-arm-mount-pilot/connection-records.json) · [Inventory and offline trials](../../docs/audits/2026-12-17-miniature-weapon-quality.md)
 
 @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
 

@@ -5,7 +5,7 @@
  * check the file adapter uses (`analyzeEventHistory`: producer version,
  * Replay Library admission pipeline, opening and order checks).
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

@@ -31,8 +31,6 @@
  * Server-side only — `persistQuickGame` is Node-only by design. The
  * shouldPersistToDisk three-gate guard inside it falls through cleanly
  * when called from this handler under `next dev` or production.
- *
- * @spec openspec/changes/archive/2026-05-07-add-replay-library/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

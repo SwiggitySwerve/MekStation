@@ -19,8 +19,11 @@
 
 import { sha256 } from 'js-sha256';
 
-import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
-import { deepFreeze } from './eventValues';
+import {
+  canonicalizeJsonV1,
+  canonicalizeParsedJsonV1,
+} from '../journal/EventJournalCanonicalizer';
+import { canonicalImage } from './eventValues';
 
 export type LegacySourceBinding = 'byte-backed' | 'object-backed';
 
@@ -106,6 +109,8 @@ export interface IAttributedLegacyEvent {
   /** Legacy adapters attribute baseline v1 only — never any other version. */
   readonly schemaVersion: 1;
   readonly payload: unknown;
+  /** The canonical JSON text `payload` was read from. */
+  readonly canonicalText: string;
   readonly source: ILegacySourceEvidence;
 }
 
@@ -194,17 +199,18 @@ function extractEventType(
 
 function attribute(
   format: ILegacySourceFormat,
-  record: unknown,
+  eventType: string,
+  canonicalText: string,
   evidenceDigest: string,
   evidenceByteLength: number,
   canonicalSnapshot?: string,
 ): IAttributedLegacyEvent {
-  const eventType = extractEventType(record, format);
-  const payload = deepFreeze(JSON.parse(canonicalizeJsonV1(record)));
+  const payload = canonicalImage(canonicalText);
   return Object.freeze({
     eventType,
     schemaVersion: 1 as const,
     payload,
+    canonicalText,
     source: Object.freeze({
       formatId: format.formatId,
       formatVersion: format.formatVersion,
@@ -243,7 +249,13 @@ export function bindLegacyByteEvent(
     );
   }
   try {
-    return attribute(format, record, evidenceDigest, bound.byteLength);
+    return attribute(
+      format,
+      extractEventType(record, format),
+      canonicalizeParsedJsonV1(record),
+      evidenceDigest,
+      bound.byteLength,
+    );
   } catch (error) {
     if (error instanceof LegacySourceAttributionError) throw error;
     attributionFailure(
@@ -266,10 +278,36 @@ export function bindLegacyObjectEvent(
   formatVersion: number,
   record: unknown,
 ): IAttributedLegacyEvent {
+  return bindObjectRecord(formatId, formatVersion, record, canonicalizeJsonV1);
+}
+
+/**
+ * `bindLegacyObjectEvent` for a record's JSON image: `image` must be the
+ * untouched result of JSON.parse.
+ */
+export function bindLegacyJsonImage(
+  formatId: string,
+  formatVersion: number,
+  image: unknown,
+): IAttributedLegacyEvent {
+  return bindObjectRecord(
+    formatId,
+    formatVersion,
+    image,
+    canonicalizeParsedJsonV1,
+  );
+}
+
+function bindObjectRecord(
+  formatId: string,
+  formatVersion: number,
+  record: unknown,
+  canonicalizeRecord: (value: unknown) => string,
+): IAttributedLegacyEvent {
   const format = resolveFormat(formatId, formatVersion, 'object-backed');
   let canonicalSnapshot: string;
   try {
-    canonicalSnapshot = canonicalizeJsonV1(record);
+    canonicalSnapshot = canonicalizeRecord(record);
   } catch {
     attributionFailure(
       'invalid-source-event',
@@ -281,7 +319,8 @@ export function bindLegacyObjectEvent(
   const bytes = new TextEncoder().encode(canonicalSnapshot);
   return attribute(
     format,
-    JSON.parse(canonicalSnapshot),
+    extractEventType(record, format),
+    canonicalSnapshot,
     sha256(bytes),
     bytes.byteLength,
     canonicalSnapshot,

@@ -3,7 +3,7 @@
  * relative path with no segment the host filesystem could reinterpret, so
  * one path names one file on Windows and POSIX alike. See RULES.md §Paths.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

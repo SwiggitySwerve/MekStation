@@ -6,7 +6,7 @@ Test` is decided only by its own job, which also fails on a draft. The four
 the Guard only reports a missing `Lint and Test` job. Raising a budget needs a
 normal reviewed pull request. `budget-approval.mjs`, `budget-reconcile*.mjs` and
 `garden-approval*.mjs` stay until step 3 of
-`openspec/council-decisions/2026-12-22-repository-split.md`, because pull requests
+`docs/repository-split/2026-12-22-repository-split.md`, because pull requests
 whose merge ref is older still load the approval script from main. "Approval code
 kept for older runs" below describes that code, not a live gate.
 

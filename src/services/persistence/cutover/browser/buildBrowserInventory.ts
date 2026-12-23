@@ -8,7 +8,7 @@
  * the offline coordinator to join against SQLite via each item's `joinKey`
  * and `designContentHash`.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 
