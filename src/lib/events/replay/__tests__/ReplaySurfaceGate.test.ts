@@ -25,6 +25,7 @@ import {
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
+import { digestReplayCheckpointState } from '../ReplayCheckpointCompatibility';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
 
@@ -150,6 +151,25 @@ describe('replay surface gate', () => {
         eventCount: 3,
       });
     }
+  });
+
+  it('reports the digest of the events it returns, on both surfaces', () => {
+    const history = HISTORY.map((event) => ({ ...event, note: 'é"\n', z: -0 }));
+    const gated = gateReplaySurfaceHistory(history, {
+      surfaceId: 'cold-recovery',
+      streamId: STREAM_ID,
+      formatId: 'match-log-idb',
+      formatVersion: 2,
+    });
+    const library = loadReplayLibraryNdjson(
+      history.map((event) => JSON.stringify(event)).join('\n'),
+      STREAM_ID,
+    );
+    if (gated.kind !== 'accepted' || library.kind !== 'loaded')
+      throw new Error('expected both surfaces to accept the history');
+    const digest = digestReplayCheckpointState(gated.events);
+    expect(gated.report.stateDigest).toBe(digest);
+    expect(library.report.stateDigest).toBe(digest);
   });
 
   it('stored records carrying undefined-valued keys gate via their JSON image', () => {

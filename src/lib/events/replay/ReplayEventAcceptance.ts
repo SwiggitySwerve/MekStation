@@ -10,6 +10,7 @@ import {
   readReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
+import { isCanonicalImage, markCanonicalPart } from './eventValues';
 import {
   LOCAL_RANDOM_STAMP_KEYS,
   readLocalRandomStamp,
@@ -180,6 +181,8 @@ export function acceptAttributedReplayEvent(
     attributed.eventType,
     attributed.schemaVersion,
   );
+  // Dropping stamps only leaves properties out, so the rest is still canonical.
+  if (isCanonicalImage(event)) markCanonicalPart(canonical);
   const registry =
     event.type === GameEventType.GameCreated
       ? replayRegistryForOpening(canonical)

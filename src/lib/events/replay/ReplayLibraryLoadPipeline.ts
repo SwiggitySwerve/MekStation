@@ -104,6 +104,7 @@ export function loadReplayLibraryNdjson(
 ): ReplayLibraryLoadResult {
   const sourceDigest = sha256(encoder.encode(rawText));
   const events: IGameEvent[] = [];
+  const canonicalEvents: string[] = [];
   const blockedLines: IReplayLibraryBlockedLine[] = [];
   let census = REPLAY_LIBRARY_CENSUS_PROJECTOR.initialState();
 
@@ -129,6 +130,7 @@ export function loadReplayLibraryNdjson(
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       events.push(envelope);
+      canonicalEvents.push(attributed.canonicalText);
     } catch (error) {
       if (error instanceof ReplayFidelityVersionError) {
         blockedLines.push(
@@ -206,6 +208,7 @@ export function loadReplayLibraryNdjson(
       formatVersion: REPLAY_LIBRARY_SOURCE_FORMAT_VERSION,
       streamId: sourceId,
       events,
+      canonicalEvents,
       census,
     }),
   });
