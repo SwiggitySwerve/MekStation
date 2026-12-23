@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Fragment, useMemo, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -12,6 +12,7 @@ import {
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { CheckIcon, SpinnerIcon } from './dialogPresentation';
+import { rowsWithWidestTexts, useLibraryRowGroups } from './libraryRowGroups';
 
 export type UnitSource = 'all' | 'canonical' | 'custom';
 
@@ -38,6 +39,13 @@ function getFamilyLabel(unit: UnitWithSource) {
   return UNIT_FAMILY_LABELS[unit.family ?? 'battlemechs'];
 }
 
+function getMassLabel(unit: UnitWithSource) {
+  return formatNativeUnitMass(unit.tonnage, {
+    kilogramStandard: usesSmallSupportKilogramReadout(unit),
+    tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
+  });
+}
+
 function getTechLabel(techBase: UnitWithSource['techBase']) {
   if (techBase === TechBase.INNER_SPHERE) return 'IS';
   if (techBase === TechBase.CLAN) return 'Clan';
@@ -49,12 +57,15 @@ export function UnitTableState({
   filteredUnits,
   handleDoubleClick,
   isLoading,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
   isLoading: boolean;
+  /** The element that scrolls the table. */
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }): React.ReactElement {
@@ -75,6 +86,7 @@ export function UnitTableState({
     <UnitTable
       filteredUnits={filteredUnits}
       handleDoubleClick={handleDoubleClick}
+      listRef={listRef}
       selectedUnit={selectedUnit}
       setSelectedUnit={setSelectedUnit}
     />
@@ -98,21 +110,55 @@ function NoUnitsFound() {
   );
 }
 
+/** The cell texts whose length differs from unit to unit. */
+const COLUMN_TEXTS: readonly ((unit: UnitWithSource) => string)[] = [
+  (unit) => unit.chassis,
+  (unit) => unit.variant,
+  getFamilyLabel,
+  getMassLabel,
+  (unit) => unit.role ?? '',
+  (unit) => unit.era ?? '',
+];
+
 function UnitTable({
   filteredUnits,
   handleDoubleClick,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }) {
+  const { bodyRef, groups, rowHeight } = useLibraryRowGroups(
+    filteredUnits,
+    listRef,
+  );
+  const hasStandIns = groups.some((group) => !group.isBuilt);
+  const widestUnits = useMemo(
+    () => (hasStandIns ? rowsWithWidestTexts(filteredUnits, COLUMN_TEXTS) : []),
+    [filteredUnits, hasStandIns],
+  );
+
+  const row = (unit: UnitWithSource, position?: number) => (
+    <UnitTableRow
+      key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
+      onDoubleClick={handleDoubleClick}
+      position={position}
+      selectedUnit={selectedUnit}
+      setSelectedUnit={setSelectedUnit}
+      unit={unit}
+    />
+  );
+
   return (
     <table
       role="table"
       aria-label="Available units"
+      aria-rowcount={filteredUnits.length + 1}
       className={`${cs.dialog.table} block sm:table`}
     >
       <thead
@@ -135,19 +181,37 @@ function UnitTable({
         </tr>
       </thead>
       <tbody
+        ref={bodyRef}
         role="rowgroup"
         className={`${cs.dialog.tableBody} block sm:table-row-group`}
       >
-        {filteredUnits.map((unit) => (
-          <UnitTableRow
-            key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
-            onDoubleClick={handleDoubleClick}
-            selectedUnit={selectedUnit}
-            setSelectedUnit={setSelectedUnit}
-            unit={unit}
-          />
-        ))}
+        {groups.map((group) =>
+          group.isBuilt ? (
+            <Fragment key={group.index}>
+              {group.rows.map((unit, index) => row(unit, group.start + index))}
+            </Fragment>
+          ) : (
+            <tr
+              key={group.index}
+              aria-hidden="true"
+              data-row-group={group.index}
+              className="block sm:table-row"
+              style={{ height: rowHeight * group.rows.length }}
+            />
+          ),
+        )}
       </tbody>
+      {/* Every row takes part in the column widths. Until all are built, the
+          widest ones stand here with no height, so no column moves while the
+          list scrolls. Phones have no columns. */}
+      {hasStandIns && (
+        <tbody
+          aria-hidden="true"
+          className="collapse hidden sm:table-row-group"
+        >
+          {widestUnits.map((unit) => row(unit))}
+        </tbody>
+      )}
     </table>
   );
 }
@@ -162,11 +226,14 @@ const SELECTED_ROW_BAR =
 
 function UnitTableRow({
   onDoubleClick,
+  position,
   selectedUnit,
   setSelectedUnit,
   unit,
 }: {
   onDoubleClick: (unit: UnitWithSource) => void;
+  /** Place in the whole list; the header is row 1. */
+  position?: number;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
   unit: UnitWithSource;
@@ -176,6 +243,7 @@ function UnitTableRow({
   return (
     <tr
       role="row"
+      aria-rowindex={position === undefined ? undefined : position + 2}
       tabIndex={0}
       aria-selected={isSelected}
       onClick={() => setSelectedUnit(unit)}
@@ -211,10 +279,7 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
       >
-        {formatNativeUnitMass(unit.tonnage, {
-          kilogramStandard: usesSmallSupportKilogramReadout(unit),
-          tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
-        })}
+        {getMassLabel(unit)}
         <span className="sm:hidden">
           {` · ${getFamilyLabel(unit)}`}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit.techBase)}

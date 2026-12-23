@@ -52,7 +52,7 @@ export type CatalogIndexService = Pick<
   'getIndex' | 'getIndexWithBV'
 >;
 
-function catalogFlag(
+export function catalogFlag(
   value: string | string[] | undefined,
   fallback: boolean,
 ): boolean | undefined {

@@ -2,8 +2,8 @@
  * Focused tests verifying polymorphic `IAIPlayer.playMovementPhase` context
  * forwarding (environmental conditions, pilot abilities, optional rules) across
  * `runMovementUnitTurn`, `SideKeyedAIPlayer`, generic `IAIPlayer` wrappers, and
- * custom non-`BotPlayer` `IAIPlayer` implementations, while preserving the
- * exact 3-argument default call shape.
+ * custom non-`BotPlayer` `IAIPlayer` implementations, while the default call
+ * carries only the unit, grid, capability and opponents.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  * (`goalPins.megamek` in `config/reference-policy/derivation.json`):
@@ -586,7 +586,7 @@ describe('SideKeyedAIPlayer positional forwarding and default call-shape preserv
     expect(sideB.playMovementSpy.mock.calls[0]).toHaveLength(7);
   });
 
-  it('preserves exact 3-arg playMovementPhase call shape under default config and empty rule/ability arrays', () => {
+  it('adds only the opponents to the playMovementPhase call under default config and empty rule/ability arrays', () => {
     const grid = createMinimalGrid(3);
     const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
@@ -622,7 +622,7 @@ describe('SideKeyedAIPlayer positional forwarding and default call-shape preserv
         d6Roller: () => 6,
       });
       expect(direct.playMovementSpy).toHaveBeenCalledTimes(1);
-      expect(direct.playMovementSpy.mock.calls[0]).toHaveLength(3);
+      expect(direct.playMovementSpy.mock.calls[0]).toHaveLength(4);
 
       const bot = new BotPlayer(new SeededRandom(7));
       const botSpy = jest.spyOn(bot, 'playMovementPhase');
@@ -638,7 +638,7 @@ describe('SideKeyedAIPlayer positional forwarding and default call-shape preserv
         d6Roller: () => 6,
       });
       expect(botSpy).toHaveBeenCalledTimes(1);
-      expect(botSpy.mock.calls[0]).toHaveLength(3);
+      expect(botSpy.mock.calls[0]).toHaveLength(4);
       botSpy.mockRestore();
 
       const sideA = createSpyPlayer();
@@ -656,7 +656,7 @@ describe('SideKeyedAIPlayer positional forwarding and default call-shape preserv
         d6Roller: () => 6,
       });
       expect(sideA.playMovementSpy).toHaveBeenCalledTimes(1);
-      expect(sideA.playMovementSpy.mock.calls[0]).toHaveLength(3);
+      expect(sideA.playMovementSpy.mock.calls[0]).toHaveLength(4);
       expect(sideB.playMovementSpy).not.toHaveBeenCalled();
     }
   });

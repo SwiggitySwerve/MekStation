@@ -146,6 +146,35 @@ describe('official equipment load under an aborted signal', () => {
     expect(fetchMock as unknown as jest.Mock).toHaveBeenCalledTimes(2);
   });
 
+  it('requests every listed file before the first one answers, and applies them in index order', async () => {
+    const requested: string[] = [];
+    const answers: Array<() => void> = [];
+    global.fetch = jest.fn((url: string | URL) => {
+      const request = String(url);
+      if (request.endsWith('/index.json'))
+        return Promise.resolve(okJson(indexData));
+      requested.push(request);
+      const name = request.endsWith('/second.json') ? 'Second' : 'First';
+      return new Promise<ControlledResponse>((resolve) => {
+        answers.push(() =>
+          resolve(okJson({ items: [{ ...loadableWeapon, name }] })),
+        );
+      });
+    }) as unknown as typeof fetch;
+
+    const loader = new EquipmentLoaderService();
+    const load = loader.loadOfficialEquipment();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requested).toHaveLength(2);
+
+    // The later file answers first; it must still win over the earlier one.
+    answers[1]();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answers[0]();
+    expect((await load).itemsLoaded).toBe(2);
+    expect(loader.getWeaponById(loadableWeapon.id)?.name).toBe('Second');
+  });
+
   it('still records a genuine network failure while the signal is live', async () => {
     const controller = new AbortController();
     const fetchMock = jest.fn(

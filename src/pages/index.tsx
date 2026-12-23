@@ -177,7 +177,7 @@ export default function HomePage(): React.ReactElement {
       try {
         const [unitsRes, equipmentRes] = await Promise.all([
           fetch('/api/catalog?countOnly=true'),
-          fetch('/api/equipment/catalog'),
+          fetch('/api/equipment/catalog?countOnly=true'),
         ]);
 
         const unitsData = (await unitsRes.json()) as { count?: number };

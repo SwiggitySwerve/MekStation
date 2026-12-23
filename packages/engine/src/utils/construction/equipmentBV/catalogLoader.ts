@@ -64,6 +64,41 @@ export function createCatalogIndex<T>(
   };
 }
 
+// Real catalogs use a few thousand short names. Long, untrusted tokens are
+// computed every time so they cannot grow the memo.
+const MAX_MEMO_IDS = 8192;
+const MAX_MEMO_ID_LENGTH = 128;
+
+/**
+ * Remember a lookup that depends only on its id and the tracked catalogs and
+ * alias maps. Every remembered answer is dropped when the dependency revision
+ * changes, and an answer computed across a change is never remembered.
+ */
+export function memoizeEquipmentLookup<T>(
+  compute: (equipmentId: string) => T,
+): (equipmentId: string) => T {
+  const answers = new Map<string, { readonly value: T }>();
+  let answersRevision = equipmentDependencyRevision;
+  return (equipmentId) => {
+    const revision = equipmentDependencyRevision;
+    if (answersRevision !== revision) {
+      answers.clear();
+      answersRevision = revision;
+    }
+    const known = answers.get(equipmentId);
+    if (known) return known.value;
+    const value = compute(equipmentId);
+    if (
+      equipmentId.length <= MAX_MEMO_ID_LENGTH &&
+      equipmentDependencyRevision === revision
+    ) {
+      if (answers.size >= MAX_MEMO_IDS) answers.clear();
+      answers.set(equipmentId, { value });
+    }
+    return value;
+  };
+}
+
 let ammunitionCache: TrackedEquipmentCatalog | null = null;
 let nameMappingsHandle: ITrackedNameMappingsHandle | null = null;
 let lowerMappingsCache: TrackedLowerMappings | null = null;
@@ -275,25 +310,27 @@ export function loadAmmunitionCatalog(): Map<string, EquipmentCatalogEntry> {
 }
 
 /** Ammo and weapons can share an ID (for example mrm-20) in the source files. */
-export function isAmmunitionEquipmentId(equipmentId: string): boolean {
-  const registryId = resolveRegistryId(
-    equipmentId
-      .toLowerCase()
-      .trim()
-      .replace(BV_MOUNT_QUALIFIERS, '')
-      .replace(BV_MOUNT_MARKERS, '')
-      .replace(BV_AMMO_QUANTITY, ''),
-  );
-  // MegaMek 48fcb2f64, AmmoType.java:10714-10944 lists Narc/iNarc pod
-  // bins. MiscType.java:4871-4886 uses "Pods" for A-Pods as well.
-  return (
-    /ammo/i.test(equipmentId) ||
-    (registryId !== undefined && loadAmmunitionCatalog().has(registryId)) ||
-    /narc[ -]*(?:(?:beacon|explosive|ecm|haywire|nemesis)[ -]*)?pods\b/i.test(
-      equipmentId,
-    )
-  );
-}
+export const isAmmunitionEquipmentId = memoizeEquipmentLookup(
+  (equipmentId): boolean => {
+    const registryId = resolveRegistryId(
+      equipmentId
+        .toLowerCase()
+        .trim()
+        .replace(BV_MOUNT_QUALIFIERS, '')
+        .replace(BV_MOUNT_MARKERS, '')
+        .replace(BV_AMMO_QUANTITY, ''),
+    );
+    // MegaMek 48fcb2f64, AmmoType.java:10714-10944 lists Narc/iNarc pod
+    // bins. MiscType.java:4871-4886 uses "Pods" for A-Pods as well.
+    return (
+      /ammo/i.test(equipmentId) ||
+      (registryId !== undefined && loadAmmunitionCatalog().has(registryId)) ||
+      /narc[ -]*(?:(?:beacon|explosive|ecm|haywire|nemesis)[ -]*)?pods\b/i.test(
+        equipmentId,
+      )
+    );
+  },
+);
 
 /**
  * A saved miscellaneous item can have a native ammunition counterpart.

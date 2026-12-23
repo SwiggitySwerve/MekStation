@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 
 import '../styles/globals.css';
 // Import only browser-safe services directly to avoid Node.js-only SQLite
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { formulaRegistry } from '@/services/equipment/FormulaRegistry';
 import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
 import { logger } from '@/utils/logger';
@@ -34,7 +33,10 @@ async function initializeBrowserServices(): Promise<void> {
   // Initialize IndexedDB (browser-safe)
   await getIndexedDBService().initialize();
 
-  // Initialize equipment registry (browser-safe)
+  // Initialize equipment registry (browser-safe). No page waits for it here, so
+  // its 1.4 MB of code and catalog data loads after the page, not before it.
+  const { getEquipmentRegistry } =
+    await import('@/services/equipment/EquipmentRegistry');
   const registry = getEquipmentRegistry();
   await registry.initialize();
 }

@@ -60,8 +60,6 @@ export function runMovementPhase(
     }
     if (!canUnitAct(unit)) continue;
 
-    const weapons = weaponsByUnit.get(unitId) ?? [];
-    const gunnery = gunneryByUnit.get(unitId) ?? 4;
     const rawCap = movementByUnit.get(unitId) ?? {
       walkMP: 4,
       runMP: 6,
@@ -83,8 +81,8 @@ export function runMovementPhase(
       unit,
       capability: cap,
       botPlayer,
-      weapons,
-      gunnery,
+      weaponsByUnit,
+      gunneryByUnit,
       handleGoProne: true,
       d6Roller,
     });

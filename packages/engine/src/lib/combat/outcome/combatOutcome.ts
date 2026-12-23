@@ -16,6 +16,8 @@
  * @spec openspec/specs/after-combat-report/spec.md
  */
 
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -25,7 +27,10 @@ import {
   type IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 import {
+  GameEventType,
   GameStatus,
+  type ICriticalHitResolvedPayload,
+  type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IUnitGameState,
@@ -151,10 +156,58 @@ function computePilotFinalStatus(state: IUnitGameState): PilotFinalStatus {
   return PilotFinalStatus.Active;
 }
 
+/** Vehicle results that hurt the crew, jam a weapon or cost only cargo. */
+const PASSING_EFFECTS: ReadonlySet<string> = new Set([
+  'cargo_hit',
+  'commander_hit',
+  'copilot_hit',
+  'crew_killed',
+  'crew_stunned',
+  'driver_hit',
+  'pilot_hit',
+  'weapon_jammed',
+]);
+
+/** Each unit's critical hits that outlast the battle, in recorded order. */
+function lastingCriticalHits(
+  events: readonly IGameEvent[],
+): ReadonlyMap<string, CarriedCriticalHit[]> {
+  const byUnit = new Map<string, CarriedCriticalHit[]>();
+  for (const { type, payload } of events) {
+    if (type !== GameEventType.CriticalHitResolved) continue;
+    const hit = payload as ICriticalHitResolvedPayload;
+    if (PASSING_EFFECTS.has(hit.effect)) continue;
+    // A mount missing or breached in the design was not lost in this battle.
+    if (!hit.destroyed && (hit.missing || hit.breached)) continue;
+    byUnit.set(hit.unitId, [
+      ...(byUnit.get(hit.unitId) ?? []),
+      {
+        location: hit.location,
+        slotIndex: hit.slotIndex,
+        componentType: hit.componentType,
+        componentName: hit.componentName,
+        effect: hit.effect,
+        destroyed: hit.destroyed,
+        ...(hit.weaponId && { weaponId: hit.weaponId }),
+        ...(hit.ammoBinId && { ammoBinId: hit.ammoBinId }),
+        ...(hit.linkedCriticalWeaponId && {
+          linkedCriticalWeaponId: hit.linkedCriticalWeaponId,
+        }),
+        ...(hit.linkedCriticalWeaponName && {
+          linkedCriticalWeaponName: hit.linkedCriticalWeaponName,
+        }),
+        ...(hit.breached && { breached: true }),
+      },
+    ]);
+  }
+  return byUnit;
+}
+
 /** Build the per-unit delta from the session's derived state. */
 function unitToDelta(
   unit: IGameUnit,
   state: IUnitGameState | undefined,
+  criticalHits: readonly CarriedCriticalHit[] | undefined,
 ): IUnitCombatDelta {
   // Defensive default when a unit is in `IGameSession.units` but has no
   // entry in `currentState.units` yet (shouldn't happen for completed
@@ -205,6 +258,10 @@ function unitToDelta(
     internalsRemaining: { ...structure },
     destroyedLocations: state?.destroyedLocations ?? [],
     destroyedComponents: state?.destroyedEquipment ?? [],
+    ...(unit.campaignCondition && {
+      openingCondition: unit.campaignCondition,
+    }),
+    ...(criticalHits && { criticalHits }),
     heatEnd: state?.heat ?? 0,
     ammoRemaining,
     pilotState: {
@@ -222,8 +279,13 @@ function unitToDelta(
 export function deriveUnitCombatDeltas(
   session: IGameSession,
 ): IUnitCombatDelta[] {
+  const criticalHits = lastingCriticalHits(session.events);
   return session.units.map((unit) =>
-    unitToDelta(unit, session.currentState.units[unit.id]),
+    unitToDelta(
+      unit,
+      session.currentState.units[unit.id],
+      criticalHits.get(unit.id),
+    ),
   );
 }
 

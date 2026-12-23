@@ -496,8 +496,8 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         unit: convertingSession.currentState.units['arion-ai'],
         capability,
         botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
-        weapons: [],
-        gunnery: 4,
+        weaponsByUnit: new Map(),
+        gunneryByUnit: new Map(),
       });
 
       expect(
@@ -524,8 +524,8 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         unit: settledSession.currentState.units['arion-ai'],
         capability,
         botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
-        weapons: [],
-        gunnery: 4,
+        weaponsByUnit: new Map(),
+        gunneryByUnit: new Map(),
       });
 
       expect(triggeredPsrCodes(afterSettledAi.events)).toEqual([]);

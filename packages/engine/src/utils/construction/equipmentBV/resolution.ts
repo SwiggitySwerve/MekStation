@@ -29,6 +29,7 @@ import {
   loadAmmunitionCatalog,
   createCatalogIndex,
   getLoggedUnresolvable,
+  memoizeEquipmentLookup,
 } from './catalogLoader';
 import { normalizeEquipmentId } from './normalization';
 import { applyOneShotBVHeat } from './weaponHeat';
@@ -140,23 +141,23 @@ export function resolveEquipmentBV(
   };
 }
 
-export function getEquipmentEntry(
-  equipmentId: string,
-): EquipmentCatalogEntry | undefined {
-  const catalog = loadCatalogForEquipmentId(equipmentId);
-  const normalizedId = normalizeEquipmentId(equipmentId, catalog);
-  const entry = catalog.get(normalizedId);
-  if (entry) return entry;
-  // Saved point-defense names use the registry's existing alias owner. Keep
-  // unrelated legacy BV fallbacks and Battle Armor's distinct APDS unchanged.
-  const alias = resolveStaticEquipmentAlias(
-    equipmentId.toLowerCase().trim().replace(/\s+/g, '-'),
-  );
-  const pointDefense = alias ? catalog.get(alias) : undefined;
-  return pointDefense?.special?.includes('point-defense')
-    ? pointDefense
-    : undefined;
-}
+export const getEquipmentEntry = memoizeEquipmentLookup(
+  (equipmentId): EquipmentCatalogEntry | undefined => {
+    const catalog = loadCatalogForEquipmentId(equipmentId);
+    const normalizedId = normalizeEquipmentId(equipmentId, catalog);
+    const entry = catalog.get(normalizedId);
+    if (entry) return entry;
+    // Saved point-defense names use the registry's existing alias owner. Keep
+    // unrelated legacy BV fallbacks and Battle Armor's distinct APDS unchanged.
+    const alias = resolveStaticEquipmentAlias(
+      equipmentId.toLowerCase().trim().replace(/\s+/g, '-'),
+    );
+    const pointDefense = alias ? catalog.get(alias) : undefined;
+    return pointDefense?.special?.includes('point-defense')
+      ? pointDefense
+      : undefined;
+  },
+);
 
 export function isResolvable(equipmentId: string): boolean {
   return getEquipmentEntry(equipmentId) !== undefined;

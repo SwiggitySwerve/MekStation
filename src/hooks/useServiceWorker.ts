@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { campaignSaveSource } from '@/stores/campaign/campaignSaveSource';
 import { logger } from '@/utils/logger';
 
 // Cancel the automatic reload if saving stalls; never discard a dirty campaign.
@@ -130,14 +130,15 @@ export function useServiceWorker(
         if (reloadPage) reloadPage();
         else window.location.reload();
       };
-      if (!useCampaignPersistenceStore.getState().dirty) {
+      const campaignSave = campaignSaveSource();
+      if (!campaignSave?.getState().dirty) {
         reload();
         return;
       }
 
       // Wait for the ordinary save's acknowledgement. A discard-time flush
       // deliberately cannot acknowledge a write and is unsafe for this reload.
-      const unsubscribe = useCampaignPersistenceStore.subscribe((pending) => {
+      const unsubscribe = campaignSave.subscribe((pending) => {
         if (!pending.dirty) reload();
         else if (
           pending.saveState === 'error' ||
@@ -157,7 +158,7 @@ export function useServiceWorker(
         clearTimeout(timeout);
         stopWaiting = undefined;
       };
-      const pending = useCampaignPersistenceStore.getState();
+      const pending = campaignSave.getState();
       if (pending.saveState === 'error' || pending.saveState === 'conflict') {
         stopWaiting();
       }

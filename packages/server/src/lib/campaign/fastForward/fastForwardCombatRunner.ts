@@ -63,6 +63,7 @@ import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
   ownedForcesFromAuthority,
@@ -521,7 +522,11 @@ export async function runFastForwardBattle(
   const session = engine.runToCompletion(
     prepared.playerAdapted,
     prepared.opponentAdapted,
-    prepared.gameUnits,
+    withCampaignConditions(
+      prepared,
+      campaign.unitCombatStates,
+      stores.getRoster().pilots,
+    ),
     linkage,
   );
 

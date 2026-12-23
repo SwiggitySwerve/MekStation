@@ -4,7 +4,6 @@
  * @spec openspec/specs/encounter-system/spec.md
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
-import type { IAdaptedUnit } from '@/engine/types';
 import type { ISoloSource } from '@/lib/campaign/authority/soloAuthority';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -13,12 +12,12 @@ import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import {
   selectSoloUnitReadiness,
   soloDeploymentBlocker,
 } from '@/lib/campaign/battle/soloUnitReadiness';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
-import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
@@ -32,7 +31,6 @@ import {
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { sameAssignedDesignIdentity } from '@/types/campaign/AssignedDesign';
-import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { GameSide } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
@@ -127,17 +125,6 @@ function playerRoster(
     // The roster digest binds an absent condition, the pilot and the assigned
     // design digest. Resolve full condition only from that prepared copy.
     return { unit, pilot, state: body.unitCombatStates[unitId] ?? null };
-  });
-}
-
-function firstDeployment(unitId: string, design: IAdaptedUnit | undefined) {
-  if (!design) throw new Error('Missing assigned campaign construction');
-  const limits = unitMaxStateFromAdapted(unitId, design);
-  return createInitialCombatState({
-    unitId,
-    armorPerLocation: limits.maxArmorPerLocation,
-    structurePerLocation: limits.maxStructurePerLocation,
-    ammoPerBin: limits.maxAmmoPerBin,
   });
 }
 
@@ -255,22 +242,18 @@ export function readSoloDeployment(
           'rosterUnitId' in entry &&
           roster.find((item) => item.unit.unitId === entry.rosterUnitId);
         if (!instance) throw new Error('Missing deployment identity');
-        const { pilot } = instance;
-        const state =
-          instance.state ??
-          firstDeployment(
-            instance.unit.unitId,
-            prepared.playerAdapted.find((design) => design.id === unit.id),
-          );
+        const design = prepared.playerAdapted.find(({ id }) => id === unit.id);
+        if (!design) throw new Error('Missing assigned campaign construction');
+        const { state } = instance;
+        // The Solo clock cools machines, so heat left on the record is real.
         return {
           ...unit,
-          campaignCondition: {
-            pilotWounds: pilot.wounds,
-            heat: state.heatEnd,
-            armor: state.currentArmorPerLocation,
-            structure: state.currentStructurePerLocation,
-            ammo: state.ammoRemaining,
-          },
+          campaignCondition: battleCondition(design, {
+            name: unit.name,
+            state,
+            pilotWounds: instance.pilot.wounds,
+            heat: state?.heatEnd,
+          }),
         };
       });
       const { playerAdapted, opponentAdapted, unitManifest } = prepared;
