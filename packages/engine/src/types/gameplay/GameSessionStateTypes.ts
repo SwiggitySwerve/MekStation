@@ -913,6 +913,11 @@ export interface IGameState {
     readonly threshold: number;
     readonly crippledAtStart: readonly string[];
   };
+  /**
+   * The Force Enemy Retreat victory condition, from the opening. Owner:
+   * `objectives/retreatVictory.ts`.
+   */
+  readonly retreatVictory?: true;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

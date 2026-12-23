@@ -65,6 +65,7 @@ export const soloBattleSettingsSchema = z.object({
           [
             VictoryConditionType.DestroyAll,
             VictoryConditionType.Cripple,
+            VictoryConditionType.Retreat,
             VictoryConditionType.TurnLimit,
           ],
           { error: 'Unsupported solo victory condition' },
@@ -77,6 +78,6 @@ export const soloBattleSettingsSchema = z.object({
     .refine(
       (conditions) =>
         new Set(conditions.map((item) => item.type)).size === conditions.length,
-      'Duplicate elimination, cripple or turn limit condition',
+      'Duplicate elimination, cripple, retreat or turn limit condition',
     ),
 });

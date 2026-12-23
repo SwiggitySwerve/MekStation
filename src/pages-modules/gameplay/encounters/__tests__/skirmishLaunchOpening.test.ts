@@ -31,6 +31,7 @@ import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
+import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 
 const mockScaffolds: IGameSession[] = [];
@@ -310,6 +311,15 @@ describe('skirmish launch opening', () => {
     expect(scaffold.config.victoryConditions).toEqual(
       live.config.victoryConditions,
     );
+  });
+
+  it('launches with Force Enemy Retreat as a condition the battle judges', async () => {
+    const { live } = await launch({
+      seedOverride: 5,
+      victoryConditions: [{ type: VictoryConditionType.Retreat }],
+    });
+    expect(live.currentState.retreatVictory).toBe(true);
+    expect(forcedWithdrawalApplies(live.config)).toBe(true);
   });
 
   it('launches in the light, weather and gravity the encounter chose', async () => {

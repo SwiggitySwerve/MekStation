@@ -153,6 +153,10 @@ export function toAIUnitState(
   return {
     ...projectAIUnit(unit, weapons, unit.gunnery ?? DEFAULT_GUNNERY, {}),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
+    ...(unit.isWithdrawing && {
+      isRetreating: true,
+      retreatTargetEdge: unit.retreatTargetEdge,
+    }),
   };
 }
 

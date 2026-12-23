@@ -50,7 +50,7 @@ export function catalogUnitFiles(family: string): readonly string[] {
     .sort();
 }
 
-function adapted(
+export function adapted(
   source: string | CatalogUnitFile,
   side: GameSide,
   id: string,
@@ -112,6 +112,8 @@ export interface ICatalogBattleSetting {
   readonly conditions?: IEnvironmentalConditions;
   /** The last turn of the battle; none when left out. */
   readonly turnLimit?: number;
+  /** What decides the battle; elimination when left out. */
+  readonly victoryConditions?: readonly string[];
   /** Minefields on the map from the opening, by `q,r`. */
   readonly minefields?: IGameCreatedPayload['minefields'];
 }
@@ -169,7 +171,7 @@ export function catalogBattle(
     {},
     d6,
     [...optionalRules],
-    ['elimination'],
+    [...(setting.victoryConditions ?? ['elimination'])],
     7,
     setting.conditions,
     undefined,

@@ -103,12 +103,11 @@ export interface IVictoryCondition {
 }
 
 /**
- * No battle can judge a retreat or a custom objective, so new encounters do
- * not offer them. An encounter saved with one still opens and shows this.
+ * No battle can judge a custom objective, so new encounters do not offer it.
+ * An encounter saved with one still opens and shows this.
  */
 export function unjudgedVictoryNote(type: VictoryConditionType): string | null {
-  return type === VictoryConditionType.Retreat ||
-    type === VictoryConditionType.Custom
+  return type === VictoryConditionType.Custom
     ? 'Battles do not judge this. The last side standing wins, and a turn limit ends the battle in a draw.'
     : null;
 }

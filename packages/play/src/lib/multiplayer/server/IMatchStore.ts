@@ -73,6 +73,8 @@ export interface IMatchConfig {
   readonly turnLimit: number;
   /** The Cripple victory condition, in percent of a force. Absent: none. */
   readonly crippleThreshold?: number;
+  /** The Force Enemy Retreat victory condition. */
+  readonly forceRetreat?: true;
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;

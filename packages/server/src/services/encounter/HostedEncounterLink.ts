@@ -116,6 +116,7 @@ function hostedEncounterConfigError(
     | 'turnLimit'
     | 'optionalRules'
     | 'crippleThreshold'
+    | 'forceRetreat'
     | 'environmentalConditions'
   >,
 ): string | null {
@@ -123,6 +124,7 @@ function hostedEncounterConfigError(
   return local.mapRadius === match.mapRadius &&
     local.turnLimit === match.turnLimit &&
     local.crippleThreshold === match.crippleThreshold &&
+    local.forceRetreat === match.forceRetreat &&
     toCanonicalJson(local.optionalRules) ===
       toCanonicalJson(match.optionalRules ?? []) &&
     toCanonicalJson(local.environmentalConditions ?? null) ===
@@ -153,6 +155,7 @@ export function linkHostedEncounter(
       | 'turnLimit'
       | 'optionalRules'
       | 'crippleThreshold'
+      | 'forceRetreat'
       | 'environmentalConditions'
     >;
   },

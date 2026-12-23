@@ -142,6 +142,7 @@ function generateVictoryDescription(
   opponentSurviving: number,
   crippleThreshold: number | undefined,
   byDamage: boolean,
+  byRetreat: boolean,
 ): string {
   switch (reason) {
     case 'elimination':
@@ -175,6 +176,13 @@ function generateVictoryDescription(
         return winner === 'player'
           ? `Victory! ${share} the enemy ${fate}`
           : `Defeat. ${share} your ${fate}`;
+      }
+      if (byRetreat) {
+        if (winner === 'draw')
+          return 'Draw. Both forces were made to withdraw.';
+        return winner === 'player'
+          ? 'Victory! The enemy force was made to withdraw.'
+          : 'Defeat. Your force was made to withdraw.';
       }
       if (winner === 'player') {
         return 'Victory! Objective completed.';
@@ -327,15 +335,15 @@ export function calculateGameOutcome(
     survivorComparisonOutcomeDecision(playerSurviving, opponentSurviving);
   const { winner, reason } = decision;
 
+  const judged = evaluateObjectiveOutcome(state)?.objectiveType;
   const description = generateVictoryDescription(
     winner,
     reason,
     playerSurviving,
     opponentSurviving,
-    evaluateObjectiveOutcome(state)?.objectiveType === 'cripple'
-      ? state.crippleVictory?.threshold
-      : undefined,
+    judged === 'cripple' ? state.crippleVictory?.threshold : undefined,
     state.pointsAtOpening !== undefined,
+    judged === 'retreat',
   );
 
   return {

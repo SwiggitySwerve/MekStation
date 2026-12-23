@@ -12,6 +12,7 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
+import { seedRetreatVictory } from '../objectives/retreatVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
@@ -61,6 +62,7 @@ export function applyGameCreated(
       ? { rangedRules: payload.config.houseRules.values }
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
+    ...seedRetreatVictory(payload.config?.victoryConditions),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     status: GameStatus.Setup,
     units: weathered,

@@ -4,7 +4,11 @@
 import '@/lib/p2p/localBattleHost';
 import type { IAdaptedUnit } from '@/engine/types';
 
-import { EXTREME_HEAT, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
+import {
+  EXTREME_HEAT,
+  MINEFIELD,
+  NIGHT_BATTLE,
+} from '@/constants/scenario/modifiers';
 import { Faction } from '@/constants/scenario/rats';
 import { finishSpectatorBattle } from '@/engine/spectatorTurn';
 import { scenarioGenerator } from '@/services/generators';
@@ -25,6 +29,8 @@ import {
   QuickGameStep,
 } from '@/types/quickgame';
 import { Era } from '@/types/temporal/Era';
+import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale';
+import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { useQuickGameStore } from '../useQuickGameStore';
 import * as quickGameHelpers from '../useQuickGameStore.helpers';
@@ -222,5 +228,36 @@ describe('Quick Game battle modifiers reach the battle', () => {
       }),
       light: 4,
     });
+  });
+
+  it('as hidden mines between the forces, with the rules the player chose', async () => {
+    const game = reviewedGame();
+    useQuickGameStore.setState({
+      game: {
+        ...game,
+        scenario: {
+          ...game.scenario!,
+          mapPreset: { ...game.scenario!.mapPreset, radius: 7 },
+          modifiers: [MINEFIELD],
+        },
+      },
+    });
+    const optionalRules = [FORCED_WITHDRAWAL, TURN_LIMIT_BY_DAMAGE];
+    useQuickGameStore.getState().setScenarioConfig({ optionalRules });
+    const setInteractive = jest
+      .spyOn(useGameplayStore.getState(), 'setInteractiveSession')
+      .mockImplementation(() => {});
+
+    await useQuickGameStore.getState().startInteractiveSkirmish();
+
+    const { config, currentState } =
+      setInteractive.mock.calls[0][0].getSession();
+    expect(config.optionalRules).toEqual(optionalRules);
+    const fields = Object.entries(currentState.minefields ?? {});
+    expect(fields).toHaveLength(8);
+    for (const [key, field] of fields) {
+      expect(field).toMatchObject({ density: 10, hidden: true });
+      expect(Math.abs(Number(key.split(',')[1]))).toBeLessThan(4);
+    }
   });
 });

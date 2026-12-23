@@ -207,6 +207,7 @@ export async function launchCoopMission(
         fogOfWar: false,
         optionalRules: [...matchConfig.optionalRules],
         crippleThreshold: matchConfig.crippleThreshold,
+        forceRetreat: matchConfig.forceRetreat,
         environmentalConditions: matchConfig.environmentalConditions,
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,

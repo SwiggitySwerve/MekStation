@@ -39,7 +39,9 @@ function determineGameEndedReason(options: {
     state.objectives !== undefined && Object.keys(state.objectives).length > 0;
   if (
     objectiveOutcome !== null &&
-    (hasScenarioObjectives || objectiveOutcome.objectiveType === 'cripple')
+    (hasScenarioObjectives ||
+      objectiveOutcome.objectiveType === 'cripple' ||
+      objectiveOutcome.objectiveType === 'retreat')
   )
     return 'objective';
 

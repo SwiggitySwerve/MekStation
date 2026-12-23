@@ -224,6 +224,20 @@ describe('authored scenario rules editor smoke test', () => {
     expect(screen.getByTestId('optional-rule-tacops_los1')).toBeChecked();
   });
 
+  it('shows Forced Withdrawal on, and fixed, under Force Enemy Retreat', () => {
+    render(
+      <ScenarioRulesEditor
+        victoryConditions={[{ type: VictoryConditionType.Retreat }]}
+        optionalRules={[]}
+        onChange={jest.fn()}
+      />,
+    );
+
+    const rule = screen.getByTestId('optional-rule-forced_withdrawal');
+    expect(rule).toBeChecked();
+    expect(rule).toBeDisabled();
+  });
+
   it('emits a primary victory change while preserving the authored turn limit', () => {
     const onChange = jest.fn();
     render(
@@ -260,12 +274,12 @@ describe('authored scenario rules editor smoke test', () => {
     expect(offered.map((option) => option.textContent)).toEqual([
       'Destroy All Enemies',
       'Cripple Enemy Force',
+      'Force Enemy Retreat',
     ]);
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   it.each([
-    [{ type: VictoryConditionType.Retreat }, 'Force Enemy Retreat'],
     [
       { type: VictoryConditionType.Custom, description: 'Hold the bridge' },
       'Custom Objective',

@@ -12,6 +12,8 @@ export interface ICoopMissionMatchConfig {
   readonly optionalRules: readonly string[];
   /** Set when the encounter uses the Cripple victory condition. */
   readonly crippleThreshold?: number;
+  /** Set when the encounter uses the Force Enemy Retreat condition. */
+  readonly forceRetreat?: true;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }
 
@@ -39,6 +41,9 @@ export function coopMissionMatchConfig(
     ...(cripple && {
       crippleThreshold: cripple.threshold ?? DEFAULT_CRIPPLE_THRESHOLD,
     }),
+    ...(encounter.victoryConditions.some(
+      ({ type }) => type === VictoryConditionType.Retreat,
+    ) && { forceRetreat: true }),
     ...(encounter.mapConfig.conditions && {
       environmentalConditions: encounter.mapConfig.conditions,
     }),

@@ -6,11 +6,14 @@
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
+import { type IQuickGameInstance } from '@/types/quickgame';
+import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';
 
@@ -94,16 +97,33 @@ function ForceDisplay({
 // Modifier Display
 // =============================================================================
 
+/** The optional rules this game is played with, by name. */
+function chosenRules(
+  { scenarioConfig }: IQuickGameInstance,
+  turnLimit: number,
+): string[] {
+  return BATTLE_SETUP_RULES.filter(
+    ({ id }) =>
+      scenarioConfig.optionalRules?.includes(id) &&
+      (id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0),
+  ).map(({ label }) => label);
+}
+
 /**
  * What ends a Quick Game. The template's own objective is not used: no Quick
  * Game battle has a base, convoy or map edge to judge.
  */
-function quickGameVictoryConditions(turnLimit: number): readonly string[] {
+function quickGameVictoryConditions(
+  turnLimit: number,
+  byDamage: boolean,
+): readonly string[] {
   return [
     'Destroy every enemy unit or force it off the map.',
     ...(turnLimit > 0
       ? [
-          `After turn ${turnLimit} the battle is a draw if both sides still stand.`,
+          byDamage
+            ? `After turn ${turnLimit} the side that dealt more damage wins.`
+            : `After turn ${turnLimit} the battle is a draw if both sides still stand.`,
         ]
       : []),
   ];
@@ -256,6 +276,7 @@ export function QuickGameReview(): React.ReactElement {
 
   const scenario = game.scenario;
   const { faction, era } = resolveQuickGameEnemy(game.scenarioConfig);
+  const rules = chosenRules(game, scenario.turnLimit);
 
   return (
     <div className="mx-auto max-w-4xl p-4">
@@ -306,6 +327,11 @@ export function QuickGameReview(): React.ReactElement {
             <div>
               <p className="text-text-theme-muted">Objective</p>
               <p className="text-text-theme-primary">Destroy All Enemies</p>
+              {rules.length > 0 && (
+                <p className="text-text-theme-muted text-xs">
+                  {rules.join(', ')}
+                </p>
+              )}
             </div>
             <div>
               <p className="text-text-theme-muted">Enemy Faction</p>
@@ -344,7 +370,12 @@ export function QuickGameReview(): React.ReactElement {
         </div>
         <div className="p-4">
           <ul className="space-y-2">
-            {quickGameVictoryConditions(scenario.turnLimit).map((condition) => (
+            {quickGameVictoryConditions(
+              scenario.turnLimit,
+              game.scenarioConfig.optionalRules?.includes(
+                TURN_LIMIT_BY_DAMAGE,
+              ) ?? false,
+            ).map((condition) => (
               <li key={condition} className="flex items-start gap-2 text-sm">
                 <SvgIcon
                   size="inline"
@@ -368,11 +399,11 @@ export function QuickGameReview(): React.ReactElement {
       </Card>
 
       {/* Navigation */}
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-3">
         <Button variant="secondary" onClick={previousStep}>
           Back to Configuration
         </Button>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button
             variant="secondary"
             onClick={() => void startSpectatorMode()}
