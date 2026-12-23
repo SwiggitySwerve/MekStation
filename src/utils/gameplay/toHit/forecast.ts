@@ -163,7 +163,11 @@ export function buildToHitForecast(
   options: IToHitForecastOptions = {},
 ): readonly IWeaponForecastRow[] {
   return weapons.map((weapon) => {
-    const shooter = options.attackerForWeapon?.(weapon) ?? attacker;
+    // Rules that depend on the weapon read it from the shooter.
+    const shooter = options.attackerForWeapon?.(weapon) ?? {
+      ...attacker,
+      weaponType: weapon.weaponName,
+    };
     const tag = semiGuidedTagContextForWeapon(options, weapon);
     const { bracket, direct, c3Result } = forecastWeaponRange(
       shooter,
