@@ -23,6 +23,7 @@ import {
   launchMissionToPreBattle,
   type MissionLaunchObservation,
 } from './helpers/campaignFlow';
+import { seedLedgerCharge } from './helpers/gmLedger';
 import {
   captureCamp01AttestedPng,
   createWalkthroughRecorder,
@@ -814,6 +815,7 @@ async function previewAndApproveLedgerCorrection(
   readonly privateLog: string | null;
 }> {
   await page.getByTestId('gm-ledger-correction-type').selectOption(type);
+  await page.getByTestId('gm-ledger-reason').fill('Table ruling');
   await page.getByTestId('gm-ledger-preview-btn').click();
   await expect(page.getByTestId('gm-ledger-preview-status')).toBeVisible({
     timeout: 10_000,
@@ -1324,54 +1326,21 @@ test.describe('ux deep-play audit - desktop', () => {
       });
 
       const merchantStep = await driver.softStep(
-        'generate and approve merchant ledger correction',
+        'generate and approve funds reversal',
         async () => {
-          const result = await previewAndApproveLedgerCorrection(
-            page,
-            'merchant',
-          );
+          await seedLedgerCharge(page);
+          const result = await previewAndApproveLedgerCorrection(page, 'funds');
           driver.note(
-            `Merchant preview=${result.previewStatus ?? 'missing'}, approval=${result.approvalStatus ?? 'missing'}, playerLog=${result.playerLog ?? 'missing'}, privateLog=${result.privateLog ?? 'missing'}.`,
+            `Funds reversal preview=${result.previewStatus ?? 'missing'}, approval=${result.approvalStatus ?? 'missing'}, playerLog=${result.playerLog ?? 'missing'}, privateLog=${result.privateLog ?? 'missing'}.`,
           );
         },
       );
       driver.finding({
-        id: 'GM-LEDGER-MERCHANT',
+        id: 'GM-LEDGER-FUNDS',
         severity: 'minor',
         summary:
-          'Merchant correction preview and approval were captured with player/private ledger split evidence.',
+          'Funds reversal preview and approval were captured with player/private ledger split evidence.',
         steps: [merchantStep],
-      });
-
-      const conflictStep = await driver.softStep(
-        'preview merchant conflict blocked approval',
-        async () => {
-          await page
-            .getByTestId('gm-ledger-correction-type')
-            .selectOption('merchant-conflict');
-          await page.getByTestId('gm-ledger-preview-btn').click();
-          await expect(
-            page.getByTestId('gm-ledger-preview-status'),
-          ).toBeVisible({
-            timeout: 10_000,
-          });
-          const status = await locatorText(
-            page.getByTestId('gm-ledger-preview-status'),
-          );
-          const disabled = await page
-            .getByTestId('gm-ledger-approve-btn')
-            .isDisabled();
-          driver.note(
-            `Merchant conflict status=${status ?? 'missing'}, approveDisabled=${disabled}.`,
-          );
-        },
-      );
-      driver.finding({
-        id: 'GM-LEDGER-CONFLICT',
-        severity: 'minor',
-        summary:
-          'Merchant conflict correction was captured in the blocked approval state.',
-        steps: [conflictStep],
       });
 
       const timeStep = await driver.softStep(
@@ -1380,6 +1349,7 @@ test.describe('ux deep-play audit - desktop', () => {
           await page
             .getByTestId('gm-ledger-correction-type')
             .selectOption('time');
+          await page.getByTestId('gm-ledger-reason').fill('Table ruling');
           await page.getByTestId('gm-ledger-preview-btn').click();
           await expect(
             page.getByTestId('gm-ledger-preview-time-effect'),

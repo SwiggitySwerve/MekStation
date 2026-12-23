@@ -43,6 +43,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -309,6 +310,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackerId,
     targetId,
   );
+  const target = session.currentState.units[targetId];
   // A jump jet attack counts working jets, not the wing's MP.
   const movement = resolveRuntimeMovementCapability(
     session.currentState.units[attackerId],
@@ -324,6 +326,13 @@ export function applyInteractiveSessionPhysicalAttackCommand(
       jumpMP: movement?.workingJumpJetMP ?? movement?.jumpMP ?? 0,
     }),
     elevationDifference,
+    ...(target && {
+      terrainContext: buildPhysicalTerrainContext(
+        session.currentState.units[attackerId],
+        target,
+        context.grid,
+      ),
+    }),
     ...options,
     limb,
     targetMovementComplete: true,

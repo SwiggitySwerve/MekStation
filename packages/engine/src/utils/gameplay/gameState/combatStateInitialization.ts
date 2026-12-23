@@ -1,4 +1,5 @@
 /** @spec openspec/specs/game-session-management/spec.md */
+import type { VehicleLocation } from '@/types/construction/UnitLocation';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -64,17 +65,23 @@ function buildVehicleCombatState(
     ['vehicleInit.structure', init.structure],
   ]);
 
+  const state = createVehicleCombatState({
+    unitId: unit.id,
+    motionType: init.motionType,
+    turretType: init.turretType,
+    originalCruiseMP: init.originalCruiseMP,
+    armor: condition?.armor ?? init.armor,
+    structure: condition?.structure ?? init.structure,
+    altitude: init.altitude,
+  });
+  // Read from the construction, not from the condition the unit deploys in.
+  const unarmoredLocations = Object.entries(init.armor)
+    .filter(([, points]) => points === 0)
+    .map(([location]) => location as VehicleLocation);
   return {
     kind: 'vehicle',
-    state: createVehicleCombatState({
-      unitId: unit.id,
-      motionType: init.motionType,
-      turretType: init.turretType,
-      originalCruiseMP: init.originalCruiseMP,
-      armor: condition?.armor ?? init.armor,
-      structure: condition?.structure ?? init.structure,
-      altitude: init.altitude,
-    }),
+    state:
+      unarmoredLocations.length > 0 ? { ...state, unarmoredLocations } : state,
   };
 }
 

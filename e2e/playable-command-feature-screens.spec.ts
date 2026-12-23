@@ -13,6 +13,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
+import { seedLedgerCharge } from './helpers/gmLedger';
 import {
   beginPlayerMovement,
   plotGroundRoute,
@@ -498,6 +499,9 @@ async function captureGmLedgerScreens(
       waitUntil: 'domcontentloaded',
     });
     await assertNoMekStationLoading(page);
+    await seedLedgerCharge(page);
+    await page.getByTestId('gm-ledger-correction-type').selectOption('funds');
+    await page.getByTestId('gm-ledger-reason').fill('Table ruling');
     await page.getByTestId('gm-ledger-preview-btn').click();
     await expect(page.getByTestId('gm-ledger-preview-status')).toContainText(
       'ready',

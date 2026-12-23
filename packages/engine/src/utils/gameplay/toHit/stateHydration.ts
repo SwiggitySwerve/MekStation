@@ -9,6 +9,7 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
@@ -122,6 +123,7 @@ export function buildWeaponAttackAttackerToHitState(
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     weaponType: weapon?.name ?? weapon?.id,
+    ...(isApolloGuided(unit, weapon?.id) && { apolloGuided: true }),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),

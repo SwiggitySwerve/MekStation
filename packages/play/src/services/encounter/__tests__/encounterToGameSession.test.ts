@@ -133,7 +133,7 @@ describe('buildGameConfigFromEncounter', () => {
     expect(config.victoryConditions).toEqual([
       'destroy_all',
       'turn_limit:15',
-      'cripple:75',
+      'cripple_force:75',
       'custom:escape zone',
     ]);
   });

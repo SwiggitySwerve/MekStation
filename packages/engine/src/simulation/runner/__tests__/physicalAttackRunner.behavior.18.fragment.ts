@@ -156,7 +156,7 @@ it('applies source-backed DFA miss target displacement and attacker fall-in', ()
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 12,
+    toHitNumber: 15,
     hit: false,
   });
   expect(resolvedPayload(events).displacements).toEqual([

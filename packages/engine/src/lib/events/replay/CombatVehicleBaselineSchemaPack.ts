@@ -24,6 +24,7 @@
 import { z } from 'zod';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -119,6 +120,11 @@ const COMBAT_VEHICLE_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       altitude: finiteNumber,
       fallDamage: finiteNumber,
+      result: z.enum(['crashed', 'landed', 'dropped']).optional(),
+      altitudeAfter: finiteNumber.optional(),
+      targetNumber: finiteNumber.optional(),
+      roll: finiteNumber.optional(),
+      facing: z.nativeEnum(Facing).optional(),
     })
     .strict(),
 } satisfies Record<CombatVehicleEventType, z.ZodType>;

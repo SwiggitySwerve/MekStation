@@ -165,6 +165,21 @@ describe('PilotAbilitiesPanel', () => {
     expect(screen.queryByTestId('spa-item-vdni')).not.toBeInTheDocument();
   });
 
+  it('offers flaws and origin-only abilities only while the pilot is being created', () => {
+    const creationOnly = getAllSPAs().filter((s) => s.isFlaw || s.isOriginOnly);
+    const offered = () =>
+      creationOnly.filter((s) => screen.queryByTestId(`spa-item-${s.id}`));
+    const pilot = makePilot({ xp: 1000 });
+    const { unmount } = render(<PilotAbilitiesPanel pilot={pilot} />);
+    fireEvent.click(screen.getByTestId('add-ability-btn'));
+    expect(offered().map((s) => s.id)).toEqual([]);
+    unmount();
+
+    render(<PilotAbilitiesPanel pilot={pilot} isCreationFlow />);
+    fireEvent.click(screen.getByTestId('add-ability-btn'));
+    expect(offered()).toHaveLength(creationOnly.length);
+  });
+
   it('retains the XP guard for paid abilities in the creation picker', () => {
     render(<PilotAbilitiesPanel pilot={makePilot()} isCreationFlow />);
     fireEvent.click(screen.getByTestId('add-ability-btn'));

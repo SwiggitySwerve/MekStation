@@ -21,6 +21,7 @@ import {
   buildToHitForecast,
   weaponToForecastInput,
 } from '@/utils/gameplay/toHit/forecast';
+import { weaponToHitModifier } from '@/utils/gameplay/toHit/weaponAccuracy';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import {
@@ -134,4 +135,12 @@ describe('a weapon aims as well as its type does', () => {
     expect(accuracy(network.modifiers)).toBe(-1);
     expect(network.finalToHit).toBe(3);
   });
+
+  // Fighters carry them as bombs: BombISRL10.java:85, BombISRLP10.java:85.
+  it.each(['Rocket Launcher Pod', 'Rocket Launcher (Prototype) Pod'])(
+    'aims a %s with +1',
+    (name) => {
+      expect(weaponToHitModifier(name, RangeBracket.Short)).toBe(1);
+    },
+  );
 });

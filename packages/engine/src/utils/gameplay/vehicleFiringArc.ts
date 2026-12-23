@@ -215,3 +215,14 @@ export function hasAvailableTurret(targetState: IUnitGameState): boolean {
     (armor[turretKey] !== undefined || structure[turretKey] !== undefined)
   );
 }
+
+/** True when a second turret stands beside the first (`Tank.hasNoDualTurret`). */
+export function hasTwoTurrets(targetState: IUnitGameState): boolean {
+  if (targetState.combatState?.kind !== 'vehicle') return false;
+  const { turretType, structure } = targetState.combatState.state;
+  return (
+    turretType === TurretType.DUAL &&
+    (structure as Record<string, number>)[VehicleLocation.TURRET_2] !==
+      undefined
+  );
+}

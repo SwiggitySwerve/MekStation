@@ -22,6 +22,8 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { CriticalSlotManifest } from './criticalHitResolution';
 
+import { aircraftEngineHeat } from './aerospace/state';
+import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorActive } from './electronicWarfare';
 import { isLegLocation } from './hitLocation';
 import { parseWaterDepth } from './waterDepth';
@@ -47,16 +49,25 @@ export function stealthArmorHeat(unit: IUnitGameState): number {
 }
 
 /**
+ * Heat this turn for engine hits: a fighter's own rule, or the 'Mech's. A
+ * conventional fighter keeps no heat (ConvFighter.java:89).
+ */
+export function engineHitHeat(unit: IUnitGameState): number {
+  if (unit.combatState?.kind === 'aero') {
+    return tracksHeat(unit) ? aircraftEngineHeat(unit.combatState.state) : 0;
+  }
+  return getEngineCriticalHeat(
+    unit.componentDamage?.engineHits ?? 0,
+    unit.shutdown ?? false,
+  );
+}
+
+/**
  * Heat the coming heat phase adds whatever the unit does: engine damage and
  * stealth armor. Forecasts add it to the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
-  return (
-    getEngineCriticalHeat(
-      unit.componentDamage?.engineHits ?? 0,
-      unit.shutdown ?? false,
-    ) + stealthArmorHeat(unit)
-  );
+  return engineHitHeat(unit) + stealthArmorHeat(unit);
 }
 
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */

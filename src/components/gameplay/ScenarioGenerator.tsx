@@ -21,12 +21,10 @@ import { Era } from '@/types/temporal/Era';
 
 import {
   GeneratorConfig,
-  SCENARIO_TYPE_OPTIONS,
   ERA_OPTIONS,
   BIOME_OPTIONS,
   DIFFICULTY_OPTIONS,
   SKILL_LEVEL_OPTIONS,
-  MODIFIER_COUNT_OPTIONS,
 } from './scenarioGenerator.helpers';
 import { ScenarioPreview } from './ScenarioPreview';
 
@@ -38,7 +36,6 @@ export interface ScenarioGeneratorProps {
   playerBV: number;
   playerUnitCount: number;
   onGenerate: (scenario: IGeneratedScenario) => void;
-  defaultScenarioType?: ScenarioObjectiveType;
   variant?: 'panel' | 'modal';
 }
 
@@ -50,18 +47,14 @@ export function ScenarioGenerator({
   playerBV,
   playerUnitCount,
   onGenerate,
-  defaultScenarioType,
   variant = 'panel',
 }: ScenarioGeneratorProps): React.ReactElement {
   const [config, setConfig] = useState<GeneratorConfig>({
-    scenarioType: defaultScenarioType || '',
     faction: Faction.PIRATES,
     era: Era.CLAN_INVASION,
     biome: '',
     difficulty: 1.0,
     skillLevel: OpForSkillLevel.Regular,
-    maxModifiers: 2,
-    allowNegativeModifiers: true,
   });
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -87,13 +80,16 @@ export function ScenarioGenerator({
         const scenario = scenarioGenerator.generate({
           playerBV,
           playerUnitCount,
-          scenarioType: config.scenarioType || undefined,
+          // An encounter cannot hold a base, convoy or exit to fight over, nor
+          // battle modifiers, so none are generated for it.
+          scenarioType: ScenarioObjectiveType.Destroy,
           faction: config.faction,
           era: config.era,
           biome: config.biome || undefined,
           difficulty: config.difficulty,
-          maxModifiers: config.maxModifiers,
-          allowNegativeModifiers: config.allowNegativeModifiers,
+          skillLevel: config.skillLevel,
+          maxModifiers: 0,
+          allowNegativeModifiers: false,
         });
 
         setPreview(scenario);
@@ -127,20 +123,6 @@ export function ScenarioGenerator({
         <div
           className={`grid gap-4 ${isCompact ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}
         >
-          {/* Scenario Type */}
-          <Select
-            label="Scenario Type"
-            options={SCENARIO_TYPE_OPTIONS}
-            value={config.scenarioType}
-            onChange={(e) =>
-              updateConfig(
-                'scenarioType',
-                e.target.value as ScenarioObjectiveType | '',
-              )
-            }
-            data-testid="scenario-type-select"
-          />
-
           {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
@@ -191,37 +173,6 @@ export function ScenarioGenerator({
             }
             data-testid="skill-level-select"
           />
-
-          {/* Modifier Count */}
-          <Select
-            label="Battle Modifiers"
-            options={MODIFIER_COUNT_OPTIONS}
-            value={config.maxModifiers.toString()}
-            onChange={(e) =>
-              updateConfig('maxModifiers', parseInt(e.target.value, 10))
-            }
-            data-testid="modifiers-select"
-          />
-
-          {/* Allow Negative Modifiers */}
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="allowNegative"
-              checked={config.allowNegativeModifiers}
-              onChange={(e) =>
-                updateConfig('allowNegativeModifiers', e.target.checked)
-              }
-              className="border-border-theme bg-surface-raised text-accent focus:ring-accent h-4 w-4 rounded"
-              data-testid="allow-negative-checkbox"
-            />
-            <label
-              htmlFor="allowNegative"
-              className="text-text-theme-secondary text-sm"
-            >
-              Include negative modifiers
-            </label>
-          </div>
         </div>
 
         {/* Player Force Info */}

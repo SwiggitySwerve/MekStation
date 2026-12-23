@@ -19,6 +19,7 @@ import {
   getArcArmor,
   type IAerospaceCombatState,
 } from './aerospace/state';
+import { hitEffect } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -52,6 +53,12 @@ export function emitAerospaceAttackHit(
       options: { diceRoller },
     });
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
+  const { damage, targetHeat } = hitEffect(
+    input.weaponData,
+    input.targetState,
+    hit.arc,
+    diceRoller,
+  );
   output.emit(
     createAttackResolvedEvent({
       gameId: output.gameId,
@@ -64,7 +71,8 @@ export function emitAerospaceAttackHit(
       toHitNumber: input.toHitNumber,
       hit: true,
       location: hit.arc,
-      damage: input.weaponData.damage,
+      damage,
+      targetHeat,
       heat: input.weaponData.heat,
       attackerArc: input.attackDirection,
       ammoBinId: input.ammoBinId ?? null,
@@ -76,7 +84,7 @@ export function emitAerospaceAttackHit(
       sourceUnitId: input.attackerId,
       state,
       arc: hit.arc,
-      damage: input.weaponData.damage,
+      damage,
       isTAC: hit.isTAC,
       groundedDropShip: groundedHit !== undefined,
       pilotSkill: input.targetState.piloting,

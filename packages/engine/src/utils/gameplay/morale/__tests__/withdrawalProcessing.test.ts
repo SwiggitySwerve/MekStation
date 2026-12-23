@@ -30,7 +30,6 @@ import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import {
   forcedWithdrawalReasonFor,
   isSideMoraleBroken,
-  isUnitCrippled,
 } from '../forcedWithdrawal';
 import {
   applyForcedWithdrawalCheck,
@@ -108,72 +107,6 @@ describe('isSideMoraleBroken', () => {
   it('is false at SHAKEN and above', () => {
     expect(isSideMoraleBroken('SHAKEN')).toBe(false);
     expect(isSideMoraleBroken('STEADY')).toBe(false);
-  });
-});
-
-describe('isUnitCrippled', () => {
-  function unit(partial: Partial<IUnitGameState>): IUnitGameState {
-    return {
-      id: 'u',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      facing: 0,
-      heat: 0,
-      movementThisTurn: 'stationary' as IUnitGameState['movementThisTurn'],
-      hexesMovedThisTurn: 0,
-      armor: {},
-      structure: {},
-      destroyedLocations: [],
-      destroyedEquipment: [],
-      ammo: {},
-      pilotWounds: 0,
-      pilotConscious: true,
-      destroyed: false,
-      lockState: 'pending' as IUnitGameState['lockState'],
-      ...partial,
-    };
-  }
-
-  it('is true after an engine crit', () => {
-    expect(
-      isUnitCrippled(
-        unit({
-          componentDamage: {
-            engineHits: 1,
-            gyroHits: 0,
-            sensorHits: 0,
-            lifeSupport: 0,
-            cockpitHit: false,
-            actuators: {},
-            weaponsDestroyed: [],
-            heatSinksDestroyed: 0,
-            jumpJetsDestroyed: 0,
-          },
-        }),
-      ),
-    ).toBe(true);
-  });
-
-  it('is true after more than 50% internal structure loss', () => {
-    expect(
-      isUnitCrippled(
-        unit({
-          startingInternalStructure: { CT: 10, LT: 10 },
-          structure: { CT: 2, LT: 3 },
-        }),
-      ),
-    ).toBe(true);
-  });
-
-  it('is false for an intact unit', () => {
-    expect(
-      isUnitCrippled(
-        unit({
-          startingInternalStructure: { CT: 10 },
-          structure: { CT: 10 },
-        }),
-      ),
-    ).toBe(false);
   });
 });
 

@@ -373,9 +373,7 @@ export function determineWinner(
   // takes precedence over the destruction comparison below.
   const objectiveOutcome = evaluateObjectiveOutcome(state, turnLimit);
   if (objectiveOutcome !== null) {
-    return objectiveOutcome.winningSide === GameSide.Player
-      ? 'player'
-      : 'opponent';
+    return `${objectiveOutcome.winningSide}`;
   }
 
   const playerAlive = Object.values(state.units).some(

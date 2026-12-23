@@ -314,7 +314,8 @@ describe('InteractiveSession.pivotTurret (chin turret, local rule)', () => {
       engine.advancePhase();
     }
     const nextTurn = live(reconstruct(engine.getSession()));
-    expect(nextTurn.getState().units.p1.secondaryFacing).toBe(Facing.Northeast);
+    // The turret faces forward again (Tank.java:1124-1127).
+    expect(nextTurn.getState().units.p1.secondaryFacing).toBe(Facing.North);
     expect(declareVolley(nextTurn, [chin, body])).toMatchObject({
       chin: { tn: 4, pivot: [] },
       body: { tn: 4, pivot: [] },
@@ -323,11 +324,11 @@ describe('InteractiveSession.pivotTurret (chin turret, local rule)', () => {
     // Turn 3 initiative puts e1 first: p1 may not pivot out of order.
     const fresh = live(reconstruct(engine.getSession()));
     const outOfOrder = fresh.getSession();
-    fresh.pivotTurret('p1', Facing.North);
+    fresh.pivotTurret('p1', Facing.Northeast);
     expect(fresh.getSession()).toBe(outOfOrder);
     fresh.applyVolley('e1', []);
     const before = fresh.getSession();
-    fresh.pivotTurret('p1', Facing.North);
+    fresh.pivotTurret('p1', Facing.Northeast);
     expect(facingEvents(before, fresh.getSession())).toMatchObject([
       { turn: 3 },
     ]);

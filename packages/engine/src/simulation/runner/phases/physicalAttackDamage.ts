@@ -6,6 +6,7 @@ import {
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
+  IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
 import {
@@ -54,6 +55,7 @@ export function applyPhysicalDamageClusters(options: {
   sourceUnitId?: string;
   firstHitLocation?: CombatLocation;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  grid?: IHexGrid;
 }): IGameState {
   let currentState = options.state;
   for (let i = 0; i < options.clusters.length; i++) {
@@ -118,6 +120,7 @@ function applyNativeMeleeDamage(
     damage,
     hitArc: options.hitArc ?? FiringArc.Front,
     d6Roller: options.d6Roller,
+    grid: options.grid,
   });
   return resolved
     ? applyNativeRunnerEvents(state, events, resolved)

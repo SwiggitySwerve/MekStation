@@ -1,7 +1,7 @@
 /**
  * The artist's own cut-out gun is sized with one factor across the bore. It
- * keeps the artist's muzzle plane where the printed barrel was measured,
- * like our module on the same seat.
+ * keeps the artist's muzzle plane where the print had a barrel, and takes
+ * its twin's where it follows one, like our module on the same seat.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -54,13 +54,17 @@ function seat(more: Partial<ISeatHardpoint>): ISeatHardpoint {
 }
 
 /** Muzzle plane and length of the sized print, in the seat's axes. */
-function sized(at: ISeatHardpoint): { muzzle: number; length: number } {
+function sized(
+  at: ISeatHardpoint,
+  twinReach?: number,
+  closedPod?: true,
+): { muzzle: number; length: number } {
   const [{ positions }] = tableSized(
-    { surfaces: print },
+    { surfaces: print, closedPod },
     at,
     'laser.s2',
     MountLevel.Studio,
-    sizing,
+    { ...sizing, twinReach },
   ).surfaces;
   const along = [1, 4, 7].map((i) => positions[i] - origin[1]);
   const muzzle = Math.max(...along);
@@ -70,13 +74,27 @@ function sized(at: ISeatHardpoint): { muzzle: number; length: number } {
 const table = gunExtents('laser.s2', MountLevel.Studio, sizing).length;
 const fit = { width: 1, height: 1, front: 3 };
 
-it('keeps the muzzle plane of a measured barrel', () => {
-  expect(sized(seat({ barrelFit: fit })).muzzle).toBeCloseTo(6, 4);
+it.each([undefined, true] as const)(
+  'keeps the muzzle plane of a printed barrel, estimated: %s',
+  (estimated) => {
+    const at = seat({ barrelFit: { ...fit, estimated } });
+    expect(sized(at).muzzle).toBeCloseTo(6, 4);
+  },
+);
+
+it('ends where its twin does', () => {
+  expect(sized(seat({}), 9).muzzle).toBeCloseTo(9, 4);
 });
 
 it('keeps the depth of the artist piece on a shallow face of several ports', () => {
   const face = { width: 4, height: 4, front: 1, sleeveWells: 5 };
-  expect(sized(seat({ barrelFit: face })).length).toBeCloseTo(6, 4);
+  for (const twin of [undefined, 9])
+    expect(sized(seat({ barrelFit: face }), twin).length).toBeCloseTo(6, 4);
+});
+
+it('never stretches a closed pod to the length of a twin', () => {
+  const { length } = sized(seat({}), undefined, true);
+  expect(sized(seat({}), 9, true).length).toBeCloseTo(length, 4);
 });
 
 /** Lowest point of the sized print, which reaches from 29 to 31. */
@@ -105,11 +123,8 @@ it('keeps a muzzle plane stored on the seat', () => {
   expect(sized(seat({ muzzle: 7 })).muzzle).toBeCloseTo(7, 4);
 });
 
-it.each([
-  ['an estimated barrel', seat({ barrelFit: { ...fit, estimated: true } })],
-  ['no barrel', seat({})],
-])('takes the table length with %s', (_name, at) => {
-  expect(sized(at).length).toBeCloseTo(table, 4);
+it('takes the table length without a barrel', () => {
+  expect(sized(seat({})).length).toBeCloseTo(table, 4);
 });
 
 /** A print twice as wide as it is high: 4 by 2, and 6 long. */

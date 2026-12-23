@@ -2,8 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 import { fn } from '@storybook/test';
 
-import { ScenarioObjectiveType } from '@/types/scenario';
-
 import { ScenarioGenerator } from './ScenarioGenerator';
 
 const meta: Meta<typeof ScenarioGenerator> = {
@@ -23,7 +21,6 @@ const meta: Meta<typeof ScenarioGenerator> = {
   args: {
     playerBV: 6450,
     playerUnitCount: 4,
-    defaultScenarioType: ScenarioObjectiveType.Breakthrough,
     onGenerate: fn(),
   },
 };

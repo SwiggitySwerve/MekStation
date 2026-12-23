@@ -33,6 +33,7 @@ export type GmControlKind = GmControl['kind'];
 
 export type GmControlAction =
   | { readonly type: 'preview-generated'; readonly preview: GmLedgerPreview }
+  | { readonly type: 'inputs-changed' }
   | { readonly type: 'approve-started'; readonly token: number }
   | {
       readonly type: 'approve-blocked';
@@ -79,14 +80,20 @@ export const GM_CONTROL_TRANSITIONS: Readonly<
   idle: ['preview-generated'],
   previewed: [
     'preview-generated',
+    'inputs-changed',
     'approve-started',
     'approve-blocked',
     'manual-recorded',
   ],
   approving: ['approve-applied', 'approve-refused', 'approve-failed'],
   applied: ['preview-generated'],
-  refused: ['preview-generated', 'approve-started', 'approve-blocked'],
-  blocked: ['preview-generated'],
+  refused: [
+    'preview-generated',
+    'inputs-changed',
+    'approve-started',
+    'approve-blocked',
+  ],
+  blocked: ['preview-generated', 'inputs-changed'],
   failed: ['preview-generated'],
   manual: ['preview-generated'],
 };
@@ -106,6 +113,10 @@ export function reduceGmControlPlane(
       lastToken: token,
       control: { kind: 'previewed', token, preview: action.preview },
     };
+  }
+  // The preview no longer matches what the GM typed, so it is dropped.
+  if (action.type === 'inputs-changed') {
+    return { ...state, control: { kind: 'idle' } };
   }
   if (control.kind === 'idle' || action.token !== control.token) return state;
   const { token, preview } = control;
@@ -182,7 +193,7 @@ export function viewGmControl(control: GmControl): IGmControlView {
 
   switch (control.kind) {
     case 'idle':
-      return { ...base, status: 'No approved GM corrections yet.' };
+      return { ...base, status: 'No correction previewed.' };
     case 'previewed':
       return {
         ...base,

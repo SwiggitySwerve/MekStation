@@ -65,24 +65,56 @@ export function gunEmplacementAutomaticSuccess(
 }
 
 /**
- * Per `implement-physical-attack-phase` tasks 4.3 / 5.3: append the target
- * movement modifier (TMM) as a labelled modifier. Callers derive TMM from
- * the target's movementType + hexesMoved via
- * `movement/modifiers.ts#calculateTMM`.
+ * The target's hex, and -2 against a target that is bogged down
+ * (Compute.java:3184-3337, 48fcb2f64). A Death from Above and brushing off
+ * infantry ignore both.
  */
-export function appendTMM(
+function appendTargetTerrain(
   modifiers: IPhysicalModifier[],
-  tmm: number | undefined,
+  { terrainContext }: IPhysicalAttackInput,
 ): void {
-  if (tmm === undefined || tmm === 0) return;
-  modifiers.push({
-    name: 'Target movement modifier',
-    value: tmm,
-    source: 'movement',
-  });
+  const terrain = terrainContext?.targetTerrainModifier ?? 0;
+  if (terrain !== 0) {
+    modifiers.push({
+      name: 'Target terrain',
+      value: terrain,
+      source: 'terrain',
+    });
+  }
+  if (terrainContext?.targetStuck) {
+    modifiers.push({ name: 'Target stuck', value: -2, source: 'terrain' });
+  }
 }
 
-export function appendTargetEvasion(
+/**
+ * What every melee attack counts: how both units moved, the target's hex and
+ * how it stands (PhysicalAttackAction.java:206-272, ChargeAttackAction.java:
+ * 283-341, PushAttackAction.java:300-335, DfaAttackAction.java:350-393, MegaMek
+ * 48fcb2f64). The attacker's own hex matters in space only
+ * (Compute.java:3153-3166).
+ */
+export function appendCommonModifiers(
+  modifiers: IPhysicalModifier[],
+  input: IPhysicalAttackInput,
+): void {
+  const movement = (name: string, value = 0) => {
+    if (value !== 0) modifiers.push({ name, value, source: 'movement' });
+  };
+  movement('Attacker movement modifier', input.attackerMovementModifier);
+  movement('Target movement modifier', input.targetMovementModifier);
+  // A unit that jumps on its target does not care about the hex.
+  if (input.attackType !== 'dfa') appendTargetTerrain(modifiers, input);
+  if (input.targetImmobile) {
+    modifiers.push({ name: 'Target immobile', value: -4, source: 'target' });
+  }
+  if (input.targetProne) {
+    modifiers.push({ name: 'Target prone', value: -2, source: 'target' });
+  }
+  appendTargetEvasion(modifiers, input);
+  appendAttackerSpotting(modifiers, input);
+}
+
+function appendTargetEvasion(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,
 ): void {
@@ -100,7 +132,7 @@ export function appendTargetEvasion(
   });
 }
 
-export function appendAttackerSpotting(
+function appendAttackerSpotting(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,
 ): void {

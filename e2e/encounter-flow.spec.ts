@@ -423,7 +423,7 @@ test.describe('Encounter Flow - Auto-Resolve', () => {
         /^(VICTORY|DEFEAT|DRAW)$/,
       );
       await expect(victoryScreen.getByTestId('victory-reason')).toHaveText(
-        /^(Turn limit reached|Last side standing|Objective complete)$/,
+        /^(Turn limit reached|Last side standing|Objective complete|(Your|Enemy) Force Crippled|Both Forces Crippled)$/,
       );
 
       const state = await readGameplaySessionProof(page);

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type {
+  IBarrelFit,
   IChassisHardpointTable,
   ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -188,6 +189,123 @@ describe('launcher tubes in a printed bay', () => {
     expect(failures[0]).toMatch(
       /probe-1: size of missile\.lrm\.s2\.r15 on arm at .*: tube/,
     );
+  });
+});
+
+describe('a gun as long as its twin', () => {
+  const barrelFit = { width: 3, height: 3, front: 4 };
+  const left: ISeatHardpoint = {
+    ...seat,
+    id: 'left-arm',
+    section: SectionId.LEFT_FOREARM,
+    location: MechLocation.LEFT_ARM,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: 'left-arm',
+      rest: { ...rest, origin: [-4, 2, 30] },
+    },
+    barrelFit,
+  };
+  const guns = [gun('a'), { ...gun('b'), location: MechLocation.LEFT_ARM }];
+
+  it.each<[string, Partial<ISeatHardpoint>]>([
+    ['a plain seat', {}],
+    [
+      'an estimated barrel',
+      { barrelFit: { ...barrelFit, front: 9, estimated: true } },
+    ],
+    ['the plate of a panel', { podFace: { width: 5, height: 4, front: 3 } }],
+  ])('has the right size on %s', (_name, more) => {
+    const seats = [{ ...seat, ...more }, left];
+    expect(weaponSizeFailures(row(guns, seats))).toEqual([]);
+  });
+
+  it('is named when it is drawn at the length of the table', () => {
+    jest
+      .mocked(hardware.seatHardware)
+      .mockImplementation((at, styles, level) =>
+        realHardware(at, styles, level, { tonnage: 55 }),
+      );
+    const failures = weaponSizeFailures(row(guns, [seat, left]));
+    expect(failures).toHaveLength(2);
+    for (const failure of failures)
+      expect(failure).toMatch(/on arm at .*: length .* instead of/);
+  });
+
+  it.each([undefined, 15])(
+    'is named when the assembler asks for the wrong length (%s)',
+    (twinReach) => {
+      const { assembleCustomMount: real } = jest.requireActual<
+        typeof assembler
+      >('@/components/gameplay/miniatureAssets/assembleCustomMount');
+      jest
+        .mocked(assembler.assembleCustomMount)
+        .mockImplementation((input, draw = hardware.seatHardware) =>
+          real(input, (at, styles, level, size) =>
+            draw(at, styles, level, { ...size, twinReach }),
+          ),
+        );
+      const failures = weaponSizeFailures(row(guns, [seat, left]));
+      expect(failures.filter((f) => f.includes(' on arm at '))).toHaveLength(2);
+    },
+  );
+
+  it('is named when the assembler loses the printed barrel', () => {
+    jest
+      .mocked(assembler.assembleCustomMount)
+      .mockImplementation(({ table: from, ...input }, draw) =>
+        realAssemble(
+          {
+            ...input,
+            table: {
+              ...from,
+              hardpoints: from.hardpoints.map((s) => ({
+                ...s,
+                barrelFit: undefined,
+              })),
+            },
+          },
+          draw,
+        ),
+      );
+    const failures = weaponSizeFailures(row(guns, [seat, left]));
+    // Both guns, at both levels.
+    expect(failures).toHaveLength(4);
+    for (const failure of failures)
+      expect(failure).toMatch(/: (length|muzzle) .* instead of/);
+  });
+
+  it('is named when the levels take the length of different barrels', () => {
+    const right = {
+      ...left,
+      id: 'right-leg',
+      location: MechLocation.RIGHT_LEG,
+    };
+    const three = [...guns, { ...gun('c'), location: MechLocation.RIGHT_LEG }];
+    const at = (own: IBarrelFit) => ({
+      ...table,
+      hardpoints: [
+        seat,
+        { ...left, barrelFit: own },
+        { ...right, barrelFit: { ...barrelFit, front: 8 } },
+      ],
+    });
+    const check = (board: IBarrelFit) =>
+      weaponSizeFailures({
+        ...row(three),
+        table: at(barrelFit),
+        boardTable: at(board),
+      });
+    // Each level measures the same barrel on its own mesh.
+    expect(check({ ...barrelFit, front: 4.1 })).toEqual([]);
+    expect(check({ ...barrelFit, estimated: true })).toEqual([
+      expect.stringMatching(
+        /length of Medium Laser on arm comes from c at board and from b at studio/,
+      ),
+      expect.stringMatching(
+        /length of Medium Laser on left-arm comes from c at board and from b at studio/,
+      ),
+    ]);
   });
 });
 

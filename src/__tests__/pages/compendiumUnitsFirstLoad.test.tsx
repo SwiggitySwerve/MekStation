@@ -7,6 +7,10 @@
  * accessible loading status in place of the results: no counts, rows,
  * pagination or empty state. Typed filters survive completion, and a late
  * response for a previous family never replaces the current family's rows.
+ *
+ * Rows arrive first without Battle Value, which shows as pending until the
+ * full catalog arrives. A pending or missing value matches no Battle Value
+ * filter and sorts last in both directions.
  */
 import {
   act,
@@ -68,6 +72,7 @@ const sparrowhawk = {
 interface IDeferredResponse {
   readonly url: string;
   resolve: (data: unknown[]) => Promise<void>;
+  fail: () => Promise<void>;
 }
 
 /** fetch mock whose responses resolve only when the test says so, ignoring abort. */
@@ -83,6 +88,14 @@ function installDeferredFetch(): IDeferredResponse[] {
       resolve: async (data) => {
         await act(async () => {
           settle({ json: async () => ({ success: true, data }) });
+          await promise;
+        });
+      },
+      fail: async () => {
+        await act(async () => {
+          settle({
+            json: async () => ({ success: false, error: 'Catalog down' }),
+          });
           await promise;
         });
       },
@@ -106,7 +119,10 @@ it('keeps the page shell usable with one loading status while the catalog loads'
   const pending = installDeferredFetch();
   render(<ListPage />);
 
-  expect(pending.map((request) => request.url)).toEqual(['/api/catalog']);
+  expect(pending.map((request) => request.url)).toEqual([
+    '/api/catalog?includeBV=false',
+    '/api/catalog',
+  ]);
   expect(
     screen.getByRole('heading', { name: 'Unit Database' }),
   ).toBeInTheDocument();
@@ -158,7 +174,9 @@ it('hides the previous family rows and counts while the next family loads', asyn
   rerender(<ListPage />);
 
   expect(pending.map((request) => request.url)).toEqual([
+    '/api/catalog?includeBV=false',
     '/api/catalog',
+    '/api/catalog?family=aerospace&includeBV=false',
     '/api/catalog?family=aerospace',
   ]);
   expect(loadingStatus()).toBeVisible();
@@ -169,7 +187,7 @@ it('hides the previous family rows and counts while the next family loads', asyn
     'aerospace',
   );
 
-  await pending[1].resolve([sparrowhawk]);
+  await pending[2].resolve([sparrowhawk]);
   expect(screen.getByRole('link', { name: 'Sparrowhawk' })).toBeVisible();
   expect(screen.getByText(/Showing 1 of 1 results/)).toBeVisible();
 });
@@ -180,7 +198,8 @@ it('never lets an older family response replace the current family', async () =>
 
   mockRouter.query = { family: 'aerospace' };
   rerender(<ListPage />);
-  await pending[1].resolve([sparrowhawk]);
+  await pending[3].resolve([sparrowhawk]);
+  await pending[1].resolve([atlas, locust]);
   await pending[0].resolve([atlas, locust]);
 
   expect(screen.queryByRole('status')).toBeNull();
@@ -189,4 +208,64 @@ it('never lets an older family response replace the current family', async () =>
   expect(
     screen.getByText('Browse 1 canonical units from all eras'),
   ).toBeVisible();
+});
+
+/** Unit names in table order. */
+function rowNames(): (string | null)[] {
+  return within(screen.getByRole('table'))
+    .queryAllByRole('link')
+    .map((link) => link.textContent);
+}
+
+it('shows matches with a pending Battle Value and never filters it as zero', async () => {
+  const pending = installDeferredFetch();
+  render(<ListPage />);
+  await pending[0].resolve([atlas, locust]);
+
+  expect(rowNames()).toEqual(['Atlas', 'Locust']);
+  expect(screen.getAllByRole('cell', { name: 'Pending' })).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum BV' }), {
+    target: { value: '1000' },
+  });
+  expect(rowNames()).toEqual([]);
+  expect(screen.getByText(/Battle Value is still loading/)).toBeVisible();
+
+  await pending[1].resolve([
+    { ...atlas, bv: 1897 },
+    { ...locust, bv: 432 },
+  ]);
+  expect(rowNames()).toEqual(['Locust']);
+  expect(screen.queryByText(/Battle Value is still loading/)).toBeNull();
+  expect(screen.queryByRole('cell', { name: 'Pending' })).toBeNull();
+});
+
+it('keeps the matches and says so when Battle Value cannot be loaded', async () => {
+  const pending = installDeferredFetch();
+  render(<ListPage />);
+  await pending[0].resolve([atlas, locust]);
+  await pending[1].fail();
+
+  expect(rowNames()).toEqual(['Atlas', 'Locust']);
+  expect(screen.getByText(/Battle Value could not be loaded/)).toBeVisible();
+  expect(screen.queryByRole('cell', { name: 'Pending' })).toBeNull();
+});
+
+it('sorts a unit without a Battle Value last in both directions', async () => {
+  const pending = installDeferredFetch();
+  render(<ListPage />);
+  await pending[1].resolve([
+    atlas,
+    { ...locust, bv: 432 },
+    { ...sparrowhawk, bv: 900 },
+  ]);
+  const header = within(
+    screen.getByRole('columnheader', { name: /^BV/ }),
+  ).getByText('BV');
+
+  fireEvent.click(header);
+  expect(rowNames()).toEqual(['Locust', 'Sparrowhawk', 'Atlas']);
+  fireEvent.click(header);
+  expect(rowNames()).toEqual(['Sparrowhawk', 'Locust', 'Atlas']);
 });

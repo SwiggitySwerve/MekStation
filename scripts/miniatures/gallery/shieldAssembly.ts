@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
+import { loadoutSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   merge,
   surfaceDigest,
@@ -131,7 +132,15 @@ const sizedGuns = (
   weapons: Weapons,
   level: MountLevel,
   sizing: IGunSizing,
-) => guns.map((g, i) => tableSized(g, g.seat, weapons[i].style, level, sizing));
+) => {
+  const sizingAt = loadoutSizing(
+    guns.map((g, i) => [g.seat, [weapons[i].style]]),
+    sizing,
+  );
+  return guns.map((g, i) =>
+    tableSized(g, g.seat, weapons[i].style, level, sizingAt(g.seat)),
+  );
+};
 
 export function shieldLevel(
   input: IHeldToolInput,

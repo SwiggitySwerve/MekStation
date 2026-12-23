@@ -17,6 +17,7 @@ import {
 } from '@/components/gameplay/pages/EncounterDetailPage.sections';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { isCoopMissionMatchId } from '@/pages-modules/gameplay/encounters/coopMissionEntry';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
@@ -127,24 +128,27 @@ export default function EncounterDetailPage(): React.ReactElement {
     showToast({ message: 'Failed to delete encounter', variant: 'error' });
   }, [clearError, deleteEncounter, encounterId, router, showToast]);
 
-  const handleGenerateScenario = useCallback(
-    async (scenario: IGeneratedScenario) => {
-      if (!encounterId) {
-        return;
-      }
-
-      clearError();
-      logger.debug('Generated scenario:', scenario);
-      setShowGenerateModal(false);
+  const handleGenerateScenario = async (
+    scenario: IGeneratedScenario,
+  ): Promise<void> => {
+    if (!encounter) return;
+    clearError();
+    try {
+      await applyGeneratedScenario(encounter, scenario);
+      await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
       showToast({
-        message: 'Scenario generated! Configure forces to begin.',
-        variant: 'info',
+        message: 'The generated opponent and map are on this encounter.',
+        variant: 'success',
       });
-
-      void validateEncounter(encounterId);
-    },
-    [clearError, encounterId, showToast, validateEncounter],
-  );
+    } catch (cause) {
+      logger.error('Could not apply the generated scenario:', cause);
+      showToast({
+        message: 'Could not apply the scenario. The encounter is unchanged.',
+        variant: 'error',
+      });
+    }
+    void validateEncounter(encounterId);
+  };
 
   const playerForce = useMemo(() => {
     return findForceById(forces, encounter?.playerForce?.forceId);

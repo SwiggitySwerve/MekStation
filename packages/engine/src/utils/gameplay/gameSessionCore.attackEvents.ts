@@ -32,7 +32,7 @@ function weaponAttackData(
     damage: weapon.damage,
     heat: weapon.heat,
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
-    ...(weapon.mode === 'Indirect' ? { mode: weapon.mode } : {}),
+    ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
     ...toHit.weaponToHits?.[index],
   }));
 }

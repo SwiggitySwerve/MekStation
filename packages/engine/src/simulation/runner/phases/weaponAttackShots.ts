@@ -10,8 +10,9 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { plasmaCannonDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
+import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
+import { shotMode } from '@/utils/gameplay/damage/targetHeat';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
@@ -210,6 +211,12 @@ export function runWeaponAttackShots(options: {
     targetManifest !== targetBefore.criticalSlotManifest
       ? { ...targetBefore, criticalSlotManifest: targetManifest }
       : targetBefore;
+  const bin = findAvailableAmmoBin(
+    attackerBefore.ammoState ?? {},
+    ammoWeaponType,
+    baseWeapon.id,
+  );
+  const mode = shotMode(baseWeapon, declaredWeaponModes?.[weaponId], bin);
   const clusterContext = {
     ...missileShotContext(
       currentState,
@@ -218,11 +225,7 @@ export function runWeaponAttackShots(options: {
       attackRoll,
       declaredAttack.toHitNumber,
     ),
-    ammoBinId: findAvailableAmmoBin(
-      attackerBefore.ammoState ?? {},
-      ammoWeaponType,
-      baseWeapon.id,
-    )?.binId,
+    ammoBinId: bin?.binId,
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
@@ -260,11 +263,9 @@ export function runWeaponAttackShots(options: {
   // cluster shot spends one round and splits into groups. No weapon does both.
   const isBurst = shotsFired > 1;
   const {
-    damageGroups = plasmaCannonDamageGroups(
-      baseWeapon,
-      targetBefore,
-      d6Roller,
-    ) ?? [resolvedShot.weapon.damage],
+    damageGroups = plasmaDamageGroups(shotWeapon, targetBefore, d6Roller) ?? [
+      resolvedShot.weapon.damage,
+    ],
   } = resolvedShot;
   const hitDamages = isBurst
     ? Array.from(
@@ -307,6 +308,7 @@ export function runWeaponAttackShots(options: {
       ammoWeaponType,
       ammoSpent: !isBurst && !isFirstHit,
       projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
+      mode,
       attackRoll,
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,

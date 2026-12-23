@@ -217,7 +217,7 @@ const attackGroup = z.object({
   targetId: z.string().min(1),
   weaponIds: z.array(z.string().min(1)).min(1),
   modesByWeaponId: z
-    .record(z.string().min(1), z.enum(['Direct', 'Indirect']))
+    .record(z.string().min(1), z.enum(['Direct', 'Indirect', 'Heat']))
     .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({

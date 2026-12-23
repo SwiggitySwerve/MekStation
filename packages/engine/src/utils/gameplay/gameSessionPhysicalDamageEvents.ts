@@ -1,4 +1,7 @@
-import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
+import type {
+  IHexGrid,
+  IPhysicalAttackDeclaredPayload,
+} from '@/types/gameplay';
 
 import {
   CombatLocation,
@@ -53,6 +56,7 @@ interface IAppendPhysicalAttackDamageEventsOptions {
   readonly attackerState: SessionUnitState;
   readonly targetState: SessionUnitState;
   readonly d6Roller: D6Roller;
+  readonly grid?: IHexGrid;
 }
 
 /**
@@ -174,6 +178,7 @@ function appendNativeMeleeDamage(
       damage,
       hitArc,
       d6Roller: options.d6Roller,
+      grid: options.grid,
     });
     if (events) currentSession = events.reduce(appendEvent, currentSession);
   }

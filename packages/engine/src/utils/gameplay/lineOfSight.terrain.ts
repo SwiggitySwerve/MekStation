@@ -291,6 +291,16 @@ export function interveningLosDensity(feature: ITerrainFeature): number {
   }
 }
 
+/**
+ * Highest intervening total per density family that leaves the line open;
+ * one more blocks it.
+ */
+export const LOS_DENSITY_LIMITS: Readonly<Record<LOSDensityFamily, number>> = {
+  'woods-smoke': 2,
+  'heavy-industrial': 2,
+  'planted-field': 5,
+};
+
 export function losDensityFamily(feature: ITerrainFeature): LOSDensityFamily {
   if (feature.type === TerrainType.HeavyIndustrial) {
     return 'heavy-industrial';

@@ -8,6 +8,7 @@ import {
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
+import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
 import {
   clusterRackSize,
@@ -15,8 +16,9 @@ import {
   weaponClusterModifier,
 } from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
-import { plasmaCannonDamageGroups } from './damage/plasmaCannon';
+import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
+import { hitEffect } from './damage/targetHeat';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -35,10 +37,7 @@ import {
   buildAttackResolvedEdgePayload,
   resolveBattleMechHitLocation,
 } from './gameSessionAttackResolution.hitLocation';
-import {
-  buildDamageStateFromUnit,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
@@ -48,6 +47,7 @@ import {
   getPrototypeCriticalHitModifier,
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponTypeText } from './weaponTypeText';
@@ -64,7 +64,7 @@ export interface IResolveWeaponHitInput {
   readonly attackRollTotal: number;
   readonly weaponToHitNumber: number;
   readonly firingArc: ReturnType<typeof calculateFiringArc>;
-  readonly arcString: ReturnType<typeof firingArcToString>;
+  readonly arcString: 'front' | 'rear' | 'left' | 'right';
   readonly ammoBinIdForResolved: string | null;
   readonly targetState: IGameSession['currentState']['units'][string];
   readonly turn: number;
@@ -105,8 +105,8 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
-  const plasmaGroups = plasmaCannonDamageGroups(
-    { id: input.weaponId, name: input.weaponName },
+  const plasmaGroups = plasmaDamageGroups(
+    { id: input.weaponId, name: input.weaponName, damage: weaponDamage },
     input.targetState,
     d6RollerFromDice(input.diceRoller),
   );
@@ -137,6 +137,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           hasArtemisIV: guidance === 'artemis-iv',
           hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',
           hasArtemisV: guidance === 'artemis-v',
+          hasApollo: isApolloGuided(units[input.attackerId], input.weaponId),
         },
         {
           ...missileShotContext(
@@ -257,6 +258,7 @@ function applyHitGroup(
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,
+    grid: effectiveSessionGrid(currentSession, input.grid),
     diceRoller: input.diceRoller,
     // Preserve the draw sequence of established vehicle and aircraft paths.
     d6Roller:
@@ -319,28 +321,34 @@ function applyHitGroup(
     );
   }
   const location = hitLocationResult.location;
-  const { damage, criticalHitModifier: lowProfileCriticalHitModifier } =
-    glancing;
+  const { damage, targetHeat } = hitEffect(
+    { ...resolvedWeaponData, damage: glancing.damage },
+    input.targetState,
+    location,
+    d6RollerFromDice(input.diceRoller),
+    currentSession.config.optionalRules,
+  );
 
   currentSession = appendEvent(
     currentSession,
-    createAttackResolvedEvent(
-      currentSession.id,
-      currentSession.events.length,
-      input.turn,
-      input.attackerId,
-      input.targetId,
-      input.weaponId,
-      input.attackRollTotal,
-      input.weaponToHitNumber,
-      true,
+    createAttackResolvedEvent({
+      gameId: currentSession.id,
+      sequence: currentSession.events.length,
+      turn: input.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.weaponToHitNumber,
+      hit: true,
       location,
       damage,
-      input.weaponData.heat,
-      input.arcString,
-      input.ammoBinIdForResolved,
-      edgePayload,
-    ),
+      targetHeat,
+      heat: input.weaponData.heat,
+      attackerArc: input.arcString,
+      ammoBinId: input.ammoBinIdForResolved,
+      edge: edgePayload,
+    }),
   );
 
   const preAttackDamageThisPhase =
@@ -356,7 +364,7 @@ function applyHitGroup(
       turn: input.turn,
       unitId: input.targetId,
       criticalHitModifier:
-        lowProfileCriticalHitModifier +
+        glancing.criticalHitModifier +
         getPrototypeCriticalHitModifier(
           targetForCritical.unitQuirks,
           targetForCritical.unitType,
@@ -368,10 +376,7 @@ function applyHitGroup(
     ...buildDamageStateFromUnit(targetStateForDamage),
     turn: input.turn,
   };
-  const d6Roller = () => {
-    const roll = input.diceRoller();
-    return roll.dice[0];
-  };
+  const d6Roller = () => input.diceRoller().dice[0];
   const damageResult = resolveDamagePipeline(
     damageState,
     location as CombatLocation,
