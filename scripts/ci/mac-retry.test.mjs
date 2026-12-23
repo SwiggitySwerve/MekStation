@@ -4,16 +4,16 @@ import http from 'node:http';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-import { assertJobResults } from './budget-aggregate.mjs';
-import { jobGate, jobRetryOf, readWorkflow } from './budget-workflow.mjs';
 import { macRetryVerdict } from './mac-retry-gate.mjs';
+import { assertJobResults } from './required-check.mjs';
+import { jobGate, jobRetryOf, readWorkflow } from './workflow-graph.mjs';
 
 // D-macretry option 1: one in-run retry of the macOS Build Test leg when
 // GitHub never acquired a runner for it.
 const root = process.cwd();
 const workflow = readWorkflow(root);
 const step = workflow.jobs['lint-and-test'].steps.find(
-  (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+  (entry) => entry.run === 'node scripts/ci/required-check.mjs',
 );
 const gates = JSON.parse(step.env.GATES_JSON);
 const retries = JSON.parse(step.env.RETRIES_JSON);
@@ -69,12 +69,7 @@ function needsWith(buildTest, retry, outputs = {}) {
   );
 }
 const judge = (buildTest, retry, outputs) =>
-  assertJobResults(
-    expected,
-    gates,
-    needsWith(buildTest, retry, outputs),
-    retries,
-  );
+  assertJobResults(gates, needsWith(buildTest, retry, outputs), retries);
 
 test('the workflow retries only Build Test, on macos-15, with the same steps and no ignored failure', () => {
   assert.deepEqual(retries, { 'build-test-mac-retry': 'build-test' });
@@ -169,13 +164,7 @@ test('a malformed retry map fails closed', () => {
     { 'build-test-mac-retry': 'build-test', e2e: 'build-test' },
   ])
     assert.throws(
-      () =>
-        assertJobResults(
-          expected,
-          gates,
-          needsWith('cancelled', 'success'),
-          bad,
-        ),
+      () => assertJobResults(gates, needsWith('cancelled', 'success'), bad),
       /Unknown retry job/,
       JSON.stringify(bad),
     );

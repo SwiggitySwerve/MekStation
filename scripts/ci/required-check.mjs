@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MAC_UNACQUIRED_MESSAGE =
@@ -16,26 +15,21 @@ export const DRAFT_MESSAGE =
   'Draft pull request: every check a draft runs passed. The browser, simulation and build jobs wait; mark it ready for review to run them';
 
 /**
- * Throws unless every expected job passed or proved a gate false. A draft's
+ * Throws unless every needed job passed or proved a gate false. A draft's
  * partial run also throws when it would report as the required check: its job
  * has another name (`checkName`), so that would mean the name and the draft
  * fact disagree. Returns whether this was a draft's run.
  */
 export function assertJobResults(
-  expected,
   gates,
   needs,
   retries = {},
   checkName = REQUIRED_CHECK,
 ) {
-  if (
-    !Array.isArray(expected) ||
-    !expected.length ||
-    !needs ||
-    JSON.stringify(Object.keys(needs).sort()) !==
-      JSON.stringify([...expected].sort())
-  )
-    throw new Error('Missing or unknown job results');
+  const expected = Object.keys(needs ?? {});
+  // The two jobs without a gate; `gates` must name every other one below.
+  if (!['detect-changes', 'static-checks'].every((id) => expected.includes(id)))
+    throw new Error('Missing job results');
   if (!gates || Object.keys(gates).some((id) => !expected.includes(id)))
     throw new Error('Unknown gated job');
   if (
@@ -203,15 +197,8 @@ export function formatDiagnosis(diagnosis, env = process.env) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let parsedNeeds = null;
   try {
-    const config = JSON.parse(
-      fs.readFileSync('config/ci/budgets.json', 'utf8'),
-    );
-    const expected = Object.keys(config.timeouts).filter(
-      (id) => id !== 'lint-and-test',
-    );
     parsedNeeds = JSON.parse(process.env.NEEDS_JSON);
     const draft = assertJobResults(
-      expected,
       JSON.parse(process.env.GATES_JSON),
       parsedNeeds,
       JSON.parse(process.env.RETRIES_JSON ?? '{}'),

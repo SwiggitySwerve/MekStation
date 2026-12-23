@@ -13,12 +13,12 @@ import { parseArgs } from 'node:util';
 
 import type { JsonValue } from '../unit-conversion/json';
 
-import { readZip } from '../ci/zip.cjs';
 import { compareText, parseJson, writeJson } from '../unit-conversion/json';
 import { strip } from '../unit-conversion/python-values';
 import { decodeUtf8 } from '../unit-conversion/source';
 import { InventoryError, git, readBlobs } from './git';
 import { SOURCE_ROOT, reconcileInventory } from './source-reconciliation';
+import { readZip } from './zip.cjs';
 
 export { InventoryError } from './git';
 

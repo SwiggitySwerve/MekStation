@@ -6,7 +6,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import { inducedWorkflowCensus, readWorkflow } from './budget-workflow.mjs';
 import {
   DEFAULT_FAMILY,
   planCensus,
@@ -16,6 +15,7 @@ import {
   LAST_GREEN_RETENTION_DAYS,
   LAST_GREEN_UPLOAD_STATUSES,
 } from './parity-runtime-last-green.mjs';
+import { inducedWorkflowCensus, readWorkflow } from './workflow-graph.mjs';
 
 const file = '.github/workflows/parity-runtime.yml';
 const workflow = () => parse(fs.readFileSync(file, 'utf8'));

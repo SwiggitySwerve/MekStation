@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { readWorkflow } from './budget-workflow.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 const require = createRequire(import.meta.url);
 const DurationSequencer = require('../../config/jest/duration-sequencer.js');

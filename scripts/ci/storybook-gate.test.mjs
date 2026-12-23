@@ -6,10 +6,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { readWorkflow } from './budget-workflow.mjs';
 import { CLOSURE_GATES, decide } from './ci-changes.mjs';
 import { importClosure } from './import-closure.cjs';
 import { runChecks, STATIC_CHECKS } from './static-checks.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -126,7 +126,7 @@ test('production Storybook failure fails Static Checks and the required aggregat
   assert.equal(aggregator.if, 'always()');
   assert.ok(aggregator.needs.includes('static-checks'));
   const step = aggregator.steps.find((entry) =>
-    entry.run?.includes('scripts/ci/budget-aggregate.mjs'),
+    entry.run?.includes('scripts/ci/required-check.mjs'),
   );
   assert.ok(step, 'execute the current production aggregator entry point');
   const [command, ...args] = step.run.trim().split(/\s+/);

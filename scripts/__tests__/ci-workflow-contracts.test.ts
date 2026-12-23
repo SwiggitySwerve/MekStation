@@ -10,9 +10,7 @@ const validatorPath = path.resolve(
   'scripts/qc/validate-ci-workflow.mjs',
 );
 const workflowPath = path.resolve(repoRoot, '.github/workflows/pr-checks.yml');
-const e2eTimeoutMinutes: number = JSON.parse(
-  fs.readFileSync(path.join(repoRoot, 'config/ci/budgets.json'), 'utf8'),
-).timeouts.e2e.minutes;
+const e2eTimeoutMinutes = 15;
 
 /**
  * The per-PR browser gates live in the `e2e` shard matrix: each shard
