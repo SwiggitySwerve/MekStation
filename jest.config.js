@@ -28,7 +28,7 @@ const sharedModuleNameMapper = {
 
 const sharedTransform = {
   '^.+\\.(ts|tsx|js|jsx)$': [
-    '@swc/jest',
+    '<rootDir>/config/jest/lazy-swc-transform.js',
     {
       jsc: {
         parser: { syntax: 'typescript', tsx: true, decorators: false },
