@@ -28,20 +28,9 @@ export const GeneralTab: Story = {
   },
 };
 
-export const BackupsTab: Story = {
+export const DataTab: Story = {
   args: {
     isOpen: true,
-  },
-  parameters: {
-    electron: {
-      enabled: true,
-      settings: {
-        enableAutoBackup: true,
-        backupIntervalMinutes: 10,
-        maxBackupCount: 20,
-        backupDirectory: '/Users/pilot/Documents/MekStation/backups',
-      },
-    },
   },
 };
 
@@ -89,9 +78,6 @@ export const WithCustomSettings: Story = {
         reopenLastUnit: true,
         defaultSaveDirectory: '/Users/pilot/BattleTech/Units',
         rememberWindowState: true,
-        enableAutoBackup: true,
-        backupIntervalMinutes: 15,
-        maxBackupCount: 5,
         checkForUpdatesAutomatically: false,
         updateChannel: 'stable',
       },

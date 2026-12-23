@@ -46,6 +46,29 @@ describe('SettingsService', () => {
       expect(settings.maxRecentFiles).toBe(15);
     });
 
+    it('loads settings saved while the app still had backups', async () => {
+      mockLocalStorage.get.mockResolvedValue(
+        Result.success({
+          version: 1,
+          launchAtLogin: true,
+          enableAutoBackup: true,
+          backupIntervalMinutes: 5,
+          maxBackupCount: 10,
+          backupDirectory: '/home/pilot/my-backups',
+        }),
+      );
+
+      await settingsService.initialize();
+
+      expect(settingsService.getAll()).toEqual({
+        ...DEFAULT_DESKTOP_SETTINGS,
+        launchAtLogin: true,
+      });
+      await expect(
+        settingsService.setMultiple({ startMinimized: true }),
+      ).resolves.toMatchObject({ success: true });
+    });
+
     it('should load and merge saved settings with defaults', async () => {
       const savedSettings = {
         launchAtLogin: true,
@@ -126,17 +149,6 @@ describe('SettingsService', () => {
       if (!result.success) {
         expect(result.error).toContain('must be between');
       }
-    });
-
-    it('should validate backupIntervalMinutes range', async () => {
-      const tooLow = await settingsService.set('backupIntervalMinutes', 0);
-      expect(tooLow.success).toBe(false);
-
-      const tooHigh = await settingsService.set('backupIntervalMinutes', 2000);
-      expect(tooHigh.success).toBe(false);
-
-      const valid = await settingsService.set('backupIntervalMinutes', 30);
-      expect(valid.success).toBe(true);
     });
   });
 

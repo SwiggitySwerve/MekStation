@@ -1,4 +1,7 @@
 import { EventEmitter } from 'events';
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 
 const mockSpawn = jest.fn();
 const mockSpawnSync = jest.fn();
@@ -7,7 +10,12 @@ jest.mock('child_process', () => ({
   spawnSync: (...args: unknown[]) => mockSpawnSync(...args),
 }));
 
-import { EmbeddedServer, SERVER_READY_MARKER } from '../main.server';
+import {
+  EmbeddedServer,
+  getEmbeddedServer,
+  SERVER_READY_MARKER,
+  serverDatabases,
+} from '../main.server';
 
 class FakeChild extends EventEmitter {
   readonly stdout = new EventEmitter();
@@ -94,5 +102,50 @@ describe('embedded server readiness', () => {
     void posix.waitUntilReady().catch(() => undefined);
     posix.stop();
     expect(children[1].kill).toHaveBeenCalledWith('SIGTERM');
+  });
+});
+
+describe('databases an export reads', () => {
+  it('are the ones the running server opened, plus matches of older versions', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-srv-'));
+    const file = 'multiplayer-matches.db';
+    const saved = [
+      path.join(root, 'app', 'data', file),
+      path.join(root, 'pre-update-matches', file),
+      path.join(root, 'pre-update-matches-1', file),
+    ];
+    for (const name of [...saved, path.join(root, 'backups', file)]) {
+      await fs.mkdir(path.dirname(name), { recursive: true });
+      await fs.writeFile(name, '');
+    }
+    const child = new FakeChild(1);
+    mockSpawn.mockReturnValue(child);
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const env: NodeJS.ProcessEnv = { DATABASE_PATH: path.join(root, 'm.db') };
+    expect(await serverDatabases(root)).toBeNull();
+    const embedded = getEmbeddedServer({
+      cwd: path.join(root, 'app'),
+      env,
+      serverPath: 'server.js',
+    });
+    const ready = embedded.waitUntilReady();
+    expect(await serverDatabases(root)).toBeNull();
+    say(child, `${SERVER_READY_MARKER} {}`);
+    await ready;
+
+    const main = path.join(root, 'm.db');
+    expect(await serverDatabases(root)).toEqual({
+      main,
+      matches: saved[0],
+      olderMatches: saved.slice(1),
+    });
+    env.MULTIPLAYER_DB_PATH = path.join(root, 'matches', file);
+    expect(await serverDatabases(root)).toEqual({
+      main,
+      matches: env.MULTIPLAYER_DB_PATH,
+      olderMatches: saved,
+    });
+    embedded.stop();
+    await fs.rm(root, { recursive: true, force: true });
   });
 });

@@ -299,10 +299,10 @@ function validateAsarArtifact(appAsarPath) {
   assertContains(
     results,
     artifact,
-    'ipc:restore-backup-sandboxed',
+    'ipc:export-data',
     mainIpc,
-    "ipcMain.handle('restore-backup'",
-    'IPC restore-backup handler exists in packaged main process.',
+    "ipcMain.handle('export-data'",
+    'IPC export-data handler exists in packaged main process.',
   );
   assertContains(
     results,

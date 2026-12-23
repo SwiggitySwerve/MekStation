@@ -9,6 +9,7 @@ import Layout from '../components/common/Layout';
 import TopBar from '../components/common/TopBar';
 import { GlobalStyleProvider } from '../components/GlobalStyleProvider';
 import { InstallPrompt } from '../components/pwa/InstallPrompt';
+import { DesktopSettingsProvider } from '../components/settings/DesktopSettingsContext';
 import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
@@ -137,11 +138,13 @@ export default function App({
   return (
     <GlobalStyleProvider>
       <ToastProvider>
-        <AppContent
-          Component={Component}
-          pageProps={pageProps as Record<string, unknown>}
-          servicesReady={servicesReady}
-        />
+        <DesktopSettingsProvider>
+          <AppContent
+            Component={Component}
+            pageProps={pageProps as Record<string, unknown>}
+            servicesReady={servicesReady}
+          />
+        </DesktopSettingsProvider>
       </ToastProvider>
     </GlobalStyleProvider>
   );

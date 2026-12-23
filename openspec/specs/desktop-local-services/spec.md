@@ -73,7 +73,7 @@ The system SHALL provide type-safe IPC communication between renderer and main p
 ### Requirement: File System Access
 
 The system SHALL provide secure file system operations through IPC with native
-dialogs. Renderer-supplied file paths for read, write, and backup-restore operations
+dialogs. Renderer-supplied file paths for read and write operations
 SHALL be confined to an allowlist of resolved application sandbox roots: any path
 that, once its real location is resolved, falls outside the allowed roots SHALL be
 rejected with a structured error and SHALL NOT reach the file system.
@@ -138,17 +138,18 @@ overwrite arbitrary files the user account can access.
 
 #### Scenario: Write confined to sandbox root
 
-- **GIVEN** the renderer invokes `write-file` (or `restore-backup`) with a path that
+- **GIVEN** the renderer invokes `write-file` with a path that
   resolves outside every allowed sandbox root
 - **WHEN** the main-process handler processes it
-- **THEN** the handler SHALL reject before calling `fs.writeFile` / restore
-- **AND** a path that resolves inside an allowed root SHALL be written / restored
+- **THEN** the handler SHALL reject before calling `fs.writeFile`
+- **AND** a path that resolves inside an allowed root SHALL be written
   normally.
+- **AND** data that is not text SHALL be rejected.
 
 #### Scenario: Traversal and symlink escapes are rejected
 
 - **GIVEN** a renderer-supplied path uses `..` traversal or a symlink whose real
-  target is outside the allowed roots
+  target is outside the allowed roots or does not exist
 - **WHEN** the handler resolves the path's real location and checks containment
 - **THEN** the resolved-real-path containment check SHALL reject the operation
 - **AND** the file system SHALL NOT be touched for that request.
@@ -157,7 +158,7 @@ overwrite arbitrary files the user account can access.
 
 The system SHALL provide persistent desktop application settings with IPC access.
 
-**Rationale**: Desktop-specific preferences (window state, backups, updates) need storage and synchronization.
+**Rationale**: Desktop-specific preferences (window state, updates) need storage and synchronization.
 
 **Priority**: High
 
@@ -344,31 +345,21 @@ The system SHALL synchronize application state with native menu items.
 
 ---
 
-### Requirement: Backup Operations
+### Requirement: Export Operation
 
-The system SHALL provide backup creation and restoration through IPC.
+The system SHALL export the player's data through one IPC call that takes the page's browser storage as text and never a file path.
 
-**Rationale**: Users need to manually trigger backups and restore from backup files.
+**Rationale**: Players need a copy of their data that they control.
 
 **Priority**: Medium
 
-#### Scenario: Create backup
+#### Scenario: Export to a picked file
 
-- **GIVEN** the user requests a manual backup
-- **WHEN** `electronAPI.createBackup()` is called
-- **THEN** invoke BackupService to create backup
-- **AND** return `true` on success
-- **AND** return `false` on failure
-- **AND** backup file SHALL be saved to configured backup directory
-
-#### Scenario: Restore from backup
-
-- **GIVEN** a valid backup file path
-- **WHEN** `electronAPI.restoreBackup(backupPath)` is called
-- **THEN** invoke BackupService to restore from backup
-- **AND** return `true` on success
-- **AND** return `false` on failure
-- **AND** reload application state after successful restore
+- **WHEN** `electronAPI.exportData(browserData)` is called
+- **THEN** the main process SHALL open the save dialog itself and write only to the file picked there
+- **AND** each database SHALL be copied with SQLite's backup call while the server keeps running, and the copy SHALL pass SQLite's integrity check before success is reported
+- **AND** private keys, share link codes and sign-in credentials SHALL be removed from the copies
+- **AND** the file SHALL get its final name only when it is complete
 
 ---
 
@@ -571,9 +562,8 @@ interface IElectronAPI {
   // Service operations
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
 
-  // Backup operations
-  createBackup(): Promise<boolean>;
-  restoreBackup(backupPath: string): Promise<boolean>;
+  // Data export
+  exportData(browserData: string): Promise<IExportDataResult>;
 
   // Event listeners
   onAutoSaveTrigger(callback: () => void): void;
@@ -625,6 +615,11 @@ interface IServiceResult {
   error?: string;
 }
 
+type IExportDataResult =
+  | { status: 'saved'; filePath: string; leftOut: readonly string[] }
+  | { status: 'cancelled' }
+  | { status: 'failed'; error: string };
+
 interface IDesktopSettings {
   version: number;
   launchAtLogin: boolean;
@@ -633,10 +628,6 @@ interface IDesktopSettings {
   defaultSaveDirectory: string;
   rememberWindowState: boolean;
   windowBounds: IWindowBounds;
-  enableAutoBackup: boolean;
-  backupIntervalMinutes: number;
-  maxBackupCount: number;
-  backupDirectory: string;
   checkForUpdatesAutomatically: boolean;
   updateChannel: UpdateChannel;
   maxRecentFiles: number;
@@ -904,17 +895,17 @@ if (!openResult.canceled && openResult.filePaths.length > 0) {
 ```typescript
 // Get all settings
 const settings = await electronAPI.getSettings();
-console.log('Auto-backup enabled:', settings?.enableAutoBackup);
+console.log('Start minimized:', settings?.startMinimized);
 
 // Update specific settings
 await electronAPI.setSettings({
-  enableAutoBackup: true,
-  backupIntervalMinutes: 10,
+  startMinimized: true,
+  maxRecentFiles: 25,
 });
 
 // Get single setting
-const interval = await electronAPI.getSettingValue('backupIntervalMinutes');
-console.log('Backup interval:', interval);
+const recent = await electronAPI.getSettingValue('maxRecentFiles');
+console.log('Recent files kept:', recent);
 
 // Listen for changes
 electronAPI.onSettingsChange((event) => {
@@ -1039,7 +1030,7 @@ useEffect(() => {
 - **Unit Builder**: File save/load operations
 - **Settings UI**: Desktop preferences management
 - **Main Menu**: Recent files, window controls
-- **Auto-save**: Periodic backup triggers
+- **Auto-save**: Periodic save triggers
 - **Import/Export**: File system access
 
 ---

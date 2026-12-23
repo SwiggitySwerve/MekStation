@@ -44,8 +44,7 @@ export interface IElectronAPI {
   }): void;
   onMenuCommand(callback: (command: MenuCommand) => void): void;
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
-  createBackup(): Promise<boolean>;
-  restoreBackup(backupPath: string): Promise<boolean>;
+  exportData(browserData: string): Promise<IExportDataResult>;
   onAutoSaveTrigger(callback: () => void): void;
   onImportUnitFile(callback: (filePath: string) => void): void;
   onImportUnitUrl(callback: (url: string) => void): void;
@@ -90,6 +89,15 @@ export interface IServiceResult {
   error?: string;
 }
 
+export type IExportDataResult =
+  | {
+      readonly status: 'saved';
+      readonly filePath: string;
+      readonly leftOut: readonly string[];
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
+
 export interface IWindowBounds {
   x: number;
   y: number;
@@ -108,10 +116,6 @@ export interface IDesktopSettings {
   defaultSaveDirectory: string;
   rememberWindowState: boolean;
   windowBounds: IWindowBounds;
-  enableAutoBackup: boolean;
-  backupIntervalMinutes: number;
-  maxBackupCount: number;
-  backupDirectory: string;
   checkForUpdatesAutomatically: boolean;
   updateChannel: UpdateChannel;
   maxRecentFiles: number;
