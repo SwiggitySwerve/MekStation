@@ -146,7 +146,7 @@ function main() {
   const items = files.flatMap((file) => read(`${root}/${file}`).items);
   register();
   const { getEquipmentEntry } = createRequire(import.meta.url)(
-    '../../src/utils/construction/equipmentBVResolver.ts',
+    '../../packages/engine/src/utils/construction/equipmentBVResolver.ts',
   );
   const args = [
     read(registryFile),

@@ -63,7 +63,7 @@ test('the transform cache is its own, keyed by transform inputs and a UTC day', 
   for (const s of [restore, save]) {
     const text = JSON.stringify(s.with);
     assert.doesNotMatch(text, /github\.(sha|run_id|run_number|run_attempt)/);
-    // The unit shards restore by the `...-jest-transform-<hash>-unit-` prefix;
+    // The package tests restore by the `...-jest-transform-<hash>-` prefix;
     // this namespace must never match it.
     assert.doesNotMatch(text, /-jest-transform-/);
   }

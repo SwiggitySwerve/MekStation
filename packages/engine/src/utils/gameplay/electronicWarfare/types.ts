@@ -47,12 +47,6 @@ export interface IActiveProbeMount {
   readonly sourceLocation?: string;
 }
 
-export interface IStealthArmor {
-  readonly equipped: boolean;
-  readonly entityId: string;
-  readonly teamId: string;
-}
-
 export interface IECMStatus {
   readonly ecmProtected: boolean;
   readonly ecmDisrupted: boolean;
@@ -62,15 +56,7 @@ export interface IECMStatus {
   readonly eccmSources: readonly string[];
 }
 
-export interface IStealthModifier {
-  readonly modifier: number;
-  readonly active: boolean;
-  readonly description: string;
-}
-
 export interface IElectronicWarfareState {
   readonly ecmSuites: readonly IECMSuite[];
   readonly activeProbes: readonly IActiveProbe[];
 }
-
-export type StealthRangeBracket = 'short' | 'medium' | 'long';

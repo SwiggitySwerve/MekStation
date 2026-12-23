@@ -216,7 +216,7 @@ function buildCombatRangeHex(
     combatState,
     targetHex: hex,
     targetUnitId: targetState.projectedTargetUnitId,
-    weaponIdsAvailable: availableWeaponState.weaponIdsAvailable,
+    indirectWeapons: availableWeaponState.availableWeapons,
     directLosBlocked: los.state === 'blocked',
     grid,
   });
@@ -225,7 +225,7 @@ function buildCombatRangeHex(
       ? deriveIndirectFireUnavailableReason({
           combatState,
           targetUnitId: targetState.projectedTargetUnitId,
-          weaponIdsAvailable: availableWeaponState.weaponIdsAvailable,
+          indirectWeapons: availableWeaponState.availableWeapons,
         })
       : undefined;
   const attackInvalidState = deriveAttackInvalidState({

@@ -13,6 +13,7 @@ import type {
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
+import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -200,6 +201,13 @@ function rowParts(
       const hit = event.payload as IDamageAppliedPayload;
       const at = place(hit.location);
       if (!at || !finite(hit.damage)) return undefined;
+      // An old recording's melee hit on a vehicle, which took no damage then.
+      if (hit.structureRemaining === undefined)
+        return {
+          icon: 'damage',
+          actor: unit(hit.unitId),
+          text: `Hit for ${hit.damage}, not applied in this older recording`,
+        };
       const breached = hit.armorRemaining === 0 && hit.structureRemaining > 0;
       return {
         icon: 'damage',
@@ -220,7 +228,7 @@ function rowParts(
       return {
         icon: 'critical',
         actor: unit(critical.unitId),
-        text: `${critical.componentName} ${critical.destroyed ? 'destroyed' : 'hit'}`,
+        text: `${critical.componentName} ${criticalOutcome(critical)}`,
         result: place(critical.location),
       };
     }

@@ -328,7 +328,7 @@ test('generated technology sidecar contract agrees with its JSON Schema without 
   const cases = technologyCases();
   assert.equal(cases.length, 50);
   const { TechnologyAdvancementsContract } = tsxRequire(
-    '../../src/types/contracts/generated/technology-advancements.zod.ts',
+    '../../packages/engine/src/types/contracts/generated/technology-advancements.zod.ts',
     import.meta.url,
   );
   for (const entry of cases) {
@@ -370,7 +370,7 @@ test('all five equipment contracts preserve optional native-name references in J
     ),
   );
   const contracts = tsxRequire(
-    '../../src/types/contracts/index.ts',
+    '../../packages/engine/src/types/contracts/index.ts',
     import.meta.url,
   );
   const shapes = [

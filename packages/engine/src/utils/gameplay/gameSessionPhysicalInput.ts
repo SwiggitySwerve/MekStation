@@ -22,6 +22,7 @@ import {
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
 import { hexDistance } from './hexMath';
+import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   isPhysicalAirborneVtolOrWigeTarget,
   physicalAttackLimbsUsedThisTurn,
@@ -195,6 +196,7 @@ function buildTargetStateFields(
           targetState.facing,
         )
       : undefined,
+    targetHasNativeHitTable: hasNativeHitTable(targetState),
     targetPilotingSkill: targetState?.piloting,
     targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,

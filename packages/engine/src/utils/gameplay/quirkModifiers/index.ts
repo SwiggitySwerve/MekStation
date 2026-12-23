@@ -10,9 +10,7 @@ export type { QuirkCategory, QuirkPipeline, IQuirkCatalogEntry } from './types';
 export {
   calculateAntiAirQuirkModifier,
   calculateTargetingQuirkModifier,
-  calculateDistractingModifier,
   hasLowProfile,
-  calculateLowProfileModifier,
   isLowProfileGlancingBlow,
   isLowProfileGlancingRoll,
   applyLowProfileGlancingDamage,

@@ -1,6 +1,9 @@
 import {
   CombatLocation,
+  FiringArc,
+  GameEventType,
   GamePhase,
+  IGameCreatedPayload,
   IGameEvent,
   IGameState,
   IUnitGameState,
@@ -19,11 +22,16 @@ import {
 } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
+  hasNativeHitTable,
+  resolveNativeMeleeHitEvents,
+} from '@/utils/gameplay/nativeAttackHitEvents';
+import {
   determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
+import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import {
   applyPhysicalAmmoExplosions,
@@ -40,7 +48,7 @@ export function applyPhysicalDamageClusters(options: {
   unitId: string;
   clusters: readonly number[];
   hitTable: import('@/utils/gameplay/physicalAttacks/types').PhysicalHitTable;
-  hitArc?: import('@/types/gameplay').FiringArc;
+  hitArc?: FiringArc;
   d6Roller: () => number;
   optionalRules?: readonly string[];
   sourceUnitId?: string;
@@ -49,6 +57,15 @@ export function applyPhysicalDamageClusters(options: {
 }): IGameState {
   let currentState = options.state;
   for (let i = 0; i < options.clusters.length; i++) {
+    const native = applyNativeMeleeDamage(
+      options,
+      currentState,
+      options.clusters[i],
+    );
+    if (native) {
+      currentState = native;
+      continue;
+    }
     const hitLocation =
       i === 0 && options.firstHitLocation
         ? options.firstHitLocation
@@ -73,6 +90,38 @@ export function applyPhysicalDamageClusters(options: {
     });
   }
   return currentState;
+}
+
+/** Damage to a unit that is not a 'Mech, or undefined for one that is. */
+function applyNativeMeleeDamage(
+  options: Omit<Parameters<typeof applyPhysicalDamageClusters>[0], 'state'>,
+  state: IGameState,
+  damage: number,
+): IGameState | undefined {
+  const { events, unitId } = options;
+  const targetState = state.units[unitId];
+  if (!hasNativeHitTable(targetState)) return undefined;
+  if (targetState.destroyed) return state;
+  const attackerId = options.sourceUnitId ?? unitId;
+  const opening = events[0];
+  const resolved = resolveNativeMeleeHitEvents({
+    gameId: options.gameId,
+    turn: state.turn,
+    history: events,
+    roster:
+      opening?.type === GameEventType.GameCreated
+        ? (opening.payload as IGameCreatedPayload).units
+        : undefined,
+    attackerId,
+    attackerPosition: state.units[attackerId]?.position,
+    targetState,
+    damage,
+    hitArc: options.hitArc ?? FiringArc.Front,
+    d6Roller: options.d6Roller,
+  });
+  return resolved
+    ? applyNativeRunnerEvents(state, events, resolved)
+    : undefined;
 }
 
 export function applyPhysicalCriticalHits(options: {

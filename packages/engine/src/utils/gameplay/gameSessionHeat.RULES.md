@@ -89,9 +89,10 @@ weapon slot with turn-scoped resolution outcomes via `analyzeTurnAttackLifecycle
     `WeaponDestroyed` / `WeaponJammed`) contribute `0` heat without warning.
   - Genuinely unresolved compact slots (`resolvedHeat === undefined`) never
     invent heat; they contribute `0` and emit a single warning per declaration.
-  - Enriched `payload.weaponAttacks` declarations never read `slot.resolvedHeat`,
-    preventing double charging when both `AttackDeclared` and `AttackResolved`
-    carry heat.
+  - Enriched `payload.weaponAttacks` declarations charge the declared heat once.
+    They read `slot.resolvedHeat` only to skip a shot that reports 0, a Streak
+    launcher that did not lock on. `missSpendsAmmoAndHeat`
+    (`clusterWeapons/streak.ts`) owns that rule for live and simulated fire.
 
 ## Turn weapon usage (Option C pure event-log owner)
 

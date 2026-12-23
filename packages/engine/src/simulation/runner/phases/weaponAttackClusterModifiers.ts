@@ -12,6 +12,7 @@ import {
   getLowProfileClusterModifier,
   getSandblasterClusterModifier,
 } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -61,7 +62,7 @@ export function missileClusterModifier(options: {
 }): number {
   const { context, weapon } = options;
   return missileHitModifier(
-    weaponTypeFromMountId(weapon.id),
+    weaponTypeText(weapon.id, weapon.name),
     weapon,
     context,
     sandblasterClusterModifier(weapon, context),

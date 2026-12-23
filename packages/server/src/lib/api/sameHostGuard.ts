@@ -2,9 +2,9 @@
  * Same-host request guard: the one owner of the Host, Origin and
  * Sec-Fetch-Site rule for the loopback API and the WebSocket upgrade.
  *
- * Pure: it reads header values and returns a verdict. `server.js` calls it
- * once in front of Next (every `/api` request) and in front of every
- * upgrade; the credential routes call it again so a direct handler call
+ * Pure: it reads header values and returns a verdict. The server module
+ * (`multiplayerHttpServer.js`) calls it once in front of every `/api` request
+ * and in front of every upgrade; the credential routes call it again so a direct handler call
  * (`next dev`, unit tests) refuses before it parses a body or runs a KDF.
  *
  * The rule is the one `local-seats` shipped with, unchanged:
@@ -177,7 +177,7 @@ export function isApiRequestTarget(target: string | undefined): boolean {
 }
 
 /**
- * The entry decision for `server.js`: every upgrade, and every HTTP request
+ * The entry decision for the servers: every upgrade, and every HTTP request
  * addressed to an API route, must satisfy the same-host rule.
  */
 export function evaluateEntryRequest(input: {

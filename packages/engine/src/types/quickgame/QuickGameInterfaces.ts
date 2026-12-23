@@ -213,7 +213,7 @@ export interface IQuickGameState {
   isDirty: boolean;
   /**
    * Debug `?seed=N` override parsed from the quick-game page's query string
-   * (design D5, mirrors `server.js:590-595`'s MP seed parse). Consumed by
+   * (design D5, mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
    * `startBattle` / `startSpectatorMode` / `startInteractiveSkirmish` via
    * `createEngineForQuickGame`; `null` (absent/invalid) falls back to
    * `Date.now()`. Not persisted across sessions (excluded from the store's

@@ -49,6 +49,7 @@ import {
   buildWeaponAttackTargetToHitState,
   combineAttackModifiers,
 } from './toHit/stateHydration';
+import { weaponTypeText } from './weaponTypeText';
 
 interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
@@ -225,8 +226,9 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided:
-      isSemiGuidedLRM(primaryWeapon.id) || isSemiGuidedLRM(primaryWeapon.name),
+    isSemiGuided: isSemiGuidedLRM(
+      weaponTypeText(primaryWeapon.id, primaryWeapon.name),
+    ),
     targetTagDesignated: targetUnit.tagDesignated,
     targetEcmProtected: targetEcmProtectedForProjection(input),
     isIndirectFire: indirectFire?.available === true,

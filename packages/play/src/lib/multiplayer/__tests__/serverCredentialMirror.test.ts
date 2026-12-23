@@ -1,8 +1,9 @@
 /**
- * `server.js` carries an inlined mirror of the credential protocol
- * (umbrella task 6.3). It is CommonJS at the repo root and cannot
- * import the TypeScript module, so the constants and the decode are
- * duplicated — and a duplicate can drift.
+ * The server both entry points run on (`multiplayerHttpServer.js` with
+ * `socketCredential.js`) carries an inlined mirror of the credential
+ * protocol (umbrella task 6.3). It is plain CommonJS, loaded before any
+ * TypeScript, so the constants and the decode are duplicated — and a
+ * duplicate can drift.
  *
  * Drift here is silent and total: the client would offer
  * `mekstation.token.…` and the server would look for something else,
@@ -23,16 +24,23 @@ const repoRoot = path.resolve(__dirname, '../../../../../..');
 // Line endings are normalised: the repo checks out CRLF on Windows and
 // LF elsewhere, and a mirror test that passes on one platform only is
 // worse than none.
-const serverSource = normalizeEol(
-  fs.readFileSync(path.join(repoRoot, 'server.js'), 'utf8'),
-);
+const serverSource = ['multiplayerHttpServer.js', 'socketCredential.js']
+  .map((file) =>
+    normalizeEol(
+      fs.readFileSync(
+        path.join(repoRoot, 'packages/server/src/lib/server', file),
+        'utf8',
+      ),
+    ),
+  )
+  .join('\n');
 
 /** Strip carriage returns so the assertions below are platform-blind. */
 function normalizeEol(source: string): string {
   return source.split('\r\n').join('\n');
 }
 
-describe('server.js credential mirror', () => {
+describe('server credential mirror', () => {
   it('declares the same subprotocol names as the module', () => {
     expect(serverSource).toContain(
       `const WS_PROTOCOL_VERSION = '${WS_PROTOCOL_VERSION}';`,
@@ -44,7 +52,7 @@ describe('server.js credential mirror', () => {
 
   it('reads the credential from the header, not the query string', () => {
     expect(serverSource).toContain(
-      "readCredentialProtocol(\n          req.headers['sec-websocket-protocol'],\n        )",
+      "readCredentialProtocol(\n        req.headers['sec-websocket-protocol'],\n      )",
     );
     // The one surviving mention of the query token is the REFUSAL. If
     // this assertion ever fails because the token is read from the
@@ -62,7 +70,7 @@ describe('server.js credential mirror', () => {
 
   it('threads expectedScope into the existing verifyWireToken site', () => {
     expect(serverSource).toContain(
-      "channel === 'campaign'\n          ? { kind: 'campaign-session', id: matchId }\n          : { kind: 'match', id: matchId }",
+      "channel === 'campaign'\n        ? { kind: 'campaign-session', id: matchId }\n        : { kind: 'match', id: matchId }",
     );
     expect(serverSource).toContain(
       'verifyWireToken(token, Date.now(), expectedScope)',

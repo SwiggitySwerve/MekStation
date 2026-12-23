@@ -100,13 +100,10 @@ describe('TypeScript compiler gates', () => {
     expect(read('.husky/pre-commit')).toMatch(
       /^\s*yes\) npm run typecheck \|\| exit \$\? ;;\r?$/m,
     );
-    const metrics = read('scripts/metrics/validate-refactoring-metrics.js');
-    expect(metrics).toContain("execSync('npm run typecheck'");
     for (const gate of [
       pkg.scripts.typecheck,
       ...Object.values(pkg['lint-staged']).flat(),
       ...typeCheck,
-      metrics,
     ]) {
       expect(gate).not.toMatch(
         /(?:^|[\s;&'"`])(?:npx\s+)?tsc\b|node_modules[/\\]typescript[/\\]bin[/\\]tsc/,

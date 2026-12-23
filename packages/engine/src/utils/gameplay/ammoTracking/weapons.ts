@@ -10,6 +10,7 @@ import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlatoonSmallArm } from '../infantry/ranged';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from '../weaponMountArcProfile';
+import { weaponTypeFromMountId } from '../weaponTypeText';
 import {
   binsFeedingWeapon,
   findAvailableAmmoBin,
@@ -55,17 +56,6 @@ export function isEnergyWeapon(weaponName: string): boolean {
     name.includes('plasma') ||
     /tsemp|blazer|centurion weapon system/.test(name)
   );
-}
-
-/**
- * Map a runner-side `IWeapon` to a `weaponType` string consumable by
- * `consumeAmmo`. Catalog weapon ids carry an `-{index}` suffix
- * (for example, `lrm-20-2`), while ammo bins are typed by the base weapon
- * family (`lrm-20`, `srm-6`, `ac-20`).
- */
-export function weaponTypeFromMountId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
 }
 
 export function selectedAmmoWeaponType(

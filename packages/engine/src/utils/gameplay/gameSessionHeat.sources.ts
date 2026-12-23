@@ -26,6 +26,7 @@ import {
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
   legHeatSinkCapacity,
+  stealthArmorHeat,
 } from './heat';
 import { declaredMovementHeatForUnit } from './movement/declaredHeat';
 import {
@@ -37,6 +38,7 @@ interface HeatSourceTotals {
   readonly heatFromMovement: number;
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
+  readonly heatFromStealthArmor: number;
   readonly heatFromEnvironment: number;
 }
 
@@ -139,7 +141,9 @@ function firingHeatForUnit(
       );
       if (
         slot?.status === 'rejected' ||
-        (slot === undefined && declared.wholeAttackRejected)
+        (slot === undefined && declared.wholeAttackRejected) ||
+        // The shot reports no heat: a Streak launcher that failed to lock on.
+        slot?.resolvedHeat === 0
       ) {
         continue;
       }
@@ -170,6 +174,7 @@ function collectHeatSourceTotals(
       componentDamage?.engineHits ?? 0,
       context.unitState.shutdown ?? false,
     ),
+    heatFromStealthArmor: stealthArmorHeat(context.unitState),
     heatFromEnvironment: Math.max(
       0,
       context.options?.getEnvironmentHeatEffect !== undefined
@@ -198,6 +203,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromEngine,
       source: 'engine_hit' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromStealthArmor,
+      source: 'stealth_armor' as const,
       addsToRunningHeat: true,
     },
     {

@@ -6,8 +6,9 @@ import {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay';
-import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { consumeShotAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
+import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, resolveDamage } from '@/utils/gameplay/damage';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
@@ -129,21 +130,21 @@ export function consumeWeaponAmmo(options: {
   ) {
     const baseWeaponType =
       personal?.family ?? ammoWeaponType ?? weaponTypeFromMountId(weapon.id);
-    const ammoResult = consumeAmmo(
+    const drawn = consumeShotAmmo(
       ammoStateBefore,
       attackerId,
       baseWeaponType,
-      1,
+      roundsPerShot(weapon.id, weapon.name),
       weapon.id,
     );
-    if (ammoResult) {
+    for (const { event, updatedAmmoState } of drawn) {
       currentState = {
         ...currentState,
         units: {
           ...currentState.units,
           [attackerId]: {
             ...currentState.units[attackerId],
-            ammoState: ammoResult.updatedAmmoState,
+            ammoState: updatedAmmoState,
           },
         },
       };
@@ -156,10 +157,10 @@ export function consumeWeaponAmmo(options: {
           GamePhase.WeaponAttack,
           {
             unitId: attackerId,
-            binId: ammoResult.event.binId,
-            weaponType: ammoResult.event.weaponType,
-            roundsConsumed: ammoResult.event.roundsConsumed,
-            roundsRemaining: ammoResult.event.roundsRemaining,
+            binId: event.binId,
+            weaponType: event.weaponType,
+            roundsConsumed: event.roundsConsumed,
+            roundsRemaining: event.roundsRemaining,
           },
           attackerId,
         ),

@@ -35,7 +35,7 @@ const map = {
     'packages/play/src': 'play',
     'packages/server/src': 'server',
     src: 'web',
-    'packages/engine/src/engine': 'engine',
+    'src/engine': 'engine',
     'src/lib': 'play',
   },
 };
@@ -187,12 +187,9 @@ test('ignores test files and imports that leave the source roots', () => {
 });
 
 test('follows `@/` through the fallback roots, after a move', () => {
-  const { 'packages/engine/src/engine': _moved, ...paths } = map.paths;
+  const { 'src/engine': _moved, ...paths } = map.paths;
   const moved = {
-    ...remap({
-      paths,
-      changes: ['paths packages/engine/src/engine: engine -> web'],
-    }),
+    ...remap({ paths, changes: ['paths src/engine: engine -> web'] }),
     'src/engine/rules.ts': null,
     'packages/engine/src/engine/rules.ts': 'export const rules = 1;\n',
   };

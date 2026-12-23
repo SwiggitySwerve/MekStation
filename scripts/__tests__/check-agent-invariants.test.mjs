@@ -90,23 +90,26 @@ function assertJestStepsModeled(
     ),
   );
   const MODELED = {
-    'pr-checks.yml › unit-test-shards › Run unit test shard': [
-      JOB_ENVS.unitShard,
-    ],
-    'pr-checks.yml › unit-test-shards › Run corpus test shard': [
+    ...Object.fromEntries(
+      ['engine', 'play', 'server', 'web'].map((name) => [
+        `pr-checks.yml › ${name}-tests › Run package tests`,
+        [JOB_ENVS.packageTests],
+      ]),
+    ),
+    'pr-checks.yml › catalog-and-model-tests › Run corpus tests': [
       JOB_ENVS.corpus,
     ],
-    'pr-checks.yml › unit-test-shards › Validate Combat Suite': [
+    'pr-checks.yml › catalog-and-model-tests › Validate Combat Suite': [
       JOB_ENVS.combatSuite,
     ],
     // The model tests are ordinary unit files, run again with the model
-    // pack present, so they keep the unit shard's env: the PR part on unit
-    // shard 8, the gallery part in Nightly Validation.
-    'pr-checks.yml › unit-test-shards › Miniature model tests': [
-      JOB_ENVS.unitShard,
+    // pack present, so they keep the package tests' env: the PR part in PR
+    // Checks, the gallery part in Nightly Validation.
+    'pr-checks.yml › catalog-and-model-tests › Miniature model tests': [
+      JOB_ENVS.packageTests,
     ],
     'nightly-validation.yml › gallery-model-tests › Gallery model tests': [
-      JOB_ENVS.unitShard,
+      JOB_ENVS.packageTests,
     ],
     'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':
       [JOB_ENVS.coverage],
@@ -572,8 +575,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         run,
       });
     };
-    const withEnv = (stepName, env) => (workflows) => {
-      const step = stepOf(workflows, 'unit-test-shards', stepName);
+    const withEnv = (jobName, stepName, env) => (workflows) => {
+      const step = stepOf(workflows, jobName, stepName);
       step.env = { ...step.env, ...env };
     };
     const cases = {
@@ -595,20 +598,28 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         'npx tsx scripts/jest/run-jest-lane.mjs stable',
       ),
       'Validate Combat Suite sets JEST_EXCLUDE_PERF_SENSITIVE': withEnv(
+        'catalog-and-model-tests',
         'Validate Combat Suite',
         { JEST_EXCLUDE_PERF_SENSITIVE: 'true' },
       ),
-      'unit shard sets VIRTUALIZED_RENDER_BUDGET_MS': withEnv(
-        'Run unit test shard',
+      'the package tests set VIRTUALIZED_RENDER_BUDGET_MS': withEnv(
+        'web-tests',
+        'Run package tests',
         { VIRTUALIZED_RENDER_BUDGET_MS: '5' },
       ),
-      'Miniature model tests drops the unit shard env': (workflows) => {
-        delete stepOf(workflows, 'unit-test-shards', 'Miniature model tests')
-          .env;
+      'Miniature model tests drops the package tests env': (workflows) => {
+        delete stepOf(
+          workflows,
+          'catalog-and-model-tests',
+          'Miniature model tests',
+        ).env;
       },
       'Validate Combat Suite runs another script': (workflows) => {
-        stepOf(workflows, 'unit-test-shards', 'Validate Combat Suite').run =
-          'npm run validate:combat:gaps && npm run validate:combat';
+        stepOf(
+          workflows,
+          'catalog-and-model-tests',
+          'Validate Combat Suite',
+        ).run = 'npm run validate:combat:gaps && npm run validate:combat';
       },
     };
     const real = readWorkflows();

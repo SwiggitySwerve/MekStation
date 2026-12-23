@@ -261,7 +261,7 @@ export default function QuickGamePage(): React.ReactElement {
 
   // Parse an optional `?seed=N` debug override from the query string once
   // the router has hydrated (design D5). Mirrors the MP WS upgrade
-  // handler's seed parse (`server.js:590-595`): first value when the query
+  // handler's seed parse (`multiplayerHttpServer.js`): first value when the query
   // key repeats, base-10 integer parse, finite-number guard - garbage input
   // is silently dropped (never throws, never NaN-seeds) so the three start
   // actions fall back to `Date.now()` via `createEngineForQuickGame`.

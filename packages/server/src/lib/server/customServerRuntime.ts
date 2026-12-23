@@ -1,5 +1,5 @@
 /**
- * Everything server.js loads from the multiplayer TypeScript, as one module
+ * Everything the servers load from the multiplayer TypeScript, as one module
  * graph. The membership and force-claim ports and the SQLite service must
  * share it with the registry, so they come from one entry. Hydration prebuilds
  * this file into the standalone image (packages/play/src/lib/server/serverRuntimeBundles.js);
