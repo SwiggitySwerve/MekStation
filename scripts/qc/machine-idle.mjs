@@ -93,7 +93,7 @@ function processShape(row) {
       )
     )
       return {};
-  } else if (!['next', 'playwright', 'tsc', 'tsgo'].includes(image)) {
+  } else if (!['next', 'playwright', 'tsc', 'tsgo', 'tsrs'].includes(image)) {
     return {
       browser:
         /^(chrome|chromium|chromium-browser|chrome-headless|chrome-headless-shell|headless_shell)$/.test(
@@ -108,7 +108,7 @@ function processShape(row) {
       script,
     );
   const typecheck =
-    ['tsc', 'tsgo'].includes(entry) ||
+    ['tsc', 'tsgo', 'tsrs'].includes(entry) ||
     /(?:^|\/)node_modules\/(?:typescript(?:7)?\/lib\/_?tsc\.js|@typescript\/native-preview\/bin\/tsgo\.js)$/.test(
       script,
     );
