@@ -19,6 +19,7 @@ import {
   normalizeUnitReferenceSafe,
   toKnownNonNegativeStat,
 } from '@/types/unit/UnitReference';
+import { compareBattleValues } from '@/utils/battleValueList';
 
 // =============================================================================
 // Types
@@ -158,18 +159,11 @@ export function UnitSelector({
           return aAssigned ? 1 : -1;
         }
 
-        const aBV = toKnownNonNegativeStat(a.bv);
-        const bBV = toKnownNonNegativeStat(b.bv);
-        if (aBV === null && bBV === null) {
-          return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-        }
-        if (aBV === null) {
-          return 1;
-        }
-        if (bBV === null) {
-          return -1;
-        }
-        return bBV - aBV || a.name.localeCompare(b.name);
+        return (
+          compareBattleValues(a.bv, b.bv, 'desc') ||
+          a.name.localeCompare(b.name) ||
+          a.id.localeCompare(b.id)
+        );
       });
   }, [
     units,
