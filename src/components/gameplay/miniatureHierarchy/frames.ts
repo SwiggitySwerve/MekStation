@@ -46,8 +46,11 @@ export function rotation(frame: Pick<IFrame, 'forward' | 'up'>): FrameMatrix {
 export function determinant([a, b, c]: FrameMatrix): number {
   return dot(a, cross(b, c));
 }
-const times = (m: FrameMatrix, p: FrameVec3): FrameVec3 =>
-  added(added(scaled(m[0], p[0]), scaled(m[1], p[1])), scaled(m[2], p[2]));
+const times = ([a, b, c]: FrameMatrix, [x, y, z]: FrameVec3): FrameVec3 => [
+  a[0] * x + b[0] * y + c[0] * z,
+  a[1] * x + b[1] * y + c[1] * z,
+  a[2] * x + b[2] * y + c[2] * z,
+];
 
 export function frameErrors(frame: IFrame): string[] {
   const errors: string[] = [];

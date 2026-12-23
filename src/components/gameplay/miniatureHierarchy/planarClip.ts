@@ -286,68 +286,95 @@ function bridgeHole(
   ];
 }
 
+/** What is known of a corner while both its neighbours stay the same. */
+const UNKNOWN = -1,
+  FLAT = -2;
+
 function earClipSimple(
   polygon: readonly number[],
-  project: (n: number) => Uv2,
+  uv: (n: number) => Uv2,
 ): (readonly [number, number, number])[] {
-  const projected = new Map<number, Uv2>();
-  const uv = (n: number): Uv2 => {
-    let p = projected.get(n);
-    if (p === undefined) projected.set(n, (p = project(n)));
-    return p;
+  const ids = polygon.filter((id, i) => i === 0 || polygon[i - 1] !== id);
+  if (ids.length > 1 && ids[0] === ids[ids.length - 1]) ids.pop();
+  if (ids.length < 3) return [];
+
+  // The corners left, by their place in `ids`. A bridge repeats an id.
+  const points = ids.map(uv);
+  const poly = ids.map((_, i) => i);
+  /** UNKNOWN, FLAT, or a corner that lies in this one's triangle. */
+  const state = new Int32Array(ids.length).fill(UNKNOWN);
+  const gone = new Uint8Array(ids.length);
+
+  const around = (i: number) =>
+    [
+      poly[(i - 1 + poly.length) % poly.length],
+      poly[i],
+      poly[(i + 1) % poly.length],
+    ] as const;
+  const triangle = (i: number) => {
+    const [prev, curr, next] = around(i);
+    return [ids[prev], ids[curr], ids[next]] as const;
   };
-  const poly = polygon.filter((id, i) => i === 0 || polygon[i - 1] !== id);
-  if (poly.length > 1 && poly[0] === poly[poly.length - 1]) poly.pop();
-  if (poly.length < 3) return [];
+  const cornerArea = (i: number) => {
+    const [prev, curr, next] = around(i);
+    return cross2d(points[prev], points[curr], points[next]);
+  };
+  const remove = (i: number) => {
+    const [prev, curr, next] = around(i);
+    state[prev] = state[next] = UNKNOWN;
+    gone[curr] = 1;
+    poly.splice(i, 1);
+  };
+  /** Whether the corner can be cut off. A corner found inside its triangle
+   * keeps it from that until either of them changes. */
+  const isEar = (i: number) => {
+    const known = state[poly[i]];
+    if (known === FLAT || (known >= 0 && !gone[known])) return false;
+    const [prev, curr, next] = around(i);
+    const a = points[prev],
+      b = points[curr],
+      c = points[next];
+    if (cross2d(a, b, c) <= 1e-12) {
+      state[curr] = FLAT;
+      return false;
+    }
+    for (const q of poly) {
+      const id = ids[q];
+      if (id === ids[prev] || id === ids[curr] || id === ids[next]) continue;
+      const p = points[q];
+      if (
+        pointInTri(p, a, b, c) &&
+        !sameUv(p, a) &&
+        !sameUv(p, b) &&
+        !sameUv(p, c)
+      ) {
+        state[curr] = q;
+        return false;
+      }
+    }
+    return true;
+  };
 
   const tris: (readonly [number, number, number])[] = [];
-  const cornerArea = (i: number) => {
-    const len = poly.length;
-    return cross2d(
-      uv(poly[(i - 1 + len) % len]),
-      uv(poly[i]),
-      uv(poly[(i + 1) % len]),
-    );
-  };
   let guard = poly.length * poly.length + 8;
 
   while (poly.length > 3 && guard-- > 0) {
-    const len = poly.length;
-    let clipped = false;
-    for (let i = 0; i < len; i++) {
-      const prev = poly[(i - 1 + len) % len];
-      const curr = poly[i];
-      const next = poly[(i + 1) % len];
-      const [a, b, c] = [uv(prev), uv(curr), uv(next)];
-      if (cross2d(a, b, c) <= 1e-12) continue;
-      const blocked = poly.some((q) => {
-        if (q === prev || q === curr || q === next) return false;
-        const qp = uv(q);
-        return (
-          pointInTri(qp, a, b, c) &&
-          !sameUv(qp, a) &&
-          !sameUv(qp, b) &&
-          !sameUv(qp, c)
-        );
-      });
-      if (!blocked) {
-        tris.push([prev, curr, next]);
-        poly.splice(i, 1);
-        clipped = true;
-        break;
-      }
+    const ear = poly.findIndex((_, i) => isEar(i));
+    if (ear >= 0) {
+      tris.push(triangle(ear));
+      remove(ear);
+      continue;
     }
-    if (clipped) continue;
 
-    const colIdx = poly.findIndex((_, i) => Math.abs(cornerArea(i)) <= 1e-10);
+    const colIdx = poly.findIndex((_, i) => abs(cornerArea(i)) <= 1e-10);
     if (colIdx >= 0) {
-      poly.splice(colIdx, 1);
+      remove(colIdx);
       continue;
     }
 
     let bestIdx = -1;
     let bestArea = 0;
-    for (let i = 0; i < len; i++) {
+    for (let i = 0; i < poly.length; i++) {
       const a2 = cornerArea(i);
       if (a2 > bestArea) {
         bestArea = a2;
@@ -355,17 +382,11 @@ function earClipSimple(
       }
     }
     if (bestIdx < 0) break;
-    tris.push([
-      poly[(bestIdx - 1 + len) % len],
-      poly[bestIdx],
-      poly[(bestIdx + 1) % len],
-    ]);
-    poly.splice(bestIdx, 1);
+    tris.push(triangle(bestIdx));
+    remove(bestIdx);
   }
 
-  if (poly.length === 3 && cornerArea(1) > 1e-12) {
-    tris.push([poly[0], poly[1], poly[2]]);
-  }
+  if (poly.length === 3 && cornerArea(1) > 1e-12) tris.push(triangle(1));
   return tris;
 }
 

@@ -3,6 +3,8 @@
  * first, plainer versions of this code did. The marks below come from those.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
+import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { segmentBodySurfaces } from '../bodySegmentation';
@@ -13,6 +15,7 @@ import {
   rotateDirection,
 } from '../frames';
 import { SectionCutMode, type ISectionCut } from '../hardpoints';
+import { capLoops2D, type Uv2 } from '../planarClip';
 import { SectionId } from '../sectionHierarchy';
 import { awkwardSurfaces, bits, numbers } from './awkwardSurfaces';
 
@@ -69,6 +72,52 @@ it.each<[string, ISectionCut, string, number, number]>([
     result.removedTriangles,
     result.capTriangles,
   ]).toEqual([mark, removed, caps]);
+});
+
+it('joins and centres awkward surfaces', () => {
+  const body = awkwardSurfaces();
+  expect([
+    bits(merge([...body, ...body])),
+    bits(partsFromSurfaces('awkward', body)),
+  ]).toEqual(['a09f6174670b8182', 'c0108ade5297f2f1']);
+});
+
+it('caps any outline with the same triangles in the same order', () => {
+  const next = numbers(77);
+  const whole = (n: number) => Math.floor(next() * n);
+  // Rings around a centre. Some corners lie on a grid, so that many are in
+  // line or in one place, some rings cross themselves, and some are tiny.
+  const ring = (count: number, size: number, at: number, grid: boolean) =>
+    Array.from({ length: count }, (_, i): Uv2 => {
+      const quarter = (4 * i) / count;
+      const [side, along] = [Math.floor(quarter), quarter % 1];
+      const [x, y] = [
+        [1 - 2 * along, 1],
+        [-1, 1 - 2 * along],
+        [2 * along - 1, -1],
+        [1, 2 * along - 1],
+      ][side];
+      const reach = size * (0.3 + next());
+      return grid
+        ? [at + Math.round(4 * x * reach) / 4, Math.round(4 * y * reach) / 4]
+        : [at + x * reach, y * reach];
+    });
+  const caps = Array.from({ length: 300 }, (_, i) => {
+    const size = i % 7 ? 4 : 1e-5;
+    const points = [
+      ...ring(4 + whole(60), size, 0, i % 3 === 0),
+      // A hole runs the other way round.
+      ...(i % 2 ? ring(8, size / 9, 0, false).reverse() : []),
+    ];
+    const outer = i % 2 ? points.length - 8 : points.length;
+    const ids = points.map((_p, id) => id);
+    return capLoops2D(
+      [ids.slice(0, outer), ids.slice(outer)],
+      (id) => points[id],
+    );
+  });
+  expect(caps.flat().length).toBeGreaterThan(5000);
+  expect(bits(caps)).toBe('1456319da184cbbf');
 });
 
 describe('placing a whole list', () => {
