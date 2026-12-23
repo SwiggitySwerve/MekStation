@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
@@ -29,6 +30,7 @@ export default function AcquisitionsPage(): React.ReactElement {
   const [, setActionTick] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdvancing = useDayAdvanceInFlight();
+  const dayWarnings = useDayWarningGate();
 
   const pendingPage = renderPendingCampaignPage(shell, ACQUISITIONS_LOADING);
   if (pendingPage) return pendingPage;
@@ -101,11 +103,14 @@ export default function AcquisitionsPage(): React.ReactElement {
           funds={campaign.finances.balance.amount}
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}
-          onAdvanceDay={() => void handleAdvanceDay()}
+          onAdvanceDay={() =>
+            dayWarnings.guard(1, () => void handleAdvanceDay())
+          }
           isAdvancing={isAdvancing}
           actionError={actionError}
         />
       )}
+      {dayWarnings.dialog}
     </CampaignPageFrameFromShell>
   );
 }

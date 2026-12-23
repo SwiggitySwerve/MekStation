@@ -1,0 +1,102 @@
+/**
+ * A journey asks first when a contract battle's last day falls within the
+ * days it takes, and leaves at once when nothing does.
+ */
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+
+import CampaignStarmapPage from '@/pages/gameplay/campaigns/[id]/starmap';
+import {
+  resetCampaignStore,
+  useCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
+import { MissionStatus } from '@/types/campaign/enums';
+import { createContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
+
+jest.mock('@/components/campaign/StarmapDisplay', () => ({
+  StarmapDisplay: () => null,
+}));
+
+jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
+  ...jest.requireActual('@/pages-modules/gameplay/campaigns/campaignPageShell'),
+  useCampaignPageShell: () => {
+    const store = jest
+      .requireActual('@/stores/campaign/useCampaignStore')
+      .useCampaignStore();
+    return {
+      campaign: store.getState().campaign,
+      store,
+      isClient: true,
+      isLoadingCampaign: false,
+    };
+  },
+  CampaignPageFrameFromShell: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+}));
+
+const travelToSystem = jest.fn(() => true);
+
+function show(dueOn?: string): void {
+  const campaign = {
+    ...createCampaign('Gray Dawn', 'mercenary'),
+    currentDate: new Date('3025-01-02T00:00:00.000Z'),
+  } as ICampaignWithCommand;
+  const contract = {
+    ...createContract({
+      id: 'c',
+      name: 'Border Raid',
+      employerId: 'Davion',
+      targetId: 'Kurita',
+      status: MissionStatus.ACTIVE,
+      endDate: '3025-12-31T00:00:00.000Z',
+    }),
+    battles: dueOn ? [{ id: 'b', dueOn, offeredOn: '3025-01-01' }] : [],
+  };
+  act(() => {
+    useCampaignStore().setState({
+      campaign: {
+        ...campaign,
+        finances: { ...campaign.finances, balance: new Money(50_000_000) },
+        missions: new Map([['c', contract]]),
+      } as ICampaignWithCommand,
+      travelToSystem,
+    });
+  });
+  render(<CampaignStarmapPage />);
+}
+
+afterEach(() => {
+  resetCampaignStore();
+  travelToSystem.mockClear();
+});
+
+async function approveTravel(): Promise<void> {
+  await userEvent.selectOptions(
+    screen.getByTestId('starmap-destination-select'),
+    'luthien',
+  );
+  await userEvent.click(screen.getByTestId('starmap-travel-btn'));
+}
+
+it('leaves at once with nothing to warn about', async () => {
+  show();
+  await approveTravel();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(travelToSystem).toHaveBeenCalledTimes(1);
+});
+
+it('counts the days of the journey and travels only when confirmed', async () => {
+  // Several days after today, so one day's advance would not reach it.
+  show('3025-01-08');
+  await approveTravel();
+  expect(screen.getByRole('dialog')).toHaveTextContent('Border Raid');
+  expect(travelToSystem).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Advance Anyway' }));
+  expect(travelToSystem).toHaveBeenCalledTimes(1);
+});
