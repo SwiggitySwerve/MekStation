@@ -32,10 +32,14 @@ function isFirstOfQuarter(date: Date): boolean {
   return date.getUTCDate() === 1 && QUARTER_MONTHS.has(date.getUTCMonth());
 }
 
+/** Saves from before the on/off option have no value there and stay on. */
 export function shouldRunTurnover(
-  options: Partial<Pick<ICampaignOptions, 'turnoverCheckFrequency'>>,
+  options: Partial<
+    Pick<ICampaignOptions, 'useTurnover' | 'turnoverCheckFrequency'>
+  >,
   date: Date,
 ): boolean {
+  if (options.useTurnover === false) return false;
   const frequency = options.turnoverCheckFrequency ?? 'monthly';
 
   switch (frequency) {
