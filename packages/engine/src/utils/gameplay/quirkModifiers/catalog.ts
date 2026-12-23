@@ -124,7 +124,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
   ['non_standard', 'Non-Standard Parts', false, 'campaign'],
-  ['oversized', 'Oversized', false],
   ['poor_sealing', 'Poor Sealing', false],
   ['poor_work', 'Poor Workmanship', false],
   ['ramshackle', 'Ramshackle', false],
@@ -231,6 +230,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['movement'],
     combatEffect:
       'Goes faster than a walk only after spending all its walking MP the turn before',
+    isPositive: false,
+  },
+  oversized: {
+    id: 'oversized',
+    name: 'Oversized',
+    category: 'defensive',
+    pipelines: ['to-hit', 'damage'],
+    combatEffect: 'Gets no partial cover as a target',
     isPositive: false,
   },
   animalistic: {

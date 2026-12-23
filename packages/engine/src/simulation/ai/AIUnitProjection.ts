@@ -198,6 +198,8 @@ export function projectAIUnit(
         unitHeight: unit.unitHeight,
         conversionMode: unit.conversionMode,
         lamAirMekAltitude: unit.lamAirMekAltitude,
+        unitQuirks: unit.unitQuirks,
+        hullDown: unit.hullDown,
       },
     },
   };

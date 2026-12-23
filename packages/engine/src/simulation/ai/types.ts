@@ -376,6 +376,8 @@ export interface IAIEstimatedShotContext {
     | 'unitHeight'
     | 'conversionMode'
     | 'lamAirMekAltitude'
+    | 'unitQuirks'
+    | 'hullDown'
   >;
 }
 
