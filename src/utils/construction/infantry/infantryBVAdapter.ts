@@ -6,11 +6,12 @@
  * decoupled from Zustand store shape (store evolves independently of math).
  *
  * Trooper weapons:
- *   - With source facts (`bvOffense`), weapons are priced by name through
- *     `getInfantryBVWeapon` (InfantryBVCalculator.java at 48fcb2f64).
- *   - Without them, the editor's weapon resolves through
- *     `resolveInfantryWeapon`; an unknown weapon, or a catalog weapon with no
- *     editor divisor, is an `UnresolvedInfantryWeaponError`.
+ *   - With source facts (`bvOffense`), as every editor and catalog platoon has,
+ *     weapons are priced by name through `getInfantryBVWeapon`
+ *     (InfantryBVCalculator.java at 48fcb2f64).
+ *   - Older unit records without them use the legacy formula, with the same
+ *     catalog BV per shooter.
+ *   - A weapon that resolves nowhere is an `UnresolvedInfantryWeaponError`.
  *   - Secondary weapon is optional — omitted when the state has no secondary.
  *   - Field-gun ammo bins are synthesized from `ammoRounds` via a conventional
  *     id pattern; concrete projects wire real ammo ids via the field-gun
@@ -46,10 +47,7 @@ import {
   infantryCatalogState,
   infantrySourceFieldGuns,
 } from './infantrySourceMounts';
-import {
-  resolveInfantryWeapon,
-  UnresolvedInfantryWeaponError,
-} from './infantryWeaponResolver';
+import { resolveInfantryWeapon } from './infantryWeaponResolver';
 import {
   getInfantryKitDivisor,
   resolveInfantryArmorFlags,
@@ -96,30 +94,16 @@ export interface InfantryStateLike {
 // Trooper weapon resolution
 
 /**
- * Editor-scale weapon facts for BV without source facts: the divisor and
- * secondary ratio exist only on the editor's own weapons.
+ * A trooper weapon reference. Weapon BV is already per shooter, so the editor's
+ * damage divisor plays no part (InfantryBVCalculator.java:117-158, 48fcb2f64).
  */
-function resolveTrooperWeapon(
+function trooperWeapon(
   id: string | undefined,
-  displayName: string | undefined,
-): { damageDivisor: number; secondaryRatio: number; resolvedId: string } {
-  const reference = { id, name: displayName };
-  const editor = resolveInfantryWeapon(reference).editor;
-  if (!editor)
-    throw new UnresolvedInfantryWeaponError(
-      reference,
-      'has no editor damage divisor; catalog weapons are priced from source facts',
-    );
-  return {
-    damageDivisor: editor.damageDivisor,
-    secondaryRatio: editor.secondaryRatio,
-    resolvedId: editor.id,
-  };
-}
-
-/** Source facts price trooper weapons by name; divisor and ratio are unused. */
-function sourceTrooperWeapon(name: string): InfantryWeaponRef {
-  return { id: name, damageDivisor: 0 };
+  name: string | undefined,
+  sourced: boolean,
+): InfantryWeaponRef {
+  const weapon = resolveInfantryWeapon({ id, name });
+  return { id: sourced ? (name ?? weapon.id) : weapon.id, damageDivisor: 1 };
 }
 
 // Field gun ammo synthesis
@@ -212,34 +196,22 @@ export function computeInfantryBVFromState(
   const troopers = totalTroopers({ squads, troopersPerSquad });
   const sourced = state.bvOffense !== undefined;
 
-  let primary: InfantryWeaponRef;
-  if (sourced) primary = sourceTrooperWeapon(state.primaryWeapon);
-  else {
-    const resolved = resolveTrooperWeapon(
-      state.primaryWeaponId,
-      state.primaryWeapon,
-    );
-    primary = {
-      id: resolved.resolvedId,
-      damageDivisor: resolved.damageDivisor,
-    };
-  }
-
-  const hasSecondary = !!state.secondaryWeapon && secondaryWeaponCount > 0;
-  let secondary: InfantryWeaponRef | undefined;
-  if (hasSecondary && sourced && state.secondaryWeapon)
-    secondary = sourceTrooperWeapon(state.secondaryWeapon);
-  else if (hasSecondary) {
-    const resolved = resolveTrooperWeapon(
-      state.secondaryWeaponId,
-      state.secondaryWeapon,
-    );
-    secondary = {
-      id: resolved.resolvedId,
-      damageDivisor: resolved.damageDivisor,
-      secondaryRatio: resolved.secondaryRatio,
-    };
-  }
+  const primary = trooperWeapon(
+    state.primaryWeaponId,
+    state.primaryWeapon,
+    sourced,
+  );
+  const secondary =
+    state.secondaryWeapon && secondaryWeaponCount > 0
+      ? {
+          ...trooperWeapon(
+            state.secondaryWeaponId,
+            state.secondaryWeapon,
+            sourced,
+          ),
+          secondaryRatio: troopersPerSquad / secondaryWeaponCount,
+        }
+      : undefined;
 
   const input: InfantryBVInput = {
     armorFlags: state.bvArmorFlags,

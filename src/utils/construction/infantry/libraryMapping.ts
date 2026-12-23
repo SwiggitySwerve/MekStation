@@ -12,7 +12,6 @@ import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
 
 import { type InfantryStateLike } from './infantryBVAdapter';
 import {
-  hasExplicitInfantryCatalogFacts,
   mapFieldGunAssignmentsFromInstallations,
   resolveEffectiveInfantryFacts,
   syncMountedInstallationsArmorKit,
@@ -37,14 +36,12 @@ import {
 export { infantryMotiveForMotionType };
 
 /**
- * Native source modifiers with authoritative live editor overrides.
- * Works identically from explicit editor facts with or without `librarySource`.
+ * The pinned MegaMek BV inputs of an editor platoon, new or from the library:
+ * native source modifiers with authoritative live editor overrides.
  */
 export function infantryLibraryBVInput(
   state: InfantryState,
-): InfantryStateLike | undefined {
-  if (!hasExplicitInfantryCatalogFacts(state)) return undefined;
-
+): InfantryStateLike {
   const effective = resolveEffectiveInfantryFacts(state);
   const derivedMovement = effective.movement;
 
