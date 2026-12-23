@@ -21,6 +21,7 @@ import {
   checkHipTops,
   handOver,
   handOverHipTops,
+  type MeasuredLegs,
 } from '../gallery/hipTops';
 import { newlyLoose } from '../gallery/loosePieces';
 import { moveShells } from '../gallery/moveShells';
@@ -777,7 +778,7 @@ describe('handing the hip tops to the legs', () => {
   const chest = box([-8, 8], [-2, 2], [7.9, 20]);
   /** Hand over onto the one-piece casting and ship these cuts. */
   const shipped =
-    (cuts: readonly ISectionCut[], measured?: ReadonlySet<string>) => () =>
+    (cuts: readonly ISectionCut[], measured?: MeasuredLegs) => () =>
       handOver(
         [
           surface(G.Lower, pelvisAndLegs()),
@@ -789,19 +790,30 @@ describe('handing the hip tops to the legs', () => {
         measured,
       );
 
-  /** Every leg shape these cuts leave, as the refusals name them. */
-  function measure(cuts: readonly ISectionCut[]): ReadonlySet<string> {
-    const found = new Set(['none']);
+  /** The legs that each loss leaves under these cuts, as the refusals name
+   * them. */
+  function measure(cuts: readonly ISectionCut[]): MeasuredLegs {
+    const found = { left: '', right: '', both: '' };
     for (;;)
       try {
         shipped(cuts, found)();
         return found;
       } catch (error) {
-        const legs = /unlisted legs (\w+)/.exec(String(error))?.[1];
-        if (!legs || found.has(legs)) throw error;
-        found.add(legs);
+        const [, leg, other, legs] =
+          /(left|right)-thigh(\+right-thigh)?: not the measured legs, but (\w+)/.exec(
+            String(error),
+          ) ?? [];
+        const loss = other ? 'both' : leg;
+        if (
+          (loss !== 'left' && loss !== 'right' && loss !== 'both') ||
+          found[loss]
+        )
+          throw error;
+        found[loss] = legs;
       }
   }
+  const unmeasured = (loss: string) =>
+    new RegExp(`${loss}: not the measured legs, but \\w{64}$`);
 
   it('refuses to cut a leg off a pelvis cast in one with both legs', () => {
     expect(shipped(legs(4))).toThrow(
@@ -809,26 +821,40 @@ describe('handing the hip tops to the legs', () => {
     );
   });
 
-  it('lets a leg be cut off such a pelvis where the loss was measured', () => {
+  it('lets a leg be cut off such a pelvis as it was measured', () => {
     const measured = measure(legs(4));
-    // The left leg, the right leg and both.
-    expect(measured.size).toBe(1 + 3);
+    expect(new Set(Object.values(measured)).size).toBe(3);
     expect(shipped(legs(4), measured)).not.toThrow();
   });
 
   it('refuses a leg cut off such a pelvis that differs from the measured one', () => {
     const measured = measure(legs(4));
-    expect(shipped(legs(4.001), measured)).toThrow(
-      /losing left-thigh cuts .* leaves unlisted legs \w{64}$/,
-    );
+    expect(shipped(legs(4.001), measured)).toThrow(unmeasured('left-thigh'));
     // A bore up the right leg, under a surface that stays whole.
     const bore: ISectionCut = {
       ...knife(right.thigh, 1, 9.75),
       bounds: { lo: [3.125, -0.875, -1], hi: [4.875, 0.875, 15] },
     };
     expect(shipped([...legs(4), bore], measured)).toThrow(
-      /losing right-thigh cuts .* leaves unlisted legs/,
+      unmeasured('right-thigh'),
     );
+  });
+
+  it('refuses the legs that were measured for another leg loss', () => {
+    const measured = measure(legs(4));
+    const [one, two] = legs(4).slice(-2);
+    const swapped = [
+      ...walls,
+      { ...one, section: right.thigh },
+      { ...two, section: left.thigh },
+    ];
+    // Losing the left leg takes both, takes the right one, or takes nothing.
+    for (const cuts of [
+      [...legs(4), { ...two, section: left.thigh }],
+      swapped,
+      [...walls, two],
+    ])
+      expect(shipped(cuts, measured)).toThrow(unmeasured('left-thigh'));
   });
 
   it.each([

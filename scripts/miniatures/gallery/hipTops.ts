@@ -22,9 +22,10 @@
  * A hip top can stand on a casting that is one piece with the pelvis and both
  * legs, and then a lost leg has to be cut off it. No general rule here can
  * tell a good cut from a bad one, so such a loss is refused unless the caller
- * lists it: by the digest of what the loss leaves of the legs, which changes
- * with the body and with its leg cuts. List a digest only after looking at
- * that loss and testing it on the body itself.
+ * gives the digest of what each leg loss leaves of the legs, which changes
+ * with the body and with its leg cuts. Every leg loss must then leave exactly
+ * that. Give a digest only after looking at the loss and testing it on the
+ * body itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -65,6 +66,10 @@ type Shell = IStripMesh['shells'][number];
 type Corners = readonly [number, number, number];
 type Numbers = (positions: Float32Array) => Int32Array;
 type Place = (body: Surfaces) => readonly ISectionCut[];
+
+/** The digest of what is left of the legs after losing the left one, the right
+ * one or both. */
+export type MeasuredLegs = Readonly<Record<'left' | 'right' | 'both', string>>;
 
 /** Losses that must stay closed once the hip tops belong to the legs. */
 export const HIP_LOSSES: readonly (readonly S[])[] = [
@@ -158,7 +163,7 @@ export function onWaist(print: Surfaces, torso: IStripMesh): Shell[] {
  * is whole. A hip part is a leg shell that carries a top, with its complete
  * casting, or a hip piece left on the torso. Only losing its own leg may take
  * a leg shell, and only by removing whole shells, so nothing of it can stay,
- * unless what the loss leaves of the legs is on the `measured` list.
+ * unless every leg loss leaves exactly the `measured` legs.
  * Which other castings go with a lost leg is for `keepHipDrums` to check, when
  * it places the cuts. */
 export function checkHipTops(
@@ -166,7 +171,7 @@ export function checkHipTops(
   body: Surfaces,
   cuts: readonly ISectionCut[],
   label: string,
-  measured: ReadonlySet<string> = new Set(),
+  measured?: MeasuredLegs,
 ): void {
   const refuse = refusal(label);
   const numbers = vertexNumbers(label);
@@ -237,24 +242,22 @@ export function checkHipTops(
     const damaged = new Map(
       [G.Upper, G.Lower].map((g) => [g, new Set(faceKeys(numbers, after, g))]),
     );
-    const legs =
-      measured.size && BODY_SIDES.some((side) => lost.includes(side.thigh))
-        ? surfaceDigest(after.filter((s) => s.group === G.Lower))
-        : '';
-    const listed = measured.has(legs);
+    const [leg, other] = BODY_SIDES.filter((s) => lost.includes(s.thigh));
+    const expected = leg && measured?.[other ? 'both' : leg.name];
+    if (expected !== undefined) {
+      const legs = surfaceDigest(after.filter((s) => s.group === G.Lower));
+      if (legs !== expected)
+        refuse(where, `not the measured legs, but ${legs}`);
+    }
     for (const { what, side, group, own } of parts) {
       const whole = own.every((f) => damaged.get(group)!.has(f));
       const gone =
         group === G.Lower &&
-        (listed ||
+        (expected !== undefined ||
           (lost.some((s) => s === side?.thigh) &&
             !own.some((f) => unremoved.has(f))));
       if (!whole && !gone)
-        refuse(
-          side?.name ?? 'centre',
-          `losing ${where} cuts ${what}` +
-            (legs && !listed ? `, and leaves unlisted legs ${legs}` : ''),
-        );
+        refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
     }
     const open = countOpenSeams(body, after, selected);
     if (open) refuse(where, `${open} open edges`);
@@ -322,7 +325,7 @@ export function handOver(
   planned: readonly ISectionCut[],
   label: string,
   place: Place,
-  measured?: ReadonlySet<string>,
+  measured?: MeasuredLegs,
 ): { readonly body: Surfaces; readonly cuts: readonly ISectionCut[] } {
   const body = moveHipTops(surfaces, planned, label);
   const cuts = place(body);

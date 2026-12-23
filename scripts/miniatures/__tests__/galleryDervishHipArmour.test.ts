@@ -323,7 +323,7 @@ for (const level of LEVELS) {
           : c,
       );
       expect(() => dervishHipArmour(DERVISH, level, strip, higher)).toThrow(
-        /centre: losing left-thigh cuts .* leaves unlisted legs \w{64}$/,
+        /left-thigh: not the measured legs, but \w{64}$/,
       );
 
       const [{ offset, rise }] = plate.walls;
