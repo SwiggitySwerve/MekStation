@@ -43,6 +43,7 @@ import path from 'node:path';
 
 import type { ICampaignBattleUnitManifestRecord } from '@/lib/campaign/battleUnitManifest';
 import type { IPilotVaultPort } from '@/lib/campaign/campaignDayStores';
+import type { OwnedForceMaterializationResult } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
 import type {
   FastForwardBattleRunner,
   FastForwardBridgedScenarioHandoff,
@@ -72,12 +73,14 @@ import {
 } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { NobodyCanDeployError } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import {
   type CanonicalCombatCatalogSnapshot,
   admitCampaignLaunch,
   snapshotFromNodeCatalogIndex,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
+  type IUnitReadiness,
   selectUnitReadiness,
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -317,6 +320,43 @@ function ensureRealPilotIds(
 }
 
 // =============================================================================
+// Who deploys
+// =============================================================================
+
+/** Blockers that mean the campaign's records are unusable, not that a unit is unfit. */
+const BROKEN_RECORD_BLOCKERS: ReadonlySet<string> = new Set([
+  'readiness_authority_loading',
+  'readiness_authority_unavailable',
+  'unit_record_missing',
+  'pilot_record_missing',
+]);
+
+/** Throws when a unit's readiness could not be read from the campaign's records. */
+function assertReadinessKnown(readiness: readonly IUnitReadiness[]): void {
+  const broken = readiness
+    .flatMap((unit) => unit.reasons)
+    .find((reason) => BROKEN_RECORD_BLOCKERS.has(reason.code));
+  if (broken) throw new Error(broken.message);
+}
+
+/** The owned forces without the given units, and without slots left empty. */
+function withoutUnits(
+  forces: OwnedForceMaterializationResult,
+  unitIds: ReadonlySet<string>,
+): OwnedForceMaterializationResult {
+  if (forces.kind !== 'materialized' || unitIds.size === 0) return forces;
+  return {
+    ...forces,
+    slots: forces.slots
+      .map((slot) => ({
+        ...slot,
+        units: slot.units.filter((unit) => !unitIds.has(unit.reference.unitId)),
+      }))
+      .filter((slot) => slot.units.length > 0),
+  };
+}
+
+// =============================================================================
 // Runner
 // =============================================================================
 
@@ -327,6 +367,9 @@ function ensureRealPilotIds(
  * with no resolvable player force — left to the runner's judgment per
  * design Open Questions, since the bridge itself could not resolve a
  * force to fight with.
+ *
+ * A unit the ordinary launch check blocks stays home and the rest fight.
+ * Throws `NobodyCanDeployError` when that leaves none, before any write.
  *
  * Reads the LIVE campaign from `options.stores` rather than
  * accepting one as a parameter: the driver (`fastForwardCampaign`)
@@ -388,13 +431,17 @@ export async function runFastForwardBattle(
       pilots: stores.getRoster().pilots,
     }),
   );
-  const blocked = readiness.find((unit) => unit.status === 'blocked');
-  if (blocked)
-    throw new Error(
-      blocked.reasons.find((reason) => reason.severity === 'blocker')
-        ?.message ?? 'Unit cannot deploy.',
-    );
-  const rosterUnits = readiness.map((unit) => unit.unit);
+  assertReadinessKnown(readiness);
+  const stayingHome = new Set(
+    readiness
+      .filter((unit) => unit.status === 'blocked')
+      .map((unit) => unit.unit.unitId),
+  );
+  const rosterUnits = readiness
+    .map((unit) => unit.unit)
+    .filter((unit) => !stayingHome.has(unit.unitId));
+  if (rosterUnits.length === 0)
+    throw new NobodyCanDeployError(handoff.scenarioId);
   const {
     catalog,
     assignedDesigns,
@@ -468,7 +515,9 @@ export async function runFastForwardBattle(
     catalog,
     assignedDesigns,
     fetchImpl,
-    ...(ownedForces === undefined ? {} : { ownedForces }),
+    ...(ownedForces === undefined
+      ? {}
+      : { ownedForces: withoutUnits(ownedForces, stayingHome) }),
   });
 
   // Task 3.3(c): read the created forces back through the router rather

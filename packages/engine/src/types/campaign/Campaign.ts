@@ -664,6 +664,15 @@ function generateUniqueId(prefix: string): string {
   return `${prefix}-${timestamp}-${random}`;
 }
 
+/**
+ * Today on the player's own calendar, as a campaign date: midnight UTC of the
+ * local date, because a campaign date is read as its UTC date.
+ */
+function campaignStartDateToday(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
 export function createCampaign(
   name: string,
   factionId: string,
@@ -671,6 +680,7 @@ export function createCampaign(
   campaignType: CampaignType = CampaignType.MERCENARY,
 ): ICampaign {
   const now = new Date().toISOString();
+  const startDate = campaignStartDateToday();
   const defaultOptions = createDefaultCampaignOptions();
   const mergedOptions: ICampaignOptions = options
     ? { ...defaultOptions, ...options }
@@ -682,7 +692,7 @@ export function createCampaign(
   return {
     id: generateUniqueId('campaign'),
     name,
-    currentDate: new Date(),
+    currentDate: startDate,
     factionId,
     forces: new Map(),
     rootForceId,
@@ -695,7 +705,7 @@ export function createCampaign(
     shoppingList: { items: [] },
     options: mergedOptions,
     campaignType,
-    campaignStartDate: new Date(),
+    campaignStartDate: startDate,
     createdAt: now,
     updatedAt: now,
     // Per canonicalize-unit-combat-state PR-A: ICampaign owns the

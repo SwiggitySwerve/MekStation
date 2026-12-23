@@ -53,6 +53,8 @@ interface AddSelectedUnitInput {
 }
 
 interface AddSelectedPilotInput {
+  /** The campaign date the pilot joined on. */
+  hireDate: Date;
   pilot: RegisteredSelectedPilot;
   pilotAssignments: PilotAssignments;
 }
@@ -179,11 +181,12 @@ function addSelectedUnitToRoster(input: AddSelectedUnitInput): void {
 }
 
 function createPilotState({
+  hireDate,
   pilot,
   pilotAssignments,
 }: AddSelectedPilotInput): ICampaignRosterEntry {
   return {
-    ...initialRosterPilotEntry(pilot.vaultPilotId, pilot.name, new Date()),
+    ...initialRosterPilotEntry(pilot.vaultPilotId, pilot.name, hireDate),
     assignedUnitId: getAssignedUnitIdForPilot(
       pilotAssignments,
       pilot.vaultPilotId,
@@ -270,8 +273,10 @@ export async function submitCampaignCreation({
       // whose design cannot be resolved simply gets no entry.
       await ensureCampaignUnitMaxStates();
 
+      const hireDate = store.getState().campaign?.currentDate ?? new Date();
       for (const pilot of registeredPilots) {
         addSelectedPilotToRoster({
+          hireDate,
           pilot,
           pilotAssignments: resolvedPilotAssignments,
         });
