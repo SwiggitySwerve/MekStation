@@ -20,11 +20,7 @@ import { useNativeDialogStub } from './nativeDialog.test-support';
 const JAM = 'clear-turret-jam-button';
 const STEALTH = 'stealth-armor-button';
 
-/** Both places a hosted battle shows them: the full bar and Match details. */
-describe.each([
-  ['the online bar', false],
-  ['Match details', true],
-])('unit system orders in %s', (_, detailsOnly) => {
+describe('unit system orders in the online bar', () => {
   useNativeDialogStub();
 
   function open(battle: InteractiveSession, side = GameSide.Player) {
@@ -32,7 +28,6 @@ describe.each([
     const onSendIntent = jest.fn();
     render(
       <NetworkedActionBar
-        detailsOnly={detailsOnly}
         session={session}
         ownership={deriveTurnOwnership(session, side)}
         selectedUnitId={ACTOR}

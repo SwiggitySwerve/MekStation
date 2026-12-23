@@ -70,7 +70,6 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.
 - **Remaining piloting-roll and phase-damage differences from MegaMek.** _Where:_ the open changes `close-combat-psr-parity-gaps` and `align-runner-phase-damage-and-heat-psr`.
 - **Six GM battle corrections.** Position, damage, heat, initiative, rescue and objective edits stay disabled until each writes an event, because the next event would erase them.
-- **Clear Turret Jam and Stealth Armor in solo campaign battles.** Skirmishes and online battles offer both orders; a campaign battle accepts neither. _Where:_ `packages/play/src/lib/campaign/battle/campaignAction.ts`.
 - **RISC laser pulse module.** It can be mounted but changes nothing in a battle.
 - **Missile and ECM choices.** The player cannot choose which ammunition an MML fires indirectly, iATMs have no indirect fire or special rounds, and Angel ECM does not break missile locks.
 - **Vehicle and aircraft damage without effect.** A vehicle's "weapon jammed" critical does nothing, its Gauss rifles do not explode, and an aircraft never flies out of control.
