@@ -197,6 +197,18 @@ export function isActiveRepairTicket<
   }
 }
 
+/** The order open tickets are worked in: player priority, then age. */
+export function inWorkOrder(
+  queue: readonly IRepairTicket[],
+): readonly IRepairTicket[] {
+  return [...queue].sort((a, b) => {
+    const priorityA = a.priority ?? Number.MAX_SAFE_INTEGER;
+    const priorityB = b.priority ?? Number.MAX_SAFE_INTEGER;
+    if (priorityA !== priorityB) return priorityA - priorityB;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+}
+
 export function completeRepairTicket(
   ticket: IRepairTicket,
   inventory: IPartsInventory | undefined,

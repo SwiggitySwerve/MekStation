@@ -4,8 +4,12 @@ import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { partIdFor } from '../partIdentity';
-import { countParts } from '../partsInventory';
-import { isActiveRepairTicket } from './repairTicketLifecycle';
+import {
+  consumeRequiredParts,
+  countParts,
+  hasRequiredParts,
+} from '../partsInventory';
+import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
 export interface IPartNeed {
   readonly partId: string;
@@ -61,4 +65,24 @@ export function partsNeeded(
       quantity: need.quantity - (covered.get(need.partId) ?? 0),
     }))
     .filter((need) => need.quantity > 0);
+}
+
+/**
+ * Ids of the open tickets whose parts are all on hand. Each takes its parts in
+ * work order, so one part is not promised twice. Stock itself is not changed.
+ */
+export function ticketsFilledFromStores(
+  queue: readonly IRepairTicket[] | undefined,
+  inventory: IPartsInventory | undefined,
+): ReadonlySet<string> {
+  let stock = inventory ?? [];
+  const filled = new Set<string>();
+  for (const ticket of inWorkOrder(
+    (queue ?? []).filter(isActiveRepairTicket),
+  )) {
+    if (!hasRequiredParts(stock, ticket.partsRequired)) continue;
+    stock = consumeRequiredParts(stock, ticket.partsRequired);
+    filled.add(ticket.ticketId);
+  }
+  return filled;
 }
