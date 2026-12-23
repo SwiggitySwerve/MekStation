@@ -155,7 +155,7 @@ async function seedLongCampaign(page: Page): Promise<SeededLongCampaign> {
       },
     ];
     const salvageCandidate = {
-      source: 'component',
+      source: 'part',
       unitId: 'enemy-long-catapult',
       designation: 'Catapult Salvage Bundle',
       destroyedFromBattle: 'long-match-010',
