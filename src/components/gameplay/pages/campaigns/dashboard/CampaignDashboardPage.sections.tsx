@@ -6,6 +6,7 @@ import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/m
 import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, Card, EmptyState, PageLayout } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { UnitReadinessReasons } from '@/pages-modules/gameplay/campaigns/missionLaunchReadinessPanel';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -124,7 +125,7 @@ export function CampaignHeaderContent({
       <div className="text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold">
-          {currentDate.toLocaleDateString()}
+          {formatCampaignDate(currentDate)}
         </p>
       </div>
       <div className="flex items-center gap-2">

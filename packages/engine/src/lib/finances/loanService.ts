@@ -106,7 +106,7 @@ export function createLoan(
   );
 
   const nextPaymentDate = new Date(startDate);
-  nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 1);
+  nextPaymentDate.setUTCMonth(nextPaymentDate.getUTCMonth() + 1);
 
   return {
     id: generateUUID(),
@@ -147,7 +147,7 @@ export function makePayment(loan: ILoan): PaymentResult {
   const newPaymentsRemaining = Math.max(0, loan.paymentsRemaining - 1);
 
   const nextPaymentDate = new Date(loan.nextPaymentDate);
-  nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 1);
+  nextPaymentDate.setUTCMonth(nextPaymentDate.getUTCMonth() + 1);
 
   const updatedLoan: ILoan = {
     ...loan,

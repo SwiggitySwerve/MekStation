@@ -16,6 +16,8 @@
 
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';
+
 import { campaignDaysBetween } from './campaignCalendar';
 
 /** How many in-game days an applied outcome stays in `recentlyAppliedOutcomes`. */
@@ -39,6 +41,28 @@ export function withAppliedOn<T extends IAppliedCombatOutcome>(
   return hasValidAppliedOn(outcome)
     ? outcome
     : { ...outcome, appliedOn: day.toISOString() };
+}
+
+/**
+ * The outcome without its event log, which is most of a campaign's save. The
+ * match log keeps the battle for its replay (a hosted battle's match store and
+ * a Solo battle's record do the same), and nothing reads events from an applied
+ * outcome except how a unit left the battle in outcomes older than
+ * `delta.exitReason`, so that is written down first. An outcome marked
+ * `onlyLogCopy` keeps its log.
+ */
+export function withoutStoredLog(
+  outcome: IAppliedCombatOutcome,
+): IAppliedCombatOutcome {
+  if (outcome.onlyLogCopy || outcome.report.log.length === 0) return outcome;
+  return {
+    ...outcome,
+    report: { ...outcome.report, log: [] },
+    unitDeltas: outcome.unitDeltas.map((delta) => {
+      const exitReason = readDeltaExitReason(outcome, delta);
+      return exitReason === null ? delta : { ...delta, exitReason };
+    }),
+  };
 }
 
 /**

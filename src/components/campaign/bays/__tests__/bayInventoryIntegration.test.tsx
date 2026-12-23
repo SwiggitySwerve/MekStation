@@ -171,7 +171,7 @@ describe('Bay inventory integration', () => {
 
   it('the Repair Bay renders the projected tickets grouped by unit', () => {
     const repairBay = selectRepairBay(campaign);
-    render(<RepairBay repairBay={repairBay} onReorder={() => {}} />);
+    render(<RepairBay units={[]} repairBay={repairBay} onReorder={() => {}} />);
     expect(
       screen.getByTestId('repair-unit-group-unit-atlas'),
     ).toBeInTheDocument();
@@ -210,7 +210,11 @@ describe('Bay inventory integration', () => {
     expect(selectMedicalBay(fresh)).toEqual([]);
 
     render(
-      <RepairBay repairBay={selectRepairBay(fresh)} onReorder={() => {}} />,
+      <RepairBay
+        units={[]}
+        repairBay={selectRepairBay(fresh)}
+        onReorder={() => {}}
+      />,
     );
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
   });

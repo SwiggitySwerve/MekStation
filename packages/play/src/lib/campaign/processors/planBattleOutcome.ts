@@ -28,7 +28,7 @@ import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
 import type { IDayEvent } from '../dayPipeline';
 import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
 
-import { withAppliedOn } from '../appliedOutcomes';
+import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
 import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
@@ -197,7 +197,7 @@ export function planBattleOutcome({
   // T1: the manifest moves onto the applied record, so later readers of
   // `recentlyAppliedOutcomes` (repair queue) map deltas the same way.
   const appliedRecord: IAppliedCombatOutcome = withAppliedOn(
-    { ...outcome, unitManifest: plan.appliedManifest },
+    withoutStoredLog({ ...outcome, unitManifest: plan.appliedManifest }),
     campaign.currentDate,
   );
   const recentlyApplied: readonly IAppliedCombatOutcome[] = [

@@ -28,7 +28,11 @@ import {
   PilotFinalStatus,
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, type IGameEvent } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 import { logger } from '@/utils/logger';
 
@@ -140,6 +144,21 @@ function outcome(deltas: readonly IUnitCombatDelta[]): ICombatOutcome {
   };
 }
 
+/** The battle with a log in which the opponent retreats. */
+function withExitLog(battle: ICombatOutcome): ICombatOutcome {
+  const retreat: IGameEvent = {
+    id: 'event-1',
+    gameId: MATCH,
+    sequence: 1,
+    timestamp: '3025-06-15T12:00:00Z',
+    type: GameEventType.UnitRetreated,
+    turn: 5,
+    phase: GamePhase.End,
+    payload: { unitId: OPPONENT_SESSION_ID, retreatEdge: 'north', turn: 5 },
+  };
+  return { ...battle, report: { ...battle.report, log: [retreat] } };
+}
+
 function rosterEntry(): ICampaignRosterEntry {
   return {
     pilotId: PILOT_ID,
@@ -244,6 +263,46 @@ describe('postBattleProcessor launch manifest (T1)', () => {
       (o) => o.matchId === MATCH,
     ) as IAppliedCombatOutcome | undefined;
     expect(record?.unitManifest).toEqual(fullManifest);
+  });
+
+  it('records the applied outcome without its event log, keeping how each unit left', () => {
+    const battle = withExitLog(outcome(fullDeltas));
+    const result = postBattleProcessor.process(
+      campaignWith({
+        pendingBattleOutcomes: [battle],
+        battleUnitManifests: { [MATCH]: pending(fullManifest) },
+      }),
+      new Date('3025-06-15T00:00:00Z'),
+    );
+    const [record] =
+      (result.campaign as ICampaignWithBattleState).recentlyAppliedOutcomes ??
+      [];
+
+    expect(record.report.log).toEqual([]);
+    expect(record.report.units).toEqual(battle.report.units);
+    expect(record.unitDeltas.map((entry) => entry.exitReason)).toEqual([
+      undefined,
+      undefined,
+      'retreated',
+    ]);
+  });
+
+  it('keeps the event log of a battle whose runner stores it nowhere else', () => {
+    const battle: IAppliedCombatOutcome = {
+      ...withExitLog(outcome(fullDeltas)),
+      onlyLogCopy: true,
+    };
+    const result = postBattleProcessor.process(
+      campaignWith({
+        pendingBattleOutcomes: [battle],
+        battleUnitManifests: { [MATCH]: pending(fullManifest) },
+      }),
+      new Date('3025-06-15T00:00:00Z'),
+    );
+    const [record] =
+      (result.campaign as ICampaignWithBattleState).recentlyAppliedOutcomes ??
+      [];
+    expect(record.report.log).toEqual(battle.report.log);
   });
 
   it('T3: an unmappable player delta keeps the outcome queued with no side effects; a retry with a manifest applies once', () => {

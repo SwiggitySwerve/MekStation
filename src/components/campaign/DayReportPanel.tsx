@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   DayReport,
   HealedPersonEvent,
@@ -259,7 +260,7 @@ export function DayReportPanel({
           <h3 className="text-text-theme-primary text-base font-semibold">
             {isMultiDay
               ? `Day Report — ${reports.length} days processed`
-              : `Day Report — ${reports[0].date.toLocaleDateString()}`}
+              : `Day Report — ${formatCampaignDate(reports[0].date)}`}
           </h3>
           <button
             onClick={onDismiss}
@@ -304,7 +305,7 @@ export function DayReportPanel({
                   className="border-border-theme-subtle rounded border"
                 >
                   <summary className="text-text-theme-primary cursor-pointer px-3 py-2 text-sm font-medium">
-                    {report.date.toLocaleDateString()}
+                    {formatCampaignDate(report.date)}
                   </summary>
                   <div className="border-border-theme-subtle border-t px-3 py-3">
                     <DayReportDayBody
