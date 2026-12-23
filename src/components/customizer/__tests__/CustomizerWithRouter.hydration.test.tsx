@@ -43,10 +43,21 @@ jest.mock('@/hooks/useAutoSaveIndicator', () => ({
 }));
 
 jest.mock('@/components/customizer/UnitTypeRouter', () => ({
-  UnitTypeRouter: ({ activeTab }: { activeTab: TabInfo | null }) => {
+  UnitTypeRouter: ({
+    activeTab,
+    onTabChange,
+  }: {
+    activeTab: TabInfo | null;
+    onTabChange: (tabId: string) => void;
+  }) => {
     if (activeTab?.name === 'Crashing Unit') throw new Error('editor failed');
     return (
-      <div>{activeTab ? `Editing ${activeTab.name}` : 'No unit selected'}</div>
+      <>
+        <div>
+          {activeTab ? `Editing ${activeTab.name}` : 'No unit selected'}
+        </div>
+        <button onClick={() => onTabChange('preview')}>Open Preview</button>
+      </>
     );
   },
 }));
@@ -177,5 +188,55 @@ describe('CustomizerWithRouter hydration recovery', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('stays on a newly selected unit while the address still names the old one', async () => {
+    const oldUnit = '00000000-0000-4000-8000-0000000000a1';
+    const newUnit = '00000000-0000-4000-8000-0000000000a2';
+    const router = jest.mocked(useRouter)();
+    const push = jest.fn();
+    jest.mocked(useRouter).mockReturnValue({
+      ...router,
+      query: { slug: [oldUnit, 'preview'] },
+      asPath: `/customizer/${oldUnit}/preview`,
+      push,
+    });
+    const unitTab = (id: string, name: string) => ({
+      id,
+      name,
+      tonnage: 50,
+      techBase: 'Inner Sphere',
+      unitType: 'BattleMech',
+    });
+    localStorage.setItem(
+      'megamek-tab-manager',
+      JSON.stringify({
+        state: {
+          tabs: [unitTab(oldUnit, 'Old Unit'), unitTab(newUnit, 'New Unit')],
+          activeTabId: oldUnit,
+        },
+        version: 0,
+      }),
+    );
+    render(<CustomizerWithRouter />);
+    expect(await screen.findByText('Editing Old Unit')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'New Unit' }));
+
+    expect(screen.getByText('Editing New Unit')).toBeInTheDocument();
+    expect(useTabManagerStore.getState().activeTabId).toBe(newUnit);
+    // The old unit keeps its place in the browser's history.
+    expect(push).toHaveBeenLastCalledWith(
+      `/customizer/${newUnit}/structure`,
+      undefined,
+      { shallow: true },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Preview' }));
+    expect(push).toHaveBeenLastCalledWith(
+      `/customizer/${newUnit}/preview`,
+      undefined,
+      { shallow: true },
+    );
   });
 });
