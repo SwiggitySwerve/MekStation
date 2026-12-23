@@ -41,9 +41,10 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import { toAIUnitState } from './GameEngine.helpers';
-import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
+import { canUnitAct } from './GameEngine.phaseGuards';
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
 export interface IInteractiveSessionAIContext {
@@ -165,8 +166,8 @@ function runInteractiveSessionMovementAI(
         unit: refreshedUnit,
         capability: cap,
         botPlayer: context.botPlayer,
-        weapons,
-        gunnery,
+        weaponsByUnit: context.weaponsByUnit,
+        gunneryByUnit: context.gunneryByUnit,
         d6Roller: context.d6Roller,
       }),
     );
@@ -390,28 +391,15 @@ function emitUnitRetreatedIfNeeded(
 export function buildEnemyAIUnits(
   context: Pick<
     AttackChoiceContext,
-    'getSession' | 'weaponsByUnit' | 'gunneryByUnit'
+    'getSession' | 'weaponsByUnit' | 'gunneryByUnit' | 'grid'
   >,
   side: GameSide,
 ): IAIUnitState[] {
-  const session = context.getSession();
-  const gameUnitSides = indexGameUnitSides(session);
-  return Object.keys(session.currentState.units)
-    .map((uid) => {
-      const unit = session.currentState.units[uid];
-      return toAIUnitState(
-        unit,
-        context.weaponsByUnit.get(uid) ?? [],
-        context.gunneryByUnit.get(uid) ?? 4,
-      );
-    })
-    .filter((unit) => {
-      const unitState = session.currentState.units[unit.unitId];
-      const unitSide = unitState.side ?? gameUnitSides.get(unit.unitId);
-      return (
-        canUnitBeTargeted(unitState) &&
-        unitSide !== undefined &&
-        unitSide !== side
-      );
-    });
+  return visibleOpponents(
+    context.getSession(),
+    context.grid,
+    side,
+    context.weaponsByUnit,
+    context.gunneryByUnit,
+  );
 }
