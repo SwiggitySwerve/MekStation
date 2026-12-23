@@ -87,6 +87,7 @@ export const GATES = [
 // Rules here and below name product source as `src/`, in whichever package it
 // is: matchesAny compares a file by that name.
 const CODE = [
+  /^\.nvmrc$/,
   /^(src|packages|public|desktop|scripts|config)\//,
   /^\.storybook\//,
   /^\.github\/(workflows|actions)\//,
@@ -98,6 +99,7 @@ const CODE = [
 
 // A change here can alter what every check does, so it turns every gate on.
 const GLOBAL = [
+  /^\.nvmrc$/,
   /^package(-lock)?\.json$/,
   /^desktop\/package(-lock)?\.json$/,
   /^tsconfig[^/]*\.json$/,

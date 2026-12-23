@@ -11,8 +11,8 @@ import {
 } from '../ContractLifecycleRules';
 
 describe('contract lifecycle version owner', () => {
-  it('keeps the writer dark and every new rule off legacy', () => {
-    expect(CURRENT_LIFECYCLE_RULES_WRITER).toBe(1);
+  it('signs contracts under the staged rules and keeps them off legacy ones', () => {
+    expect(CURRENT_LIFECYCLE_RULES_WRITER).toBe(2);
     expect(getContractLifecyclePolicy(2)).toEqual({
       kind: 'staged',
       version: 2,
@@ -49,11 +49,6 @@ describe('contract lifecycle version owner', () => {
         )
           continue;
         const source = readFileSync(path, 'utf8');
-        if (/from\s+['"][^'"]*contractCompletion['"]/.test(source)) {
-          violations.push(
-            `${relative(root, path)}: production completion caller in S1`,
-          );
-        }
         if (!source.includes('lifecycleRulesVersion')) continue;
         const file = ts.createSourceFile(
           path,

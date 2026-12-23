@@ -17,6 +17,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { Money } from '@/types/campaign/Money';
 
 const UNIT = 'roster-1';
 const NOW = '3025-06-01T00:00:00.000Z';
@@ -64,6 +65,7 @@ function seed(updates: Partial<ICampaign> = {}): ICampaign {
   const base = store.getState().campaign!;
   store.getState().updateCampaign({
     options: { ...base.options, useAcquisitionSystem: true },
+    finances: { transactions: [], balance: new Money(1_000_000) },
     ...updates,
   });
   return store.getState().campaign!;

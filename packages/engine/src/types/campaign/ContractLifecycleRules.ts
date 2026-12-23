@@ -1,19 +1,15 @@
-/** Version and persisted-state contract for staged completion. Writer stays dark.
- */
+/** Version and persisted-state contract for staged completion. */
 import { z } from 'zod';
 
-/**
- * Do not raise this to 2 until orphaned `.lifecycle` storage slots can be
- * recovered and a second version 2 campaign cannot replace the first one's slot
- * (lifecycleStorage.ts).
- */
-export const CURRENT_LIFECYCLE_RULES_WRITER = 1;
+/** The rules a newly signed contract gets. Never above the reader level. */
+export const CURRENT_LIFECYCLE_RULES_WRITER = 2;
 export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 2;
 
 /** Append-only: never attach a new rule to an already-written version. */
 export const CONTRACT_LIFECYCLE_RULES = Object.freeze({
   stagedCompletion: Object.freeze({ introducedIn: 2 }),
   installments: Object.freeze({ introducedIn: 2 }),
+  monthlyMorale: Object.freeze({ introducedIn: 2 }),
 });
 
 export type ContractLifecyclePolicy =
@@ -33,14 +29,13 @@ export function getContractLifecyclePolicy(
 
 // ---------------------------------------------------------------------------
 // Reader floor (S1b). The reader level is what a build's PROCESSORS implement,
-// not what its validator can parse: the validator accepts 2 from S1, but no
-// processor honours it until S2-S4 land. Raised to 2 only by that slice.
+// not what its validator can parse. Raise it only with the processors.
 // Invariant: WRITER <= READER <= MAX_SUPPORTED.
 // ---------------------------------------------------------------------------
 
 /** Request header a client sends: the highest rules level its processors implement. */
 export const LIFECYCLE_RULES_REQUEST_HEADER = 'X-MekStation-Lifecycle-Rules';
-export const LIFECYCLE_RULES_READER_MAX = 1;
+export const LIFECYCLE_RULES_READER_MAX = 2;
 /** The level every client shipped before S1b reads, and which never changes. */
 export const SHIPPED_LIFECYCLE_READER = 1;
 
@@ -143,6 +138,8 @@ const lifecycleState = z
   .object({
     termDays: unsignedInteger.positive(),
     results: z.array(scenarioResult).readonly(),
+    /** A routed garrison enemy may return after this day. */
+    routedUntil: campaignDate.optional(),
     installments: z
       .object({ paidThrough: unsignedInteger, creditedCents: unsignedInteger })
       .strict()
@@ -167,6 +164,7 @@ const lifecycleState = z
   )
   .readonly();
 
+export type IContractScenarioResult = z.infer<typeof scenarioResult>;
 export type IContractLifecycleState = z.infer<typeof lifecycleState>;
 
 /** Validate without normalizing or adding keys to the stored record. */

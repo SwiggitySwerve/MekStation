@@ -13,6 +13,10 @@ Rules follow MekHQ e7adc2c6f3b17ec8ad243d30843e22207fe935e4:
 
 Therefore GM completion bypasses elapsed work time but blocks an atomic ticket when required parts are missing. It must have the target unit state. It reuses `applyCompletedRepair`, including the existing caps, missing-max fallbacks and per-kind behavior. Existing matched/reserved-part consumption rules remain owned by partsInventory; K8 owns changes there.
 
+## Paying for supplies
+
+Labor is free. Parts are paid for when they are ordered, at the [supply prices](supplyPrice.ts) the Solo workshop charges, under `payForRepairs`, `payForAmmunition` and `acquisitionCostMultiplier`. An order for stores belongs to no unit, so only the part's own technology raises its price. An order the campaign cannot pay for is refused. The [order](orderPayment.ts) keeps what was paid, and cancelling it before it arrives returns exactly that. The day step never charges, so a day played twice cannot charge twice. Orders from older saves were free and return nothing.
+
 ## Second battles
 
 [Settlement](../processors/repairQueueBuilderProcessor.ts) considers the newly applied match, and the day processor every retained one. Before the existing ticket builder computes the deficit, [reconciliation](repairQueueBuilder.reconcile.ts) offsets the points already reserved by active tickets for that unit, location and kind or ammunition bin. A component replacement covers one matching destroyed component. The offset uses a temporary view capped at the recorded maxima. It changes neither saved condition nor existing tickets.

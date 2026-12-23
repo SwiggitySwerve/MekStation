@@ -36,7 +36,7 @@ describe('inert contract display', () => {
     render(
       <MissionCard
         campaignId="camp"
-        mission={contract(2, MissionStatus.ACTIVE)}
+        mission={contract(3, MissionStatus.ACTIVE)}
       />,
     );
     expect(screen.getByTestId('mission-inert-c1')).toHaveTextContent(
@@ -79,7 +79,7 @@ describe('inert contract display', () => {
   it('an inert market offer shows the badge and a disabled Accept with the reason', () => {
     render(
       <OfferCard
-        offer={contract(2, MissionStatus.PENDING)}
+        offer={contract(3, MissionStatus.PENDING)}
         onAccept={jest.fn()}
         onDecline={jest.fn()}
         isBusy={false}

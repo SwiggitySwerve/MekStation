@@ -86,7 +86,8 @@ export const PRESET_FULL: IPresetDefinition = {
 export const PRESET_CUSTOM: IPresetDefinition = {
   id: CampaignPreset.CUSTOM,
   name: 'Custom',
-  description: 'Start from defaults and configure every option manually.',
+  description:
+    'Start from the default options and change them on the Options page of the campaign.',
   icon: '🔧',
   overrides: {},
 };

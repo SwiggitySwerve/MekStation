@@ -1,5 +1,6 @@
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import {
   deserializeCampaignBody,
   serializeCampaign as serializeCampaignBody,
@@ -72,7 +73,7 @@ describe('initial personnel market at campaign creation', () => {
     },
   );
 
-  it('keeps the stock Standard co-op market disabled', () => {
+  it('opens the hiring market of a new Standard co-op campaign', () => {
     const store = useCampaignStore();
     store
       .getState()
@@ -83,11 +84,32 @@ describe('initial personnel market at campaign creation', () => {
         { coopSession: createHostCoopSession('ROOMBB', 'match-b') },
       );
     const campaign = store.getState().campaign as ICampaignWithCommand;
-    expect(campaign.options.personnelMarketStyle).toBe(
-      PersonnelMarketStyle.DISABLED,
-    );
-    expect(campaign.personnelMarket).toBeUndefined();
+    expect(campaign.personnelMarket?.length).toBeGreaterThan(0);
   });
+
+  it.each([PersonnelMarketStyle.DISABLED, undefined])(
+    'leaves hiring off in a saved campaign that has it %s',
+    (personnelMarketStyle) => {
+      const store = useCampaignStore();
+      store
+        .getState()
+        .createCampaign(
+          'Older save',
+          CampaignType.MERCENARY,
+          applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
+        );
+      const { personnelMarket: _open, ...saved } = store.getState()
+        .campaign as ICampaignWithCommand;
+      const loaded = deserializeCampaignBody(
+        serializeCampaignBody({
+          ...saved,
+          options: { ...saved.options, personnelMarketStyle },
+        }),
+      );
+      expect(loaded.options.personnelMarketStyle).toBe(personnelMarketStyle);
+      expect(initializePersonnelMarket(loaded).personnelMarket).toBe(undefined);
+    },
+  );
 
   it('never invents a personnel market for a guest mirror', () => {
     const store = useCampaignStore();

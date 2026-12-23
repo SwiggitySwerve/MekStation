@@ -68,9 +68,9 @@ test('runtime census is dispatch/call only, read-only, coalesced and bounded', (
   const steps = job.steps;
   assert.equal(
     steps.find((step) => step.uses?.startsWith('actions/setup-node@')).with[
-      'node-version'
+      'node-version-file'
     ],
-    '22',
+    '.nvmrc',
   );
   for (const checkout of steps.filter((step) =>
     step.uses?.startsWith('actions/checkout@'),

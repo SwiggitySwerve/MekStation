@@ -37,12 +37,12 @@ export async function copyDirectory(source, target, { filter, link } = {}) {
     fs.cpSync(source, target, {
       recursive: true,
       force: true,
-      filter,
+      // Without a filter, Node before 24.24 loses the folders' permissions.
+      filter: filter ?? (() => true),
       verbatimSymlinks: true,
     });
     return;
   }
-  // Node 22's no-filter cpSync uses default mkdir permissions, not source modes.
   for (const { target } of directories)
     fs.mkdirSync(target, { recursive: true });
   let next = 0;
@@ -68,16 +68,13 @@ export async function copyDirectory(source, target, { filter, link } = {}) {
   await Promise.all(
     Array.from({ length: Math.min(8, files.length) }, () => worker()),
   );
-  // Node 22's filtered JS copier restores source directory modes after their
-  // contents, while its unfiltered native copier keeps default mkdir modes.
-  if (filter) {
-    for (const { target, mode } of directories.toReversed()) {
-      try {
-        if (fs.statSync(target).mode !== mode) fs.chmodSync(target, mode);
-      } catch (error) {
-        if (!failed) failure = error;
-        failed = true;
-      }
+  // Restore the source folders' permissions last: a read-only folder takes no files.
+  for (const { target, mode } of directories.toReversed()) {
+    try {
+      if (fs.statSync(target).mode !== mode) fs.chmodSync(target, mode);
+    } catch (error) {
+      if (!failed) failure = error;
+      failed = true;
     }
   }
   if (failed) throw failure;

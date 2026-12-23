@@ -1,6 +1,6 @@
 /**
  * Starting a co-op session on a campaign that holds a contract above the
- * reader level is refused, with a named reason, until S6 (S1b answer 3).
+ * reader level is refused, with a named reason.
  *
  * The co-op sync path has no version gate, and the guest and host would fold
  * the contract with the legacy rules, so the start itself fails closed. The
@@ -169,7 +169,7 @@ describe('co-op session start on a campaign holding contract rules above the rea
   });
 
   it('refuses the start with a named reason and creates no host', async () => {
-    const campaignId = await persistCampaign(2);
+    const campaignId = await persistCampaign(3);
     const result = await call(coopCreateBody(campaignId));
     expect(result.statusCode).toBe(409);
     expect(result.body).toMatchObject({
@@ -190,7 +190,7 @@ describe('co-op session start on a campaign holding contract rules above the rea
   });
 
   it('refuses when the database is not open yet: the route opens it, as the campaign routes do', async () => {
-    const campaignId = await persistCampaign(2);
+    const campaignId = await persistCampaign(3);
     // A fresh server process: the match route is the first request, so nothing
     // has opened the database that holds the stored campaign.
     resetSQLiteService();
@@ -223,8 +223,8 @@ describe('co-op session start on a campaign holding contract rules above the rea
     expect(result.statusCode).toBe(201);
   });
 
-  it('control: an explicit version 1 contract starts as before', async () => {
-    const campaignId = await persistCampaign(1, true);
+  it.each([1, 2])('starts with a version %s contract', async (version) => {
+    const campaignId = await persistCampaign(version, true);
     const result = await call(coopCreateBody(campaignId));
     expect(result.statusCode).toBe(201);
   });
