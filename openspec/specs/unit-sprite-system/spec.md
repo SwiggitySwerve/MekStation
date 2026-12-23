@@ -73,6 +73,13 @@ The unit sprite system SHALL provide a homemade (not licensed) 2D silhouette for
 - **WHEN** the sprite selector resolves the sprite
 - **THEN** the humanoid biped sprite for the unit's weight class SHALL be returned
 
+#### Scenario: Replays and online matches draw a mech at its recorded size
+
+- **GIVEN** a battle log that records a BattleMech with its tonnage
+- **WHEN** a replay or an online match builds the map token from that log
+- **THEN** the token SHALL carry the same weight class a local battle gives that mech
+- **AND** a mech recorded without usable tonnage SHALL keep the default medium size
+
 ---
 
 ### Requirement: Built-in Facing Indicator

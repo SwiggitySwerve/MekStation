@@ -688,18 +688,29 @@ test('dynamic/unknown matrices, conditions and aggregator bypasses fail closed',
   }
 });
 
-/** Fails unless the advisory reports run in Sim + Pack after its build, tolerated, and Static has none. */
-function assertAdvisoryReports(jobs) {
+/**
+ * Fails unless the advisory reporter (tolerated) and the compiler comparison
+ * (blocking, gated on `compilers`) run in Sim + Pack after its build, and
+ * Static has neither.
+ */
+function assertLateReports(jobs) {
   const sim = jobs['simulation-checks'],
     staticJob = jobs['static-checks'];
-  const advisory = [
+  const mainOnly = "${{ !cancelled() && github.event_name != 'pull_request' }}";
+  const compilers =
+    "${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}";
+  const late = [
     [
       'Prepare source-head graphs and prove advisory reporting read-only',
       'node scripts/ci/budget-github.mjs',
+      true,
+      mainOnly,
     ],
     [
-      'Compare Microsoft TypeScript and tsrs diagnostics (advisory)',
+      'Compare Microsoft TypeScript and tsrs diagnostics',
       'node scripts/qc/tsrs-side-check.mjs',
+      undefined,
+      compilers,
     ],
   ];
   const at = (name) => sim.steps.findIndex((s) => s.name === name);
@@ -708,22 +719,19 @@ function assertAdvisoryReports(jobs) {
   // After every step that feeds a timing budget, census or installer artifact.
   const lastCensus = at('Upload complete installer census');
   assert.ok(lastCensus > build);
-  for (const [name, command] of advisory) {
+  for (const [name, command, tolerated, condition] of late) {
     const step = sim.steps[at(name)];
     assert.ok(step?.run.includes(command), name);
     assert.ok(at(name) > lastCensus, `${name} runs after the last census`);
-    assert.equal(step['continue-on-error'], true, name);
-    assert.equal(
-      step.if,
-      "${{ !cancelled() && github.event_name != 'pull_request' }}",
-      name,
-    );
+    assert.equal(step['continue-on-error'], tolerated, name);
+    assert.equal(step.if, condition, name);
   }
   // The side-check's compilers read the generated route types.
   assert.ok(
     at('Generate Next.js route types') <
-      at('Compare Microsoft TypeScript and tsrs diagnostics (advisory)'),
+      at('Compare Microsoft TypeScript and tsrs diagnostics'),
   );
+  assert.equal(sim.steps[at('Generate Next.js route types')].if, compilers);
   for (const [name, artifact] of [
     ['Upload canonical reporter inputs', 'ci-budget-inputs'],
     ['Upload in-Actions reporter dry-run proof', 'ci-budget-report-proof'],
@@ -739,14 +747,14 @@ function assertAdvisoryReports(jobs) {
   }
   // Static Checks no longer carries them.
   for (const step of staticJob.steps) {
-    assert.ok(!advisory.some(([name]) => name === step.name), step.name);
+    assert.ok(!late.some(([name]) => name === step.name), step.name);
     assert.ok(!/budget-github|tsrs/.test(step.run ?? ''), step.name);
     assert.ok(!/ci-budget-(inputs|report-proof)/.test(step.with?.name ?? ''));
   }
 }
 
-test('advisory reports run late in Simulation Checks and Linux Pack, every advisory step tolerated, none in Static', () => {
-  assertAdvisoryReports(workflow.jobs);
+test('the reporter and compiler comparison run late in Simulation Checks and Linux Pack, only the reporter tolerated, none in Static', () => {
+  assertLateReports(workflow.jobs);
   // No new job: the aggregator still needs every job.
   assert.deepEqual(
     [...workflow.jobs['lint-and-test'].needs].sort(),
@@ -754,28 +762,32 @@ test('advisory reports run late in Simulation Checks and Linux Pack, every advis
       .filter((id) => id !== 'lint-and-test')
       .sort(),
   );
-  // Mutants: an advisory step that can fail its job, one back in Static
-  // Checks, and one moved before the build are refused.
-  const tolerated = structuredClone(workflow.jobs);
-  delete tolerated['simulation-checks'].steps.find(
-    (s) =>
-      s.name === 'Compare Microsoft TypeScript and tsrs diagnostics (advisory)',
+  // Mutants: a reporter that can fail its job, a comparison that cannot, one
+  // back in Static Checks, and one moved before the build are refused.
+  const strict = structuredClone(workflow.jobs);
+  delete strict['simulation-checks'].steps.find(
+    (s) => s.run === 'node scripts/ci/budget-github.mjs',
   )['continue-on-error'];
-  assert.throws(() => assertAdvisoryReports(tolerated));
+  assert.throws(() => assertLateReports(strict));
+  const tolerated = structuredClone(workflow.jobs);
+  tolerated['simulation-checks'].steps.find(
+    (s) => s.run === 'node scripts/qc/tsrs-side-check.mjs',
+  )['continue-on-error'] = true;
+  assert.throws(() => assertLateReports(tolerated));
   const back = structuredClone(workflow.jobs);
   back['static-checks'].steps.push(
     back['simulation-checks'].steps.find(
       (s) => s.run === 'node scripts/ci/budget-github.mjs',
     ),
   );
-  assert.throws(() => assertAdvisoryReports(back));
+  assert.throws(() => assertLateReports(back));
   const early = structuredClone(workflow.jobs);
   const steps = early['simulation-checks'].steps;
   const reporter = steps.findIndex(
     (s) => s.run === 'node scripts/ci/budget-github.mjs',
   );
   steps.unshift(...steps.splice(reporter, 1));
-  assert.throws(() => assertAdvisoryReports(early), /after the last census/);
+  assert.throws(() => assertLateReports(early), /after the last census/);
   // After the build but before the web census and Linux pack is refused too.
   const midway = structuredClone(workflow.jobs);
   const midSteps = midway['simulation-checks'].steps;
@@ -788,7 +800,7 @@ test('advisory reports run late in Simulation Checks and Linux Pack, every advis
     0,
     ...moved,
   );
-  assert.throws(() => assertAdvisoryReports(midway), /after the last census/);
+  assert.throws(() => assertLateReports(midway), /after the last census/);
 });
 
 test('actual aggregator boundary rejects failures, unexpected skips, unknown/missing results and forged gates', () => {
