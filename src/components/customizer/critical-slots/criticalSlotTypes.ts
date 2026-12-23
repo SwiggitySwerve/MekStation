@@ -21,12 +21,6 @@ export interface CritEntry {
   isDoubleSlot: boolean;
 }
 
-export function flattenEntries(entries: CritEntry[]): SlotContent[] {
-  return entries.flatMap((entry) =>
-    entry.secondary ? [entry.primary, entry.secondary] : [entry.primary],
-  );
-}
-
 export function slotsToCritEntries(
   slots: SlotContent[],
   isSuperheavy: boolean = false,

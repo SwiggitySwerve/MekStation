@@ -1,8 +1,6 @@
 /**
- * Unit tests for ArmorDiagramForType selector.
- *
- * Asserts the routing switch picks the correct per-type diagram
- * component based on the supplied unit.type.
+ * The customizer shell renders `ArmorDiagramComponent` from the unit type's
+ * descriptor. Asserts each non-mech unit type maps to its own diagram.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -16,7 +14,7 @@ import { useVehicleStore } from '@/stores/useVehicleStore';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { ArmorDiagramForType } from '../ArmorDiagramForType';
+import { getCustomizerDescriptor } from '../customizerTypeRegistry';
 
 jest.mock('@/stores/useVehicleStore');
 jest.mock('@/stores/useAerospaceStore');
@@ -95,37 +93,43 @@ beforeEach(() => {
     })) as never);
 });
 
-describe('ArmorDiagramForType — Per-Type Diagram Selection', () => {
+/** Renders the diagram the descriptor registry maps to `unitType`. */
+function DescriptorArmorDiagram({ unitType }: { unitType: UnitType }) {
+  const { ArmorDiagramComponent } = getCustomizerDescriptor(unitType);
+  return <ArmorDiagramComponent />;
+}
+
+describe('customizer descriptor armor diagrams', () => {
   it('routes VEHICLE to VehicleArmorDiagram', () => {
-    render(<ArmorDiagramForType unitType={UnitType.VEHICLE} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.VEHICLE} />);
     expect(screen.getByTestId('vehicle-armor-diagram')).toBeInTheDocument();
     expect(screen.queryByTestId('aerospace-armor-diagram')).toBeNull();
     expect(screen.queryByTestId('infantry-platoon-counter')).toBeNull();
   });
 
   it('routes VTOL to VehicleArmorDiagram', () => {
-    render(<ArmorDiagramForType unitType={UnitType.VTOL} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.VTOL} />);
     expect(screen.getByTestId('vehicle-armor-diagram')).toBeInTheDocument();
   });
 
   it('routes SUPPORT_VEHICLE to VehicleArmorDiagram', () => {
-    render(<ArmorDiagramForType unitType={UnitType.SUPPORT_VEHICLE} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.SUPPORT_VEHICLE} />);
     expect(screen.getByTestId('vehicle-armor-diagram')).toBeInTheDocument();
   });
 
   it('routes AEROSPACE to AerospaceArmorDiagram', () => {
-    render(<ArmorDiagramForType unitType={UnitType.AEROSPACE} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.AEROSPACE} />);
     expect(screen.getByTestId('aerospace-armor-diagram')).toBeInTheDocument();
     expect(screen.queryByTestId('vehicle-armor-diagram')).toBeNull();
   });
 
   it('routes CONVENTIONAL_FIGHTER to AerospaceArmorDiagram', () => {
-    render(<ArmorDiagramForType unitType={UnitType.CONVENTIONAL_FIGHTER} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.CONVENTIONAL_FIGHTER} />);
     expect(screen.getByTestId('aerospace-armor-diagram')).toBeInTheDocument();
   });
 
   it('routes INFANTRY to InfantryPlatoonCounter (NOT a per-location diagram)', () => {
-    render(<ArmorDiagramForType unitType={UnitType.INFANTRY} />);
+    render(<DescriptorArmorDiagram unitType={UnitType.INFANTRY} />);
     expect(screen.getByTestId('infantry-platoon-counter')).toBeInTheDocument();
     expect(screen.queryByTestId('vehicle-armor-diagram')).toBeNull();
     expect(screen.queryByTestId('aerospace-armor-diagram')).toBeNull();
@@ -133,7 +137,7 @@ describe('ArmorDiagramForType — Per-Type Diagram Selection', () => {
 
   it('routes BATTLE_ARMOR to BattleArmorPipGrid', () => {
     const { container } = render(
-      <ArmorDiagramForType unitType={UnitType.BATTLE_ARMOR} />,
+      <DescriptorArmorDiagram unitType={UnitType.BATTLE_ARMOR} />,
     );
     // BattleArmorPipGrid does not have a single testid wrapper — check for
     // its trooper-column structure via the pip-grid's signature aria label.
@@ -142,7 +146,7 @@ describe('ArmorDiagramForType — Per-Type Diagram Selection', () => {
 
   it('routes PROTOMECH to ProtoMechArmorDiagram', () => {
     const { container } = render(
-      <ArmorDiagramForType unitType={UnitType.PROTOMECH} />,
+      <DescriptorArmorDiagram unitType={UnitType.PROTOMECH} />,
     );
     // ProtoMech diagram renders 5 ArmorLocationBlocks (Head, Torso, LA, RA, Legs).
     // Check for its signature compact-grid container.

@@ -5,12 +5,9 @@ import React from 'react';
 import { MechLocation } from '@/types/construction';
 
 import {
-  BATTLEMECH_SILHOUETTE,
   FIGHTER_LOCATION_LABELS,
   FIGHTER_SILHOUETTE,
-  GEOMETRIC_SILHOUETTE,
   getLocationLabel,
-  MEGAMEK_SILHOUETTE,
   QUAD_SILHOUETTE,
   REALISTIC_SILHOUETTE,
   type SilhouetteConfig,
@@ -133,18 +130,6 @@ export const RealisticBiped: Story = {
   render: () => <SilhouettePreview config={REALISTIC_SILHOUETTE} />,
 };
 
-export const BattleMechBiped: Story = {
-  render: () => <SilhouettePreview config={BATTLEMECH_SILHOUETTE} />,
-};
-
-export const MegaMekBiped: Story = {
-  render: () => <SilhouettePreview config={MEGAMEK_SILHOUETTE} />,
-};
-
-export const GeometricBiped: Story = {
-  render: () => <SilhouettePreview config={GEOMETRIC_SILHOUETTE} />,
-};
-
 export const Quad: Story = {
   render: () => <SilhouettePreview config={QUAD_SILHOUETTE} variant="quad" />,
 };
@@ -159,51 +144,4 @@ export const Fighter: Story = {
   render: () => (
     <SilhouettePreview config={FIGHTER_SILHOUETTE} variant="fighter" />
   ),
-};
-
-export const VariantGallery: Story = {
-  render: () => (
-    <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-      {(
-        [
-          {
-            label: 'Realistic',
-            config: REALISTIC_SILHOUETTE,
-            variant: 'biped',
-          },
-          {
-            label: 'BattleMech',
-            config: BATTLEMECH_SILHOUETTE,
-            variant: 'biped',
-          },
-          { label: 'MegaMek', config: MEGAMEK_SILHOUETTE, variant: 'biped' },
-          {
-            label: 'Geometric',
-            config: GEOMETRIC_SILHOUETTE,
-            variant: 'biped',
-          },
-        ] as const
-      ).map(({ label, config, variant }) => (
-        <div
-          key={label}
-          className="bg-surface-base border-border-theme flex flex-col items-center gap-2 rounded border p-3"
-        >
-          <SilhouettePreview config={config} variant={variant} height={220} />
-          <span className="text-text-theme-primary text-xs font-medium">
-            {label}
-          </span>
-        </div>
-      ))}
-    </div>
-  ),
-  parameters: {
-    layout: 'fullscreen',
-  },
-  decorators: [
-    (Story) => (
-      <div className="bg-surface-deep p-6">
-        <Story />
-      </div>
-    ),
-  ],
 };

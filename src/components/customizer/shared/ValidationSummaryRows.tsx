@@ -25,11 +25,12 @@ import {
   type BuildStatusSummary,
   type ValidationNote,
 } from './buildStatusSummary';
-import { type ValidationIconSeverity } from './ValidationIssueIcon';
 import {
   formatValidationMessage,
   overweightHeading,
 } from './validationMessageFormatting';
+
+type ValidationIconSeverity = 'error' | 'warning' | 'info';
 
 export interface ValidationIssue {
   error: IUnitValidationError;

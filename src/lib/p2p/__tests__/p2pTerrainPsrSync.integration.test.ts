@@ -34,7 +34,6 @@ import {
 } from '../gameSessionChannel';
 import { createHostIntentRouter } from '../hostIntentRouter';
 import { buildDeclareMovementIntent } from '../intentTranslation';
-import { applyMirrorEvent, createMirrorSession } from '../mirrorSession';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-04-30T00:00:00.000Z';
@@ -106,9 +105,9 @@ describe('P2P sync of interactive terrain PSRs', () => {
       localPeerId: GUEST_PEER,
       eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
     });
-    let guestSession = createMirrorSession(CONFIG, UNITS, OPTIONS);
+    let guestSession = createGameSession(CONFIG, UNITS, OPTIONS);
     const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
-      guestSession = applyMirrorEvent(guestSession, event);
+      guestSession = appendEvent(guestSession, event);
     });
 
     // Host reaches the Movement phase through real events, broadcasting each.
@@ -190,14 +189,14 @@ describe('P2P sync of interactive terrain PSRs', () => {
 
     // Reconnect: a fresh mirror rebuilt from the replay stream converges too,
     // even with the events chunked and delivered out of order.
-    let rebuilt = createMirrorSession(CONFIG, UNITS, OPTIONS);
+    let rebuilt = createGameSession(CONFIG, UNITS, OPTIONS);
     const envelopes = createReplayStreamEnvelopes(
       OPTIONS.id,
       hostSession.events.slice(1),
       2,
     );
     applyReplayStreamEvents([...envelopes].reverse(), (event) => {
-      rebuilt = applyMirrorEvent(rebuilt, event);
+      rebuilt = appendEvent(rebuilt, event);
     });
     expectConverged(hostSession, rebuilt);
   });

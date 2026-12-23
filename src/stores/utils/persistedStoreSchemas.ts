@@ -9,7 +9,6 @@
  * `z.infer` of the schema (see the exported `*Persisted` types below).
  *
  * Scope — the settings stores with small, flat persisted shapes:
- *   - theme preference
  *   - accessibility
  *   - appearance
  *   - UI behavior
@@ -31,16 +30,6 @@
 import { z } from 'zod';
 
 import { LEGACY_UI_THEMES, UI_THEMES } from '@/constants/appearance';
-
-// =============================================================================
-// theme-preference  (useThemeStore)
-// =============================================================================
-
-/** Persisted shape of `useThemeStore` — see `IThemeState`. */
-export const ThemePersistedSchema = z.object({
-  theme: z.enum(['light', 'dark']),
-});
-export type ThemePersisted = z.infer<typeof ThemePersistedSchema>;
 
 // =============================================================================
 // mekstation-accessibility  (useAccessibilityStore)

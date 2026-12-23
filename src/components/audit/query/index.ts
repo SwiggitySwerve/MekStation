@@ -13,15 +13,5 @@ export {
   type FilterChipVariant,
 } from './FilterChip';
 
-// Saved queries management
-export {
-  SavedQueries,
-  type SavedQueriesProps,
-  type SavedQuery,
-} from './SavedQueries';
-
-// Query results display
-export { QueryResults, type QueryResultsProps } from './QueryResults';
-
 // Export functionality
 export { ExportButton, type ExportButtonProps } from './ExportButton';

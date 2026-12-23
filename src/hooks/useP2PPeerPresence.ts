@@ -3,8 +3,8 @@
  * (umbrella 19.2, finding #63).
  *
  * `deriveLocalMatchStatusFromAwareness` has existed since the P2P work
- * landed, and its only caller was `useSyncRoom` - a hook nothing in the
- * app mounts. So the peer-drop detector was dead code, and the only
+ * landed, but no screen in the app mounted a caller. So the peer-drop
+ * detector was dead code, and the only
  * writer that ever ran was `useP2PReconnectSession`'s reconnect
  * timeout, which fires on a COLD RELOAD into a match. A peer vanishing
  * mid-match set no status at all, which is why the dock kept every

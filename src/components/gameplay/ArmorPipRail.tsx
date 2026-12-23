@@ -8,8 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
  * ink-steel palette — cyan = armor, pale = structure, faint = empty,
  * coral = destroyed — at a dense 7×7 px size suitable for inline
  * rendering inside `LocationStatusRow`. Non-interactive
- * by design; the interactive `ArmorPip` button lives in the damage-
- * feedback record sheet, which is a different surface.
+ * by design.
  *
  * Rail caps the rendered pip count at 30 (≈ largest possible mech
  * location armor in canonical TW rules) to protect the layout. If a
@@ -27,8 +26,7 @@ export interface ArmorPipRailProps {
   /**
    * Per `add-damage-feedback-ui` task 2.4: monotonic damage counter
    * for this rail. When it increments, the rail plays a 400ms red
-   * flash with diagonal hatching (reuses the ArmorPip flash palette
-   * so the two surfaces read as the same damage cue). The flash is
+   * flash with diagonal hatching. The flash is
    * delayed by `flashDelayMs` so `LocationStatusRow` can sequence the
    * armor rail → structure rail animations per spec scenario "Armor
    * then structure animate sequentially".
@@ -122,9 +120,8 @@ export function ArmorPipRail({
             data-testid={`${testId}-flash`}
             className="pointer-events-none absolute inset-0 rounded-sm"
             style={{
-              // 60% red flash + diagonal hatch, same treatment as
-              // ArmorPip per task 9.1 colorblind-safe pattern
-              // reinforcement. 400ms fade matches the spec budget.
+              // 60% red flash + diagonal hatch: task 9.1 colorblind-safe
+              // pattern reinforcement. 400ms fade matches the spec budget.
               backgroundColor: 'rgba(239, 68, 68, 0.6)',
               backgroundImage:
                 'repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 4px, transparent 4px 8px)',

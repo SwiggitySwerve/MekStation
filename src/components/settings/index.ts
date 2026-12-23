@@ -9,7 +9,6 @@ export {
   useDesktopSettingsDialog,
 } from './DesktopSettingsContext';
 export { useDesktopSettings } from './useDesktopSettings';
-export { useRecentFiles } from './useRecentFiles';
 export { useElectron, isElectron } from './useElectron';
 export type {
   IElectronAPI,

@@ -98,14 +98,7 @@ export interface UseUnitValidationOptions extends IUnitValidationOptions {
  *
  * @example
  * ```tsx
- * const { status, errorCount, warningCount } = useUnitValidation();
- *
- * return (
- *   <ValidationBadge
- *     status={status}
- *     label={isValid ? 'Valid' : `${errorCount} errors, ${warningCount} warnings`}
- *   />
- * );
+ * const { isValid, errorCount, warningCount } = useUnitValidation();
  * ```
  */
 export function useUnitValidation(

@@ -2,7 +2,7 @@
  * customizerTypeRegistry — descriptor registry contract tests.
  *
  * The descriptor registry is the single source of truth the customizer router
- * and the four `*ForType` dispatchers resolve against. These tests lock that
+ * and the `*ForType` dispatchers resolve against. These tests lock that
  * contract:
  *   - every `UnitType` resolves a descriptor with every field populated;
  *   - each descriptor wires the SAME component the pre-refactor `switch`

@@ -4,8 +4,7 @@
  * Tests for the P2P sync test harness UI and basic functionality.
  *
  * NOTE: Full peer-to-peer tests require real WebRTC connections which need
- * signaling servers. The core sync logic is tested via unit tests in:
- * - src/lib/p2p/__tests__/useSyncedVaultStore.test.ts
+ * signaling servers. Room codes are tested via unit tests in:
  * - packages/play/src/lib/p2p/__tests__/roomCodes.test.ts
  */
 
@@ -252,8 +251,7 @@ test.describe('P2P Sync - Multiple Items', () => {
 // =============================================================================
 
 // fixme(Wave 2 `reconcile-multiplayer-coop-reality`): BroadcastChannel does
-// not cross Playwright's isolated browser contexts. Unit coverage lives in
-// `src/lib/p2p/__tests__/useSyncedVaultStore.test.ts`. Replace this
+// not cross Playwright's isolated browser contexts. Replace this
 // describe.fixme with two-context/WebRTC transport assertions once the
 // harness owns real multi-peer transport + reconnect simulation.
 test.describe.fixme('P2P Sync - Multi-Peer Flow', () => {

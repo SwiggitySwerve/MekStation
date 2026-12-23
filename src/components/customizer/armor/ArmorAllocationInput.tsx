@@ -5,7 +5,7 @@
  * setting per-location armor values. Centralises:
  *   - clamp behaviour (0..max)
  *   - keyboard arrow-key navigation between sibling inputs
- *     (`data-armor-input` cursor — see ArmorDiagramForType.tsx)
+ *     (`data-armor-input` cursor)
  *   - styling so all diagrams look identical
  */
 

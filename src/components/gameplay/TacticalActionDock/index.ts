@@ -1,11 +1,8 @@
 /**
  * TacticalActionDock — barrel for Wave 7.2 PR-D consumers.
  *
- * The dock + token menu + hex menu all dispatch through the single
- * `useCommandRegistry` (`add-tactical-action-menu-system` spec
- * invariant — context menus mirror command registry). Downstream
- * consumers reach for the dock from `GameplayLayout` and the context
- * menus from the map interaction layer.
+ * The dock dispatches through the single `useCommandRegistry`.
+ * Downstream consumers reach for it from `GameplayLayout`.
  */
 
 export {
@@ -18,13 +15,6 @@ export type {
   IGmTacticalInterventionApprovalResult,
   IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
-
-export {
-  TokenContextMenu,
-  type TokenContextMenuProps,
-} from './TokenContextMenu';
-
-export { HexContextMenu, type HexContextMenuProps } from './HexContextMenu';
 
 export {
   CommandTooltip,

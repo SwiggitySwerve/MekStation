@@ -14,7 +14,6 @@ import React from 'react';
 import type { IPilotAward } from '@/types/award';
 import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
 
-import { useAwardStore } from '@/stores/useAwardStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { AWARD_CATALOG, getAwardById } from '@/types/award';
 import { PilotStatus, PilotType } from '@/types/pilot';
@@ -77,12 +76,10 @@ function recordsWithKills(kills: number): IPilotBattleRecord[] {
 
 beforeEach(() => {
   usePilotStore.setState({ pilots: [] });
-  useAwardStore.setState({ notifications: [] });
 });
 
 afterEach(() => {
   usePilotStore.setState({ pilots: [] });
-  useAwardStore.setState({ notifications: [] });
 });
 
 describe('award UI reads IPilot.awards from the pilot vault', () => {
@@ -242,10 +239,8 @@ describe('award progress derives from the vault battle records (T10)', () => {
     expect(screen.getByText('Play games to track award progress')).toBeTruthy();
   });
 
-  it('AwardDetailModal shows 67% career progress toward Warrior, and rendering it writes nothing to the award store', () => {
+  it('AwardDetailModal shows 67% career progress toward Warrior', () => {
     seedVault([], recordsWithKills(2));
-    const writes = jest.fn();
-    const unsubscribe = useAwardStore.subscribe(writes);
 
     render(
       <AwardDetailModal
@@ -259,7 +254,5 @@ describe('award progress derives from the vault battle records (T10)', () => {
     expect(screen.getByText('Career Progress')).toBeTruthy();
     expect(screen.getByText('67% complete')).toBeTruthy();
     expect(screen.getByText('2 / 3')).toBeTruthy();
-    unsubscribe();
-    expect(writes).not.toHaveBeenCalled();
   });
 });

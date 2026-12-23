@@ -9,10 +9,3 @@ export {
   withErrorBoundary,
   useErrorBoundary,
 } from './ErrorBoundary';
-export { ErrorFallback, CompactErrorFallback } from './ErrorFallback';
-export {
-  ErrorBoundaryTest,
-  ThrowError,
-  ErrorTypeTest,
-  useErrorTest,
-} from './ErrorBoundaryTest';
