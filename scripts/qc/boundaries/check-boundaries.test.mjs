@@ -142,7 +142,10 @@ const excepted = JSON.stringify(['engine/bad.ts -> components/screen.ts']);
 const badImport = "import { screen } from '@/components/screen';\n";
 
 test('the fixture passes before anything is planted', () => {
-  assert.match(passes(), /Package boundaries OK: 3 production files, 0 /);
+  assert.match(
+    passes(),
+    /Package boundaries OK: 3 production files, 0 test files, 0 /,
+  );
 });
 
 const kinds = {
@@ -176,14 +179,92 @@ test('names what the importer may import', () => {
   ]);
 });
 
-test('ignores test files and imports that leave the source roots', () => {
+test('ignores imports that leave the source roots', () => {
   passes({
-    'src/engine/__tests__/rules.test.ts': badImport,
-    'src/engine/rules.stories.tsx': badImport,
     'src/engine/data.ts':
       "import data from '../../public/data.json';\nexport default data;\n",
     'public/data.json': '{}\n',
   });
+});
+
+const testsChecked = {
+  [MAP]: JSON.stringify({ ...map, testsChecked: ['engine'] }),
+};
+
+test('ignores the test files of a package that testsChecked does not list', () => {
+  const tests = {
+    'src/engine/__tests__/rules.test.ts': badImport,
+    'src/engine/rules.stories.tsx': badImport,
+  };
+  assert.match(passes(tests), / 0 test files, /);
+  passes(
+    { 'src/lib/__tests__/match.test.ts': badImport },
+    { ...testsChecked, 'src/engine/__tests__/rules.test.ts': '' },
+  );
+});
+
+test('passes a checked test that imports its own package, and mocks a library', () => {
+  const output = passes(
+    {
+      'src/engine/__tests__/rules.test.ts':
+        "import { rules } from '../rules';\njest.mock('@/engine/rules');\njest.mock('react');\nit('is 1', () => expect(rules).toBe(1));\n",
+    },
+    testsChecked,
+  );
+  assert.match(output, / 1 test files, /);
+});
+
+const testKinds = {
+  ...kinds,
+  'jest.mock': "jest.mock('@/components/screen', () => ({ screen: 2 }));\n",
+  'jest.doMock': "jest.doMock('../../components/screen');\n",
+  'typed jest.requireActual':
+    "const s = jest.requireActual<typeof import('react')>(\n  '@/components/screen',\n);\n",
+};
+delete testKinds['relative path'];
+delete testKinds['relative .js specifier'];
+
+for (const [kind, source] of Object.entries(testKinds))
+  test(`fails on a wrong-way ${kind} in a checked test`, () => {
+    fails(
+      { 'src/engine/__tests__/bad.test.ts': `// planted\n${source}` },
+      [
+        /src\/engine\/__tests__\/bad\.test\.ts:2: engine -> web import of src\/components\/screen\.ts in a test\. engine may import nothing outside itself\. Move the test to web/,
+      ],
+      testsChecked,
+    );
+  });
+
+for (const file of [
+  '__tests__/setup.ts',
+  '__fixtures__/battle.ts',
+  'test-utils/build.ts',
+  'rules.stories.tsx',
+])
+  test(`checks the helper ${file} like a test`, () => {
+    fails(
+      { [`src/engine/${file}`]: badImport },
+      [/:1: engine -> web import of src\/components\/screen\.ts in a test/],
+      testsChecked,
+    );
+  });
+
+test('accepts no exception for a test', () => {
+  fails({}, [/bad\.test\.ts:1: engine -> web .* a test gets no exception/], {
+    ...testsChecked,
+    'src/engine/bad.test.ts': badImport,
+    [EXCEPTIONS]: JSON.stringify([
+      'engine/bad.test.ts -> components/screen.ts',
+    ]),
+  });
+});
+
+test('fails when a package is dropped from testsChecked unstated', () => {
+  fails(
+    { [MAP]: JSON.stringify(map) },
+    [/map differs from main[^]*"testsChecked: engine -> \(nothing\)"/],
+    testsChecked,
+  );
 });
 
 test('follows `@/` through the fallback roots, after a move', () => {
