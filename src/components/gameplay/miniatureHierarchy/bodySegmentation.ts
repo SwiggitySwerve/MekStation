@@ -13,7 +13,6 @@ import { groupBounds } from '../miniatureAssets/surfaces';
 import {
   applyClipAndCapCut,
   inBounds,
-  pointKey,
   signedDist,
 } from './bodySegmentationClip';
 import {
@@ -22,6 +21,7 @@ import {
   type ISectionCutBounds,
 } from './hardpoints';
 import { planeFrame } from './planarClip';
+import { PointWeld } from './pointWeld';
 import { SectionId } from './sectionHierarchy';
 
 export interface ISegmentationResult {
@@ -153,28 +153,23 @@ function applyRemoveShellsCut(
   if (targets.length === 0)
     return { surfaces: [...surfaces], removedTriangles: 0 };
 
-  const weldByKey = new Map<string, number>();
-  let nextWeld = 0;
+  const weld = new PointWeld(
+    targets.reduce((n, i) => n + surfaces[i].positions.length / 3, 0),
+  );
   const weldMaps = targets.map((sIdx) => {
     const s = surfaces[sIdx];
     const map = new Int32Array(s.positions.length / 3);
     for (let v = 0; v < map.length; v++) {
-      const k = pointKey(
+      map[v] = weld.add(
         s.positions[3 * v],
         s.positions[3 * v + 1],
         s.positions[3 * v + 2],
       );
-      let id = weldByKey.get(k);
-      if (id === undefined) {
-        id = nextWeld++;
-        weldByKey.set(k, id);
-      }
-      map[v] = id;
     }
     return map;
   });
 
-  const parent = Int32Array.from({ length: nextWeld }, (_, i) => i);
+  const parent = Int32Array.from({ length: weld.size }, (_, i) => i);
   const find = (i: number): number => {
     let r = i;
     while (parent[r] !== r) {
@@ -283,12 +278,24 @@ function applyRemoveShellsCut(
   return { surfaces: out, removedTriangles };
 }
 
+/** Take one section off the surfaces. */
+export function applySectionCut(
+  surfaces: readonly IMiniatureSurface[],
+  cut: ISectionCut,
+): ISegmentationResult {
+  return cut.mode === SectionCutMode.REMOVE_SHELLS
+    ? { ...applyRemoveShellsCut(surfaces, cut), capTriangles: 0 }
+    : applyClipAndCapCut(surfaces, cut);
+}
+
 /** Segments real artist mesh surfaces for the given omitted SectionIds.
- * Preserves exact reference identity on `surfaces` when `omitted` is empty. */
+ * Preserves exact reference identity on `surfaces` when `omitted` is empty.
+ * Offline tools can pass their own `applyCut`, to keep steps they repeat. */
 export function segmentBodySurfaces(
   surfaces: readonly IMiniatureSurface[],
   omitted: readonly SectionId[],
   cuts?: readonly ISectionCut[],
+  applyCut: typeof applySectionCut = applySectionCut,
 ): ISegmentationResult {
   if (omitted.length === 0)
     return { surfaces, removedTriangles: 0, capTriangles: 0 };
@@ -314,16 +321,10 @@ export function segmentBodySurfaces(
   let removedTriangles = 0;
   let capTriangles = 0;
   for (const cut of ordered) {
-    if (cut.mode === SectionCutMode.REMOVE_SHELLS) {
-      const step = applyRemoveShellsCut(current, cut);
-      current = step.surfaces;
-      removedTriangles += step.removedTriangles;
-    } else {
-      const step = applyClipAndCapCut(current, cut);
-      current = step.surfaces;
-      removedTriangles += step.removedTriangles;
-      capTriangles += step.capTriangles;
-    }
+    const step = applyCut(current, cut);
+    current = step.surfaces;
+    removedTriangles += step.removedTriangles;
+    capTriangles += step.capTriangles;
   }
   return { surfaces: current, removedTriangles, capTriangles };
 }

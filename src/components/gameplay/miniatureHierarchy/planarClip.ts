@@ -175,8 +175,10 @@ export function traceLoops(
 const cross2d = (a: Uv2, b: Uv2, c: Uv2) =>
   (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
+const abs = Math.abs;
+
 const sameUv = (a: Uv2, b: Uv2) =>
-  Math.abs(a[0] - b[0]) <= 1e-10 && Math.abs(a[1] - b[1]) <= 1e-10;
+  abs(a[0] - b[0]) <= 1e-10 && abs(a[1] - b[1]) <= 1e-10;
 
 const pointInTri = (p: Uv2, a: Uv2, b: Uv2, c: Uv2) =>
   cross2d(a, b, p) >= -1e-10 &&
@@ -286,8 +288,14 @@ function bridgeHole(
 
 function earClipSimple(
   polygon: readonly number[],
-  uv: (n: number) => Uv2,
+  project: (n: number) => Uv2,
 ): (readonly [number, number, number])[] {
+  const projected = new Map<number, Uv2>();
+  const uv = (n: number): Uv2 => {
+    let p = projected.get(n);
+    if (p === undefined) projected.set(n, (p = project(n)));
+    return p;
+  };
   const poly = polygon.filter((id, i) => i === 0 || polygon[i - 1] !== id);
   if (poly.length > 1 && poly[0] === poly[poly.length - 1]) poly.pop();
   if (poly.length < 3) return [];
@@ -316,10 +324,10 @@ function earClipSimple(
         if (q === prev || q === curr || q === next) return false;
         const qp = uv(q);
         return (
+          pointInTri(qp, a, b, c) &&
           !sameUv(qp, a) &&
           !sameUv(qp, b) &&
-          !sameUv(qp, c) &&
-          pointInTri(qp, a, b, c)
+          !sameUv(qp, c)
         );
       });
       if (!blocked) {

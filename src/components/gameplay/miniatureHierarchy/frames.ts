@@ -75,6 +75,34 @@ export function rotateDirection(frame: IFrame, n: FrameVec3): FrameVec3 {
   return times(rotation(frame), n);
 }
 
+/** `applyFrame` for a packed list of points, or `rotateDirection` for a list
+ * of directions. The sums run in the same order, so every bit agrees. */
+export function applyFrameToAll(
+  frame: IFrame,
+  source: ArrayLike<number>,
+  kind: 'points' | 'directions',
+): Float32Array {
+  const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = rotation(frame);
+  const {
+    origin: [ox, oy, oz],
+    scale,
+  } = frame;
+  const out = new Float32Array(source.length);
+  const directions = kind === 'directions';
+  for (let i = 0; i < out.length; i += 3) {
+    const x = source[i],
+      y = source[i + 1],
+      z = source[i + 2];
+    const px = ax * x + bx * y + cx * z,
+      py = ay * x + by * y + cy * z,
+      pz = az * x + bz * y + cz * z;
+    out[i] = directions ? px : ox + px * scale;
+    out[i + 1] = directions ? py : oy + py * scale;
+    out[i + 2] = directions ? pz : oz + pz * scale;
+  }
+  return out;
+}
+
 export const IDENTITY_FRAME: IFrame = {
   origin: [0, 0, 0],
   forward: [0, 1, 0],
