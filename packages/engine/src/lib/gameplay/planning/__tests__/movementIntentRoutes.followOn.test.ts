@@ -19,7 +19,7 @@
 
 import { describe, expect, it, jest } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
@@ -30,19 +30,18 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { appendWaypointReducer } from '@/stores/useGameplayStore.movementIntent';
-import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
-import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
-
+import { appendWaypointReducer } from '@/lib/gameplay/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
   resolveIntentHoverPreview,
   resolveWaypointClick,
   selectIntentBudgetOptions,
-} from '../GameSessionPage.movementIntent';
-import { composerHoverMovementInfo } from '../GameSessionPage.movementIntent.followOn';
+} from '@/lib/gameplay/planning/movementIntentRoutes';
+import { composerHoverMovementInfo } from '@/lib/gameplay/planning/movementIntentRoutes.followOn';
+import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 
 /** WVR-6R: Walk 5 / Run 8 / Jump 5. */
 const wolverine: IMovementCapability = {

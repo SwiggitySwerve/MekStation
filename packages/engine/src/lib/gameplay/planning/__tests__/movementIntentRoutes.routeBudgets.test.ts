@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
@@ -25,17 +25,16 @@ import {
   intentToMovementDeclaration,
   selectBudgetOptions,
   selectRouteCheckedBudgetOptions,
-} from '@/stores/useGameplayStore.movementIntent';
-import { Facing, MovementType } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
-import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
-
+} from '@/lib/gameplay/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
   resolveWaypointClick,
   selectIntentBudgetOptions,
-} from '../GameSessionPage.movementIntent';
+} from '@/lib/gameplay/planning/movementIntentRoutes';
+import { Facing, MovementType } from '@/types/gameplay';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 
 /** WVR-6R: Walk 5 / Run 8 / Jump 5. */
 const wolverine: IMovementCapability = {

@@ -1,7 +1,7 @@
 import { useRouter } from 'next/router';
 import { useState } from 'react';
 
-import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
+import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { ELEVATION_BADGE_MIN_ZOOM } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.state';

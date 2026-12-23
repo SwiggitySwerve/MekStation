@@ -1,4 +1,3 @@
-import type { MapMovementPointLegendState } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type {
   IHexGrid,
   IHexTerrain,
@@ -7,12 +6,13 @@ import type {
   IUnitGameState,
   IUnitToken,
 } from '@/types/gameplay';
+import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
 import {
   buildMovementPlan,
   mergeRunMovementRangeHexes,
-} from '@/components/gameplay/pages/gameSession/GameSessionPage.movementPlanning';
+} from '@/lib/gameplay/planning/movementPlan';
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 

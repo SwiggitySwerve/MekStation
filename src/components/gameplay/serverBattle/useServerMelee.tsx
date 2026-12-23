@@ -7,12 +7,12 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { projectSelectedUnit } from '@/stores/useGameplayStore.selectors';
+import { legalPhysicalOptions } from '@/lib/gameplay/planning/physicalAttackOptions';
+import { projectSelectedUnit } from '@/lib/gameplay/planning/selectedUnit';
 import { GamePhase } from '@/types/gameplay';
 
 import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';
 
-import { legalPhysicalOptions } from '../GameplayLayout.physicalAttacks';
 import {
   buildMeleeTargets,
   buildPhysicalAttackIntent,

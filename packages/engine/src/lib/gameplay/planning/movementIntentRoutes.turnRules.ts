@@ -1,4 +1,4 @@
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
 import {

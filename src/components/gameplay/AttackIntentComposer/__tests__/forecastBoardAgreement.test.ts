@@ -2,6 +2,7 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { combatProjectionForAttackTarget } from '@/lib/gameplay/planning/combatPlan';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   Facing,
@@ -26,7 +27,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
-import { combatProjectionForAttackTarget } from '../../CombatPlanningPanel.model';
 import {
   battleAim,
   battleShooter,

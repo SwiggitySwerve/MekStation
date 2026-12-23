@@ -9,7 +9,7 @@ import {
   legMpCostForMode,
   movementLegPath,
   turnMpCostForMode,
-} from '@/stores/useGameplayStore.movementIntent.composition';
+} from '@/lib/gameplay/planning/movementIntent.composition';
 import { MovementType } from '@/types/gameplay';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
 

@@ -3,10 +3,9 @@ import type {
   IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 
+import { normalizedCommandConversionMode } from '@/lib/gameplay/planning/runtimeConversionRules';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
-
-import { normalizedCommandConversionMode } from './runtimeConversionRules';
 
 const LAM_AIRMEK_LANDING_CONTROL_REASON = 'landing with gyro or leg damage';
 const LAM_AIRMEK_LANDING_CONTROL_NOT_REQUIRED_REASON =

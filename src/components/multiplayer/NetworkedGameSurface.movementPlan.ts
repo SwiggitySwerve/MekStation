@@ -19,14 +19,14 @@ import type {
 } from '@/types/gameplay';
 
 import {
-  mergeJumpMovementRangeHexes,
-  mergeRunMovementRangeHexes,
-} from '@/components/gameplay/pages/gameSession/GameSessionPage.movementPlanning';
-import {
   buildMovementBands,
   type IMovementBandCell,
 } from '@/components/gameplay/turnSequence/movementBands';
 import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
+import {
+  mergeJumpMovementRangeHexes,
+  mergeRunMovementRangeHexes,
+} from '@/lib/gameplay/planning/movementPlan';
 import { activeLocalOrderId } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';

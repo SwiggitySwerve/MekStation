@@ -26,20 +26,21 @@ import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
   selectPrimaryTargetId,
   selectVolleyGroups,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
   intentWeaponGeometry,
   type IVolleyLedgerTotals,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/gameplay/planning/attackIntent.derive';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
   isMultiMissileLauncher,
   loadedStatus,
 } from '@/utils/gameplay/mmlRounds';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type {
@@ -50,7 +51,6 @@ import type {
   IWeaponPaletteRow,
 } from './composer.types';
 
-import { viewerKnownCombatState } from '../fogVisibility';
 import {
   projectComposerAssignments,
   projectFocusedTargetPreview,

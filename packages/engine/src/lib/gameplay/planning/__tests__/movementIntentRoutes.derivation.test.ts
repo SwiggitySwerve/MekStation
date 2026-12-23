@@ -1,7 +1,7 @@
 /**
  * Phase-3 map-interaction derivation tests (change
  * `tactical-movement-intent-composer`, tactical-map-interface delta). Exercises
- * the pure `GameSessionPage.movementIntent` derivation against a real hex grid +
+ * the pure `movementIntentRoutes` derivation against a real hex grid +
  * the movement-system routing engine — no React, no mocks of the cost math.
  *
  * Covers the delta's load-bearing scenarios:
@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type {
   IMovementCapability,
   IMovementIntentState,
@@ -29,7 +29,14 @@ import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  buildIntentEnvelopeHexes,
+  currentPathAnchor,
+  finalFacingTurningMpCost,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+} from '@/lib/gameplay/planning/movementIntentRoutes';
 import { Facing, MovementType, TerrainType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
@@ -38,14 +45,6 @@ import {
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { routeLegMemoized } from '@/utils/gameplay/movement/intentRouting';
-
-import {
-  buildIntentEnvelopeHexes,
-  currentPathAnchor,
-  finalFacingTurningMpCost,
-  resolveIntentHoverPreview,
-  resolveWaypointClick,
-} from '../GameSessionPage.movementIntent';
 
 const grid = createHexGrid({ radius: 4 });
 

@@ -13,6 +13,11 @@ import {
   buildWeaponAttackSession,
   makeMediumLaser,
 } from '@/engine/__tests__/attackSessionFixtures';
+import {
+  attackerStateForSelected,
+  forecastOptionsForAttackPlan,
+  targetStateForAttackPlan,
+} from '@/lib/gameplay/planning/combatPlan';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { Facing, GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -31,12 +36,6 @@ import {
   buildToHitForecast,
   weaponToForecastInput,
 } from '@/utils/gameplay/toHit/forecast';
-
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '../CombatPlanningPanel.model';
 
 const laser = makeMediumLaser('laser');
 const rainSpecialist: Partial<IGameUnit> = {

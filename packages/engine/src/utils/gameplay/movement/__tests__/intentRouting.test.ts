@@ -21,14 +21,14 @@
 
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
-import { resolveWaypointClick } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   intentToMovementDeclaration,
   popWaypointReducer,
   selectLedgerTotalMp,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { resolveWaypointClick } from '@/lib/gameplay/planning/movementIntentRoutes';
 import {
   Facing,
   MovementType,

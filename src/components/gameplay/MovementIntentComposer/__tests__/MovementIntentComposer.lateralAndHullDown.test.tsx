@@ -20,12 +20,12 @@ import type {
 } from '@/types/gameplay';
 
 import { useIntentComposerMap } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,

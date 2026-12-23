@@ -8,13 +8,17 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
-import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
+import {
+  buildPhysicalAttackOptionsByTargetId,
+  deriveValidPhysicalTargetIds,
+} from '@/lib/gameplay/planning/physicalAttackOptions';
+import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
   Facing,
@@ -48,10 +52,6 @@ import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
-import {
-  buildPhysicalAttackOptionsByTargetId,
-  deriveValidPhysicalTargetIds,
-} from './GameplayLayout.physicalAttacks';
 import { GameplayLayoutView } from './GameplayLayout.render';
 import { useResponsiveRecordSheet } from './GameplayLayout.sections';
 import {

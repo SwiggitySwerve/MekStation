@@ -23,7 +23,14 @@ import {
   selectLedgerTotalMp,
   setFinalFacingReducer,
   type IBudgetProjectionContext,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  buildIntentEnvelopeHexes,
+  finalFacingTurningMpCost,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+  restoredFacingAfterPop,
+} from '@/lib/gameplay/planning/movementIntentRoutes';
 import {
   Facing,
   GameSide,
@@ -44,14 +51,6 @@ import {
   terrainStringFromFeatures,
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
-
-import {
-  buildIntentEnvelopeHexes,
-  finalFacingTurningMpCost,
-  resolveIntentHoverPreview,
-  resolveWaypointClick,
-  restoredFacingAfterPop,
-} from '../GameSessionPage.movementIntent';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const N1: IHexCoordinate = { q: 0, r: -1 };

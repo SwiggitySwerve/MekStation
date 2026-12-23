@@ -1,5 +1,9 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 
+// Benign module cycle: `useGameplayStore.attackIntent` imports the
+// InteractivePhase enum from this file; both references resolve at call
+// time (never during module evaluation), so ES live bindings keep this safe.
+import { focusTargetReducer } from '@/lib/gameplay/planning/attackIntent';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   IGameSession,
@@ -22,10 +26,6 @@ import {
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
 
-// Benign module cycle: `useGameplayStore.attackIntent` imports the
-// InteractivePhase enum from this file; both references resolve at call
-// time (never during module evaluation), so ES live bindings keep this safe.
-import { focusTargetReducer } from './useGameplayStore.attackIntent';
 import {
   shouldWaitForAnimations,
   waitForAnimationQueueDrain,

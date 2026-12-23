@@ -9,18 +9,18 @@ import {
   laser,
   missile,
 } from '@/engine/__tests__/rangedProtoMechFixtures';
+import {
+  attackerStateForSelected,
+  forecastOptionsForAttackPlan,
+  forecastWeaponsForPlan,
+  targetStateForAttackPlan,
+} from '@/lib/gameplay/planning/combatPlan';
 import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { forecastByWeaponId } from '../AttackIntentComposer/AttackIntentComposer.forecast';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  forecastWeaponsForPlan,
-  targetStateForAttackPlan,
-} from '../CombatPlanningPanel.model';
 import { WeaponSelector } from '../WeaponSelector';
 
 function planning(

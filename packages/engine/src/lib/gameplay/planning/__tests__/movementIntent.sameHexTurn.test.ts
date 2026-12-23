@@ -30,7 +30,7 @@ import {
   selectLedgerTotalMp,
   selectRouteCheckedBudgetOptions,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
 import { Facing, MovementType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 

@@ -16,14 +16,14 @@ import type {
 
 import { catalogTurnUnit } from '@/engine/adapters/__tests__/catalogTurnUnit.test-support';
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededD6Roller, SeededRandom } from '@/simulation/core';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectRouteCheckedAffordableBudgets,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { SeededD6Roller, SeededRandom } from '@/simulation/core';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GameEventType,

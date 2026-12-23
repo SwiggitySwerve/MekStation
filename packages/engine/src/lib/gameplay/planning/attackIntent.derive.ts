@@ -33,6 +33,7 @@ import type {
 } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
+import { selectPrimaryTargetId } from '@/lib/gameplay/planning/attackIntent';
 import { FiringArc } from '@/types/gameplay';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
 import {
@@ -50,8 +51,6 @@ import {
   resolveAttackerTorsoFacing,
   type IAttackerArcContext,
 } from '@/utils/gameplay/weaponMountFiringArc';
-
-import { selectPrimaryTargetId } from './useGameplayStore.attackIntent';
 
 /** Attacker geometry the derivations need — position + base facing (+ optional twist/posture/type metadata). */
 export interface IIntentAttackerGeometry {

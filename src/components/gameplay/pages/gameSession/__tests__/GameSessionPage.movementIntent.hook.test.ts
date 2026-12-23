@@ -17,12 +17,13 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   INITIAL_MOVEMENT_INTENT_STATE,
   appendWaypointReducer,
   selectLedgerTotalMp,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { deriveHoveredMovementProjection } from '@/lib/gameplay/planning/movementRange';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,
@@ -42,7 +43,6 @@ import { routeLeg } from '@/utils/gameplay/movement/intentRouting';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { useGameMovementPlanning } from '../GameSessionPage.movement';
-import { deriveHoveredMovementProjection } from '../GameSessionPage.movement.helpers';
 import { useIntentComposerMap } from '../GameSessionPage.movementIntent.hook';
 
 const grid = createHexGrid({ radius: 6 });

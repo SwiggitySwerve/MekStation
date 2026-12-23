@@ -8,20 +8,19 @@
 
 import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
-import { Facing, FiringArc, type IWeaponStatus } from '@/types/gameplay';
-
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   toggleWeaponAssignmentReducer,
-} from '../useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveTargetArcUnderIntent,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
   effectiveAttackerFacing,
-} from '../useGameplayStore.attackIntent.derive';
+} from '@/lib/gameplay/planning/attackIntent.derive';
+import { Facing, FiringArc, type IWeaponStatus } from '@/types/gameplay';
 
 // =============================================================================
 // Fixtures

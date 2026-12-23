@@ -28,12 +28,13 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { buildIntentEnvelopeHexes } from '@/lib/gameplay/planning/movementIntentRoutes';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,
@@ -50,7 +51,6 @@ import {
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 
-import { buildIntentEnvelopeHexes } from '../GameSessionPage.movementIntent';
 import { useIntentComposerMap } from '../GameSessionPage.movementIntent.hook';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };

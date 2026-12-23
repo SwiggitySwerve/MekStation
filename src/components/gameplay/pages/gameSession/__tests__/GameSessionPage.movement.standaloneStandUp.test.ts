@@ -17,8 +17,12 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/gameplay/planning/movementIntent';
+import {
+  deriveBaseMovementRangeHexes,
+  deriveHoveredMovementProjection,
+} from '@/lib/gameplay/planning/movementRange';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/stores/useGameplayStore.movementIntent';
 import {
   Facing,
   GamePhase,
@@ -35,10 +39,6 @@ import {
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { useGameMovementPlanning } from '../GameSessionPage.movement';
-import {
-  deriveBaseMovementRangeHexes,
-  deriveHoveredMovementProjection,
-} from '../GameSessionPage.movement.helpers';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };

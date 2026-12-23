@@ -8,17 +8,17 @@ import type {
 } from '@/types/gameplay';
 
 import { forecastByWeaponId } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.forecast';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveWeaponLegalityForTarget,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/gameplay/planning/attackIntent.derive';
+import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   Facing,
   FiringArc,

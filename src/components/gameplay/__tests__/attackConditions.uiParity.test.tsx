@@ -8,7 +8,7 @@
  * - `GameplayLayout.tacticalProjection` (`buildGameplayTacticalProjectionFrame`)
  * - `GameplayLayout.commandPreview` (`buildCommandPreviewInputs`)
  * - `HexMapDisplay` (local fallback + `LineOfSightOverlay` hover)
- * - `CombatPlanningPanel.model` (`combatProjectionForAttackTarget`, `forecastOptionsForAttackPlan`)
+ * - `combatPlan` (`combatProjectionForAttackTarget`, `forecastOptionsForAttackPlan`)
  * - `AttackIntentComposer` (primary, secondary, C3 PLAYTEST_3, indirect, F3 cover/category, no-grid)
  * - `GameplayLayout` live render wiring
  *
@@ -29,8 +29,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 import type { IWeapon } from '@/simulation/ai/types';
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
 import type {
   IAttackDeclaredPayload,
   IAttackIntentState,
@@ -46,6 +46,10 @@ import type {
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
+import {
+  combatProjectionForAttackTarget,
+  forecastOptionsForAttackPlan,
+} from '@/lib/gameplay/planning/combatPlan';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   Facing,
@@ -73,10 +77,6 @@ import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
-import {
-  combatProjectionForAttackTarget,
-  forecastOptionsForAttackPlan,
-} from '../CombatPlanningPanel.model';
 import { GameplayLayout } from '../GameplayLayout';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
@@ -632,7 +632,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
     });
   });
 
-  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, CombatPlanningPanel.model, commandPreview, tacticalProjection & AttackIntentComposer', () => {
+  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, combatPlan, commandPreview, tacticalProjection & AttackIntentComposer', () => {
     it('matches committed PLAYTEST_3 C3 spotter LOS gating across all UI preview consumers', () => {
       // Attacker (0,0) C3 Slave -> Target (6,0) distance 6 (Medium +2 for Medium Laser, clear LOS).
       // Spotter (4,2) C3 Master -> Target (6,0) distance 2 (Short +0), blocked by elev-3 hill at (5,1).
@@ -723,7 +723,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         });
         expect(preview.combatInfo?.toHitNumber).toBe(committed.toHitNumber);
 
-        // 3. CombatPlanningPanel.model
+        // 3. combatPlan
         const panelProjection = combatProjectionForAttackTarget({
           selected: selectedFromSession(session),
           targetUnitId: 't1',
@@ -845,7 +845,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(previewByWeapon.get(AC_5.id)).toBe(5);
       expect(previewByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 3. CombatPlanningPanel.model (projection AND forecastOptionsForAttackPlan)
+      // 3. combatPlan (projection AND forecastOptionsForAttackPlan)
       const panelProjection = combatProjectionForAttackTarget({
         selected: selectedFromSession(session),
         targetUnitId: 't1',

@@ -176,9 +176,9 @@ test('each #3611 runtime change independently selects the three movement journey
     'e2e/tactical-command-journey.spec.ts',
   ];
   for (const file of [
-    'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.ts',
+    'packages/engine/src/lib/gameplay/planning/movementIntentRoutes.ts',
     'packages/engine/src/engine/adapters/CompendiumAdapter.turnRules.ts',
-    'src/stores/useGameplayStore.movementIntent.ts',
+    'packages/engine/src/lib/gameplay/planning/movementIntent.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]), {
       flows: [{ id: 'movement-rules', file }],

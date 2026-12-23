@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import * as ammoOwner from '@/utils/gameplay/ammoTracking/weapons';

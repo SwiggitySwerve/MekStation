@@ -12,13 +12,13 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import type { InteractiveSession } from '@/engine/GameEngine';
 
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
-import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
   appendWaypointReducer,
   lockInReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
   Facing,
   GameEventType,

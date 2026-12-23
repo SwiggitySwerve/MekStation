@@ -20,7 +20,7 @@ import type {
 import {
   deriveWeaponLegalityForTarget,
   intentWeaponGeometry,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/gameplay/planning/attackIntent.derive';
 
 export interface IAttackInfeasibilityInput {
   readonly attackerId: string | null;

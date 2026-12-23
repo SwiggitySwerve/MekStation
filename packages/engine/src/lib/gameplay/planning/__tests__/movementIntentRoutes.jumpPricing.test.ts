@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
@@ -24,18 +24,17 @@ import {
   lockInReducer,
   selectRouteCheckedBudgetOptions,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  finalFacingTurningMpCost,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+} from '@/lib/gameplay/planning/movementIntentRoutes';
 import { Facing, MovementType, TerrainType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
-
-import {
-  finalFacingTurningMpCost,
-  resolveIntentHoverPreview,
-  resolveWaypointClick,
-} from '../GameSessionPage.movementIntent';
 
 const wolverine: IMovementCapability = {
   walkMP: 5,

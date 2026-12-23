@@ -2,13 +2,12 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeaponStatus } from '@/types/gameplay';
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { FiringArc } from '@/types/gameplay';
-
 import {
   planningWeaponsForSelectedUnit,
   weaponStatusToPlanningWeapon,
-} from './GameSessionPage.weaponPlanning';
+} from '@/lib/gameplay/planning/planningWeapons';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { FiringArc } from '@/types/gameplay';
 
 function makeWeaponStatus(
   overrides: Partial<IWeaponStatus> = {},

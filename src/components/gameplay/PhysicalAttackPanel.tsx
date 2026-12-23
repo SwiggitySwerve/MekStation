@@ -38,14 +38,12 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { type IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
 import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import {
-  type IPhysicalAttackPlan,
-  usePhysicalAttackPlanStore,
-} from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import { GamePhase, GameSide, type IHexCoordinate } from '@/types/gameplay';
 import { uniqueINarcPodTargets } from '@/utils/gameplay/specialWeaponMechanics';
 

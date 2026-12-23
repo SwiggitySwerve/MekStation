@@ -22,7 +22,7 @@ import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
 import {
   Facing,
   MovementType,

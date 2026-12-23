@@ -14,10 +14,8 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import {
-  viewerKnownCombatState,
-  viewerKnownTokenPosition,
-} from '@/components/gameplay/fogVisibility';
+import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
+import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
@@ -27,13 +25,13 @@ import {
 } from '@/utils/gameplay/combatProjection.state';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 
 import type {
   IsometricTerrainOccluderInfo,
   IsometricTerrainOcclusionInfo,
 } from './projection';
 
-import { withSameHexMovementOptions } from './HexCell.movementOptionSummaries';
 import {
   deriveIsometricTerrainOccluderInfo,
   deriveIsometricTerrainOcclusionInfo,

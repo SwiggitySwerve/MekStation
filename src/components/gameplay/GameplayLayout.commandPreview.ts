@@ -14,6 +14,7 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/gameplay/planning/physicalAttackOptions';
 import { GamePhase } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import {
@@ -22,15 +23,11 @@ import {
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
 
-import {
-  visibleUnitIds,
-  viewerKnownTokenPosition,
-  viewerKnownCombatState,
-} from './fogVisibility';
-import { buildPhysicalAttackOptionsByTargetId } from './GameplayLayout.physicalAttacks';
+import { visibleUnitIds, viewerKnownTokenPosition } from './fogVisibility';
 import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
 
 export interface IBuildCommandPreviewInputsParams {

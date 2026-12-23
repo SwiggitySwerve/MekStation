@@ -8,18 +8,6 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
-import { useGameplayStore } from '@/stores/useGameplayStore';
-import {
-  MovementType,
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-} from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-
-import { useGameMovementPlanning } from './GameSessionPage.movement';
 import {
   appendHoveredMovementProjection,
   buildMovementModeSeedPlan,
@@ -34,7 +22,19 @@ import {
   movementTypeFromCommandPayload,
   movementTypeFromLegendSelection,
   movementPathFromRangeHex,
-} from './GameSessionPage.movementPlanning';
+} from '@/lib/gameplay/planning/movementPlan';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import {
+  MovementType,
+  Facing,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  LockState,
+} from '@/types/gameplay';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+
+import { useGameMovementPlanning } from './GameSessionPage.movement';
 
 function buildMovementPlanningHookFixture(options?: {
   readonly jumpMP?: number;

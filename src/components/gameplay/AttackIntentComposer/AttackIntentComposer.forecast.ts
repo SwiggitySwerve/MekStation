@@ -8,13 +8,13 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   focusTargetReducer,
   toggleWeaponAssignmentReducer,
   selectPrimaryTargetId,
   selectVolleyGroups,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
+import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import { GameSide } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
@@ -25,6 +25,7 @@ import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponO
 import { loadedStatus } from '@/utils/gameplay/mmlRounds';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
 import {
@@ -34,8 +35,6 @@ import {
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAttackComposerContext } from './composer.types';
-
-import { viewerKnownCombatState } from '../fogVisibility';
 
 function buildComposerProjectionInputs({
   session,

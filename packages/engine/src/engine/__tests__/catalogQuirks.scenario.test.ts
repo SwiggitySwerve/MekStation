@@ -15,7 +15,7 @@ import {
   attackerStateForSelected,
   forecastOptionsForAttackPlan,
   targetStateForAttackPlan,
-} from '@/components/gameplay/CombatPlanningPanel.model';
+} from '@/lib/gameplay/planning/combatPlan';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 

@@ -1,5 +1,5 @@
 /**
- * Composition reads moved out of `useGameplayStore.movementIntent`: the facade
+ * Composition reads moved out of `movementIntent`: the facade
  * re-exports the same functions, and a Jump budget's ledger leaves out the
  * final-facing turn (MegaMek 48fcb2f64 `TurnStep.java:76-79`, `isJumping`)
  * while ground budgets pay it.
@@ -9,8 +9,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { ILocomotionLeg } from '@/types/gameplay';
 
-import * as facade from '@/stores/useGameplayStore.movementIntent';
-import * as composition from '@/stores/useGameplayStore.movementIntent.composition';
+import * as facade from '@/lib/gameplay/planning/movementIntent';
+import * as composition from '@/lib/gameplay/planning/movementIntent.composition';
 import { Facing, MovementType } from '@/types/gameplay';
 
 const leg: ILocomotionLeg = {

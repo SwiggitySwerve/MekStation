@@ -1,4 +1,5 @@
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
+import { selectRouteCheckedBudgetOptions } from '@/lib/gameplay/planning/movementIntent';
 import {
   Facing,
   GameEventType,
@@ -19,8 +20,6 @@ import {
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
-
-import { selectRouteCheckedBudgetOptions } from '../useGameplayStore.movementIntent';
 
 function fixture(
   distance = 3,

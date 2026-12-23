@@ -39,12 +39,12 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,

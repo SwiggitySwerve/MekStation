@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+import type { IBudgetProjectionContext } from '@/lib/gameplay/planning/movementIntent';
 import type {
   IHexCoordinate,
   ILocomotionLeg,
@@ -30,7 +30,7 @@ import {
   selectRouteCheckedBudgetOptions,
   selectLedgerTotalMpForMode,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
 import { Facing, MovementType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';

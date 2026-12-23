@@ -9,12 +9,12 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   appendWaypointReducer,
   intentToMovementDeclaration,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GameEventType,

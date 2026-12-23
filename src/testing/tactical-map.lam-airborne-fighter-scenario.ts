@@ -1,4 +1,3 @@
-import type { MapMovementPointLegendState } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type {
   IHexGrid,
   IMovementCapability,
@@ -6,6 +5,7 @@ import type {
   IUnitGameState,
   IUnitToken,
 } from '@/types/gameplay';
+import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
 import { Facing, GameSide, MovementType } from '@/types/gameplay';

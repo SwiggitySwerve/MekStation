@@ -271,7 +271,7 @@ export function enemyTargets(
 export {
   legalPhysicalOptions,
   physicalOptionsByTarget,
-} from '../GameplayLayout.physicalAttacks';
+} from '@/lib/gameplay/planning/physicalAttackOptions';
 
 export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoices';
 

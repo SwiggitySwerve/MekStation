@@ -8,7 +8,7 @@
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
-import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
+import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 
 import { GameSide, TerrainType } from '@/types/gameplay';
 import { hexesInRange } from '@/utils/gameplay/hexMath';

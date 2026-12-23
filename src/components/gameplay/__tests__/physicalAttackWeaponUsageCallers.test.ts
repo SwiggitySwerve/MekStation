@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
-import type { IPhysicalAttackPlan } from '@/stores/useGameplayStore.combatFlows';
+import type { IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 import type {
   IGameSession,
   IUnitGameState,
@@ -10,6 +10,7 @@ import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysica
 
 import { withRuntimePhysicalWeaponLocationById } from '@/engine/InteractiveSession.physicalAttackContext';
 import { physicalContextByUnit } from '@/engine/InteractiveSession.resolvers';
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/gameplay/planning/physicalAttackOptions';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
@@ -23,7 +24,6 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
-import { buildPhysicalAttackOptionsByTargetId } from '../GameplayLayout.physicalAttacks';
 import { commitPhysicalAttackSelection } from '../PhysicalAttackPanel.commit';
 import {
   buildPhysicalAttackForecastInput,
@@ -237,7 +237,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
     },
   );
 
-  it('GameplayLayout.physicalAttacks allows punch/push after CT shot and blocks only the firing arm', () => {
+  it('physicalAttackOptions allows punch/push after CT shot and blocks only the firing arm', () => {
     const ctSession = makeSession({ weaponsFiredThisTurn: ['ct-ml-1'] });
     const ctOptions = buildPhysicalAttackOptionsByTargetId({
       currentState: ctSession.currentState,

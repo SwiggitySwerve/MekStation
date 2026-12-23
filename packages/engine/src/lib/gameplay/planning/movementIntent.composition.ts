@@ -4,7 +4,7 @@
  * the ledger MP totals and the single declaration Lock In commits. These are
  * pure functions of the stored `IMovementIntentState` (a Jump budget prices
  * legs by `jumpLegMpCost`, the price `routeLeg` gives a Jump leg);
- * the reducers and the budget projection in `useGameplayStore.movementIntent`
+ * the reducers and the budget projection in `movementIntent`
  * build on them, and that module re-exports the public ones.
  */
 

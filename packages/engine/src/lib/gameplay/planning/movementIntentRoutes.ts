@@ -25,7 +25,6 @@
  *    on the current last waypoint is a pop signal.
  */
 
-import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';
 import {
   selectIntentWithoutSameHexTurn,
   selectLedgerTotalMp,
@@ -33,8 +32,9 @@ import {
   selectRouteCheckedAffordableBudgets,
   selectRouteCheckedBudgetOptions,
   type IBudgetProjectionContext,
-} from '@/stores/useGameplayStore.movementIntent';
-import { movementLegPath } from '@/stores/useGameplayStore.movementIntent.composition';
+} from '@/lib/gameplay/planning/movementIntent';
+import { movementLegPath } from '@/lib/gameplay/planning/movementIntent.composition';
+import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
 import {
   Facing,
   MovementType,
@@ -75,7 +75,7 @@ import {
   resolveIntentModeLegContext,
   type IIntentModeLegContext,
   type IIntentModeLegInputs,
-} from './GameSessionPage.movementIntent.followOn';
+} from './movementIntentRoutes.followOn';
 import {
   buildIntentMovementContext,
   envelopeRangeCostAgainstRemaining,
@@ -84,7 +84,7 @@ import {
   resolveIntentBudgetInputs,
   resolveIntentCapability,
   singleStepLateralTurningPricing,
-} from './GameSessionPage.movementIntent.turnRules';
+} from './movementIntentRoutes.turnRules';
 
 // ---------------------------------------------------------------------------
 // Locomotion path geometry

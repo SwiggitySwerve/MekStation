@@ -1,5 +1,3 @@
-import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
-import type { MapMovementPointLegendState } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type {
   IGameState,
   IHexCoordinate,
@@ -8,6 +6,8 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
+import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 
 import {
   combatOnlyScenarios,

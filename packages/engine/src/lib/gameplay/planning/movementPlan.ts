@@ -1,8 +1,4 @@
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
-import type { IPlannedMovement } from '@/stores/useGameplayStore';
+import type { IPlannedMovement } from '@/lib/gameplay/planning/plannedOrders';
 import type {
   IGameSession,
   IHexCoordinate,
@@ -10,6 +6,10 @@ import type {
   IMovementRangeHex,
   IMovementRangeModeOption,
 } from '@/types/gameplay';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';

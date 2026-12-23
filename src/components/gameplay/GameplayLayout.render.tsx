@@ -18,6 +18,10 @@ import type {
   IGameplaySessionIntents,
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
@@ -30,10 +34,6 @@ import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { SelectedUnitModel } from './GameplayLayout.selection';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from './HexMapDisplay/HexMapDisplay.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';

@@ -1,6 +1,6 @@
 /**
  * Focused regression tests for F2 budget-selector adapter integration in
- * `src/stores/useGameplayStore.movementIntent.ts`:
+ * `packages/engine/src/lib/gameplay/planning/movementIntent.ts`:
  * - Uses `getEnvironmentalMaxMP` for environmental Jump MP scaling (high/low
  *   gravity, strong wind, and zeroed effective Jump MP).
  * - Uses `hasPendingStandaloneStandUp` and `resolveStandingPostureAccounting`
@@ -27,7 +27,7 @@ import {
   INITIAL_MOVEMENT_INTENT_STATE,
   selectAffordableBudgets,
   selectBudgetOptions,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
 import {
   Facing,
   GamePhase,

@@ -6,12 +6,12 @@ import type {
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
-import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
-
 import type {
   MapMovementKind,
   MapMovementPointLegendState,
-} from './HexMapDisplay.types';
+} from '@/types/gameplay/MapMovementLegend';
+import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
+
 import type { IsometricTerrainOccluderInfo } from './projection';
 
 import { BattleOutlet } from '../compactBattle/BattleSurface';

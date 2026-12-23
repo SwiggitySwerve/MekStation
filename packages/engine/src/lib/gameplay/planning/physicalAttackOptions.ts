@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { selectPhysicalWeaponUsage } from '@/stores/selectPhysicalWeaponUsage';
+import { selectPhysicalWeaponUsage } from '@/lib/gameplay/planning/selectPhysicalWeaponUsage';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';

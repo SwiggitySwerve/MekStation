@@ -1,5 +1,5 @@
-import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
+import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 
 import {
   GamePhase,
@@ -29,7 +29,7 @@ import {
   movementPathFromRangeHex,
   movementTypeFromLegendSelection,
   type IEffectiveMovementMps,
-} from './GameSessionPage.movementPlanning';
+} from './movementPlan';
 
 interface BaseMovementRangeParams {
   readonly interactiveSession: IGameplaySessionPort | null;

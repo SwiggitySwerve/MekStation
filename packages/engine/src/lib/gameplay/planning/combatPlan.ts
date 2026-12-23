@@ -1,8 +1,8 @@
 import type {
   IAttackPlan,
   IPlannedMovement,
-} from '@/stores/useGameplayStore.combatFlowTypes';
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+} from '@/lib/gameplay/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 import type {
   ICombatRangeHex,
   IAttackerState,
@@ -41,10 +41,9 @@ import {
   buildWeaponAttackTargetToHitState,
   combineAttackModifiers,
 } from '@/utils/gameplay/toHit/stateHydration';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
-
-import { viewerKnownCombatState } from './fogVisibility';
 
 interface MovementPlanMetrics {
   readonly movementType: MovementType;

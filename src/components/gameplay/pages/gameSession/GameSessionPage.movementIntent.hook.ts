@@ -2,7 +2,7 @@
  * `useIntentComposerMap` — the React glue for the Movement Intent Composer's map
  * surface (change `tactical-movement-intent-composer`, phase 3). It reads the
  * `movementIntent` store slice + composer actions and, using the pure derivation
- * in `GameSessionPage.movementIntent.ts`, produces the intent-first map outputs
+ * in `movementIntentRoutes.ts`, produces the intent-first map outputs
  * `useGameMovementPlanning` overlays on the legacy movement projection:
  *
  *  - `envelopeHexes` (3.1) — simultaneous affordable-mode envelopes vs remaining MP,
@@ -23,11 +23,22 @@ import {
   isOneShotShortcutBlocked,
   REMOVE_LAST_WAYPOINT_KEY,
 } from '@/components/gameplay/help/tacticalShortcuts';
-import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   selectIntentWithoutSameHexTurn,
   type IBudgetProjectionContext,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  buildIntentEnvelopeHexes,
+  finalFacingTurningMpCost,
+  lastWaypointHex as intentLastWaypointHex,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+  restoredFacingAfterPop,
+  selectIntentBudgetOptions,
+  selectIntentForNextWaypoint,
+  type IIntentHoverPreview,
+} from '@/lib/gameplay/planning/movementIntentRoutes';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,
   type IBudgetOption,
@@ -41,18 +52,6 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-
-import {
-  buildIntentEnvelopeHexes,
-  finalFacingTurningMpCost,
-  lastWaypointHex as intentLastWaypointHex,
-  resolveIntentHoverPreview,
-  resolveWaypointClick,
-  restoredFacingAfterPop,
-  selectIntentBudgetOptions,
-  selectIntentForNextWaypoint,
-  type IIntentHoverPreview,
-} from './GameSessionPage.movementIntent';
 
 export interface IntentComposerMapParams {
   /** `true` when the composer should own the map for the selected unit. */

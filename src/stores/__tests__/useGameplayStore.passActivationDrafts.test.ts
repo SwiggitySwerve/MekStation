@@ -1,12 +1,12 @@
 import { GameEngine } from '@/engine/GameEngine';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/gameplay/planning/attackIntent';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/gameplay/planning/movementIntent';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { useGameplayStore } from '../useGameplayStore';
-import { INITIAL_ATTACK_INTENT_STATE } from '../useGameplayStore.attackIntent';
-import { INITIAL_MOVEMENT_INTENT_STATE } from '../useGameplayStore.movementIntent';
 import { usePhysicalAttackPlanStore } from '../useGameplayStore.physicalAttackPlan';
 
 const store = useGameplayStore.getState;

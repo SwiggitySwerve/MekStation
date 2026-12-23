@@ -15,8 +15,8 @@
  * terrain with the unit's full jump MP (`MoveStep.java:3293,3382-3384`).
  */
 
-import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';
-import { selectLedgerTotalMpForMode } from '@/stores/useGameplayStore.movementIntent';
+import { selectLedgerTotalMpForMode } from '@/lib/gameplay/planning/movementIntent';
+import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
 import {
   MovementType,
   type IEnvironmentalConditions,
@@ -61,7 +61,7 @@ import {
   implicitStandingMpCostForIntent,
   intentStartsAfterStanding,
   singleStepLateralTurningPricing,
-} from './GameSessionPage.movementIntent.turnRules';
+} from './movementIntentRoutes.turnRules';
 
 // ---------------------------------------------------------------------------
 // Per-mode leg inputs

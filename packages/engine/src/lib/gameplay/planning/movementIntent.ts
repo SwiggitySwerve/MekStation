@@ -15,7 +15,7 @@
  *
  * The reads that need no rules context (the drafted same-hex turn, ledger
  * totals and the commit declaration) live in
- * `useGameplayStore.movementIntent.composition` and are re-exported here.
+ * `movementIntent.composition` and are re-exported here.
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -26,7 +26,7 @@ import {
   selectSameHexTurn,
   withoutSameHexTurn,
   type LocomotionItem,
-} from '@/stores/useGameplayStore.movementIntent.composition';
+} from '@/lib/gameplay/planning/movementIntent.composition';
 import {
   MovementType,
   type IBudgetOption,
@@ -62,7 +62,7 @@ export {
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
   type IComposedMovementDeclaration,
-} from '@/stores/useGameplayStore.movementIntent.composition';
+} from '@/lib/gameplay/planning/movementIntent.composition';
 
 // ---------------------------------------------------------------------------
 // Initial state

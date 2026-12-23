@@ -1,28 +1,22 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
 import type { IGameplayMovementHover } from '@/components/gameplay/GameplayLayout.types';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 import type {
   MapMovementKind,
   MapMovementPointLegendState,
-} from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
-import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
+} from '@/types/gameplay/MapMovementLegend';
 
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
-import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { composerHoverMovementInfo } from '@/lib/gameplay/planning/movementIntentRoutes.followOn';
 import {
-  Facing,
-  GamePhase,
-  GameSide,
-  type IBudgetOption,
-  type IGameSession,
-  type IHexCoordinate,
-  type ILocomotionLeg,
-  type IMovementCapability,
-  MovementType,
-} from '@/types/gameplay';
-import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-import { logger } from '@/utils/logger';
-
+  appendHoveredMovementProjection,
+  buildMovementLegendState,
+  canProjectMovementForSelectedUnit,
+  getEffectiveMovementMps,
+  getPlannedMovementForSelectedUnit,
+  type IEffectiveMovementMps,
+} from '@/lib/gameplay/planning/movementPlan';
 import {
   buildMovementGrid,
   buildMovementRangeLookup,
@@ -40,17 +34,23 @@ import {
   resolveMovementCapability,
   selectMovementPlan,
   shouldClearPlannedMovement,
-} from './GameSessionPage.movement.helpers';
-import { composerHoverMovementInfo } from './GameSessionPage.movementIntent.followOn';
-import { useIntentComposerMap } from './GameSessionPage.movementIntent.hook';
+} from '@/lib/gameplay/planning/movementRange';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
-  appendHoveredMovementProjection,
-  buildMovementLegendState,
-  canProjectMovementForSelectedUnit,
-  getEffectiveMovementMps,
-  getPlannedMovementForSelectedUnit,
-  type IEffectiveMovementMps,
-} from './GameSessionPage.movementPlanning';
+  Facing,
+  GamePhase,
+  GameSide,
+  type IBudgetOption,
+  type IGameSession,
+  type IHexCoordinate,
+  type ILocomotionLeg,
+  type IMovementCapability,
+  MovementType,
+} from '@/types/gameplay';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
+import { logger } from '@/utils/logger';
+
+import { useIntentComposerMap } from './GameSessionPage.movementIntent.hook';
 
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 

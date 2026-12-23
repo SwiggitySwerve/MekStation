@@ -10,8 +10,6 @@
  * legacy applyAttack event stream).
  */
 
-import { Facing } from '@/types/gameplay';
-
 import {
   clearAttackIntentReducer,
   focusTargetReducer,
@@ -23,7 +21,8 @@ import {
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
   undoLastWeaponReducer,
-} from '../useGameplayStore.attackIntent';
+} from '@/lib/gameplay/planning/attackIntent';
+import { Facing } from '@/types/gameplay';
 
 describe('attackIntent reducers (design D6 target-first)', () => {
   it('focusTargetReducer sets the working target without touching assignments', () => {

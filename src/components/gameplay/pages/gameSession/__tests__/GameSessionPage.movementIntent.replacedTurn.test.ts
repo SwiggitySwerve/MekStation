@@ -24,15 +24,21 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   selectLedgerTotalMp,
   setFinalFacingReducer,
   type IBudgetProjectionContext,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  buildIntentEnvelopeHexes,
+  finalFacingTurningMpCost,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+} from '@/lib/gameplay/planning/movementIntentRoutes';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GameSide,
@@ -44,12 +50,6 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 
-import {
-  buildIntentEnvelopeHexes,
-  finalFacingTurningMpCost,
-  resolveIntentHoverPreview,
-  resolveWaypointClick,
-} from '../GameSessionPage.movementIntent';
 import { useIntentComposerMap } from '../GameSessionPage.movementIntent.hook';
 
 /** WVR-6R: Walk 5 / Run 8 / Jump 5. */

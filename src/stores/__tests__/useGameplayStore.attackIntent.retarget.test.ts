@@ -12,16 +12,16 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import {
+  INITIAL_ATTACK_INTENT_STATE,
+  selectPrimaryTargetId,
+  selectSecondaryTargetIds,
+} from '@/lib/gameplay/planning/attackIntent';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
 import { useGameplayStore } from '../useGameplayStore';
-import {
-  INITIAL_ATTACK_INTENT_STATE,
-  selectPrimaryTargetId,
-  selectSecondaryTargetIds,
-} from '../useGameplayStore.attackIntent';
 import { InteractivePhase } from '../useGameplayStore.helpers';
 
 const POSITIONS = {

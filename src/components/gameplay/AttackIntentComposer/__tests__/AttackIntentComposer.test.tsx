@@ -23,8 +23,8 @@ import React from 'react';
 
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
+import { deriveTargetArcUnderIntent } from '@/lib/gameplay/planning/attackIntent.derive';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { deriveTargetArcUnderIntent } from '@/stores/useGameplayStore.attackIntent.derive';
 import {
   GameEventType,
   Facing,

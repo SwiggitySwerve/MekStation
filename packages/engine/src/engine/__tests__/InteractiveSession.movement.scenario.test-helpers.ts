@@ -8,7 +8,7 @@ import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   buildMovementPlan,
   mergeRunMovementRangeHexes,
-} from '@/components/gameplay/pages/gameSession/GameSessionPage.movementPlanning';
+} from '@/lib/gameplay/planning/movementPlan';
 import { GyroType } from '@/types/construction/GyroType';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {

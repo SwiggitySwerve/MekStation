@@ -1,12 +1,19 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 import type {
   ICombatRangeHex,
   IGameSession,
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import {
+  attackerStateForSelected,
+  combatProjectionForAttackTarget,
+  forecastOptionsForAttackPlan,
+  rangeToAttackTarget,
+  targetStateForAttackPlan,
+} from '@/lib/gameplay/planning/combatPlan';
 import {
   Facing,
   GamePhase,
@@ -18,14 +25,6 @@ import {
 } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-
-import {
-  attackerStateForSelected,
-  combatProjectionForAttackTarget,
-  forecastOptionsForAttackPlan,
-  rangeToAttackTarget,
-  targetStateForAttackPlan,
-} from '../CombatPlanningPanel.model';
 
 const mediumLaserStatus: IWeaponStatus = {
   id: 'med-laser-1',

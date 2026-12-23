@@ -32,6 +32,12 @@ import type { MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import {
+  createMovementPlan,
+  isMovementPlanReady,
+  movementPlanMetrics,
+  selectedWeaponModesForUnit,
+} from '@/lib/gameplay/planning/combatPlan';
+import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
@@ -39,12 +45,6 @@ import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
-import {
-  createMovementPlan,
-  isMovementPlanReady,
-  movementPlanMetrics,
-  selectedWeaponModesForUnit,
-} from './CombatPlanningPanel.model';
 import {
   MovementPlanningSection,
   PhysicalAttackPlanningSection,

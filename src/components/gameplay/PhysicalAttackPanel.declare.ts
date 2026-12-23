@@ -8,7 +8,7 @@
  */
 import { useCallback, useMemo, useRef } from 'react';
 
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
+import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
 import type {
   IGameSession,
   IHexGrid,
@@ -17,9 +17,9 @@ import type {
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
+import { type IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
 import {
   type ICommitPhysicalAttackArgs,
-  type IPhysicalAttackPlan,
   usePhysicalAttackPlanStore,
 } from '@/stores/useGameplayStore.combatFlows';
 

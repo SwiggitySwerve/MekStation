@@ -23,15 +23,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
-  useGameplaySelector,
-  useBattleDraftStore,
-} from '@/stores/useGameplayStore';
-import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/gameplay/planning/movementIntent';
+import {
+  useGameplaySelector,
+  useBattleDraftStore,
+} from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
 
 import type { IMovementComposerContext } from './composer.types';
