@@ -240,6 +240,294 @@ describe('ReplayLibraryPage', () => {
     expect(filterStrip.querySelectorAll('button').length).toBe(6);
   });
 
+  it('lists entries from a mocked /api/replay-library fetch', async () => {
+    const entries = [
+      makeSwarmEntry({ id: 'sim-1' }),
+      makeSwarmEntry({ id: 'sim-2', path: 'swarm/sim-2.jsonl' }),
+      makeSwarmEntry({ id: 'sim-3', path: 'swarm/sim-3.jsonl' }),
+      makeQuickEntry({ id: 'quick-9' }),
+      makeQuickEntry({ id: 'quick-10', path: 'quick/quick-10.jsonl' }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/replay-library');
+    });
+
+    expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-sim-2')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-sim-3')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-quick-10')).toBeInTheDocument();
+  });
+
+  it('renders source-appropriate metadata per row', async () => {
+    const entries = [
+      makeSwarmEntry({ id: 'sim-1', configName: 'duel-3kbv', seed: 42 }),
+      makeQuickEntry({ id: 'quick-9', aiVariant: 'aggressive-v2' }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    });
+
+    // Swarm row shows configName + seed.
+    const swarmRow = screen.getByTestId('replay-row-sim-1');
+    expect(swarmRow).toHaveTextContent('duel-3kbv');
+    expect(swarmRow).toHaveTextContent('42');
+    expect(
+      swarmRow.querySelector('[data-testid="replay-meta-swarm"]'),
+    ).toBeTruthy();
+
+    // Quick row shows aiVariant.
+    const quickRow = screen.getByTestId('replay-row-quick-9');
+    expect(quickRow).toHaveTextContent('aggressive-v2');
+    expect(
+      quickRow.querySelector('[data-testid="replay-meta-quick"]'),
+    ).toBeTruthy();
+  });
+
+  it('source filter restricts the visible rows', async () => {
+    const entries = [
+      makeSwarmEntry({ id: 'sim-1' }),
+      makeSwarmEntry({ id: 'sim-2', path: 'swarm/sim-2.jsonl' }),
+      makeQuickEntry({ id: 'quick-9' }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    });
+
+    // All three visible at first.
+    expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-sim-2')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
+
+    // Click Quick filter — only the quick entry remains.
+    await act(async () => {
+      screen.getByTestId('source-filter-quick').click();
+    });
+
+    expect(screen.queryByTestId('replay-row-sim-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('replay-row-sim-2')).not.toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
+
+    // Click Swarm filter — only swarm entries.
+    await act(async () => {
+      screen.getByTestId('source-filter-swarm').click();
+    });
+
+    expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-sim-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('replay-row-quick-9')).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state when fetch returns no entries', async () => {
+    setupFetchMock({ entries: [], total: 0 });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-library-empty')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('replay-library-empty')).toHaveTextContent(
+      'No replays yet',
+    );
+  });
+
+  it('shows the loading state while fetch is in-flight', async () => {
+    const { resolve } = setupFetchPending();
+
+    let renderResult: ReturnType<typeof render> | undefined;
+    await act(async () => {
+      renderResult = render(<ReplayLibraryPage />);
+    });
+
+    expect(renderResult!.container.textContent).toMatch(/Loading/i);
+
+    // Cleanup: resolve so the post-test cleanup doesn't see a dangling promise.
+    await act(async () => {
+      resolve({ entries: [], total: 0 });
+    });
+  });
+
+  it('shows the error state when fetch returns non-200', async () => {
+    setupFetchError();
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Replay library unavailable/i),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('renders a Watch button on every row', async () => {
+    const entries = [
+      makeSwarmEntry({ id: 'sim-1' }),
+      makeQuickEntry({ id: 'quick-9' }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('replay-watch-sim-1')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-watch-sim-1')).toHaveTextContent('Watch');
+    expect(screen.getByTestId('replay-watch-quick-9')).toBeInTheDocument();
+  });
+
+  it('clicking Watch fetches events and mounts the replay viewer', async () => {
+    const entries = [makeQuickEntry({ id: 'quick-9' })];
+    const fixtureEvents = [
+      { type: 'GameCreated', sequence: 1 },
+      { type: 'TurnStarted', sequence: 2 },
+      { type: 'GameEnded', sequence: 3 },
+    ];
+
+    fetchMock = jest.fn().mockImplementation((url: string) => {
+      if (url === '/api/replay-library') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ entries, total: entries.length }),
+        });
+      }
+      if (
+        url ===
+        `/api/replay-library/quick/quick-9?${REPLAY_FIDELITY_READER_MAX_QUERY}`
+      ) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ events: fixtureEvents }),
+        });
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
+    });
+
+    // Click Watch — this should set viewer state and trigger the events fetch.
+    await act(async () => {
+      screen.getByTestId('replay-watch-quick-9').click();
+    });
+
+    // The mocked panel renders once events arrive.
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('quickgame-replay-panel-mock'),
+      ).toBeInTheDocument();
+    });
+
+    const panel = screen.getByTestId('quickgame-replay-panel-mock');
+    expect(panel.getAttribute('data-gameid')).toBe('quick-9');
+    expect(panel.getAttribute('data-events-count')).toBe(
+      String(fixtureEvents.length),
+    );
+
+    // Both URLs were called — index on mount, events on Watch.
+    const calledUrls = fetchMock.mock.calls.map(
+      (call: ReadonlyArray<unknown>) => call[0],
+    );
+    expect(calledUrls).toContain('/api/replay-library');
+    expect(calledUrls).toContain(
+      `/api/replay-library/quick/quick-9?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
+    );
+
+    // Back button returns to the list.
+    expect(screen.getByTestId('back-to-library')).toBeInTheDocument();
+    await act(async () => {
+      screen.getByTestId('back-to-library').click();
+    });
+    expect(
+      screen.queryByTestId('quickgame-replay-panel-mock'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
+  });
+
+  it('renders Encounter row metadata strip (name + template + force summaries)', async () => {
+    const entries = [
+      makeEncounterEntry({
+        id: 'enc-session-7',
+        encounterName: 'Defense of New Avalon',
+        templateType: ScenarioTemplateType.Duel,
+        playerForceSummary: 'Lance Alpha (4500 BV, 4 units)',
+        opponentSummary: 'Generated OpFor (~3000 BV)',
+      }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('replay-row-enc-session-7'),
+      ).toBeInTheDocument();
+    });
+
+    const row = screen.getByTestId('replay-row-enc-session-7');
+    expect(row).toHaveTextContent('Defense of New Avalon');
+    expect(row).toHaveTextContent('duel');
+    expect(row).toHaveTextContent('Lance Alpha (4500 BV, 4 units)');
+    expect(row).toHaveTextContent('Generated OpFor (~3000 BV)');
+
+    // The dedicated metadata strip exists with the right testids.
+    expect(
+      row.querySelector('[data-testid="replay-meta-encounter"]'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('replay-encounter-name')).toHaveTextContent(
+      'Defense of New Avalon',
+    );
+    expect(screen.getByTestId('replay-template-type')).toHaveTextContent(
+      'duel',
+    );
+    expect(screen.getByTestId('replay-player-force-summary')).toHaveTextContent(
+      'Lance Alpha (4500 BV, 4 units)',
+    );
+    expect(screen.getByTestId('replay-opponent-summary')).toHaveTextContent(
+      'Generated OpFor (~3000 BV)',
+    );
+  });
+
+  it('falls back to "Custom" when templateType is null', async () => {
+    const entries = [
+      makeEncounterEntry({
+        id: 'enc-custom-1',
+        encounterName: 'Free-form Brawl',
+        templateType: null,
+      }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-enc-custom-1')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('replay-template-type')).toHaveTextContent(
+      'Custom',
+    );
+  });
+
   it('source filter "Encounter" restricts to encounter-only rows', async () => {
     const entries = [
       makeSwarmEntry({ id: 'sim-mixed-1' }),

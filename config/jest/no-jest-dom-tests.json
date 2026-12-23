@@ -265,8 +265,6 @@
   "src/__tests__/integration/vault/VaultIdentityFlow.test.ts",
   "src/__tests__/integration/vault/VersionHistoryFlow.test.ts",
   "src/__tests__/integration/vaultSharing.sqlite.test.ts",
-  "src/__tests__/pages/contacts.chunk10.test.tsx",
-  "src/__tests__/pages/contacts.chunk11.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
   "src/__tests__/pages/gameplay/encounters/networkedEntryPolicy.test.tsx",
