@@ -6,11 +6,11 @@ import { sha256 } from 'js-sha256';
 import type { IMiniatureSurface, MiniatureLevel } from '../format';
 import type { IMiniatureAsset, IMountBodyFiles } from '../pack';
 
-import { encodeMiniature } from '../../../../../scripts/miniatures/encode';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
+import { encodeMiniature } from '../encode';
 import { createModelLoader } from '../load';
 import { mountPartPath } from '../pack';
 import { encodePieceLibrary } from '../pieceLibrary';

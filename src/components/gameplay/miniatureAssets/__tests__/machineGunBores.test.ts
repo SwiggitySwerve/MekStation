@@ -2,13 +2,10 @@
 import { Ray, Vector3 } from 'three';
 
 import {
-  firstHit,
-  type Face,
-} from '../../../../../scripts/miniatures/gallery/barrelSections';
-import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
+import { firstHit, type Face } from '../firstHit';
 import { groupBounds } from '../surfaces';
 import { LEVELS, sculpt, surfaces } from '../weaponGeometry';
 import { sculptModule } from '../weapons';
