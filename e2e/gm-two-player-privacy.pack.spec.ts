@@ -216,7 +216,7 @@ const ATTACKS_REVEALED = 'attacks_revealed';
 /** The UI selection the host expands into concrete weapon ids. */
 const ALL_AVAILABLE_WEAPONS = 'all-weapons';
 /** How the battle history renders one `AttackDeclared` row. */
-const ATTACK_HISTORY_TEXT = 'Attack declared';
+const ATTACK_HISTORY_TEXT = 'Aimed ';
 /** Fields `ViewerFrameProjector` removes before a player frame serializes. */
 const AUTHORITY_ONLY_EVENT_FIELDS = [
   'sequence',
