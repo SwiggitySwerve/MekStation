@@ -12,6 +12,7 @@ import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
+import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { SoloActivationOwner } from './soloBattleBoard.model';
 
@@ -39,6 +40,7 @@ export function BattleStatus({
   readonly activeName: string | null;
 }): React.ReactElement {
   const { turn, phase } = session.currentState;
+  const goal = battleGoal(session.currentState, session.config.turnLimit);
   return (
     <div className={`rounded-xl border p-4 ${OWNER_TONE[owner]}`}>
       <h2 className="text-text-theme-primary text-lg font-semibold">
@@ -47,6 +49,13 @@ export function BattleStatus({
           ? turnStage(session.currentState)
           : getPhaseDisplayName(phase)}
       </h2>
+      <p
+        className="text-text-theme-secondary mt-1 text-sm"
+        data-testid="battle-goal"
+      >
+        <strong className="text-text-theme-primary">{goal.label}.</strong>{' '}
+        {goal.detail}
+      </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
         aria-live="polite"

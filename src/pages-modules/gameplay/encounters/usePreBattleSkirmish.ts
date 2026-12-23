@@ -16,6 +16,7 @@ import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
+import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { vehicleBattleRefusal } from '@/types/unit/CombatUnitFamily';
@@ -195,8 +196,12 @@ async function createInteractiveSkirmishSession(
 ): Promise<InteractiveSession> {
   // One set of launch inputs: the scaffold and the real session must
   // record the same seed, terrain, flags and victory conditions.
+  const { turnLimit, victoryConditions } =
+    buildGameConfigFromEncounter(encounter);
   const launchConfig: ISkirmishLaunchConfig = {
     ...config,
+    turnLimit: config.turnLimit ?? (turnLimit || undefined),
+    ...(victoryConditions.length > 0 ? { victoryConditions } : {}),
     optionalRules: config.optionalRules ?? encounter.optionalRules,
   };
   const grid = createGridFromTerrainPreset(

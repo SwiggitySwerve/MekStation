@@ -39,7 +39,7 @@ import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   derivePostBattleReport,
-  victoryReasonLabel,
+  battleEndLabel,
 } from '@/utils/gameplay/postBattleReport';
 
 // =============================================================================
@@ -93,11 +93,11 @@ export function VictoryScreen({
     color: outcomeColorClass,
   } = battleResultBanner(report.winner, playerSide);
 
-  // victoryReasonLabel takes 'winner'|'loser' perspective. The loser
+  // battleEndLabel takes 'winner'|'loser' perspective. The loser
   // gets the personalized "You conceded" copy.
   const perspective: 'winner' | 'loser' =
     outcome === 'defeat' ? 'loser' : 'winner';
-  const reasonText = victoryReasonLabel(report.reason, perspective);
+  const reasonText = battleEndLabel(report, perspective);
 
   return (
     <div

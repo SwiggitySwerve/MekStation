@@ -21,6 +21,7 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 /** Default pilot skills when no pilot is assigned (standard regular pilot). */
@@ -28,10 +29,10 @@ const DEFAULT_GUNNERY = 4;
 const DEFAULT_PILOTING = 5;
 
 /**
- * Convert a single IVictoryCondition into the plain-string form that
- * IGameConfig.victoryConditions carries. The game engine later parses these
- * strings back into behaviour, so we encode enough context (turn count,
- * threshold) for downstream consumers.
+ * How a battle opening records a condition. The engine reads only the Cripple
+ * entry (`crippleVictory.ts`); the turn limit is its own config field.
+ * Retreat and Custom are recorded but decide nothing: older encounters may
+ * still carry them, and elimination or the turn limit ends those battles.
  */
 function victoryConditionToString(condition: IVictoryCondition): string {
   switch (condition.type) {
@@ -42,7 +43,7 @@ function victoryConditionToString(condition: IVictoryCondition): string {
     case VictoryConditionType.TurnLimit:
       return `turn_limit:${condition.turnLimit ?? 0}`;
     case VictoryConditionType.Cripple:
-      return `cripple:${condition.threshold ?? 50}`;
+      return crippleVictoryToken(condition.threshold);
     case VictoryConditionType.Custom:
       return condition.description
         ? `custom:${condition.description}`

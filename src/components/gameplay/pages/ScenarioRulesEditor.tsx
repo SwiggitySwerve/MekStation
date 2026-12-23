@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { Card } from '@/components/ui';
 import {
+  unjudgedVictoryNote,
   VictoryConditionType,
   type IVictoryCondition,
 } from '@/types/encounter';
@@ -55,10 +56,10 @@ const PRIMARY_VICTORY_OPTIONS: readonly {
   readonly type: PrimaryVictoryConditionType;
   readonly label: string;
 }[] = [
-  { type: VictoryConditionType.DestroyAll, label: 'Destroy all enemies' },
-  { type: VictoryConditionType.Cripple, label: 'Cripple enemy force' },
-  { type: VictoryConditionType.Retreat, label: 'Force enemy retreat' },
-  { type: VictoryConditionType.Custom, label: 'Custom objective' },
+  { type: VictoryConditionType.DestroyAll, label: 'Destroy All Enemies' },
+  { type: VictoryConditionType.Cripple, label: 'Cripple Enemy Force' },
+  { type: VictoryConditionType.Retreat, label: 'Force Enemy Retreat' },
+  { type: VictoryConditionType.Custom, label: 'Custom Objective' },
 ];
 
 function clampInteger(value: number, min: number, max: number): number {
@@ -112,7 +113,7 @@ function buildVictoryConditions({
     case VictoryConditionType.Custom:
       next.push({
         type: VictoryConditionType.Custom,
-        description: customDescription.trim() || 'Custom objective',
+        description: customDescription || 'Custom objective',
       });
       break;
     case VictoryConditionType.DestroyAll:
@@ -155,13 +156,13 @@ export function ScenarioRulesEditor({
   const threshold = primary.threshold ?? 50;
   const turnLimit = turnLimitFrom(victoryConditions);
   const customDescription = primary.description ?? '';
+  const unjudged = unjudgedVictoryNote(primaryType);
 
   const emitVictoryConditions = (
     patch: Partial<{
       readonly primaryType: PrimaryVictoryConditionType;
       readonly threshold: number;
       readonly turnLimit: number;
-      readonly customDescription: string;
     }>,
   ) => {
     onChange({
@@ -169,7 +170,7 @@ export function ScenarioRulesEditor({
         primaryType: patch.primaryType ?? primaryType,
         threshold: patch.threshold ?? threshold,
         turnLimit: patch.turnLimit ?? turnLimit,
-        customDescription: patch.customDescription ?? customDescription,
+        customDescription,
       }),
     });
   };
@@ -208,7 +209,10 @@ export function ScenarioRulesEditor({
                 })
               }
             >
-              {PRIMARY_VICTORY_OPTIONS.map((option) => (
+              {PRIMARY_VICTORY_OPTIONS.filter(
+                ({ type }) =>
+                  type === primaryType || unjudgedVictoryNote(type) === null,
+              ).map((option) => (
                 <option key={option.type} value={option.type}>
                   {option.label}
                 </option>
@@ -264,37 +268,24 @@ export function ScenarioRulesEditor({
                 }
               />
             </div>
-          ) : (
-            <div>
-              <label
-                htmlFor="custom-objective-input"
-                className="text-text-theme-muted mb-1 block text-xs"
-              >
-                Objective Notes
-              </label>
-              <input
-                id="custom-objective-input"
-                data-testid="custom-objective-input"
-                type="text"
-                className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-                value={
-                  primaryType === VictoryConditionType.Custom
-                    ? customDescription
-                    : ''
-                }
-                disabled={
-                  disabled || primaryType !== VictoryConditionType.Custom
-                }
-                placeholder="Escort, extraction, holdout..."
-                onChange={(event) =>
-                  emitVictoryConditions({
-                    customDescription: event.target.value,
-                  })
-                }
-              />
-            </div>
-          )}
+          ) : null}
         </div>
+
+        {primaryType === VictoryConditionType.Cripple && (
+          <p className="text-text-theme-muted mt-3 text-xs">
+            A side loses once {threshold}% of its units are crippled, destroyed
+            or gone.
+          </p>
+        )}
+        {unjudged && (
+          <p
+            role="note"
+            className="mt-3 text-sm text-amber-300"
+            data-testid="unjudged-victory-note"
+          >
+            {unjudged}
+          </p>
+        )}
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {SCENARIO_OPTIONAL_RULES.map((rule) => (

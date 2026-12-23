@@ -667,6 +667,13 @@ it('validates persisted seed, terrain, limits and supported victory conditions b
     ).toBe(true);
     expect(() => previewSoloEncounter(access, selection)).toThrow(reason);
   }
+  service.updateEncounter(encounter.id, {
+    victoryConditions: [
+      { type: VictoryConditionType.Cripple, threshold: 40 },
+      { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
+    ],
+  });
+  expect(() => previewSoloEncounter(access, selection)).not.toThrow();
   service.updateEncounter(encounter.id, { mapConfig, victoryConditions });
   database()
     .prepare(

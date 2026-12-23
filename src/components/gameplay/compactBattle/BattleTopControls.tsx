@@ -2,6 +2,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
@@ -101,6 +102,7 @@ export function BattleTopControls({
   const descriptionId = React.useId();
   const instruction = turnInstruction(state, playerSide);
   const stage = turnStage(state);
+  const goal = battleGoal(state, session.config.turnLimit);
   const pending = queue.unresolvedUnits.length;
   const round = `Round ${state.turn}${pending > 0 ? ` · ${pending} left` : ''}`;
   const trigger = battlePanelTrigger(panel, show);
@@ -120,7 +122,10 @@ export function BattleTopControls({
           <small data-testid="turn-number">{round}</small>{' '}
           <strong data-testid="phase-name" title={instruction}>
             {stage}
-          </strong>
+          </strong>{' '}
+          <small data-testid="battle-goal" title={goal.detail}>
+            {goal.label}
+          </small>
           <span className="sr-only"> Turn order</span>
         </span>
         <AppIcon
@@ -129,7 +134,7 @@ export function BattleTopControls({
         />
       </button>
       <span id={descriptionId} hidden>
-        {view.phaseAdvanceControl?.disabledReason || instruction}
+        {view.phaseAdvanceControl?.disabledReason || instruction} {goal.detail}
       </span>
       <BattleTools view={view} panel={panel} show={show} history={history} />
     </div>
