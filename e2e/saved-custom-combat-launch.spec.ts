@@ -466,6 +466,12 @@ test('server-saved custom unit launches through production combat to a durable p
       await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
         timeout: 30_000,
       });
+      // The pilot's battle record is saved in the background too.
+      const pilotSaved = page.waitForResponse(
+        (r) =>
+          r.request().method() === 'PUT' && r.url().includes('/api/pilots/'),
+        { timeout: 30_000 },
+      );
       await page.getByTestId('apply-outcome-cta').click();
       await page.waitForURL(
         new RegExp(
@@ -479,6 +485,9 @@ test('server-saved custom unit launches through production combat to a durable p
         expect.objectContaining({ matchId: terminal.sessionId }),
       );
 
+      const pilotResponse = await pilotSaved;
+      expect(pilotResponse.ok()).toBe(true);
+      await pilotResponse.finished();
       await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
       await page.reload();
       await expect(page.getByTestId('mech-bay-grid')).toBeVisible();
