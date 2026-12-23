@@ -40,9 +40,11 @@ export { calculateStealthArmorModifier } from './stealth';
 export type {
   ActiveProbeType,
   IActiveProbe,
+  IActiveProbeMount,
   ECMMode,
   IECMStatus,
   IECMSuite,
+  IECMSuiteMount,
   IElectronicWarfareState,
   ECMType,
   IStealthArmor,

@@ -2,9 +2,8 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { GameSide, IHexCoordinate } from '@/types/gameplay';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type {
-  ECMMode,
-  ECMType,
-  IActiveProbe,
+  IActiveProbeMount,
+  IECMSuiteMount,
 } from '@/utils/gameplay/electronicWarfare';
 
 export interface ICatalogWeaponStats {
@@ -36,18 +35,9 @@ export interface ICatalogAmmoStats {
 
 export type AmmoLookup = (idOrName: string) => ICatalogAmmoStats | null;
 
-export interface IHydratedECMSuiteData {
-  readonly type: ECMType;
-  readonly sourceEquipmentId: string;
-  readonly sourceLocation?: string;
-  readonly mode?: ECMMode;
-}
+export type IHydratedECMSuiteData = IECMSuiteMount;
 
-export interface IHydratedActiveProbeData {
-  readonly type: IActiveProbe['type'];
-  readonly sourceEquipmentId: string;
-  readonly sourceLocation?: string;
-}
+export type IHydratedActiveProbeData = IActiveProbeMount;
 
 export type IHydratedC3EquipmentData = IC3EquipmentMountState;
 

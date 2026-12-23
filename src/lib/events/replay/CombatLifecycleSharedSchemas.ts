@@ -154,6 +154,30 @@ export const c3EquipmentMountStateSchema = z
   })
   .strict();
 
+const ecmSuiteMountSchema = z
+  .object({
+    type: z.enum(['guardian', 'angel', 'clan']),
+    sourceEquipmentId: z.string(),
+    sourceLocation: z.string().optional(),
+    mode: z.enum(['ecm', 'eccm', 'off']).optional(),
+  })
+  .strict();
+
+const activeProbeMountSchema = z
+  .object({
+    type: z.enum([
+      'beagle',
+      'bloodhound',
+      'clan-active-probe',
+      'light-active-probe',
+      'watchdog-cews',
+      'nova-cews',
+    ]),
+    sourceEquipmentId: z.string(),
+    sourceLocation: z.string().optional(),
+  })
+  .strict();
+
 const c3NetworkUnitSchema = z
   .object({
     entityId: z.string(),
@@ -702,6 +726,8 @@ export const gameUnitSchema = z
     leftArmHasClaw: z.boolean().optional(),
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
+    ecmSuites: z.array(ecmSuiteMountSchema).optional(),
+    activeProbes: z.array(activeProbeMountSchema).optional(),
     conversionMode: z
       .union([movementConversionModeSchema, finiteNumber])
       .optional(),

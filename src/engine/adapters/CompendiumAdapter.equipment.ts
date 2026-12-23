@@ -5,6 +5,10 @@ import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionF
 
 import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
 import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydrationCase';
+import {
+  hydrateActiveProbesFromFullUnit,
+  hydrateECMSuitesFromFullUnit,
+} from '@/simulation/runner/UnitHydrationElectronics';
 import { runnerCriticalLocationFromCatalogLocation } from '@/simulation/runner/UnitHydrationLocations';
 import {
   hydrateClawStateFromFullUnit,
@@ -37,6 +41,8 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
 /** Equipment any unit family can mount. */
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
+    activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
+    ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
     unitQuirks: hydrateUnitQuirksFromFullUnit(fullUnit),

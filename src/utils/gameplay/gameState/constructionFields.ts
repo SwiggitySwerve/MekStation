@@ -8,12 +8,14 @@
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 export const CONSTRUCTION_FIELDS = [
+  'activeProbes',
   'armorTypeByLocation',
   'c3Equipment',
   'caseProtection',
   'cockpitType',
   'conversionMode',
   'criticalSlotManifest',
+  'ecmSuites',
   'gyroType',
   'hasDNICockpitMod',
   'hasIndustrialTSM',

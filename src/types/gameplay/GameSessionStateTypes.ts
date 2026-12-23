@@ -11,7 +11,11 @@ import type {
   IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
+import type {
+  IActiveProbeMount,
+  IECMSuiteMount,
+  IElectronicWarfareState,
+} from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 
@@ -502,6 +506,12 @@ export interface IUnitGameState {
   readonly carriedGroundObjectIds?: readonly string[];
   /** BattleMech stealth armor installed; active effects still require own ECM support. */
   readonly hasStealthArmor?: boolean;
+  /**
+   * ECM suites and active probes built into the unit. Where they reach in the
+   * battle is derived from them (`electronicWarfareFromUnits`).
+   */
+  readonly ecmSuites?: readonly IECMSuiteMount[];
+  readonly activeProbes?: readonly IActiveProbeMount[];
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */

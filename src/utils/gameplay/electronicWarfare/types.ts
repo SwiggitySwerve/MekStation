@@ -30,6 +30,22 @@ export interface IActiveProbe {
   readonly eagleEyesRangeBonus?: boolean;
 }
 
+/** One ECM suite a unit was built with. */
+export interface IECMSuiteMount {
+  readonly type: ECMType;
+  readonly sourceEquipmentId: string;
+  readonly sourceLocation?: string;
+  /** Set only when the unit file states a mode; a suite is otherwise on ECM. */
+  readonly mode?: ECMMode;
+}
+
+/** One active probe a unit was built with. */
+export interface IActiveProbeMount {
+  readonly type: ActiveProbeType;
+  readonly sourceEquipmentId: string;
+  readonly sourceLocation?: string;
+}
+
 export interface IStealthArmor {
   readonly equipped: boolean;
   readonly entityId: string;
